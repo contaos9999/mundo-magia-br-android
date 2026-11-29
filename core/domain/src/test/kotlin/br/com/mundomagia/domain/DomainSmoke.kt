@@ -1,0 +1,27 @@
+package br.com.mundomagia.domain
+fun main() {
+    val cal=GestureEngine.calibrate((0..4).map { Point(0.0,0.0,it*100L) }); check(cal.valid)
+    check(!GestureEngine.calibrate(emptyList()).valid)
+    check(!GestureEngine.calibrate((0..4).map { Point(it.toDouble(),0.0,it*100L) }).valid)
+    val up=listOf(Point(0.0,0.0,0),Point(0.0,0.5,100),Point(0.0,1.0,200))
+    val right=up.map { Point(it.y,it.x,it.t) }
+    check(GestureEngine.recognize(up,cal,true,200).spellId=="lab.line.up")
+    check(GestureEngine.recognize(right,cal,true,200).spellId=="lab.line.right")
+    check(GestureEngine.recognize(up,cal,false,200).spellId==null)
+    check(GestureEngine.recognize(up,cal,true,1000).spellId==null)
+    check(GestureEngine.recognize(up,cal.copy(valid=false),true,200).spellId==null)
+    check(GestureEngine.recognize(up.reversed(),cal,true,200).spellId==null)
+    check(GestureEngine.recognize(up.map { it.copy(x=it.y) },cal,true,200).spellId==null)
+    check(GestureEngine.recognize(up.map { it.copy(y=0.0) },cal,true,200).spellId==null)
+    val policy=SessionPolicy(); val fake=SimulatedWand(); val e=SpellConfirmed(Envelope(sessionId="s",profileId="local",source=Source.SIMULATED,monotonicTimeMs=200),"lab.line.up",0.95,Context.LAB)
+    val effect=EffectIntent(e,Capability.LED,40,1000)
+    check(!policy.allowSimulation(effect,200)); policy.start("s")
+    check(!policy.allowSimulation(effect.copy(event=e.copy(envelope=e.envelope.copy(source=Source.REAL))),200))
+    check(!policy.allowSimulation(effect.copy(event=e.copy(context=Context.HOME)),200))
+    check(!policy.allowSimulation(effect.copy(capability=Capability.POWER),200))
+    check(!policy.allowSimulation(effect.copy(intensity=100),200))
+    check(!policy.allowSimulation(effect.copy(durationMs=3000),200))
+    check(!policy.allowSimulation(effect,6000)); check(policy.allowSimulation(effect,200)); check(fake.render(effect)); check(fake.lastEffect==effect)
+    check(!policy.allowSimulation(effect,200)); policy.stop(); fake.stop(); check(fake.lastEffect==null); check(!policy.allowSimulation(effect,200))
+    println("PASS: 24 verificações Kotlin (fixtures sintéticas; sem hardware)")
+}
