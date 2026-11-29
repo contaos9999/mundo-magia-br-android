@@ -1,0 +1,121 @@
+package br.com.mundomagia.app
+
+import android.annotation.SuppressLint
+import android.bluetooth.*
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.*
+import br.com.mundomagia.domain.*
+
+/** Explicit lab session; no raw writes, no replay, no home automation. All methods run on main. */
+@SuppressLint("MissingPermission")
+class CasterLab(private val abort: () -> Unit) {
+    private val main=Handler(Looper.getMainLooper())
+    private var gatt: BluetoothGatt?=null
+    private var command: BluetoothGattCharacteristic?=null
+    private var notify: BluetoothGattCharacteristic?=null
+    private var battery: BluetoothGattCharacteristic?=null
+    private var pending: Runnable?=null
+    var kind: CasterKind? by mutableStateOf(null); private set
+    var status by mutableStateOf("Protocolo não identificado"); private set
+    var subscribed by mutableStateOf(false); private set
+    var busy by mutableStateOf(false); private set
+    var authorized by mutableStateOf(false); private set
+    var batteryPercent: Int? by mutableStateOf(null); private set
+    var firmware by mutableStateOf("Não consultado"); private set
+    var touch by mutableStateOf("Sem amostra"); private set
+    var spell by mutableStateOf("Sem evento"); private set
+    var imu by mutableStateOf("Sem amostra"); private set
+    var lid by mutableStateOf("Desconhecida"); private set
+    var presence by mutableStateOf("Desconhecida"); private set
+    var usb by mutableStateOf("Desconhecido"); private set
+    private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; busy=false }
+    fun reset() {
+        clearPending(); gatt=null; command=null; notify=null; battery=null; kind=null
+        subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
+        touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
+        lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
+    }
+    fun attach(g: BluetoothGatt) {
+        reset()
+        val matches=CasterKind.entries.filter { k ->
+            val s=g.getService(k.uuid(1))
+            val c=s?.getCharacteristic(k.uuid(2))
+            val n=s?.getCharacteristic(k.uuid(3))
+            c!=null && n!=null && (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0 &&
+                (n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0 && n.getDescriptor(CasterProtocol.cccd)!=null
+        }
+        if(matches.size!=1){ status="Serviço incompatível ou ambíguo; nenhum comando permitido"; return }
+        val k=matches.single(); val s=g.getService(k.uuid(1)) ?: return
+        gatt=g; kind=k; command=s.getCharacteristic(k.uuid(2)); notify=s.getCharacteristic(k.uuid(3))
+        battery=g.getService(CasterProtocol.batteryService)?.getCharacteristic(CasterProtocol.batteryCharacteristic)?.takeIf {
+            (it.properties and BluetoothGattCharacteristic.PROPERTY_READ)!=0
+        }
+        status="Serviço identificado; confirme seu dispositivo e habilite notificações"
+    }
+    fun authorize(value:Boolean) { if(value && kind!=null && gatt!=null) authorized=true else {authorized=false; if(gatt!=null) abort()} }
+    private fun start(message:String, operation:()->Boolean) {
+        if(busy || gatt==null || !authorized) return
+        busy=true; status=message
+        val ok=try { operation() } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
+        if(!ok){clearPending(); abort(); status="Operação recusada; reconecte";return}
+        pending=Runnable {clearPending();abort();status="Tempo excedido; reconecte sem repetir automaticamente"}
+        main.postDelayed(pending!!,5000)
+    }
+    private fun finish(ok:Boolean,message:String) { clearPending(); if(!ok){abort();status="Falha GATT; reconecte"} else status=message }
+    fun subscribe() {
+        val g=gatt?:return; val n=notify?:return;val d=n.getDescriptor(CasterProtocol.cccd)?:return
+        if(subscribed)return
+        start("Habilitando notificações") {
+            if(!g.setCharacteristicNotification(n,true)) false
+            else if(Build.VERSION.SDK_INT>=33) g.writeDescriptor(d,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)==BluetoothStatusCodes.SUCCESS
+            else { @Suppress("DEPRECATION") d.value=BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; @Suppress("DEPRECATION") g.writeDescriptor(d) }
+        }
+    }
+    fun onDescriptor(g:BluetoothGatt,d:BluetoothGattDescriptor,code:Int) {
+        if(g!==gatt || !busy || d.uuid!=CasterProtocol.cccd || d.characteristic!==notify)return
+        subscribed=code==BluetoothGatt.GATT_SUCCESS
+        finish(subscribed,"Notificações habilitadas; ainda sem homologação")
+    }
+    fun readBattery() {
+        val g=gatt?:return; val c=battery?:run{status="Serviço padrão de bateria não disponível";return}
+        start("Consultando bateria"){g.readCharacteristic(c)}
+    }
+    fun onRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,code:Int) {
+        if(g!==gatt || !busy || c!==battery)return
+        batteryPercent=if(code==BluetoothGatt.GATT_SUCCESS) CasterProtocol.battery(value) else null
+        finish(code==BluetoothGatt.GATT_SUCCESS,"Bateria: "+(batteryPercent?.let{"$it%"}?:"formato não reconhecido"))
+    }
+    private fun send(p:ByteArray?) {
+        val g=gatt?:return;val c=command?:return
+        if(!subscribed || p==null)return
+        start("Enviando comando de laboratório") {
+            if(Build.VERSION.SDK_INT>=33) g.writeCharacteristic(c,p,BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)==BluetoothStatusCodes.SUCCESS
+            else { @Suppress("DEPRECATION") c.writeType=BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE; @Suppress("DEPRECATION") c.value=p; @Suppress("DEPRECATION") g.writeCharacteristic(c) }
+        }
+    }
+    fun onWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,code:Int) {
+        if(g!==gatt || !busy || c!==command)return
+        finish(code==BluetoothGatt.GATT_SUCCESS,"Envio concluído no Android; efeito físico não confirmado")
+    }
+    fun firmwareQuery()=send(CasterProtocol.firmware())
+    fun startImu()=send(kind?.let(CasterProtocol::startImu))
+    fun stopImu()=send(kind?.let(CasterProtocol::stopImu))
+    fun boxQuery(op:Int)=send(kind?.let{CasterProtocol.boxRequest(it,op)})
+    fun ledProbe()=send(CasterProtocol.ledProbe())
+    fun clearLed()=send(CasterProtocol.clear())
+    fun vibrate()=send(kind?.let(CasterProtocol::vibrate))
+    fun onNotification(g:BluetoothGatt,c:BluetoothGattCharacteristic,p:ByteArray) {
+        if(g!==gatt || c!==notify || !subscribed || !authorized)return
+        val k=kind?:return
+        when(val report=CasterProtocol.decode(k,p)){
+            is CasterReport.Firmware -> firmware=report.version
+            is CasterReport.Touch -> touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não")
+            is CasterReport.NativeSpell -> spell=report.label+" (nativo, somente diagnóstico)"
+            is CasterReport.Imu -> imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last()
+            is CasterReport.BoxStatus -> {report.lidRemoved?.let{lid=if(it)"Aberta" else "Fechada"};report.wandPresent?.let{presence=if(it)"Presente" else "Ausente"};report.usbConnected?.let{usb=if(it)"Conectado" else "Desconectado"}}
+            null -> Unit
+        }
+    }
+}

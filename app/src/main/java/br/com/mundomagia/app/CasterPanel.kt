@@ -1,0 +1,37 @@
+package br.com.mundomagia.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import br.com.mundomagia.domain.CasterKind
+
+@Composable
+fun CasterPanel(lab:CasterLab) {
+    Text("Laboratório da varinha e caixa",style=MaterialTheme.typography.titleLarge)
+    Text(lab.status)
+    val kind=lab.kind ?: return
+    Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")
+    Row { Checkbox(checked=lab.authorized,onCheckedChange=lab::authorize); Text("Confirmo que este é meu dispositivo e autorizo testes locais.") }
+    val ready=lab.authorized&&!lab.busy
+    Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe){Text("Habilitar notificações")}
+    Button(enabled=ready,onClick=lab::readBattery){Text("Ler bateria")}
+    Text("Bateria: "+(lab.batteryPercent?.let{"$it%"}?:"Não confirmada"))
+    val commands=ready&&lab.subscribed
+    OutlinedButton(enabled=commands,onClick=lab::firmwareQuery){Text("Consultar firmware")}
+    Text("Firmware: "+lab.firmware)
+    if(kind==CasterKind.WAND) {
+        Text("Toque: "+lab.touch);Text("Feitiço: "+lab.spell);Text("IMU: "+lab.imu)
+        Button(enabled=commands,onClick=lab::startImu){Text("Iniciar captura IMU")}
+        OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
+        Button(enabled=commands,onClick=lab::vibrate){Text("Testar um pulso de vibração")}
+    } else {
+        Text("Tampa: "+lab.lid+" · Varinha: "+lab.presence+" · USB: "+lab.usb)
+        Button(enabled=commands,onClick={lab.boxQuery(0x10)}){Text("Consultar tampa e presença")}
+        OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x11)}){Text("Habilitar aviso de tampa")}
+        OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x12)}){Text("Habilitar aviso de presença")}
+        OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x13)}){Text("Habilitar aviso USB")}
+    }
+    Button(enabled=commands,onClick=lab::ledProbe){Text("Testar LED breve")}
+    OutlinedButton(enabled=commands,onClick=lab::clearLed){Text("Apagar LEDs")}
+    Text("O envio BLE não comprova a atuação. Observe a luz, vibração e sensores reais. Pare a captura antes de desconectar.")
+}

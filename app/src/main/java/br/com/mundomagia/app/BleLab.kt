@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 // Read-only GATT laboratory: no unverified vendor UUIDs, writes or firmware changes.
 @SuppressLint("MissingPermission")
 class BleLab(private val context: Context) {
+    val caster = CasterLab { disconnect() }
     data class Peripheral(val label: String, val device: BluetoothDevice)
     private val main = Handler(Looper.getMainLooper())
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -47,7 +48,7 @@ class BleLab(private val context: Context) {
     }
     private fun stopScan(){ scanTimeout?.let(main::removeCallbacks);scanTimeout=null;val old=scanner; scanner=null; try{old?.stopScan(scanCallback)}catch(_:SecurityException){}catch(_:IllegalStateException){} }
     private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
-    private fun closeGatt(){cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+    private fun closeGatt(){caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
     fun connect(peripheral: Peripheral){
         disconnect(); inventory=emptyList()
         if(!allowed()){state="Permissão revogada";return}
@@ -59,12 +60,18 @@ class BleLab(private val context: Context) {
                     if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){closeGatt();state="Conexão encerrada (status $status)";return@post}
                     if(newState==BluetoothProfile.STATE_CONNECTED){state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
                 }}
+                override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
+                override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
+                override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,status:Int){val p=value.copyOf();main.post{caster.onRead(g,c,p,status)}}
+                @Suppress("DEPRECATION") override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onRead(g,c,p,status)}}}
+                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray){val p=value.copyOf();main.post{caster.onNotification(g,c,p)}}
+                @Suppress("DEPRECATION") override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onNotification(g,c,p)}}}
                 override fun onServicesDiscovered(g:BluetoothGatt,status:Int){main.post{
                     if(gatt!==g)return@post
                     cancelTimeout()
                     if(status!=BluetoothGatt.GATT_SUCCESS){closeGatt();state="Falha na descoberta ($status)";return@post}
                     inventory=g.services.flatMap{s->listOf("Serviço ${s.uuid}")+s.characteristics.map{c->"  Característica ${c.uuid} | propriedades ${c.properties}"}}
-                    state="GATT descoberto · protocolo da varinha não validado"
+                    state="GATT descoberto · compatibilidade física pendente";caster.attach(g)
                 }}
             },BluetoothDevice.TRANSPORT_LE)
             gatt=connection

@@ -30,12 +30,14 @@ class MainActivity: ComponentActivity() {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
                 Text("V0.1 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
-                Text("Nenhum comando físico é enviado nesta versão. O simulador não comprova compatibilidade com a varinha.")
+                Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
                 Button(onClick={permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text("Buscar dispositivos Bluetooth")}
                 Text(lab.state)
                 lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
                 OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
                 lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                HorizontalDivider()
+                CasterPanel(lab.caster)
                 HorizontalDivider()
                 Text("Simulador isolado",style=MaterialTheme.typography.titleLarge)
                 Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
@@ -55,6 +57,6 @@ class MainActivity: ComponentActivity() {
         result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: gesto vertical reconhecido; LED virtual" else "Ação bloqueada"
         fake.stop()
     }
-    private fun stopAll(){policy.stop();fake.stop();session=null;lab.disconnect();result="Sessões encerradas; nenhum comando físico"}
+    private fun stopAll(){policy.stop();fake.stop();session=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
 }
