@@ -23,7 +23,7 @@ class MainActivity: ComponentActivity() {
     private val fake=SimulatedWand()
     private var session: String? by mutableStateOf(null)
     private var result by mutableStateOf("Nenhuma tentativa")
-    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(r.values.all{it} && r.isNotEmpty())lab.scan() else result="Permissões Bluetooth negadas"}
+    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this)
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
@@ -31,7 +31,7 @@ class MainActivity: ComponentActivity() {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
                 Text("V0.1 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
                 Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
-                Button(onClick={permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text("Buscar dispositivos Bluetooth")}
+                Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
                 lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
                 OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
