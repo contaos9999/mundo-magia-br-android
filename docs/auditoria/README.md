@@ -26,3 +26,6 @@ Dois critérios completos candidatos de criação personalizada: a interface usa
 Contrato de multiplayer Android→servidor HTTPS Python real em cada API: dois clientes, PIN local, convite, replay, estado igual ao VirtualDuel e fallback offline. A chave e cert de fixture são gerados no runner e colocados apenas no APK androidTest; nenhum segredo persistido no repositório. T-RF-08-01 candidato completo (17 regras). Outros vínculos parciais, sem afirmar rede externa.
 
 Candidatos completos 20: campeonato e ranking autorizado persistente (T-RF-24-01/02), exportação diagnóstica real em arquivo (T-RF-34-02). Resultado derivado do duelo, sem pontuação arbitrária; sessão encerrada no stopEpoch; envelope verifica esquema e sanitização mesmo se hash for recalculado. Hash não prova identidade. Quatro APIs obrigatórias.
+
+## Rotas prioritárias de execução
+O manifesto execution_routes.json identifica individualmente os 257 casos, sem alterar critérios. classify_remaining.py exige cobertura exata e gera CSV com critério, ambiente e próxima ação. CI_FIRST, CONTRACT_CI_FIRST e UPGRADE_CI_FIRST priorizam automação; rotas híbridas também exigem esgotar testes autônomos antes de pedir intervenção. Nenhuma rota atribui PASS ou dispensa requisito físico. O plano é publicado no artefato de inventário.

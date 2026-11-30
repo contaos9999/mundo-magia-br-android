@@ -17,11 +17,15 @@ jobs:
       - name: Verificar integridade das matrizes originais
         run: sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
       - name: Auditar estrutura das matrizes e gerar inventário de campanha
-        run: python3 scripts/audit_baseline.py campaign-cases.csv
+        run: |
+          python3 scripts/audit_baseline.py campaign-cases.csv
+          python3 scripts/classify_remaining.py execution-routes.csv
       - uses: actions/upload-artifact@v4
         with:
           name: campaign-case-inventory
-          path: campaign-cases.csv
+          path: |
+            campaign-cases.csv
+            execution-routes.csv
           if-no-files-found: error
       - name: Testar coletor de evidências (fixtures isoladas)
         run: python3 scripts/test_collect_case_evidence.py
