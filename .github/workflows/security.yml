@@ -1,0 +1,101 @@
+name: Security evidence
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan tracked history without printing secrets
+        run: |
+          mkdir -p security-results
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/security-results:/reports" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:6b2d52241f9d176fc59e6e3b026ea52c98f390070587d9475d6ee2bc64941815 git --redact=100 --report-format json --report-path /reports/gitleaks.json /repo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-secret-report
+          path: security-results/gitleaks.json
+          if-no-files-found: error
+  dependency-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: python3 scripts/test_security_osv.py
+      - run: gradle -I scripts/security_inventory.init.gradle mmbSecurityInventory --no-daemon
+      - run: python3 scripts/security_osv.py security-inventory.json security-osv.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-dependency-report
+          path: |
+            security-inventory.json
+            security-osv.json
+          if-no-files-found: error
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: java-kotlin
+            mode: manual
+          - language: python
+            mode: none
+          - language: javascript-typescript
+            mode: none
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        if: matrix.mode == 'manual'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: matrix.mode == 'manual'
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+        if: matrix.mode == 'manual'
+      - if: matrix.mode == 'manual'
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.mode }}
+          queries: security-extended
+      - if: matrix.mode == 'manual'
+        run: gradle :app:assembleDebug :core:domain:classes --no-daemon
+      - uses: github/codeql-action/analyze@v4
+        with:
+          upload: never
+          output: security-results/codeql
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-codeql-${{ matrix.language }}
+          path: security-results/codeql/*.sarif
+          if-no-files-found: error

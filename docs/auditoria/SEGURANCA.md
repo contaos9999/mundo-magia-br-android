@@ -1,0 +1,7 @@
+# Auditoria de segurança do build padrão
+
+Repositório público confirmado. Workflow security.yml executa três conjuntos de controles gratuitos sem credenciais externas: Gitleaks CLI em imagem oficial fixada por digest, análise CodeQL (Java/Kotlin com build manual, Python e JavaScript/TypeScript), e consulta OSV em dependências Maven realmente resolvidas das configurações de runtime e testes. Nenhum segredo ou código é enviado à API OSV, apenas coordenadas de pacotes públicos do build padrão. Não usar este inventário para o SDK autenticado privado. CodeQL produz SARIF em artefatos sem upload para Code Scanning, evitando necessidade de configuração da conta.
+
+Uma execução bem-sucedida não é por si só uma declaração de inexistência de vulnerabilidades. Examinar todos os SARIF e achados, tratar causas e executar novamente. Não certificar T-RNF-10 até evidência efetiva de todos os controles, análise humana/assistida e resolução das ocorrências pertinentes. O inventário não cobre dependências do plugin Gradle, Android SDK, firmware ou serviços externos. Secret scanning não substitui revisão de configuração/armazenamento. Não publicar valores de credenciais; relatório redigido. Não alterar proteção de main ou contratar serviços.
+
+Referências oficiais: https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options ; https://github.com/github/codeql-action/blob/main/analyze/action.yml ; https://github.com/gitleaks/gitleaks/pkgs/container/gitleaks ; https://google.github.io/osv.dev/post-v1-querybatch/ .

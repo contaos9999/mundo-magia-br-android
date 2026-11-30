@@ -1,0 +1,44 @@
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+gradle.projectsEvaluated {
+    rootProject.tasks.register("mmbSecurityInventory") {
+        doLast {
+            def selected = [
+                ":app": ["debugRuntimeClasspath", "debugAndroidTestRuntimeClasspath"],
+                ":core:domain": ["runtimeClasspath", "testRuntimeClasspath"]
+            ]
+            def components = [:]
+            def contexts = []
+            selected.each { projectPath, names ->
+                def p = rootProject.project(projectPath)
+                names.each { name ->
+                    def cfg = p.configurations.getByName(name)
+                    assert cfg.canBeResolved
+                    def result = cfg.incoming.resolutionResult
+                    def failures = result.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+                    assert failures.empty : "Unresolved dependencies in " + projectPath + ":" + name
+                    def modules = result.allComponents.collect { it.id }.findAll { it instanceof ModuleComponentIdentifier }
+                    assert !modules.empty : "No resolved modules in " + projectPath + ":" + name
+                    def context = projectPath + ":" + name
+                    contexts << context
+                    modules.each { id ->
+                        def coord = id.group + ":" + id.module + ":" + id.version
+                        if (!components.containsKey(coord)) {
+                            components[coord] = [name: id.group + ":" + id.module, version: id.version, configurations: []]
+                        }
+                        components[coord].configurations << context
+                    }
+                }
+            }
+            def report = [schema: 1, configurations: contexts.sort(),
+                packages: components.values().collect { row ->
+                    row.configurations = row.configurations.unique().sort(); row
+                }.sort { it.name + ":" + it.version }]
+            def output = new File(rootProject.projectDir, "security-inventory.json")
+            output.text = JsonOutput.prettyPrint(JsonOutput.toJson(report)) + "\n"
+            println("Resolved public Maven coordinates: " + report.packages.size())
+        }
+    }
+}
