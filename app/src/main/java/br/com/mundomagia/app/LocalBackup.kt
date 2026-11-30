@@ -6,32 +6,37 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>)
+data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>,val school:List<SchoolCreditRow>)
 
 object LocalBackup {
     private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
     private fun validate(data:BackupData) {
-        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200)
+        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=700)
         val ids=data.profiles.map{it.id}.toSet()
         require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)})
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
             validId(it.id)&&it.profileId in ids&&it.simulated&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
         })
         require(data.favorites.map{it.profileId to it.spellId}.toSet().size==data.favorites.size&&data.favorites.all{it.profileId in ids&&SpellBook.byId(it.spellId)!=null})
+        require(data.school.map{it.profileId to it.lessonId}.toSet().size==data.school.size&&data.school.all{it.profileId in ids&&it.rulesVersion==SchoolBook.rulesVersion&&it.completedAt>=0})
+        require(data.school.groupBy{it.profileId}.values.all{rows->SchoolBook.valid(rows.map{it.lessonId}.toSet())})
     }
     private fun encode(data:BackupData):ByteArray {
         validate(data)
         fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
         return JSONObject().apply{
-            put("schema",1)
+            put("schema",2)
             put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
             put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
             put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
+            put("school",arr(data.school.map{JSONObject().put("profileId",it.profileId).put("lessonId",it.lessonId).put("rulesVersion",it.rulesVersion).put("completedAt",it.completedAt)}))
         }.toString().toByteArray(Charsets.UTF_8)
     }
     private fun decode(bytes:ByteArray):BackupData {
         val root=JSONObject(bytes.toString(Charsets.UTF_8))
-        require(root.getInt("schema")==1&&root.keys().asSequence().toSet()==setOf("schema","profiles","attempts","favorites"))
+        val version=root.getInt("schema");require(version in 1..2)
+        val keys=setOf("schema","profiles","attempts","favorites")+(if(version==2)setOf("school") else emptySet())
+        require(root.keys().asSequence().toSet()==keys)
         fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
             val a=root.getJSONArray(name);require(a.length()<=max)
             return (0 until a.length()).map{read(a.getJSONObject(it))}
@@ -39,12 +44,13 @@ object LocalBackup {
         val data=BackupData(
             list("profiles",100){ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
             list("attempts",10000){PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
-            list("favorites",5200){FavoriteRow(it.getString("profileId"),it.getString("spellId"))}
+            list("favorites",5200){FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
+            if(version==2)list("school",700){SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList()
         )
         validate(data);return data
     }
     suspend fun export(db:LocalDatabase,password:CharArray):ByteArray {
-        val data=db.withTransaction{val dao=db.dao();BackupData(dao.profiles(),dao.allAttempts(),dao.allFavorites())}
+        val data=db.withTransaction{val dao=db.dao();BackupData(dao.profiles(),dao.allAttempts(),dao.allFavorites(),dao.allSchoolCredits())}
         val plain=encode(data)
         return try{BackupCipher.encrypt(plain,password)}finally{plain.fill(0)}
     }
@@ -58,6 +64,7 @@ object LocalBackup {
             data.profiles.forEach{dao.createProfile(it)}
             data.attempts.forEach{dao.recordAttempt(it)}
             data.favorites.forEach{check(dao.addFavorite(it)!=-1L)}
+            data.school.forEach{dao.recordSchoolCredit(it)}
         }
         return data.profiles.size
     }

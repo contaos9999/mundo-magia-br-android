@@ -62,6 +62,8 @@ import java.util.UUID
             val accepted=candidate.spellId==g.id
             scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+        SchoolPanel(db,p,ready&&!busy,onProfileChange)
+        HorizontalDivider()
         Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
         TouchTrainingPad(target,ready&&!busy,onStart=onProfileChange,onComplete={points->
