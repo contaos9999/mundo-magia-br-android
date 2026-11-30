@@ -15,7 +15,13 @@ data class FavoriteRow(val profileId:String,val spellId:String)
 data class SchoolCreditRow(val profileId:String,val lessonId:String,val rulesVersion:Int,val completedAt:Long)
 @Entity(tableName="duel_results")
 data class DuelResultRow(@PrimaryKey val matchId:String,val firstId:String,val secondId:String,val outcome:String,val completedAt:Long)
+@Entity(tableName="adventure_progress",primaryKeys=["profileId","story"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
+data class AdventureProgressRow(val profileId:String,val story:String,val version:Int,val node:String,val paused:Boolean)
 @Dao interface LocalDao {
+    @Query("SELECT * FROM adventure_progress WHERE profileId=:profileId AND story=:story") suspend fun adventure(profileId:String,story:String):AdventureProgressRow?
+    @Query("SELECT * FROM adventure_progress ORDER BY profileId,story") suspend fun allAdventures():List<AdventureProgressRow>
+    @Upsert suspend fun saveAdventure(row:AdventureProgressRow)
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun importLegacyAdventure(row:AdventureProgressRow):Long
     @Query("SELECT * FROM duel_results ORDER BY matchId") suspend fun allDuels():List<DuelResultRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun recordDuel(row:DuelResultRow)
     @Query("SELECT * FROM practice_attempts WHERE profileId=:profileId AND simulated=1 ORDER BY createdAt DESC,id LIMIT 1000") suspend fun recentPractice(profileId:String):List<PracticeRow>
@@ -34,7 +40,7 @@ data class DuelResultRow(@PrimaryKey val matchId:String,val firstId:String,val s
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1") suspend fun attempts(profileId:String):Int
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1") suspend fun successes(profileId:String):Int
 }
-@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class],version=5,exportSchema=true)
+@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class],version=6,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
     abstract fun dao():LocalDao
     companion object {
@@ -61,10 +67,16 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("CREATE TABLE IF NOT EXISTS duel_results (matchId TEXT NOT NULL PRIMARY KEY, firstId TEXT NOT NULL, secondId TEXT NOT NULL, outcome TEXT NOT NULL, completedAt INTEGER NOT NULL)")
             }
         }
+        val MIGRATION_5_6=object:Migration(5,6){
+            override fun migrate(db:SupportSQLiteDatabase){
+                db.execSQL("CREATE TABLE IF NOT EXISTS adventure_progress (profileId TEXT NOT NULL, story TEXT NOT NULL, version INTEGER NOT NULL, node TEXT NOT NULL, paused INTEGER NOT NULL, PRIMARY KEY(profileId,story), FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_adventure_progress_profileId ON adventure_progress(profileId)")
+            }
+        }
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5).build().also{instance=it}
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6).build().also{instance=it}
         }
     }
 }

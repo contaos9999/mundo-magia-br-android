@@ -69,7 +69,7 @@ import java.util.UUID
         HorizontalDivider()
         MiniGamesPanel()
         HorizontalDivider()
-        AdditionalAdventurePanel(p,speech,onProfileChange)
+        AdditionalAdventurePanel(db,p,speech,onProfileChange)
         HorizontalDivider()
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity)
         HorizontalDivider()

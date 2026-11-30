@@ -1,0 +1,46 @@
+package br.com.mundomagia.domain
+
+enum class SceneProvider { HA, MATTER_HA, HUE }
+data class ResidentialStep(val resource:String,val on:Boolean)
+data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow) {
+    fun valid():Boolean {
+        if(name.isBlank()||name.length>40||name.any{it.isISOControl()}||steps.size !in 1..6||steps.map{it.resource}.distinct().size!=steps.size)return false
+        return steps.all { s -> when(provider) {
+            SceneProvider.HA -> HomeEndpoint.parse(base,s.resource)?.let{it.base==base&&it.entity==s.resource}==true
+            SceneProvider.MATTER_HA -> LightTarget.parse(LightProvider.MATTER_VIA_HOME_ASSISTANT,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true
+            SceneProvider.HUE -> LightTarget.parse(LightProvider.PHILIPS_HUE,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true
+        } }
+    }
+}
+data class SceneStepResult(val step:ResidentialStep,val result:HomeObservation)
+data class SceneExecution(val steps:List<SceneStepResult>,val remaining:Int)
+interface ResidentialPort {
+    fun read(step:ResidentialStep):Boolean?
+    fun write(step:ResidentialStep):Boolean
+}
+/** A one-shot in-memory grant. Never serialized, scheduled in background or restored on restart. */
+class ResidentialGrant(private val scene:ResidentialScene,private val start:Long) {
+    private var consumed=false
+    @Synchronized fun execute(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
+        if(consumed)return SceneExecution(emptyList(),scene.steps.size)
+        consumed=true
+        val results=mutableListOf<SceneStepResult>()
+        fun permitted():Boolean {
+            val now=monotonic()
+            return pin&&confirmed&&scene.valid()&&active()&&now>=start&&now-start<60000&&scene.window.permits(wall())
+        }
+        for(step in scene.steps){
+            if(!permitted())break
+            val before=runCatching{port.read(step)}.getOrNull()
+            if(!permitted())break
+            if(before==null){results+=SceneStepResult(step,HomeObservation(HomeResult.UNAVAILABLE,null));break}
+            if(before==step.on){results+=SceneStepResult(step,HomeObservation(HomeResult.CONFIRMED,if(before)"on" else "off"));continue}
+            val sent=runCatching{port.write(step)}.getOrDefault(false)
+            val observed=if(sent&&permitted())runCatching{port.read(step)}.getOrNull() else null
+            val outcome=if(observed==step.on&&permitted())HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED
+            results+=SceneStepResult(step,HomeObservation(outcome,observed?.let{if(it)"on" else "off"}))
+            if(outcome!=HomeResult.CONFIRMED)break
+        }
+        return SceneExecution(results,scene.steps.size-results.size)
+    }
+}

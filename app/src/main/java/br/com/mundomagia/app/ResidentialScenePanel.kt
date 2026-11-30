@@ -1,0 +1,105 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import br.com.mundomagia.domain.*
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicBoolean
+
+internal object ResidentialSceneStorage {
+    fun encode(s:ResidentialScene):String {
+        require(s.valid())
+        return JSONObject().put("version",1).put("name",s.name).put("provider",s.provider.name).put("base",s.base)
+            .put("start",s.window.startMinute).put("end",s.window.endMinute).put("zone",s.window.zone)
+            .put("steps",JSONArray().apply{s.steps.forEach{put(JSONObject().put("resource",it.resource).put("on",it.on))}}).toString()
+    }
+    fun decode(raw:String):ResidentialScene {
+        require(raw.length<=8192)
+        val j=JSONObject(raw);require(j.keys().asSequence().toSet()==setOf("version","name","provider","base","start","end","zone","steps")&&j.getInt("version")==1)
+        val a=j.getJSONArray("steps");require(a.length() in 1..6)
+        return ResidentialScene(j.getString("name"),SceneProvider.valueOf(j.getString("provider")),j.getString("base"),
+            (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
+            SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone"))).also{require(it.valid())}
+    }
+}
+@Composable fun ResidentialScenePanel(vault:ParentPinVault,active:AtomicBoolean,stopEpoch:Int,onStopAll:()->Unit){
+    val context=LocalContext.current;val scope=rememberCoroutineScope()
+    val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
+    var saved by remember{mutableStateOf(runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.size<=20&&it.map{v->v.name}.distinct().size==it.size)}}.getOrNull())}
+    var name by remember{mutableStateOf("")};var base by remember{mutableStateOf("")};var resource by remember{mutableStateOf("")}
+    var provider by remember{mutableStateOf(SceneProvider.HA)};var on by remember{mutableStateOf(true)}
+    var steps by remember{mutableStateOf<List<ResidentialStep>>(emptyList())}
+    var from by remember{mutableStateOf("08:00")};var until by remember{mutableStateOf("22:00")};var zone by remember{mutableStateOf(ZoneId.systemDefault().id)}
+    var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
+    var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
+    val epoch by rememberUpdatedState(stopEpoch)
+    LaunchedEffect(stopEpoch){pending=null;token="";pin=""}
+    DisposableEffect(Unit){onDispose{active.set(false)}}
+    fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
+    fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
+    fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone)).also{require(it.valid())}}.getOrNull()
+    fun save(rows:List<ResidentialScene>):Boolean=runCatching{require(rows.size<=20);prefs.edit().putStringSet("definitions",rows.map(ResidentialSceneStorage::encode).toSet()).commit()}.getOrDefault(false)
+    fun execute(s:ResidentialScene){
+        if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
+        val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val started=SystemClock.elapsedRealtime()
+        pending=null;token="";pin="";busy=true;onStopAll();active.set(true);val expected=stopEpoch+1
+        scope.launch{
+            try{
+                val report=withContext(Dispatchers.IO){
+                    val permitted={active.get()&&SystemClock.elapsedRealtime()-started in 0..59999}
+                    val ha=HomeAssistantTransport(secret,permitted)
+                    val hue=HueLightAdapter(secret,cert,permitted)
+                    fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
+                    fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
+                    val port=object:ResidentialPort{
+                        override fun read(step:ResidentialStep):Boolean?=when(s.provider){
+                            SceneProvider.HUE->hue.read(light(step))
+                            SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
+                            SceneProvider.HA->when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null}
+                        }
+                        override fun write(step:ResidentialStep):Boolean=when(s.provider){
+                            SceneProvider.HUE->hue.set(light(step),step.on)
+                            SceneProvider.HA->ha.power(endpoint(step),step.on)
+                            SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
+                        }
+                    }
+                    ResidentialGrant(s,started).execute(vault.verify(pass),true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)
+                }
+                if(epoch==expected&&active.get())status=report.steps.joinToString("; "){it.step.resource+": "+when(it.result.result){HomeResult.CONFIRMED->"estado confirmado";HomeResult.UNAVAILABLE->"indisponível";HomeResult.BLOCKED->"bloqueado";HomeResult.REQUESTED_UNCONFIRMED->"pedido sem confirmação"}}+" | Não iniciadas: "+report.remaining
+            }catch(e:CancellationException){throw e}catch(_:Exception){status="Cena não confirmada; confira estados reais."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
+        }
+    }
+    Text("Cenas residenciais reais — experimental",style=MaterialTheme.typography.titleLarge)
+    Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
+    for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList()},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.HUE->"Hue direto"})})
+    OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)
+    OutlinedTextField(base,{base=it.take(100)},label={Text("HTTPS IP privado")},enabled=!busy)
+    OutlinedTextField(resource,{resource=it.take(100)},label={Text("Entidade ou UUID da luz")},enabled=!busy)
+    Row{Checkbox(checked=on,onCheckedChange={on=it},enabled=!busy);Text(if(on)"Ligar" else "Desligar")}
+    OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}){Text("Adicionar ação")}
+    steps.forEach{item->Row{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
+    OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy)
+    OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy)
+    OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy)
+    Button(enabled=!busy&&saved!=null,onClick={val s=definition();if(s==null){status="Definição inválida.";return@Button};val rows=(saved.orEmpty().filterNot{it.name==s.name}+s).sortedBy{it.name};if(save(rows)){saved=rows;status="Definição salva; nenhuma ação enviada."}else status="Falha ao salvar."}){Text("Salvar definição")}
+    if(saved==null)Text("Definições incompatíveis; dados preservados, edição bloqueada.")
+    for(s in saved.orEmpty())Row{
+        OutlinedButton(enabled=!busy,onClick={onStopAll();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
+        TextButton(enabled=!busy,onClick={val rows=saved.orEmpty().filterNot{it.name==s.name};if(save(rows))saved=rows else status="Falha ao excluir."}){Text("Excluir")}
+    }
+    OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
+    Button(enabled=!busy,onClick={pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução")}
+    pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)},confirmButton={Button(onClick={execute(s)}){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
+    OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
+    Text(status)
+}
