@@ -36,9 +36,9 @@ import kotlinx.coroutines.*
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()
         if(minute==null){status="Horário inválido.";return@Button}
         val plan=LightingSchedule(s,minute,days.toSet(),System.currentTimeMillis(),SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
-        val pass=pin.toCharArray();val secret=token.toCharArray();val cert=fingerprint;pin="";token="";busy=true
+        val generation=vault.generation();val pass=pin.toCharArray();val secret=token.toCharArray();val cert=fingerprint;pin="";token="";busy=true
         scope.launch{try{
-            val ok=withContext(Dispatchers.IO){pinVault.verify(pass)&&vault.install(plan,secret,cert)}
+            val ok=withContext(Dispatchers.IO){pinVault.verify(pass)&&vault.install(plan,secret,cert,generation)}
             status=if(ok)"Programação solicitada; consulte estado. Nenhum disparo imediato." else "Autorização recusada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{pass.fill('\u0000');secret.fill('\u0000');busy=false}}
     }){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}

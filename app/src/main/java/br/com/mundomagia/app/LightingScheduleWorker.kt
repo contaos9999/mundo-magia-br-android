@@ -50,16 +50,20 @@ internal class LightingScheduleVault(private val context:Context){
         }finally{plain.fill(0)}
     }
     fun status():String=synchronized(mutex){prefs.getString("status","Nenhuma programação.")!!}
+    fun generation():Long=synchronized(mutex){prefs.getLong("generation",0)}
     fun configured():Boolean=synchronized(mutex){prefs.contains("id")}
-    fun install(plan:LightingSchedule,secret:CharArray,cert:String):Boolean=synchronized(mutex){
+    fun install(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long):Boolean=synchronized(mutex){
+        if(generation()!=expectedGeneration)return@synchronized false
+        val definitions=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().map(ResidentialSceneStorage::decode)
+        if(plan.scene !in definitions)return@synchronized false
         require(plan.valid()&&secret.isNotEmpty()&&secret.size<=2048&&secret.none{it.isWhitespace()||it.isISOControl()}&&(plan.scene.provider!=SceneProvider.HUE||cert.matches(Regex("[0-9a-fA-F]{64}"))))
         val id=UUID.randomUUID().toString();val record=ScheduledLight(id,plan,secret,cert)
-        if(!prefs.edit().clear().putString("id",id).putString("encrypted",encode(record)).putLong("claim",0).putString("status","Autorização ativa por até sete dias.").commit())return@synchronized false
+        if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encode(record)).putLong("claim",0).putString("status","Autorização ativa por até sete dias.").commit())return@synchronized false
         try{
             val work=PeriodicWorkRequestBuilder<LightingScheduleWorker>(15,TimeUnit.MINUTES).setInputData(workDataOf("id" to id)).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,work)
             true
-        }catch(_:Exception){prefs.edit().clear().putString("status","Falha ao programar.").commit();false}
+        }catch(_:Exception){prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("status","Falha ao programar.").commit();false}
     }
     fun read(id:String):ScheduledLight?=synchronized(mutex){
         if(prefs.getString("id",null)!=id)return@synchronized null
@@ -74,7 +78,7 @@ internal class LightingScheduleVault(private val context:Context){
     fun report(id:String,message:String)=synchronized(mutex){if(active(id))prefs.edit().putString("status",message).commit()}
     fun revoke(id:String?=null,message:String="Programação revogada; comando em trânsito pode ter efeito.")=synchronized(mutex){
         if(id!=null&&!active(id))return@synchronized
-        check(prefs.edit().clear().putString("status",message).commit())
+        check(prefs.edit().clear().putLong("generation",generation()+1).putString("status",message).commit())
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
     }
 }
