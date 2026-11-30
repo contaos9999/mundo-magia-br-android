@@ -71,3 +71,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - I07 ARCore: disponibilidade, consentimento câmera, detectar plano, tocar e ancorar até cinco cristais, verificar posição ao mover levemente a câmera mantendo o corpo parado; limpar, sair, negar permissão, perder tracking e retornar ao 2D. Sem cloud/geospatial/oclusão avançada.
 
 - I08 Google Cast: após autorização e registro/hospedagem do receptor, build com ID real, selecionar receptor, autorizar exibição, verificar turnos e expiração, desligar receptor e preservar jogo local. Sem ID, botão deve permanecer inativo e LAN/Presentation disponíveis.
+
+- I09 Aventuras adicionais: completar duas rotas de cada história, resposta errada sem perda, pause/reabra/retome perfil, narração local e fallback textual, isolamento de outro perfil. Estado ainda não incluído no backup.

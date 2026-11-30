@@ -1,0 +1,49 @@
+package br.com.mundomagia.domain
+
+data class AdventureChoice(val label:String,val next:String?,val feedback:String)
+data class AdventureNode(val id:String,val text:String,val choices:List<AdventureChoice>,val complete:Boolean=false)
+data class AdventureStory(val id:String,val title:String,val start:String,val nodes:List<AdventureNode>){
+    init{
+        require(nodes.map{it.id}.toSet().size==nodes.size&&nodes.any{it.id==start})
+        require(nodes.all{n->(n.complete&&n.choices.isEmpty())||(!n.complete&&n.choices.isNotEmpty()&&n.choices.all{c->c.next==null||nodes.any{it.id==c.next}})})
+    }
+    fun node(id:String)=nodes.singleOrNull{it.id==id}
+}
+data class AdventureSave(val version:Int,val story:String,val node:String,val paused:Boolean)
+class AdventureRun(val story:AdventureStory,save:AdventureSave?=null){
+    init{require(save==null||(save.version==1&&save.story==story.id&&story.node(save.node)!=null))}
+    var node=story.node(save?.node?:story.start)!!;private set
+    var paused=save?.paused?:false;private set
+    fun pause(value:Boolean){paused=value}
+    fun choose(index:Int):String{
+        if(paused||node.complete)return "Aventura pausada ou concluída."
+        val choice=node.choices.getOrNull(index)?:return "Escolha inválida."
+        choice.next?.let{node=story.node(it)!!};return choice.feedback
+    }
+    fun save()=AdventureSave(1,story.id,node.id,paused)
+}
+object AdventureBook{
+    private fun c(label:String,next:String?,feedback:String="Caminho atualizado.")=AdventureChoice(label,next,feedback)
+    private fun n(id:String,text:String,vararg choices:AdventureChoice)=AdventureNode(id,text,choices.toList())
+    private fun end(text:String)=AdventureNode("end",text,emptyList(),true)
+    val stories=listOf(
+        AdventureStory("library","Biblioteca dos ecos","start",listOf(
+            n("start","Aurora ouviu um sussurro atrás de uma estante. Escolha um caminho.",c("Explorar a estante","shelf"),c("Investigar o mapa","map")),
+            n("shelf","Um livro imaginário está alto demais.",c("Accio","door"),c("Nox",null,"Tente um feitiço para convocar.")),
+            n("map","O mapa contém escrita invisível.",c("Aparecium","door"),c("Protego",null,"Tente revelar a escrita.")),
+            n("door","Uma porta fictícia bloqueia a sala.",c("Alohomora","end"),c("Reparo",null,"A porta não está quebrada.")),
+            end("A biblioteca foi descoberta. Aurora agradece sua ajuda."))),
+        AdventureStory("observatory","Observatório de estrelas de papel","start",listOf(
+            n("start","O observatório imaginário precisa de luz. Você prefere a escada ou o jardim?",c("Escada","stairs"),c("Jardim","garden")),
+            n("stairs","A escada está escura.",c("Lumos","star"),c("Nox",null,"Escolha a luz fictícia.")),
+            n("garden","As flores de papel desapareceram.",c("Orchideous","star"),c("Depulso",null,"Escolha o feitiço das flores.")),
+            n("star","Uma estrela de papel rasgou.",c("Reparo","end"),c("Accio",null,"A estrela precisa ser restaurada.")),
+            end("O céu de papel voltou a brilhar."))),
+        AdventureStory("river","Rio imaginário e a ponte","start",listOf(
+            n("start","Um rio de papel separa a escola do jardim.",c("Ponte","bridge"),c("Balsa de papel","boat")),
+            n("bridge","A ponte está partida.",c("Reparo","shield"),c("Lumos",null,"Escolha a restauração.")),
+            n("boat","A balsa imaginária está distante.",c("Accio","shield"),c("Nox",null,"Escolha convocar o objeto.")),
+            n("shield","Uma chuva de estrelas de papel aproxima-se.",c("Protego","end"),c("Orchideous",null,"Escolha um escudo fictício.")),
+            end("Você chegou ao jardim, sem acionar nenhum equipamento real.")))
+    )
+}

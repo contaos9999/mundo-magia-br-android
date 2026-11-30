@@ -91,7 +91,9 @@ class LocalSpeechLab(private val context:Context) {
             r.startListening(intent);deadline(token,10000)
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
     }
-    fun speak(spell:SpellEntry){
+    fun speak(spell:SpellEntry)=speakText(spell.name+". "+spell.meaning)
+    fun speakText(text:String){
+        if(text.length !in 1..500)return
         if(closed)return
         stop()
         val engine=tts
@@ -105,7 +107,7 @@ class LocalSpeechLab(private val context:Context) {
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"
-            if(engine.speak(spell.name+". "+spell.meaning,TextToSpeech.QUEUE_FLUSH,null,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
+            if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,null,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
         }catch(_:Exception){stop();status="Falha na narração local"}
     }
 }
