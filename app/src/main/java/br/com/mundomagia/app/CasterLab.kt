@@ -43,15 +43,15 @@ class CasterLab(private val abort: () -> Unit) {
     }
     fun attach(g: BluetoothGatt) {
         reset()
-        val matches=CasterKind.entries.filter { k ->
-            val s=g.getService(k.uuid(1))
-            val c=s?.getCharacteristic(k.uuid(2))
-            val n=s?.getCharacteristic(k.uuid(3))
-            c!=null && n!=null && (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)!=0 &&
-                (n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0 && n.getDescriptor(CasterProtocol.cccd)!=null
+        val driver=DriverRegistry.builtIn.resolve(g.services.map{it.uuid}.toSet())
+        if(driver==null){status="Serviço incompatível ou ambíguo; nenhum comando permitido";return}
+        val k=driver.kind
+        val s=g.getService(driver.service)?:return
+        val c=s.getCharacteristic(driver.command);val n=s.getCharacteristic(driver.notification)
+        if(c==null||n==null||(c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)==0||
+            (n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY)==0||n.getDescriptor(CasterProtocol.cccd)==null){
+            status="Características incompatíveis; nenhum comando permitido";return
         }
-        if(matches.size!=1){ status="Serviço incompatível ou ambíguo; nenhum comando permitido"; return }
-        val k=matches.single(); val s=g.getService(k.uuid(1)) ?: return
         gatt=g; kind=k; connectionToken=security.bind(k); command=s.getCharacteristic(k.uuid(2)); notify=s.getCharacteristic(k.uuid(3))
         battery=g.getService(CasterProtocol.batteryService)?.getCharacteristic(CasterProtocol.batteryCharacteristic)?.takeIf {
             (it.properties and BluetoothGattCharacteristic.PROPERTY_READ)!=0
