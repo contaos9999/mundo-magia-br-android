@@ -18,7 +18,7 @@ class LocalBackupTest {
     val p=UUID.randomUUID().toString();val q=UUID.randomUUID().toString();val pass="senha longa de teste".toCharArray()
     try{
         from.dao().createProfile(ProfileRow(p,"Aprendiz","LEFT"));from.dao().createProfile(ProfileRow(q,"Outro","RIGHT"))
-        from.dao().recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,"lab.line.up",true,true,1));from.dao().addFavorite(FavoriteRow(p,"lumos"))
+        from.dao().recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,"lab.line.up",true,true,1));from.dao().addFavorite(FavoriteRow(p,"lumos"));from.dao().recordSchoolCredit(SchoolCreditRow(p,"year1-light",1,1))
         val file=LocalBackup.export(from,pass)
         try{LocalBackup.restore(to,file,"senha inválida longa".toCharArray());fail("Senha incorreta aceita")}catch(_:Exception){}
         assertTrue(to.dao().profiles().isEmpty())
@@ -26,7 +26,7 @@ class LocalBackupTest {
         try{LocalBackup.restore(to,file,pass);fail("Conflito aceito")}catch(_:IllegalArgumentException){}
         assertEquals(listOf(q),to.dao().profiles().map{it.id})
         val clean=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
-        try{assertEquals(2,LocalBackup.restore(clean,file,pass));assertEquals(1,clean.dao().successes(p));assertEquals(listOf("lumos"),clean.dao().favorites(p))}
+        try{assertEquals(2,LocalBackup.restore(clean,file,pass));assertEquals(1,clean.dao().successes(p));assertEquals(listOf("lumos"),clean.dao().favorites(p));assertEquals("year1-light",clean.dao().schoolCredits(p).single().lessonId)}
         finally{clean.close()}
     }finally{pass.fill('\u0000');from.close();to.close()}
     Unit
