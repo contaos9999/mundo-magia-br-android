@@ -2,6 +2,9 @@ name: Historical APK upgrade laboratory
 on:
   pull_request:
     paths:
+      - 'app/src/main/**'
+      - 'app/build.gradle.kts'
+      - 'core/domain/src/main/**'
       - 'docs/auditoria/historical_versions.json'
       - 'scripts/historical_upgrade.py'
       - 'scripts/run_historical_pair.sh'
@@ -50,7 +53,17 @@ jobs:
             mkdir -p "$(dirname "$target")"
             python3 "$root/scripts/historical_upgrade.py" emit --key "$key" --output "$target"
             git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
-            (cd "$dir"; gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+            # Retry only a documented dependency-resolution infrastructure failure.
+            # Preserve source SHA and never retry a compilation/test failure as if it were success.
+            log="$RUNNER_TEMP/historical-$key-gradle.log"
+            if ! (cd "$dir"; gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
+              if grep -Fq "could not resolve plugin artifact 'com.google.devtools.ksp:" "$log"; then
+                echo "::warning::Historical KSP resolution failed; retrying the unchanged SHA with refreshed dependency metadata"
+                (cd "$dir"; gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --refresh-dependencies)
+              else
+                exit 1
+              fi
+            fi
             cp "$dir/app/build/outputs/apk/debug/app-debug.apk" "$dest/app.apk"
             cp "$dir/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" "$dest/test.apk"
             aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"

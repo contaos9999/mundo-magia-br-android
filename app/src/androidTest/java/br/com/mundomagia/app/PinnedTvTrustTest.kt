@@ -33,6 +33,14 @@ class PinnedTvTrustTest{
             assertTrue(trust.manager.acceptedIssuers.any{it.encoded.contentEquals(valid.certificate.encoded)})
         }
     }
+    @Test fun certificateSignedByImportedAnchorIsNotThePinnedLeaf(){
+        val anchor=HeldCertificate.Builder().commonName("fixture anchor").certificateAuthority(1).rsa2048().build()
+        val child=HeldCertificate.Builder().commonName("other server").signedBy(anchor).rsa2048().build()
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,"192.168.10.21",pin(anchor.certificate)))
+        val trust=checkNotNull(PinnedTvTrust.parse(target,anchor.certificatePem()))
+        assertTrue(runCatching{trust.manager.checkServerTrusted(arrayOf(child.certificate,anchor.certificate),"RSA")}.exceptionOrNull() is java.security.cert.CertificateException)
+        trust.manager.checkServerTrusted(arrayOf(anchor.certificate),"RSA")
+    }
     @Test fun realTlsHandshakeOnlySendsApplicationDataToPinnedLeaf(){
         val expected=HeldCertificate.Builder().commonName("localhost").rsa2048().build()
         val wrong=HeldCertificate.Builder().commonName("localhost").rsa2048().build()

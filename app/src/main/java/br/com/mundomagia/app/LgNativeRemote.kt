@@ -32,7 +32,7 @@ object LgNativeRemote {
         if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
         val ssl=trust.context()
         val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust.manager)
-            .certificatePinner(trust.pinner).hostnameVerifier{host,s->trust.exactHost(host,s)}
+            .certificatePinner(CertificatePinner.Builder().add(target.ip,CertificatePinner.pin(trust.certificate)).build()).hostnameVerifier{host,s->trust.exactHost(host,s)}
             .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).connectTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).build()
         val outcome=AtomicReference(LgResult.NOT_CONFIRMED);val latch=CountDownLatch(1)
         val secret=String(key)

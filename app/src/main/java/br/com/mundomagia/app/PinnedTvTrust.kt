@@ -14,10 +14,22 @@ import okhttp3.CertificatePinner
  */
 internal class PinnedTvTrust(private val target:NativeTvEndpoint,val certificate:X509Certificate){
     init{require(matches(target,certificate)){"Certificate fingerprint mismatch"}}
-    val manager:X509TrustManager=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).run{
+    private val platform:X509TrustManager=TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).run{
         val anchors=KeyStore.getInstance(KeyStore.getDefaultType()).apply{load(null);setCertificateEntry("verified-tv",certificate)}
         init(anchors)
         trustManagers.filterIsInstance<X509TrustManager>().single()
+    }
+    // Enforce the exact verified leaf during the handshake, not only after it.
+    // PKIX is always consulted; a descendant signed by the imported certificate is not enough.
+    val manager:X509TrustManager=object:X509TrustManager{
+        override fun getAcceptedIssuers()=platform.acceptedIssuers
+        override fun checkClientTrusted(chain:Array<X509Certificate>,authType:String){
+            platform.checkClientTrusted(chain,authType)
+        }
+        override fun checkServerTrusted(chain:Array<X509Certificate>,authType:String){
+            platform.checkServerTrusted(chain,authType)
+            if(chain.isEmpty()||!matches(target,chain[0]))throw java.security.cert.CertificateException("Server leaf does not match verified certificate")
+        }
     }
     val pinner=CertificatePinner.Builder().add(target.ip,CertificatePinner.pin(certificate)).build()
     fun context(keys:Array<KeyManager>?=null)=SSLContext.getInstance("TLS").apply{init(keys,arrayOf<TrustManager>(manager),null)}
