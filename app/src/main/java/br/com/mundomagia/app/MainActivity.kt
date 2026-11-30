@@ -82,6 +82,8 @@ class MainActivity: ComponentActivity() {
                 OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                 Text(result)
                 OutlinedButton(onClick={stopAll()}){Text("Parar tudo")}
+                HorizontalDivider()
+                IndependentV1Panel(::stopAll)
                 Text("Diagnóstico local: sem internet, sem microfone, sem gravação de MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
