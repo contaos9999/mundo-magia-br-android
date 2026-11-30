@@ -99,3 +99,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## O. Diagnóstico de TV direto
 - O01 Samsung REST HTTPS 8002, IP privado, pin de certificado previamente verificado, leitura somente de estado com tipo esperado, sem credenciais/redirect/HTTP claro. Conferir resposta no modelo real. LG 3001 e Android TV 6467 apenas handshake TLS sem pareamento nem comandos; não interpretar indisponibilidade como desligado. Referências de compatibilidade https://www.home-assistant.io/integrations/samsungtv/ , https://www.home-assistant.io/integrations/webostv/ , https://github.com/tronikos/androidtvremote2 .
+
+## P. Jogos persistentes
+- P01 Completar memória e quiz, desbloquear desafio mestre, pausar e reabrir o app, trocar perfis, retomar rodada confirmada sem duplicar pontos. Uma sequência de memória parcialmente digitada reinicia na mesma rodada. Testar backup cifrado schema 5 e restauração sem sobrescrita. Sem ranking remoto, varinha ou controle físico.

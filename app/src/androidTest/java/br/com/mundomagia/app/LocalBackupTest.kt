@@ -21,6 +21,9 @@ class LocalBackupTest {
         from.dao().recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,"lab.line.up",true,true,1));from.dao().addFavorite(FavoriteRow(p,"lumos"));from.dao().recordSchoolCredit(SchoolCreditRow(p,"year1-light",1,1));from.dao().recordDuel(DuelResultRow(UUID.randomUUID().toString(),p,q,"FIRST_WINS",1))
         from.dao().saveAdventure(AdventureProgressRow(p,"library",1,"shelf",true))
         from.dao().saveAdventure(AdventureProgressRow(p,"garden-bridge",1,"garden",false))
+        from.dao().saveMiniGame(MiniGameProgressRow(p,"MEMORY",3,false))
+        from.dao().saveMiniGame(MiniGameProgressRow(p,"SPELL_QUIZ",3,false))
+        from.dao().saveMiniGame(MiniGameProgressRow(p,"MASTER_QUIZ",1,true))
         val file=LocalBackup.export(from,pass)
         try{LocalBackup.restore(to,file,"senha inválida longa".toCharArray());fail("Senha incorreta aceita")}catch(_:Exception){}
         assertTrue(to.dao().profiles().isEmpty())
@@ -28,7 +31,7 @@ class LocalBackupTest {
         try{LocalBackup.restore(to,file,pass);fail("Conflito aceito")}catch(_:IllegalArgumentException){}
         assertEquals(listOf(q),to.dao().profiles().map{it.id})
         val clean=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
-        try{assertEquals(2,LocalBackup.restore(clean,file,pass));assertEquals(1,clean.dao().successes(p));assertEquals(listOf("lumos"),clean.dao().favorites(p));assertEquals("year1-light",clean.dao().schoolCredits(p).single().lessonId);assertEquals("FIRST_WINS",clean.dao().allDuels().single().outcome);assertEquals(AdventureProgressRow(p,"library",1,"shelf",true),clean.dao().adventure(p,"library"));assertTrue(clean.dao().adventure(q,"library")==null);assertEquals("garden",clean.dao().adventure(p,"garden-bridge")?.node)}
+        try{assertEquals(2,LocalBackup.restore(clean,file,pass));assertEquals(1,clean.dao().successes(p));assertEquals(listOf("lumos"),clean.dao().favorites(p));assertEquals("year1-light",clean.dao().schoolCredits(p).single().lessonId);assertEquals("FIRST_WINS",clean.dao().allDuels().single().outcome);assertEquals(AdventureProgressRow(p,"library",1,"shelf",true),clean.dao().adventure(p,"library"));assertTrue(clean.dao().adventure(q,"library")==null);assertEquals("garden",clean.dao().adventure(p,"garden-bridge")?.node);assertEquals(3,clean.dao().miniGames(p).size);assertTrue(clean.dao().miniGames(q).isEmpty());assertEquals(MiniGameProgressRow(p,"MASTER_QUIZ",1,true),clean.dao().miniGames(p).first{it.kind=="MASTER_QUIZ"})}
         finally{clean.close()}
     }finally{pass.fill('\u0000');from.close();to.close()}
     Unit

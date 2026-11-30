@@ -198,5 +198,29 @@
     "method": "restrictedEndpointAndSamsungResponse",
     "scope": "Parser e endpoint; sem conexão TV real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MiniGameTest",
+    "method": "restoresAndUnlocksMasterOnlyAfterBothChallenges",
+    "scope": "Desbloqueio e retomada no domínio, sem UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Backup cifrado e isolamento dos jogos; sem UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MiniGamePersistenceTest",
+    "method": "resumesAfterDatabaseReopenWithoutDuplicateRounds",
+    "scope": "Pausa, reabertura do banco e deduplicação de progresso; sem UI.",
+    "coverage": "PARTIAL"
   }
 ]
