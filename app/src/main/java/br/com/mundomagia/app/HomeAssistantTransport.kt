@@ -7,14 +7,15 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 /** Standard TLS trust and hostname verification; no trust-all, redirects, proxy or retries. */
-class HomeAssistantTransport(private val token:CharArray):HomeTransport {
+class HomeAssistantTransport(private val token:CharArray,private val active:()->Boolean):HomeTransport {
     private fun request(endpoint:HomeEndpoint,path:String,body:String?):Pair<Int,String>{
+        check(active())
         val c=URL(endpoint.base+path).openConnection(Proxy.NO_PROXY) as HttpsURLConnection
         try{
             c.instanceFollowRedirects=false;c.connectTimeout=5000;c.readTimeout=5000
             c.useCaches=false;c.setRequestProperty("Authorization","Bearer "+String(token));c.setRequestProperty("Accept","application/json")
-            if(body!=null){c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/json");val bytes=body.toByteArray(Charsets.UTF_8);c.setFixedLengthStreamingMode(bytes.size);c.outputStream.use{it.write(bytes)}}
-            val status=c.responseCode
+            if(body!=null){c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/json");val bytes=body.toByteArray(Charsets.UTF_8);c.setFixedLengthStreamingMode(bytes.size);check(active());c.outputStream.use{check(active());it.write(bytes)}}
+            check(active());val status=c.responseCode
             if(status !in 200..299)return status to ""
             if(body!=null)return status to ""
             val result=c.inputStream.use{input->

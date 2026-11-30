@@ -17,14 +17,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 @Composable fun CameraEffectsPanel(activity:ComponentActivity,stopEpoch:Int,onStart:()->Unit){
-    var opened by remember{mutableStateOf(false)}
+    var requestedEpoch by remember{mutableStateOf<Int?>(null)}
+    val opened=requestedEpoch==stopEpoch
     var message by remember{mutableStateOf("Câmera desligada.")}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->message=if(ok)"Permissão concedida. Toque novamente para abrir a câmera." else "Câmera recusada; modo 2D permanece disponível."}
-    LaunchedEffect(stopEpoch){opened=false}
+    DisposableEffect(activity){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)requestedEpoch=null}
+        activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer)}
+    }
     Text("Efeitos sobre a câmera — prévia",style=MaterialTheme.typography.titleLarge)
     Text("Sobreposição 2D na imagem ao vivo, sem gravação, foto ou rastreamento espacial. Não caminhe olhando pela tela.")
-    Button(enabled=!opened,onClick={onStart();if(activity.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)opened=true else permission.launch(Manifest.permission.CAMERA)}){Text("Abrir câmera local")}
-    OutlinedButton(enabled=opened,onClick={opened=false;message="Câmera encerrada."}){Text("Fechar câmera")}
+    Button(enabled=!opened,onClick={onStart();if(activity.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)requestedEpoch=stopEpoch+1 else permission.launch(Manifest.permission.CAMERA)}){Text("Abrir câmera local")}
+    OutlinedButton(enabled=opened,onClick={requestedEpoch=null;message="Câmera encerrada."}){Text("Fechar câmera")}
     if(opened){
         val controller=remember{LifecycleCameraController(activity).apply{setEnabledUseCases(0)}}
         DisposableEffect(controller){

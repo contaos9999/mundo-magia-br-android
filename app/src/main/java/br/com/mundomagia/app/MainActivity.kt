@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 class MainActivity: ComponentActivity() {
     private lateinit var lab: BleLab
     private var stopEpoch by mutableIntStateOf(0)
+    private val homeActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var speech:LocalSpeechLab
     private lateinit var pinVault:ParentPinVault
     private val policy=SessionPolicy()
@@ -87,16 +88,16 @@ class MainActivity: ComponentActivity() {
                 HorizontalDivider()
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
-                IndependentV1Panel(::stopAll,speech,stopEpoch)
+                IndependentV1Panel(::stopAll,speech,stopEpoch,this@MainActivity)
                 HorizontalDivider()
                 VirtualHomePanel(::stopAll)
                 HorizontalDivider()
-                HomeIntegrationPanel(pinVault,stopEpoch,::stopAll)
+                HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
                 HorizontalDivider()
                 LocalVisualPanel(::stopAll)
                 HorizontalDivider()
                 CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
-                Text("Diagnóstico local: sem gravação de áudio, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
+                Text("Diagnóstico local: sem gravação de áudio, imagens, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
     }
@@ -122,7 +123,7 @@ class MainActivity: ComponentActivity() {
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
         pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
     }
-    private fun stopAll(){stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){homeActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }

@@ -8,29 +8,28 @@ import kotlinx.coroutines.*
 import br.com.mundomagia.domain.*
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable fun HomeIntegrationPanel(vault:ParentPinVault,stopEpoch:Int,onStart:()->Unit){
+@Composable fun HomeIntegrationPanel(vault:ParentPinVault,stopEpoch:Int,active:AtomicBoolean,onStart:()->Unit){
     val scope=rememberCoroutineScope()
     var url by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var confirmPin by remember{mutableStateOf("")}
     var enrolled by remember{mutableStateOf(vault.enrolled())}
     var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Integração real ainda não homologada.")}
     var ask by remember{mutableStateOf<HomeOperation?>(null)}
-    val active=remember{AtomicBoolean(false)}
     val latestEpoch by rememberUpdatedState(stopEpoch)
     DisposableEffect(Unit){onDispose{active.set(false)}}
-    LaunchedEffect(stopEpoch){active.set(false);ask=null;token="";pin="";confirmPin=""}
+    LaunchedEffect(stopEpoch){ask=null;token="";pin="";confirmPin="";enrolled=vault.enrolled()}
     fun execute(operation:HomeOperation){
         val endpoint=HomeEndpoint.parse(url,entity)?:run{message="Use HTTPS com IP privado e entidade light ou media_player.";return}
         if(!enrolled||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}){message="PIN e token válidos são obrigatórios.";return}
         val secret=token.toCharArray();val pass=pin.toCharArray()
         token="";pin="";ask=null;busy=true
         // Does not reuse a BLE session or trigger from speech/gesture.
-        active.set(true);val epoch=latestEpoch
+        onStart();active.set(true);val epoch=stopEpoch+1
         scope.launch {
             try{
                 val result=withContext(Dispatchers.IO){
                     val verified=vault.verify(pass)
-                    ExplicitHomeAction.execute(endpoint,operation,verified,true,HomeAssistantTransport(secret)){active.get()}
+                    ExplicitHomeAction.execute(endpoint,operation,verified,true,HomeAssistantTransport(secret){active.get()}){active.get()}
                 }
                 if(active.get()&&epoch==latestEpoch)message=when(result.result){
                     HomeResult.CONFIRMED->"Estado confirmado pela API: "+result.state

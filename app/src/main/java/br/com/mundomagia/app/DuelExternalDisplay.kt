@@ -19,7 +19,7 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
     override fun onCreate(state:Bundle?){super.onCreate(state);view=TextView(context).apply{text=current;textSize=32f;setPadding(48,48,48,48);setTextColor(android.graphics.Color.WHITE);setBackgroundColor(0xff17182c.toInt())};setContentView(view!!)}
     fun update(value:String){current=value;view?.text=value}
 }
-@Composable fun DuelExternalDisplay(state:DuelState?,stopEpoch:Int){
+@Composable fun DuelExternalDisplay(state:DuelState?,stopEpoch:Int,activity:androidx.activity.ComponentActivity){
     val context=LocalContext.current
     val manager=remember(context){context.getSystemService(DisplayManager::class.java)}
     var displays by remember{mutableStateOf<List<Display>>(emptyList())}
@@ -35,8 +35,12 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
         manager?.registerDisplayListener(listener,Handler(Looper.getMainLooper()));listener.onDisplayAdded(0)
         onDispose{manager?.unregisterDisplayListener(listener);close()}
     }
+    DisposableEffect(activity){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)close()}
+        activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer);close()}
+    }
     LaunchedEffect(stopEpoch){close()}
-    LaunchedEffect(state,screen){val s=state;screen?.update(if(s==null)"Arena virtual" else "Jogador 1: "+s.first.life+"   |   Jogador 2: "+s.second.life+"\nTurno: "+s.turn+"\n"+(s.outcome?.name?:"Duelo em andamento"))}
+    LaunchedEffect(state,screen){val s=state;screen?.update(if(s==null)"Arena virtual" else "Jogador 1: "+s.first.life+"   |   Jogador 2: "+s.second.life+"\nTurno: "+s.turn+"\n"+(when(s.outcome){br.com.mundomagia.domain.DuelOutcome.FIRST_WINS->"Jogador 1 venceu";br.com.mundomagia.domain.DuelOutcome.SECOND_WINS->"Jogador 2 venceu";br.com.mundomagia.domain.DuelOutcome.DRAW->"Empate";null->"Duelo em andamento"}))}
     Text("Tela externa Android",style=MaterialTheme.typography.titleMedium)
     Text("Conecte primeiro uma tela compatível pelo sistema. A saída é somente leitura e não envia nomes, perfis ou credenciais. Não é um receptor universal de Smart TV.")
     if(displays.isEmpty())Text("Nenhuma tela de apresentação disponível.")
