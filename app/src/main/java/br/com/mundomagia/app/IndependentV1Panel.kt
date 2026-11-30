@@ -29,6 +29,7 @@ import java.util.UUID
     var difficulty by remember{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
     var favoritesOnly by remember{mutableStateOf(false)}
+    var target by remember{mutableStateOf(LabGesture.UP)}
     suspend fun refresh(p:ProfileRow?){
         profiles=dao.profiles();active=p?.let{row->profiles.firstOrNull{it.id==row.id}}
         attempts=active?.let{dao.attempts(it.id)}?:0;successes=active?.let{dao.successes(it.id)}?:0
@@ -61,6 +62,21 @@ import java.util.UUID
             val accepted=candidate.spellId==g.id
             scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+        Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
+        for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
+        TouchTrainingPad(target,ready&&!busy,onStart=onProfileChange,onComplete={points->
+            if(!busy){
+                busy=true
+                val now=SystemClock.elapsedRealtime()
+                val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
+                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,0.85)
+                val expected=target;val accepted=result.spellId==expected.id
+                scope.launch{try{
+                    dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))
+                    refresh(p);status=if(accepted)"Traçado de treino aceito" else "Traçado não reconhecido como a guia; tente novamente."
+                }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
+            }
+        })
     }
     Text(status)
     HorizontalDivider()
