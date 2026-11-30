@@ -17,7 +17,7 @@ import kotlinx.coroutines.*
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
     var ask by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf(vault.status())}
-    Text("Programação autônoma de iluminação",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Programação autônoma de iluminação",large=true)
     Text("Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
     Button(enabled=!busy,onClick={
         selected=null;scenes=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}.getOrDefault(emptyList())

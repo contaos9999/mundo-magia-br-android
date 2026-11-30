@@ -20,7 +20,7 @@ import kotlinx.coroutines.CancellationException
     LaunchedEffect(profile.id){try{reloadRanking()}catch(e:CancellationException){throw e}catch(_:Exception){message="Ranking indisponível"}}
     DisposableEffect(profile.id){onDispose{game?.stop()}}
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
-    Text("V4.0 — Arena virtual",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("V4.0 — Arena virtual",large=true)
     Text("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
     FilterChip(selected=opponent=="virtual-bot",onClick={opponent="virtual-bot"},label={Text("Guardião virtual")})
     for(p in profiles.filter{it.id!=profile.id})FilterChip(selected=opponent==p.id,onClick={opponent=p.id},label={Text(p.nickname)})
@@ -53,6 +53,6 @@ import kotlinx.coroutines.CancellationException
     DuelExternalDisplay(state,stopEpoch,activity)
     TvLanPanel(state,stopEpoch,activity)
     OptionalCastPanel(state,stopEpoch,activity)
-    Text("Ranking familiar local persistente",style=MaterialTheme.typography.titleMedium)
+    AccessibleSectionTitle("Ranking familiar local persistente",large=false)
     for((id,score) in scores)Text(name(id)+": "+score+" pontos")
 }

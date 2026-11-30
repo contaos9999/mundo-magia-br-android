@@ -66,6 +66,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
                 Text("Prévia cumulativa V0.1–V5.0 • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
+                AccessibleEmergencyStop(::emergencyStop)
                 Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Integração residencial experimental com autorização explícita, inclusive sessão única de voz; sem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
@@ -78,19 +79,19 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HorizontalDivider()
                 PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
                 HorizontalDivider()
-                Text("Diagnóstico técnico",style=MaterialTheme.typography.titleLarge)
+                AccessibleSectionTitle("Diagnóstico técnico",large=true)
                 Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
                 Button(enabled=pendingReport==null,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
                 OutlinedButton(enabled=pendingReport==null,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")}
                 Text(exportStatus)
                 HorizontalDivider()
-                Text("Simulador isolado",style=MaterialTheme.typography.titleLarge)
+                AccessibleSectionTitle("Simulador isolado",large=true)
                 Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
                 Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
                 for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
                 OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                 Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-                OutlinedButton(onClick={stopAll();runCatching{LightingScheduleVault(this@MainActivity).revoke()}.onFailure{result="Sessões locais encerradas; revogação da programação não confirmada."}}){Text("Parar tudo, inclusive programação")}
+                AccessibleEmergencyStop(::emergencyStop)
                 HorizontalDivider()
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
@@ -145,6 +146,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
         pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
     }
+    private fun emergencyStop(){stopAll();runCatching{LightingScheduleVault(this).revoke()}.onFailure{result="Sessões locais encerradas; revogação da programação não confirmada."}}
     private fun stopAll(){homeActive.set(false);sceneActive.set(false);spellActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}

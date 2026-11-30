@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Operação não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
         }
     }
-    Text("Home Assistant — integração real experimental",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Home Assistant — integração real experimental",large=true)
     Text("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token apenas nesta operação, sem backup. O envio não garante atuação.")
     if(!enrolled){
         OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy)

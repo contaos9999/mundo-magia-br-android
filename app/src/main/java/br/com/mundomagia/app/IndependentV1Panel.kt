@@ -37,7 +37,7 @@ import java.util.UUID
         favorites=active?.let{dao.favorites(it.id).toSet()}?:emptySet()
     }
     LaunchedEffect(dao){try{refresh(null);ready=true;status="Escolha ou crie um perfil."}catch(e:CancellationException){throw e}catch(_:Exception){status="Banco indisponível; dados preservados."}}
-    Text("Prévia V1.0 — Magia Essencial",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Prévia V1.0 — Magia Essencial",large=true)
     Text("Perfis locais e treino simulado. Nenhum comando físico.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     Row { Checkbox(checked=left,onCheckedChange={left=it},enabled=ready&&!busy);Text("Canhoto") }
@@ -77,7 +77,7 @@ import java.util.UUID
         HorizontalDivider()
         PersonalThresholdPanel(p,onProfileChange,onChange={threshold=it})
         HorizontalDivider()
-        Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
+        AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
         TouchTrainingPad(target,ready&&!busy,onStart=onProfileChange,onComplete={points->
             if(!busy){
@@ -97,7 +97,7 @@ import java.util.UUID
     HorizontalDivider()
     LocalBackupPanel(db,onRestored={scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
     HorizontalDivider()
-    Text("Livro de feitiços — catálogo inicial",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("52 verbetes editoriais para consulta; compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true)
     Row { FilterChip(selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})

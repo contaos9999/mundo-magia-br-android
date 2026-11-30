@@ -38,7 +38,7 @@ import kotlinx.coroutines.*
         owner.lifecycle.addObserver(observer)
         onDispose{gate.revoke();owner.lifecycle.removeObserver(observer)}
     }
-    Text("Matter — comissionamento Android",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Matter — comissionamento Android",large=true)
     Text("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")})

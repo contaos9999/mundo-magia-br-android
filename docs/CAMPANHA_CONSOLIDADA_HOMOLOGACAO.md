@@ -114,3 +114,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## T. Combinação física e voz diagnóstica
 - T01 Após calibrar e validar modelo por perfil, capturar movimento real com quatro contatos e índices íntegros, finalizar e falar nome editorial em até três segundos; confirmar modelo, perfil, conexão, autorização e origem; recusar divergência, atraso, revogação, troca de perfil, narração e replay. Sem efeito físico, sem classificação operacional certificada. Verificar comportamento com microfone indisponível e perda de BLE.
+
+## U. Acessibilidade
+- U01 Navegar por cabeçalhos semânticos das seções principais, localizar botão de parada no início da tela, validar texto e alvo de toque em fonte 200%, TalkBack, contraste e leitura de feedback. Teste Compose isolado comprova cabeçalho e botão com fonte 200%, não auditoria integral de todos os fluxos nem WCAG.

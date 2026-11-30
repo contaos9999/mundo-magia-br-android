@@ -7,7 +7,7 @@ import br.com.mundomagia.domain.CasterKind
 
 @Composable
 fun CasterPanel(lab:CasterLab,vault:ParentPinVault,speech:LocalSpeechLab,stopEpoch:Int) {
-    Text("Laboratório da varinha e caixa",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Laboratório da varinha e caixa",large=true)
     Text(lab.status)
     val kind=lab.kind ?: return
     Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")

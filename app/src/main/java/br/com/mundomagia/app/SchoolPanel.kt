@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
             completed=credits.map{it.lessonId}.toSet();require(SchoolBook.valid(completed));ready=true;status="Progresso local carregado"
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso indisponível; dados preservados"}
     }
-    Text("V3.0 — Escola de magia, prévia local",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("V3.0 — Escola de magia, prévia local",large=true)
     Text("Sete anos, 28 lições e exames, com créditos anteriores preservados. Sem varinha, rede ou efeitos físicos.")
     if(!ready){Text(status);return}
     val progress=SchoolBook.progress(completed)

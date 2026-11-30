@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     val epoch by rememberUpdatedState(stopEpoch)
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){active.set(false);pin="";pairingToken="";confirmOff=false}}
     DisposableEffect(Unit){onDispose{active.set(false)}}
-    Text("Diagnóstico direto de Smart TV",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Diagnóstico direto de Smart TV",large=true)
     Text("Sem Home Assistant nesta consulta. Samsung: leitura de estado e desligamento experimental por token já pareado. LG e Android TV: somente confirmação de transporte TLS; pareamento e comandos ainda não disponíveis. O certificado precisa ser conferido por canal independente.")
     for(v in NativeTvBrand.entries)FilterChip(selected=brand==v,enabled=!busy,onClick={brand=v;fingerprint="";pairingToken=""},label={Text(when(v){NativeTvBrand.SAMSUNG->"Samsung";NativeTvBrand.LG_WEBOS->"LG webOS";NativeTvBrand.ANDROID_TV->"Android / Google TV"})})
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy)

@@ -246,5 +246,13 @@
     "method": "rejectsReplayMismatchRevokedAndLateVoice",
     "scope": "Rejeição de combinação diagnóstica física no domínio; voz e captura real pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AccessibleControlsTest",
+    "method": "headingAndStopAtDoubleFontScale",
+    "scope": "Componente isolado, semântica de cabeçalho, botão e fonte 200%; TalkBack e fluxos completos pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

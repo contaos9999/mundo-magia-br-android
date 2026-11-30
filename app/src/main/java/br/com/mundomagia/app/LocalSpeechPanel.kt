@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
     val context=LocalContext.current
     var permissionStatus by remember{mutableStateOf("")}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->permissionStatus=if(ok)"Permissão concedida. Toque novamente para iniciar a escuta." else "Microfone não autorizado."}
-    Text("Treino de voz local — experimental",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Treino de voz local — experimental",large=true)
     Text("Uma escuta de até 10 segundos, sem guardar áudio ou transcrição. Nenhum comando físico.")
     Button(enabled=!lab.listening&&!lab.speaking,onClick={
         onStart()

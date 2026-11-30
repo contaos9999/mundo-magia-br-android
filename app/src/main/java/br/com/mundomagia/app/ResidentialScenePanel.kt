@@ -101,7 +101,7 @@ internal object ResidentialSceneStorage {
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Cena não confirmada; confira estados reais."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
         }
     }
-    Text("Cenas residenciais reais — experimental",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
     Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
     for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList()},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
     OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)

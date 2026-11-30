@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma consulta.")}
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){active.set(false);pin="";token=""}}
     DisposableEffect(Unit){onDispose{active.set(false)}}
-    Text("Diagnóstico residencial ampliado",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Diagnóstico residencial ampliado",large=true)
     Text("Consulta autenticada via Home Assistant: tomada, climatização e alto-falante. Somente leitura; não identifica Echo/Alexa nem autoriza acionamento ou automação.")
     OutlinedTextField(base,{base=it.take(100)},label={Text("URL HTTPS privada do HA")},enabled=!busy)
     OutlinedTextField(entity,{entity=it.take(100)},label={Text("switch, climate ou media_player")},enabled=!busy)

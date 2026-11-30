@@ -53,7 +53,7 @@ import java.util.concurrent.atomic.AtomicBoolean
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
         }
     }
-    Text("Lumos / Nox — luz residencial experimental",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Lumos / Nox — luz residencial experimental",large=true)
     Text("Sessão de voz real única, com PIN, destino e ação escolhidos antes de escutar. Nenhum feitiço de treino, jogo ou simulação atua. Matter requer dispositivo já comissionado no Home Assistant.")
     for(v in LightProvider.entries)FilterChip(selected=provider==v,enabled=!busy,onClick={provider=v},label={Text(when(v){LightProvider.HOME_ASSISTANT->"Home Assistant";LightProvider.MATTER_VIA_HOME_ASSISTANT->"Matter via Home Assistant";LightProvider.PHILIPS_HUE->"Philips Hue direto"})})
     OutlinedTextField(value=url,onValueChange={url=it.take(100)},label={Text("HTTPS com IP privado")},enabled=!busy)

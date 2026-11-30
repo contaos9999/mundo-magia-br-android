@@ -5,7 +5,7 @@ import androidx.compose.runtime.*
 import br.com.mundomagia.domain.*
 
 @Composable fun PreferencesPanel(value:LocalPreferences,enabled:Boolean,onChange:(LocalPreferences)->Unit,status:String) {
-    Text("Configurações locais",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Configurações locais",large=true)
     Text("Idioma: Português (Brasil)")
     Row { Checkbox(checked=value.sound,enabled=enabled,onCheckedChange={onChange(value.copy(sound=it))});Text("Som do simulador") }
     Row { Checkbox(checked=value.reducedMotion,enabled=enabled,onCheckedChange={onChange(value.copy(reducedMotion=it))});Text("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas") }

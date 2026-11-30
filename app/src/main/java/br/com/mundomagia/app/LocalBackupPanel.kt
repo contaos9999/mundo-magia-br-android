@@ -51,7 +51,7 @@ import java.io.ByteArrayOutputStream
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Importação recusada: senha, integridade, versão ou conflito. Dados existentes preservados."}finally{pass.fill('\u0000');busy=false}
         }
     }
-    Text("Backup local cifrado",style=MaterialTheme.typography.titleLarge)
+    AccessibleSectionTitle("Backup local cifrado",large=true)
     Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
     OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
     OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},label={Text("Confirmar senha para exportar")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
