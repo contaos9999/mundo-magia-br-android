@@ -28,8 +28,8 @@ import java.net.NetworkInterface
     OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP privado do celular")},enabled=link==null)
     Button(enabled=link==null&&TvWire.privateIp(ip)!=null,onClick={
         var sender:TvLanSender?=null
-        sender=TvLanSender(ip){m->main.post{if(link===sender)message=m}}
-        link=sender;sender.update(TvFrame.from(state));sender.start()
+        val created=TvLanSender(ip){m->main.post{if(link===sender)message=m}}
+        sender=created;link=created;created.update(TvFrame.from(state));created.start()
     }){Text("Abrir sessão de pareamento")}
     link?.let{Text("Chave de uso único: "+it.code);Text("Expira após uma conexão ou 20 segundos. Não compartilhe fora da rede.")}
     OutlinedButton(onClick={stop();message="Transmissão encerrada."}){Text("Fechar sessão LAN")}

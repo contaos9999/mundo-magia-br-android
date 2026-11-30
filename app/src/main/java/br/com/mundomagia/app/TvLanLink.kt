@@ -62,6 +62,7 @@ class TvLanReceiver(private val address:String,private val key:ByteArray,private
                     val frame=TvWire.open(session,seq++,b);if(seq==1L)onStatus("Sessão autenticada.")
                     onFrame(frame)
                 }
+                if(running.get())onStatus("Sessão encerrada.")
             }catch(_:Exception){if(running.get())onStatus("Transmissão encerrada ou não autenticada.")}
             finally{session?.fill(0);stop()}
         }.start()

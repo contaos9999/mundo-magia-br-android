@@ -61,7 +61,7 @@ class MainActivity: ComponentActivity() {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
                 Text("Prévia cumulativa V0.1–V5.0 • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
-                Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Integração residencial experimental somente por comando explícito; sem homologação física.")
+                Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Integração residencial experimental com autorização explícita, inclusive sessão única de voz; sem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
                 lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
@@ -100,6 +100,7 @@ class MainActivity: ComponentActivity() {
                 LocalVisualPanel(::stopAll)
                 HorizontalDivider()
                 CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
+                OutlinedButton(onClick={stopAll();startActivity(android.content.Intent(this@MainActivity,SpatialArActivity::class.java))}){Text("Abrir realidade aumentada espacial (ARCore)")}
                 Text("Diagnóstico local: sem gravação de áudio, imagens, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }

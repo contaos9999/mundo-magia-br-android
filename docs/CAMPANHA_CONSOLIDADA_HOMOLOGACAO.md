@@ -60,3 +60,12 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - H06 Câmera: negar permissão e conferir 2D; conceder e abrir explicitamente, observar sobreposição na imagem ao vivo, fechar, sair do aplicativo e reabrir; não gravar imagem nem usar rastreamento espacial. Validar segurança física.
 
 - H07 Personalização do limiar: coletar deliberadamente exemplos positivos/negativos por perfil nos conjuntos separados; validar, recusar degradação ou insuficiência, conferir persistência e reversão. Não usar dados físicos nem interpretar métricas locais como validação do produto.
+
+## I. Expansão avançada — campanha única
+- I01 Matter via HA: vincular entidade light de dispositivo já comissionado por controlador autorizado, confirmar capacidades/estado, revogar acesso, desligar hub e testar núcleo offline. Comissionamento nativo ainda pendente.
+- I02 Hue direto: bridge própria, UUID da luz, chave de aplicação e SHA-256 do certificado verificado externamente; recusar pin incorreto/certificado expirado, confirmar estado sem repetir pedido incerto.
+- I03 Lumos/Nox: escolher ação e lâmpada, PIN, autorização explícita, escuta única local, confiança alta, expiração, rejeitar voz divergente/treino/simulação/narração, cancelar, testar falha de link e readback. Somente iluminação não crítica.
+- I04 Escola: 28 lições em sete anos, exames, pré-requisitos, revisão, créditos históricos, backup e retomada. Jogos memória/quiz: completar, errar, pausar e retomar.
+- I05 Aprendizado físico: perfis separados, exemplos IMU indexados, toque contínuo, treino e validação reservada, modelo cifrado e rollback; rejeitar lacunas, duplicatas, corpus insuficiente; nenhuma atuação por modelo diagnóstico. Medir desempenho real antes de habilitar classificação operacional.
+- I06 Receptor Android TV LAN: instalar APK compatível, IP privado e chave única, confirmar estado sem nomes, recusar chave incorreta e replay, fechar sessão/desconectar, manter jogo local; demais plataformas dependem de adaptadores/receptores próprios.
+- I07 ARCore: disponibilidade, consentimento câmera, detectar plano, tocar e ancorar até cinco cristais, verificar posição ao mover levemente a câmera mantendo o corpo parado; limpar, sair, negar permissão, perder tracking e retornar ao 2D. Sem cloud/geospatial/oclusão avançada.

@@ -31,8 +31,8 @@ class TvReceiverActivity:ComponentActivity(){
                 Button(enabled=!connected&&TvWire.privateIp(ip)!=null&&code.length==32,onClick={
                     val secret=TvWire.parseKey(code)?:return@Button;code="";close();connected=true
                     var receiver:TvLanReceiver?=null
-                    receiver=TvLanReceiver(ip,secret,{f->main.post{if(link===receiver)frame=f}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
-                    link=receiver;receiver.start()
+                    val created=TvLanReceiver(ip,secret,{f->main.post{if(link===receiver)frame=f}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
+                    receiver=created;link=created;created.start()
                 }){Text("Conectar")}
                 frame?.let{f->
                     Text("Jogador 1: "+f.life1,style=MaterialTheme.typography.headlineMedium);LinearProgressIndicator(progress={f.life1/100f},modifier=Modifier.fillMaxWidth())

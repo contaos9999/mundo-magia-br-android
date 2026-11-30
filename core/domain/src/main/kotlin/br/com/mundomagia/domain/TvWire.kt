@@ -27,7 +27,7 @@ object TvWire {
     }
     private fun hmac(key:ByteArray,bytes:ByteArray)=Mac.getInstance("HmacSHA256").apply{init(SecretKeySpec(key,"HmacSHA256"))}.doFinal(bytes)
     fun proof(key:ByteArray,challenge:ByteArray):ByteArray{require(key.size==16&&challenge.size==16);return hmac(key,"MMB-TV-1-proof".toByteArray()+challenge)}
-    fun validProof(key:ByteArray,challenge:ByteArray,proof:ByteArray)=MessageDigest.isEqual(proof(key,challenge),proof)
+    fun validProof(key:ByteArray,challenge:ByteArray,received:ByteArray)=MessageDigest.isEqual(proof(key,challenge),received)
     fun sessionKey(key:ByteArray,challenge:ByteArray)=hmac(key,"MMB-TV-1-frame".toByteArray()+challenge)
     const val FRAME_BYTES=40
     fun seal(key:ByteArray,seq:Long,frame:TvFrame):ByteArray{

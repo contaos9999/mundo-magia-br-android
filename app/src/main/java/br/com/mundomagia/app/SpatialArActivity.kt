@@ -1,0 +1,66 @@
+package br.com.mundomagia.app
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.opengl.GLSurfaceView
+import android.os.Bundle
+import android.view.MotionEvent
+import android.widget.*
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import com.google.ar.core.*
+import java.util.concurrent.atomic.AtomicReference
+
+/** Optional ARCore, local world tracking only. No cloud anchors, recording or geospatial API. */
+class SpatialArActivity:ComponentActivity(){
+    private var session:Session?=null
+    private var running=false
+    private var requestedInstall=false
+    private var permissionRequested=false
+    private lateinit var surface:GLSurfaceView
+    private lateinit var renderer:SpatialRenderer
+    private lateinit var label:TextView
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->if(ok)startAr() else fallback("Câmera recusada.")}
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
+        label=TextView(this).apply{setPadding(16,16,16,16);text="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
+        renderer=SpatialRenderer({session},{display?.rotation?:0},{m->runOnUiThread{if(!isFinishing)label.text=m}},{m->runOnUiThread{fallback(m)}})
+        surface=GLSurfaceView(this).apply{
+            setEGLContextClientVersion(2);preserveEGLContextOnPause=true;setRenderer(renderer)
+            renderMode=GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            setOnTouchListener{v,e->if(e.action==MotionEvent.ACTION_UP){renderer.tap(e.x,e.y);v.performClick()};true}
+        }
+        val clear=Button(this).apply{text="Remover objetos";setOnClickListener{renderer.clearRequested.set(true)}}
+        val exit=Button(this).apply{text="Voltar ao modo 2D";setOnClickListener{finish()}}
+        setContentView(LinearLayout(this).apply{
+            orientation=LinearLayout.VERTICAL;addView(label);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));addView(clear);addView(exit)
+        })
+    }
+    override fun onResume(){super.onResume();startAr()}
+    private fun startAr(){
+        if(running||isFinishing)return
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            if(!permissionRequested){permissionRequested=true;permission.launch(Manifest.permission.CAMERA)}
+            return
+        }
+        try{
+            val availability=ArCoreApk.getInstance().checkAvailability(this)
+            if(availability.isTransient){label.text="Verificando compatibilidade AR; toque em voltar se indisponível.";surface.postDelayed({if(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))startAr()},250);return}
+            if(!availability.isSupported){fallback("ARCore não suportado.");return}
+            if(session==null){
+                if(ArCoreApk.getInstance().requestInstall(this,!requestedInstall)==ArCoreApk.InstallStatus.INSTALL_REQUESTED){requestedInstall=true;return}
+                val s=Session(this)
+                s.configure(Config(s).apply{planeFindingMode=Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL;cloudAnchorMode=Config.CloudAnchorMode.DISABLED;geospatialMode=Config.GeospatialMode.DISABLED;updateMode=Config.UpdateMode.LATEST_CAMERA_IMAGE})
+                session=s
+            }
+            session!!.resume();running=true;renderer.resetTexture();surface.onResume()
+        }catch(_:Exception){fallback("AR espacial indisponível.")}
+    }
+    private fun fallback(reason:String){if(isFinishing)return;Toast.makeText(this,reason+" O modo 2D continua disponível.",Toast.LENGTH_LONG).show();finish()}
+    override fun onPause(){
+        if(running){surface.onPause();renderer.releaseAnchors();runCatching{session?.pause()};running=false}
+        super.onPause()
+    }
+    override fun onDestroy(){runCatching{session?.close()};session=null;super.onDestroy()}
+}
