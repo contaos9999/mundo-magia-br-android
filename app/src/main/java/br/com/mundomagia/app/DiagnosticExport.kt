@@ -1,13 +1,17 @@
 package br.com.mundomagia.app
 import br.com.mundomagia.domain.DiagnosticReport
 import org.json.JSONObject
-fun DiagnosticReport.toSanitizedJson():String = JSONObject().apply {
-    put("schemaVersion",schemaVersion);put("mode",mode.name);put("androidApi",androidApi)
-    put("connection",connection.name);put("deviceKind",kind?.name?:JSONObject.NULL)
-    put("batteryPercent",battery?:JSONObject.NULL);put("firmware",firmware?:JSONObject.NULL)
-    put("scanError",scanError?:JSONObject.NULL);put("gattStatus",gattStatus?:JSONObject.NULL)
-    put("physicalVerification",physicalVerification)
+fun DiagnosticReport.toSanitizedJson():String {
+    // Rebuild even a copied in-memory report through the strict sanitization boundary.
+    val safe=DiagnosticReport.create(mode,androidApi,kind,connection==br.com.mundomagia.domain.ConnectionStage.NOTIFICATIONS_ENABLED,battery,firmware,scanError,gattStatus)
+    return JSONObject().apply {
+    put("schemaVersion",safe.schemaVersion);put("mode",safe.mode.name);put("androidApi",safe.androidApi)
+    put("connection",safe.connection.name);put("deviceKind",safe.kind?.name?:JSONObject.NULL)
+    put("batteryPercent",safe.battery?:JSONObject.NULL);put("firmware",safe.firmware?:JSONObject.NULL)
+    put("scanError",safe.scanError?:JSONObject.NULL);put("gattStatus",safe.gattStatus?:JSONObject.NULL)
+    put("physicalVerification",safe.physicalVerification)
 }.toString(2)
+}
 
 /** SHA-256 detects accidental changes; this is not a cryptographic identity signature. */
 object DiagnosticEnvelope{
@@ -19,6 +23,10 @@ object DiagnosticEnvelope{
             .put("report",JSONObject(report.toSanitizedJson())).toString()
         return JSONObject().put("envelopeVersion",1).put("payloadJson",body).put("payloadSha256",sha(body)).toString(2)
     }
+    fun write(output:java.io.OutputStream,raw:String){
+        require(verify(raw)){"Invalid diagnostic envelope"}
+        output.write(raw.toByteArray(Charsets.UTF_8))
+    }
     fun verify(raw:String):Boolean=runCatching{
         require(raw.length<=8192)
         val root=JSONObject(raw);require(root.keys().asSequence().toSet()==setOf("envelopeVersion","payloadJson","payloadSha256"))
@@ -26,6 +34,22 @@ object DiagnosticEnvelope{
         val body=root.getString("payloadJson")
         val expected=root.getString("payloadSha256")
         require(expected.matches(Regex("[a-f0-9]{64}")))
-        java.security.MessageDigest.isEqual(expected.toByteArray(),sha(body).toByteArray())
+        require(java.security.MessageDigest.isEqual(expected.toByteArray(),sha(body).toByteArray()))
+        val payload=JSONObject(body)
+        require(payload.keys().asSequence().toSet()==setOf("applicationId","versionName","versionCode","report"))
+        require(payload.getString("applicationId")==BuildConfig.APPLICATION_ID)
+        require(payload.getString("versionName").matches(Regex("[A-Za-z0-9.\\-]{1,64}"))&&payload.getInt("versionCode")>0)
+        val data=payload.getJSONObject("report")
+        fun number(name:String):Int?=if(data.isNull(name))null else (data.get(name) as? Int ?: error("Invalid number"))
+        fun value(name:String):String?=if(data.isNull(name))null else data.get(name) as? String ?: error("Invalid text")
+        val safe=DiagnosticReport.create(
+            br.com.mundomagia.domain.DiagnosticMode.valueOf(data.getString("mode")),data.getInt("androidApi"),
+            value("deviceKind")?.let{br.com.mundomagia.domain.CasterKind.valueOf(it)},
+            data.getString("connection")=="NOTIFICATIONS_ENABLED",number("batteryPercent"),value("firmware"),number("scanError"),number("gattStatus")
+        )
+        val canonical=JSONObject(safe.toSanitizedJson())
+        require(data.keys().asSequence().toSet()==canonical.keys().asSequence().toSet())
+        require(data.keys().asSequence().all{data.get(it)==canonical.get(it)})
+        true
     }.getOrDefault(false)
 }

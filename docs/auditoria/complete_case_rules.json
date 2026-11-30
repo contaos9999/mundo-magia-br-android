@@ -202,5 +202,41 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "criterion": "Reproduzir campeonato e verificar ordenação e desempate",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "criterion": "Reenviar resultado de duelo e tentar alterar pontuação sem autorização",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-34-02",
+    "criterion": "Exportar log e conferir proveniência, hash e remoção de segredos",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

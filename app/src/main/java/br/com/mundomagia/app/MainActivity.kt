@@ -52,7 +52,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         val report=pendingReport;pendingReport=null
         if(uri==null || report==null){exportStatus="Exportação cancelada";return@registerForActivityResult}
         lifecycleScope.launch {
-            try { withContext(Dispatchers.IO){contentResolver.openOutputStream(uri)?.use{it.write(report.toByteArray(Charsets.UTF_8))}?:error("Destino indisponível")};exportStatus="Relatório sanitizado salvo" }
+            try { withContext(Dispatchers.IO){contentResolver.openOutputStream(uri,"wt")?.use{DiagnosticEnvelope.write(it,report)}?:error("Destino indisponível")};exportStatus="Relatório sanitizado salvo" }
             catch(e:CancellationException){throw e} catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
         }
     }

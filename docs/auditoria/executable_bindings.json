@@ -1156,8 +1156,8 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
     "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
-    "scope": "Envelope real usado na exportação, proveniência, SHA-256, rejeição alteração, sanitização de firmware; BLE e seletor físico pendentes.",
-    "coverage": "PARTIAL"
+    "scope": "Exportação real por writer usado pela Activity em arquivo, proveniência, hash recalculado independentemente, sanitização, adulteração mesmo com hash recomputado, zero bytes em recusa.",
+    "coverage": "COMPLETE"
   },
   {
     "caseId": "T-RF-33-02",
@@ -1333,6 +1333,54 @@
     "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
     "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
     "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Campeonato determinístico e persistência real Room, consumidor ranking, empate por ID, autorização, duplicação e autor falso. Nenhuma escrita direta de pontuação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Campeonato determinístico e persistência real Room, consumidor ranking, empate por ID, autorização, duplicação e autor falso. Nenhuma escrita direta de pontuação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-077",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-078",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-079",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-021",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
     "coverage": "PARTIAL"
   }
 ]
