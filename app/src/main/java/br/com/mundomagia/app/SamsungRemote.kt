@@ -28,13 +28,7 @@ object SamsungRemote {
     fun off(target:NativeTvEndpoint,token:CharArray,pinVerified:Boolean,confirmed:Boolean,active:()->Boolean):SamsungCommandResult{
         if(target.brand!=NativeTvBrand.SAMSUNG||!pinVerified||!confirmed||!active()||token.size !in 1..64||token.any{it !in '0'..'9'})return SamsungCommandResult.BLOCKED
         if(NativeTvProbe.probe(target,active)!=NativeTvObservation.ON||!active())return SamsungCommandResult.NOT_SENT
-        val trust=object:X509TrustManager{
-            override fun getAcceptedIssuers()=emptyArray<X509Certificate>()
-            override fun checkClientTrusted(chain:Array<X509Certificate>,authType:String){throw java.security.cert.CertificateException("client")}
-            override fun checkServerTrusted(chain:Array<X509Certificate>,authType:String){
-                if(chain.isEmpty()||!NativeTvProbe.pinned(target,chain.first()))throw java.security.cert.CertificateException("pin")
-            }
-        }
+        val trust=PinnedTvTrust(target)
         val ssl=javax.net.ssl.SSLContext.getInstance("TLS").apply{init(null,arrayOf<javax.net.ssl.TrustManager>(trust),null)}
         val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust)
             .hostnameVerifier{host,session->runCatching{host==target.ip&&NativeTvProbe.pinned(target,session.peerCertificates.first() as X509Certificate)}.getOrDefault(false)}

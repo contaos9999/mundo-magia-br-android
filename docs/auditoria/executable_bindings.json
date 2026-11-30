@@ -1158,5 +1158,13 @@
     "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
     "scope": "Envelope real usado na exportação, proveniência, SHA-256, rejeição alteração, sanitização de firmware; BLE e seletor físico pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "actualCertificateOnlyExactPinAcceptedForEveryTvBrand",
+    "scope": "Certificados X509 reais do Android Keystore, pin exato e rejeição de folha diferente, cadeia vazia e autenticação de cliente. Handshake com TVs físicas pendente.",
+    "coverage": "PARTIAL"
   }
 ]

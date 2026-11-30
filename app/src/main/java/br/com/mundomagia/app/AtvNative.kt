@@ -40,19 +40,15 @@ object AtvNative {
             override fun getCertificateChain(alias:String?):Array<X509Certificate>?=if(alias=="local")chain else null
             override fun getPrivateKey(alias:String?):PrivateKey?=if(alias=="local")entry.privateKey else null
         }
-        val trust=object:X509TrustManager{
-            override fun getAcceptedIssuers()=emptyArray<X509Certificate>()
-            override fun checkClientTrusted(chain:Array<X509Certificate>,authType:String){throw java.security.cert.CertificateException("client")}
-            override fun checkServerTrusted(chain:Array<X509Certificate>,authType:String){
-                if(chain.isEmpty()||!NativeTvProbe.pinned(target,chain.first()))throw java.security.cert.CertificateException("pin")
-            }
-        }
+        val trust=PinnedTvTrust(target)
         val ssl=SSLContext.getInstance("TLS").apply{init(arrayOf<KeyManager>(manager),arrayOf<TrustManager>(trust),null)}
         val raw=Socket(Proxy.NO_PROXY)
         try{
             raw.connect(InetSocketAddress(target.ip,port),5000)
             val s=ssl.socketFactory.createSocket(raw,target.ip,port,true) as SSLSocket
-            s.soTimeout=5000;s.startHandshake();return s
+            s.soTimeout=5000;s.startHandshake()
+            trust.checkServerTrusted(arrayOf(s.session.peerCertificates.first() as X509Certificate),"RSA")
+            return s
         }catch(e:Exception){raw.close();throw e}
     }
     private fun paired(context:Context)=context.getSharedPreferences("atv-paired",Context.MODE_PRIVATE)
