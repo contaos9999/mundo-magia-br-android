@@ -1,0 +1,112 @@
+name: Historical APK upgrade laboratory
+on:
+  pull_request:
+    paths:
+      - 'docs/auditoria/historical_versions.json'
+      - 'scripts/historical_upgrade.py'
+      - 'scripts/run_historical_pair.sh'
+      - '.github/workflows/historical-upgrade.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: matrix
+        run: echo "matrix=$(python3 scripts/historical_upgrade.py matrix)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build real historical APKs on one runner with the same ephemeral debug signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          mkdir -p historical-apks
+          while read -r key sha schema version; do
+            if [ "$sha" = CHECKOUT ]; then sha="$(git rev-parse HEAD)"; fi
+            git cat-file -e "$sha^{commit}"
+            dir="$RUNNER_TEMP/historical-$key"
+            git worktree add --detach "$dir" "$sha"
+            test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+            dest="$root/historical-apks/$key"
+            mkdir -p "$dest"
+            # Add only the instrumented test harness, never change production sources.
+            target="$dir/app/src/androidTest/java/br/com/mundomagia/app/HistoricalUpgradeTest.kt"
+            mkdir -p "$(dirname "$target")"
+            python3 "$root/scripts/historical_upgrade.py" emit --key "$key" --output "$target"
+            git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
+            (cd "$dir"; gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+            cp "$dir/app/build/outputs/apk/debug/app-debug.apk" "$dest/app.apk"
+            cp "$dir/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" "$dest/test.apk"
+            aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+            "$aapt" dump badging "$dest/app.apk" | head -n 1 > "$dest/package.txt"
+            grep -F "versionCode='$version'" "$dest/package.txt"
+            printf 'commit=%s\nschema=%s\n' "$sha" "$schema" > "$dest/provenance.txt"
+            cat "$dest/package.txt" >> "$dest/provenance.txt"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$dest/app.apk" | grep 'certificate SHA-256 digest:' >> "$dest/provenance.txt"
+            git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
+            git worktree remove --force "$dir"
+          done < <(python3 scripts/historical_upgrade.py versions)
+          (cd historical-apks; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          test "$(grep 'certificate SHA-256 digest:' historical-apks/*/provenance.txt | cut -d: -f3- | sort -u | wc -l)" = 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-test-apks-not-for-distribution
+          path: historical-apks/
+          if-no-files-found: error
+          retention-days: 3
+  upgrade:
+    needs: build-versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.build-versions.outputs.matrix) }}
+    env:
+      PAIR_ID: ${{ matrix.id }}
+      ORIGIN: ${{ matrix.from }}
+      DESTINATION: ${{ matrix.to }}
+      ORIGIN_SCHEMA: ${{ matrix.schema }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: historical-test-apks-not-for-distribution
+          path: historical-apks
+      - uses: android-actions/setup-android@v4.0.3
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_historical_pair.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-upgrade-${{ matrix.id }}
+          path: historical-results/
+          if-no-files-found: error
