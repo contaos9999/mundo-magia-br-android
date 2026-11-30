@@ -25,6 +25,8 @@ jobs:
           if-no-files-found: error
       - name: Testar coletor de evidências (fixtures isoladas)
         run: python3 scripts/test_collect_case_evidence.py
+      - name: Testar contrato Alexa v3 (fixtures isoladas)
+        run: python3 -m unittest discover -s integrations/alexa -p 'test_*.py'
       - name: Testar receptor Web (fixture CAF)
         run: node tv-receiver/receiver.test.cjs
       - uses: actions/setup-java@v4

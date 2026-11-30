@@ -127,3 +127,7 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## X. Ledger cumulativo dos 257 casos
 - X01 Conferir o artefato consolidated-case-evidence do HEAD aplicável, todos os critérios originais e evidências dos cinco ambientes. Completar cada lacuna material, inclusive equipamento/firmware e evidência física quando aplicável. Não emitir PASS a partir de PARTIAL_PASS.
+
+## Y. Alexa e Matter — integrações oficiais condicionadas
+- Y01 Alexa: somente após OAuth, provedor de luz autorizado, reserva persistente, endpoint e vinculação de conta reais, verificar descoberta, ReportState, TurnOn/TurnOff com readback, token inválido, outro usuário, repetição e falha da rede. Handler v3 testado por fixtures; não controla Echo nem constitui skill publicada.
+- Y02 Matter nativo: completar SDK controlador, fabric/autorizações, descoberta, clusters e revogação conforme docs/MATTER_CONTROLE_NATIVO.md; não certificar a partir de RESULT_OK ou HA.
