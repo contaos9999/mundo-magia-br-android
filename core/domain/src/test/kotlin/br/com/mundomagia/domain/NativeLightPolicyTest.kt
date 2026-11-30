@@ -17,7 +17,7 @@ class NativeLightPolicyTest{
         port.state=NativeLightState(false,127,true)
         assertEquals(NativeLightResult.BLOCKED,act(NativeLightCommand.LEVEL,127))
         assertEquals(0,port.writes)
-        assertEquals(NativeLightResult.COMMAND_ACKNOWLEDGED,act(NativeLightCommand.ON))
+        assertEquals(NativeLightResult.REQUEST_UNCONFIRMED,act(NativeLightCommand.ON))
         assertEquals(1,port.writes)
         port.available=false
         assertEquals(NativeLightResult.UNAVAILABLE,act(NativeLightCommand.OFF))

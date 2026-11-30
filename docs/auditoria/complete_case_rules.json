@@ -94,5 +94,77 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "criterion": "Criar dois perfis, alternar e verificar isolamento de progresso",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "snapshotNeverMixesProfileProgressAndPreferences",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "criterion": "Buscar com e sem acentos, favoritar e verificar persistência por perfil",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "criterion": "Concluir percurso e conferir desbloqueios previstos",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "criterion": "Repetir exame e restaurar progresso; resultado consistente",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-36-01",
+    "criterion": "Executar fluxo gesto/efeito com fake determinístico",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "simulatedGestureThroughRealPolicyAndFakeEffectPort",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-37-01",
+    "criterion": "Migrar banco da versão anterior e verificar dados e esquema",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

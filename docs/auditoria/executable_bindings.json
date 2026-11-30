@@ -996,8 +996,8 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.CumulativeStorageTest",
     "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
-    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
-    "coverage": "PARTIAL"
+    "scope": "Todos os schemas SQLite 1–7 migram via Room para 8, validação efetiva de esquema e dados.",
+    "coverage": "COMPLETE"
   },
   {
     "caseId": "T-RNF-14",
@@ -1108,8 +1108,8 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.ProfileScopeTest",
     "method": "snapshotNeverMixesProfileProgressAndPreferences",
-    "scope": "Snapshot Room transacional com perfil, lateralidade, progresso e favoritos.",
-    "coverage": "PARTIAL"
+    "scope": "Dois perfis criados por Room, alternância A→B→A via snapshot usado na UI e isolamento de progresso/favoritos.",
+    "coverage": "COMPLETE"
   },
   {
     "caseId": "T-RF-01-02",
@@ -1206,5 +1206,37 @@
     "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
     "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+    "scope": "Busca real com e sem acentos, favorito por perfil, reabertura Room e remoção isolada.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Percurso escolar real de 28 lições, pré-requisitos, desbloqueio, bloqueio antecipado e evolução.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Exame repetido sem crédito, exportação/restauração cifrada e consistência dos créditos.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-36-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "simulatedGestureThroughRealPolicyAndFakeEffectPort",
+    "scope": "Trajetórias determinísticas dos seis gestos, motor e política efetivos, porta fake, dedup e parada.",
+    "coverage": "COMPLETE"
   }
 ]

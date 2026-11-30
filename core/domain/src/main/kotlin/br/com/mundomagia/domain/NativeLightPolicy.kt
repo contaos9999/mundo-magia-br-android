@@ -21,7 +21,9 @@ object NativeLightPolicy {
         if(before.on==null||(command==NativeLightCommand.LEVEL&&(!before.levelSupported||before.on!=true)))return NativeLightResult.BLOCKED to before
         if(!port.send(id,command,level)||!active())return NativeLightResult.REQUEST_UNCONFIRMED to null
         val after=port.read(id)
-        // Even a successful command followed by reported state is not physical or transport attestation.
-        return NativeLightResult.COMMAND_ACKNOWLEDGED to after
+        if(!active()||after==null)return NativeLightResult.REQUEST_UNCONFIRMED to null
+        val matches=when(command){NativeLightCommand.ON->after.on==true;NativeLightCommand.OFF->after.on==false;NativeLightCommand.LEVEL->after.on==true&&after.levelSupported&&after.level==level;NativeLightCommand.READ->false}
+        // Readback is still a report, not physical or transport attestation.
+        return (if(matches)NativeLightResult.COMMAND_ACKNOWLEDGED else NativeLightResult.REQUEST_UNCONFIRMED) to after
     }
 }

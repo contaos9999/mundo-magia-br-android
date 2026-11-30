@@ -55,6 +55,7 @@ class ProfileScopeTest{
             val second=ProfileSnapshots.load(db,"b")
             assertEquals(a,first.active);assertEquals(setOf("lumos"),first.favorites);assertEquals(1,first.successes)
             assertEquals(b,second.active);assertEquals(setOf("nox"),second.favorites);assertEquals(0,second.successes)
+            assertEquals(first,ProfileSnapshots.load(db,"a"))
             val unknown=ProfileSnapshots.load(db,"none")
             assertNull(unknown.active);assertTrue(unknown.favorites.isEmpty());assertEquals(0,unknown.attempts)
         }finally{db.close()}
