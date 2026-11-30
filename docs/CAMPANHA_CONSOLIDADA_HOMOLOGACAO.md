@@ -96,3 +96,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## N. Programação autônoma de iluminação
 - N01 Autorizar uma única luz própria por PIN, dias e horário, app fechado. WorkManager avalia a cada ~15 minutos; janela de 20 min e janela da cena devem ser respeitadas. Não repetir ocorrência reservada; testar relógio/reinício, sete dias, cancelamento, revogação por alteração de cenas, rede indisponível e estado incerto. Não programar tomadas, TV ou climatização. Cifra AES-GCM Keystore, segredo não exportado. Horário não garantido pelo Android; sem recuperação de horários perdidos. Referência https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work .
+
+## O. Diagnóstico de TV direto
+- O01 Samsung REST HTTPS 8002, IP privado, pin de certificado previamente verificado, leitura somente de estado com tipo esperado, sem credenciais/redirect/HTTP claro. Conferir resposta no modelo real. LG 3001 e Android TV 6467 apenas handshake TLS sem pareamento nem comandos; não interpretar indisponibilidade como desligado. Referências de compatibilidade https://www.home-assistant.io/integrations/samsungtv/ , https://www.home-assistant.io/integrations/webostv/ , https://github.com/tronikos/androidtvremote2 .
