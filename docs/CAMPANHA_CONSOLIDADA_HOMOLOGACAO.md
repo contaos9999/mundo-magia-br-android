@@ -151,3 +151,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA05 Catálogo pessoal opcional: livro original permanece disponível com flag desligada ou provedor falho, busca por nome normalizado, IDs separados e isolamento de perfil. Desligar som nas configurações: interromper narração ativa, manter texto e treino por toque; microfone só por solicitação explícita. Preferências indisponíveis mantêm narração desabilitada.
 
 - AA06 Escola/Aurora: completar lições pelo fluxo real, repetir resposta, verificar medalha única, nível e estágio por perfil, sem crédito por resposta errada. Verificar falha de provedor do catálogo pessoal e disponibilidade do livro original. Regras materiais candidatas T-RF-19-01/25-01 e T-INT-119.
+
+- AA07 Troca de perfil: alternar A/B durante treino, jogo ou sessão, conferir cancelamento da composição anterior e reinício do estado, snapshot transacional de lateralidade/progresso/favoritos, sem cruzamento de dados. Pareamento físico por perfil permanece dependente de prova específica.

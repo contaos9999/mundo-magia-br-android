@@ -29,27 +29,28 @@ import java.util.UUID
     var difficulty by remember{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
     var favoritesOnly by remember{mutableStateOf(false)}
-    var target by remember{mutableStateOf(LabGesture.UP)}
+    var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
     var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
     suspend fun refresh(p:ProfileRow?){
-        profiles=dao.profiles();active=p?.let{row->profiles.firstOrNull{it.id==row.id}}
-        attempts=active?.let{dao.attempts(it.id)}?:0;successes=active?.let{dao.successes(it.id)}?:0
-        favorites=active?.let{dao.favorites(it.id).toSet()}?:emptySet()
+        val next=ProfileSnapshots.load(db,p?.id)
+        profiles=next.profiles;attempts=next.attempts;successes=next.successes;favorites=next.favorites
+        active=next.active
     }
+    fun clearActive(){active=null;attempts=0;successes=0;favorites=emptySet();favoritesOnly=false}
     LaunchedEffect(dao){try{refresh(null);ready=true;status="Escolha ou crie um perfil."}catch(e:CancellationException){throw e}catch(_:Exception){status="Banco indisponível; dados preservados."}}
     AccessibleSectionTitle("Prévia V1.0 — Magia Essencial",large=true)
     Text("Perfis locais e treino simulado. Nenhum comando físico.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     Row { Checkbox(checked=left,onCheckedChange={left=it},enabled=ready&&!busy);Text("Canhoto") }
     Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
-        val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
+        val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
         val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
         scope.launch{try{dao.createProfile(row);refresh(row);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
     }){Text("Criar perfil")}
     for(p in profiles)OutlinedButton(enabled=ready&&!busy,onClick={
-        busy=true;onProfileChange();scope.launch{try{refresh(p);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
+        busy=true;onProfileChange();clearActive();scope.launch{try{refresh(p);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
-    active?.let{p->
+    active?.let{p->ProfileScopedContent(p.id){
         Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
             val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
             val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT")
@@ -96,10 +97,10 @@ import java.util.UUID
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
             }
         })
-    }
+    }}
     Text(status)
     HorizontalDivider()
-    LocalBackupPanel(db,onRestored={scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
+    LocalBackupPanel(db,onRestored={clearActive();scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
     HorizontalDivider()
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("52 verbetes editoriais para consulta; compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")

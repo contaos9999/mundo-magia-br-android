@@ -1102,5 +1102,29 @@
     "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
     "scope": "Conclusão real de requisito e repetição recusada; medalhas school.first e school.all únicas, persistência Room.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "snapshotNeverMixesProfileProgressAndPreferences",
+    "scope": "Snapshot Room transacional com perfil, lateralidade, progresso e favoritos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "switchingProfileDisposesOldSessionAndResetsChildState",
+    "scope": "Escopo Compose usado pelo aplicativo, descarta estado do perfil anterior; vínculo físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "snapshotNeverMixesProfileProgressAndPreferences",
+    "scope": "Snapshot transacional e dados por perfil; preferências físicas pendentes.",
+    "coverage": "PARTIAL"
   }
 ]
