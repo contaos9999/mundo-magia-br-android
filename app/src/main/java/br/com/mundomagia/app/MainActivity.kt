@@ -16,45 +16,97 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import java.util.UUID
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 
 class MainActivity: ComponentActivity() {
     private lateinit var lab: BleLab
+    private lateinit var pinVault:ParentPinVault
     private val policy=SessionPolicy()
     private val fake=SimulatedWand()
+    private lateinit var preferenceStore: LocalPreferencesStore
+    private var preferences by mutableStateOf(LocalPreferences())
+    private var preferencesReady by mutableStateOf(false)
+    private var saving by mutableStateOf(false)
+    private var preferenceStatus by mutableStateOf("Carregando configurações...")
+    private var exportStatus by mutableStateOf("Nenhum relatório exportado")
+    private var pendingReport: String? by mutableStateOf(null)
+    private var tone: ToneGenerator?=null
+    private val exportDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        val report=pendingReport;pendingReport=null
+        if(uri==null || report==null){exportStatus="Exportação cancelada";return@registerForActivityResult}
+        lifecycleScope.launch {
+            try { withContext(Dispatchers.IO){contentResolver.openOutputStream(uri)?.use{it.write(report.toByteArray(Charsets.UTF_8))}?:error("Destino indisponível")};exportStatus="Relatório sanitizado salvo" }
+            catch(e:CancellationException){throw e} catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
+        }
+    }
+    private var syntheticCalibration:MotionCalibration? by mutableStateOf(null)
     private var session: String? by mutableStateOf(null)
     private var result by mutableStateOf("Nenhuma tentativa")
-    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(r.values.all{it} && r.isNotEmpty())lab.scan() else result="Permissões Bluetooth negadas"}
+    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
-                Text("V0.1 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
-                Text("Nenhum comando físico é enviado nesta versão. O simulador não comprova compatibilidade com a varinha.")
-                Button(onClick={permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text("Buscar dispositivos Bluetooth")}
+                Text("V0.1.3 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
+                Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
+                Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
                 lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
+                if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
                 OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
                 lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                 HorizontalDivider()
+                CasterPanel(lab.caster,pinVault)
+                HorizontalDivider()
+                PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
+                HorizontalDivider()
+                Text("Diagnóstico técnico",style=MaterialTheme.typography.titleLarge)
+                Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
+                Button(enabled=pendingReport==null,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
+                OutlinedButton(enabled=pendingReport==null,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")}
+                Text(exportStatus)
+                HorizontalDivider()
                 Text("Simulador isolado",style=MaterialTheme.typography.titleLarge)
-                Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
-                Button(enabled=session!=null,onClick={simulate()}){Text("Simular gesto vertical")}
+                Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
+                Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
+                for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+                OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                 Text(result)
                 OutlinedButton(onClick={stopAll()}){Text("Parar tudo")}
                 Text("Diagnóstico local: sem internet, sem microfone, sem gravação de MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
     }
-    private fun simulate(){
+    private fun simulate(gesture:LabGesture,contacts:Boolean=true){
         val id=session?:return
-        val t=SystemClock.elapsedRealtime();val cal=GestureEngine.calibrate((0..4).map{Point(0.0,0.0,it*100L)})
-        val candidate=GestureEngine.recognize(listOf(Point(0.0,0.0,t-200),Point(0.0,0.5,t-100),Point(0.0,1.0,t)),cal,true,t)
-        val spell=candidate.spellId?:run{result="Gesto desconhecido";return}
+        val t=SystemClock.elapsedRealtime();val trace=TrajectoryRecognizer.fixture(gesture,"local",t,contacts)
+        val candidate=TrajectoryRecognizer.recognize(trace,syntheticCalibration,t,preferences.sensitivity.minConfidence)
+        val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
         val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
-        result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: gesto vertical reconhecido; LED virtual" else "Ação bloqueada"
+        result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
+        if(fake.lastEffect!=null && preferences.sound && preferencesReady){try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,20);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}}
         fake.stop()
     }
-    private fun stopAll(){policy.stop();fake.stop();session=null;lab.disconnect();result="Sessões encerradas; nenhum comando físico"}
+    private fun savePreferences(next:LocalPreferences){
+        if(!preferencesReady || saving)return
+        saving=true
+        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
+    }
+    private fun exportReport(mode:DiagnosticMode){
+        if(pendingReport!=null)return
+        val c=lab.caster
+        val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
+        pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
+    }
+    private fun stopAll(){tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
 }

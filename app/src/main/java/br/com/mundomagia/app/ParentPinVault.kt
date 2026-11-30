@@ -1,0 +1,66 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import br.com.mundomagia.domain.PinRules
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.KeyGenerator
+import javax.crypto.Mac
+import javax.crypto.SecretKey
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+/** Local parent PIN. No plaintext storage, backup, logs, or remote services. */
+class ParentPinVault internal constructor(context:Context,namespace:String) {
+    constructor(context:Context):this(context,"parent_pin_private")
+    private val prefs=context.applicationContext.getSharedPreferences(namespace,Context.MODE_PRIVATE)
+    private val alias=if(namespace=="parent_pin_private") "mundomagia.parent.pin.hmac.v1" else "mundomagia.test.$namespace"
+    fun enrolled()=prefs.contains("verifier") || prefs.contains("salt")
+    private fun key(create:Boolean):SecretKey {
+        val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+        val existing=ks.getKey(alias,null) as? SecretKey
+        if(existing!=null)return existing
+        check(create){"Chave indisponível"}
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256,"AndroidKeyStore").apply{
+            init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY).setDigests(KeyProperties.DIGEST_SHA256).build())
+        }.generateKey()
+    }
+    private fun verifier(pin:CharArray,salt:ByteArray,create:Boolean):ByteArray {
+        val spec=PBEKeySpec(pin,salt,210000,256)
+        val derived=try{SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded}finally{spec.clearPassword()}
+        return try{Mac.getInstance("HmacSHA256").apply{init(key(create))}.doFinal(derived)}finally{derived.fill(0)}
+    }
+    private fun enc(bytes:ByteArray)=Base64.encodeToString(bytes,Base64.NO_WRAP)
+    private fun dec(value:String)=Base64.decode(value,Base64.NO_WRAP)
+    @Synchronized fun enroll(pin:CharArray,confirmation:CharArray):Boolean {
+        try{
+            if(enrolled() || !PinRules.valid(pin) || !pin.contentEquals(confirmation))return false
+            val salt=ByteArray(32).also{SecureRandom().nextBytes(it)}
+            val v=verifier(pin,salt,true)
+            return prefs.edit().putString("salt",enc(salt)).putString("verifier",enc(v)).putInt("failures",0).putLong("last",0).putLong("until",0).commit()
+        }finally{pin.fill('\u0000');confirmation.fill('\u0000')}
+    }
+    @Synchronized fun verify(pin:CharArray):Boolean {
+        try{
+            if(!enrolled() || !PinRules.valid(pin))return false
+            val now=System.currentTimeMillis()
+            val until=prefs.getLong("until",0);val last=prefs.getLong("last",0)
+            if(PinRules.blocked(now,until,last))return false
+            val salt=dec(prefs.getString("salt",null)?:return false)
+            val expected=dec(prefs.getString("verifier",null)?:return false)
+            if(salt.size!=32 || expected.size!=32)return false
+            val count=if(until>0 && now>=until)0 else prefs.getInt("failures",0).coerceIn(0,5)
+            // Persist the attempt before deriving; interrupted verification still consumes one.
+            val next=(count+1).coerceAtMost(5)
+            if(!prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",if(PinRules.lockout(next)>0)now+PinRules.lockout(next) else 0L).commit())return false
+            val actual=verifier(pin,salt,false)
+            val ok=try{MessageDigest.isEqual(expected,actual)}finally{actual.fill(0)}
+            if(!ok)return false
+            return prefs.edit().putInt("failures",0).putLong("last",now).putLong("until",0).commit()
+        }finally{pin.fill('\u0000')}
+    }
+}

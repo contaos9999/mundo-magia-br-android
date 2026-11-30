@@ -1,0 +1,41 @@
+﻿ID;Nome;Versão;Dependências obrigatórias;Contrato publicado;Ordem topológica;Status
+M01;Perfis de jogadores;V1.0;M12,M32,M33;ProfileContext;12;Planejado
+M02;Comunicação Bluetooth;V0.1;;WandTransport;1;Planejado
+M03;Calibração;V0.1;M02;CalibrationProfile;2;Planejado
+M04;Reconhecimento de movimentos;V0.1;M02,M03;GestureCandidate;3;Planejado
+M05;LEDs e vibração;V0.1;M02;EffectPort;4;Planejado
+M06;Livro de feitiços;V1.0;M04,M14,M38;SpellCatalog;18;Planejado
+M07;Treinamento;V1.0;M01,M03,M04,M06,M13,M14,M15;TrainingResult;19;Planejado
+M08;Duelos;V4.0;M04,M15,M22,M25,M32;DuelState;35;Planejado
+M09;Jogos interativos;V3.0;M07,M15,M25,M32;GameAction;29;Planejado
+M10;Automação residencial;V2.0;M15,M27,M29,M31,M32,M33;AutomationIntent;25;Planejado
+M11;Feitiços personalizados;V2.0;M04,M06,M13,M15,M32;CustomSpell;20;Planejado
+M12;Configurações;V0.1;;AppSettings;5;Planejado
+M13;Reconhecimento de voz offline;V1.0;M12,M33;VoiceCandidate;13;Planejado
+M14;Narração e pronúncia;V1.0;M12,M33;SpeechPrompt;14;Planejado
+M15;Sincronização de voz e movimento;V1.0;M04,M13;SpellEvent;15;Planejado
+M16;Inteligência adaptativa;V3.0;M01,M03,M04,M07,M13;ModelProfile;27;Planejado
+M17;Escola de magia;V3.0;M07,M09,M25,M26;CurriculumState;31;Planejado
+M18;Missões e aventuras;V3.0;M09,M15,M17,M25;MissionState;32;Planejado
+M19;Companheiro mágico;V3.0;M01,M18,M25;CompanionState;33;Planejado
+M20;Realidade aumentada;V5.0;M09,M15,M18,M32,M38;SpatialEffect;38;Planejado
+M21;Transmissão para televisão;V4.0;M09,M18,M22,M32;DisplaySession;36;Planejado
+M22;Multiplayer local;V4.0;M01,M02,M15,M32,M33;PlayerSession;34;Planejado
+M23;Multiplayer remoto opcional;V5.0;M22,M32,M33;RemoteSession;39;Planejado
+M24;Campeonatos e rankings;V4.0;M08,M22,M25;Leaderboard;37;Planejado
+M25;Medalhas e conquistas;V3.0;M01,M07;AchievementEvent;28;Planejado
+M26;Professor virtual;V3.0;M07,M14,M15,M32;TutorPrompt;30;Planejado
+M27;Editor de cenas residenciais;V2.0;M12,M29,M31,M32;SceneDefinition;24;Planejado
+M28;Agendamento de automações;V2.0;M27,M32;SchedulePolicy;26;Planejado
+M29;Home Assistant;V2.0;M33;DeviceAdapter.HA;21;Planejado
+M30;Matter;V2.0;M33;DeviceAdapter.Matter;22;Planejado
+M31;Integrações com fabricantes;V2.0;M33;DeviceAdapter.Vendor;23;Planejado
+M32;Controle parental;V0.1;M12,M33;PolicyDecision;7;Planejado
+M33;Privacidade e segurança;V0.1;;SecurityContext;6;Planejado
+M34;Diagnóstico técnico;V0.1;M02,M33;DiagnosticReport;8;Planejado
+M35;Backup e restauração;V1.0;M01,M33,M37;BackupManifest;16;Planejado
+M36;Simulador de varinha;V0.1;;WandTransport.fake;9;Planejado
+M37;Atualizações e migrações;V0.1;M33;SchemaVersion;10;Planejado
+M38;Acessibilidade;V1.0;M12;AccessibleUI;17;Planejado
+M39;Caixa original;V0.1;M02,M05;BoxEffectPort;11;Planejado
+M40;Futuras varinhas;V5.0;M02,M04,M05,M37;WandDriver;40;Planejado

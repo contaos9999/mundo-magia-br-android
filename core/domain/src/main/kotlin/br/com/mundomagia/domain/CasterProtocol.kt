@@ -1,0 +1,78 @@
+package br.com.mundomagia.domain
+
+import java.util.UUID
+
+// Independent Kotlin implementation of wire facts observed in the MIT-licensed
+// eigger/hass-magic-caster-wand, documented in docs/PROTOCOLO_F02.md.
+// Compatibility with a physical device must be measured; not a certified driver.
+enum class CasterKind(val suffix: String) {
+    WAND("544d6163c577"), BOX("54686f72c577");
+    fun uuid(id: Int): UUID {
+        require(id in 1..3)
+        return UUID.fromString("5742000$id-587e-48a0-974c-$suffix")
+    }
+}
+data class ImuSample(val gx: Int, val gy: Int, val gz: Int, val ax: Int, val ay: Int, val az: Int)
+sealed interface CasterReport {
+    data class Touch(val mask: Int): CasterReport { val all get() = mask and 15 == 15 }
+    data class NativeSpell(val label: String): CasterReport
+    data class Imu(val firstIndex: Int, val samples: List<ImuSample>): CasterReport
+    data class Firmware(val version: String): CasterReport
+    data class BoxStatus(val lidRemoved: Boolean?, val wandPresent: Boolean?, val usbConnected: Boolean?): CasterReport
+}
+object CasterProtocol {
+    val batteryService: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
+    val batteryCharacteristic: UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
+    val cccd: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+    private fun Byte.u() = toInt() and 255
+    private fun ByteArray.u16(i: Int) = this[i].u() or (this[i+1].u() shl 8)
+    private fun ByteArray.s16(i: Int) = u16(i).toShort().toInt()
+    fun battery(p: ByteArray): Int? = p.singleOrNull()?.u()?.takeIf { it <= 100 }
+    fun decode(kind: CasterKind, p: ByteArray): CasterReport? {
+        if (p.isEmpty() || p.size > 512) return null
+        if (p[0].u() == 0) return if (p.size in 2..9)
+            CasterReport.Firmware(p.drop(1).joinToString(".") { it.u().toString() }) else null
+        if (kind == CasterKind.BOX) {
+            if (p.size != 2) return null
+            val v=p[1].u()
+            return when(p[0].u()) {
+                0x10 -> if(v in 0..3) CasterReport.BoxStatus(v and 1 != 0,v and 2 != 0,null) else null
+                0x11 -> if(v in 0..1) CasterReport.BoxStatus(v==1,null,null) else null
+                0x12 -> if(v in 0..1) CasterReport.BoxStatus(null,v==1,null) else null
+                0x13 -> if(v in 0..1) CasterReport.BoxStatus(null,null,v==1) else null
+                else -> null
+            }
+        }
+        return when(p[0].u()) {
+            0x10 -> if(p.size==2) CasterReport.Touch(p[1].u() and 15) else null
+            0x24 -> {
+                if(p.size<5) return null
+                val n=p[3].u()
+                if(n !in 1..64 || p.size < 4+n) return null
+                val raw=p.copyOfRange(4,4+n)
+                if(raw.any { it.u() !in 32..126 && it.u()!=0 }) return null
+                val label=raw.toString(Charsets.US_ASCII).replace("\u0000","").replace('_',' ').trim()
+                if(label.isBlank() || label.any { !it.isLetterOrDigit() && it !in " -'" }) null else CasterReport.NativeSpell(label)
+            }
+            0x2c -> {
+                if(p.size<4) return null
+                val n=p[3].u()
+                if(n==0 || p.size != 4+12*n) return null
+                CasterReport.Imu(p.u16(1),(0 until n).map { j ->
+                    val i=4+12*j
+                    ImuSample(p.s16(i),p.s16(i+2),p.s16(i+4),p.s16(i+6),p.s16(i+8),p.s16(i+10))
+                })
+            }
+            else -> null
+        }
+    }
+    fun firmware()=byteArrayOf(0)
+    fun startImu(kind: CasterKind): ByteArray? = if(kind==CasterKind.WAND) byteArrayOf(0x30,0,0x80.toByte()) else null
+    fun stopImu(kind: CasterKind): ByteArray? = if(kind==CasterKind.WAND) byteArrayOf(0x31) else null
+    fun boxRequest(kind: CasterKind, opcode: Int): ByteArray? = if(kind==CasterKind.BOX && opcode in 0x10..0x13) byteArrayOf(opcode.toByte()) else null
+    fun clear()=byteArrayOf(0x40)
+    // One bounded on-device sequence, TIP only, conservative intensity, no loops.
+    fun ledProbe()=byteArrayOf(0x68,0x22,0,32,32,32,0,0,0x10,0xf4.toByte(),1,0x20)
+    // One motor pulse; firmware may impose approximately 800 ms.
+    fun vibrate(kind: CasterKind): ByteArray? = if(kind==CasterKind.WAND) byteArrayOf(0x68,0x50,0x20,0x03) else null
+}
