@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verificar integridade das matrizes originais
         run: sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
+      - name: Testar receptor Web (fixture CAF)
+        run: node tv-receiver/receiver.test.cjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
