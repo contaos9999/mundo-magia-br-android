@@ -102,3 +102,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## P. Jogos persistentes
 - P01 Completar memória e quiz, desbloquear desafio mestre, pausar e reabrir o app, trocar perfis, retomar rodada confirmada sem duplicar pontos. Uma sequência de memória parcialmente digitada reinicia na mesma rodada. Testar backup cifrado schema 5 e restauração sem sobrescrita. Sem ranking remoto, varinha ou controle físico.
+
+## Q. Samsung direto
+- Q01 TV própria com API TLS 8002, certificado previamente conferido, token de pareamento existente, PIN e confirmação. Estado inicial ligado, evento de conexão com cliente e token correspondentes, uma tecla KEY_POWEROFF, leitura posterior. Testar token/pin incorreto, revogação, perda de conexão e estado incerto. Não repetir nem alternar energia. Sem wake ou pareamento nativo. Modelos com resposta sem token correspondente ficam bloqueados.

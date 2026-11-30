@@ -222,5 +222,13 @@
     "method": "resumesAfterDatabaseReopenWithoutDuplicateRounds",
     "scope": "Pausa, reabertura do banco e deduplicação de progresso; sem UI.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SamsungRemoteTest",
+    "method": "acceptsOnlyMatchingConnectionAndToken",
+    "scope": "Parser de autorização e comando fixo; sem rede, pareamento, wake ou TV física.",
+    "coverage": "PARTIAL"
   }
 ]

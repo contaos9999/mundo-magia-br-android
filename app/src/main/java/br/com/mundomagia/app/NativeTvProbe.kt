@@ -9,12 +9,12 @@ import org.json.JSONObject
 
 /** Read only, explicit private IPv4, externally checked certificate, fixed ports and no redirects. */
 object NativeTvProbe {
-    private fun pinned(e:NativeTvEndpoint,cert:X509Certificate):Boolean{
+    internal fun pinned(e:NativeTvEndpoint,cert:X509Certificate):Boolean{
         cert.checkValidity()
         val digest=MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString(""){"%02x".format(it.toInt() and 255)}
         return MessageDigest.isEqual(digest.toByteArray(),e.fingerprint.toByteArray())
     }
-    private fun tls(e:NativeTvEndpoint):SSLContext{
+    internal fun tls(e:NativeTvEndpoint):SSLContext{
         val trust=object:X509TrustManager{
             override fun getAcceptedIssuers()=emptyArray<X509Certificate>()
             override fun checkClientTrusted(chain:Array<X509Certificate>,authType:String){throw java.security.cert.CertificateException("client")}
