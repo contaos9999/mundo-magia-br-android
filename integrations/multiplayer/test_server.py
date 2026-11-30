@@ -35,6 +35,7 @@ class PrivateRoomTest(unittest.TestCase):
                 def post(op,bearer,body,context=client):
                     req=urllib.request.Request(f"https://localhost:{server.server_port}/v1/{op}",data=json.dumps(body).encode(),headers={"Content-Type":"application/json","Authorization":"Bearer "+bearer})
                     with urllib.request.urlopen(req,context=context,timeout=3) as reply:
+                        self.assertEqual("close",reply.headers.get("Connection"))
                         return json.load(reply)
                 host=post("create",owner,{})
                 guest=post("join",host["invite"],{"room":host["room"]})

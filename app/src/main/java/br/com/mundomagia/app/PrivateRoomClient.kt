@@ -31,7 +31,7 @@ internal class PrivateRoomTransport(private val client:OkHttpClient){
     private fun request(base:HttpUrl,op:String,key:String,data:JSONObject,active:()->Boolean):JSONObject{
         require(active()&&validSecret(key)&&op in setOf("create","join","state","move","leave"))
         val url=base.newBuilder().addPathSegments("v1/"+op).build()
-        val call=client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+key)
+        val call=client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+key).header("Connection","close")
             .post(data.toString().toRequestBody("application/json".toMediaType())).build())
         check(active())
         call.execute().use{response->

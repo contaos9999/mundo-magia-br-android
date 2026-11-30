@@ -10,6 +10,11 @@ class NativeMatterTest(unittest.TestCase):
             with self.assertRaises(Rejected):read_value(bad,1,6,"OnOff")
         descriptor="CHIP:TOO: Endpoint: 1 Cluster: 0x0000_001D Attribute 0x0000_0000 DataVersion: 22\nCHIP:TOO: DeviceType: 257\n"
         self.assertTrue(read_value(descriptor,1,29,"DeviceType"))
+        # Exact observed CHIP v1.4.2.0 format from run 46533618670.
+        actual="[1796080817.578] [11956:11958] [TOO] Endpoint: 1 Cluster: 0x0000_001D Attribute 0x0000_0000 DataVersion: 1368609337\n[1796080817.578] [11956:11958] [TOO]   DeviceTypeList: 1 entries\n[1796080817.578] [11956:11958] [TOO]       DeviceType: 268 (Color Temperature Light)\n"
+        self.assertTrue(read_value(actual,1,29,"DeviceType"))
+        for bad in (actual.replace("268","266"),actual+"CHIP:TOO: DeviceType: invalid\n",actual+"CHIP:TOO: DeviceType: 266 (Door Lock)\n"):
+            with self.assertRaises(Rejected):read_value(bad,1,29,"DeviceType")
         with self.assertRaises(Rejected):read_value(descriptor.replace("257","266"),1,29,"DeviceType")
     def test_allowlist_revocation_and_durable_replay(self):
         with tempfile.TemporaryDirectory() as tmp:

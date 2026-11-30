@@ -45,7 +45,13 @@ def read_value(log, endpoint, cluster, label):
         raise Rejected("Unexpected attribute path")
     body=text[m.end():]
     if label=="DeviceType":
-        values=re.findall(r"\bDeviceType:\s*(\d+)\s*$",body,re.M)
+        lines=re.findall(r"^[^\r\n]*\bDeviceType:[^\r\n]*$",body,re.M)
+        values=[]
+        for line in lines:
+            value=re.search(r"\bDeviceType:[ \t]*(\d+)(?:[ \t]+\([A-Za-z0-9 /_-]{1,80}\))?[ \t]*$",line)
+            if not value:
+                raise Rejected("Invalid device type field")
+            values.append(value[1])
         if not values or any(int(v) not in LIGHT_TYPES for v in values):
             raise Rejected("Not a supported light endpoint")
         return True

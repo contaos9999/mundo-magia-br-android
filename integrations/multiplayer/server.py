@@ -94,9 +94,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type","application/json")
         self.send_header("Cache-Control","no-store")
+        self.send_header("Connection","close")
+        self.close_connection=True
         self.send_header("Content-Length",str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+        self.wfile.flush()
     def do_POST(self):
         try:
             op=self.path.removeprefix("/v1/")
