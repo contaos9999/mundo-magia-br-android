@@ -124,3 +124,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## W. Android TV Remote v2 direto
 - W01 Certificado da TV conferido, IP privado, PIN e consentimento. TLS 6467, chave RSA Android Keystore, código hexadecimal exibido na TV, validação de hash Polo, confirmação do servidor. Consultar via TLS 6466 e configuração de capacidades; solicitar SLEEP/WAKEUP sem toggle apenas após estado e capacidades, confirmar estado reportado ou mostrar incerto. Testar código errado, certificado divergente, cancelamento, expiração, dispositivo inacessível e wake não suportado. Nenhum ADB/HA. Referências de interoperabilidade: https://android.googlesource.com/platform/external/google-tv-pairing-protocol/ e https://github.com/tronikos/androidtvremote2 (Apache-2.0; implementação própria de subset de campos).
+
+## X. Ledger cumulativo dos 257 casos
+- X01 Conferir o artefato consolidated-case-evidence do HEAD aplicável, todos os critérios originais e evidências dos cinco ambientes. Completar cada lacuna material, inclusive equipamento/firmware e evidência física quando aplicável. Não emitir PASS a partir de PARTIAL_PASS.
