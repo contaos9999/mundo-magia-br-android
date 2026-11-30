@@ -46,5 +46,5 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; rm -rf "$fabric" "$RUNNER_TEMP/lab-light-kvs"' EXIT
           sleep 12
           kill -0 "$pid"
-          "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric"
+          (cd "$fabric"; HOME="$fabric" "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric")
           python3 integrations/matter/native_lab.py "$tool" "$fabric"
