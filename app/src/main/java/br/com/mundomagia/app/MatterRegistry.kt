@@ -31,8 +31,8 @@ object MatterRegistry {
                     val m=JSONObject(text)
                     when{
                         phase==0&&m.optString("type")=="auth_required"->{phase=1;webSocket.send(JSONObject().put("type","auth").put("access_token",String(token)).toString())}
-                        phase==1&&m.optString("type")=="auth_ok"->{phase=2;webSocket.send(JSONObject().put("id",1).put("type","config/entity_registry/get").put("entity_id",target.resource).toString())}
-                        phase==2&&m.optString("type")=="result"->{verified.set(accepted(m,target.resource));latch.countDown();webSocket.close(1000,null)}
+                        phase==1&&m.optString("type")=="auth_ok"->{phase=2;webSocket.send(JSONObject().put("id",1).put("type","config/entity_registry/get").put("entity_id",entity).toString())}
+                        phase==2&&m.optString("type")=="result"->{verified.set(accepted(m,entity,platform));latch.countDown();webSocket.close(1000,null)}
                         else->{latch.countDown();webSocket.cancel()}
                     }
                 }catch(_:Exception){webSocket.cancel();latch.countDown()}
