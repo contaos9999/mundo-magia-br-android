@@ -90,3 +90,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - L04 Aventura jardim/ponte agora é quarta história persistente no mesmo backup schema 4; validar os quatro IDs, retomada e isolamento.
 
 - L05 Fabricantes via HA: Samsung TV, LG webOS e Android TV Remote. Conferir plataforma no registry autenticado, classe TV e capacidades reais antes de enviar, rejeitar entidade errada/desabilitada, testar estado e wake sem presumir suporte. Não é integração direta; a conexão nativa do fabricante é gerenciada pelo HA.
+
+## M. Associação persistente de cena e feitiço
+- M01 Salvar cena com PIN e associação Lumos (ligar luz), Nox (desligar luz) ou Accio (ligar TV); reabrir sem disparo; negar associação incompatível e duplicidade; exigir PIN novamente para armar, verificar voz real local, janela, confiança, revogação, ausência de reenvio. Conferir cada estado físico e não usar gravação de TV como autorização. Voz de ambiente ainda não constitui identidade do responsável; sessão deve ser supervisionada. Nenhum agendamento em background nesta entrega.

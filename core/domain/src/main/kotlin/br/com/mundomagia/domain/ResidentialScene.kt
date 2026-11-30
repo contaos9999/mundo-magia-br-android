@@ -2,9 +2,10 @@ package br.com.mundomagia.domain
 
 enum class SceneProvider(val platform:String?=null) { HA, MATTER_HA("matter"), HUE, SAMSUNG_HA("samsungtv"), LG_WEBOS_HA("webostv"), ANDROID_TV_HA("androidtv_remote") }
 data class ResidentialStep(val resource:String,val on:Boolean)
-data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow) {
+data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow,val spellId:String?=null) {
     fun valid():Boolean {
         if(name.isBlank()||name.length>40||name.any{it.isISOControl()}||steps.size !in 1..6||steps.map{it.resource}.distinct().size!=steps.size)return false
+        if(spellId!=null&&!SceneSpellPolicy.allowed(this,spellId))return false
         return steps.all { s -> when(provider) {
             SceneProvider.HA -> HomeEndpoint.parse(base,s.resource)?.let{it.base==base&&it.entity==s.resource}==true
             SceneProvider.MATTER_HA -> LightTarget.parse(LightProvider.MATTER_VIA_HOME_ASSISTANT,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true

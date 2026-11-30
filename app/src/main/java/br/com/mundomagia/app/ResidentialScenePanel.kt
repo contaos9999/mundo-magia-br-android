@@ -1,6 +1,11 @@
 package br.com.mundomagia.app
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.util.UUID
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -17,20 +22,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal object ResidentialSceneStorage {
     fun encode(s:ResidentialScene):String {
         require(s.valid())
-        return JSONObject().put("version",1).put("name",s.name).put("provider",s.provider.name).put("base",s.base)
+        return JSONObject().put("version",2).put("spell",s.spellId?:JSONObject.NULL).put("name",s.name).put("provider",s.provider.name).put("base",s.base)
             .put("start",s.window.startMinute).put("end",s.window.endMinute).put("zone",s.window.zone)
             .put("steps",JSONArray().apply{s.steps.forEach{put(JSONObject().put("resource",it.resource).put("on",it.on))}}).toString()
     }
     fun decode(raw:String):ResidentialScene {
         require(raw.length<=8192)
-        val j=JSONObject(raw);require(j.keys().asSequence().toSet()==setOf("version","name","provider","base","start","end","zone","steps")&&j.getInt("version")==1)
+        val j=JSONObject(raw);val v=j.getInt("version");require(v in 1..2&&j.keys().asSequence().toSet()==setOf("version","name","provider","base","start","end","zone","steps")+(if(v==2)setOf("spell") else emptySet()))
         val a=j.getJSONArray("steps");require(a.length() in 1..6)
         return ResidentialScene(j.getString("name"),SceneProvider.valueOf(j.getString("provider")),j.getString("base"),
             (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
-            SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone"))).also{require(it.valid())}
+            SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v==2&&!j.isNull("spell"))j.getString("spell") else null).also{require(it.valid())}
     }
 }
-@Composable fun ResidentialScenePanel(vault:ParentPinVault,active:AtomicBoolean,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun ResidentialScenePanel(vault:ParentPinVault,speech:LocalSpeechLab,active:AtomicBoolean,stopEpoch:Int,onStopAll:()->Unit){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
     var saved by remember{mutableStateOf(runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.size<=20&&it.map{v->v.name}.distinct().size==it.size)}}.getOrNull())}
@@ -39,20 +44,36 @@ internal object ResidentialSceneStorage {
     var steps by remember{mutableStateOf<List<ResidentialStep>>(emptyList())}
     var from by remember{mutableStateOf("08:00")};var until by remember{mutableStateOf("22:00")};var zone by remember{mutableStateOf(ZoneId.systemDefault().id)}
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
+    var spellId by remember{mutableStateOf<String?>(null)};var voiceMode by remember{mutableStateOf(false)}
     var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
     val epoch by rememberUpdatedState(stopEpoch)
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){status=if(it)"Permissão concedida; autorize novamente." else "Microfone recusado."}
     LaunchedEffect(stopEpoch){pending=null;token="";pin=""}
-    DisposableEffect(Unit){onDispose{active.set(false)}}
+    DisposableEffect(Unit){onDispose{active.set(false);speech.stop()}}
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
-    fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone)).also{require(it.valid())}}.getOrNull()
+    fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId).also{require(it.valid())}}.getOrNull()
     fun save(rows:List<ResidentialScene>):Boolean=runCatching{require(rows.size<=20);prefs.edit().putStringSet("definitions",rows.map(ResidentialSceneStorage::encode).toSet()).commit()}.getOrDefault(false)
-    fun execute(s:ResidentialScene){
+    fun execute(s:ResidentialScene,voice:Boolean){
+        if(voice&&(s.spellId==null||s !in saved.orEmpty())){status="Salve a associação antes de armar.";return}
+        if(voice&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pending=null;permission.launch(Manifest.permission.RECORD_AUDIO);return}
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
         val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val started=SystemClock.elapsedRealtime()
         pending=null;token="";pin="";busy=true;onStopAll();active.set(true);val expected=stopEpoch+1
         scope.launch{
             try{
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                if(!verified||!active.get()||epoch!=expected){status="Autorização recusada.";return@launch}
+                if(voice){
+                    val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
+                    speech.listen{word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
+                    status="Diga "+SpellBook.byId(s.spellId!!)?.name+"; sessão única."
+                    val listeningSince=SystemClock.elapsedRealtime()
+                    while(active.get()&&epoch==expected&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)
+                    val accepted=event?.let{armed.accept(it,SystemClock.elapsedRealtime(),System.currentTimeMillis(),verified,active.get()&&epoch==expected)}==true
+                    armed.revoke();speech.stop()
+                    if(!accepted){status="Nenhuma ação autorizada.";return@launch}
+                }
                 val report=withContext(Dispatchers.IO){
                     val permitted={active.get()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
                     val ha=HomeAssistantTransport(secret,permitted)
@@ -74,7 +95,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
                         }
                     }
-                    ResidentialGrant(s,started).execute(vault.verify(pass),true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)
+                    ResidentialGrant(s,started).execute(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)
                 }
                 if(epoch==expected&&active.get())status=report.steps.joinToString("; "){it.step.resource+": "+when(it.result.result){HomeResult.CONFIRMED->"estado confirmado";HomeResult.UNAVAILABLE->"indisponível";HomeResult.BLOCKED->"bloqueado";HomeResult.REQUESTED_UNCONFIRMED->"pedido sem confirmação"}}+" | Não iniciadas: "+report.remaining
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Cena não confirmada; confira estados reais."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
@@ -92,17 +113,30 @@ internal object ResidentialSceneStorage {
     OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy)
     OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy)
     OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy)
-    Button(enabled=!busy&&saved!=null,onClick={val s=definition();if(s==null){status="Definição inválida.";return@Button};val rows=(saved.orEmpty().filterNot{it.name==s.name}+s).sortedBy{it.name};if(save(rows)){saved=rows;status="Definição salva; nenhuma ação enviada."}else status="Falha ao salvar."}){Text("Salvar definição")}
+    Text("Feitiço associado (opcional, PIN para salvar)")
+    FilterChip(selected=spellId==null,enabled=!busy,onClick={spellId=null},label={Text("Sem feitiço")})
+    for(id in SceneSpellPolicy.supported.sorted())FilterChip(selected=spellId==id,enabled=!busy,onClick={spellId=id},label={Text(SpellBook.byId(id)!!.name)})
+    Button(enabled=!busy&&saved!=null,onClick={
+        val s=definition();if(s==null){status="Definição ou associação inválida.";return@Button}
+        val pass=pin.toCharArray();pin="";busy=true
+        scope.launch{try{
+            if(!withContext(Dispatchers.IO){vault.verify(pass)}){status="PIN necessário para salvar.";return@launch}
+            val rows=(saved.orEmpty().filterNot{it.name==s.name}+s).sortedBy{it.name}
+            if(rows.mapNotNull{it.spellId}.distinct().size!=rows.mapNotNull{it.spellId}.size){status="Feitiço já vinculado a outra cena.";return@launch}
+            if(save(rows)){saved=rows;status="Definição salva; nenhuma ação enviada."}else status="Falha ao salvar."
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar."}finally{pass.fill('\u0000');busy=false}}
+    }){Text("Salvar definição com PIN")}
     if(saved==null)Text("Definições incompatíveis; dados preservados, edição bloqueada.")
     for(s in saved.orEmpty())Row{
-        OutlinedButton(enabled=!busy,onClick={onStopAll();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
+        OutlinedButton(enabled=!busy,onClick={onStopAll();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
         TextButton(enabled=!busy,onClick={val rows=saved.orEmpty().filterNot{it.name==s.name};if(save(rows))saved=rows else status="Falha ao excluir."}){Text("Excluir")}
     }
     OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
-    Button(enabled=!busy,onClick={pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução")}
-    pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)},confirmButton={Button(onClick={execute(s)}){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
+    Button(enabled=!busy,onClick={voiceMode=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
+    Button(enabled=!busy,onClick={voiceMode=true;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
+    pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text(if(voiceMode)"Autorizar cena por voz" else "Confirmar ação residencial")},text={Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)},confirmButton={Button(onClick={execute(s,voiceMode)}){Text(if(voiceMode)"Autorizar e ouvir" else "Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
     OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
     Text(status)
 }

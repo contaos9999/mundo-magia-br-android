@@ -1,0 +1,27 @@
+package br.com.mundomagia.domain
+
+/** Only a saved scene can be armed; a word never resolves to an arbitrary device or operation. */
+object SceneSpellPolicy {
+    val supported=setOf("lumos","nox","accio")
+    fun allowed(scene:ResidentialScene,spell:String):Boolean {
+        val light=scene.provider==SceneProvider.HUE||scene.steps.all{it.resource.startsWith("light.")}
+        val tv=scene.provider!=SceneProvider.HUE&&scene.steps.all{it.resource.startsWith("media_player.")}
+        return when(spell){
+            "lumos"->light&&scene.steps.all{it.on}
+            "nox"->light&&scene.steps.none{it.on}
+            "accio"->tv&&scene.steps.all{it.on}
+            else->false
+        }
+    }
+}
+class ArmedSceneSpell(private val scene:ResidentialScene,private val start:Long) {
+    private var consumed=false
+    @Synchronized fun revoke(){consumed=true}
+    @Synchronized fun accept(event:VoiceLightEvent,now:Long,wall:Long,authorized:Boolean,active:Boolean):Boolean {
+        if(consumed||!authorized||!active||!scene.valid()||scene.spellId==null||event.spellId!=scene.spellId||
+            event.source!=Source.REAL||event.id.isBlank()||event.confidence !in .95..1.0||
+            now<start||now-start>=15000||event.issuedAt !in start..now||now-event.issuedAt>1500||!scene.window.permits(wall))return false
+        consumed=true
+        return true
+    }
+}
