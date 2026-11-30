@@ -27,6 +27,8 @@ jobs:
         run: python3 scripts/test_collect_case_evidence.py
       - name: Testar contrato Alexa v3 (fixtures isoladas)
         run: python3 -m unittest discover -s integrations/alexa -p 'test_*.py'
+      - name: Testar contratos e parser do controlador Matter independente
+        run: python3 -m unittest discover -s integrations/matter -p 'test_*.py'
       - name: Testar salas privadas e HTTPS real local
         run: python3 -m unittest discover -s integrations/multiplayer -p 'test_*.py'
       - name: Testar receptor Web (fixture CAF)

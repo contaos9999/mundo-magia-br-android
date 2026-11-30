@@ -1,0 +1,50 @@
+name: Native Matter laboratory
+on:
+  pull_request:
+    paths:
+      - 'integrations/matter/**'
+      - '.github/workflows/matter-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-matter:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test strict parser and replay ledger
+        run: python3 -m unittest discover -s integrations/matter -p 'test_*.py'
+      - name: Install official Linux build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev default-jre clang avahi-daemon
+          sudo systemctl start dbus avahi-daemon
+      - name: Build pinned CHIP tool and Linux software light
+        shell: bash
+        run: |
+          set -eo pipefail
+          git clone --depth 1 --branch v1.4.2.0 https://github.com/project-chip/connectedhomeip.git "$RUNNER_TEMP/chip"
+          cd "$RUNNER_TEMP/chip"
+          test "$(git rev-parse HEAD)" = 06523c22640ceb8b89f9a11ff2325a4481a178a3
+          python3 scripts/checkout_submodules.py --shallow --platform linux
+          scripts/examples/gn_build_example.sh examples/chip-tool "$RUNNER_TEMP/mmb-chip-tool"
+          scripts/examples/gn_build_example.sh examples/lighting-app/linux "$RUNNER_TEMP/mmb-light"
+      - name: Commission isolated software light and prove native control
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          fabric="$RUNNER_TEMP/mmb-lab-fabric"
+          mkdir -m 700 "$fabric"
+          tool="$RUNNER_TEMP/mmb-chip-tool/chip-tool"
+          light="$RUNNER_TEMP/mmb-light/chip-lighting-app"
+          "$light" --discriminator 3840 --passcode 20202021 --KVS "$RUNNER_TEMP/lab-light-kvs" > "$RUNNER_TEMP/lab-light.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$fabric" "$RUNNER_TEMP/lab-light-kvs"' EXIT
+          sleep 12
+          kill -0 "$pid"
+          "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric"
+          python3 integrations/matter/native_lab.py "$tool" "$fabric"

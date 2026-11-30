@@ -161,3 +161,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA10 Sala privada remota: hospedar servidor TLS autorizado, responsável cria sala, compartilha ID e convite único fora do app, segundo responsável conecta, verificar estado igual, turno, rejeição de convite inválido/repetição e perda de rede, encerramento/expiração, arena local preservada. Não armazenar credenciais nem publicar convite; não há chat ou ranking remoto. CI HTTPS local não prova rede externa.
 
 - AA11 Feitiços pessoais salvos: treino por toque/voz local/ambos, nome exato, confiança mínima 90% na voz, expiração e troca de perfil, efeito gráfico estático e texto. Nenhum SpellConfirmed ou EffectIntent residencial; confirmar áudio PT-BR e captura física somente na campanha, não por fixture.
+
+- AA12 Matter independente: host Linux autorizado, certificado TLS, fabric privada com PAA/CD de produção, lâmpada autorizada, leitura Descriptor, on/off, nível, rejeição de plugue e replay, revogação e perda de hub. Teste de dispositivo Linux no CI não substitui hardware e attestation de produção.
