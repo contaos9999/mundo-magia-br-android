@@ -13,9 +13,10 @@ def main():
         assert controller.handle("list",token,{})=={"lights":[{"id":"lab-light","dimming":True}]}
         def action(name,level=None):
             request=secrets.token_hex(32);body={"id":"lab-light","request":request,"action":name,"level":level}
-            result=controller.handle("set",token,body)
+            lease=controller.handle("prepare",token,body)["lease"]
+            result=controller.handle("set",token,{**body,"lease":lease})
             assert result["confirmed"] is True
-            try:controller.handle("set",token,body)
+            try:controller.handle("set",token,{**body,"lease":lease})
             except Rejected:pass
             else:raise AssertionError("Replay accepted")
             return result

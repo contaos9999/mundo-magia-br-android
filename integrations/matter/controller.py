@@ -10,6 +10,8 @@ import sqlite3
 import subprocess
 import tempfile
 import threading
+import secrets
+import time
 from pathlib import Path
 
 CHIP_REVISION = "06523c22640ceb8b89f9a11ff2325a4481a178a3"
@@ -104,6 +106,7 @@ class Controller:
     def __init__(self,config_path):
         self.config=private_path(config_path)
         self.lock=threading.Lock()
+        self.leases={}
     def load(self,token):
         config=json.loads(private_path(self.config).read_text())
         if set(config)!={"schema","revision","binary","binarySha256","fabricDirectory","tokenSha256","lights","enabled"} or config["schema"]!=1 or config["revision"]!=CHIP_REVISION or config["enabled"] is not True:
@@ -137,7 +140,29 @@ class Controller:
     def handle(self,op,token,body):
         with self.lock:
             config=self.load(token)
+            now=time.monotonic()
+            self.leases={k:v for k,v in self.leases.items() if v["expires"]>now}
             port=ChipTool(config["binary"],config["binarySha256"],config["fabricDirectory"])
+            if op=="set":
+                if set(body)!={"id","request","action","level","lease"}:
+                    raise Rejected("Missing dispatch lease")
+                lease=self.leases.pop(body["lease"],None)
+                if lease is None or lease["expires"]<=time.monotonic() or lease["config"]!=config or lease["token"]!=secret_hash(token) or lease["body"]!={k:v for k,v in body.items() if k!="lease"}:
+                    raise Rejected("Expired or mismatched dispatch lease")
+                item=next((x for x in config["lights"] if x["id"]==body["id"]),None)
+                if item is None:raise Rejected("Light not authorized")
+                self.reserve(config["fabricDirectory"],body["request"])
+                if self.load(token)!=config or lease["expires"]<=time.monotonic():
+                    raise Rejected("Authorization changed or expired")
+                node,ep=item["node"],item["endpoint"]
+                action,level=body["action"],body["level"]
+                port.set(node,ep,action,level)
+                if self.load(token)!=config:
+                    raise Rejected("Authorization revoked; state unconfirmed")
+                after=port.on(node,ep)
+                observed=port.level(node,ep) if item["dimming"] and after else None
+                confirmed=(after and observed==level) if action=="level" else after==(action=="on")
+                return {"id":item["id"],"on":after,"level":observed,"confirmed":confirmed}
             if op=="list" and not body:
                 rows=[]
                 for item in config["lights"]:
@@ -147,7 +172,7 @@ class Controller:
                     except Rejected:
                         continue
                 return {"lights":rows}
-            if op not in ("read","set") or set(body) != ({"id"} if op=="read" else {"id","request","action","level"}):
+            if op not in ("read","prepare") or set(body) != ({"id"} if op=="read" else {"id","request","action","level"}):
                 raise Rejected("Invalid request")
             item=next((x for x in config["lights"] if x["id"]==body["id"]),None)
             if item is None:
@@ -160,16 +185,9 @@ class Controller:
             action,level=body["action"],body["level"]
             if action not in ("on","off","level") or (action=="level" and (not item["dimming"] or not before or type(level) is not int or not 1<=level<=254)) or (action!="level" and level is not None):
                 raise Rejected("Command not allowed")
-            if self.load(token)!=config:
-                raise Rejected("Authorization changed")
-            self.reserve(config["fabricDirectory"],body["request"])
-            if self.load(token)!=config:
-                raise Rejected("Authorization changed")
-            # One dispatch only; reservation remains even when outcome is unknown.
-            port.set(node,ep,action,level)
-            if self.load(token)!=config:
-                raise Rejected("Authorization revoked; state unconfirmed")
-            after=port.on(node,ep)
-            observed=port.level(node,ep) if item["dimming"] and after else None
-            confirmed=(after and observed==level) if action=="level" else after==(action=="on")
-            return {"id":item["id"],"on":after,"level":observed,"confirmed":confirmed}
+            secret_hash(body["request"])
+            if self.load(token)!=config or len(self.leases)>=64:
+                raise Rejected("Authorization changed or lease limit reached")
+            lease=secrets.token_hex(32)
+            self.leases[lease]={"expires":time.monotonic()+5,"config":config,"token":secret_hash(token),"body":dict(body)}
+            return {"lease":lease,"expiresInSeconds":5}

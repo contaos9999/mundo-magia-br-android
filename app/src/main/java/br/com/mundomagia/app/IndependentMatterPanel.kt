@@ -17,7 +17,7 @@ internal object IndependentMatterClient{
         .retryOnConnectionFailure(false).callTimeout(120,TimeUnit.SECONDS).build()
     fun request(origin:String,token:String,op:String,data:JSONObject,active:()->Boolean):JSONObject{
         val base=PrivateRoomClient.endpoint(origin)?:error("Invalid HTTPS origin")
-        require(PrivateRoomClient.validSecret(token)&&op in setOf("list","read","set")&&active())
+        require(PrivateRoomClient.validSecret(token)&&op in setOf("list","read","prepare","set")&&active())
         val call=client.newCall(Request.Builder().url(base.newBuilder().addPathSegments("v1/"+op).build())
             .header("Authorization","Bearer "+token).post(data.toString().toRequestBody("application/json".toMediaType())).build())
         check(active());call.execute().use{r->
@@ -41,7 +41,9 @@ internal object IndependentMatterClient{
     DisposableEffect(Unit){onDispose{active.set(false)}}
     fun execute(op:String,action:String?=null){
         if(busy||!consent||pin.length!=6||!PrivateRoomClient.validSecret(token))return
-        val host=origin;val key=token;val pass=pin.toCharArray();val id=selected;val requested=level
+        val host=origin;val key=token;val id=selected;val requested=level
+        if(op!="list"&&id==null)return
+        val pass=pin.toCharArray()
         val body=JSONObject()
         if(op!="list"){if(id==null)return;body.put("id",id)}
         if(op=="set"){body.put("action",action).put("request",IndependentMatterClient.requestId()).put("level",if(action=="level")requested else JSONObject.NULL)}
@@ -49,6 +51,12 @@ internal object IndependentMatterClient{
         scope.launch{try{
             val result=withContext(Dispatchers.IO){
                 check(vault.verify(pass)&&active.get())
+                if(op=="set"){
+                    val prepared=IndependentMatterClient.request(host,key,"prepare",body){active.get()}
+                    val lease=prepared.getString("lease")
+                    require(PrivateRoomClient.validSecret(lease)&&prepared.getInt("expiresInSeconds")==5&&active.get())
+                    body.put("lease",lease)
+                }
                 IndependentMatterClient.request(host,key,op,body){active.get()}
             }
             if(active.get()){

@@ -14,7 +14,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
     def do_POST(self):
         try:
-            if self.path not in ("/v1/list","/v1/read","/v1/set") or self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1:
+            if self.path not in ("/v1/list","/v1/read","/v1/prepare","/v1/set") or self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1:
                 raise Rejected()
             auth=self.headers.get("Authorization","")
             if not auth.startswith("Bearer ") or self.headers.get_content_type()!="application/json":
