@@ -25,7 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 
-class MainActivity: ComponentActivity() {
+class MainActivity: androidx.fragment.app.FragmentActivity() {
     private lateinit var lab: BleLab
     private var stopEpoch by mutableIntStateOf(0)
     private val homeActive=java.util.concurrent.atomic.AtomicBoolean(false)

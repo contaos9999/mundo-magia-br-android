@@ -52,6 +52,7 @@ import kotlinx.coroutines.CancellationException
     Text(message)
     DuelExternalDisplay(state,stopEpoch,activity)
     TvLanPanel(state,stopEpoch,activity)
+    OptionalCastPanel(state,stopEpoch,activity)
     Text("Ranking familiar local persistente",style=MaterialTheme.typography.titleMedium)
     for((id,score) in scores)Text(name(id)+": "+score+" pontos")
 }
