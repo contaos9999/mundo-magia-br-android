@@ -12,6 +12,7 @@ kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core:domain"))
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.gms:play-services-cast-framework:22.1.0")
     implementation("com.google.ar:core:1.48.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
