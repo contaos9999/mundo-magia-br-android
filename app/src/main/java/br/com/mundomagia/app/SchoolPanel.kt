@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
     var review by remember(profile.id){mutableStateOf(false)}
     OutlinedButton(onClick={review=!review}){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
     if(review)for(old in SchoolBook.allLessons.filter{it.id in completed}){Text(old.title);Text(old.question+" "+old.options[old.answer])}
-    Text("Companheira original: coruja Aurora · nível "+progress.companionLevel)
+    Text("Créditos escolares contribuem para as conquistas da companheira Aurora.")
     Text("Medalhas: "+if(progress.medals.isEmpty())"Nenhuma" else progress.medals.joinToString(", "))
     val lesson=progress.nextLesson
     if(lesson==null){Text("Currículo local concluído!");return}

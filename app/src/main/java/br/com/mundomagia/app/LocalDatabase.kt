@@ -20,6 +20,16 @@ data class AdventureProgressRow(val profileId:String,val story:String,val versio
 @Entity(tableName="mini_game_progress",primaryKeys=["profileId","kind"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
 data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:Int,val paused:Boolean)
 @Dao interface LocalDao {
+    @Query("""SELECT
+        (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1 AND simulated=1) AS acceptedPractices,
+        (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND rulesVersion=1) AS completedLessons,
+        (SELECT COUNT(*) FROM adventure_progress WHERE profileId=:profileId AND version=1 AND node='end') AS completedAdventures,
+        (SELECT COUNT(*) FROM mini_game_progress WHERE profileId=:profileId AND rounds=3) AS completedGames,
+        (SELECT COUNT(*) FROM duel_results WHERE firstId=:profileId OR secondId=:profileId) AS completedDuels,
+        (SELECT COUNT(*) FROM duel_results WHERE (firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS')) AS wins
+        FROM profiles WHERE id=:profileId""")
+    fun companionFacts(profileId:String):kotlinx.coroutines.flow.Flow<br.com.mundomagia.domain.CompanionFacts?>
+
     @Query("SELECT * FROM mini_game_progress WHERE profileId=:profileId ORDER BY kind") suspend fun miniGames(profileId:String):List<MiniGameProgressRow>
     @Query("SELECT * FROM mini_game_progress ORDER BY profileId,kind") suspend fun allMiniGames():List<MiniGameProgressRow>
     @Upsert suspend fun saveMiniGame(row:MiniGameProgressRow)

@@ -790,5 +790,69 @@
     "method": "futureAndInvalidRoomFixturesNeverEraseOrForceMigration",
     "scope": "Fixtures SQLite futura e inválida; abrir Room, falha, confirmar versão, dados e ausência de migração persistida.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-059",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-080",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-081",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-014",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CompanionRewardsTest",
+    "method": "deterministicUniqueMedalsAcrossAllActivities",
+    "scope": "Evolução e regras versionadas; interação material UI pendente.",
+    "coverage": "PARTIAL"
   }
 ]

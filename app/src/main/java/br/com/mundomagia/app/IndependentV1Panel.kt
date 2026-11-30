@@ -69,6 +69,8 @@ import java.util.UUID
         HorizontalDivider()
         AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
         HorizontalDivider()
+        CompanionPanel(db,p)
+        HorizontalDivider()
         key(p.id){MiniGamesPanel(db,p)}
         HorizontalDivider()
         AdditionalAdventurePanel(db,p,speech,onProfileChange)
