@@ -46,6 +46,7 @@ class MainActivity: ComponentActivity() {
             catch(e:CancellationException){throw e} catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
         }
     }
+    private var syntheticCalibration:MotionCalibration? by mutableStateOf(null)
     private var session: String? by mutableStateOf(null)
     private var result by mutableStateOf("Nenhuma tentativa")
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
@@ -75,21 +76,23 @@ class MainActivity: ComponentActivity() {
                 Text(exportStatus)
                 HorizontalDivider()
                 Text("Simulador isolado",style=MaterialTheme.typography.titleLarge)
-                Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
-                Button(enabled=session!=null,onClick={simulate()}){Text("Simular gesto vertical")}
+                Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
+                Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
+                for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+                OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                 Text(result)
                 OutlinedButton(onClick={stopAll()}){Text("Parar tudo")}
                 Text("Diagnóstico local: sem internet, sem microfone, sem gravação de MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
     }
-    private fun simulate(){
+    private fun simulate(gesture:LabGesture,contacts:Boolean=true){
         val id=session?:return
-        val t=SystemClock.elapsedRealtime();val cal=GestureEngine.calibrate((0..4).map{Point(0.0,0.0,it*100L)})
-        val candidate=GestureEngine.recognize(listOf(Point(0.0,0.0,t-200),Point(0.0,0.5,t-100),Point(0.0,1.0,t)),cal,true,t)
+        val t=SystemClock.elapsedRealtime();val trace=TrajectoryRecognizer.fixture(gesture,"local",t,contacts)
+        val candidate=TrajectoryRecognizer.recognize(trace,syntheticCalibration,t,preferences.sensitivity.minConfidence)
         val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
         val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
-        result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: gesto vertical reconhecido; LED virtual" else "Ação bloqueada"
+        result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
         if(fake.lastEffect!=null && preferences.sound && preferencesReady){try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,20);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}}
         fake.stop()
     }
@@ -104,6 +107,6 @@ class MainActivity: ComponentActivity() {
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
         pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
     }
-    private fun stopAll(){tone?.release();tone=null;policy.stop();fake.stop();session=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
 }
