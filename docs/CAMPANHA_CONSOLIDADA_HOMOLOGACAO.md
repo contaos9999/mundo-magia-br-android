@@ -141,3 +141,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## AA. Feitiço personalizado local
 - AA01 Criar dois perfis, cadastrar nome original e dois gestos distintos, traçar duas vezes na UI, testar rejeição de nome Lumoz/Lu mos e sequência já cadastrada, PIN inválido, troca de perfil e parada. Salvar somente após treino/PIN, confirmar ID estável após Room 8 e backup schema 6, isolamento, compatibilidade leitura schema 1–5. Efeito virtual em texto; nenhum vínculo físico, voz ou automação. Colisão ortográfica aproximada não substitui teste fonético e corpus real.
+
+- AA02 TV: LG salva chave recebida e validada em Keystore AES-GCM, vinculada ao IP e fingerprint; testar nova sessão, chave recusada, revogação local PIN e remoção também na TV. Android TV revoga marcador e chave privada local; não equivale a revogação no fabricante. Testar tentativa após cancelamento, expiração e wake não suportado, sem repetição.

@@ -918,5 +918,29 @@
     "method": "twoVerifiedSequencesOnlyAndNoPhysicalSource",
     "scope": "Duas sequências reconhecidas em fixture; sem voz/varinha.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TvCredentialVaultTest",
+    "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
+    "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TvCredentialVaultTest",
+    "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
+    "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TvCredentialVaultTest",
+    "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
+    "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

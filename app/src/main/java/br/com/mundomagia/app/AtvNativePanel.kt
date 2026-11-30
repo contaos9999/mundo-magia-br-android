@@ -18,13 +18,15 @@ import kotlinx.coroutines.*
     fun cancel(){active.set(false);pending?.cancel();pending=null;code="";pin="";consent=false}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)cancel()}
     DisposableEffect(Unit){onDispose{cancel()}}
-    fun run(action:AtvAction?){
+    fun run(action:AtvAction?,revoke:Boolean=false){
         if(busy||!consent||pin.length!=6)return
         val target=NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return}
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();session=stopEpoch+1;active.set(true)
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-            val result=if(action==null){
+            val result=if(revoke){
+                if(withContext(Dispatchers.IO){AtvNative.revoke(context,target,verified&&active.get())})"Identidade e pareamento locais removidos. Remova também o aplicativo na TV." else "Revogação não confirmada."
+            }else if(action==null){
                 val ok=AtvNative.pair(context,target,verified,{active.get()}){
                     withContext(Dispatchers.Main){
                         check(active.get()&&session==epoch)
@@ -54,6 +56,7 @@ import kotlinx.coroutines.*
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}){Text("Consultar estado pareado")}
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}){Text("Solicitar desligamento")}
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}){Text("Solicitar wake")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}){Text("Revogar pareamento local")}
     pending?.let{d->
         OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'||c in 'a'..'f'||c in 'A'..'F'}.take(6)},label={Text("Código de pareamento da TV")})
         Button(enabled=code.length==6,onClick={d.complete(code);code=""}){Text("Confirmar código")}

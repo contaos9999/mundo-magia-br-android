@@ -56,6 +56,12 @@ object AtvNative {
         }catch(e:Exception){raw.close();throw e}
     }
     private fun paired(context:Context)=context.getSharedPreferences("atv-paired",Context.MODE_PRIVATE)
+    fun revoke(context:Context,target:NativeTvEndpoint,authorized:Boolean):Boolean{
+        if(!authorized||target.brand!=NativeTvBrand.ANDROID_TV)return false
+        if(!paired(context).edit().remove(alias(target)).commit())return false
+        store().deleteEntry(alias(target))
+        return !store().containsAlias(alias(target))
+    }
     suspend fun pair(context:Context,target:NativeTvEndpoint,pinVerified:Boolean,active:()->Boolean,code:suspend ()->String):Boolean=withContext(Dispatchers.IO){
         if(!pinVerified||!active()||target.brand!=NativeTvBrand.ANDROID_TV)return@withContext false
         try{
@@ -73,7 +79,8 @@ object AtvNative {
                 val secret=AtvProtocol.secret(client.modulus,client.publicExponent,server.modulus,server.publicExponent,entered)?:return@withContext false
                 try{send(AtvProtocol.pairing(40,AtvProtocol.bytes(1,secret)));read(41)}finally{secret.fill(0)}
                 check(active())
-                paired(context).edit().putBoolean(alias(target),true).commit()
+                val saved=paired(context).edit().putBoolean(alias(target),true).commit()
+                if(!active()){revoke(context,target,true);false}else saved
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
@@ -101,6 +108,7 @@ object AtvNative {
                         activeRequest!=null&&configured&&!setActive->{setActive=true;send(AtvProtocol.active(flags))}
                         ping!=null->{val id=AtvProtocol.value(AtvProtocol.decode(ping),1)?:break;require(id in 0..Int.MAX_VALUE.toLong());send(AtvProtocol.pong(id.toInt()))}
                         start!=null&&configured&&setActive->{
+                            check(active())
                             // proto3 false may be absent; an explicit RemoteStart message means off when absent.
                             val value=AtvProtocol.value(AtvProtocol.decode(start),1)?:0
                             require(value in 0..1);val on=value==1L
