@@ -37,6 +37,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private val spellActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var speech:LocalSpeechLab
     private lateinit var pinVault:ParentPinVault
+    private var nativeHome:NativeHomeLightAccess?=null
     private val policy=SessionPolicy()
     private val fake=SimulatedWand()
     private lateinit var preferenceStore: LocalPreferencesStore
@@ -61,6 +62,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this);speech=LocalSpeechLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -112,6 +114,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll)
                 HorizontalDivider()
                 MatterCommissionPanel(pinVault,stopEpoch,::stopAll)
+                HorizontalDivider()
+                NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll)
                 HorizontalDivider()
                 LightingSchedulePanel(pinVault)
                 HorizontalDivider()

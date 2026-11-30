@@ -278,5 +278,13 @@
     "method": "boundedFramesPairingAndNonTogglePower",
     "scope": "Framing, segredo e teclas não-toggle; pareamento e estado reais pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "explicitOnceNoUnsupportedLevelAndNoPhysicalClaim",
+    "scope": "Gate de controle e indisponibilidade com port fixture; SDK autorizado e Matter físicos pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

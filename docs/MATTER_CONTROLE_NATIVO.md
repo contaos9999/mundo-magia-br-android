@@ -14,3 +14,6 @@ Referências:
 - https://developers.home.google.com/apis/android/permissions
 - https://github.com/project-chip/connectedhomeip/blob/master/docs/platforms/android/android_building.md
 - https://github.com/google-home/sample-apps-for-matter-android
+
+## Implementação SDK opcional
+Foi adicionado o source set app/src/homeSdk, com factory do Home SDK 17.1.0, registro de autorização, descoberta de tipos de iluminação, leitura e comandos explícitos on/off e level quando suportados. O build padrão usa source set noHomeSdk, não simula o provedor. Para compilar a variante, obtenha o repositório Maven do SDK pelo portal oficial autenticado e execute `gradle -PmmbHomeSdkRepo=/caminho/repositorio :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest`. Configure OAuth para package e certificado efetivos; não faça upload do SDK restrito ao repo público. A variante SDK ainda não foi compilada ou homologada neste ambiente. O Google Home pode usar hub/nuvem e abstrai Matter e cloud-to-cloud; não equivale a fabric própria, nem garante transporte Matter. Rota CHIP própria continua pendente. Referências: https://developers.home.google.com/apis/android/device/control e https://github.com/google-home/google-home-api-sample-app-android .

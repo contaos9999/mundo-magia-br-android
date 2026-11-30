@@ -133,3 +133,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - Y02 Matter nativo: completar SDK controlador, fabric/autorizações, descoberta, clusters e revogação conforme docs/MATTER_CONTROLE_NATIVO.md; não certificar a partir de RESULT_OK ou HA.
 
 - Y03 Alexa provedor HA: verificar introspecção real com issuer/audience/escopo/subject/expiração, allowlist de luzes autorizadas, TLS, reserva persistente após reinício, desligamento revogado, rede e readback real; não divulgar token. CI usa fixture HTTP injetada e SQLite efetivo, sem vinculação Amazon.
+
+- Y04 Variante Google Home SDK: compilar com repo autenticado, OAuth do package/certificado, autorização da estrutura e dispositivos, consultar luz única, comandos explícitos e nível 1..254 somente ligado/suportado, revogar acesso e desligar hub. Diferenciar estado reportado, comando aceito e prova física. Build padrão sem SDK não faz controle. Não chamar isso de fabric própria.
