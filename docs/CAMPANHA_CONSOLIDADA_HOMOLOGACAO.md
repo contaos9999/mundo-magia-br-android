@@ -108,3 +108,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## R. Diagnóstico de tomadas, climatização e alto-falantes
 - R01 Usar HA HTTPS próprio, token efêmero, PIN; consultar switch com classe outlet/switch, climate com modos HVAC compatíveis, media_player classe speaker. Recusar estado indisponível, ID divergente, endereço público ou certificado inválido. Não emite comando físico nem identifica fabricante Alexa; tomada e climatização continuam sem atuação por magia.
+
+## S. Comissionamento Matter via SDK Android
+- S01 Com PIN, consentimento explícito e dispositivo próprio, abrir fluxo de comissionamento Google Play Services, na fabric local Android; verificar resultado no sistema, recusar PIN errado e cancelar/expirar autorização antes de abrir tela. Verificar falta de GMS/hub/Thread e continuidade do treino. Resultado da atividade não prova descoberta, controle de nível ou fabric própria. Sem serviços pagos, sem credenciais no repo. Referências: https://developers.home.google.com/codelabs/matter-sample-app e https://developers.home.google.com/matter/apis/home .

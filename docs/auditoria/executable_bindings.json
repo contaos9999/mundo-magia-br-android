@@ -230,5 +230,13 @@
     "method": "acceptsOnlyMatchingConnectionAndToken",
     "scope": "Parser de autorização e comando fixo; sem rede, pareamento, wake ou TV física.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CommissioningGateTest",
+    "method": "consentExpiryReplayAndRevocation",
+    "scope": "Consentimento, expiração e revogação antes do fluxo Android; sem SDK em execução, hub ou dispositivo.",
+    "coverage": "PARTIAL"
   }
 ]
