@@ -23,6 +23,7 @@ import kotlin.math.*
 @Composable fun SavedPersonalSpellPanel(profile:String,spells:List<PersonalSpell>,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit){
     if(spells.isEmpty())return
     val context=LocalContext.current
+    var enabled by remember(profile){mutableStateOf(true)}
     var selected by remember(profile){mutableStateOf(spells.first().id)}
     var mode by remember(profile){mutableStateOf(PersonalMode.TOUCH)}
     var run by remember(profile){mutableStateOf<PersonalRecognition?>(null)}
@@ -34,6 +35,8 @@ import kotlin.math.*
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->status=if(ok)"Permissão concedida. Inicie novamente." else "Microfone recusado. Use o toque."}
     fun clear(){run?.cancel();run=null;session=null;count=0;effect=null}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)clear()}
+    LaunchedEffect(spells){clear();if(spells.none{it.id==selected})selected=spells.first().id}
+    DisposableEffect(profile){onDispose{run?.cancel();speech.stop()}}
     LaunchedEffect(session){
         if(session!=null){delay(30000);if(run!=null){clear();speech.stop();status="Tempo de treino encerrado."}}
     }
@@ -42,19 +45,20 @@ import kotlin.math.*
     }
     AccessibleSectionTitle("Praticar feitiços pessoais salvos")
     Text("Treino por toque, voz local ou ambos. O vocabulário residencial não é utilizado e nenhum comando físico é produzido.")
-    for(s in spells)FilterChip(selected=selected==s.id,enabled=run==null,onClick={selected=s.id;effect=null},label={Text(s.name)})
-    for(m in PersonalMode.entries)FilterChip(selected=m==mode,enabled=run==null,onClick={mode=m;effect=null},label={Text(when(m){PersonalMode.TOUCH->"Toque";PersonalMode.VOICE->"Voz";PersonalMode.BOTH->"Voz e toque"})})
-    Button(enabled=run==null&&!speech.speaking&&!speech.listening,onClick={
-        val spell=spells.singleOrNull{it.id==selected&&it.profileId==profile}?:return@Button
+    FilterChip(selected=enabled,onClick={enabled=!enabled;clear();speech.stop()},label={Text("Reconhecimento personalizado habilitado")})
+    for(s in spells)FilterChip(selected=selected==s.id,enabled=enabled&&run==null,onClick={selected=s.id;effect=null},label={Text(s.name)})
+    for(m in PersonalMode.entries)FilterChip(selected=m==mode,enabled=enabled&&run==null,onClick={mode=m;effect=null},label={Text(when(m){PersonalMode.TOUCH->"Toque";PersonalMode.VOICE->"Voz";PersonalMode.BOTH->"Voz e toque"})})
+    Button(enabled=enabled&&run==null&&!speech.speaking&&!speech.listening,onClick={
+        val current=PersonalModelPort.open(enabled,profile,spells,selected,mode,SystemClock.elapsedRealtime())?:run{status="Modelo pessoal indisponível.";return@Button}
         if(mode!=PersonalMode.TOUCH&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){permission.launch(Manifest.permission.RECORD_AUDIO);return@Button}
         onStopAll();session=stopEpoch+1;count=0;effect=null
-        val current=PersonalRecognition(spell,mode,SystemClock.elapsedRealtime());run=current
+        run=current
         status="Sessão virtual iniciada."
     }){Text("Iniciar prática pessoal")}
     val current=run
-    if(current!=null&&session==epoch){
+    if(enabled&&current!=null&&session==epoch){
         if(mode!=PersonalMode.TOUCH)OutlinedButton(enabled=!speech.listening&&!speech.speaking,onClick={
-            speech.listenPersonal(profile,spells){recognized,_->
+            speech.listenPersonal(enabled,profile,spells){recognized,_->
                 if(session==epoch&&run===current){
                     val result=current.voice(recognized,SystemClock.elapsedRealtime(),profile,speech.speaking)
                     if(recognized.id!=selected){clear();status="Nome diferente; reinicie o treino."}

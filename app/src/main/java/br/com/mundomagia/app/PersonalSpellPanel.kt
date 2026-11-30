@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 @Composable fun PersonalSpellPanel(db:LocalDatabase,profile:ProfileRow,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,speech:LocalSpeechLab){
@@ -22,8 +23,7 @@ import java.util.UUID
     var session by remember{mutableStateOf<Int?>(null)}
     var status by remember{mutableStateOf("Carregando feitiços pessoais.")}
     suspend fun reload(){
-        val data=db.dao().personalSpells(profile.id)
-        require(PersonalSpellStore.validRows(data));rows=data.map(PersonalSpellStore::checked);ready=true
+        rows=checkNotNull(PersonalCatalogueSource.observe(db,profile.id,true).first());ready=true
     }
     fun cancel(){practice?.cancel();practice=null;draft=null;count=0;session=null;pin=""}
     LaunchedEffect(db,profile.id){try{reload();status="Crie um feitiço de treino."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;status="Dados incompatíveis; nenhum dado alterado."}}

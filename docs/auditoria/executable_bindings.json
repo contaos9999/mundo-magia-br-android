@@ -1438,5 +1438,29 @@
     "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
     "scope": "Revogação e janela bloqueiam fila no motor; integração botão de emergência/worker pendente.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-120",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "scope": "Fonte Room efetiva, porta opcional usada pelo painel e pelo reconhecimento local, flag, perfil, modelo, vocabulário fechado, colisão persistida, provedor indisponível, retorno virtual único. Não comprova reconhecimento acústico físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-121",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "scope": "Fonte Room efetiva, porta opcional usada pelo painel e pelo reconhecimento local, flag, perfil, modelo, vocabulário fechado, colisão persistida, provedor indisponível, retorno virtual único. Não comprova reconhecimento acústico físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-011",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "scope": "Colisão canônica corrompida no produtor bloqueia modelo e voz; ID pessoal fora de associação residencial; sem homologação de áudio/automação real.",
+    "coverage": "PARTIAL"
   }
 ]

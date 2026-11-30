@@ -274,5 +274,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-120",
+    "criterion": "Teste de contrato com flag desligada, ativada e falha do provedor; Templates personalizados registrados via porta de modelos, sem acoplar o núcleo",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-121",
+    "criterion": "Teste de contrato com flag desligada, ativada e falha do provedor; Aliases personalizados registrados no vocabulário fechado e testados contra colisões",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

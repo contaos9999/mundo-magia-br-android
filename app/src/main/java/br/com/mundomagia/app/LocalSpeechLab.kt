@@ -61,8 +61,10 @@ class LocalSpeechLab(private val context:Context) {
     }
     fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
         {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized)
-    fun listenPersonal(profile:String,spells:List<PersonalSpell>,onRecognized:(PersonalSpell,Float)->Unit)=listenMatched(
-        {text,confidence->PersonalVocabulary.match(profile,spells,text,confidence)}, {it.name}, onRecognized)
+    fun listenPersonal(enabled:Boolean,profile:String,spells:List<PersonalSpell>?,onRecognized:(PersonalSpell,Float)->Unit){
+        if(!enabled||spells==null)return
+        listenMatched({text,confidence->PersonalModelPort.voice(enabled,profile,spells,text,confidence)}, {it.name}, onRecognized)
+    }
     private fun <T> listenMatched(match:(String,Float?)->T?,name:(T)->String,onRecognized:((T,Float)->Unit)?){
         if(closed||speaking||listening)return
         stop()
