@@ -163,3 +163,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA11 Feitiços pessoais salvos: treino por toque/voz local/ambos, nome exato, confiança mínima 90% na voz, expiração e troca de perfil, efeito gráfico estático e texto. Nenhum SpellConfirmed ou EffectIntent residencial; confirmar áudio PT-BR e captura física somente na campanha, não por fixture.
 
 - AA12 Matter independente: host Linux autorizado, certificado TLS, fabric privada com PAA/CD de produção, lâmpada autorizada, leitura Descriptor, on/off, nível, rejeição de plugue e replay, revogação e perda de hub. Teste de dispositivo Linux no CI não substitui hardware e attestation de produção.
+
+- AA13 TV nativa: obter certificado público PEM por canal independente e conferir SHA-256 antes de importar no painel, sem confiar em captura não verificada. Certificado diferente deve bloquear; LG/Samsung exigem pin SPKI e folha, ATV exige mTLS com alias dedicado e código mostrado na TV. Revogação local não elimina autorização no aparelho; remover também na TV. Não usar certificados de teste em equipamento real.

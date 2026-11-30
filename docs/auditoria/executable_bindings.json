@@ -1262,5 +1262,13 @@
     "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
     "scope": "Fluxo real de enrollment da UI: reconhecimento determinístico de quatro gestos, prova vinculada ao rascunho/perfil/tempo, PIN real Keystore, conflito Lumoz, replay, reabertura via backup e ID estável. Sem atuação física.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "androidTvMutualTlsUsesNonexportablePerDeviceKeyAndRevokesIt",
+    "scope": "TLS mútua real com chave Android Keystore dedicada, folha conferida e revogação local; TV física e análise de tráfego offline pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

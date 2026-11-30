@@ -25,13 +25,12 @@ object SamsungRemote {
         return attrs.optString("name")==name && returned==token
     }
     internal fun payload()=JSONObject().put("method","ms.remote.control").put("params",JSONObject().put("Cmd","Click").put("DataOfCmd","KEY_POWEROFF").put("Option","false").put("TypeOfRemote","SendRemoteKey"))
-    fun off(target:NativeTvEndpoint,token:CharArray,pinVerified:Boolean,confirmed:Boolean,active:()->Boolean):SamsungCommandResult{
+    internal fun off(target:NativeTvEndpoint,trust:PinnedTvTrust,token:CharArray,pinVerified:Boolean,confirmed:Boolean,active:()->Boolean):SamsungCommandResult{
         if(target.brand!=NativeTvBrand.SAMSUNG||!pinVerified||!confirmed||!active()||token.size !in 1..64||token.any{it !in '0'..'9'})return SamsungCommandResult.BLOCKED
-        if(NativeTvProbe.probe(target,active)!=NativeTvObservation.ON||!active())return SamsungCommandResult.NOT_SENT
-        val trust=PinnedTvTrust(target)
-        val ssl=javax.net.ssl.SSLContext.getInstance("TLS").apply{init(null,arrayOf<javax.net.ssl.TrustManager>(trust),null)}
-        val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust)
-            .hostnameVerifier{host,session->runCatching{host==target.ip&&NativeTvProbe.pinned(target,session.peerCertificates.first() as X509Certificate)}.getOrDefault(false)}
+        if(NativeTvProbe.probe(target,trust,active)!=NativeTvObservation.ON||!active())return SamsungCommandResult.NOT_SENT
+        val ssl=trust.context()
+        val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust.manager)
+            .certificatePinner(trust.pinner).hostnameVerifier{host,session->trust.exactHost(host,session)}
             .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).build()
         val name=android.util.Base64.encodeToString("Mundo Magia BR".toByteArray(),android.util.Base64.NO_WRAP)
@@ -61,6 +60,6 @@ object SamsungRemote {
         finally{ws.cancel();client.dispatcher.executorService.shutdown();client.connectionPool.evictAll()}
         if(!attempted.get())return SamsungCommandResult.NOT_SENT
         if(!active())return SamsungCommandResult.SENT_UNCONFIRMED
-        return if(NativeTvProbe.probe(target,active)==NativeTvObservation.OFF)SamsungCommandResult.OFF_REPORTED else SamsungCommandResult.SENT_UNCONFIRMED
+        return if(NativeTvProbe.probe(target,trust,active)==NativeTvObservation.OFF)SamsungCommandResult.OFF_REPORTED else SamsungCommandResult.SENT_UNCONFIRMED
     }
 }

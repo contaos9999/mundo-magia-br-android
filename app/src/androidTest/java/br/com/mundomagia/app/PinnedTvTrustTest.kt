@@ -1,66 +1,48 @@
 package br.com.mundomagia.app
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.com.mundomagia.domain.*
 import org.junit.Test
 import org.junit.Assert.*
 import org.junit.runner.RunWith
-import java.security.KeyPairGenerator
-import java.security.KeyStore
 import java.security.MessageDigest
-import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
-import java.util.UUID
 import java.net.InetAddress
-import java.net.Socket
-import java.security.Principal
-import java.security.PrivateKey
 import javax.net.ssl.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import okhttp3.tls.HeldCertificate
+import okhttp3.tls.HandshakeCertificates
 
 @RunWith(AndroidJUnit4::class)
 class PinnedTvTrustTest{
+    private fun pin(cert:X509Certificate)=MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString(""){"%02x".format(it.toInt() and 255)}
     @Test fun actualCertificateOnlyExactPinAcceptedForEveryTvBrand(){
-        val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
-        val alias="mmb-pin-test-"+UUID.randomUUID()
-        val second=alias+"-other"
-        fun create(name:String):X509Certificate{
-            KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA,"AndroidKeyStore").apply{
-                initialize(KeyGenParameterSpec.Builder(name,KeyProperties.PURPOSE_SIGN).setKeySize(2048)
-                    .setDigests(KeyProperties.DIGEST_SHA256).setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1).build())
-            }.generateKeyPair()
-            return ks.getCertificate(name) as X509Certificate
+        val valid=HeldCertificate.Builder().commonName("TV fixture").rsa2048().build()
+        val other=HeldCertificate.Builder().commonName("Other fixture").rsa2048().build()
+        for(brand in NativeTvBrand.entries){
+            val target=checkNotNull(NativeTvEndpoint.parse(brand,"192.168.10.21",pin(valid.certificate)))
+            val trust=checkNotNull(PinnedTvTrust.parse(target,valid.certificatePem()))
+            assertTrue(NativeTvProbe.pinned(target,valid.certificate))
+            assertFalse(NativeTvProbe.pinned(target,other.certificate))
+            assertNull(PinnedTvTrust.parse(target,other.certificatePem()))
+            assertNull(PinnedTvTrust.parse(target,valid.certificatePem()+other.certificatePem()))
+            assertNull(PinnedTvTrust.parse(target,"invalid"))
+            assertTrue(trust.manager.acceptedIssuers.any{it.encoded.contentEquals(valid.certificate.encoded)})
         }
-        try{
-            val cert=create(alias);val other=create(second)
-            val pin=MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString(""){"%02x".format(it.toInt() and 255)}
-            for(brand in NativeTvBrand.entries){
-                val target=checkNotNull(NativeTvEndpoint.parse(brand,"192.168.10.21",pin))
-                val trust=PinnedTvTrust(target)
-                trust.checkServerTrusted(arrayOf(cert),"RSA")
-                assertTrue(NativeTvProbe.pinned(target,cert))
-                for(chain in listOf(emptyArray<X509Certificate>(),arrayOf(other),arrayOf(other,cert))){
-                    try{trust.checkServerTrusted(chain,"RSA");fail("Untrusted leaf accepted")}catch(_:CertificateException){}
-                }
-                try{trust.checkClientTrusted(arrayOf(cert),"RSA");fail("Client certificate accepted")}catch(_:CertificateException){}
-            }
-        }finally{ks.deleteEntry(alias);ks.deleteEntry(second)}
     }
     @Test fun realTlsHandshakeOnlySendsApplicationDataToPinnedLeaf(){
-        // Ephemeral software server key: production TV is the server, not Android Keystore.
-        // The production client trust manager is unchanged and is exercised over a real TLS socket.
-        val held=okhttp3.tls.HeldCertificate.Builder().commonName("localhost").rsa2048().build()
-        val leaf=held.certificate
-        val serverContext=okhttp3.tls.HandshakeCertificates.Builder().heldCertificate(held).build().sslContext()
-        val pin=MessageDigest.getInstance("SHA-256").digest(leaf.encoded).joinToString(""){"%02x".format(it.toInt() and 255)}
+        val expected=HeldCertificate.Builder().commonName("localhost").rsa2048().build()
+        val wrong=HeldCertificate.Builder().commonName("localhost").rsa2048().build()
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,"192.168.10.21",pin(expected.certificate)))
+        val trust=checkNotNull(PinnedTvTrust.parse(target,expected.certificatePem()))
         val pool=Executors.newSingleThreadExecutor()
         try{
             for(matches in listOf(true,false)){
-                val expected=if(matches)pin else (if(pin[0]=='0')"1" else "0")+pin.drop(1)
-                val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,"192.168.10.21",expected))
+                val held=if(matches)expected else wrong
+                val serverContext=HandshakeCertificates.Builder().heldCertificate(held).build().sslContext()
                 val received=AtomicBoolean(false)
                 (serverContext.serverSocketFactory.createServerSocket(0,1,InetAddress.getLoopbackAddress()) as SSLServerSocket).use{server->
                     server.soTimeout=6000;server.enabledProtocols=arrayOf("TLSv1.2")
@@ -70,9 +52,9 @@ class PinnedTvTrustTest{
                         };null}catch(e:Exception){e}
                     }
                     val result=runCatching{
-                        (NativeTvProbe.tls(target).socketFactory.createSocket(InetAddress.getLoopbackAddress(),server.localPort) as SSLSocket).use{socket->
+                        (trust.context().socketFactory.createSocket(InetAddress.getLoopbackAddress(),server.localPort) as SSLSocket).use{socket->
                             socket.enabledProtocols=arrayOf("TLSv1.2");socket.soTimeout=5000
-                            socket.startHandshake()
+                            socket.startHandshake();check(trust.exactLeaf(socket.session))
                             socket.outputStream.write(42);socket.outputStream.flush()
                         }
                     }
@@ -88,5 +70,34 @@ class PinnedTvTrustTest{
                 }
             }
         }finally{pool.shutdownNow()}
+    }
+    @Test fun androidTvMutualTlsUsesNonexportablePerDeviceKeyAndRevokesIt(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val held=HeldCertificate.Builder().commonName("ATV fixture").rsa2048().build()
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,"192.168.10.31",pin(held.certificate)))
+        val trust=checkNotNull(PinnedTvTrust.parse(target,held.certificatePem()))
+        val entry=AtvNative.key(target,true)
+        assertNull(entry.privateKey.encoded)
+        val pool=Executors.newSingleThreadExecutor()
+        try{
+            val serverContext=HandshakeCertificates.Builder().heldCertificate(held).addTrustedCertificate(entry.certificate as X509Certificate).build().sslContext()
+            (serverContext.serverSocketFactory.createServerSocket(0,1,InetAddress.getLoopbackAddress()) as SSLServerSocket).use{server->
+                server.soTimeout=6000;server.enabledProtocols=arrayOf("TLSv1.2");server.needClientAuth=true
+                val worker=pool.submit<Boolean>{
+                    (server.accept() as SSLSocket).use{s->
+                        s.soTimeout=5000;s.startHandshake()
+                        val peer=s.session.peerCertificates.first() as X509Certificate
+                        peer.encoded.contentEquals(entry.certificate.encoded)&&s.inputStream.read()==42
+                    }
+                }
+                (AtvNative.clientContext(trust,entry).socketFactory.createSocket(InetAddress.getLoopbackAddress(),server.localPort) as SSLSocket).use{s->
+                    s.enabledProtocols=arrayOf("TLSv1.2");s.soTimeout=5000;s.startHandshake();assertTrue(trust.exactLeaf(s.session))
+                    s.outputStream.write(42);s.outputStream.flush()
+                }
+                assertTrue(worker.get(8,TimeUnit.SECONDS))
+            }
+            assertTrue(AtvNative.revoke(context,target,true))
+            assertTrue(runCatching{AtvNative.key(target,false)}.isFailure)
+        }finally{pool.shutdownNow();AtvNative.revoke(context,target,true)}
     }
 }

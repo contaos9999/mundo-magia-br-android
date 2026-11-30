@@ -1,21 +1,15 @@
 package br.com.mundomagia.app
 import br.com.mundomagia.domain.*
 import java.net.*
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import javax.net.ssl.*
+import okhttp3.*
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
-/** Read only, explicit private IPv4, externally checked certificate, fixed ports and no redirects. */
+/** Read only, explicit private IPv4 and independently verified imported leaf. */
 object NativeTvProbe {
-    internal fun pinned(e:NativeTvEndpoint,cert:X509Certificate):Boolean{
-        return PinnedTvTrust.matches(e,cert)
-    }
-    internal fun tls(e:NativeTvEndpoint):SSLContext{
-        val trust=PinnedTvTrust(e)
-        return SSLContext.getInstance("TLS").apply{init(null,arrayOf<TrustManager>(trust),SecureRandom())}
-    }
+    internal fun pinned(e:NativeTvEndpoint,cert:X509Certificate)=PinnedTvTrust.matches(e,cert)
     internal fun samsungState(body:JSONObject):NativeTvObservation{
         val device=body.optJSONObject("device")?:return NativeTvObservation.UNKNOWN
         if(device.optString("type")!="Samsung SmartTV")return NativeTvObservation.UNKNOWN
@@ -23,28 +17,30 @@ object NativeTvProbe {
             "on"->NativeTvObservation.ON;"standby"->NativeTvObservation.STANDBY;"off"->NativeTvObservation.OFF;else->NativeTvObservation.UNKNOWN
         }
     }
-    fun probe(e:NativeTvEndpoint,active:()->Boolean):NativeTvObservation=try{
-        check(active())
-        val ssl=tls(e)
+    internal fun probe(e:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean):NativeTvObservation=try{
+        check(active()&&pinned(e,trust.certificate))
+        val ssl=trust.context()
         if(e.brand==NativeTvBrand.SAMSUNG){
-            val url=URL("https://"+e.ip+":"+e.brand.port+"/api/v2/")
-            val c=url.openConnection(Proxy.NO_PROXY) as HttpsURLConnection
+            val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust.manager)
+                .certificatePinner(trust.pinner).hostnameVerifier{host,session->trust.exactHost(host,session)}
+                .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+                .callTimeout(8,TimeUnit.SECONDS).build()
             try{
-                c.sslSocketFactory=ssl.socketFactory
-                c.hostnameVerifier=HostnameVerifier{host,session->try{host==e.ip&&pinned(e,session.peerCertificates.first() as X509Certificate)}catch(_:Exception){false}}
-                c.instanceFollowRedirects=false;c.connectTimeout=5000;c.readTimeout=5000;c.useCaches=false;c.requestMethod="GET";c.setRequestProperty("Accept","application/json")
+                val url=HttpUrl.Builder().scheme("https").host(e.ip).port(e.brand.port).addPathSegments("api/v2/").build()
                 check(active())
-                if(c.responseCode!=200)NativeTvObservation.UNAVAILABLE else{
-                    val raw=c.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val bytes=ByteArray(4096);while(true){check(active());val n=input.read(bytes);if(n<0)break;require(out.size()+n<=65536);out.write(bytes,0,n)};out.toString("UTF-8")}
-                    check(active());samsungState(JSONObject(raw))
+                client.newCall(Request.Builder().url(url).header("Accept","application/json").get().build()).execute().use{response->
+                    if(!active()||response.code!=200)NativeTvObservation.UNAVAILABLE else{
+                        val source=checkNotNull(response.body).source()
+                        require(!source.request(65537))
+                        check(active());samsungState(JSONObject(source.readUtf8()))
+                    }
                 }
-            }finally{c.disconnect()}
+            }finally{client.dispatcher.executorService.shutdown();client.connectionPool.evictAll()}
         }else{
             Socket(Proxy.NO_PROXY).use{raw->
                 raw.connect(InetSocketAddress(e.ip,e.brand.port),5000);raw.soTimeout=5000
                 (ssl.socketFactory.createSocket(raw,e.ip,e.brand.port,true) as SSLSocket).use{s->
-                    s.soTimeout=5000;check(active());s.startHandshake();check(active())
-                    // TLS pin is transport evidence only. No pairing, device identity claim or power command.
+                    s.soTimeout=5000;check(active());s.startHandshake();check(active()&&trust.exactLeaf(s.session))
                     NativeTvObservation.TLS_ONLY
                 }
             }

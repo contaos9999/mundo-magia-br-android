@@ -27,12 +27,12 @@ object LgNativeRemote {
     internal fun activeResponse(m:JSONObject):Boolean=m.optString("id")=="state_1"&&m.optString("type")=="response"&&
         m.optJSONObject("payload")?.let{it.optBoolean("returnValue")&&it.optString("state")=="Active"}==true
     internal fun request(id:String,uri:String)=JSONObject().put("id",id).put("type","request").put("uri",uri)
-    fun run(target:NativeTvEndpoint,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean):LgResult{
+    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean):LgResult{
         if(target.brand!=NativeTvBrand.LG_WEBOS||!pinVerified||!consent||!active()||key.size>256||key.any{it.isWhitespace()||it.isISOControl()})return LgResult.BLOCKED
-        val trust=PinnedTvTrust(target)
-        val ssl=SSLContext.getInstance("TLS").apply{init(null,arrayOf<TrustManager>(trust),null)}
-        val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust)
-            .hostnameVerifier{host,s->runCatching{host==target.ip&&NativeTvProbe.pinned(target,s.peerCertificates.first() as X509Certificate)}.getOrDefault(false)}
+        if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
+        val ssl=trust.context()
+        val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust.manager)
+            .certificatePinner(trust.pinner).hostnameVerifier{host,s->trust.exactHost(host,s)}
             .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).connectTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).build()
         val outcome=AtomicReference(LgResult.NOT_CONFIRMED);val latch=CountDownLatch(1)
         val secret=String(key)

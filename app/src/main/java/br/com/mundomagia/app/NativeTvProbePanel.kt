@@ -8,7 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable fun NativeTvProbePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
     val scope=rememberCoroutineScope()
     var brand by remember{mutableStateOf(NativeTvBrand.SAMSUNG)}
-    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
+    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var pairingToken by remember{mutableStateOf("")};var confirmOff by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma consulta direta.")}
     val active=remember{AtomicBoolean(false)}
@@ -18,15 +18,17 @@ import java.util.concurrent.atomic.AtomicBoolean
     DisposableEffect(Unit){onDispose{active.set(false)}}
     AccessibleSectionTitle("Diagnóstico direto de Smart TV",large=true)
     Text("Sem Home Assistant nesta consulta. Samsung: leitura de estado e desligamento experimental por token já pareado. LG e Android TV: somente confirmação de transporte TLS; pareamento e comandos ainda não disponíveis. O certificado precisa ser conferido por canal independente.")
-    for(v in NativeTvBrand.entries)FilterChip(selected=brand==v,enabled=!busy,onClick={brand=v;fingerprint="";pairingToken=""},label={Text(when(v){NativeTvBrand.SAMSUNG->"Samsung";NativeTvBrand.LG_WEBOS->"LG webOS";NativeTvBrand.ANDROID_TV->"Android / Google TV"})})
+    for(v in NativeTvBrand.entries)FilterChip(selected=brand==v,enabled=!busy,onClick={brand=v;fingerprint="";certificatePem="";pairingToken=""},label={Text(when(v){NativeTvBrand.SAMSUNG->"Samsung";NativeTvBrand.LG_WEBOS->"LG webOS";NativeTvBrand.ANDROID_TV->"Android / Google TV"})})
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy)
     OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
+    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!busy)
     Button(enabled=!busy,onClick={
         val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
+                val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}
         val pass=pin.toCharArray();pin="";busy=true;onStopAll();sessionEpoch=stopEpoch+1;active.set(true)
         scope.launch{try{
-            val result=withContext(Dispatchers.IO){if(vault.verify(pass)&&active.get())NativeTvProbe.probe(target){active.get()} else NativeTvObservation.UNAVAILABLE}
+            val result=withContext(Dispatchers.IO){if(vault.verify(pass)&&active.get())NativeTvProbe.probe(target,trust){active.get()} else NativeTvObservation.UNAVAILABLE}
             if(active.get()&&sessionEpoch==epoch)status=when(result){NativeTvObservation.ON->"API informa ligado.";NativeTvObservation.OFF->"API informa desligado.";NativeTvObservation.STANDBY->"API informa espera.";NativeTvObservation.TLS_ONLY->"TLS com certificado conferido; sem confirmação de controle.";NativeTvObservation.UNKNOWN->"Resposta sem estado confiável.";NativeTvObservation.UNAVAILABLE->"Consulta indisponível ou não autorizada."}
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{pass.fill('\u0000');active.set(false);busy=false}}
     }){Text("Consultar diretamente, sem comando")}
@@ -38,9 +40,10 @@ import java.util.concurrent.atomic.AtomicBoolean
             confirmButton={Button(onClick={
                 confirmOff=false
                 val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
+                val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}
                 val pass=pin.toCharArray();val secret=pairingToken.toCharArray();pin="";pairingToken="";busy=true;onStopAll();sessionEpoch=stopEpoch+1;active.set(true)
                 scope.launch{try{
-                    val result=withContext(Dispatchers.IO){SamsungRemote.off(target,secret,vault.verify(pass),true){active.get()}}
+                    val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,vault.verify(pass),true){active.get()}}
                     if(active.get()&&sessionEpoch==epoch)status=when(result){SamsungCommandResult.BLOCKED->"Operação bloqueada.";SamsungCommandResult.NOT_SENT->"Comando não enviado.";SamsungCommandResult.SENT_UNCONFIRMED->"Envio incerto; confira a TV. Sem repetição.";SamsungCommandResult.OFF_REPORTED->"API informa desligado; confira o equipamento."}
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
             }){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})

@@ -14,23 +14,23 @@ import kotlinx.coroutines.*
 enum class AtvAction{ READ, SLEEP, WAKE }
 enum class AtvResult{ BLOCKED, UNAVAILABLE, ON, OFF, REQUEST_UNCONFIRMED, STATE_CONFIRMED }
 object AtvNative {
-    private fun alias(target:NativeTvEndpoint)="mmb-atv-"+MessageDigest.getInstance("SHA-256").digest((target.ip+":"+target.fingerprint).toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
+    private fun alias(target:NativeTvEndpoint)="mmb-atv-v2-"+MessageDigest.getInstance("SHA-256").digest((target.ip+":"+target.fingerprint).toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
     private fun store()=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
-    private fun key(target:NativeTvEndpoint,create:Boolean):KeyStore.PrivateKeyEntry{
+    internal fun key(target:NativeTvEndpoint,create:Boolean):KeyStore.PrivateKeyEntry{
         val name=alias(target);val ks=store()
         if(!ks.containsAlias(name)){
             require(create)
             KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_RSA,"AndroidKeyStore").apply{
                 initialize(KeyGenParameterSpec.Builder(name,KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_DECRYPT)
-                    .setKeySize(2048).setDigests(KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512)
+                    .setKeySize(2048).setDigests(KeyProperties.DIGEST_NONE,KeyProperties.DIGEST_SHA256,KeyProperties.DIGEST_SHA384,KeyProperties.DIGEST_SHA512)
                     .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1,KeyProperties.SIGNATURE_PADDING_RSA_PSS)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_PKCS1)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setCertificateSubject(javax.security.auth.x500.X500Principal("CN=Mundo Magia BR")).build())
             }.generateKeyPair()
         }
         return store().getEntry(name,null) as KeyStore.PrivateKeyEntry
     }
-    private fun socket(target:NativeTvEndpoint,entry:KeyStore.PrivateKeyEntry,port:Int):SSLSocket{
+    internal fun clientContext(trust:PinnedTvTrust,entry:KeyStore.PrivateKeyEntry):SSLContext{
         val chain=entry.certificateChain.map{it as X509Certificate}.toTypedArray()
         val manager=object:X509ExtendedKeyManager(){
             override fun getClientAliases(keyType:String?,issuers:Array<out Principal>?):Array<String>?=if(keyType?.startsWith("RSA")==true)arrayOf("local") else null
@@ -40,29 +40,33 @@ object AtvNative {
             override fun getCertificateChain(alias:String?):Array<X509Certificate>?=if(alias=="local")chain else null
             override fun getPrivateKey(alias:String?):PrivateKey?=if(alias=="local")entry.privateKey else null
         }
-        val trust=PinnedTvTrust(target)
-        val ssl=SSLContext.getInstance("TLS").apply{init(arrayOf<KeyManager>(manager),arrayOf<TrustManager>(trust),null)}
+        return trust.context(arrayOf<KeyManager>(manager))
+    }
+    private fun socket(target:NativeTvEndpoint,trust:PinnedTvTrust,entry:KeyStore.PrivateKeyEntry,port:Int):SSLSocket{
+        require(PinnedTvTrust.matches(target,trust.certificate))
+        val ssl=clientContext(trust,entry)
         val raw=Socket(Proxy.NO_PROXY)
         try{
             raw.connect(InetSocketAddress(target.ip,port),5000)
             val s=ssl.socketFactory.createSocket(raw,target.ip,port,true) as SSLSocket
             s.soTimeout=5000;s.startHandshake()
-            trust.checkServerTrusted(arrayOf(s.session.peerCertificates.first() as X509Certificate),"RSA")
+            require(trust.exactLeaf(s.session)){"Server leaf changed"}
             return s
         }catch(e:Exception){raw.close();throw e}
     }
     private fun paired(context:Context)=context.getSharedPreferences("atv-paired",Context.MODE_PRIVATE)
     fun revoke(context:Context,target:NativeTvEndpoint,authorized:Boolean):Boolean{
         if(!authorized||target.brand!=NativeTvBrand.ANDROID_TV)return false
-        if(!paired(context).edit().remove(alias(target)).commit())return false
-        store().deleteEntry(alias(target))
-        return !store().containsAlias(alias(target))
+        val name=alias(target);val legacy=name.replace("mmb-atv-v2-","mmb-atv-")
+        if(!paired(context).edit().remove(name).remove(legacy).commit())return false
+        val ks=store();ks.deleteEntry(name);ks.deleteEntry(legacy)
+        return !ks.containsAlias(name)&&!ks.containsAlias(legacy)
     }
-    suspend fun pair(context:Context,target:NativeTvEndpoint,pinVerified:Boolean,active:()->Boolean,code:suspend ()->String):Boolean=withContext(Dispatchers.IO){
+    internal suspend fun pair(context:Context,target:NativeTvEndpoint,trust:PinnedTvTrust,pinVerified:Boolean,active:()->Boolean,code:suspend ()->String):Boolean=withContext(Dispatchers.IO){
         if(!pinVerified||!active()||target.brand!=NativeTvBrand.ANDROID_TV)return@withContext false
         try{
             val entry=key(target,true)
-            socket(target,entry,6467).use{s->
+            socket(target,trust,entry,6467).use{s->
                 fun send(b:ByteArray){check(active());AtvProtocol.send(s.outputStream,b)}
                 fun read(expected:Int):ByteArray{check(active());return AtvProtocol.ack(AtvProtocol.frame(s.inputStream),expected)}
                 send(AtvProtocol.request());read(11)
@@ -80,11 +84,11 @@ object AtvNative {
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
-    fun operate(context:Context,target:NativeTvEndpoint,action:AtvAction,pinVerified:Boolean,active:()->Boolean):AtvResult{
+    internal fun operate(context:Context,target:NativeTvEndpoint,trust:PinnedTvTrust,action:AtvAction,pinVerified:Boolean,active:()->Boolean):AtvResult{
         if(target.brand!=NativeTvBrand.ANDROID_TV||!pinVerified||!active()||!paired(context).getBoolean(alias(target),false))return AtvResult.BLOCKED
         var sent=false
         try{
-            socket(target,key(target,false),6466).use{s->
+            socket(target,trust,key(target,false),6466).use{s->
                 var configured=false;var setActive=false;var flags=0
                 val end=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(12)
                 fun send(data:ByteArray){check(active());AtvProtocol.send(s.outputStream,data)}

@@ -11,7 +11,7 @@ import kotlinx.coroutines.*
     val context=LocalContext.current;val credentials=remember(context){TvCredentialVault(context)};val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember{mutableStateOf<Int?>(null)}
-    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
+    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
     var mac by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);pin="";key="";consent=false}}
@@ -20,6 +20,7 @@ import kotlinx.coroutines.*
         if(busy||!consent||pin.length!=6)return
         val target=if(mode!=2)NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,ip,fingerprint) else null
         if(mode!=2&&target==null){status="Endereço ou certificado inválido.";return}
+        val trust=if(mode in 0..1)PinnedTvTrust.parse(checkNotNull(target),certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return} else null
         val pass=pin.toCharArray();val secret=key.toCharArray();val host=ip;val address=mac
         pin="";key="";consent=false;busy=true;onStopAll();session=stopEpoch+1;active.set(true)
         scope.launch{try{
@@ -32,7 +33,7 @@ import kotlinx.coroutines.*
                 }else{
                     val device=checkNotNull(target);val generation=credentials.generation(device)
                     val saved=if(secret.isEmpty()&&verified&&active.get())credentials.read(device,true) else null
-                    try{when(LgNativeRemote.run(device,saved?:secret,mode==1,verified,true,onRegistered={registered->
+                    try{when(LgNativeRemote.run(device,checkNotNull(trust),saved?:secret,mode==1,verified,true,onRegistered={registered->
                         active.get()&&credentials.save(device,registered,verified,generation)
                     }){active.get()}){
                     LgResult.BLOCKED->"Operação bloqueada."
@@ -50,6 +51,7 @@ import kotlinx.coroutines.*
     Text("LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy)
     OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado LG")},enabled=!busy)
+    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4)
     OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional; validação na TV)")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
     OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para wake (xx:xx:xx:xx:xx:xx)")},enabled=!busy)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())

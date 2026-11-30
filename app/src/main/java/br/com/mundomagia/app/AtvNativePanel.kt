@@ -12,7 +12,7 @@ import kotlinx.coroutines.*
     val context=LocalContext.current;val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember{mutableStateOf<Int?>(null)}
-    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
+    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var code by remember{mutableStateOf("")};var pending by remember{mutableStateOf<CompletableDeferred<String>?>(null)}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
     fun cancel(){active.set(false);pending?.cancel();pending=null;code="";pin="";consent=false}
@@ -21,13 +21,14 @@ import kotlinx.coroutines.*
     fun run(action:AtvAction?,revoke:Boolean=false){
         if(busy||!consent||pin.length!=6)return
         val target=NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return}
+        val trust=if(revoke)null else PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return}
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();session=stopEpoch+1;active.set(true)
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
             val result=if(revoke){
                 if(withContext(Dispatchers.IO){AtvNative.revoke(context,target,verified&&active.get())})"Identidade e pareamento locais removidos. Remova também o aplicativo na TV." else "Revogação não confirmada."
             }else if(action==null){
-                val ok=AtvNative.pair(context,target,verified,{active.get()}){
+                val ok=AtvNative.pair(context,target,checkNotNull(trust),verified,{active.get()}){
                     withContext(Dispatchers.Main){
                         check(active.get()&&session==epoch)
                         val deferred=CompletableDeferred<String>();pending=deferred;status="Digite o código hexadecimal que apareceu na TV."
@@ -35,7 +36,7 @@ import kotlinx.coroutines.*
                     }
                 }
                 if(ok)"Pareamento aceito; consulte a conexão antes de controlar." else "Pareamento recusado ou não confirmado."
-            }else when(withContext(Dispatchers.IO){AtvNative.operate(context,target,action,verified){active.get()}}){
+            }else when(withContext(Dispatchers.IO){AtvNative.operate(context,target,checkNotNull(trust),action,verified){active.get()}}){
                 AtvResult.BLOCKED->"Operação bloqueada ou capacidade ausente."
                 AtvResult.UNAVAILABLE->"TV indisponível; estado não confirmado."
                 AtvResult.ON->"TV informa ligada."
@@ -50,6 +51,7 @@ import kotlinx.coroutines.*
     Text("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado")},enabled=!busy)
     OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado TV")},enabled=!busy)
+    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em TV própria")})
     Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}){Text("Iniciar pareamento")}
