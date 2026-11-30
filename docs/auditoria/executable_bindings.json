@@ -270,5 +270,13 @@
     "method": "packetAndSameSubnetOnly",
     "scope": "Pacote WOL, MAC válido e restrição de subrede; sem wake físico.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AtvProtocolTest",
+    "method": "boundedFramesPairingAndNonTogglePower",
+    "scope": "Framing, segredo e teclas não-toggle; pareamento e estado reais pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

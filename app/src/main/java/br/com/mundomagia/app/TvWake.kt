@@ -13,7 +13,7 @@ object TvWake {
         val ep=HomeEndpoint.parse("https://"+ip,"light.probe")?:error("target")
         require(ep.base=="https://"+ip)
         val packet=WakePacket.build(mac)?:error("mac")
-        val manager=context.getSystemService(ConnectivityManager::class.java)
+        val manager=context.getSystemService(ConnectivityManager::class.java)?:error("connectivity")
         val network=manager.activeNetwork?:error("network")
         val caps=manager.getNetworkCapabilities(network)?:error("caps")
         require(caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
