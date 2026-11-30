@@ -10,18 +10,19 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** Authenticated HA registry lookup; a selected entity is not treated as Matter until platform is confirmed. */
 object MatterRegistry {
-    fun accepted(message:JSONObject,entity:String):Boolean{
+    fun accepted(message:JSONObject,entity:String,platform:String="matter"):Boolean{
         val result=message.optJSONObject("result")?:return false
         return message.optString("type")=="result"&&message.optInt("id")==1&&message.optBoolean("success")&&
-            result.optString("entity_id")==entity&&result.optString("platform")=="matter"&&result.isNull("disabled_by")&&
+            result.optString("entity_id")==entity&&result.optString("platform")==platform&&result.isNull("disabled_by")&&
             !result.isNull("device_id")&&result.optString("device_id").isNotBlank()
     }
-    fun verify(target:LightTarget,token:CharArray,active:()->Boolean):Boolean{
-        if(!active())return false
+    fun verify(target:LightTarget,token:CharArray,active:()->Boolean):Boolean=verifyEntity(target.base,target.resource,"matter",token,active)
+    fun verifyEntity(base:String,entity:String,platform:String,token:CharArray,active:()->Boolean):Boolean{
+        if(!active()||platform !in setOf("matter","samsungtv","webostv","androidtv_remote")||br.com.mundomagia.domain.HomeEndpoint.parse(base,entity)?.let{it.base==base&&it.entity==entity}!=true)return false
         val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).build()
         val latch=CountDownLatch(1);val verified=AtomicBoolean(false)
-        val request=Request.Builder().url(target.base.replaceFirst("https://","wss://")+"/api/websocket").build()
+        val request=Request.Builder().url(base.replaceFirst("https://","wss://")+"/api/websocket").build()
         val ws=client.newWebSocket(request,object:WebSocketListener(){
             private var phase=0
             override fun onMessage(webSocket:WebSocket,text:String){

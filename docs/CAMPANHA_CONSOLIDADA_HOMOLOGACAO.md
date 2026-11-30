@@ -88,3 +88,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - L02 Treino combinado: voz real offline e traçado simulado, perfis, ordem inversa, divergência, expiração, troca de perfil e parada. Nenhuma ação física e nenhum mapeamento oficial de gestos. Varinha física continua bloqueada até corpus e calibração.
 - L03 Redução de movimento: persistência, desligar câmera/AR, manter alternativa estática/textual, TalkBack, fonte 200%, contraste e foco. Não declarar conformidade WCAG sem auditoria.
 - L04 Aventura jardim/ponte agora é quarta história persistente no mesmo backup schema 4; validar os quatro IDs, retomada e isolamento.
+
+- L05 Fabricantes via HA: Samsung TV, LG webOS e Android TV Remote. Conferir plataforma no registry autenticado, classe TV e capacidades reais antes de enviar, rejeitar entidade errada/desabilitada, testar estado e wake sem presumir suporte. Não é integração direta; a conexão nativa do fabricante é gerenciada pelo HA.

@@ -27,6 +27,9 @@ class ResidentialSceneTest {
         assertEquals(1,res.remaining);assertEquals(HomeResult.REQUESTED_UNCONFIRMED,res.steps.single().result.result);assertEquals(1,p.writes)
     }
     @Test fun invalidAndRevocation(){
+        val tv=scene.copy(provider=SceneProvider.SAMSUNG_HA,steps=listOf(ResidentialStep("media_player.tv",true)))
+        assertTrue(tv.valid());assertFalse(tv.copy(steps=listOf(ResidentialStep("light.tv",true))).valid())
+        assertEquals("webostv",SceneProvider.LG_WEBOS_HA.platform)
         assertFalse(scene.copy(base="http://192.168.1.8").valid())
         assertFalse(scene.copy(steps=listOf(ResidentialStep("lock.front",true))).valid())
         assertFalse(scene.copy(steps=scene.steps+scene.steps.first()).valid())

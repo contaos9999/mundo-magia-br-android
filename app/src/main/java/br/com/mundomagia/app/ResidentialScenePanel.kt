@@ -59,15 +59,18 @@ internal object ResidentialSceneStorage {
                     val hue=HueLightAdapter(secret,cert,permitted)
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
                     fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
+                    fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted)}==true
                     val port=object:ResidentialPort{
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
                             SceneProvider.HUE->hue.read(light(step))
                             SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
                             SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)
+                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->if(brand(step))ha.readPowerForScene(endpoint(step),step.on) else null
                         }
                         override fun write(step:ResidentialStep):Boolean=when(s.provider){
                             SceneProvider.HUE->hue.set(light(step),step.on)
                             SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
+                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
                         }
                     }
@@ -79,7 +82,7 @@ internal object ResidentialSceneStorage {
     }
     Text("Cenas residenciais reais — experimental",style=MaterialTheme.typography.titleLarge)
     Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
-    for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList()},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.HUE->"Hue direto"})})
+    for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList()},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
     OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)
     OutlinedTextField(base,{base=it.take(100)},label={Text("HTTPS IP privado")},enabled=!busy)
     OutlinedTextField(resource,{resource=it.take(100)},label={Text("Entidade ou UUID da luz")},enabled=!busy)
