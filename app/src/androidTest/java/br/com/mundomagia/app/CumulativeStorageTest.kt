@@ -1,0 +1,118 @@
+package br.com.mundomagia.app
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.mundomagia.domain.*
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+/** Independently frozen schema fixtures. Not a substitute for installing historical APK releases. */
+@RunWith(AndroidJUnit4::class)
+class CumulativeStorageTest {
+    private val historicalTables=listOf(
+            listOf("CREATE TABLE practice_attempts (id TEXT NOT NULL PRIMARY KEY, profileId TEXT NOT NULL, gestureId TEXT NOT NULL, accepted INTEGER NOT NULL, simulated INTEGER NOT NULL, createdAt INTEGER NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                "CREATE INDEX index_practice_attempts_profileId ON practice_attempts(profileId)"),
+            listOf("CREATE TABLE favorites (profileId TEXT NOT NULL, spellId TEXT NOT NULL, PRIMARY KEY(profileId,spellId), FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                "CREATE INDEX index_favorites_profileId ON favorites(profileId)"),
+            listOf("CREATE TABLE school_credits (profileId TEXT NOT NULL, lessonId TEXT NOT NULL, rulesVersion INTEGER NOT NULL, completedAt INTEGER NOT NULL, PRIMARY KEY(profileId,lessonId), FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                "CREATE INDEX index_school_credits_profileId ON school_credits(profileId)"),
+            listOf("CREATE TABLE duel_results (matchId TEXT NOT NULL PRIMARY KEY, firstId TEXT NOT NULL, secondId TEXT NOT NULL, outcome TEXT NOT NULL, completedAt INTEGER NOT NULL)"),
+            listOf("CREATE TABLE adventure_progress (profileId TEXT NOT NULL, story TEXT NOT NULL, version INTEGER NOT NULL, node TEXT NOT NULL, paused INTEGER NOT NULL, PRIMARY KEY(profileId,story), FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                "CREATE INDEX index_adventure_progress_profileId ON adventure_progress(profileId)"),
+            listOf("CREATE TABLE mini_game_progress (profileId TEXT NOT NULL, kind TEXT NOT NULL, rounds INTEGER NOT NULL, paused INTEGER NOT NULL, PRIMARY KEY(profileId,kind), FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                "CREATE INDEX index_mini_game_progress_profileId ON mini_game_progress(profileId)")
+    )
+    @Test fun everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val p=UUID.randomUUID().toString()
+        val a=UUID.randomUUID().toString();val m=UUID.randomUUID().toString()
+        for(version in 1..7){
+            val name="history-"+UUID.randomUUID()+".db"
+            try{
+                ctx.openOrCreateDatabase(name,Context.MODE_PRIVATE,null).use{old->
+                    old.execSQL("CREATE TABLE profiles (id TEXT NOT NULL PRIMARY KEY, nickname TEXT NOT NULL, handedness TEXT NOT NULL)")
+                    old.execSQL("INSERT INTO profiles VALUES (?, 'Histórico', 'LEFT')",arrayOf(p))
+                    historicalTables.take(version-1).flatten().forEach{old.execSQL(it)}
+                    if(version>=2)old.execSQL("INSERT INTO practice_attempts VALUES (?, ?, 'lab.line.up', 1, 1, 10)",arrayOf(a,p))
+                    if(version>=3)old.execSQL("INSERT INTO favorites VALUES (?, 'lumos')",arrayOf(p))
+                    if(version>=4)old.execSQL("INSERT INTO school_credits VALUES (?, 'year1-light', 1, 10)",arrayOf(p))
+                    if(version>=5)old.execSQL("INSERT INTO duel_results VALUES (?, ?, 'virtual-bot', 'FIRST_WINS', 10)",arrayOf(m,p))
+                    if(version>=6)old.execSQL("INSERT INTO adventure_progress VALUES (?, 'library', 1, 'end', 0)",arrayOf(p))
+                    if(version>=7)old.execSQL("INSERT INTO mini_game_progress VALUES (?, 'MEMORY', 3, 0)",arrayOf(p))
+                    old.version=version
+                }
+                val db=Room.databaseBuilder(ctx,LocalDatabase::class.java,name)
+                    .addMigrations(LocalDatabase.MIGRATION_1_2,LocalDatabase.MIGRATION_2_3,LocalDatabase.MIGRATION_3_4,LocalDatabase.MIGRATION_4_5,LocalDatabase.MIGRATION_5_6,LocalDatabase.MIGRATION_6_7,LocalDatabase.MIGRATION_7_8).build()
+                try{
+                    val dao=db.dao()
+                    assertEquals(ProfileRow(p,"Histórico","LEFT"),dao.profiles().single())
+                    assertEquals(if(version>=2)1 else 0,dao.successes(p))
+                    assertEquals(if(version>=3)listOf("lumos") else emptyList<String>(),dao.favorites(p))
+                    assertEquals(if(version>=4)1 else 0,dao.schoolCredits(p).size)
+                    assertEquals(if(version>=5)1 else 0,dao.allDuels().size)
+                    assertEquals(if(version>=6)"end" else null,dao.adventure(p,"library")?.node)
+                    assertEquals(if(version>=7)1 else 0,dao.miniGames(p).size)
+                    assertTrue(dao.personalSpells(p).isEmpty())
+                    val facts=checkNotNull(dao.companionFacts(p).first())
+                    assertEquals(if(version>=2)1 else 0,facts.acceptedPractices)
+                    assertEquals(if(version>=6)1 else 0,facts.completedAdventures)
+                    assertEquals(if(version>=7)1 else 0,facts.completedGames)
+                    val spell=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
+                    assertTrue(PersonalSpellStore.save(db,spell,true,true))
+                    assertEquals(spell,PersonalSpellStore.checked(dao.personalSpells(p).single()))
+                }finally{db.close()}
+            }finally{ctx.deleteDatabase(name)}
+        }
+        Unit
+    }
+    @Test fun everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips(){
+        runBlocking{
+            val ctx=ApplicationProvider.getApplicationContext<Context>()
+            val p=UUID.randomUUID().toString()
+            val pass="senha fixture histórica longa".toCharArray()
+            val src=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+            try{
+                val dao=src.dao()
+                dao.createProfile(ProfileRow(p,"Histórico","LEFT"))
+                dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,LabGesture.UP.id,true,true,10))
+                dao.addFavorite(FavoriteRow(p,"lumos"))
+                dao.recordSchoolCredit(SchoolCreditRow(p,"year1-light",1,10))
+                dao.recordDuel(DuelResultRow(UUID.randomUUID().toString(),p,"virtual-bot","FIRST_WINS",10))
+                dao.saveAdventure(AdventureProgressRow(p,"library",1,"end",false))
+                dao.saveMiniGame(MiniGameProgressRow(p,"MEMORY",3,false))
+                assertTrue(PersonalSpellStore.save(src,PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR),true,true))
+                val plain=BackupCipher.decrypt(LocalBackup.export(src,pass),pass)
+                try{
+                    for(version in 1..6){
+                        val fixture=JSONObject(plain.toString(Charsets.UTF_8)).put("schema",version)
+                        val fields=listOf("school","duels","adventures","games","spells")
+                        fields.forEachIndexed{i,key->if(version<i+2)fixture.remove(key)}
+                        val file=BackupCipher.encrypt(fixture.toString().toByteArray(),pass)
+                        val dest=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+                        val copy=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+                        try{
+                            assertEquals(1,LocalBackup.restore(dest,file,pass))
+                            val d=dest.dao()
+                            assertEquals(ProfileRow(p,"Histórico","LEFT"),d.profiles().single())
+                            assertEquals(1,d.successes(p));assertEquals(listOf("lumos"),d.favorites(p))
+                            assertEquals(if(version>=2)1 else 0,d.schoolCredits(p).size)
+                            assertEquals(if(version>=3)1 else 0,d.allDuels().size)
+                            assertEquals(if(version>=4)1 else 0,d.allAdventures().size)
+                            assertEquals(if(version>=5)1 else 0,d.allMiniGames().size)
+                            assertEquals(if(version>=6)1 else 0,d.allPersonalSpells().size)
+                            assertEquals(1,LocalBackup.restore(copy,LocalBackup.export(dest,pass),pass))
+                            assertEquals(d.companionFacts(p).first(),copy.dao().companionFacts(p).first())
+                            assertEquals(d.allPersonalSpells(),copy.dao().allPersonalSpells())
+                        }finally{dest.close();copy.close()}
+                    }
+                }finally{plain.fill(0)}
+            }finally{pass.fill('\u0000');src.close()}
+        }
+    }
+}

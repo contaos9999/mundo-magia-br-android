@@ -145,3 +145,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA02 TV: LG salva chave recebida e validada em Keystore AES-GCM, vinculada ao IP e fingerprint; testar nova sessão, chave recusada, revogação local PIN e remoção também na TV. Android TV revoga marcador e chave privada local; não equivale a revogação no fabricante. Testar tentativa após cancelamento, expiração e wake não suportado, sem repetição.
 
 - AA03 Tutor local: executar traçado correto, incorreto, baixa confiança e narração; conferir orientação específica em PT-BR e nenhuma ação física, texto com fonte 200%; buscar livro com e sem acentos e conferir IDs/favoritos. Testes de domínio não substituem áudio de TV físico.
+
+- AA04 Compatibilidade local: testar Room schemas 1–7 → 8, perfis, treino, favoritos, escola, duelo, aventura, jogos, feitiços; backup schema 1–6 → 6 e reimportação. Fixtures reconstruídas do DDL de migração, não APK histórico; 15 casos CV permanecem sujeitos à execução origem/destino exata.

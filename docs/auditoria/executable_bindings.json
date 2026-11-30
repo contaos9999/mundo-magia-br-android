@@ -990,5 +990,85 @@
     "method": "retryGuidanceDisplayedAtDoubleFontScale",
     "scope": "Mensagem de tutor a 200%; teste isolado, não TalkBack integral.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-37-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-023",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-101",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-123",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-005",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-023",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
   }
 ]
