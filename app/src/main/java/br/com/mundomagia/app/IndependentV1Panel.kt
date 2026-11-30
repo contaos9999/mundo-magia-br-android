@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -36,7 +36,7 @@ import java.util.UUID
     }
     LaunchedEffect(dao){try{refresh(null);ready=true;status="Escolha ou crie um perfil."}catch(e:CancellationException){throw e}catch(_:Exception){status="Banco indisponível; dados preservados."}}
     Text("Prévia V1.0 — Magia Essencial",style=MaterialTheme.typography.titleLarge)
-    Text("Perfis locais e treino simulado. Sem comandos físicos e sem microfone.")
+    Text("Perfis locais e treino simulado. Nenhum comando físico.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     Row { Checkbox(checked=left,onCheckedChange={left=it},enabled=ready&&!busy);Text("Canhoto") }
     Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
@@ -73,6 +73,7 @@ import java.util.UUID
     FilterChip(selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
     for(spell in SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}){
         Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
+        OutlinedButton(enabled=speech.ttsReady&&!speech.listening,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}
         val profile=active
         if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
             busy=true
