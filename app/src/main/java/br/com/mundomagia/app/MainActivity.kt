@@ -90,7 +90,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
                 OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                 Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-                OutlinedButton(onClick={stopAll()}){Text("Parar tudo")}
+                OutlinedButton(onClick={stopAll();runCatching{LightingScheduleVault(this@MainActivity).revoke()}.onFailure{result="Sessões locais encerradas; revogação da programação não confirmada."}}){Text("Parar tudo, inclusive programação")}
                 HorizontalDivider()
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
@@ -101,6 +101,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
                 HorizontalDivider()
                 ResidentialScenePanel(pinVault,speech,sceneActive,stopEpoch,::stopAll)
+                HorizontalDivider()
+                LightingSchedulePanel(pinVault)
                 HorizontalDivider()
                 SpellLightPanel(pinVault,speech,spellActive,stopEpoch,::stopAll)
                 HorizontalDivider()

@@ -123,13 +123,13 @@ internal object ResidentialSceneStorage {
             if(!withContext(Dispatchers.IO){vault.verify(pass)}){status="PIN necessário para salvar.";return@launch}
             val rows=(saved.orEmpty().filterNot{it.name==s.name}+s).sortedBy{it.name}
             if(rows.mapNotNull{it.spellId}.distinct().size!=rows.mapNotNull{it.spellId}.size){status="Feitiço já vinculado a outra cena.";return@launch}
-            if(save(rows)){saved=rows;status="Definição salva; nenhuma ação enviada."}else status="Falha ao salvar."
+            if(save(rows)){saved=rows;LightingScheduleVault(context).revoke();status="Definição salva; programação anterior revogada; nenhuma ação enviada."}else status="Falha ao salvar."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar."}finally{pass.fill('\u0000');busy=false}}
     }){Text("Salvar definição com PIN")}
     if(saved==null)Text("Definições incompatíveis; dados preservados, edição bloqueada.")
     for(s in saved.orEmpty())Row{
         OutlinedButton(enabled=!busy,onClick={onStopAll();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
-        TextButton(enabled=!busy,onClick={val rows=saved.orEmpty().filterNot{it.name==s.name};if(save(rows))saved=rows else status="Falha ao excluir."}){Text("Excluir")}
+        TextButton(enabled=!busy,onClick={val rows=saved.orEmpty().filterNot{it.name==s.name};if(save(rows)){saved=rows;runCatching{LightingScheduleVault(context).revoke()}.onFailure{status="Cena excluída; revogação não confirmada."}} else status="Falha ao excluir."}){Text("Excluir")}
     }
     OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)

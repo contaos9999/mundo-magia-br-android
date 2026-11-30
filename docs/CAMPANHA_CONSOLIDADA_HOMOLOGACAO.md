@@ -93,3 +93,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## M. Associação persistente de cena e feitiço
 - M01 Salvar cena com PIN e associação Lumos (ligar luz), Nox (desligar luz) ou Accio (ligar TV); reabrir sem disparo; negar associação incompatível e duplicidade; exigir PIN novamente para armar, verificar voz real local, janela, confiança, revogação, ausência de reenvio. Conferir cada estado físico e não usar gravação de TV como autorização. Voz de ambiente ainda não constitui identidade do responsável; sessão deve ser supervisionada. Nenhum agendamento em background nesta entrega.
+
+## N. Programação autônoma de iluminação
+- N01 Autorizar uma única luz própria por PIN, dias e horário, app fechado. WorkManager avalia a cada ~15 minutos; janela de 20 min e janela da cena devem ser respeitadas. Não repetir ocorrência reservada; testar relógio/reinício, sete dias, cancelamento, revogação por alteração de cenas, rede indisponível e estado incerto. Não programar tomadas, TV ou climatização. Cifra AES-GCM Keystore, segredo não exportado. Horário não garantido pelo Android; sem recuperação de horários perdidos. Referência https://developer.android.com/develop/background-work/background-tasks/persistent/getting-started/define-work .
