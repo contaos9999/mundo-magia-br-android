@@ -20,12 +20,19 @@ class PersonalCatalogueIntegrationTest{
         try{
             db.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"));db.dao().createProfile(ProfileRow(q,"Outro","LEFT"))
             assertTrue(PersonalSpellStore.save(db,spell,true,true))
-            val rows=db.dao().observePersonalSpells(p).first().map(PersonalSpellStore::checked)
+            val rows=PersonalCatalogueSource.observe(db,p,true).first()
             assertEquals(listOf(spell),PersonalCatalogue.compose(true,p,"estrela",rows).entries)
             assertTrue(PersonalCatalogue.compose(false,p,"",rows).entries.isEmpty())
-            assertTrue(PersonalCatalogue.compose(true,q,"",db.dao().observePersonalSpells(q).first().map(PersonalSpellStore::checked)).entries.isEmpty())
+            assertTrue(PersonalCatalogue.compose(true,q,"",PersonalCatalogueSource.observe(db,q,true).first()).entries.isEmpty())
             assertFalse(PersonalCatalogue.compose(true,q,"",rows).available)
             assertFalse(PersonalCatalogue.compose(true,p,"",null).available)
+            assertNotNull(SpellBook.byId("lumos"))
+            // Producer data inconsistent: actual Room row bypasses normal validated insert.
+            db.dao().insertPersonalSpell(PersonalSpellRow(UUID.randomUUID().toString(),p,"Dado Inválido","dado invalido","UNKNOWN","DOWN","STAR"))
+            val failed=PersonalCatalogueSource.observe(db,p,true).first()
+            assertNull(failed)
+            assertFalse(PersonalCatalogue.compose(true,p,"",failed).available)
+            assertTrue(PersonalCatalogueSource.observe(db,p,false).first()!!.isEmpty())
             assertNotNull(SpellBook.byId("lumos"))
         }finally{db.close()}
         Unit

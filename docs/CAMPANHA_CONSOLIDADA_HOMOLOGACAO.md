@@ -149,3 +149,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA04 Compatibilidade local: testar Room schemas 1–7 → 8, perfis, treino, favoritos, escola, duelo, aventura, jogos, feitiços; backup schema 1–6 → 6 e reimportação. Fixtures reconstruídas do DDL de migração, não APK histórico; 15 casos CV permanecem sujeitos à execução origem/destino exata.
 
 - AA05 Catálogo pessoal opcional: livro original permanece disponível com flag desligada ou provedor falho, busca por nome normalizado, IDs separados e isolamento de perfil. Desligar som nas configurações: interromper narração ativa, manter texto e treino por toque; microfone só por solicitação explícita. Preferências indisponíveis mantêm narração desabilitada.
+
+- AA06 Escola/Aurora: completar lições pelo fluxo real, repetir resposta, verificar medalha única, nível e estágio por perfil, sem crédito por resposta errada. Verificar falha de provedor do catálogo pessoal e disponibilidade do livro original. Regras materiais candidatas T-RF-19-01/25-01 e T-INT-119.

@@ -79,7 +79,7 @@ for cid,c in canonical.items():
         required={"case-evidence-android-"+api for api in rules_by_case[cid]["requiredApis"]}
         actual={e["environment"] for e in evidence if e["binding"]["coverage"]=="COMPLETE"}
         if actual==required: material="PASS"
-    rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":material,"observations":evidence})
+    rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"COMPLETE_PASS" if material=="PASS" else "PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":material,"observations":evidence})
 report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":sum(r["materialVerdict"]=="PASS" for r in rows),"materialPending":sum(r["materialVerdict"]=="PENDING" for r in rows),"cases":rows}
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Validated 257 original cases:",report["partialCases"],"with authenticated XML links;",report["materialPass"],"material PASS;",report["materialPending"],"pending material adjudication.")

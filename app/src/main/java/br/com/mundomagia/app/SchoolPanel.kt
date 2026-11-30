@@ -2,7 +2,6 @@ package br.com.mundomagia.app
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.room.withTransaction
 import br.com.mundomagia.domain.SchoolBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -41,16 +40,8 @@ import kotlinx.coroutines.launch
         val selected=choice
         scope.launch{
             try{
-                val outcome=db.withTransaction{
-                    val rows=dao.schoolCredits(profile.id);require(rows.all{it.rulesVersion==SchoolBook.rulesVersion})
-                    val current=rows.map{it.lessonId}.toSet()
-                    val feedback=SchoolBook.feedback(lesson.id,selected,current)
-                    if(SchoolBook.correct(lesson.id,selected,current)){
-                        dao.recordSchoolCredit(SchoolCreditRow(profile.id,lesson.id,SchoolBook.rulesVersion,System.currentTimeMillis()))
-                        (current+lesson.id) to "Missão concluída. Medalha: "+lesson.medal
-                    }else current to feedback
-                }
-                completed=outcome.first;status=outcome.second;choice=-1
+                val outcome=SchoolProgressRepository.submit(db,profile.id,lesson.id,selected,System.currentTimeMillis())
+                completed=outcome.completed;status=outcome.message;choice=-1
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao registrar missão; tente novamente."}finally{busy=false}
         }
     }){Text("Responder missão")}

@@ -1084,7 +1084,23 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
     "method": "realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
-    "scope": "Produtor Room real, consumidor composto, isolamento e fallback; UI end-to-end pendente.",
-    "coverage": "PARTIAL"
+    "scope": "Produtor real Room, adaptador e consumidor usados na UI: flag on/off, corrupção de provedor, escopo, catálogo original e ID separado. Não reivindica voz/automação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Conclusão real das 28 lições via repositório usado pela UI, Flow Room, evolução de nível/estágio e isolamento. Não reivindica demais RF de conteúdo/áudio.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-25-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Conclusão real de requisito e repetição recusada; medalhas school.first e school.all únicas, persistência Room.",
+    "coverage": "COMPLETE"
   }
 ]

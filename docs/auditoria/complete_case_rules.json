@@ -22,5 +22,41 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "criterion": "Concluir objetivos e verificar mudanças do companheiro",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-25-01",
+    "criterion": "Completar requisito e verificar medalha uma única vez",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-119",
+    "criterion": "Teste de contrato com flag desligada, ativada e falha do provedor; Catálogo composto com magias personalizadas por perfil e IDs separados",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

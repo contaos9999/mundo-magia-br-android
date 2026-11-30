@@ -2,18 +2,13 @@ package br.com.mundomagia.app
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import br.com.mundomagia.domain.*
-import kotlinx.coroutines.CancellationException
 
 @Composable fun PersonalCataloguePanel(db:LocalDatabase,profile:ProfileRow?,query:String,show:Boolean){
     var enabled by remember(profile?.id){mutableStateOf(true)}
     var provided by remember(profile?.id){mutableStateOf<List<PersonalSpell>?>(null)}
     LaunchedEffect(db,profile?.id,enabled){
         provided=null
-        if(profile!=null&&enabled)try{
-            db.dao().observePersonalSpells(profile.id).collect{rows->
-                provided=if(PersonalSpellStore.validRows(rows))rows.map(PersonalSpellStore::checked) else null
-            }
-        }catch(e:CancellationException){throw e}catch(_:Exception){provided=null}
+        PersonalCatalogueSource.observe(db,profile?.id,enabled).collect{provided=it}
     }
     if(profile==null||!show)return
     AccessibleSectionTitle("Catálogo pessoal do perfil")
