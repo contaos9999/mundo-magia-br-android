@@ -1270,5 +1270,69 @@
     "method": "androidTvMutualTlsUsesNonexportablePerDeviceKeyAndRevokesIt",
     "scope": "TLS mútua real com chave Android Keystore dedicada, folha conferida e revogação local; TV física e análise de tráfego offline pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-08-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-08-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-23-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-23-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-074",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-075",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-076",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-021",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

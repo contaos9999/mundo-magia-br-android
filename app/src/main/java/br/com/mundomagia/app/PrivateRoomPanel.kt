@@ -34,8 +34,7 @@ import br.com.mundomagia.domain.DuelMove
             onStopAll();generation=stopEpoch+1;active.set(true);pin="";key="";busy=true
             scope.launch{try{
                 val connected=withContext(Dispatchers.IO){
-                    check(vault.verify(pass)&&active.get())
-                    PrivateRoomClient.connect(base,auth,target){active.get()}
+                    PrivateRoomAuthorization.connect(vault,pass,base,auth,target,{active.get()})
                 }
                 if(active.get()){room=connected;status="Sala autenticada. Atualize o estado para jogar."}
             }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="Sala indisponível ou convite recusado. Use a arena local."}finally{pass.fill('\u0000');busy=false}}
@@ -53,7 +52,7 @@ import br.com.mundomagia.domain.DuelMove
         }
         Button(enabled=!busy,onClick={execute(null)}){Text("Atualizar estado")}
         state?.let{s->
-            Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn)
+            Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn+" · escudos "+s.shield.joinToString(" / "){if(it)"ativo" else "inativo"})
             Text(s.outcome?:if(s.joined)"Partida ativa" else "Aguardando convidado")
             for(move in DuelMove.entries)OutlinedButton(enabled=!busy&&s.joined&&s.outcome==null&&s.turn%2==current.role,onClick={execute(move.name)}){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Descansar"})}
         }

@@ -8,17 +8,26 @@ import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import java.security.SecureRandom
 
-internal data class PrivateRoom(val endpoint:HttpUrl,val room:String,val token:String,val role:Int,val invite:String?)
-internal data class PrivateRoomState(val joined:Boolean,val turn:Int,val life:List<Int>,val outcome:String?)
+internal class PrivateRoom(val endpoint:HttpUrl,val room:String,val token:String,val role:Int,val invite:String?){
+    override fun toString()="PrivateRoom(redacted)"
+}
+internal data class PrivateRoomState(val joined:Boolean,val turn:Int,val life:List<Int>,val shield:List<Boolean>,val outcome:String?)
 internal object PrivateRoomClient{
-    private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build()
     private val secret=Regex("[0-9a-f]{64}")
+    private val transport=PrivateRoomTransport(OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build())
+    fun connect(base:HttpUrl,key:String,room:String?,active:()->Boolean)=transport.connect(base,key,room,active)
+    fun state(room:PrivateRoom,turn:Int?,move:String?,active:()->Boolean)=transport.state(room,turn,move,active)
+    fun leave(room:PrivateRoom,active:()->Boolean)=transport.leave(room,active)
     fun endpoint(raw:String):HttpUrl?=runCatching{
         val url=raw.trim().toHttpUrlOrNull()?:return null
         url.takeIf{it.isHttps&&it.username.isEmpty()&&it.password.isEmpty()&&it.encodedPath=="/"&&it.query==null&&it.fragment==null&&it.port in listOf(443,8443)}
     }.getOrNull()
     fun validSecret(value:String)=secret.matches(value)
+}
+/** The only production instance uses platform TLS; tests may supply an isolated fixture client. */
+internal class PrivateRoomTransport(private val client:OkHttpClient){
+    private fun validSecret(value:String)=PrivateRoomClient.validSecret(value)
     private fun request(base:HttpUrl,op:String,key:String,data:JSONObject,active:()->Boolean):JSONObject{
         require(active()&&validSecret(key)&&op in setOf("create","join","state","move","leave"))
         val url=base.newBuilder().addPathSegments("v1/"+op).build()
@@ -52,7 +61,24 @@ internal object PrivateRoomClient{
         val t=r.getInt("turn");val a=r.getJSONArray("life");val lives=listOf(a.getInt(0),a.getInt(1))
         val outcome=if(r.isNull("outcome"))null else r.getString("outcome")
         require(t in 0..20&&a.length()==2&&lives.all{it in 0..100}&&(outcome==null||outcome in setOf("FIRST_WINS","SECOND_WINS","DRAW")))
-        return PrivateRoomState(r.getBoolean("joined"),t,lives,outcome)
+        val shields=r.getJSONArray("shield")
+        require(shields.length()==2&&shields.get(0) is Boolean&&shields.get(1) is Boolean)
+        val shield=listOf(shields.getBoolean(0),shields.getBoolean(1))
+        val joined=r.getBoolean("joined")
+        require(joined||(t==0&&lives==listOf(100,100)&&shield==listOf(false,false)&&outcome==null))
+        val expected=when{lives[0]==0->"SECOND_WINS";lives[1]==0->"FIRST_WINS";t==20->when{lives[0]>lives[1]->"FIRST_WINS";lives[0]<lives[1]->"SECOND_WINS";else->"DRAW"};else->null}
+        require(outcome==expected&&(move==null||t==checkNotNull(turn)+1))
+        return PrivateRoomState(joined,t,lives,shield,outcome)
     }
     fun leave(room:PrivateRoom,active:()->Boolean)=request(room.endpoint,"leave",room.token,JSONObject().put("room",room.room),active).getBoolean("closed")
+}
+
+internal object PrivateRoomAuthorization{
+    fun connect(vault:ParentPinVault,pin:CharArray,base:HttpUrl,key:String,room:String?,active:()->Boolean,
+                transport:PrivateRoomTransport?=null):PrivateRoom{
+        try{
+            check(active()&&vault.verify(pin)&&active())
+            return if(transport==null)PrivateRoomClient.connect(base,key,room,active)else transport.connect(base,key,room,active)
+        }finally{pin.fill('\u0000')}
+    }
 }

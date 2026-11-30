@@ -1,0 +1,72 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.mundomagia.domain.*
+import okhttp3.OkHttpClient
+import okhttp3.tls.HandshakeCertificates
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.security.KeyStore
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+import java.net.Proxy
+
+@RunWith(AndroidJUnit4::class)
+class RemoteRoomIntegrationTest{
+    @Test fun twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay(){
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val assets=InstrumentationRegistry.getInstrumentation().context.assets
+        val cert=assets.open("mmb-room-fixture.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate}
+        val key=assets.open("mmb-room-fixture-key.txt").bufferedReader().use{it.readText().trim()}
+        val tls=HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
+        fun client()=PrivateRoomTransport(OkHttpClient.Builder()
+            .sslSocketFactory(tls.sslSocketFactory(),tls.trustManager).proxy(Proxy.NO_PROXY)
+            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build())
+        val base=checkNotNull(PrivateRoomClient.endpoint("https://10.0.2.2:8443/"))
+        assertNull(PrivateRoomClient.endpoint("http://10.0.2.2:8443/"))
+        val hostClient=client();val guestClient=client()
+        val a="room-test-"+UUID.randomUUID();val b="room-test-"+UUID.randomUUID()
+        val hostVault=ParentPinVault(ctx,a);val guestVault=ParentPinVault(ctx,b)
+        try{
+            assertTrue(hostVault.enroll("123456".toCharArray(),"123456".toCharArray()))
+            assertTrue(guestVault.enroll("654321".toCharArray(),"654321".toCharArray()))
+            assertTrue(runCatching{PrivateRoomAuthorization.connect(hostVault,"999999".toCharArray(),base,key,null,{true},hostClient)}.isFailure)
+            val host=PrivateRoomAuthorization.connect(hostVault,"123456".toCharArray(),base,key,null,{true},hostClient)
+            assertFalse(hostClient.state(host,null,null){true}.joined)
+            assertTrue(runCatching{PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,"0".repeat(64),host.room,{true},guestClient)}.isFailure)
+            val guest=PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,checkNotNull(host.invite),host.room,{true},guestClient)
+            assertTrue(runCatching{guestClient.connect(base,checkNotNull(host.invite),host.room){true}}.isFailure)
+            assertTrue(runCatching{PrivateRoomClient.state(host,null,null){true}}.isFailure) // system TLS must reject fixture root
+            val local=VirtualDuel("lab","host","guest",1000)
+            val moves=listOf(DuelMove.DEFEND,DuelMove.ATTACK,DuelMove.REST,DuelMove.ATTACK,DuelMove.ATTACK,DuelMove.DEFEND,DuelMove.ATTACK,DuelMove.REST)
+            var turn=0
+            while(local.state.outcome==null){
+                val move=moves[turn%moves.size];val room=if(turn%2==0)host else guest;val transport=if(turn%2==0)hostClient else guestClient
+                val event=DuelEvent("e"+turn,"lab",local.actor(),turn,move,Source.SIMULATED,br.com.mundomagia.domain.Context.GAME,1000L+turn)
+                assertTrue(local.play(event,1000L+turn))
+                val state=transport.state(room,turn,move.name){true}
+                assertEquals(local.state.turn,state.turn)
+                assertEquals(listOf(local.state.first.life,local.state.second.life),state.life)
+                assertEquals(listOf(local.state.first.shield,local.state.second.shield),state.shield)
+                assertEquals(local.state.outcome?.name,state.outcome)
+                assertEquals(state,hostClient.state(host,null,null){true})
+                assertEquals(state,guestClient.state(guest,null,null){true})
+                assertTrue(runCatching{transport.state(room,turn,move.name){true}}.isFailure)
+                turn++
+            }
+            assertTrue(guestClient.leave(guest){true})
+            assertTrue(runCatching{hostClient.state(host,null,null){true}}.isFailure)
+            val offline=VirtualDuel("offline","host","virtual-bot",1000)
+            assertTrue(offline.play(DuelEvent("offline-1","offline","host",0,DuelMove.ATTACK,Source.SIMULATED,br.com.mundomagia.domain.Context.GAME,1001),1001))
+            assertEquals(80,offline.state.second.life)
+        }finally{
+            for(ns in listOf(a,b)){ctx.deleteSharedPreferences(ns);KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}}
+        }
+    }
+}
