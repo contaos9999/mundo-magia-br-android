@@ -16,7 +16,16 @@ bindings=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text()
 key=lambda b:(b["caseId"],b["stage"],b["classname"],b["method"])
 by_key={key(b):b for b in bindings}
 assert len(by_key)==len(bindings)
-assert all(b["coverage"]=="PARTIAL" for b in bindings)
+assert all(b["coverage"] in {"PARTIAL","COMPLETE"} for b in bindings)
+rules=json.loads((ROOT/"docs/auditoria/complete_case_rules.json").read_text())
+rules_by_case={r["caseId"]:r for r in rules}
+assert len(rules_by_case)==len(rules)
+complete=[b for b in bindings if b["coverage"]=="COMPLETE"]
+assert len(complete)==len(rules)
+for b in complete:
+    r=rules_by_case[b["caseId"]]
+    assert b["stage"]=="android" and b["classname"]==r["classname"] and b["method"]==r["method"]
+    assert r["criterion"]==canonical[r["caseId"]]["Procedimento / resultado esperado"] and r["requiredApis"]==["31","33","34","35"]
 environments={"case-evidence-jvm":("jvm","")}
 environments.update({f"case-evidence-android-{api}":("android",str(api)) for api in (31,33,34,35)})
 checkout=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
@@ -65,7 +74,12 @@ for cid,c in canonical.items():
     t=review[cid]
     assert t["Procedimento original"]==c["Procedimento / resultado esperado"] and t["Ambiente"]==c["Ambiente"] and t["Rastreio"]==c["Rastreio"]
     evidence=all_observations[cid]
-    rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":"PENDING","observations":evidence})
-report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":0,"materialPending":len(rows),"cases":rows}
+    material="PENDING"
+    if cid in rules_by_case and os.environ.get("GITHUB_ACTIONS")=="true":
+        required={"case-evidence-android-"+api for api in rules_by_case[cid]["requiredApis"]}
+        actual={e["environment"] for e in evidence if e["binding"]["coverage"]=="COMPLETE"}
+        if actual==required: material="PASS"
+    rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":material,"observations":evidence})
+report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":sum(r["materialVerdict"]=="PASS" for r in rows),"materialPending":sum(r["materialVerdict"]=="PENDING" for r in rows),"cases":rows}
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
-print("Validated 257 original cases:",report["partialCases"],"with partial authenticated XML links;",report["materialPending"],"pending material adjudication.")
+print("Validated 257 original cases:",report["partialCases"],"with authenticated XML links;",report["materialPass"],"material PASS;",report["materialPending"],"pending material adjudication.")

@@ -8,7 +8,7 @@ with (root/"matrizes/testes.csv").open(encoding="utf-8-sig",newline="") as f:
     cases=list(csv.DictReader(f,delimiter=";"))
 assert len(cases)==257 and len({c["ID"] for c in cases})==257
 bindings=json.loads((root/"docs/auditoria/executable_bindings.json").read_text())
-assert all(b["caseId"] in {c["ID"] for c in cases} and b["coverage"]=="PARTIAL" for b in bindings)
+assert all(b["caseId"] in {c["ID"] for c in cases} and b["coverage"] in {"PARTIAL","COMPLETE"} for b in bindings)
 assert len({(b["caseId"],b["stage"],b["classname"],b["method"]) for b in bindings})==len(bindings)
 tests={}
 for path in sorted(pathlib.Path(result_dir).rglob("*.xml")):

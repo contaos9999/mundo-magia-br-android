@@ -286,5 +286,509 @@
     "method": "explicitOnceNoUnsupportedLevelAndNoPhysicalClaim",
     "scope": "Gate de controle e indisponibilidade com port fixture; SDK autorizado e Matter físicos pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-02-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "wandNotifications",
+    "scope": "Codec recusa notificações truncadas; reconexão física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-02-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ScanGuardTest",
+    "method": "retriesRegistrationOnlyOnce",
+    "scope": "Recuperação de erro 2 limitada no domínio; GATT real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "stationaryCalibrationAndRejectsMovingOrIrregularSamples",
+    "scope": "Calibração sintética imóvel; sem varinha física e persistência.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "stationaryCalibrationAndRejectsMovingOrIrregularSamples",
+    "scope": "Recusa movimento e amostragem irregular sintéticos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-04-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "recognizesSixSyntheticTrajectoriesAndRejectsIncompleteStaleAndWrongProfile",
+    "scope": "Seis trajetórias sintéticas; corpus físico independente pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-04-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "rejectsCasualAndAmbiguousMotion",
+    "scope": "Movimento casual e ambíguo fixture; corpus negativo físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-05-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Bytes de LED/vibração; não atuação observada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-05-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Autorização vinculada à conexão; não efeito real após desconectar.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-13-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ClosedVocabularyTest",
+    "method": "recognizesOnlyExactConfidentNames",
+    "scope": "Vocabulário fechado e confiança; sem áudio real ou permissão.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "separateValidationAndUnknownRejection",
+    "scope": "Treino e validação independentes sintéticos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdaptiveThresholdTest",
+    "method": "learnsFromTrainingAndChecksReservedValidation",
+    "scope": "Ajuste de limiar em corpus fixture.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdaptiveThresholdTest",
+    "method": "refusesDegradationOrInsufficientEvidence",
+    "scope": "Rejeição de degradação e amostras insuficientes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-20-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "cameraAndArAreOptional",
+    "scope": "Fallback de política no domínio; sem missão UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-21-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.TvWireTest",
+    "method": "authenticatesAndRejectsReplayTampering",
+    "scope": "Autenticação e frame; não aparelho/latência.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "rankingCalculatesOnlyUniqueMatches",
+    "scope": "Pontuação e ordenação parcial; desempate/campeonato pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "rankingCalculatesOnlyUniqueMatches",
+    "scope": "Recusa duplicidade de duelo; autorização de alteração pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "coachingTargetsWeakGesturesWithoutChangingClassifier",
+    "scope": "Recomendação por dados de treino sintéticos; UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-29-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "allowsOnlyPrivateTlsLiteralAndSafeDomains",
+    "scope": "URL privada HTTPS e domínios permitidos; TLS/token reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-29-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "explicitAuthorizationAndReadback",
+    "scope": "Port fixture recusa não autorizado e estado incerto.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Gate deny-by-default e comandos proibidos; UI infantil pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "expiryRevocationRateLimitAndCapabilities",
+    "scope": "Expiração e revogação no domínio.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.BackupCipherTest",
+    "method": "encryptRoundTripTamperAndWrongPassword",
+    "scope": "Cifra, integridade e senha; logs/armazenamento integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "allowsOnlyPrivateTlsLiteralAndSafeDomains",
+    "scope": "Validação de destino; tráfego adversarial pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-34-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ScanGuardTest",
+    "method": "diagnosticNamesRegistrationFailure",
+    "scope": "Diagnóstico do erro de registro BLE; exportação física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-36-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Bloqueio de Source.SIMULATED no gate de efeitos; falta integração transporte.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-39-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Decodificação de estado da caixa e comandos; hardware pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-39-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Troca de vínculo e autorização; retirada física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-40-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "rejectsUnknownAndAmbiguousServices",
+    "scope": "Registro nega UUID desconhecido e ambiguidade; dispositivo real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "expiryRevocationRateLimitAndCapabilities",
+    "scope": "Revogação e limitação de taxa; fila física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-04",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "rejectsCasualAndAmbiguousMotion",
+    "scope": "Rejeição sintética; corpus real de gestos e áudio pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.BackupCipherTest",
+    "method": "encryptRoundTripTamperAndWrongPassword",
+    "scope": "Recusa truncamento de backup; migração adicional pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-003",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Bloqueio de origem simulada no domínio; transporte integrado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-006",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "fusionRejectsNarrationWrongProfileAndReplay",
+    "scope": "Fusão rejeita narração e divergência; áudio de TV real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-015",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdaptiveThresholdTest",
+    "method": "learnsFromTrainingAndChecksReservedValidation",
+    "scope": "Validação reservada em corpus sintético; integração perfil pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-020",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "cameraAndArAreOptional",
+    "scope": "Escolha 2D sem câmera; missão UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-006",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "stationaryCalibrationAndRejectsMovingOrIrregularSamples",
+    "scope": "CalibrationProfile válido/inválido; versão anterior e indisponibilidade pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-029",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "explicitAuthorizationAndReadback",
+    "scope": "Port HA fixture com leitura e autorização; contrato completo pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-042",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "recognizesSixSyntheticTrajectoriesAndRejectsIncompleteStaleAndWrongProfile",
+    "scope": "Candidato gesto sintético por perfil; fronteira completa pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-043",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ClosedVocabularyTest",
+    "method": "recognizesOnlyExactConfidentNames",
+    "scope": "Candidato voz e confiança; integração e versões pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-077",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "rankingCalculatesOnlyUniqueMatches",
+    "scope": "Ranking de resultados de duelo, duplicidade; contrato versionado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-092",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "allowsOnlyPrivateTlsLiteralAndSafeDomains",
+    "scope": "Validação de destino da HA; contexto TLS real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.WakePacketTest",
+    "method": "packetAndSameSubnetOnly",
+    "scope": "Restrição rede wake; contexto completo pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Autorização vinculada; contrato versionado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-104",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Codec de transporte caixa; fronteira real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-110",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "explicitOnceNoUnsupportedLevelAndNoPhysicalClaim",
+    "scope": "Política port fixture; flag/SDK real pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-115",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "separateValidationAndUnknownRejection",
+    "scope": "Modelo diagnóstico e rejeição; integração real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-117",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "rejectsUnknownAndAmbiguousServices",
+    "scope": "Seleção de driver; flag e provedor material pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-123",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.BackupCipherTest",
+    "method": "encryptRoundTripTamperAndWrongPassword",
+    "scope": "Integridade de envelope; manifesto/versionamento integral pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "encryptedPhysicalModelRoundTripAndRollback",
+    "scope": "Rollback do modelo cifrado; qualidade de corpus físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-21-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "authenticatedLocalSocketTransfersActualFrame",
+    "scope": "Transporte socket autenticado real no emulador; TV e latência pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterRegistryTest",
+    "method": "registryMustProveMatterPlatform",
+    "scope": "Registry HA exige Matter e não desabilitado; hub real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "pinKeystorePersistsAndBlocksFiveWrongAttempts",
+    "scope": "PIN não aparece em preferences e Keystore; auditoria de todos logs pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Backup cifrado e restauração em banco limpo; instalação/app completa pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-37-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalDatabaseTest",
+    "method": "preservesVersionOneProfileAndIsolatesAttempts",
+    "scope": "Migração Room 1→7 com dados; fixtures completas das versões pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "scope": "Recusa importações incompatíveis; migração N-1 pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-005",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Restauração Room em banco limpo; upgrade integrado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-015",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "encryptedPhysicalModelRoundTripAndRollback",
+    "scope": "Rollback persistente do modelo; treinamento integrado físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-028",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "versionedBindingRoundTripAndLegacy",
+    "scope": "SceneDefinition V1/V2 válido e inválido; indisponibilidade material pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-090",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "versionedBindingRoundTripAndLegacy",
+    "scope": "Codec de cena para programação; integração do worker pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-110",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterRegistryTest",
+    "method": "registryMustProveMatterPlatform",
+    "scope": "Prova de plataforma por parser de registry; execução rede pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-123",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "scope": "Compatibilidade futura e falha preservam dados; flags e manifestação integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "scope": "Arquivo cifrado real corrompido/truncado e schema futuro autenticado; comparação de todo backup anterior e posterior em Room.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-37-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "futureAndInvalidRoomFixturesNeverEraseOrForceMigration",
+    "scope": "Fixtures SQLite futura e inválida; abrir Room, falha, confirmar versão, dados e ausência de migração persistida.",
+    "coverage": "COMPLETE"
   }
 ]

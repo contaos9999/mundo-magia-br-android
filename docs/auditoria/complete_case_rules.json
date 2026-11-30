@@ -1,0 +1,26 @@
+[
+  {
+    "caseId": "T-RF-35-02",
+    "criterion": "Importar arquivo corrompido e futuro incompatível; rollback sem perda",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-37-02",
+    "criterion": "Abrir fixture futura ou inválida; não apagar dados nem forçar migração",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "futureAndInvalidRoomFixturesNeverEraseOrForceMigration",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  }
+]
