@@ -12,6 +12,8 @@ data class PracticeRow(@PrimaryKey val id:String,val profileId:String,val gestur
 @Entity(tableName="favorites",primaryKeys=["profileId","spellId"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
 data class FavoriteRow(val profileId:String,val spellId:String)
 @Dao interface LocalDao {
+    @Query("SELECT * FROM practice_attempts ORDER BY id") suspend fun allAttempts():List<PracticeRow>
+    @Query("SELECT * FROM favorites ORDER BY profileId,spellId") suspend fun allFavorites():List<FavoriteRow>
     @Query("SELECT spellId FROM favorites WHERE profileId=:profileId ORDER BY spellId") suspend fun favorites(profileId:String):List<String>
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addFavorite(row:FavoriteRow):Long
     @Query("DELETE FROM favorites WHERE profileId=:profileId AND spellId=:spellId") suspend fun removeFavorite(profileId:String,spellId:String):Int

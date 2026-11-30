@@ -87,7 +87,7 @@ class MainActivity: ComponentActivity() {
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
                 IndependentV1Panel(::stopAll,speech)
-                Text("Diagnóstico local: sem internet, sem microfone, sem gravação de MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
+                Text("Diagnóstico local: sem gravação de áudio, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
     }

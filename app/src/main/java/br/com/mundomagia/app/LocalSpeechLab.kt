@@ -36,7 +36,7 @@ class LocalSpeechLab(private val context:Context) {
                 val engine=tts
                 val local=engine?.voices?.filter{it.locale.language=="pt"&&it.locale.country=="BR"&&!it.isNetworkConnectionRequired&&"notInstalled" !in it.features}
                     ?.sortedByDescending{it.quality}?.firstOrNull()
-                ttsReady=code==TextToSpeech.SUCCESS&&local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS
+                ttsReady=code==TextToSpeech.SUCCESS&&engine!=null&&local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS
             }catch(_:Exception){ttsReady=false}
         }} }catch(_:Exception){ttsReady=false}
     }

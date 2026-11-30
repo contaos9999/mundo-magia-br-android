@@ -64,6 +64,8 @@ import java.util.UUID
     }
     Text(status)
     HorizontalDivider()
+    LocalBackupPanel(db,onRestored={scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
+    HorizontalDivider()
     Text("Livro de feitiços — catálogo inicial",style=MaterialTheme.typography.titleLarge)
     Text("52 verbetes editoriais para consulta; compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true)
