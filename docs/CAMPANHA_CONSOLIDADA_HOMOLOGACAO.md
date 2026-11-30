@@ -159,3 +159,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA09 Exportação voluntária de diagnóstico: envelope versionado com payload JSON, hash SHA-256 dos bytes UTF-8 do payload e origem da aplicação. Hash não é assinatura de identidade. Verificar sanitização, modo simulado e alteração de payload. Certificação exige jobs produtores aprovados e exatamente uma observação JUnit válida por método.
 
 - AA10 Sala privada remota: hospedar servidor TLS autorizado, responsável cria sala, compartilha ID e convite único fora do app, segundo responsável conecta, verificar estado igual, turno, rejeição de convite inválido/repetição e perda de rede, encerramento/expiração, arena local preservada. Não armazenar credenciais nem publicar convite; não há chat ou ranking remoto. CI HTTPS local não prova rede externa.
+
+- AA11 Feitiços pessoais salvos: treino por toque/voz local/ambos, nome exato, confiança mínima 90% na voz, expiração e troca de perfil, efeito gráfico estático e texto. Nenhum SpellConfirmed ou EffectIntent residencial; confirmar áudio PT-BR e captura física somente na campanha, não por fixture.

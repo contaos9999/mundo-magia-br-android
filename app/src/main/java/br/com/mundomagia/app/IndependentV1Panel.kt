@@ -72,7 +72,7 @@ import java.util.UUID
         HorizontalDivider()
         CompanionPanel(db,p)
         HorizontalDivider()
-        key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange)}
+        key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech)}
         HorizontalDivider()
         key(p.id){MiniGamesPanel(db,p)}
         HorizontalDivider()

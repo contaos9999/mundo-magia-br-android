@@ -8,7 +8,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.UUID
 
-@Composable fun PersonalSpellPanel(db:LocalDatabase,profile:ProfileRow,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun PersonalSpellPanel(db:LocalDatabase,profile:ProfileRow,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,speech:LocalSpeechLab){
     val scope=rememberCoroutineScope()
     val epoch by rememberUpdatedState(stopEpoch)
     var rows by remember{mutableStateOf<List<PersonalSpell>>(emptyList())}
@@ -72,5 +72,6 @@ import java.util.UUID
         OutlinedButton(enabled=!busy,onClick={cancel();status="Treino cancelado."}){Text("Cancelar treino")}
     }
     for(spell in rows){Text(spell.name+" · "+spell.first.ptName()+" + "+spell.second.ptName()+" · somente virtual")}
+    if(ready&&practice==null)SavedPersonalSpellPanel(profile.id,rows,speech,stopEpoch,onStopAll)
     Text(status)
 }

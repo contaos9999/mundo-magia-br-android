@@ -1166,5 +1166,45 @@
     "method": "actualCertificateOnlyExactPinAcceptedForEveryTvBrand",
     "scope": "Certificados X509 reais do Android Keystore, pin exato e rejeição de folha diferente, cadeia vazia e autenticação de cliente. Handshake com TVs físicas pendente.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-121",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-120",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-011",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
   }
 ]

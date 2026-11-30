@@ -59,7 +59,11 @@ class LocalSpeechLab(private val context:Context) {
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms)
     }
-    fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null){
+    fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
+        {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized)
+    fun listenPersonal(profile:String,spells:List<PersonalSpell>,onRecognized:(PersonalSpell,Float)->Unit)=listenMatched(
+        {text,confidence->PersonalVocabulary.match(profile,spells,text,confidence)}, {it.name}, onRecognized)
+    private fun <T> listenMatched(match:(String,Float?)->T?,name:(T)->String,onRecognized:((T,Float)->Unit)?){
         if(closed||speaking||listening)return
         stop()
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
@@ -78,9 +82,9 @@ class LocalSpeechLab(private val context:Context) {
                     if(token!=generation||!listening||speaking)return
                     val words=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     val score=results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
-                    val result=words?.firstOrNull()?.let{ClosedVocabulary.match(it,score)}
-                    stop();recognized=result?.name
-                    status=result?.let{"Reconhecido: "+it.name} ?: "Desconhecido ou confiança insuficiente"
+                    val result=words?.firstOrNull()?.let{match(it,score)}
+                    stop();recognized=result?.let(name)
+                    status=result?.let{"Reconhecido: "+name(it)} ?: "Desconhecido ou confiança insuficiente"
                     if(result!=null&&score!=null)onRecognized?.invoke(result,score)
                 }
                 override fun onPartialResults(partialResults:Bundle?){}
