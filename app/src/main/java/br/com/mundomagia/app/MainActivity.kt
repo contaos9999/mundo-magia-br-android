@@ -152,7 +152,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         if(pendingReport!=null)return
         val c=lab.caster
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
-        pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
+        pendingReport=DiagnosticEnvelope.encode(report);exportDocument.launch("mundo-magia-diagnostico.json")
     }
     private fun emergencyStop(){stopAll();runCatching{LightingScheduleVault(this).revoke()}.onFailure{result="Sessões locais encerradas; revogação da programação não confirmada."}}
     private fun stopAll(){homeActive.set(false);sceneActive.set(false);spellActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}

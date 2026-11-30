@@ -42,8 +42,10 @@ for artifact,(stage,api) in environments.items():
     assert (receipt["stage"],receipt["api"])==(stage,api)
     assert (receipt["head"],receipt["baseSha"],receipt["testedCheckout"],receipt["eventSha"],receipt["run"],receipt["attempt"])==(head,base,checkout,checkout,run,attempt)
     assert not receipt["missing"] and not receipt["nonpassing"]
+    assert receipt["job"]==("build" if stage=="jvm" else "android-instrumented") or os.environ.get("GITHUB_ACTIONS")!="true"
     raw_folder=folder if stage=="jvm" else source/f"android-test-results-{api}"
     xmls={}
+    observed_status=collections.defaultdict(list)
     for path in raw_folder.rglob("*.xml"):
         raw=path.read_bytes();digest=hashlib.sha256(raw).hexdigest()
         try: doc=ET.fromstring(raw)
@@ -52,6 +54,7 @@ for artifact,(stage,api) in environments.items():
             ident=(t.get("classname",""),t.get("name",""))
             result="FAIL" if t.find("failure") is not None or t.find("error") is not None else "SKIPPED" if t.find("skipped") is not None else "PASS"
             xmls.setdefault(digest,set()).add((ident,result))
+            observed_status[ident].append(result)
     seen=set()
     rows=receipt["cases"]
     assert len(rows)==257 and {c["caseId"] for c in rows}==canonical.keys()
@@ -64,6 +67,8 @@ for artifact,(stage,api) in environments.items():
             assert all(b.get(name)==value for name,value in by_key[k].items())
             seen.add(k)
             assert b["observations"]
+            assert observed_status[(b["classname"],b["method"])]==["PASS"], f"Missing, duplicate or nonpassing raw JUnit result: {k}"
+            assert len(b["observations"])==1
             for obs in b["observations"]:
                 assert obs["result"]=="PASS"
                 assert ((b["classname"],b["method"]),"PASS") in xmls.get(obs["sha256"],set()), f"XML proof missing: {k}"
