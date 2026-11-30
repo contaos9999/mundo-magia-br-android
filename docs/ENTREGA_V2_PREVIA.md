@@ -1,0 +1,3 @@
+# V2.0 — prévia independente de hardware
+
+M10/M27/M28: editor e executor exclusivamente virtuais de lâmpada e TV, prévia, estados por ação, falha parcial injetável, restauração explícita, janela de horário local, dedup e expiração. M11: validação de colisão de nome customizado. Não há rede, comandos físicos, descoberta LAN, credenciais, agenda em segundo plano, persistência de cenas nem adaptadores HA/Matter/fabricantes. Somente sessão virtual de laboratório; nenhuma intenção real produzida. Continuar desenvolvimento conforme matriz, sem inferir homologação. Roteiro manual único já registrado em docs/CAMPANHA_CONSOLIDADA_HOMOLOGACAO.md. Sem teste manual intermediário solicitado.
