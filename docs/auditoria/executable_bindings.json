@@ -238,5 +238,13 @@
     "method": "consentExpiryReplayAndRevocation",
     "scope": "Consentimento, expiração e revogação antes do fluxo Android; sem SDK em execução, hub ou dispositivo.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-15-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
+    "method": "rejectsReplayMismatchRevokedAndLateVoice",
+    "scope": "Rejeição de combinação diagnóstica física no domínio; voz e captura real pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

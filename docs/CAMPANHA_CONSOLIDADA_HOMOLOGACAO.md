@@ -111,3 +111,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## S. Comissionamento Matter via SDK Android
 - S01 Com PIN, consentimento explícito e dispositivo próprio, abrir fluxo de comissionamento Google Play Services, na fabric local Android; verificar resultado no sistema, recusar PIN errado e cancelar/expirar autorização antes de abrir tela. Verificar falta de GMS/hub/Thread e continuidade do treino. Resultado da atividade não prova descoberta, controle de nível ou fabric própria. Sem serviços pagos, sem credenciais no repo. Referências: https://developers.home.google.com/codelabs/matter-sample-app e https://developers.home.google.com/matter/apis/home .
+
+## T. Combinação física e voz diagnóstica
+- T01 Após calibrar e validar modelo por perfil, capturar movimento real com quatro contatos e índices íntegros, finalizar e falar nome editorial em até três segundos; confirmar modelo, perfil, conexão, autorização e origem; recusar divergência, atraso, revogação, troca de perfil, narração e replay. Sem efeito físico, sem classificação operacional certificada. Verificar comportamento com microfone indisponível e perda de BLE.
