@@ -254,5 +254,21 @@
     "method": "headingAndStopAtDoubleFontScale",
     "scope": "Componente isolado, semântica de cabeçalho, botão e fonte 200%; TalkBack e fluxos completos pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LgRemoteTest",
+    "method": "registrationAndPowerStateRequireMatchingResponses",
+    "scope": "Registro e parser de estado LG, sem pareamento físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.WakePacketTest",
+    "method": "packetAndSameSubnetOnly",
+    "scope": "Pacote WOL, MAC válido e restrição de subrede; sem wake físico.",
+    "coverage": "PARTIAL"
   }
 ]

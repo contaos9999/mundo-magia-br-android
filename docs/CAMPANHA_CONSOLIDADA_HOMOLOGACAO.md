@@ -117,3 +117,7 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## U. Acessibilidade
 - U01 Navegar por cabeçalhos semânticos das seções principais, localizar botão de parada no início da tela, validar texto e alvo de toque em fonte 200%, TalkBack, contraste e leitura de feedback. Teste Compose isolado comprova cabeçalho e botão com fonte 200%, não auditoria integral de todos os fluxos nem WCAG.
+
+## V. LG webOS direto e Wake-on-LAN
+- V01 LG própria, TLS pinado 3001, PIN, consentimento, registro SSAP com manifesto mínimo próprio; aceitar aviso na TV quando exibido, consultar estado Active, opcionalmente solicitar desligamento uma vez. Recusar chave divergente, erro, estado desconhecido, certificado inválido e revogação. ACK não prova desligamento físico. Compatibilidade de manifesto e pareamento depende do firmware; chave não persistida.
+- V02 TV própria com wake habilitado, MAC e IPv4 privados conferidos, Wi-Fi local mesma subrede /16 a /30, PIN e consentimento. Um pacote WOL para broadcast da subrede, sem VPN, sem repetição. Conferir fisicamente se ligou; negar MAC multicast/zero, subrede distinta, rede indisponível e PIN errado. Nenhum sucesso declarado pelo envio.

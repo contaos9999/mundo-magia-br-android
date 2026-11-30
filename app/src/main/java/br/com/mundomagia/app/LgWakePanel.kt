@@ -1,0 +1,54 @@
+package br.com.mundomagia.app
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import br.com.mundomagia.domain.*
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.*
+
+@Composable fun LgWakePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+    val context=LocalContext.current;val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
+    val epoch by rememberUpdatedState(stopEpoch)
+    var session by remember{mutableStateOf<Int?>(null)}
+    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
+    var mac by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
+    var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);pin="";key="";consent=false}}
+    DisposableEffect(Unit){onDispose{active.set(false)}}
+    fun execute(mode:Int){
+        if(busy||!consent||pin.length!=6)return
+        val target=if(mode!=2)NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,ip,fingerprint) else null
+        if(mode!=2&&target==null){status="Endereço ou certificado inválido.";return}
+        val pass=pin.toCharArray();val secret=key.toCharArray();val host=ip;val address=mac
+        pin="";key="";consent=false;busy=true;onStopAll();session=stopEpoch+1;active.set(true)
+        scope.launch{try{
+            val result=withContext(Dispatchers.IO){
+                val verified=vault.verify(pass)
+                if(mode==2){
+                    if(TvWake.send(context,host,address,verified,true){active.get()})"Pacote wake enviado; ligação NÃO confirmada." else "Wake bloqueado ou indisponível."
+                }else when(LgNativeRemote.run(checkNotNull(target),secret,mode==1,verified,true){active.get()}){
+                    LgResult.BLOCKED->"Operação bloqueada."
+                    LgResult.NOT_CONFIRMED->"Pareamento, permissão ou estado não confirmado."
+                    LgResult.ACTIVE_REPORTED->"TV informa estado ativo."
+                    LgResult.OFF_REQUEST_ACKNOWLEDGED->"Solicitação aceita; desligamento físico não confirmado."
+                    LgResult.OFF_REQUEST_UNCERTAIN->"Envio incerto; não foi repetido."
+                }
+            }
+            if(active.get()&&session==epoch)status=result
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
+    }
+    AccessibleSectionTitle("LG direto e despertar TV na rede local")
+    Text("LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Sem chave, o pareamento pode ser solicitado novamente. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
+    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy)
+    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado LG")},enabled=!busy)
+    OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional, não salva)")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
+    OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para wake (xx:xx:xx:xx:xx:xx)")},enabled=!busy)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma ação em TV própria")})
+    Button(enabled=!busy&&consent&&pin.length==6,onClick={execute(0)}){Text("LG: parear e consultar")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}){Text("LG: parear e solicitar desligamento")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}){Text("Enviar wake uma vez")}
+    OutlinedButton(onClick={active.set(false);pin="";key="";consent=false;status="Operação cancelada."}){Text("Cancelar")}
+    Text(status)
+}
