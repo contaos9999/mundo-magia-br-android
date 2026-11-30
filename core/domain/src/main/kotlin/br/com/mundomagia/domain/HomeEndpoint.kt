@@ -1,0 +1,46 @@
+package br.com.mundomagia.domain
+
+import java.net.URI
+
+data class HomeEndpoint private constructor(val base:String,val entity:String) {
+    val domain get()=entity.substringBefore('.')
+    val statePath get()="/api/states/"+entity
+    fun powerPath(on:Boolean)="/api/services/"+domain+"/"+if(on)"turn_on" else "turn_off"
+    companion object {
+        fun parse(url:String,entity:String):HomeEndpoint? = runCatching{
+            val uri=URI(url.trim())
+            require(uri.scheme=="https"&&uri.userInfo==null&&uri.rawQuery==null&&uri.rawFragment==null&&uri.rawPath in listOf("","/"))
+            val host=uri.host?:error("host")
+            val a=host.split(".").map{require(it.matches(Regex("0|[1-9][0-9]{0,2}")));it.toInt().also{n->require(n in 0..255)}}
+            require(a.size==4 && (a[0]==10||a[0]==192&&a[1]==168||a[0]==172&&a[1] in 16..31))
+            require(uri.port==-1||uri.port in 1..65535)
+            val e=entity.trim();require(e.matches(Regex("(light|media_player)\\.[a-z0-9_]{1,80}")))
+            HomeEndpoint("https://"+host+(if(uri.port==-1)"" else ":"+uri.port),e)
+        }.getOrNull()
+    }
+}
+enum class HomeOperation { READ, TURN_ON, TURN_OFF }
+enum class HomeResult { CONFIRMED, REQUESTED_UNCONFIRMED, UNAVAILABLE, BLOCKED }
+data class HomeObservation(val result:HomeResult,val state:String?)
+interface HomeTransport {
+    fun read(endpoint:HomeEndpoint):String?
+    fun power(endpoint:HomeEndpoint,on:Boolean):Boolean
+}
+object ExplicitHomeAction {
+    private val supported=setOf("on","off","unavailable","unknown","idle","standby","playing","paused","buffering")
+    fun execute(endpoint:HomeEndpoint,operation:HomeOperation,pinVerified:Boolean,confirmed:Boolean,transport:HomeTransport,active:()->Boolean={true}):HomeObservation {
+        if(!pinVerified||!active()||(operation!=HomeOperation.READ&&!confirmed))return HomeObservation(HomeResult.BLOCKED,null)
+        fun state()=transport.read(endpoint)?.takeIf{it in supported}
+        if(operation==HomeOperation.READ){
+            val s=state()
+            return HomeObservation(if(s==null||s in setOf("unavailable","unknown"))HomeResult.UNAVAILABLE else HomeResult.CONFIRMED,s)
+        }
+        // One explicit request; never retry an uncertain write.
+        val on=operation==HomeOperation.TURN_ON
+        if(!transport.power(endpoint,on))return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
+        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
+        val s=state()
+        val verified=if(on)s=="on" else s=="off"
+        return HomeObservation(if(verified)HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,s)
+    }
+}

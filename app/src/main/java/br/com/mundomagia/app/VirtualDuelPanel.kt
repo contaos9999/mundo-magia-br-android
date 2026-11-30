@@ -8,7 +8,7 @@ import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
-@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit){
+@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int){
     var opponent by remember(profile.id){mutableStateOf("virtual-bot")}
     var game by remember(profile.id){mutableStateOf<VirtualDuel?>(null)}
     var state by remember(profile.id){mutableStateOf<DuelState?>(null)}
@@ -50,6 +50,7 @@ import kotlinx.coroutines.CancellationException
     }
     OutlinedButton(onClick={game?.stop();game=null;state=null;message="Duelo encerrado"}){Text("Encerrar duelo")}
     Text(message)
+    DuelExternalDisplay(state,stopEpoch)
     Text("Ranking familiar local persistente",style=MaterialTheme.typography.titleMedium)
     for((id,score) in scores)Text(name(id)+": "+score+" pontos")
 }

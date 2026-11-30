@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -66,7 +66,7 @@ import java.util.UUID
         HorizontalDivider()
         AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
         HorizontalDivider()
-        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange)
+        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch)
         HorizontalDivider()
         Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
