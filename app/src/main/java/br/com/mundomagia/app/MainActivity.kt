@@ -57,7 +57,7 @@ class MainActivity: ComponentActivity() {
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
-                Text("V1.0 alpha • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
+                Text("Prévia cumulativa V0.1–V5.0 • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
                 Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
@@ -89,6 +89,8 @@ class MainActivity: ComponentActivity() {
                 IndependentV1Panel(::stopAll,speech)
                 HorizontalDivider()
                 VirtualHomePanel(::stopAll)
+                HorizontalDivider()
+                LocalVisualPanel(::stopAll)
                 Text("Diagnóstico local: sem gravação de áudio, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }

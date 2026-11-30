@@ -43,7 +43,7 @@ class CasterLab(private val abort: () -> Unit) {
     }
     fun attach(g: BluetoothGatt) {
         reset()
-        val matches=CasterKind.entries.filter { k ->
+        val matches=DriverRegistry.builtIn.candidates().map{it.kind}.filter { k ->
             val s=g.getService(k.uuid(1))
             val c=s?.getCharacteristic(k.uuid(2))
             val n=s?.getCharacteristic(k.uuid(3))
