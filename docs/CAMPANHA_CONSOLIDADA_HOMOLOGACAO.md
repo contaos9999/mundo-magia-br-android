@@ -131,3 +131,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 ## Y. Alexa e Matter — integrações oficiais condicionadas
 - Y01 Alexa: somente após OAuth, provedor de luz autorizado, reserva persistente, endpoint e vinculação de conta reais, verificar descoberta, ReportState, TurnOn/TurnOff com readback, token inválido, outro usuário, repetição e falha da rede. Handler v3 testado por fixtures; não controla Echo nem constitui skill publicada.
 - Y02 Matter nativo: completar SDK controlador, fabric/autorizações, descoberta, clusters e revogação conforme docs/MATTER_CONTROLE_NATIVO.md; não certificar a partir de RESULT_OK ou HA.
+
+- Y03 Alexa provedor HA: verificar introspecção real com issuer/audience/escopo/subject/expiração, allowlist de luzes autorizadas, TLS, reserva persistente após reinício, desligamento revogado, rede e readback real; não divulgar token. CI usa fixture HTTP injetada e SQLite efetivo, sem vinculação Amazon.
