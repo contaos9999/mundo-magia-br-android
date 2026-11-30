@@ -30,7 +30,7 @@ data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val n
     @Query("""SELECT
         (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1 AND simulated=1) AS acceptedPractices,
         (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND rulesVersion=1) AS completedLessons,
-        (SELECT COUNT(*) FROM adventure_progress WHERE profileId=:profileId AND version=1 AND node='end') AS completedAdventures,
+        (SELECT COUNT(*) FROM adventure_progress WHERE profileId=:profileId AND version=1 AND node IN ('end','end_alt')) AS completedAdventures,
         (SELECT COUNT(*) FROM mini_game_progress WHERE profileId=:profileId AND rounds=3) AS completedGames,
         (SELECT COUNT(*) FROM duel_results WHERE firstId=:profileId OR secondId=:profileId) AS completedDuels,
         (SELECT COUNT(*) FROM duel_results WHERE (firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS')) AS wins

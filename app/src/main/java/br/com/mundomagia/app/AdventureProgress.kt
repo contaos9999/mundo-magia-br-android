@@ -5,6 +5,18 @@ import br.com.mundomagia.domain.*
 import org.json.JSONObject
 
 object AdventureProgress {
+    suspend fun persist(db:LocalDatabase,profileId:String,prior:AdventureSave?,next:AdventureSave):Boolean=db.withTransaction{
+        val dao=db.dao()
+        val story=AdventureBook.stories.single{it.id==next.story}
+        AdventureRun(story,next)
+        val current=dao.adventure(profileId,next.story)?.let(::checked)
+        if(current!=prior)return@withTransaction false
+        val previous=AdventureRun(story,prior)
+        val possible=next.node==previous.node.id || (!previous.paused&&!previous.node.complete&&previous.node.choices.any{it.next==next.node})
+        if(!possible)return@withTransaction false
+        dao.saveAdventure(AdventureProgressRow(profileId,next.story,next.version,next.node,next.paused))
+        true
+    }
     fun checked(row:AdventureProgressRow):AdventureSave {
         val story=AdventureBook.stories.single{it.id==row.story}
         return AdventureSave(row.version,row.story,row.node,row.paused).also{AdventureRun(story,it)}

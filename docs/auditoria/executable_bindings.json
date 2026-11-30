@@ -1126,5 +1126,29 @@
     "method": "snapshotNeverMixesProfileProgressAndPreferences",
     "scope": "Snapshot transacional e dados por perfil; preferências físicas pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "scope": "Jogos reais, desbloqueio mestre, Room reaberto e progresso persistente.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-09-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "scope": "Pausa real persistida, reabertura, retomada e replay de estado recusado.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "alternateAdventureEndingsPersistAndLocalModeCompletes",
+    "scope": "Quatro histórias, dois caminhos e finais, repositório efetivo e reabertura Room.",
+    "coverage": "COMPLETE"
   }
 ]

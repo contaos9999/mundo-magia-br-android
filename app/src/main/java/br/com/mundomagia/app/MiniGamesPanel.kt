@@ -40,10 +40,11 @@ import kotlinx.coroutines.launch
     LaunchedEffect(profile.id){try{load();feedback="Progresso local carregado."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;feedback="Não foi possível carregar o progresso; dados preservados."}}
     fun persist(message:String){
         val row=MiniGameProgressRow(profile.id,kind.name,game.state.round,game.state.paused)
+        val prior=records[kind];val next=game.state;val selected=kind
         busy=true
         scope.launch{
             try{
-                dao.saveMiniGame(row)
+                check(MiniGameProgressRepository.persist(db,profile.id,selected,prior,next))
                 records=records+(kind to row)
                 state=game.state
                 feedback=message

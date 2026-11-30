@@ -58,5 +58,41 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "criterion": "Concluir desafio e verificar desbloqueio e persistência",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-09-02",
+    "criterion": "Interromper jogo e retomar sem pontos duplicados",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "criterion": "Realizar missão com escolhas diferentes; verificar finais e persistência",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "alternateAdventureEndingsPersistAndLocalModeCompletes",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

@@ -9,20 +9,22 @@ import kotlinx.coroutines.*
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
     var story by remember(profile.id){mutableStateOf(AdventureBook.stories.first())}
     var run by remember(profile.id){mutableStateOf<AdventureRun?>(null)}
+    var persisted by remember(profile.id){mutableStateOf<AdventureSave?>(null)}
     var current by remember(profile.id){mutableStateOf<AdventureNode?>(null)}
     var paused by remember(profile.id){mutableStateOf(false)}
     var busy by remember(profile.id){mutableStateOf(true)}
     var status by remember(profile.id){mutableStateOf("Carregando missão.")}
     LaunchedEffect(profile.id,story.id){
-        busy=true;run=null;current=null
+        busy=true;run=null;current=null;persisted=null
         try{AdventureProgress.migrateLegacy(context,db);val row=dao.adventure(profile.id,story.id)
-            val loaded=AdventureRun(story,row?.let(AdventureProgress::checked));run=loaded;current=loaded.node;paused=loaded.paused;status="Missão carregada."
+            persisted=row?.let(AdventureProgress::checked);val loaded=AdventureRun(story,persisted);run=loaded;current=loaded.node;paused=loaded.paused;status="Missão carregada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso incompatível; dados mantidos."}finally{busy=false}
     }
     fun change(update:(AdventureRun)->String){
         val r=run?:return;if(busy)return
         val copy=AdventureRun(story,r.save());val feedback=update(copy);val s=copy.save();busy=true
-        scope.launch{try{dao.saveAdventure(AdventureProgressRow(profile.id,s.story,s.version,s.node,s.paused));run=copy;current=copy.node;paused=copy.paused;status=feedback}
+        val prior=persisted
+        scope.launch{try{check(AdventureProgress.persist(db,profile.id,prior,s));persisted=s;run=copy;current=copy.node;paused=copy.paused;status=feedback}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar; progresso anterior mantido."}finally{busy=false}}
     }
     Text("Aventuras narradas adicionais",style=MaterialTheme.typography.titleMedium)

@@ -153,3 +153,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA06 Escola/Aurora: completar lições pelo fluxo real, repetir resposta, verificar medalha única, nível e estágio por perfil, sem crédito por resposta errada. Verificar falha de provedor do catálogo pessoal e disponibilidade do livro original. Regras materiais candidatas T-RF-19-01/25-01 e T-INT-119.
 
 - AA07 Troca de perfil: alternar A/B durante treino, jogo ou sessão, conferir cancelamento da composição anterior e reinício do estado, snapshot transacional de lateralidade/progresso/favoritos, sem cruzamento de dados. Pareamento físico por perfil permanece dependente de prova específica.
+
+- AA08 Jogos e aventuras: persistência condicional contra estado anterior, pausa e retomada após reabertura, três jogos, quatro histórias e finais alternativos compatíveis com nós antigos; três novos critérios completos candidatos. Não prova TV/AR/casa física.
