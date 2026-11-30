@@ -1,0 +1,67 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import br.com.mundomagia.domain.LocalPreferences
+import br.com.mundomagia.domain.Sensitivity
+import kotlinx.coroutines.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyStore
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class LocalSecurityAndPreferencesTest {
+ @Test fun pinKeystorePersistsAndBlocksFiveWrongAttempts(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val ns="pin_test_"+UUID.randomUUID().toString()
+    val alias="mundomagia.test.$ns"
+    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
+    try {
+        val v=ParentPinVault(ctx,ns)
+        assertFalse(v.verify("123456".toCharArray()))
+        assertFalse(v.enroll("123456".toCharArray(),"123457".toCharArray()))
+        assertTrue(v.enroll("123456".toCharArray(),"123456".toCharArray()))
+        assertFalse(v.enroll("654321".toCharArray(),"654321".toCharArray()))
+        val reopened=ParentPinVault(ctx,ns)
+        assertTrue(reopened.enrolled())
+        assertTrue(reopened.verify("123456".toCharArray()))
+        assertTrue(KeyStore.getInstance("AndroidKeyStore").apply{load(null)}.containsAlias(alias))
+        assertFalse(prefs.all.values.any{it=="123456"})
+        repeat(5){assertFalse(reopened.verify("999999".toCharArray()))}
+        assertEquals(5,prefs.getInt("failures",0))
+        assertTrue(prefs.getLong("until",0)>System.currentTimeMillis())
+        assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+    } finally {
+        prefs.edit().clear().commit()
+        ctx.deleteSharedPreferences(ns)
+        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+    }
+ }
+
+ @Test fun dataStorePersistsAndRejectsFutureSchema()=runBlocking {
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val file=File(ctx.cacheDir,"prefs-"+UUID.randomUUID()+".preferences_pb")
+    val job1=SupervisorJob()
+    val job2=SupervisorJob()
+    try {
+        val first=PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job1),produceFile={file})
+        val expected=LocalPreferences(false,Sensitivity.STRICT)
+        LocalPreferencesStore(first).save(expected)
+        job1.cancelAndJoin()
+        val second=PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job2),produceFile={file})
+        val reopened=LocalPreferencesStore(second)
+        assertEquals(expected,reopened.read())
+        second.edit{it[intPreferencesKey("schema_version")]=99}
+        try { reopened.save(LocalPreferences());fail("Deveria rejeitar esquema futuro") } catch(_:IllegalArgumentException){}
+        try { reopened.read();fail("Deveria rejeitar leitura incompatível") } catch(_:IllegalArgumentException){}
+    }finally{job1.cancelAndJoin();job2.cancelAndJoin();file.delete()}
+    Unit
+ }
+}
