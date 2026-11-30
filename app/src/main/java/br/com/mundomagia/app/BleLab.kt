@@ -30,9 +30,12 @@ class BleLab(private val context: Context) {
     private var retryTask: Runnable? = null
     private val scanGuard = br.com.mundomagia.domain.ScanGuard()
     var scanning by mutableStateOf(false); private set
+    var lastScanError: Int? by mutableStateOf(null); private set
+    var lastGattStatus: Int? by mutableStateOf(null); private set
     fun hasPermissions() = allowed()
     private fun failScan(callback: ScanCallback, errorCode: Int) {
         if(activeCallback !== callback) return
+        lastScanError=errorCode
         val retry = scanGuard.shouldRetry(errorCode)
         stopScan()
         if(retry && allowed() && adapter?.isEnabled == true) {
@@ -48,7 +51,7 @@ class BleLab(private val context: Context) {
         if(scanning) return
         val now=android.os.SystemClock.elapsedRealtime()
         if(!scanGuard.begin(now)){state="Aguarde alguns segundos antes de buscar novamente.";return}
-        disconnect(); devices.clear(); seen.clear(); inventory=emptyList()
+        disconnect(); devices.clear(); seen.clear(); inventory=emptyList();lastScanError=null;lastGattStatus=null
         beginScan()
     }
     private fun beginScan() {
@@ -95,6 +98,7 @@ class BleLab(private val context: Context) {
             val connection=peripheral.device.connectGatt(context,false,object:BluetoothGattCallback(){
                 override fun onConnectionStateChange(g:BluetoothGatt,status:Int,newState:Int){main.post{
                     if(gatt!==g)return@post
+                    lastGattStatus=status
                     if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){closeGatt();state="Conexão encerrada (status $status)";return@post}
                     if(newState==BluetoothProfile.STATE_CONNECTED){state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
                 }}
