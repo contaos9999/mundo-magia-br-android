@@ -67,6 +67,8 @@ import java.util.UUID
         HorizontalDivider()
         AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
         HorizontalDivider()
+        MiniGamesPanel()
+        HorizontalDivider()
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity)
         HorizontalDivider()
         PersonalThresholdPanel(p,onProfileChange,onChange={threshold=it})

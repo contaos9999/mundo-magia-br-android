@@ -21,14 +21,17 @@ import kotlinx.coroutines.launch
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso indisponível; dados preservados"}
     }
     Text("V3.0 — Escola de magia, prévia local",style=MaterialTheme.typography.titleLarge)
-    Text("Sete anos introdutórios, uma missão de conhecimento por ano. Sem varinha, rede ou efeitos físicos.")
+    Text("Sete anos, 28 lições e exames, com créditos anteriores preservados. Sem varinha, rede ou efeitos físicos.")
     if(!ready){Text(status);return}
     val progress=SchoolBook.progress(completed)
-    Text("Anos concluídos: "+completed.size+"/7")
+    Text("Lições concluídas: "+completed.size+"/28 · Anos completos: "+(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}+"/7")
+    var review by remember(profile.id){mutableStateOf(false)}
+    OutlinedButton(onClick={review=!review}){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
+    if(review)for(old in SchoolBook.allLessons.filter{it.id in completed}){Text(old.title);Text(old.question+" "+old.options[old.answer])}
     Text("Companheira original: coruja Aurora · nível "+progress.companionLevel)
     Text("Medalhas: "+if(progress.medals.isEmpty())"Nenhuma" else progress.medals.joinToString(", "))
     val lesson=progress.nextLesson
-    if(lesson==null){Text("Exame introdutório concluído!");return}
+    if(lesson==null){Text("Currículo local concluído!");return}
     Text("Ano "+lesson.year+" — "+lesson.title,style=MaterialTheme.typography.titleMedium)
     Text(lesson.story)
     Text(lesson.question)

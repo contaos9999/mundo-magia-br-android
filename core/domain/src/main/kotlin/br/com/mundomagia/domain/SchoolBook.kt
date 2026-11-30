@@ -13,25 +13,51 @@ object SchoolBook {
         SchoolLesson("year6-objects",6,"O objeto perdido","Uma chave de papel desapareceu no cenário fictício; recupere-a sem controlar objetos reais.","Qual feitiço convoca objetos na ficção?",listOf("Nox","Protego","Accio"),2,"Explorador"),
         SchoolLesson("year7-final",7,"Exame final","Ao encerrar a aventura, desligue a luz imaginária da biblioteca.","Qual feitiço apaga a luz fictícia da varinha?",listOf("Nox","Lumos","Reparo"),0,"Mestre da biblioteca")
     )
+    // Preserve the seven legacy IDs and their historical prerequisites; advanced track adds credits.
+    val advanced=listOf(
+        SchoolLesson("advanced-1-light",1,"O farol de Aurora","Aurora propõe um desafio de conhecimento para o ano 1.","Escolha a palavra que apaga uma luz imaginária.",listOf("Nox","Lumos","Accio"),0,"O farol de Aurora"),
+        SchoolLesson("advanced-1-safety",1,"Sala de treino","Aurora propõe um desafio de conhecimento para o ano 1.","Qual é a regra de segurança antes de usar uma lâmpada real?",listOf("Ignorar o ambiente","Autorização do responsável","Qualquer gesto pode ligar"),1,"Sala de treino"),
+        SchoolLesson("advanced-1-exam",1,"Exame da luz","Aurora propõe um desafio de conhecimento para o ano 1.","Qual dupla representa luz e escuridão na ficção?",listOf("Reparo e Accio","Protego e Reparo","Lumos e Nox"),2,"Exame da luz"),
+        SchoolLesson("advanced-2-books",2,"Estante suspensa","Aurora propõe um desafio de conhecimento para o ano 2.","Qual palavra representa fazer um objeto descer?",listOf("Descendo","Accio","Nox"),0,"Estante suspensa"),
+        SchoolLesson("advanced-2-objects",2,"Organização da sala","Aurora propõe um desafio de conhecimento para o ano 2.","Qual feitiço convoca um objeto na ficção?",listOf("Episkey","Accio","Protego"),1,"Organização da sala"),
+        SchoolLesson("advanced-2-exam",2,"Exame dos objetos","Aurora propõe um desafio de conhecimento para o ano 2.","Qual é o objetivo de Wingardium Leviosa?",listOf("Abrir uma porta real","Criar água","Levitar objetos na ficção"),2,"Exame dos objetos"),
+        SchoolLesson("advanced-3-repair",3,"Oficina do papel","Aurora propõe um desafio de conhecimento para o ano 3.","Qual feitiço restaura objetos na ficção?",listOf("Reparo","Aguamenti","Duro"),0,"Oficina do papel"),
+        SchoolLesson("advanced-3-map",3,"Mapa escondido","Aurora propõe um desafio de conhecimento para o ano 3.","Qual feitiço revela escrita invisível?",listOf("Protego","Aparecium","Nox"),1,"Mapa escondido"),
+        SchoolLesson("advanced-3-exam",3,"Exame de restauração","Aurora propõe um desafio de conhecimento para o ano 3.","O mapa fictício rasgou. Qual escolha resolve a missão?",listOf("Accio","Obscuro","Reparo"),2,"Exame de restauração"),
+        SchoolLesson("advanced-4-shield",4,"Escudo da biblioteca","Aurora propõe um desafio de conhecimento para o ano 4.","Qual feitiço cria um escudo fictício?",listOf("Protego","Lumos","Orchideous"),0,"Escudo da biblioteca"),
+        SchoolLesson("advanced-4-choices",4,"Duelo com respeito","Aurora propõe um desafio de conhecimento para o ano 4.","Se o jogo não reconhecer sua tentativa, o que fazer?",listOf("Perder todo o progresso","Tentar novamente com calma","Forçar ação física"),1,"Duelo com respeito"),
+        SchoolLesson("advanced-4-exam",4,"Exame de proteção","Aurora propõe um desafio de conhecimento para o ano 4.","Qual ação é apropriada em um duelo virtual?",listOf("Acionar equipamentos da casa","Ignorar a parada","Respeitar turnos e regras"),2,"Exame de proteção"),
+        SchoolLesson("advanced-5-flowers",5,"Horta imaginária","Aurora propõe um desafio de conhecimento para o ano 5.","Qual feitiço conjura flores na ficção?",listOf("Orchideous","Reparo","Nox"),0,"Horta imaginária"),
+        SchoolLesson("advanced-5-water",5,"Chuva de papel","Aurora propõe um desafio de conhecimento para o ano 5.","Qual feitiço conjura água na ficção?",listOf("Accio","Aguamenti","Protego"),1,"Chuva de papel"),
+        SchoolLesson("advanced-5-exam",5,"Exame do jardim","Aurora propõe um desafio de conhecimento para o ano 5.","Qual feitiço escolher para o canteiro virtual?",listOf("Obliviate","Nox","Orchideous"),2,"Exame do jardim"),
+        SchoolLesson("advanced-6-paths",6,"Caminho do explorador","Aurora propõe um desafio de conhecimento para o ano 6.","Qual palavra afasta objetos na narrativa?",listOf("Depulso","Lumos","Reparo"),0,"Caminho do explorador"),
+        SchoolLesson("advanced-6-doors",6,"Porta da aventura","Aurora propõe um desafio de conhecimento para o ano 6.","Qual feitiço abre fechaduras na ficção?",listOf("Orchideous","Alohomora","Nox"),1,"Porta da aventura"),
+        SchoolLesson("advanced-6-exam",6,"Exame de exploração","Aurora propõe um desafio de conhecimento para o ano 6.","Se uma aventura oferece duas rotas, como prosseguir?",listOf("Controlar a casa automaticamente","Ignorar os objetivos","Escolher uma rota e resolver o desafio"),2,"Exame de exploração"),
+        SchoolLesson("advanced-7-recall",7,"Memórias da escola","Aurora propõe um desafio de conhecimento para o ano 7.","Qual feitiço é associado à proteção de um Patrono na ficção?",listOf("Expecto Patronum","Aguamenti","Reparo"),0,"Memórias da escola"),
+        SchoolLesson("advanced-7-review",7,"Revisão responsável","Aurora propõe um desafio de conhecimento para o ano 7.","O que fazer ao perder uma conexão real?",listOf("Ignorar a segurança","Não repetir automaticamente o comando","Repetir até funcionar"),1,"Revisão responsável"),
+        SchoolLesson("advanced-7-exam",7,"Exame final avançado","Aurora propõe um desafio de conhecimento para o ano 7.","Qual é a diferença entre efeito virtual e real?",listOf("São sempre iguais","O resultado virtual autoriza qualquer aparelho","Virtual não comprova atuação física"),2,"Exame final avançado")
+    )
+    val allLessons=lessons+advanced
+    fun prerequisites(lesson:SchoolLesson):List<SchoolLesson> = if(lesson.id.startsWith("advanced-")) lessons.filter{it.year<=lesson.year}+advanced.takeWhile{it.id!=lesson.id}.filter{it.year<=lesson.year} else lessons.filter{it.year<lesson.year}
     fun valid(completed:Set<String>):Boolean {
-        if(completed.any{id->lessons.none{it.id==id}})return false
-        return lessons.filter{it.id in completed}.all{lesson->lessons.filter{it.year<lesson.year}.all{it.id in completed}}
+        if(completed.any{id->allLessons.none{it.id==id}})return false
+        return allLessons.filter{it.id in completed}.all{lesson->prerequisites(lesson).all{it.id in completed}}
     }
     fun progress(completed:Set<String>):SchoolProgress {
         require(valid(completed))
-        return SchoolProgress(completed.toSet(),1+completed.size/2,lessons.filter{it.id in completed}.map{it.medal},lessons.firstOrNull{it.id !in completed})
+        return SchoolProgress(completed.toSet(),1+completed.size/2,allLessons.filter{it.id in completed}.map{it.medal},allLessons.firstOrNull{it.id !in completed&&prerequisites(it).all{p->p.id in completed}})
     }
     fun correct(lessonId:String,choice:Int,completed:Set<String>):Boolean {
         if(!valid(completed))return false
-        val lesson=lessons.firstOrNull{it.id==lessonId}?:return false
-        return lesson.id !in completed&&lessons.filter{it.year<lesson.year}.all{it.id in completed}&&choice==lesson.answer
+        val lesson=allLessons.firstOrNull{it.id==lessonId}?:return false
+        return lesson.id !in completed&&prerequisites(lesson).all{it.id in completed}&&choice==lesson.answer
     }
     fun feedback(lessonId:String,choice:Int,completed:Set<String>):String {
-        val lesson=lessons.firstOrNull{it.id==lessonId}?:return "Lição desconhecida."
+        val lesson=allLessons.firstOrNull{it.id==lessonId}?:return "Lição desconhecida."
         return when{
             !valid(completed)->"Progresso incompatível; nenhuma avaliação realizada."
             lesson.id in completed->"Lição já concluída; nenhum crédito adicional."
-            lessons.any{it.year<lesson.year&&it.id !in completed}->"Conclua os anos anteriores."
+            prerequisites(lesson).any{it.id !in completed}->"Conclua os anos anteriores."
             choice !in lesson.options.indices->"Escolha uma resposta."
             choice!=lesson.answer->"Ainda não. Consulte o livro e tente novamente; seu progresso permanece."
             else->"Resposta correta. Crédito disponível para registro."

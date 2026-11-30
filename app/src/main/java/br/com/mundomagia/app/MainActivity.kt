@@ -29,6 +29,7 @@ class MainActivity: ComponentActivity() {
     private lateinit var lab: BleLab
     private var stopEpoch by mutableIntStateOf(0)
     private val homeActive=java.util.concurrent.atomic.AtomicBoolean(false)
+    private val spellActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var speech:LocalSpeechLab
     private lateinit var pinVault:ParentPinVault
     private val policy=SessionPolicy()
@@ -94,7 +95,7 @@ class MainActivity: ComponentActivity() {
                 HorizontalDivider()
                 HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
                 HorizontalDivider()
-                SpellLightPanel(pinVault,speech,homeActive,stopEpoch,::stopAll)
+                SpellLightPanel(pinVault,speech,spellActive,stopEpoch,::stopAll)
                 HorizontalDivider()
                 LocalVisualPanel(::stopAll)
                 HorizontalDivider()
@@ -125,7 +126,7 @@ class MainActivity: ComponentActivity() {
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
         pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
     }
-    private fun stopAll(){homeActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){homeActive.set(false);spellActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }

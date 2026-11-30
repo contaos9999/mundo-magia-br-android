@@ -11,7 +11,7 @@ data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRo
 object LocalBackup {
     private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
     private fun validate(data:BackupData) {
-        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=700 && data.duels.size<=10000)
+        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=2800 && data.duels.size<=10000)
         val ids=data.profiles.map{it.id}.toSet()
         require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)})
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
@@ -47,7 +47,7 @@ object LocalBackup {
             list("profiles",100){ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
             list("attempts",10000){PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
             list("favorites",5200){FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
-            if(version>=2)list("school",700){SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
+            if(version>=2)list("school",2800){SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
             if(version==3)list("duels",10000){DuelResultRow(it.getString("matchId"),it.getString("firstId"),it.getString("secondId"),it.getString("outcome"),it.getLong("completedAt"))} else emptyList()
         )
         validate(data);return data
