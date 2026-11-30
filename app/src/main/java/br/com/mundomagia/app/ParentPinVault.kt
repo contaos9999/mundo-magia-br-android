@@ -15,9 +15,10 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 /** Local parent PIN. No plaintext storage, backup, logs, or remote services. */
-class ParentPinVault(context:Context) {
-    private val prefs=context.applicationContext.getSharedPreferences("parent_pin_private",Context.MODE_PRIVATE)
-    private val alias="mundomagia.parent.pin.hmac.v1"
+class ParentPinVault internal constructor(context:Context,namespace:String) {
+    constructor(context:Context):this(context,"parent_pin_private")
+    private val prefs=context.applicationContext.getSharedPreferences(namespace,Context.MODE_PRIVATE)
+    private val alias=if(namespace=="parent_pin_private") "mundomagia.parent.pin.hmac.v1" else "mundomagia.test.$namespace"
     fun enrolled()=prefs.contains("verifier") || prefs.contains("salt")
     private fun key(create:Boolean):SecretKey {
         val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
