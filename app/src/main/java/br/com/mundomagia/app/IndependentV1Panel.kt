@@ -27,9 +27,12 @@ import java.util.UUID
     var successes by remember{mutableStateOf(0)}
     var query by remember{mutableStateOf("")}
     var difficulty by remember{mutableStateOf<Difficulty?>(null)}
+    var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
+    var favoritesOnly by remember{mutableStateOf(false)}
     suspend fun refresh(p:ProfileRow?){
         profiles=dao.profiles();active=p?.let{row->profiles.firstOrNull{it.id==row.id}}
         attempts=active?.let{dao.attempts(it.id)}?:0;successes=active?.let{dao.successes(it.id)}?:0
+        favorites=active?.let{dao.favorites(it.id).toSet()}?:emptySet()
     }
     LaunchedEffect(dao){try{refresh(null);ready=true;status="Escolha ou crie um perfil."}catch(e:CancellationException){throw e}catch(_:Exception){status="Banco indisponível; dados preservados."}}
     Text("Prévia V1.0 — Magia Essencial",style=MaterialTheme.typography.titleLarge)
@@ -62,10 +65,19 @@ import java.util.UUID
     Text(status)
     HorizontalDivider()
     Text("Livro de feitiços — catálogo inicial",style=MaterialTheme.typography.titleLarge)
-    Text("Seis verbetes iniciais; gestos oficiais e áudio ainda não homologados.")
+    Text("52 verbetes editoriais para consulta; compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true)
     Row { FilterChip(selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
         FilterChip(selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")}) }
     FilterChip(selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
-    for(spell in SpellBook.search(query,difficulty)){Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)}
+    FilterChip(selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
+    for(spell in SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}){
+        Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
+        val profile=active
+        if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
+            busy=true
+            scope.launch{try{if(spell.id in favorites)dao.removeFavorite(profile.id,spell.id) else dao.addFavorite(FavoriteRow(profile.id,spell.id));refresh(profile)}
+            catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
+        }){Text(if(spell.id in favorites)"Remover dos favoritos" else "Adicionar aos favoritos")}
+    }
 }
