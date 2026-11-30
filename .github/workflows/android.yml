@@ -22,9 +22,16 @@ jobs:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: gradle :core:domain:test :app:lintDebug :app:assembleDebug --no-daemon
+      - run: gradle :core:domain:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: mundo-magia-br-debug-experimental
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas-and-tests
+          path: |
+            app/schemas/**
+            app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
