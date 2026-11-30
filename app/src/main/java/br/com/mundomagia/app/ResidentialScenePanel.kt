@@ -97,7 +97,7 @@ internal object ResidentialSceneStorage {
                     }
                     ResidentialGrant(s,started).execute(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)
                 }
-                if(epoch==expected&&active.get())status=report.steps.joinToString("; "){it.step.resource+": "+when(it.result.result){HomeResult.CONFIRMED->"estado confirmado";HomeResult.UNAVAILABLE->"indisponível";HomeResult.BLOCKED->"bloqueado";HomeResult.REQUESTED_UNCONFIRMED->"pedido sem confirmação"}}+" | Não iniciadas: "+report.remaining
+                if(epoch==expected&&active.get())status=ResidentialSceneSummary.format(report,s.steps.size)
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Cena não confirmada; confira estados reais."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
         }
     }

@@ -1382,5 +1382,61 @@
     "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
     "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-27-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "scope": "Codec de cena real, motor de execução e formatador usado pela UI; falha na segunda ação injetada em port, confirmação parcial e ausência de replay.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "scope": "Motor real com revogação durante primeiro envio, sem despachar ações pendentes; fixture conta chamadas. Não prova cancelamento de comando em trânsito.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-28-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours",
+    "scope": "Política de horário real usada pelo worker, limites, fuso, DST, reboot e desvio monotônico. Não prova entrega pontual de WorkManager.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-028",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "scope": "Codec persistente e consumidor real de cena; falha parcial; falta prova de versão anterior nesse método.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-031",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "scope": "Decisão de política no consumidor real, negativa por PIN e janela e revogação; prova do contrato versionado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-118",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours",
+    "scope": "Limites de horário e fuso reais; flag, integração worker e provedor pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "scope": "Revogação e janela bloqueiam fila no motor; integração botão de emergência/worker pendente.",
+    "coverage": "PARTIAL"
   }
 ]

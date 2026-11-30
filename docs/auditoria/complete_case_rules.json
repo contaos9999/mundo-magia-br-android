@@ -238,5 +238,41 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-27-02",
+    "criterion": "Falhar segunda ação; registrar primeiro sucesso e não declarar cena completa",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "criterion": "Revogar autorização durante cena; bloquear todas as ações pendentes",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-28-01",
+    "criterion": "Testar limites de horário e mudança de fuso",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

@@ -1,0 +1,78 @@
+package br.com.mundomagia.app
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.mundomagia.domain.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.Instant
+
+@RunWith(AndroidJUnit4::class)
+class ResidentialSafetyMaterialTest{
+    private val scene=ResidentialScene("Luzes e TV",SceneProvider.HA,"https://192.168.1.8",
+        listOf(ResidentialStep("light.a",true),ResidentialStep("media_player.tv",true),ResidentialStep("light.b",true)),
+        SceneWindow(480,1320,"America/Bahia"))
+    private val wall=Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()
+    private class FixturePort(private val fail:String?=null,private val onWrite:(ResidentialStep)->Unit={}):ResidentialPort{
+        val writes=mutableListOf<String>()
+        val state=mutableMapOf("light.a" to false,"media_player.tv" to false,"light.b" to false)
+        override fun read(step:ResidentialStep)=state[step.resource]
+        override fun write(step:ResidentialStep):Boolean{
+            writes.add(step.resource)
+            if(step.resource==fail)return false
+            state[step.resource]=step.on;onWrite(step);return true
+        }
+    }
+    @Test fun actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay(){
+        val decoded=ResidentialSceneStorage.decode(ResidentialSceneStorage.encode(scene))
+        assertEquals(scene,decoded)
+        val port=FixturePort("media_player.tv")
+        val grant=ResidentialGrant(decoded,1000)
+        val report=grant.execute(true,true,port,{1001},{wall},{true})
+        assertEquals(listOf("light.a","media_player.tv"),port.writes)
+        assertEquals(listOf(HomeResult.CONFIRMED,HomeResult.REQUESTED_UNCONFIRMED),report.steps.map{it.result.result})
+        assertEquals(1,report.remaining)
+        assertTrue(port.state["light.a"]==true);assertTrue(port.state["light.b"]==false)
+        val summary=ResidentialSceneSummary.format(report,3)
+        assertTrue(summary.startsWith("Cena parcialmente confirmada (1/3)"))
+        assertTrue(summary.contains("light.a: estado confirmado"))
+        assertTrue(summary.contains("media_player.tv: pedido sem confirmação"))
+        assertTrue(summary.contains("Não iniciadas: 1"))
+        assertEquals(3,grant.execute(true,true,port,{1002},{wall},{true}).remaining)
+        assertEquals(2,port.writes.size)
+    }
+    @Test fun revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch(){
+        var active=true
+        val port=FixturePort(onWrite={active=false})
+        val grant=ResidentialGrant(scene,1000)
+        val result=grant.execute(true,true,port,{1001},{wall},{active})
+        assertEquals(listOf("light.a"),port.writes)
+        assertEquals(2,result.remaining)
+        assertEquals(HomeResult.REQUESTED_UNCONFIRMED,result.steps.single().result.result)
+        active=true
+        assertEquals(3,grant.execute(true,true,port,{1002},{wall},{active}).remaining)
+        assertEquals(3,ResidentialGrant(scene,1000).execute(false,true,port,{1002},{wall},{true}).remaining)
+        assertEquals(3,ResidentialGrant(scene,1000).execute(true,true,port,{1002},{wall-12*3600000L},{true}).remaining)
+        assertEquals(listOf("light.a"),port.writes)
+    }
+    @Test fun storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours(){
+        val start=Instant.parse("2026-11-30T14:00:00Z").toEpochMilli()
+        val s=scene.copy(steps=listOf(ResidentialStep("light.a",true)))
+        val bahia=LightingSchedule(s,720,setOf(1),start,1000,1)
+        val saoPaulo=bahia.copy(scene=s.copy(window=SceneWindow(480,1320,"UTC")))
+        val due=start+3600000L
+        assertEquals(due,bahia.due(due,3601000,1,0))
+        assertNull(saoPaulo.due(due,3601000,1,0))
+        assertNull(bahia.due(due-1,3600999,1,0))
+        assertNull(bahia.due(due+1200000,4801000,1,0))
+        assertNull(bahia.due(due,1000,1,0))
+        assertNull(bahia.due(due,3601000,2,0))
+        // DST gap and overlap are rejected instead of choosing an implicit offset.
+        for((created,at) in listOf("2026-03-08T05:00:00Z" to "2026-03-08T07:30:00Z","2026-11-01T04:00:00Z" to "2026-11-01T06:30:00Z")){
+            val c=Instant.parse(created).toEpochMilli();val t=Instant.parse(at).toEpochMilli()
+            val minute=if(created.contains("03-08"))150 else 90
+            val plan=LightingSchedule(s.copy(window=SceneWindow(0,1439,"America/New_York")),minute,setOf(7),c,1000,1)
+            assertNull(plan.due(t,1000+t-c,1,0))
+        }
+    }
+}
