@@ -93,9 +93,13 @@ jobs:
         with:
           upload: never
           output: security-results/codeql
+      - name: Summarize actual SARIF findings (not a certification)
+        run: python3 scripts/summarize_sarif.py security-results/codeql security-results/codeql/summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: security-codeql-${{ matrix.language }}
-          path: security-results/codeql/*.sarif
+          path: |
+            security-results/codeql/*.sarif
+            security-results/codeql/summary.json
           if-no-files-found: error

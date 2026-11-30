@@ -1238,5 +1238,13 @@
     "method": "simulatedGestureThroughRealPolicyAndFakeEffectPort",
     "scope": "Trajetórias determinísticas dos seis gestos, motor e política efetivos, porta fake, dedup e parada.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "realTlsHandshakeOnlySendsApplicationDataToPinnedLeaf",
+    "scope": "Handshake TLS 1.2 real em loopback com certificado RSA Android Keystore e transporte efetivo NativeTvProbe.tls; nenhuma carga para pin errado. TV física e validação da origem do pin pendentes.",
+    "coverage": "PARTIAL"
   }
 ]
