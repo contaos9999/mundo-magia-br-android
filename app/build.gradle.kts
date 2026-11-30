@@ -2,13 +2,16 @@ plugins { id("com.android.application"); kotlin("android"); id("org.jetbrains.ko
 android {
     namespace = "br.com.mundomagia.app"
     compileSdk = 35
-    defaultConfig { applicationId = "br.com.mundomagia.app"; minSdk = 31; targetSdk = 35; versionCode = 6; versionName = "5.0.0-dev-preview"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+    defaultConfig { applicationId = "br.com.mundomagia.app"; minSdk = 31; targetSdk = 35; versionCode = 7; versionName = "5.0.0-dev-preview.2"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core:domain"))
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
     implementation("androidx.room:room-runtime:2.7.2")
     implementation("androidx.room:room-ktx:2.7.2")
     ksp("androidx.room:room-compiler:2.7.2")

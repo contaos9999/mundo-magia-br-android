@@ -27,6 +27,8 @@ import kotlinx.coroutines.CancellationException
 
 class MainActivity: ComponentActivity() {
     private lateinit var lab: BleLab
+    private var stopEpoch by mutableIntStateOf(0)
+    private val homeActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var speech:LocalSpeechLab
     private lateinit var pinVault:ParentPinVault
     private val policy=SessionPolicy()
@@ -58,7 +60,7 @@ class MainActivity: ComponentActivity() {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
                 Text("Prévia cumulativa V0.1–V5.0 • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
-                Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
+                Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Integração residencial experimental somente por comando explícito; sem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
                 lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
@@ -86,12 +88,16 @@ class MainActivity: ComponentActivity() {
                 HorizontalDivider()
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
-                IndependentV1Panel(::stopAll,speech)
+                IndependentV1Panel(::stopAll,speech,stopEpoch,this@MainActivity)
                 HorizontalDivider()
                 VirtualHomePanel(::stopAll)
                 HorizontalDivider()
+                HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
+                HorizontalDivider()
                 LocalVisualPanel(::stopAll)
-                Text("Diagnóstico local: sem gravação de áudio, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
+                HorizontalDivider()
+                CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
+                Text("Diagnóstico local: sem gravação de áudio, imagens, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
     }
@@ -117,7 +123,7 @@ class MainActivity: ComponentActivity() {
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
         pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
     }
-    private fun stopAll(){speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){homeActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }

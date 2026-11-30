@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -30,6 +30,7 @@ import java.util.UUID
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
     var favoritesOnly by remember{mutableStateOf(false)}
     var target by remember{mutableStateOf(LabGesture.UP)}
+    var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
     suspend fun refresh(p:ProfileRow?){
         profiles=dao.profiles();active=p?.let{row->profiles.firstOrNull{it.id==row.id}}
         attempts=active?.let{dao.attempts(it.id)}?:0;successes=active?.let{dao.successes(it.id)}?:0
@@ -64,7 +65,11 @@ import java.util.UUID
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
         SchoolPanel(db,p,ready&&!busy,onProfileChange)
         HorizontalDivider()
-        VirtualDuelPanel(p,profiles,ready&&!busy,onProfileChange)
+        AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
+        HorizontalDivider()
+        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity)
+        HorizontalDivider()
+        PersonalThresholdPanel(p,onProfileChange,onChange={threshold=it})
         HorizontalDivider()
         Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
@@ -73,7 +78,7 @@ import java.util.UUID
                 busy=true
                 val now=SystemClock.elapsedRealtime()
                 val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
-                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,0.85)
+                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,threshold.threshold)
                 val expected=target;val accepted=result.spellId==expected.id
                 scope.launch{try{
                     dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))

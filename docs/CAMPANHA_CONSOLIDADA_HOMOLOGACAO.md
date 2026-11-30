@@ -50,3 +50,13 @@
 - V5: fallback 2D, AR/câmera quando autorizado, drivers versionados, remoto opcional com autorização e sem dependência para offline.
 
 A matriz original em matrizes/testes.csv (257 casos) é a referência integral mínima; acrescentar casos por feitiço, dispositivo, capacidade e versão quando os módulos forem implementados. Antes de liberar a campanha: mapear casos para CI/emulador/manual, registrar resultados efetivos, disponibilizar APK cumulativo único e instruções claras. Não substituir provas automatizadas, não reduzir escopo e não certificar hardware ou módulos futuros por checklist.
+
+## H. Expansão independente — casos adicionais
+- H01 Ranking familiar: terminar partidas virtuais com bot e dois perfis, reabrir aplicativo, verificar pontos, empate, derrota, dedup e backup/restauração.
+- H02 Professor adaptativo: praticar seis trajetórias, observar recomendação baseada em histórico por perfil; não confundir com ajuste do modelo físico.
+- H03 Aventura ramificada: escolher ponte/jardim, pausar, tentar resposta errada e retomar, completar sem penalização fictícia.
+- H04 Home Assistant: servidor de propriedade do titular com TLS válido para IP privado; token digitado apenas em memória e PIN. Consultar luz/TV; conferir estado. Confirmar explicitamente ligar/desligar, verificar readback; falhas, token inválido, certificado inválido, HTTP, IP público, entidade proibida e ausência de PIN devem bloquear ou não confirmar. Cancelar e desconectar; comando já enviado não pode ser desfeito automaticamente. Não testar em equipamento crítico. Não publicar token ou endereço privado.
+- H05 Tela externa Android: selecionar apresentação do sistema, jogar duelo e conferir vida/turno na tela externa; remover tela, encerrar, sair do app; jogo permanece local. Não exige receptor próprio nem afirma compatibilidade universal de TV.
+- H06 Câmera: negar permissão e conferir 2D; conceder e abrir explicitamente, observar sobreposição na imagem ao vivo, fechar, sair do aplicativo e reabrir; não gravar imagem nem usar rastreamento espacial. Validar segurança física.
+
+- H07 Personalização do limiar: coletar deliberadamente exemplos positivos/negativos por perfil nos conjuntos separados; validar, recusar degradação ou insuficiência, conferir persistência e reversão. Não usar dados físicos nem interpretar métricas locais como validação do produto.
