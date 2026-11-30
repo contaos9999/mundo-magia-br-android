@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Record exact executed JUnit methods against canonical case IDs. Never certify a case from partial evidence."""
+import csv, hashlib, json, os, pathlib, sys, xml.etree.ElementTree as ET
+root=pathlib.Path(__file__).resolve().parents[1]
+stage, result_dir, output = sys.argv[1:4]
+assert stage in {"jvm","android"}
+with (root/"matrizes/testes.csv").open(encoding="utf-8-sig",newline="") as f:
+    cases=list(csv.DictReader(f,delimiter=";"))
+assert len(cases)==257 and len({c["ID"] for c in cases})==257
+bindings=json.loads((root/"docs/auditoria/executable_bindings.json").read_text())
+assert all(b["caseId"] in {c["ID"] for c in cases} and b["coverage"]=="PARTIAL" for b in bindings)
+assert len({(b["caseId"],b["stage"],b["classname"],b["method"]) for b in bindings})==len(bindings)
+tests={}
+for path in sorted(pathlib.Path(result_dir).rglob("*.xml")):
+    raw=path.read_bytes()
+    try: doc=ET.fromstring(raw)
+    except ET.ParseError: continue
+    digest=hashlib.sha256(raw).hexdigest()
+    for t in doc.iter("testcase"):
+        ident=(t.get("classname",""),t.get("name",""))
+        status="FAIL" if t.find("failure") is not None or t.find("error") is not None else "SKIPPED" if t.find("skipped") is not None else "PASS"
+        tests.setdefault(ident,[]).append({"result":status,"xml":str(path.relative_to(root)) if path.is_relative_to(root) else str(path),"sha256":digest})
+out=[]
+missing=[]
+for case in cases:
+    links=[]
+    for b in bindings:
+        if b["caseId"]!=case["ID"] or b["stage"]!=stage: continue
+        records=tests.get((b["classname"],b["method"]),[])
+        if not records: missing.append((b["caseId"],b["classname"],b["method"]))
+        links.append({**b,"observations":records})
+    out.append({"caseId":case["ID"],"requirement":case["Rastreio"],"materialVerdict":"PENDING","evidence":links})
+report={"head":os.environ.get("GITHUB_SHA","local"),"run":os.environ.get("GITHUB_RUN_ID","local"),"attempt":os.environ.get("GITHUB_RUN_ATTEMPT","local"),"job":os.environ.get("GITHUB_JOB","local"),"api":os.environ.get("MMB_API",""),"stage":stage,"cases":out,"missing":missing}
+pathlib.Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+print("Canonical cases:",len(out),"partial bindings observed:",sum(bool(b["observations"]) for c in out for b in c["evidence"]),"missing:",len(missing))
+if missing:
+    print("Mapped methods without XML evidence:",missing)
+    sys.exit(1)

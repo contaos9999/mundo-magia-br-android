@@ -1,0 +1,202 @@
+[
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalDatabaseTest",
+    "method": "preservesVersionOneProfileAndIsolatesAttempts",
+    "scope": "Isolamento de dados Room; troca real de perfil UI não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "catalogueSearchAndStableIds",
+    "scope": "52 IDs únicos; licenças, gesto e áudio revisado não cobertos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "catalogueSearchAndStableIds",
+    "scope": "Busca e dificuldade; acentos e UI ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalDatabaseTest",
+    "method": "preservesVersionOneProfileAndIsolatesAttempts",
+    "scope": "Favoritos por perfil em Room, não teste UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-08-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualDuelTest",
+    "method": "deterministicCompletionAndRankingDedup",
+    "scope": "Determinismo de uma partida virtual; dois clientes ainda não provados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-08-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualDuelTest",
+    "method": "rejectsWrongTurnReplayAndPhysicalSource",
+    "scope": "Rejeição de replay e origem no domínio; desconexão física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SceneSpellPolicyTest",
+    "method": "limitsBindingsByOperationAndDevice",
+    "scope": "Associações por operação; sem lâmpada real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ResidentialSceneTest",
+    "method": "denialExpiryAndUncertainStop",
+    "scope": "Falha e interrupção em port fixture, não rede real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SceneSpellPolicyTest",
+    "method": "freshRealVoiceOnlyAndOneShot",
+    "scope": "Gate de evento, não microfone real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "dataStorePersistsAndRejectsFutureSchema",
+    "scope": "Persistência DataStore; ciclo de processo/UI não coberto.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "pinKeystorePersistsAndBlocksFiveWrongAttempts",
+    "scope": "PIN e bloqueio; política integral de perfil não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-14-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "fusionRejectsNarrationWrongProfileAndReplay",
+    "scope": "Rejeição de narração no domínio, não áudio real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-15-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MixedTrainingFusionTest",
+    "method": "twoOrdersAndNoReplay",
+    "scope": "Candidatos fixture de voz e toque; sem varinha.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-15-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MixedTrainingFusionTest",
+    "method": "rejectsWrongSourceProfileNarrationAndExpiry",
+    "scope": "Divergência e expiração no domínio; UI/varinha pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolBookTest",
+    "method": "sevenYearsPrerequisitesAndNoDuplicateCredit",
+    "scope": "Percurso completo no domínio; UI não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolBookTest",
+    "method": "legacyCreditsRemainValid",
+    "scope": "Créditos prévios compatíveis; restauração UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Backup Room; não exame repetido na UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdventureBookTest",
+    "method": "allStoriesBothBranchesResumeAndFinish",
+    "scope": "Rotas em domínio.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Persistência de duas histórias no backup; não campanha completa.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-27-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "versionedBindingRoundTripAndLegacy",
+    "scope": "Serialização de cena e vínculo; sem controle real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-27-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ResidentialSceneTest",
+    "method": "invalidAndRevocation",
+    "scope": "Revogação em port fixture; restauração real não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LightingScheduleTest",
+    "method": "dueOnceNoCatchup",
+    "scope": "Dia, horário, janela e reserva; sem WorkManager real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LightingScheduleTest",
+    "method": "boundsAndClockChanges",
+    "scope": "Rejeição por relógio/boot e expiração no domínio.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "revokedGenerationCannotBeReinstalled",
+    "scope": "Revogação persistente contra autorização atrasada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "restrictedEndpointAndSamsungResponse",
+    "scope": "Parser e endpoint; sem conexão TV real.",
+    "coverage": "PARTIAL"
+  }
+]
