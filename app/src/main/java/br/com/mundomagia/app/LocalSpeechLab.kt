@@ -53,7 +53,7 @@ class LocalSpeechLab(private val context:Context) {
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms)
     }
-    fun listen(){
+    fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null){
         if(closed||speaking||listening)return
         stop()
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
@@ -74,7 +74,8 @@ class LocalSpeechLab(private val context:Context) {
                     val score=results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
                     val result=words?.firstOrNull()?.let{ClosedVocabulary.match(it,score)}
                     stop();recognized=result?.name
-                    status=result?.let{"Reconhecido em treino: "+it.name} ?: "Desconhecido ou confiança insuficiente"
+                    status=result?.let{"Reconhecido: "+it.name} ?: "Desconhecido ou confiança insuficiente"
+                    if(result!=null&&score!=null)onRecognized?.invoke(result,score)
                 }
                 override fun onPartialResults(partialResults:Bundle?){}
                 override fun onEvent(eventType:Int,params:Bundle?){}

@@ -94,6 +94,8 @@ class MainActivity: ComponentActivity() {
                 HorizontalDivider()
                 HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
                 HorizontalDivider()
+                SpellLightPanel(pinVault,speech,homeActive,stopEpoch,::stopAll)
+                HorizontalDivider()
                 LocalVisualPanel(::stopAll)
                 HorizontalDivider()
                 CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
