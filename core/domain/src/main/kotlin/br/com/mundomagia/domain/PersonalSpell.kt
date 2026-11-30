@@ -44,3 +44,23 @@ class PersonalSpellPractice(private val first:LabGesture,private val second:LabG
         accepted++;return true
     }
 }
+
+/** A completed enrollment is tied to one immutable draft, one profile and one bounded session. */
+class PersonalEnrollment(val spell:PersonalSpell,private val startedAt:Long){
+    init{require(startedAt>=0)}
+    private val practice=PersonalSpellPractice(spell.first,spell.second)
+    private var closed=false
+    val accepted get()=practice.accepted
+    val expected get()=practice.expected
+    val complete get()=!closed&&practice.complete
+    fun cancel(){closed=true}
+    fun submit(candidate:Candidate,source:Source,now:Long,profile:String):Boolean{
+        if(closed||profile!=spell.profileId||now<startedAt||now-startedAt>=120000){cancel();return false}
+        return practice.submit(candidate,source)
+    }
+    /** Consume the proof exactly once, immediately before the transactional write. */
+    fun consume(now:Long,profile:String):Boolean{
+        if(closed||profile!=spell.profileId||now<startedAt||now-startedAt>=120000||!practice.complete){cancel();return false}
+        closed=true;return true
+    }
+}

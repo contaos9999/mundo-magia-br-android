@@ -14,12 +14,26 @@ object PersonalSpellStore{
         val values=rows.map(::checked)
         values.map{it.id}.distinct().size==values.size&&values.all{PersonalSpellRules.valid(it,values)}
     }.getOrDefault(false)
-    suspend fun save(db:LocalDatabase,spell:PersonalSpell,verifiedPin:Boolean,practiceComplete:Boolean):Boolean{
+    suspend fun enroll(db:LocalDatabase,proof:PersonalEnrollment,profile:String,vault:ParentPinVault,pin:CharArray,now:()->Long,active:()->Boolean):Boolean{
+        val verified=try{
+            active()&&kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){vault.verify(pin)}
+        }finally{pin.fill('\u0000')}
+        if(!verified||!active()||!proof.consume(now(),profile))return false
+        return persist(db,proof.spell,active)
+    }
+    internal suspend fun save(db:LocalDatabase,spell:PersonalSpell,verifiedPin:Boolean,practiceComplete:Boolean):Boolean{
         if(!verifiedPin||!practiceComplete)return false
+        return persist(db,spell){true}
+    }
+    private suspend fun persist(db:LocalDatabase,spell:PersonalSpell,active:()->Boolean):Boolean{
+        if(!active())return false
         return db.withTransaction{
             val dao=db.dao();val rows=dao.personalSpells(spell.profileId)
             if(!validRows(rows)||!PersonalSpellRules.valid(spell,rows.map(::checked)))return@withTransaction false
-            val record=row(spell);checked(record);dao.insertPersonalSpell(record);true
+            val record=row(spell);checked(record);if(!active())return@withTransaction false
+            dao.insertPersonalSpell(record)
+            check(active()) // rollback if the session was revoked during the insert
+            true
         }
     }
 }

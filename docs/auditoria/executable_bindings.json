@@ -1246,5 +1246,21 @@
     "method": "realTlsHandshakeOnlySendsApplicationDataToPinnedLeaf",
     "scope": "Handshake TLS 1.2 real em loopback com certificado RSA Android Keystore e transporte efetivo NativeTvProbe.tls; nenhuma carga para pin errado. TV física e validação da origem do pin pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "scope": "Fluxo real de enrollment da UI: reconhecimento determinístico de quatro gestos, prova vinculada ao rascunho/perfil/tempo, PIN real Keystore, conflito Lumoz, replay, reabertura via backup e ID estável. Sem atuação física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "scope": "Fluxo real de enrollment da UI: reconhecimento determinístico de quatro gestos, prova vinculada ao rascunho/perfil/tempo, PIN real Keystore, conflito Lumoz, replay, reabertura via backup e ID estável. Sem atuação física.",
+    "coverage": "COMPLETE"
   }
 ]

@@ -166,5 +166,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "criterion": "Criar feitiço, testar treino e salvar com ID estável",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "criterion": "Criar feitiço confundível com Lumos; exigir ajuste e autorização",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]
