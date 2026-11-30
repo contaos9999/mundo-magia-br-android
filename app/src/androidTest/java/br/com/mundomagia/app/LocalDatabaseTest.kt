@@ -20,7 +20,7 @@ class LocalDatabaseTest {
         old.execSQL("INSERT INTO profiles VALUES ('p1','Perfil 1','RIGHT')")
         old.version=1
     }
-    val db=Room.databaseBuilder(context,LocalDatabase::class.java,name).addMigrations(LocalDatabase.MIGRATION_1_2,LocalDatabase.MIGRATION_2_3,LocalDatabase.MIGRATION_3_4).build()
+    val db=Room.databaseBuilder(context,LocalDatabase::class.java,name).addMigrations(LocalDatabase.MIGRATION_1_2,LocalDatabase.MIGRATION_2_3,LocalDatabase.MIGRATION_3_4,LocalDatabase.MIGRATION_4_5).build()
     try{
         val dao=db.dao()
         assertEquals("Perfil 1",dao.profiles().single().nickname)
@@ -33,6 +33,7 @@ class LocalDatabaseTest {
         assertEquals(listOf("lumos"),dao.favorites("p1"));assertEquals(listOf("nox"),dao.favorites("p2"))
         dao.removeFavorite("p1","lumos");assertTrue(dao.favorites("p1").isEmpty());assertEquals(listOf("nox"),dao.favorites("p2"))
         dao.recordSchoolCredit(SchoolCreditRow("p1","year1-light",1,1));assertEquals(1,dao.schoolCredits("p1").size);assertTrue(dao.schoolCredits("p2").isEmpty())
+        dao.recordDuel(DuelResultRow("m1","p1","p2","FIRST_WINS",1));assertEquals(1,dao.allDuels().size)
     }finally{db.close();context.deleteDatabase(name)}
     Unit
  }

@@ -64,7 +64,9 @@ import java.util.UUID
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
         SchoolPanel(db,p,ready&&!busy,onProfileChange)
         HorizontalDivider()
-        VirtualDuelPanel(p,profiles,ready&&!busy,onProfileChange)
+        AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
+        HorizontalDivider()
+        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange)
         HorizontalDivider()
         Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
