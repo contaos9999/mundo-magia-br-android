@@ -89,10 +89,10 @@ import java.util.UUID
                 val now=SystemClock.elapsedRealtime()
                 val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                 val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,threshold.threshold)
-                val expected=target;val accepted=result.spellId==expected.id
+                val expected=target;val feedback=LocalTutor.assess(expected,result,threshold.threshold,speech.speaking);val accepted=feedback.verdict==TutorVerdict.ACCEPTED
                 scope.launch{try{
                     dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))
-                    refresh(p);status=if(accepted)"Traçado de treino aceito" else "Traçado não reconhecido como a guia; tente novamente."
+                    refresh(p);status=feedback.text
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
             }
         })

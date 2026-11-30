@@ -12,7 +12,8 @@ import kotlinx.coroutines.CancellationException
         try{recommendation=AdaptiveCoach.recommend(db.dao().recentPractice(profile.id).mapNotNull{r->LabGesture.entries.firstOrNull{it.id==r.gestureId}?.let{PracticeObservation(it,r.accepted)}})}
         catch(e:CancellationException){throw e}catch(_:Exception){}
     }
-    Text("Professor adaptativo",style=MaterialTheme.typography.titleMedium)
+    AccessibleSectionTitle("Professor adaptativo")
     Text(recommendation?.let{"Próximo treino sugerido: "+it.gesture.ptName()+". Acertos recentes: "+it.successes+"/"+it.sampleCount+"."} ?: "Histórico ainda indisponível.")
+    recommendation?.let{Text(LocalTutor.guidance(it.gesture))}
     Text("Recomendação baseada no histórico local; não modifica o classificador físico.")
 }

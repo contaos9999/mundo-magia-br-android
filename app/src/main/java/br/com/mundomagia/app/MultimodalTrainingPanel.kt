@@ -47,7 +47,7 @@ import java.util.UUID
         val cal=MotionCalibrator.calibrate(profile.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
         val candidate=TrajectoryRecognizer.recognize(GestureTrace(profile.id,Source.SIMULATED,points,true),cal,now,.85)
         val gesture=LabGesture.entries.firstOrNull{it.id==candidate.spellId}
-        if(gesture==null)status="Traçado desconhecido; sem efeito."
+        if(gesture==null||speech.speaking)status=LocalTutor.assess(target,candidate,.85,speech.speaking).text+" Nenhum efeito."
         else offer(RecognitionCandidate(Modality.MOTION,TrainingGestureMap.entries.getValue(gesture),profile.id,id,Source.SIMULATED,candidate.confidence,now))
     })
     OutlinedButton(onClick={close();onStopAll();status="Treino cancelado."}){Text("Cancelar treino combinado")}

@@ -942,5 +942,53 @@
     "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
     "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-082",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-084",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "catalogueSearchIgnoresAccentsWithoutChangingIds",
+    "scope": "Busca sem acentos e IDs estáveis; UI de favorito pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TutorAccessibilityTest",
+    "method": "retryGuidanceDisplayedAtDoubleFontScale",
+    "scope": "Mensagem de tutor a 200%; teste isolado, não TalkBack integral.",
+    "coverage": "PARTIAL"
   }
 ]

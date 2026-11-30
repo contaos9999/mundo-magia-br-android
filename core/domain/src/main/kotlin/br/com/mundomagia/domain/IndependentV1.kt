@@ -61,8 +61,8 @@ object SpellBook {
     )
     fun byId(id:String)=entries.firstOrNull{it.id==id}
     fun search(query:String,difficulty:Difficulty?=null):List<SpellEntry> {
-        val q=query.trim()
-        return entries.filter{(difficulty==null||it.difficulty==difficulty)&&(it.name.contains(q,true)||it.meaning.contains(q,true))}
+        val q=ClosedVocabulary.normalize(query.take(80))
+        return entries.filter{(difficulty==null||it.difficulty==difficulty)&&(ClosedVocabulary.normalize(it.name).contains(q)||ClosedVocabulary.normalize(it.meaning).contains(q))}
     }
 }
 enum class Modality { VOICE, MOTION }
