@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 
 class MainActivity: ComponentActivity() {
     private lateinit var lab: BleLab
+    private lateinit var pinVault:ParentPinVault
     private val policy=SessionPolicy()
     private val fake=SimulatedWand()
     private lateinit var preferenceStore: LocalPreferencesStore
@@ -49,20 +50,21 @@ class MainActivity: ComponentActivity() {
     private var result by mutableStateOf("Nenhuma tentativa")
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
-                Text("V0.1.2 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
+                Text("V0.1.3 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
                 Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
                 lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
+                if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
                 OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
                 lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                 HorizontalDivider()
-                CasterPanel(lab.caster)
+                CasterPanel(lab.caster,pinVault)
                 HorizontalDivider()
                 PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
                 HorizontalDivider()

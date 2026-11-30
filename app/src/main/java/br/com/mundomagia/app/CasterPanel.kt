@@ -6,12 +6,13 @@ import androidx.compose.runtime.Composable
 import br.com.mundomagia.domain.CasterKind
 
 @Composable
-fun CasterPanel(lab:CasterLab) {
+fun CasterPanel(lab:CasterLab,vault:ParentPinVault) {
     Text("Laboratório da varinha e caixa",style=MaterialTheme.typography.titleLarge)
     Text(lab.status)
     val kind=lab.kind ?: return
     Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")
-    Row { Checkbox(checked=lab.authorized,onCheckedChange=lab::authorize); Text("Confirmo que este é meu dispositivo e autorizo testes locais.") }
+    Text("Autorize somente dispositivo próprio.")
+    ParentPinPanel(lab,vault)
     val ready=lab.authorized&&!lab.busy
     Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe){Text("Habilitar notificações")}
     Button(enabled=ready,onClick=lab::readBattery){Text("Ler bateria")}
