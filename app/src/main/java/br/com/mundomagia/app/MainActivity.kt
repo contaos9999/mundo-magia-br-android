@@ -87,6 +87,8 @@ class MainActivity: ComponentActivity() {
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
                 IndependentV1Panel(::stopAll,speech)
+                HorizontalDivider()
+                VirtualHomePanel(::stopAll)
                 Text("Diagnóstico local: sem gravação de áudio, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
