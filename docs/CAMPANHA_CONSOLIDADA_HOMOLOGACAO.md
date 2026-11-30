@@ -73,3 +73,8 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - I08 Google Cast: após autorização e registro/hospedagem do receptor, build com ID real, selecionar receptor, autorizar exibição, verificar turnos e expiração, desligar receptor e preservar jogo local. Sem ID, botão deve permanecer inativo e LAN/Presentation disponíveis.
 
 - I09 Aventuras adicionais: completar duas rotas de cada história, resposta errada sem perda, pause/reabra/retome perfil, narração local e fallback textual, isolamento de outro perfil. Estado ainda não incluído no backup.
+
+## J. Inventário canônico da campanha e novas regressões
+- O artefato `campaign-case-inventory` é gerado por `scripts/audit_baseline.py` diretamente das matrizes imutáveis. Contém os 257 IDs, procedimentos, ambientes e campos de evidência. Não é resultado de execução dos 257 casos.
+- Executar os testes automatizáveis antes da campanha física, registrar resultado por ID e HEAD. Adjudicar individualmente os casos híbridos e materiais na campanha única; não repetir casos cujo critério integral já tenha sido comprovado no HEAD aplicável.
+- J01 Cenas virtuais persistentes: criar duas cenas de nomes diferentes, salvar, reiniciar, carregar, editar, excluir; verificar que carregar não inicia sessão nem envia comandos reais. Validar janela de horário e rejeição de registros inválidos/incompatíveis. Não confundir persistência virtual com cenas residenciais reais.
