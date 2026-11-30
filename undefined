@@ -1,2 +1,0 @@
-undefined
-- AA09 Exportação voluntária de diagnóstico: envelope versionado com payload JSON, hash SHA-256 dos bytes UTF-8 do payload e origem da aplicação. Hash não é assinatura de identidade. Verificar sanitização, modo simulado e alteração de payload. Certificação exige jobs produtores aprovados e exatamente uma observação JUnit válida por método.

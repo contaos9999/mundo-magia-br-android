@@ -155,3 +155,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA07 Troca de perfil: alternar A/B durante treino, jogo ou sessão, conferir cancelamento da composição anterior e reinício do estado, snapshot transacional de lateralidade/progresso/favoritos, sem cruzamento de dados. Pareamento físico por perfil permanece dependente de prova específica.
 
 - AA08 Jogos e aventuras: persistência condicional contra estado anterior, pausa e retomada após reabertura, três jogos, quatro histórias e finais alternativos compatíveis com nós antigos; três novos critérios completos candidatos. Não prova TV/AR/casa física.
+
+- AA09 Exportação voluntária de diagnóstico: envelope versionado com payload JSON, hash SHA-256 dos bytes UTF-8 do payload e origem da aplicação. Hash não é assinatura de identidade. Verificar sanitização, modo simulado e alteração de payload. Certificação exige jobs produtores aprovados e exatamente uma observação JUnit válida por método.
