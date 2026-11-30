@@ -17,14 +17,15 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault) {
     Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe){Text("Habilitar notificações")}
     Button(enabled=ready,onClick=lab::readBattery){Text("Ler bateria")}
     Text("Bateria: "+(lab.batteryPercent?.let{"$it%"}?:"Não confirmada"))
-    val commands=ready&&lab.subscribed
+    val commands=ready&&lab.subscribed&&!lab.capturing
     OutlinedButton(enabled=commands,onClick=lab::firmwareQuery){Text("Consultar firmware")}
     Text("Firmware: "+lab.firmware)
     if(kind==CasterKind.WAND) {
         Text("Toque: "+lab.touch);Text("Feitiço: "+lab.spell);Text("IMU: "+lab.imu)
         Button(enabled=commands,onClick=lab::startImu){Text("Iniciar captura IMU")}
         OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
-        Button(enabled=commands,onClick=lab::vibrate){Text("Testar um pulso de vibração")}
+        Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate){Text("Testar um pulso de vibração")}
+        PhysicalLearningPanel(lab)
     } else {
         Text("Tampa: "+lab.lid+" · Varinha: "+lab.presence+" · USB: "+lab.usb)
         Button(enabled=commands,onClick={lab.boxQuery(0x10)}){Text("Consultar tampa e presença")}

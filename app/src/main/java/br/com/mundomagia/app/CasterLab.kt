@@ -21,6 +21,20 @@ class CasterLab(private val abort: () -> Unit) {
     private var notify: BluetoothGattCharacteristic?=null
     private var battery: BluetoothGattCharacteristic?=null
     private var pending: Runnable?=null
+    private var capture:IndexedImuCapture?=null
+    private var captureStart=0L
+    var capturedCount by mutableIntStateOf(0);private set
+    var capturing by mutableStateOf(false);private set
+    private var contacts=false
+    fun beginExample():Boolean{
+        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||!security.active(now()))return false
+        capture=IndexedImuCapture();captureStart=now();capturedCount=0;capturing=true;startImu();return true
+    }
+    fun finishExample():ImuFeature?{
+        val f=capture?.takeIf{now()-captureStart in 0..10000}?.finish();capture=null;capturing=false;capturedCount=0
+        if(!busy)stopImu();return f
+    }
+    fun discardExample(){capture=null;capturing=false;capturedCount=0;if(!busy&&authorized&&subscribed)stopImu()}
     var kind: CasterKind? by mutableStateOf(null); private set
     var status by mutableStateOf("Protocolo não identificado"); private set
     var subscribed by mutableStateOf(false); private set
@@ -37,7 +51,7 @@ class CasterLab(private val abort: () -> Unit) {
     private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; busy=false }
     fun reset() {
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); gatt=null; command=null; notify=null; battery=null; kind=null
-        subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
+        capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
         lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
     }
@@ -126,9 +140,9 @@ class CasterLab(private val abort: () -> Unit) {
         val k=kind?:return
         when(val report=CasterProtocol.decode(k,p)){
             is CasterReport.Firmware -> firmware=report.version
-            is CasterReport.Touch -> touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não")
+            is CasterReport.Touch -> {contacts=report.all;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0)capture?.invalidate()}
             is CasterReport.NativeSpell -> spell=report.label+" (nativo, somente diagnóstico)"
-            is CasterReport.Imu -> imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last()
+            is CasterReport.Imu -> {imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last();capture?.let{if(now()-captureStart>10000){it.invalidate()}else if(contacts||capturedCount>0){it.append(report,contacts)};capturedCount=it.count()}}
             is CasterReport.BoxStatus -> {report.lidRemoved?.let{lid=if(it)"Aberta" else "Fechada"};report.wandPresent?.let{presence=if(it)"Presente" else "Ausente"};report.usbConnected?.let{usb=if(it)"Conectado" else "Desconectado"}}
             null -> Unit
         }
