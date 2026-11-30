@@ -1,7 +1,7 @@
 import unittest, tempfile, os, hashlib, json, time
 from unittest.mock import patch
 from pathlib import Path
-from controller import read_value,Controller,Rejected,CHIP_REVISION,secret_hash
+from controller import read_value,Controller,Rejected,CHIP_REVISION,secret_hash,ChipTool
 class NativeMatterTest(unittest.TestCase):
     def test_exact_attribute_path_and_values(self):
         log="CHIP:TOO: Endpoint: 1 Cluster: 0x0000_0006 Attribute 0x0000_0000 DataVersion: 22\nCHIP:TOO:   OnOff: TRUE\n"
@@ -48,4 +48,13 @@ class NativeMatterTest(unittest.TestCase):
                 port.set.assert_called_once_with(1,1,"off",None)
                 with self.assertRaises(Rejected):c.handle("set",token,{**body,"lease":lease})
                 port.set.assert_called_once()
+    def test_binary_digest_portable_and_tamper_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);fabric=root/"fabric";fabric.mkdir(mode=0o700)
+            binary=root/"chip-tool";binary.write_bytes(b"fixture"*200000);binary.chmod(0o700)
+            digest=hashlib.sha256(binary.read_bytes()).hexdigest()
+            port=ChipTool(binary,digest,fabric)
+            port.verify_binary()
+            binary.write_bytes(b"changed")
+            with self.assertRaises(Rejected):port.verify_binary()
 if __name__=="__main__":unittest.main()

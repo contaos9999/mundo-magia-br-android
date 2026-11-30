@@ -72,7 +72,10 @@ class ChipTool:
         if not p.is_absolute() or p.is_symlink() or not p.is_file() or p.stat().st_mode & 0o022 or not re.fullmatch(r"[0-9a-f]{64}",self.sha):
             raise Rejected("Untrusted controller binary")
         with p.open("rb") as stream:
-            if not hmac.compare_digest(hashlib.file_digest(stream,"sha256").hexdigest(),self.sha):
+            digest=hashlib.sha256()
+            for chunk in iter(lambda:stream.read(1024*1024),b""):
+                digest.update(chunk)
+            if not hmac.compare_digest(digest.hexdigest(),self.sha):
                 raise Rejected("Controller digest mismatch")
     def invoke(self,args):
         self.verify_binary()
