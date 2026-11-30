@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -70,6 +70,8 @@ import java.util.UUID
         AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
         HorizontalDivider()
         CompanionPanel(db,p)
+        HorizontalDivider()
+        key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange)}
         HorizontalDivider()
         key(p.id){MiniGamesPanel(db,p)}
         HorizontalDivider()

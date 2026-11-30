@@ -19,7 +19,13 @@ data class DuelResultRow(@PrimaryKey val matchId:String,val firstId:String,val s
 data class AdventureProgressRow(val profileId:String,val story:String,val version:Int,val node:String,val paused:Boolean)
 @Entity(tableName="mini_game_progress",primaryKeys=["profileId","kind"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
 data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:Int,val paused:Boolean)
+@Entity(tableName="personal_spells",foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId"),Index(value=["profileId","normalizedName"],unique=true),Index(value=["profileId","firstGesture","secondGesture"],unique=true)])
+data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val name:String,val normalizedName:String,val firstGesture:String,val secondGesture:String,val effect:String)
 @Dao interface LocalDao {
+    @Query("SELECT * FROM personal_spells WHERE profileId=:profileId ORDER BY normalizedName,id") suspend fun personalSpells(profileId:String):List<PersonalSpellRow>
+    @Query("SELECT * FROM personal_spells ORDER BY profileId,normalizedName,id") suspend fun allPersonalSpells():List<PersonalSpellRow>
+    @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insertPersonalSpell(row:PersonalSpellRow)
+
     @Query("""SELECT
         (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1 AND simulated=1) AS acceptedPractices,
         (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND rulesVersion=1) AS completedLessons,
@@ -56,7 +62,7 @@ data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:I
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1") suspend fun attempts(profileId:String):Int
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1") suspend fun successes(profileId:String):Int
 }
-@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class],version=7,exportSchema=true)
+@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class],version=8,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
     abstract fun dao():LocalDao
     companion object {
@@ -95,10 +101,18 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_mini_game_progress_profileId ON mini_game_progress(profileId)")
             }
         }
+        val MIGRATION_7_8=object:Migration(7,8){
+            override fun migrate(db:SupportSQLiteDatabase){
+                db.execSQL("CREATE TABLE IF NOT EXISTS personal_spells (id TEXT NOT NULL PRIMARY KEY, profileId TEXT NOT NULL, name TEXT NOT NULL, normalizedName TEXT NOT NULL, firstGesture TEXT NOT NULL, secondGesture TEXT NOT NULL, effect TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_personal_spells_profileId ON personal_spells(profileId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_personal_spells_profileId_normalizedName ON personal_spells(profileId,normalizedName)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)")
+            }
+        }
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7).build().also{instance=it}
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8).build().also{instance=it}
         }
     }
 }

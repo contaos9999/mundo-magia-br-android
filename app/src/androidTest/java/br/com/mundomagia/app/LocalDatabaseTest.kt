@@ -20,7 +20,7 @@ class LocalDatabaseTest {
         old.execSQL("INSERT INTO profiles VALUES ('p1','Perfil 1','RIGHT')")
         old.version=1
     }
-    val db=Room.databaseBuilder(context,LocalDatabase::class.java,name).addMigrations(LocalDatabase.MIGRATION_1_2,LocalDatabase.MIGRATION_2_3,LocalDatabase.MIGRATION_3_4,LocalDatabase.MIGRATION_4_5,LocalDatabase.MIGRATION_5_6,LocalDatabase.MIGRATION_6_7).build()
+    val db=Room.databaseBuilder(context,LocalDatabase::class.java,name).addMigrations(LocalDatabase.MIGRATION_1_2,LocalDatabase.MIGRATION_2_3,LocalDatabase.MIGRATION_3_4,LocalDatabase.MIGRATION_4_5,LocalDatabase.MIGRATION_5_6,LocalDatabase.MIGRATION_6_7,LocalDatabase.MIGRATION_7_8).build()
     try{
         val dao=db.dao()
         assertEquals("Perfil 1",dao.profiles().single().nickname)

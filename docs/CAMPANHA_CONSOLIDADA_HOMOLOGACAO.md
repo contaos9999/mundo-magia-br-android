@@ -138,3 +138,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## Z. Companheira Aurora e conquistas locais
 - Z01 Em dois perfis, concluir treino, lição, aventura, jogo e duelo; conferir medalhas por ID único, evolução e isolamento; repetir resultados e reimportar backup sem duplicidade ou perda. Conferir recuperação após reinício, ausência de exigência de conta, texto acessível e funcionamento em modo avião. Regras v1 derivadas do progresso Room, sem novo saldo mutável ou rede.
+
+## AA. Feitiço personalizado local
+- AA01 Criar dois perfis, cadastrar nome original e dois gestos distintos, traçar duas vezes na UI, testar rejeição de nome Lumoz/Lu mos e sequência já cadastrada, PIN inválido, troca de perfil e parada. Salvar somente após treino/PIN, confirmar ID estável após Room 8 e backup schema 6, isolamento, compatibilidade leitura schema 1–5. Efeito virtual em texto; nenhum vínculo físico, voz ou automação. Colisão ortográfica aproximada não substitui teste fonético e corpus real.

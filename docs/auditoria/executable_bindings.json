@@ -854,5 +854,69 @@
     "method": "deterministicUniqueMedalsAcrossAllActivities",
     "scope": "Evolução e regras versionadas; interação material UI pendente.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-119",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-120",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-121",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-011",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+    "method": "rejectsConfusableReservedNamesAndGestureCollision",
+    "scope": "Colisão ortográfica aproximada e sequência; não prova fonética real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+    "method": "twoVerifiedSequencesOnlyAndNoPhysicalSource",
+    "scope": "Duas sequências reconhecidas em fixture; sem voz/varinha.",
+    "coverage": "PARTIAL"
   }
 ]

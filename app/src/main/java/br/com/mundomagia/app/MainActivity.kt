@@ -97,7 +97,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HorizontalDivider()
                 LocalSpeechPanel(speech,::stopAll)
                 HorizontalDivider()
-                IndependentV1Panel(::stopAll,speech,stopEpoch,this@MainActivity)
+                IndependentV1Panel(::stopAll,speech,stopEpoch,this@MainActivity,pinVault)
                 HorizontalDivider()
                 VirtualHomePanel(::stopAll)
                 HorizontalDivider()
