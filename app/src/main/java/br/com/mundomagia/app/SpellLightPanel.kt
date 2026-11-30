@@ -45,8 +45,11 @@ import java.util.concurrent.atomic.AtomicBoolean
                 val accepted=e?.let{armed.consume(it,SystemClock.elapsedRealtime(),verified,active.get()&&epoch==expectedEpoch)}
                 if(accepted==null){armed.revoke();status="Nenhum comando autorizado.";return@launch}
                 val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert){active.get()} else HaLightAdapter(secret){active.get()}
-                val result=withContext(Dispatchers.IO){LightDispatch.execute(target,accepted,adapter){active.get()}}
-                if(active.get())status=if(result.result==HomeResult.CONFIRMED)"Estado confirmado: "+result.state else "Sem confirmação. Nenhum reenvio."
+                val result=withContext(Dispatchers.IO){
+                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret){active.get()})HomeObservation(HomeResult.BLOCKED,null)
+                    else LightDispatch.execute(target,accepted,adapter){active.get()}
+                }
+                if(active.get())status=when(result.result){HomeResult.CONFIRMED->"Estado confirmado: "+result.state;HomeResult.BLOCKED->"Ação bloqueada: autorização ou vínculo Matter não confirmado.";else->"Sem confirmação. Nenhum reenvio."}
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
         }
     }

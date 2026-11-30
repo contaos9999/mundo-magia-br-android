@@ -13,7 +13,7 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault) {
     Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")
     Text("Autorize somente dispositivo próprio.")
     ParentPinPanel(lab,vault)
-    val ready=lab.authorized&&!lab.busy
+    val ready=lab.authorized&&!lab.busy&&!lab.capturing
     Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe){Text("Habilitar notificações")}
     Button(enabled=ready,onClick=lab::readBattery){Text("Ler bateria")}
     Text("Bateria: "+(lab.batteryPercent?.let{"$it%"}?:"Não confirmada"))

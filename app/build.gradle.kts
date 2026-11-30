@@ -10,6 +10,7 @@ kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core:domain"))
     implementation("com.google.ar:core:1.48.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")

@@ -23,18 +23,22 @@ class CasterLab(private val abort: () -> Unit) {
     private var pending: Runnable?=null
     private var capture:IndexedImuCapture?=null
     private var captureStart=0L
+    private var captureDeadline:Runnable?=null
+    private fun cancelCaptureDeadline(){captureDeadline?.let(main::removeCallbacks);captureDeadline=null}
     var capturedCount by mutableIntStateOf(0);private set
     var capturing by mutableStateOf(false);private set
     private var contacts=false
     fun beginExample():Boolean{
         if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||!security.active(now()))return false
-        capture=IndexedImuCapture();captureStart=now();capturedCount=0;capturing=true;startImu();return true
+        capture=IndexedImuCapture();captureStart=now();capturedCount=0;capturing=true;startImu()
+        val task=Runnable{if(capturing){if(busy)abort() else discardExample();status="Captura encerrada por tempo excedido"}}
+        captureDeadline=task;main.postDelayed(task,10000);return true
     }
     fun finishExample():ImuFeature?{
-        val f=capture?.takeIf{now()-captureStart in 0..10000}?.finish();capture=null;capturing=false;capturedCount=0
+        cancelCaptureDeadline();val f=capture?.takeIf{now()-captureStart in 0..10000}?.finish();capture=null;capturing=false;capturedCount=0
         if(!busy)stopImu();return f
     }
-    fun discardExample(){capture=null;capturing=false;capturedCount=0;if(!busy&&authorized&&subscribed)stopImu()}
+    fun discardExample(){cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;if(!busy&&authorized&&subscribed)stopImu()}
     var kind: CasterKind? by mutableStateOf(null); private set
     var status by mutableStateOf("Protocolo não identificado"); private set
     var subscribed by mutableStateOf(false); private set
@@ -51,7 +55,7 @@ class CasterLab(private val abort: () -> Unit) {
     private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; busy=false }
     fun reset() {
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); gatt=null; command=null; notify=null; battery=null; kind=null
-        capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
+        cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
         lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
     }

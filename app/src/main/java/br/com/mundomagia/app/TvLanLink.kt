@@ -20,7 +20,7 @@ class TvLanSender(private val address:String,private val onStatus:(String)->Unit
             var session:ByteArray?=null
             try{
                 val host=TvWire.privateIp(address)?:error("IP")
-                val listener=ServerSocket();server=listener;listener.reuseAddress=false;listener.bind(InetSocketAddress(host,45831),1);listener.soTimeout=20000
+                val listener=ServerSocket();server=listener;if(!running.get()){listener.close();return@Thread};listener.reuseAddress=false;listener.bind(InetSocketAddress(host,45831),1);listener.soTimeout=20000
                 if(!running.get())return@Thread
                 onStatus("Aguardando receptor por até 20 segundos.")
                 val socket=listener.accept();peer=socket;listener.close()
@@ -52,7 +52,7 @@ class TvLanReceiver(private val address:String,private val key:ByteArray,private
             var session:ByteArray?=null
             try{
                 val host=TvWire.privateIp(address)?:error("IP")
-                val s=Socket();socket=s;s.connect(InetSocketAddress(host,45831),5000);s.soTimeout=5000
+                val s=Socket();socket=s;if(!running.get()){s.close();return@Thread};s.connect(InetSocketAddress(host,45831),5000);s.soTimeout=5000
                 val input=DataInputStream(s.getInputStream());val out=DataOutputStream(s.getOutputStream())
                 val c=ByteArray(16);input.readFully(c);out.write(TvWire.proof(key,c));out.flush()
                 session=TvWire.sessionKey(key,c);key.fill(0)

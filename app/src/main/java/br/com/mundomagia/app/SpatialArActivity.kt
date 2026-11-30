@@ -14,8 +14,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Optional ARCore, local world tracking only. No cloud anchors, recording or geospatial API. */
 class SpatialArActivity:ComponentActivity(){
-    private var session:Session?=null
-    private var running=false
+    @Volatile private var session:Session?=null
+    @Volatile private var running=false
     private var requestedInstall=false
     private var permissionRequested=false
     private lateinit var surface:GLSurfaceView
@@ -25,7 +25,7 @@ class SpatialArActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         label=TextView(this).apply{setPadding(16,16,16,16);text="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
-        renderer=SpatialRenderer({session},{display?.rotation?:0},{m->runOnUiThread{if(!isFinishing)label.text=m}},{m->runOnUiThread{fallback(m)}})
+        renderer=SpatialRenderer({if(running)session else null},{display?.rotation?:0},{m->runOnUiThread{if(!isFinishing)label.text=m}},{m->runOnUiThread{fallback(m)}})
         surface=GLSurfaceView(this).apply{
             setEGLContextClientVersion(2);preserveEGLContextOnPause=true;setRenderer(renderer)
             renderMode=GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -59,7 +59,7 @@ class SpatialArActivity:ComponentActivity(){
     }
     private fun fallback(reason:String){if(isFinishing)return;Toast.makeText(this,reason+" O modo 2D continua disponível.",Toast.LENGTH_LONG).show();finish()}
     override fun onPause(){
-        if(running){surface.onPause();renderer.releaseAnchors();runCatching{session?.pause()};running=false}
+        if(running){running=false;surface.onPause();renderer.releaseAnchors();runCatching{session?.pause()}}
         super.onPause()
     }
     override fun onDestroy(){runCatching{session?.close()};session=null;super.onDestroy()}
