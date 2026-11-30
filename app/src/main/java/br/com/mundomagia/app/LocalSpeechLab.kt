@@ -1,0 +1,110 @@
+package br.com.mundomagia.app
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.compose.runtime.*
+import br.com.mundomagia.domain.*
+import java.util.Locale
+
+/** Explicit one-shot training, on-device provider only, never dispatches effects. */
+class LocalSpeechLab(private val context:Context) {
+    private val main=Handler(Looper.getMainLooper())
+    private var recognizer:SpeechRecognizer?=null
+    private var tts:TextToSpeech?=null
+    private var generation=0L
+    private var timer:Runnable?=null
+    private var closed=false
+    var listening by mutableStateOf(false);private set
+    var speaking by mutableStateOf(false);private set
+    var ttsReady by mutableStateOf(false);private set
+    var status by mutableStateOf("Voz local: nenhuma sessão iniciada");private set
+    var recognized by mutableStateOf<String?>(null);private set
+    init{
+        try { tts=TextToSpeech(context.applicationContext){code->main.post{
+            if(closed)return@post
+            try{
+                val engine=tts
+                val local=engine?.voices?.filter{it.locale.language=="pt"&&it.locale.country=="BR"&&!it.isNetworkConnectionRequired&&"notInstalled" !in it.features}
+                    ?.sortedByDescending{it.quality}?.firstOrNull()
+                ttsReady=code==TextToSpeech.SUCCESS&&engine!=null&&local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS
+            }catch(_:Exception){ttsReady=false}
+        }} }catch(_:Exception){ttsReady=false}
+    }
+    private fun cancelTimer(){timer?.let(main::removeCallbacks);timer=null}
+    fun stop(){
+        generation++;cancelTimer()
+        val old=recognizer;recognizer=null
+        listening=false;speaking=false;recognized=null
+        try{old?.cancel()}catch(_:Exception){};try{old?.destroy()}catch(_:Exception){}
+        try{tts?.stop()}catch(_:Exception){}
+    }
+    fun close(){closed=true;stop();try{tts?.shutdown()}catch(_:Exception){};tts=null;ttsReady=false}
+    private fun deadline(token:Long,ms:Long){
+        cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
+        timer=task;main.postDelayed(task,ms)
+    }
+    fun listen(){
+        if(closed||speaking||listening)return
+        stop()
+        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
+        if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status="Reconhecimento local indisponível. Use o treino de gestos.";return}
+        val token=generation
+        try{
+            val r=SpeechRecognizer.createOnDeviceSpeechRecognizer(context);recognizer=r
+            r.setRecognitionListener(object:RecognitionListener{
+                override fun onReadyForSpeech(params:Bundle?){if(token==generation)status="Fale apenas o nome de um feitiço"}
+                override fun onBeginningOfSpeech(){}
+                override fun onRmsChanged(rmsdB:Float){}
+                override fun onBufferReceived(buffer:ByteArray?){}
+                override fun onEndOfSpeech(){if(token==generation)status="Analisando localmente"}
+                override fun onError(error:Int){if(token==generation){stop();status="Reconhecimento local indisponível ou não reconhecido (código $error)."}}
+                override fun onResults(results:Bundle?){
+                    if(token!=generation||!listening||speaking)return
+                    val words=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    val score=results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
+                    val result=words?.firstOrNull()?.let{ClosedVocabulary.match(it,score)}
+                    stop();recognized=result?.name
+                    status=result?.let{"Reconhecido em treino: "+it.name} ?: "Desconhecido ou confiança insuficiente"
+                }
+                override fun onPartialResults(partialResults:Bundle?){}
+                override fun onEvent(eventType:Int,params:Bundle?){}
+            })
+            listening=true;status="Iniciando reconhecimento local"
+            val intent=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE,"pt-BR")
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false)
+            }
+            r.startListening(intent);deadline(token,10000)
+        }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
+    }
+    fun speak(spell:SpellEntry){
+        if(closed)return
+        stop()
+        val engine=tts
+        if(!ttsReady||engine==null){status="Voz PT-BR local indisponível. Consulte o texto.";return}
+        val token=generation
+        val utterance="training-"+token
+        try{
+            engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
+                override fun onStart(id:String?){}
+                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){cancelTimer();speaking=false;status="Narração encerrada"}}}
+                @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
+            })
+            speaking=true;status="Narração sintética local; pronúncia não revisada"
+            if(engine.speak(spell.name+". "+spell.meaning,TextToSpeech.QUEUE_FLUSH,null,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
+        }catch(_:Exception){stop();status="Falha na narração local"}
+    }
+}

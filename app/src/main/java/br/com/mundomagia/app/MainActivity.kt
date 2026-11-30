@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 
 class MainActivity: ComponentActivity() {
     private lateinit var lab: BleLab
+    private lateinit var speech:LocalSpeechLab
     private lateinit var pinVault:ParentPinVault
     private val policy=SessionPolicy()
     private val fake=SimulatedWand()
@@ -51,12 +52,12 @@ class MainActivity: ComponentActivity() {
     private var result by mutableStateOf("Nenhuma tentativa")
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this);speech=LocalSpeechLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
-                Text("V0.1.3 experimental • laboratório",color=MaterialTheme.colorScheme.primary)
+                Text("V1.0 alpha • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
                 Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Não há automação residencial nem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                 Text(lab.state)
@@ -82,11 +83,16 @@ class MainActivity: ComponentActivity() {
                 OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                 Text(result)
                 OutlinedButton(onClick={stopAll()}){Text("Parar tudo")}
-                Text("Diagnóstico local: sem internet, sem microfone, sem gravação de MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
+                HorizontalDivider()
+                LocalSpeechPanel(speech,::stopAll)
+                HorizontalDivider()
+                IndependentV1Panel(::stopAll,speech)
+                Text("Diagnóstico local: sem gravação de áudio, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
     }
     private fun simulate(gesture:LabGesture,contacts:Boolean=true){
+        speech.stop()
         val id=session?:return
         val t=SystemClock.elapsedRealtime();val trace=TrajectoryRecognizer.fixture(gesture,"local",t,contacts)
         val candidate=TrajectoryRecognizer.recognize(trace,syntheticCalibration,t,preferences.sensitivity.minConfidence)
@@ -107,6 +113,7 @@ class MainActivity: ComponentActivity() {
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
         pendingReport=report.toSanitizedJson();exportDocument.launch("mundo-magia-diagnostico.json")
     }
-    private fun stopAll(){tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
+    override fun onDestroy(){speech.close();super.onDestroy()}
 }

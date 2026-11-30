@@ -1,0 +1,34 @@
+package br.com.mundomagia.app
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class LocalBackupTest {
+ @Test fun roundTripAndRejectConflictAtomically()=runBlocking {
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val from=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val to=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val p=UUID.randomUUID().toString();val q=UUID.randomUUID().toString();val pass="senha longa de teste".toCharArray()
+    try{
+        from.dao().createProfile(ProfileRow(p,"Aprendiz","LEFT"));from.dao().createProfile(ProfileRow(q,"Outro","RIGHT"))
+        from.dao().recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,"lab.line.up",true,true,1));from.dao().addFavorite(FavoriteRow(p,"lumos"))
+        val file=LocalBackup.export(from,pass)
+        try{LocalBackup.restore(to,file,"senha inválida longa".toCharArray());fail("Senha incorreta aceita")}catch(_:Exception){}
+        assertTrue(to.dao().profiles().isEmpty())
+        to.dao().createProfile(ProfileRow(q,"Já existente","LEFT"))
+        try{LocalBackup.restore(to,file,pass);fail("Conflito aceito")}catch(_:IllegalArgumentException){}
+        assertEquals(listOf(q),to.dao().profiles().map{it.id})
+        val clean=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        try{assertEquals(2,LocalBackup.restore(clean,file,pass));assertEquals(1,clean.dao().successes(p));assertEquals(listOf("lumos"),clean.dao().favorites(p))}
+        finally{clean.close()}
+    }finally{pass.fill('\u0000');from.close();to.close()}
+    Unit
+ }
+}

@@ -1,0 +1,102 @@
+package br.com.mundomagia.app
+
+import android.os.SystemClock
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import br.com.mundomagia.domain.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import java.util.UUID
+
+/** Local V1 preview; never invokes a physical effect or microphone. */
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab){
+    val context=LocalContext.current
+    val db=remember(context){LocalDatabase.get(context)}
+    val dao=db.dao()
+    val scope=rememberCoroutineScope()
+    var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
+    var active by remember{mutableStateOf<ProfileRow?>(null)}
+    var nickname by remember{mutableStateOf("")}
+    var left by remember{mutableStateOf(false)}
+    var busy by remember{mutableStateOf(false)}
+    var ready by remember{mutableStateOf(false)}
+    var status by remember{mutableStateOf("Carregando perfis locais")}
+    var attempts by remember{mutableStateOf(0)}
+    var successes by remember{mutableStateOf(0)}
+    var query by remember{mutableStateOf("")}
+    var difficulty by remember{mutableStateOf<Difficulty?>(null)}
+    var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
+    var favoritesOnly by remember{mutableStateOf(false)}
+    var target by remember{mutableStateOf(LabGesture.UP)}
+    suspend fun refresh(p:ProfileRow?){
+        profiles=dao.profiles();active=p?.let{row->profiles.firstOrNull{it.id==row.id}}
+        attempts=active?.let{dao.attempts(it.id)}?:0;successes=active?.let{dao.successes(it.id)}?:0
+        favorites=active?.let{dao.favorites(it.id).toSet()}?:emptySet()
+    }
+    LaunchedEffect(dao){try{refresh(null);ready=true;status="Escolha ou crie um perfil."}catch(e:CancellationException){throw e}catch(_:Exception){status="Banco indisponível; dados preservados."}}
+    Text("Prévia V1.0 — Magia Essencial",style=MaterialTheme.typography.titleLarge)
+    Text("Perfis locais e treino simulado. Nenhum comando físico.")
+    OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
+    Row { Checkbox(checked=left,onCheckedChange={left=it},enabled=ready&&!busy);Text("Canhoto") }
+    Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
+        val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
+        val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
+        scope.launch{try{dao.createProfile(row);refresh(row);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
+    }){Text("Criar perfil")}
+    for(p in profiles)OutlinedButton(enabled=ready&&!busy,onClick={
+        busy=true;onProfileChange();scope.launch{try{refresh(p);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
+    }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
+    active?.let{p->
+        Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
+            val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
+            val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT")
+            scope.launch{try{check(dao.updateProfile(edited)==1);refresh(edited);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
+        }){Text("Salvar alterações do perfil")}
+        Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
+        for(g in LabGesture.entries)OutlinedButton(enabled=ready&&!busy,onClick={
+            busy=true
+            val now=SystemClock.elapsedRealtime();val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
+            val candidate=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,p.id,now),cal,now,0.85)
+            val accepted=candidate.spellId==g.id
+            scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
+        }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+        Text("Treino por toque — trajetória sintética",style=MaterialTheme.typography.titleMedium)
+        for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
+        TouchTrainingPad(target,ready&&!busy,onStart=onProfileChange,onComplete={points->
+            if(!busy){
+                busy=true
+                val now=SystemClock.elapsedRealtime()
+                val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
+                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,0.85)
+                val expected=target;val accepted=result.spellId==expected.id
+                scope.launch{try{
+                    dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))
+                    refresh(p);status=if(accepted)"Traçado de treino aceito" else "Traçado não reconhecido como a guia; tente novamente."
+                }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
+            }
+        })
+    }
+    Text(status)
+    HorizontalDivider()
+    LocalBackupPanel(db,onRestored={scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
+    HorizontalDivider()
+    Text("Livro de feitiços — catálogo inicial",style=MaterialTheme.typography.titleLarge)
+    Text("52 verbetes editoriais para consulta; compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
+    OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true)
+    Row { FilterChip(selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
+        FilterChip(selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")}) }
+    FilterChip(selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
+    FilterChip(selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
+    for(spell in SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}){
+        Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
+        OutlinedButton(enabled=speech.ttsReady&&!speech.listening,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}
+        val profile=active
+        if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
+            busy=true
+            scope.launch{try{if(spell.id in favorites)dao.removeFavorite(profile.id,spell.id) else dao.addFavorite(FavoriteRow(profile.id,spell.id));refresh(profile)}
+            catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
+        }){Text(if(spell.id in favorites)"Remover dos favoritos" else "Adicionar aos favoritos")}
+    }
+}

@@ -1,0 +1,52 @@
+# Campanha consolidada de homologação manual — rascunho vivo
+
+**Decisão do titular:** não solicitar instalações/testes manuais intermediários. Manter todos os casos físicos pendentes até entregar um único APK cumulativo com as funcionalidades independentes desenvolvidas e CI verde. Os testes automatizados devem ser executados durante todo o desenvolvimento. A campanha final deve registrar HEAD, SHA-256 do APK, versão Android, modelo de aparelho, versão de firmware (quando disponível), resultado observado PASS/FAIL/NÃO EXECUTADO, mensagens e evidências opt-in sanitizadas. Sem MAC, número de série, senhas, áudio bruto ou dados pessoais. Nenhum caso desta lista é aprovado por sua mera inclusão.
+
+## A. Instalação, interface, acessibilidade, ciclo de vida
+- A01 Instalar/atualizar o APK consolidado; confirmar versão e preservação de dados.
+- A02 Abrir offline, navegar nas áreas, português, contraste, fonte 200%, TalkBack, alvos táteis, rotação e retorno do background.
+- A03 Configurações: som ligado/desligado, sensibilidade, reabrir e conferir persistência.
+- A04 Exportar diagnóstico físico e simulado separadamente; checar ausência de dados sensíveis.
+- A05 Revogar permissões, encerrar app e confirmar que sessões não reiniciam automaticamente.
+
+## B. Segurança e perfis
+- B01 Criar PIN do responsável, confirmação divergente recusada, PIN incorreto, cinco falhas e bloqueio persistente; validar após expiração.
+- B02 Criar dois perfis, editar, alternar, lateralidade, isolamento de favoritos e progresso.
+- B03 Parar tudo, revogar autorização, esperar expiração da sessão, reconectar sem reautorizar/repetir comando.
+- B04 Confirmar treino simulado incapaz de atuar fisicamente; ações residenciais não disponíveis na V1.
+
+## C. Catálogo, treino e voz (V1)
+- C01 Contar 52 verbetes, buscar, filtrar dificuldade, adicionar/remover favorito, trocar perfil.
+- C02 Calibrar simulador; executar seis fixtures, toque incompleto, movimento casual, dados fora de janela.
+- C03 Desenhar os seis gestos de laboratório na tela; conferir feedback e tentativa registrada no perfil correto; gesto desconhecido não deve ser aceito.
+- C04 Permitir microfone explicitamente, reconhecer vocabulário em PT-BR e nomes de feitiços, silêncio, frase não prevista, confiança insuficiente, fala divergente.
+- C05 Sem internet com modelo local instalado; modelo ausente/incompatível deve mostrar alternativa sem nuvem; revogar permissão durante ciclo e confirmar encerramento.
+- C06 Ouvir narração sintética local, interromper, testar áudio simultâneo e mudança de perfil; voz do próprio app não deve disparar reconhecimento.
+- C07 Reabrir e conferir histórico; avaliar clareza do feedback e pronúncia, sem confundir a guia sintética com gesto oficial.
+
+## D. Backup/migração
+- D01 Exportar arquivo cifrado, confirmar senha, cancelar exportação; não incluir PIN ou credenciais.
+- D02 Importar em instalação/perfis de teste sem colisão, conferir favoritos e treino.
+- D03 Senha errada, arquivo truncado, conflito de perfil, versão não suportada: não alterar dados existentes.
+- D04 Atualização entre versões suportadas e recusa de downgrade destrutivo.
+
+## E. Varinha física (testes adiados)
+- E01 Busca BLE sem erro 2; localizar varinha carregada; conectar; identificar GATT; autorizar com PIN; habilitar notificações.
+- E02 Ler bateria, firmware, sensores de toque, IMU; movimentos vertical, horizontal e circular, evento nativo; parar IMU.
+- E03 Testar LED breve, apagar LEDs, vibração e seu encerramento. Não repetir se efeito persistir.
+- E04 Desconectar, reconectar, testar falha de link/timeout, Bluetooth e modo avião; sem replay; revogação e parada.
+- E05 Calibração real e gesto físico: registrar como PENDENTE se o driver não estiver habilitado para isso; não inferir dos dados sintéticos. Medições reais de precisão, falsos positivos e latência dependem de corpus consentido e condições definidas.
+
+## F. Caixa original (testes adiados)
+- F01 Buscar, selecionar, conectar, identificar, PIN, notificações; bateria e firmware quando disponíveis.
+- F02 Tampa/presença da varinha/USB; abrir e fechar, inserir e retirar, ligar e desligar carregador.
+- F03 LED breve e desligamento; não enviar IMU/vibração da varinha à caixa.
+- F04 Sem caixa, funcionamento do aplicativo e da varinha permanece disponível.
+
+## G. Versões futuras — acrescentar ao MESMO roteiro, sem solicitar novo lote intermediário
+- V2: cenas, política, adaptadores locais luz/TV, Matter/HA, estados confirmados e falhas; expiração, duplicação, parada e horários.
+- V3: escola de sete anos, treino adaptativo, lições, missões, jogos, companheiro, medalhas, professor; progresso, pausa/retomada e ausência de automação.
+- V4: duelo virtual, multiplayer local, autoria de duas varinhas, receptor TV, ranking, latência e falhas de transmissão.
+- V5: fallback 2D, AR/câmera quando autorizado, drivers versionados, remoto opcional com autorização e sem dependência para offline.
+
+A matriz original em matrizes/testes.csv (257 casos) é a referência integral mínima; acrescentar casos por feitiço, dispositivo, capacidade e versão quando os módulos forem implementados. Antes de liberar a campanha: mapear casos para CI/emulador/manual, registrar resultados efetivos, disponibilizar APK cumulativo único e instruções claras. Não substituir provas automatizadas, não reduzir escopo e não certificar hardware ou módulos futuros por checklist.
