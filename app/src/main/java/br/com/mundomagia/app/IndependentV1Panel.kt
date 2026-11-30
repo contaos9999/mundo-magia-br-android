@@ -108,6 +108,7 @@ import java.util.UUID
         FilterChip(selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")}) }
     FilterChip(selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
     FilterChip(selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
+    PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     for(spell in SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}){
         Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
         OutlinedButton(enabled=speech.ttsReady&&!speech.listening,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}

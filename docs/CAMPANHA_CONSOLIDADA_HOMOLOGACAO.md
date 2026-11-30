@@ -147,3 +147,5 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA03 Tutor local: executar traçado correto, incorreto, baixa confiança e narração; conferir orientação específica em PT-BR e nenhuma ação física, texto com fonte 200%; buscar livro com e sem acentos e conferir IDs/favoritos. Testes de domínio não substituem áudio de TV físico.
 
 - AA04 Compatibilidade local: testar Room schemas 1–7 → 8, perfis, treino, favoritos, escola, duelo, aventura, jogos, feitiços; backup schema 1–6 → 6 e reimportação. Fixtures reconstruídas do DDL de migração, não APK histórico; 15 casos CV permanecem sujeitos à execução origem/destino exata.
+
+- AA05 Catálogo pessoal opcional: livro original permanece disponível com flag desligada ou provedor falho, busca por nome normalizado, IDs separados e isolamento de perfil. Desligar som nas configurações: interromper narração ativa, manter texto e treino por toque; microfone só por solicitação explícita. Preferências indisponíveis mantêm narração desabilitada.

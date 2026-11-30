@@ -23,6 +23,7 @@ data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:I
 data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val name:String,val normalizedName:String,val firstGesture:String,val secondGesture:String,val effect:String)
 @Dao interface LocalDao {
     @Query("SELECT * FROM personal_spells WHERE profileId=:profileId ORDER BY normalizedName,id") suspend fun personalSpells(profileId:String):List<PersonalSpellRow>
+    @Query("SELECT * FROM personal_spells WHERE profileId=:profileId ORDER BY normalizedName,id") fun observePersonalSpells(profileId:String):kotlinx.coroutines.flow.Flow<List<PersonalSpellRow>>
     @Query("SELECT * FROM personal_spells ORDER BY profileId,normalizedName,id") suspend fun allPersonalSpells():List<PersonalSpellRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insertPersonalSpell(row:PersonalSpellRow)
 

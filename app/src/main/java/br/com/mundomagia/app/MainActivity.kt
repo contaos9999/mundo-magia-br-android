@@ -63,7 +63,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this);speech=LocalSpeechLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
-        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
+        lifecycleScope.launch { try { preferences=preferenceStore.read();speech.applyPreferences(preferences);preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("Mundo Magia BR",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
@@ -145,8 +145,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private fun savePreferences(next:LocalPreferences){
         if(!preferencesReady || saving)return
         saving=true
-        if(next.reducedMotion&&!preferences.reducedMotion)stopAll()
-        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
+        if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound))stopAll()
+        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;speech.applyPreferences(next);preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
     }
     private fun exportReport(mode:DiagnosticMode){
         if(pendingReport!=null)return

@@ -1070,5 +1070,21 @@
     "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
     "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-119",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalCatalogueTest",
+    "method": "disabledAvailableUnavailableAndCrossProfileFailClosed",
+    "scope": "Flag, ausência, escopo, pesquisa e catálogo original imutável.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-119",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+    "scope": "Produtor Room real, consumidor composto, isolamento e fallback; UI end-to-end pendente.",
+    "coverage": "PARTIAL"
   }
 ]

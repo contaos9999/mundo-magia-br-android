@@ -26,7 +26,9 @@ class LocalSpeechLab(private val context:Context) {
     private var closed=false
     var listening by mutableStateOf(false);private set
     var speaking by mutableStateOf(false);private set
-    var ttsReady by mutableStateOf(false);private set
+    private var localVoiceReady by mutableStateOf(false)
+    private var soundAllowed by mutableStateOf(false)
+    val ttsReady get()=localVoiceReady&&soundAllowed
     var status by mutableStateOf("Voz local: nenhuma sessão iniciada");private set
     var recognized by mutableStateOf<String?>(null);private set
     init{
@@ -36,9 +38,13 @@ class LocalSpeechLab(private val context:Context) {
                 val engine=tts
                 val local=engine?.voices?.filter{it.locale.language=="pt"&&it.locale.country=="BR"&&!it.isNetworkConnectionRequired&&"notInstalled" !in it.features}
                     ?.sortedByDescending{it.quality}?.firstOrNull()
-                ttsReady=code==TextToSpeech.SUCCESS&&engine!=null&&local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS
-            }catch(_:Exception){ttsReady=false}
-        }} }catch(_:Exception){ttsReady=false}
+                localVoiceReady=code==TextToSpeech.SUCCESS&&engine!=null&&local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS
+            }catch(_:Exception){localVoiceReady=false}
+        }} }catch(_:Exception){localVoiceReady=false}
+    }
+    fun applyPreferences(value:LocalPreferences?){
+        soundAllowed=value?.sound==true
+        if(!soundAllowed&&speaking){stop();status="Narração desativada. Consulte o texto."}
     }
     private fun cancelTimer(){timer?.let(main::removeCallbacks);timer=null}
     fun stop(){
@@ -48,7 +54,7 @@ class LocalSpeechLab(private val context:Context) {
         try{old?.cancel()}catch(_:Exception){};try{old?.destroy()}catch(_:Exception){}
         try{tts?.stop()}catch(_:Exception){}
     }
-    fun close(){closed=true;stop();try{tts?.shutdown()}catch(_:Exception){};tts=null;ttsReady=false}
+    fun close(){closed=true;stop();try{tts?.shutdown()}catch(_:Exception){};tts=null;localVoiceReady=false}
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms)
@@ -97,7 +103,7 @@ class LocalSpeechLab(private val context:Context) {
         if(closed)return
         stop()
         val engine=tts
-        if(!ttsReady||engine==null){status="Voz PT-BR local indisponível. Consulte o texto.";return}
+        if(!ttsReady||engine==null){status=if(!soundAllowed)"Narração desativada. Consulte o texto." else "Voz PT-BR local indisponível. Consulte o texto.";return}
         val token=generation
         val utterance="training-"+token
         try{
