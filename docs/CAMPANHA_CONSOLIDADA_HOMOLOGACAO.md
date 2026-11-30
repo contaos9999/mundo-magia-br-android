@@ -105,3 +105,6 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 ## Q. Samsung direto
 - Q01 TV própria com API TLS 8002, certificado previamente conferido, token de pareamento existente, PIN e confirmação. Estado inicial ligado, evento de conexão com cliente e token correspondentes, uma tecla KEY_POWEROFF, leitura posterior. Testar token/pin incorreto, revogação, perda de conexão e estado incerto. Não repetir nem alternar energia. Sem wake ou pareamento nativo. Modelos com resposta sem token correspondente ficam bloqueados.
+
+## R. Diagnóstico de tomadas, climatização e alto-falantes
+- R01 Usar HA HTTPS próprio, token efêmero, PIN; consultar switch com classe outlet/switch, climate com modos HVAC compatíveis, media_player classe speaker. Recusar estado indisponível, ID divergente, endereço público ou certificado inválido. Não emite comando físico nem identifica fabricante Alexa; tomada e climatização continuam sem atuação por magia.

@@ -53,14 +53,14 @@ object SamsungRemote {
                 when(message.optString("event")){
                     "ms.channel.connect"->{
                         if(!authorized(message,name,secret)||!active()||!attempted.compareAndSet(false,true)){webSocket.cancel();latch.countDown();return}
-                        webSocket.send(payload().toString())
-                        webSocket.close(1000,null)
-                        latch.countDown()
+                        if(webSocket.send(payload().toString()))webSocket.close(1000,null)
+                        else {webSocket.cancel();latch.countDown()}
                     }
                     "ms.channel.unauthorized","ms.error","ms.channel.timeOut"->{webSocket.cancel();latch.countDown()}
                 }
             }
             override fun onFailure(webSocket:WebSocket,t:Throwable,response:Response?){latch.countDown()}
+            override fun onClosing(webSocket:WebSocket,code:Int,reason:String){webSocket.close(1000,null)}
             override fun onClosed(webSocket:WebSocket,code:Int,reason:String){latch.countDown()}
         })
         try{latch.await(8,TimeUnit.SECONDS)}catch(_:InterruptedException){Thread.currentThread().interrupt()}

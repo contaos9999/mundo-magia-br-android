@@ -104,6 +104,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HorizontalDivider()
                 NativeTvProbePanel(pinVault,stopEpoch,::stopAll)
                 HorizontalDivider()
+                ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll)
+                HorizontalDivider()
                 LightingSchedulePanel(pinVault)
                 HorizontalDivider()
                 SpellLightPanel(pinVault,speech,spellActive,stopEpoch,::stopAll)
