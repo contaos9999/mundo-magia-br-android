@@ -3,7 +3,7 @@ import org.junit.Test
 import kotlin.test.*
 class AdventureBookTest{
  @Test fun allStoriesBothBranchesResumeAndFinish(){
-    assertEquals(3,AdventureBook.stories.size)
+    assertEquals(4,AdventureBook.stories.size)
     for(s in AdventureBook.stories)for(route in 0..1){
         val r=AdventureRun(s);r.choose(route);val before=r.node.id
         r.choose(1);assertEquals(before,r.node.id)

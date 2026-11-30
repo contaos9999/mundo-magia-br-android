@@ -12,7 +12,7 @@ object LocalBackup {
     private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
     private fun validate(data:BackupData) {
         require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=2800 && data.duels.size<=10000)
-        require(data.adventures.size<=300)
+        require(data.adventures.size<=400)
         val ids=data.profiles.map{it.id}.toSet()
         require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)})
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
@@ -53,7 +53,7 @@ object LocalBackup {
             list("favorites",5200){FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
             if(version>=2)list("school",2800){SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
             if(version>=3)list("duels",10000){DuelResultRow(it.getString("matchId"),it.getString("firstId"),it.getString("secondId"),it.getString("outcome"),it.getLong("completedAt"))} else emptyList(),
-            if(version>=4)list("adventures",300){AdventureProgressRow(it.getString("profileId"),it.getString("story"),it.getInt("version"),it.getString("node"),it.getBoolean("paused"))} else emptyList()
+            if(version>=4)list("adventures",400){AdventureProgressRow(it.getString("profileId"),it.getString("story"),it.getInt("version"),it.getString("node"),it.getBoolean("paused"))} else emptyList()
         )
         validate(data);return data
     }

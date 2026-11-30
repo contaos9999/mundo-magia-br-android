@@ -14,6 +14,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import br.com.mundomagia.domain.*
 import java.util.UUID
 import android.media.AudioManager
@@ -60,7 +64,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent { MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFFE1C17E),surface=Color(0xFF17182C),background=Color(0xFF101322))) {
             Surface(Modifier.fillMaxSize()) { Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text("Mundo Magia BR",style=MaterialTheme.typography.headlineMedium)
+                Text("Mundo Magia BR",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.headlineMedium)
                 Text("Prévia cumulativa V0.1–V5.0 • experimental • laboratório",color=MaterialTheme.colorScheme.primary)
                 Text("Laboratório experimental. Teste apenas sua própria varinha ou caixa. Integração residencial experimental com autorização explícita, inclusive sessão única de voz; sem homologação física.")
                 Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
@@ -85,7 +89,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
                 for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
                 OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
-                Text(result)
+                Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 OutlinedButton(onClick={stopAll()}){Text("Parar tudo")}
                 HorizontalDivider()
                 LocalSpeechPanel(speech,::stopAll)
@@ -102,8 +106,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HorizontalDivider()
                 LocalVisualPanel(::stopAll)
                 HorizontalDivider()
-                CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
-                OutlinedButton(onClick={stopAll();startActivity(android.content.Intent(this@MainActivity,SpatialArActivity::class.java))}){Text("Abrir realidade aumentada espacial (ARCore)")}
+                if(preferencesReady&&!preferences.reducedMotion){
+                    CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
+                    OutlinedButton(onClick={stopAll();startActivity(android.content.Intent(this@MainActivity,SpatialArActivity::class.java))}){Text("Abrir realidade aumentada espacial (ARCore)")}
+                }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                 Text("Diagnóstico local: sem gravação de áudio, imagens, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }
         } }
@@ -122,6 +128,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private fun savePreferences(next:LocalPreferences){
         if(!preferencesReady || saving)return
         saving=true
+        if(next.reducedMotion&&!preferences.reducedMotion)stopAll()
         lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
     }
     private fun exportReport(mode:DiagnosticMode){

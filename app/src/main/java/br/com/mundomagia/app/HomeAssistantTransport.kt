@@ -30,6 +30,15 @@ class HomeAssistantTransport(private val token:CharArray,private val active:()->
         val (code,body)=request(endpoint,endpoint.statePath,null)
         if(code !in 200..299)null else JSONObject(body).takeIf{it.optString("entity_id")==endpoint.entity}?.optString("state")
     }catch(_:Exception){null}
+    fun readPowerForScene(endpoint:HomeEndpoint,on:Boolean):Boolean?=try{
+        val (code,body)=request(endpoint,endpoint.statePath,null)
+        if(code !in 200..299)null else {
+            val j=JSONObject(body);require(j.optString("entity_id")==endpoint.entity)
+            val attrs=j.optJSONObject("attributes")
+            if(endpoint.domain=="media_player")TvPowerCapabilities.observe(attrs?.optString("device_class"),attrs?.optLong("supported_features",-1)?:-1,j.optString("state"),on)
+            else when(j.optString("state")){"on"->true;"off"->false;else->null}
+        }
+    }catch(_:Exception){null}
     override fun power(endpoint:HomeEndpoint,on:Boolean):Boolean=try{
         request(endpoint,endpoint.powerPath(on),JSONObject().put("entity_id",endpoint.entity).toString()).first in 200..299
     }catch(_:Exception){false}

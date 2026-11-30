@@ -8,6 +8,7 @@ import br.com.mundomagia.domain.*
     Text("Configurações locais",style=MaterialTheme.typography.titleLarge)
     Text("Idioma: Português (Brasil)")
     Row { Checkbox(checked=value.sound,enabled=enabled,onCheckedChange={onChange(value.copy(sound=it))});Text("Som do simulador") }
+    Row { Checkbox(checked=value.reducedMotion,enabled=enabled,onCheckedChange={onChange(value.copy(reducedMotion=it))});Text("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas") }
     Text("Sensibilidade do reconhecimento experimental")
     for(option in Sensitivity.entries) {
         Row {

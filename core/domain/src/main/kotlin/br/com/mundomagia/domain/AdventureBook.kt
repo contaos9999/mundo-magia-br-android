@@ -27,6 +27,12 @@ object AdventureBook{
     private fun n(id:String,text:String,vararg choices:AdventureChoice)=AdventureNode(id,text,choices.toList())
     private fun end(text:String)=AdventureNode("end",text,emptyList(),true)
     val stories=listOf(
+        AdventureStory("garden-bridge","O jardim e a ponte","start",listOf(
+            n("start","Escolha seu caminho na escola imaginária.",c("Ponte de papel","bridge"),c("Jardim imaginário","garden")),
+            n("bridge","A ponte de papel está rasgada.",c("Reparo","finish"),c("Nox",null,"Tente reparar a ponte.")),
+            n("garden","O jardim precisa de flores.",c("Orchideous","finish"),c("Accio",null,"Tente conjurar flores.")),
+            n("finish","O caminho foi restaurado. Confirme o escudo imaginário.",c("Protego","end"),c("Nox",null,"Escolha o escudo.")),
+            end("Aventura concluída no mundo imaginário."))),
         AdventureStory("library","Biblioteca dos ecos","start",listOf(
             n("start","Aurora ouviu um sussurro atrás de uma estante. Escolha um caminho.",c("Explorar a estante","shelf"),c("Investigar o mapa","map")),
             n("shelf","Um livro imaginário está alto demais.",c("Accio","door"),c("Nox",null,"Tente um feitiço para convocar.")),

@@ -82,3 +82,9 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 ## K. Cenas reais e backup de aventuras
 - K01 Cadastrar cena HA com duas luzes próprias, janela local e credencial efêmera; reabrir sem disparo, confirmar PIN e estado individual; fora da janela, revogação, falha parcial, expiração e estado incerto interrompem novos comandos. Repetir com Matter vinculado e Hue direto. Não usar equipamento crítico. Não há agendamento autônomo em background nem rollback automático.
 - K02 Migrar progresso de três aventuras narradas do armazenamento legado, abrir, pausar, exportar backup cifrado, importar em instalação limpa, retomar o mesmo nó por perfil; senha incorreta e conflito não podem alterar banco. Compatibilidade com backups 1–3. A aventura inicial jardim/ponte ainda usa sessão volátil.
+
+## L. Capacidade de TV, treino combinado e acessibilidade
+- L01 Em cenas HA, TV precisa declarar device_class tv e capacidade explícita 128/256 de ligar/desligar. Recusar speaker, estado desconhecido/standby, capacidade ausente; verificar TV real e wake separadamente. Não é adaptador direto de fabricante.
+- L02 Treino combinado: voz real offline e traçado simulado, perfis, ordem inversa, divergência, expiração, troca de perfil e parada. Nenhuma ação física e nenhum mapeamento oficial de gestos. Varinha física continua bloqueada até corpus e calibração.
+- L03 Redução de movimento: persistência, desligar câmera/AR, manter alternativa estática/textual, TalkBack, fonte 200%, contraste e foco. Não declarar conformidade WCAG sem auditoria.
+- L04 Aventura jardim/ponte agora é quarta história persistente no mesmo backup schema 4; validar os quatro IDs, retomada e isolamento.

@@ -54,7 +54,7 @@ internal object ResidentialSceneStorage {
         scope.launch{
             try{
                 val report=withContext(Dispatchers.IO){
-                    val permitted={active.get()&&SystemClock.elapsedRealtime()-started in 0..59999}
+                    val permitted={active.get()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
                     val ha=HomeAssistantTransport(secret,permitted)
                     val hue=HueLightAdapter(secret,cert,permitted)
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
@@ -63,11 +63,11 @@ internal object ResidentialSceneStorage {
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
                             SceneProvider.HUE->hue.read(light(step))
                             SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
-                            SceneProvider.HA->when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null}
+                            SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)
                         }
                         override fun write(step:ResidentialStep):Boolean=when(s.provider){
                             SceneProvider.HUE->hue.set(light(step),step.on)
-                            SceneProvider.HA->ha.power(endpoint(step),step.on)
+                            SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
                         }
                     }

@@ -52,7 +52,7 @@ class LocalSecurityAndPreferencesTest {
     val job2=SupervisorJob()
     try {
         val first=PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job1),produceFile={file})
-        val expected=LocalPreferences(false,Sensitivity.STRICT)
+        val expected=LocalPreferences(false,Sensitivity.STRICT,true)
         LocalPreferencesStore(first).save(expected)
         job1.cancelAndJoin()
         val second=PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job2),produceFile={file})
