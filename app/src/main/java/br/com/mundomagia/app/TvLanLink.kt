@@ -1,0 +1,70 @@
+package br.com.mundomagia.app
+import br.com.mundomagia.domain.*
+import java.net.*
+import java.io.*
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+/** Single authenticated, read-only receiver; no discovery, routing, control or background service. */
+class TvLanSender(private val address:String,private val onStatus:(String)->Unit){
+    val key=TvWire.randomBytes(16)
+    val code=TvWire.keyText(key)
+    private val running=AtomicBoolean(false)
+    private val snapshot=AtomicReference(TvFrame(100,100,0,0))
+    @Volatile private var server:ServerSocket?=null
+    @Volatile private var peer:Socket?=null
+    fun update(frame:TvFrame){snapshot.set(frame)}
+    fun start(){
+        if(!running.compareAndSet(false,true))return
+        Thread{
+            var session:ByteArray?=null
+            try{
+                val host=TvWire.privateIp(address)?:error("IP")
+                val listener=ServerSocket();server=listener;listener.reuseAddress=false;listener.bind(InetSocketAddress(host,45831),1);listener.soTimeout=20000
+                if(!running.get())return@Thread
+                onStatus("Aguardando receptor por até 20 segundos.")
+                val socket=listener.accept();peer=socket;listener.close()
+                if(!running.get()||TvWire.privateIp(socket.inetAddress.hostAddress.orEmpty())==null)return@Thread
+                socket.soTimeout=5000
+                val input=DataInputStream(socket.getInputStream());val out=DataOutputStream(socket.getOutputStream())
+                val challenge=TvWire.randomBytes(16);out.write(challenge);out.flush()
+                val proof=ByteArray(32);input.readFully(proof)
+                if(!TvWire.validProof(key,challenge,proof))error("auth")
+                session=TvWire.sessionKey(key,challenge);key.fill(0)
+                onStatus("Receptor autenticado; somente leitura.")
+                var seq=0L;val deadline=android.os.SystemClock.elapsedRealtime()+300000
+                while(running.get()&&android.os.SystemClock.elapsedRealtime()<deadline){
+                    out.write(TvWire.seal(session,seq++,snapshot.get()));out.flush();Thread.sleep(250)
+                }
+                onStatus("Sessão de transmissão encerrada.")
+            }catch(_:Exception){if(running.get())onStatus("Receptor indisponível ou autenticação recusada. Jogo local preservado.")}
+            finally{session?.fill(0);stop()}
+        }.start()
+    }
+    fun stop(){running.set(false);key.fill(0);runCatching{peer?.close()};runCatching{server?.close()}}
+}
+class TvLanReceiver(private val address:String,private val key:ByteArray,private val onFrame:(TvFrame)->Unit,private val onStatus:(String)->Unit){
+    private val running=AtomicBoolean(false)
+    @Volatile private var socket:Socket?=null
+    fun start(){
+        if(!running.compareAndSet(false,true))return
+        Thread{
+            var session:ByteArray?=null
+            try{
+                val host=TvWire.privateIp(address)?:error("IP")
+                val s=Socket();socket=s;s.connect(InetSocketAddress(host,45831),5000);s.soTimeout=5000
+                val input=DataInputStream(s.getInputStream());val out=DataOutputStream(s.getOutputStream())
+                val c=ByteArray(16);input.readFully(c);out.write(TvWire.proof(key,c));out.flush()
+                session=TvWire.sessionKey(key,c);key.fill(0)
+                var seq=0L;val deadline=android.os.SystemClock.elapsedRealtime()+300000
+                while(running.get()&&android.os.SystemClock.elapsedRealtime()<deadline){
+                    val b=ByteArray(TvWire.FRAME_BYTES);input.readFully(b)
+                    val frame=TvWire.open(session,seq++,b);if(seq==1L)onStatus("Sessão autenticada.")
+                    onFrame(frame)
+                }
+            }catch(_:Exception){if(running.get())onStatus("Transmissão encerrada ou não autenticada.")}
+            finally{session?.fill(0);stop()}
+        }.start()
+    }
+    fun stop(){running.set(false);key.fill(0);runCatching{socket?.close()}}
+}

@@ -51,6 +51,7 @@ import kotlinx.coroutines.CancellationException
     OutlinedButton(onClick={game?.stop();game=null;state=null;message="Duelo encerrado"}){Text("Encerrar duelo")}
     Text(message)
     DuelExternalDisplay(state,stopEpoch,activity)
+    TvLanPanel(state,stopEpoch,activity)
     Text("Ranking familiar local persistente",style=MaterialTheme.typography.titleMedium)
     for((id,score) in scores)Text(name(id)+": "+score+" pontos")
 }
