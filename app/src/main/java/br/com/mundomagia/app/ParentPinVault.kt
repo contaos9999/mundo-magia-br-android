@@ -55,7 +55,7 @@ class ParentPinVault(context:Context) {
             val count=if(until>0 && now>=until)0 else prefs.getInt("failures",0).coerceIn(0,5)
             // Persist the attempt before deriving; interrupted verification still consumes one.
             val next=(count+1).coerceAtMost(5)
-            if(!prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",now+PinRules.lockout(next)).commit())return false
+            if(!prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",if(PinRules.lockout(next)>0)now+PinRules.lockout(next) else 0L).commit())return false
             val actual=verifier(pin,salt,false)
             val ok=try{MessageDigest.isEqual(expected,actual)}finally{actual.fill(0)}
             if(!ok)return false
