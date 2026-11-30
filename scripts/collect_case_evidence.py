@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Record exact executed JUnit methods against canonical case IDs. Never certify a case from partial evidence."""
-import csv, hashlib, json, os, pathlib, sys, xml.etree.ElementTree as ET
+import csv, hashlib, json, os, pathlib, subprocess, sys, xml.etree.ElementTree as ET
 root=pathlib.Path(__file__).resolve().parents[1]
 stage, result_dir, output = sys.argv[1:4]
 assert stage in {"jvm","android"}
@@ -22,17 +22,29 @@ for path in sorted(pathlib.Path(result_dir).rglob("*.xml")):
         tests.setdefault(ident,[]).append({"result":status,"xml":str(path.relative_to(root)) if path.is_relative_to(root) else str(path),"sha256":digest})
 out=[]
 missing=[]
+nonpassing=[]
 for case in cases:
     links=[]
     for b in bindings:
         if b["caseId"]!=case["ID"] or b["stage"]!=stage: continue
         records=tests.get((b["classname"],b["method"]),[])
         if not records: missing.append((b["caseId"],b["classname"],b["method"]))
+        elif any(r["result"]!="PASS" for r in records): nonpassing.append((b["caseId"],b["classname"],b["method"]))
         links.append({**b,"observations":records})
     out.append({"caseId":case["ID"],"requirement":case["Rastreio"],"materialVerdict":"PENDING","evidence":links})
-report={"head":os.environ.get("GITHUB_SHA","local"),"run":os.environ.get("GITHUB_RUN_ID","local"),"attempt":os.environ.get("GITHUB_RUN_ATTEMPT","local"),"job":os.environ.get("GITHUB_JOB","local"),"api":os.environ.get("MMB_API",""),"stage":stage,"cases":out,"missing":missing}
+checkout=subprocess.check_output(["git","rev-parse","HEAD"],cwd=root,text=True).strip()
+event_sha=os.environ.get("GITHUB_SHA",checkout)
+source_sha=os.environ.get("MMB_PR_HEAD",checkout)
+base_sha=os.environ.get("MMB_PR_BASE",checkout)
+if os.environ.get("GITHUB_ACTIONS")=="true":
+    assert checkout==event_sha,"Tested checkout differs from GitHub event SHA"
+    assert all(len(s)==40 and all(c in "0123456789abcdef" for c in s) for s in (source_sha,base_sha,checkout))
+report={"head":source_sha,"testedCheckout":checkout,"eventSha":event_sha,"baseSha":base_sha,"run":os.environ.get("GITHUB_RUN_ID","local"),"attempt":os.environ.get("GITHUB_RUN_ATTEMPT","local"),"job":os.environ.get("GITHUB_JOB","local"),"api":os.environ.get("MMB_API",""),"stage":stage,"cases":out,"missing":missing,"nonpassing":nonpassing}
 pathlib.Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Canonical cases:",len(out),"partial bindings observed:",sum(bool(b["observations"]) for c in out for b in c["evidence"]),"missing:",len(missing))
 if missing:
     print("Mapped methods without XML evidence:",missing)
+if nonpassing:
+    print("Mapped methods with nonpassing observations:",nonpassing)
+if missing or nonpassing:
     sys.exit(1)

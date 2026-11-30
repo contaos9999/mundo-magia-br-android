@@ -68,6 +68,7 @@ import kotlinx.coroutines.launch
         }else Text(game.question())
         val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","orchideous") else game.sequence().sorted()
         for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={
+            if(busy||!ready)return@OutlinedButton
             val old=state.round
             val ok=game.submit(id)
             val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
