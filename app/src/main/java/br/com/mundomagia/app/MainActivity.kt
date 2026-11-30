@@ -99,6 +99,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HorizontalDivider()
                 IndependentV1Panel(::stopAll,speech,stopEpoch,this@MainActivity,pinVault)
                 HorizontalDivider()
+                PrivateRoomPanel(pinVault,stopEpoch,::stopAll)
+                HorizontalDivider()
                 VirtualHomePanel(::stopAll)
                 HorizontalDivider()
                 HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
