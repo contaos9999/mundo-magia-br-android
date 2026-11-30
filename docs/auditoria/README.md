@@ -1,0 +1,5 @@
+# Triagem semântica individual — 30/11/2026
+
+Base lida: bc3d6ef4e86173c6b138cf44e686d1069617ff2c. 96 requisitos, 123 integrações e 257 casos originais. Os CSVs são um ledger de triagem, não certificados. Cada requisito tem critério original, referências candidatas de código/teste e lacuna específica; integrações têm o contrato original e os caminhos candidatos de produtor e consumidor; cada caso contém seu procedimento original e ambiente. Referências de arquivo não são recibos de execução. Não se atribui PASS material a partir do CI global. Exige inspeção do contrato, teste causal e evidência por ID, HEAD e run/job; testes híbridos exigem observação física. Revisar referências candidatas, implementar lacunas e preencher resultado somente com prova. Baselines em matrizes/ continuam imutáveis.
+
+Referência de capacidades TV: https://contributors.home-assistant.io/core/entities/media-player/ e https://github.com/home-assistant/core/blob/dev/homeassistant/components/media_player/const.py . Adaptadores Samsung/LG/Android TV são vinculados ao HA, não conexões nativas diretas.
