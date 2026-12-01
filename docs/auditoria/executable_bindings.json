@@ -1726,5 +1726,37 @@
     "method": "completeUniqueGuidancePreservesCredits",
     "scope": "Orientações pedagógicas por lição; narração e professor adaptativo precisam prova de execução UI.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "networkLossClosesListenerWithoutAnyUiPolling",
+    "scope": "Perda de autorização de rede fecha listener TLS real sem polling Compose, sem estado nem comando. Não prova duas varinhas nem Wi-Fi físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "unauthenticatedSocketCannotKeepHandshakeOpenPastDeadline",
+    "scope": "Conexão TCP sem TLS em listener real; encerramento delimitado e ausência de estado. Não prova todos os caminhos de ataque, rede física ou autoria.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts",
+    "scope": "Cadastro concorrente, uma única inscrição vencedora, seis tentativas simultâneas, contagem persistente e bloqueio entre instâncias; não prova autorização de todos módulos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts",
+    "scope": "Configuração protegida e tentativa concorrente no Keystore/prefs; demais configurações e gates não cobertos.",
+    "coverage": "PARTIAL"
   }
 ]
