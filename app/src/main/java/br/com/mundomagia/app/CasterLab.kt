@@ -38,6 +38,7 @@ class CasterLab(private val abort: () -> Unit) {
         captureDeadline=task;main.postDelayed(task,10000);return true
     }
     fun finishExample():ImuFeature?{
+        if(!capturing)return null
         cancelCaptureDeadline()
         val eligible=capturing&&authorized&&subscribed&&contacts&&!busy&&security.active(now())&&now()-captureStart in 0..10000
         val f=if(eligible)capture?.finish() else null
@@ -47,7 +48,14 @@ class CasterLab(private val abort: () -> Unit) {
         if(busy||!authorized||!security.active(now())){if(gatt!=null)abort()}else stopImu()
         return f
     }
-    fun discardExample(){cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;if(!busy&&authorized&&subscribed)stopImu()}
+    fun discardExample(){
+        val wasCapturing=capturing
+        cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0
+        if(!wasCapturing)return
+        if(busy||!authorized||!subscribed||!security.active(now())){
+            if(gatt!=null)abort()
+        }else stopImu()
+    }
     var kind: CasterKind? by mutableStateOf(null); private set
     var status by mutableStateOf("Protocolo não identificado"); private set
     var subscribed by mutableStateOf(false); private set
