@@ -28,4 +28,5 @@ for extension in jar module; do
     "$base/symbol-processing-gradle-plugin/$version/symbol-processing-gradle-plugin-$version.$extension" || true
 done
 echo 'Retrying the same tasks once, with exact versions and refreshed dependency metadata.'
+rm -f "$log"
 exec gradle "$@" --refresh-dependencies --info
