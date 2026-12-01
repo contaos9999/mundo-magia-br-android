@@ -59,7 +59,14 @@ def root_der(row, pem, now):
     if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1) or not isinstance(cert.signature_hash_algorithm, hashes.SHA256):
         raise ValueError("Unexpected Matter PAA algorithm")
     key.verify(cert.signature, cert.tbs_certificate_bytes, ec.ECDSA(cert.signature_hash_algorithm))
-    if not cert.not_valid_before_utc <= now <= cert.not_valid_after_utc:
+    # Ubuntu 24.04 may provide cryptography before the timezone-aware properties.
+    before = getattr(cert, "not_valid_before_utc", None)
+    after = getattr(cert, "not_valid_after_utc", None)
+    if before is None:
+        before = cert.not_valid_before.replace(tzinfo=dt.timezone.utc)
+    if after is None:
+        after = cert.not_valid_after.replace(tzinfo=dt.timezone.utc)
+    if not before <= now <= after:
         raise ValueError("PAA outside validity interval")
     return cert.public_bytes(serialization.Encoding.DER)
 
