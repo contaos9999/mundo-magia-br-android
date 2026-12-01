@@ -12,10 +12,10 @@ import androidx.compose.ui.semantics.*
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun PhysicalLearningPanel(lab:CasterLab,speech:LocalSpeechLab,stopEpoch:Int){
+@Composable internal fun PhysicalLearningPanel(lab:CasterLab,speech:LocalSpeechLab,stopEpoch:Int,binding:WandBinding){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
-    var selected by remember(lab.connectionToken){mutableStateOf<ProfileRow?>(null)}
+    val selected=profiles.singleOrNull{it.id==binding.profileId}
     var label by remember{mutableStateOf<LabGesture?>(LabGesture.UP)}
     var reserve by remember{mutableStateOf(false)}
     var training by remember(selected?.id,lab.connectionToken){mutableStateOf<List<PhysicalExample>>(emptyList())}
@@ -27,7 +27,7 @@ import kotlinx.coroutines.*
     val currentEpoch by rememberUpdatedState(stopEpoch)
     var busy by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("Modelo físico experimental, somente diagnóstico.")}
-    val vault=remember(selected?.id){selected?.let{PhysicalModelVault(context,it.id)}}
+    val vault=remember(binding.modelScope){PhysicalModelVault(context,binding.modelScope)}
     LaunchedEffect(Unit){try{profiles=LocalDatabase.get(context).dao().profiles()}catch(e:CancellationException){throw e}catch(_:Exception){}}
     LaunchedEffect(vault){try{model=withContext(Dispatchers.IO){vault?.read()}}catch(e:CancellationException){throw e}catch(_:Exception){message="Modelo protegido indisponível."}}
     DisposableEffect(lab.connectionToken){onDispose{diagnostic?.close();if(diagnosticCapture||diagnostic!=null)speech.stop();if(lab.capturing)lab.discardExample()}}
@@ -35,12 +35,12 @@ import kotlinx.coroutines.*
     LaunchedEffect(diagnostic){val pending=diagnostic;if(pending!=null){delay(3000);if(diagnostic===pending){pending.close();diagnostic=null;speech.stop();message="Tempo da combinação diagnóstica encerrado."}}}
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
     Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. Nenhum modelo habilita feitiços ou efeitos físicos.")
-    for(p in profiles)FilterChip(selected=selected?.id==p.id,enabled=!lab.capturing&&!busy&&diagnostic==null,onClick={selected=p},label={Text(p.nickname)})
+    selected?.let{Text("Perfil vinculado: "+it.nickname)}
     if(selected==null){Text("Crie um perfil no aplicativo e retorne ao laboratório.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")})
     for(g in LabGesture.entries)FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())})
     FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Movimento negativo")})
-    val ready=lab.authorized&&lab.subscribed&&!lab.busy&&!busy&&diagnostic==null
+    val ready=selected!=null&&lab.authorized&&lab.subscribed&&!lab.busy&&!busy&&diagnostic==null
     Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={diagnosticCapture=false;message=if(lab.beginExample())"Capture em até 10 segundos; mantenha os quatro contatos." else "Captura recusada."}){Text("Capturar exemplo físico")}
     Text("Amostras IMU: "+lab.capturedCount)
     Button(enabled=ready&&lab.capturing&&!diagnosticCapture,onClick={

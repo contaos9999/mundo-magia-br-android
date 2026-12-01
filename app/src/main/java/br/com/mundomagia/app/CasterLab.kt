@@ -76,6 +76,7 @@ class CasterLab(private val abort: () -> Unit) {
         }
         status="Serviço identificado; confirme seu dispositivo e habilite notificações"
     }
+    internal fun wandAddress():String?=if(kind==CasterKind.WAND)runCatching{gatt?.device?.address}.getOrNull()else null
     fun grant(token:Long,verified:Boolean):Boolean {
         if(!security.grant(token,verified,now()) || gatt==null)return false
         authorized=true;expiry?.let(main::removeCallbacks)

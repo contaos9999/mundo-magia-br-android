@@ -1622,5 +1622,29 @@
     "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
     "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.WandBindingVaultTest",
+    "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
+    "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.WandBindingVaultTest",
+    "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
+    "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.WandBindingVaultTest",
+    "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
+    "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
+    "coverage": "PARTIAL"
   }
 ]

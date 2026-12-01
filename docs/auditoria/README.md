@@ -41,3 +41,5 @@ Preferências de modalidade e sensibilidade do treino virtual persistem por UUID
 Cadastro inicial do PIN nas configurações, independente da identificação BLE, com vault existente e nenhuma autorização de sessão. Teste Compose/Keystore real; prova pendente em CI. Configuração global indisponível bloqueia treino configurável e limiar se aplica ao reconhecimento de voz preferido. 198 vínculos programados.
 
 Room 9, backup schema 7: preferências individuais em tabela transacional por perfil, leitura legada DataStore somente quando não existe linha, restauração de schemas 1–6 com defaults explícitos. Não inclui vínculos físicos nem credenciais. Validação instrumentada e matriz histórica ampliada; aguardam CI.
+
+Vínculo de varinha local por HMAC Keystore do endereço GATT identificado, PIN específico, sem autorização automática, associação exclusiva perfil/dispositivo, revogação com novo escopo de modelo. Não exporta identificador. O endereço BLE não é prova criptográfica e pode variar; modelo legado por perfil não é automaticamente reaproveitado. A autoria de duas varinhas reais continua pendente.
