@@ -17,6 +17,7 @@ from collections import Counter
 
 from cryptography import x509
 from matter_crl_validation import validate_direct_crl
+from audit_matter_revocation_signers import decode_certificate
 
 # Host inventory reviewed from production DCL artifact 15479084665.
 HOSTS = {
@@ -110,7 +111,7 @@ def review(points_dir, out, download=fetch, now=None):
                 raise ValueError("delegated or unresolved signer")
             if p["dataDigest"] or str(p["dataFileSize"])!="0" or p["dataDigestType"]!=0:
                 raise ValueError("new digest metadata requires explicit supported verification")
-            signer=x509.load_pem_x509_certificate(p["crlSignerCertificate"].encode("ascii"))
+            signer=decode_certificate(p["crlSignerCertificate"])
             raw=download(p["dataURL"])
             proof=validate_direct_crl(raw,signer,now,p["dataURL"])
             if proof["issuer_skid"]!=a["authority_skid"]:

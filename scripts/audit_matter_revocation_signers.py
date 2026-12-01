@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Audit CRL signer chains from a DCL review snapshot; never authorize commissioning."""
+import base64
+import re
 import datetime as dt
 import hashlib
 import json
@@ -14,6 +16,20 @@ from matter_crl_validation import utc
 
 VID=x509.ObjectIdentifier("1.3.6.1.4.1.37244.2.1")
 PID=x509.ObjectIdentifier("1.3.6.1.4.1.37244.2.2")
+
+def decode_certificate(pem):
+    # Only a single certificate block; tolerate ASCII whitespace in base64, never
+    # rewrite certificate DER or accept trailing objects/non-base64 characters.
+    if not isinstance(pem,str) or len(pem)>8192:
+        raise ValueError("invalid certificate envelope")
+    match=re.fullmatch(r"[ \t\r\n]*-----BEGIN CERTIFICATE-----[ \t\r\n]+([A-Za-z0-9+/= \t\r\n]+)-----END CERTIFICATE-----[ \t\r\n]*",pem)
+    if match is None:
+        raise ValueError("invalid certificate envelope")
+    der=base64.b64decode(re.sub(r"[ \t\r\n]","",match.group(1)),validate=True)
+    cert=x509.load_der_x509_certificate(der)
+    if cert.public_bytes(serialization.Encoding.DER)!=der:
+        raise ValueError("noncanonical certificate DER")
+    return cert
 
 def skid(c):
     return c.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value.digest
@@ -71,13 +87,13 @@ def identifier(c, oid, marker):
 def audit_point(point,roots,now):
     if point["revocationType"]!=1:
         raise ValueError("unsupported point type")
-    signer=x509.load_pem_x509_certificate(point["crlSignerCertificate"].encode("ascii"))
+    signer=decode_certificate(point["crlSignerCertificate"])
     check_cert(signer,now)
     if not signer.extensions.get_extension_for_class(x509.KeyUsage).value.crl_sign:
         raise ValueError("signer lacks cRLSign")
     delegator=None
     if point["crlSignerDelegator"]:
-        delegator=x509.load_pem_x509_certificate(point["crlSignerDelegator"].encode("ascii"))
+        delegator=decode_certificate(point["crlSignerDelegator"])
         verify(signer,delegator,now)
     top=delegator or signer
     # A self-signed signer must match the approved root DER, not merely its name.
@@ -148,7 +164,7 @@ def audit(paa_dir,points_dir,out,now=None):
                 "issuer cannot sign certificates","ambiguous VID/PID","ambiguous legacy VID/PID",
                 "unsupported point type","signer lacks cRLSign","unapproved self-signed root",
                 "issuer absent from approved PAA snapshot","point issuer SKID mismatch","point authority not CA",
-                "missing PAI VID","point VID mismatch","point PID mismatch"} else type(e).__name__
+                "missing PAI VID","point VID mismatch","point PID mismatch","invalid certificate envelope","noncanonical certificate DER"} else type(e).__name__
         results.append(entry)
     counts=dict(Counter(x["state"] for x in results))
     out.write_text(json.dumps({"observed_at":now.isoformat(),"points_sha256":pm["sha256"],
