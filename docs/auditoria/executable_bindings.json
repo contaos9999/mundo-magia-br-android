@@ -1590,5 +1590,37 @@
     "method": "accessibleRehearsalIsExplicitAndCannotBeConfusedWithRecognition",
     "scope": "Alternativa de revisão textual por escolhas explícitas e segregada do reconhecimento, sem evento físico. Fluxos TalkBack completos ainda não comprovados.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
   }
 ]

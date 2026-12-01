@@ -32,7 +32,7 @@ import java.util.UUID
     var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
     var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
-    val practiceStore=remember(context){ProfilePracticeStore(context)}
+    val practiceStore=remember(context,db){ProfilePracticeRepository(db,ProfilePracticeStore(context))}
     var profilePreferences by remember(active?.id){mutableStateOf<ProfilePracticePreferences?>(null)}
     var practiceStatus by remember(active?.id){mutableStateOf("Carregando preferências do perfil.")}
     var savingPractice by remember(active?.id){mutableStateOf(false)}

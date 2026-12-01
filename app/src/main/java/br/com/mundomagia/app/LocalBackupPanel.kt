@@ -27,6 +27,7 @@ import java.io.ByteArrayOutputStream
             try{
                 withContext(Dispatchers.IO){
                     AdventureProgress.migrateLegacy(context,db)
+                    ProfilePracticeRepository(db,ProfilePracticeStore(context)).migrateAll()
                     val encrypted=LocalBackup.export(db,pass)
                     try{context.contentResolver.openOutputStream(uri,"wt")?.use{it.write(encrypted)}?:error("Arquivo indisponível")}finally{encrypted.fill(0)}
                 }
@@ -52,7 +53,7 @@ import java.io.ByteArrayOutputStream
         }
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
-    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
+    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
     OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
     OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},label={Text("Confirmar senha para exportar")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
     Button(enabled=!busy&&password.length>=12&&password==confirmation,onClick={onStart();pending=password.toCharArray();password="";confirmation="";busy=true;try{create.launch("mundo-magia.mmb")}catch(_:Exception){pending?.fill('\u0000');pending=null;busy=false;message="Seletor indisponível"}}){Text("Exportar backup protegido")}

@@ -15,5 +15,5 @@ import br.com.mundomagia.domain.*
             label={Text(when(s){Sensitivity.STANDARD->"Padrão";Sensitivity.STRICT->"Rigorosa";Sensitivity.VERY_STRICT->"Muito rigorosa"})})
     }
     Text(status)
-    Text("Configuração local; não vincula varinha, não autoriza automação e não faz parte do backup atual.")
+    Text("Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
 }

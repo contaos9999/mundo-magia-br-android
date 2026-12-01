@@ -21,7 +21,14 @@ data class AdventureProgressRow(val profileId:String,val story:String,val versio
 data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:Int,val paused:Boolean)
 @Entity(tableName="personal_spells",foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId"),Index(value=["profileId","normalizedName"],unique=true),Index(value=["profileId","firstGesture","secondGesture"],unique=true)])
 data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val name:String,val normalizedName:String,val firstGesture:String,val secondGesture:String,val effect:String)
+@Entity(tableName="profile_practice_preferences",foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)])
+data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,val modality:String,val sensitivity:String)
 @Dao interface LocalDao {
+    @Query("SELECT * FROM profile_practice_preferences WHERE profileId=:id") suspend fun practicePreferences(id:String):ProfilePracticeRow?
+    @Query("SELECT * FROM profile_practice_preferences ORDER BY profileId") suspend fun allPracticePreferences():List<ProfilePracticeRow>
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun importPracticePreferences(row:ProfilePracticeRow):Long
+    @Upsert suspend fun savePracticePreferences(row:ProfilePracticeRow)
+
     @Query("SELECT * FROM personal_spells WHERE profileId=:profileId ORDER BY normalizedName,id") suspend fun personalSpells(profileId:String):List<PersonalSpellRow>
     @Query("SELECT * FROM personal_spells WHERE profileId=:profileId ORDER BY normalizedName,id") fun observePersonalSpells(profileId:String):kotlinx.coroutines.flow.Flow<List<PersonalSpellRow>>
     @Query("SELECT * FROM personal_spells ORDER BY profileId,normalizedName,id") suspend fun allPersonalSpells():List<PersonalSpellRow>
@@ -65,7 +72,7 @@ data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val n
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1") suspend fun attempts(profileId:String):Int
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1") suspend fun successes(profileId:String):Int
 }
-@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class],version=8,exportSchema=true)
+@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=9,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
     abstract fun dao():LocalDao
     companion object {
@@ -112,10 +119,15 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)")
             }
         }
+        val MIGRATION_8_9=object:Migration(8,9){
+            override fun migrate(db:SupportSQLiteDatabase){
+                db.execSQL("CREATE TABLE IF NOT EXISTS profile_practice_preferences (profileId TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, modality TEXT NOT NULL, sensitivity TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            }
+        }
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8).build().also{instance=it}
+                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9).build().also{instance=it}
         }
     }
 }
