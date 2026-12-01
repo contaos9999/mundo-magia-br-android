@@ -1518,5 +1518,29 @@
     "method": "returningHomeStopsSimulationAndKeepsEmergencyStopReachable",
     "scope": "Navegação na atividade real, cabeçalhos acessíveis e parada fixa com encerramento comprovado no simulador. TalkBack, contraste e alvos táteis dos fluxos restantes requerem validação.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "everyEditorialSpellHasUniqueGuideAndCompletesOnlyInOrder",
+    "scope": "52 guias editoriais versionados, distintos, usados pelo treino virtual; pronúncia revisada/licenciamento/gestos físicos não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-07-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "everyEditorialSpellHasUniqueGuideAndCompletesOnlyInOrder",
+    "scope": "Treino real do domínio em todos 52 verbetes, sequência, tentativas negativas e retry; áudio e gesto físico pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-07-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "staleCancelledAndExpiredGuidesCannotAdvance",
+    "scope": "Treino virtual cancela, expira e rejeita trace anterior; integração física não comprovada.",
+    "coverage": "PARTIAL"
   }
 ]

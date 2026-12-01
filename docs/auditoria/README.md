@@ -33,3 +33,5 @@ O manifesto execution_routes.json identifica individualmente os 257 casos, sem a
 Candidatos completos adicionais: T-RF-27-02 (falha parcial e resumo efetivo), T-RF-32-02 (revogação e bloqueio de fila) e T-RF-28-01 (fuso, limites, DST). O port de falhas é fixture explícita e não representa atuação física; não comprova pontualidade do WorkManager. Aguardar quatro APIs.
 
 Porta PersonalModelPort consumida pelo painel e pelo reconhecimento local, alimentada por PersonalCatalogueSource real. Flag de sessão para desligar reconhecimento personalizado; ao desabilitar cancela a sessão e narração. Contratos T-INT-120/121 candidatos completos com fonte Room, flag, colisão, indisponibilidade e isolamento. Sem inferir prova acústica ou vínculo físico. Quatro APIs obrigatórias.
+
+Guia editorial virtual v1 para todos os 52 verbetes, sessão exclusiva por perfil, sequência de etapas, rejeição de trace físico, replay, cancelamento e expiração. Três novos vínculos parciais; 193 vínculos totais. Não registrar gesto oficial, áudio revisado ou certificação física.

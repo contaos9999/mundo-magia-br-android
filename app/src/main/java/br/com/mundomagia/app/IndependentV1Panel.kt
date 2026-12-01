@@ -29,6 +29,7 @@ import java.util.UUID
     var difficulty by remember{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
     var favoritesOnly by remember{mutableStateOf(false)}
+    var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
     var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
     suspend fun refresh(profileId: String?){
@@ -37,7 +38,7 @@ import java.util.UUID
         active=next.active
         onSelectedProfile(next.active?.id)
     }
-    fun clearActive(){active=null;attempts=0;successes=0;favorites=emptySet();favoritesOnly=false}
+    fun clearActive(){active=null;attempts=0;successes=0;favorites=emptySet();favoritesOnly=false;guideSpell=null}
     LaunchedEffect(dao) {
         try {
             refresh(selectedProfileId)
@@ -118,7 +119,7 @@ import java.util.UUID
     LocalBackupPanel(db,onRestored={clearActive();scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
     HorizontalDivider()
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
-    Text("52 verbetes editoriais para consulta; compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
+    Text("52 verbetes com guias de treino virtual. Compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true)
     Row { FilterChip(selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
         FilterChip(selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")}) }
@@ -129,6 +130,10 @@ import java.util.UUID
         Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
         OutlinedButton(enabled=speech.ttsReady&&!speech.listening,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}
         val profile=active
+        if(profile!=null){
+            OutlinedButton(onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
+            if(guideSpell==spell.id)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,threshold.threshold)}
+        }
         if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
             busy=true
             scope.launch{try{if(spell.id in favorites)dao.removeFavorite(profile.id,spell.id) else dao.addFavorite(FavoriteRow(profile.id,spell.id));refresh(profile.id)}
