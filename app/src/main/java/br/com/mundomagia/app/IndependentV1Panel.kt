@@ -106,7 +106,7 @@ import java.util.UUID
             null->Text("Treino preferido indisponível até carregar as preferências.")
         }
         HorizontalDivider()
-        SchoolPanel(db,p,ready&&!busy,onProfileChange)
+        SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
         HorizontalDivider()
         AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
         HorizontalDivider()
@@ -114,9 +114,9 @@ import java.util.UUID
         HorizontalDivider()
         key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech)}
         HorizontalDivider()
-        key(p.id){MiniGamesPanel(db,p)}
+        key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null)}
         HorizontalDivider()
-        AdditionalAdventurePanel(db,p,speech,onProfileChange)
+        AdditionalAdventurePanel(db,p,speech,onProfileChange,stopEpoch,minConfidence,effectivePreferences!=null)
         HorizontalDivider()
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity)
         HorizontalDivider()

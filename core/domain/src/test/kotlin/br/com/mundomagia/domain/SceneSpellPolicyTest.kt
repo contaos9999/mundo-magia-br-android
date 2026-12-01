@@ -24,4 +24,17 @@ class SceneSpellPolicyTest {
         val revoked=ArmedSceneSpell(scene,1000);revoked.revoke();assertFalse(revoked.accept(event,1200,wall,true,true))
         assertFalse(ArmedSceneSpell(scene,1000).accept(event,16000,wall,true,true))
     }
+    @Test fun independentMatterPermitsOnlyExplicitLightSpells(){
+        val matter=scene.copy(provider=SceneProvider.INDEPENDENT_MATTER,base="https://controller.example",steps=listOf(ResidentialStep("lamp",true)))
+        assertTrue(matter.valid())
+        assertFalse(matter.copy(spellId="accio").valid())
+        assertFalse(matter.copy(spellId="nox").valid())
+        val off=matter.copy(steps=listOf(ResidentialStep("lamp",false)),spellId="nox")
+        assertTrue(off.valid())
+        val grant=ArmedSceneSpell(matter,1000)
+        assertFalse(grant.accept(event.copy(source=Source.SIMULATED),1200,wall,true,true))
+        assertTrue(grant.accept(event,1200,wall,true,true))
+        assertFalse(grant.accept(event,1200,wall,true,true))
+    }
+
 }

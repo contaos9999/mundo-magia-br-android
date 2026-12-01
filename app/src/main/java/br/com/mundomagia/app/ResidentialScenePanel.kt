@@ -80,8 +80,8 @@ internal object ResidentialSceneStorage {
     fun execute(s:ResidentialScene,voice:Boolean){
         if(voice&&(s.spellId==null||s !in saved.orEmpty())){status="Salve a associação antes de armar.";return}
         if(voice&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pending=null;permission.launch(Manifest.permission.RECORD_AUDIO);return}
-        if (s.provider == SceneProvider.INDEPENDENT_MATTER && (voice || !PrivateRoomClient.validSecret(token))) {
-            status = "Confira a chave do controlador Matter e autorize a cena manualmente."
+        if (s.provider == SceneProvider.INDEPENDENT_MATTER && !PrivateRoomClient.validSecret(token)) {
+            status = "Confira a chave do controlador Matter e autorize a cena."
             return
         }
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
@@ -93,7 +93,7 @@ internal object ResidentialSceneStorage {
                 if(!verified||!active.get()||epoch!=expected){status="Autorização recusada.";return@launch}
                 if(voice){
                     val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
-                    speech.listen{word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
+                    speech.listenWithThreshold(.95){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
                     status="Diga "+SpellBook.byId(s.spellId!!)?.name+"; sessão única."
                     val listeningSince=SystemClock.elapsedRealtime()
                     while(active.get()&&epoch==expected&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)
@@ -108,6 +108,10 @@ internal object ResidentialSceneStorage {
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
                     fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
                     fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted)}==true
+                    if(s.provider==SceneProvider.INDEPENDENT_MATTER){
+                        val discovered=IndependentMatterClient.discover(s.base,String(secret),permitted).map{it.first}.toSet()
+                        require(s.steps.all{it.resource in discovered}&&permitted())
+                    }
                     val port=object:ResidentialPort{
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
                             SceneProvider.HUE->hue.read(light(step))
@@ -146,10 +150,10 @@ internal object ResidentialSceneStorage {
     OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy)
     OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy)
     OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy)
-    if (provider != SceneProvider.INDEPENDENT_MATTER) {
+    run {
         Text("Feitiço associado")
         FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") })
-        for (id in SceneSpellPolicy.supported.sorted()) {
+        for (id in SceneSpellPolicy.supported.filter{provider!=SceneProvider.INDEPENDENT_MATTER||it in setOf("lumos","nox")}.sorted()) {
             FilterChip(selected = spellId == id, enabled = !busy, onClick = { spellId = id },
                 label = { Text(SpellBook.byId(id)!!.name) })
         }
@@ -173,7 +177,7 @@ internal object ResidentialSceneStorage {
     OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
     Button(enabled=!busy,onClick={voiceMode=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
-    Button(enabled=!busy && provider != SceneProvider.INDEPENDENT_MATTER,onClick={voiceMode=true;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
+    Button(enabled=!busy,onClick={voiceMode=true;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
     pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text(if(voiceMode)"Autorizar cena por voz" else "Confirmar ação residencial")},text={Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)},confirmButton={Button(onClick={execute(s,voiceMode)}){Text(if(voiceMode)"Autorizar e ouvir" else "Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
     OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
     Text(status)

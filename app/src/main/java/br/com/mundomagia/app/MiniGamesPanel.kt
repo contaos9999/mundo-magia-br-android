@@ -11,7 +11,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow){
+@Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStart:()->Unit,minimum:Double,voiceEnabled:Boolean){
     val dao=db.dao()
     val scope=rememberCoroutineScope()
     var kind by remember{mutableStateOf(MiniGameKind.MEMORY)}
@@ -59,23 +59,29 @@ import kotlinx.coroutines.launch
     for(k in MiniGameKind.entries){
         val unlocked=MiniGame.unlocked(k,records.mapValues{it.value.rounds})
         val label=when(k){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}
-        FilterChip(selected=k==kind,onClick={select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")})
+        FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")})
     }
     Text("Rodadas concluídas: "+state.correct+"/3")
     if(!state.finished){
         if(kind==MiniGameKind.MEMORY){
-            if(reveal)Text("Memorize: "+game.sequence().mapNotNull{SpellBook.byId(it)?.name}.joinToString(" · "))
-            OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={reveal=!reveal;game.resetInput()}){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
-        }else Text(game.question())
+            if(reveal){
+                val prompt="Memorize: "+game.sequence().mapNotNull{SpellBook.byId(it)?.name}.joinToString(" · ")
+                Text(prompt)
+                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt)}){Text("Ouvir sequência")}
+            }
+            OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
+        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={onStart();speech.speakText(game.question())}){Text("Ouvir pergunta")}}
         val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","orchideous") else game.sequence().sorted()
-        for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={
-            if(busy||!ready)return@OutlinedButton
+        fun submit(id:String){
+            if(busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
             val old=state.round
             val ok=game.submit(id)
             val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
             if(game.state.round!=old){reveal=true;persist(message)}else feedback=message
-        }){Text(SpellBook.byId(id)?.name?:id)}
-        OutlinedButton(enabled=ready&&!busy,onClick={game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
+        }
+        for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id)}){Text(SpellBook.byId(id)?.name?:id)}
+        VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),voiceEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),speech,stopEpoch,onStart,minimum,::submit)
+        OutlinedButton(enabled=ready&&!busy,onClick={onStart();game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
     }else Text("Desafio completo! Progresso salvo.")
     Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }

@@ -6,7 +6,7 @@ import br.com.mundomagia.domain.SchoolBook
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@Composable fun SchoolPanel(db:LocalDatabase,profile:ProfileRow,enabled:Boolean,onStart:()->Unit) {
+@Composable fun SchoolPanel(db:LocalDatabase,profile:ProfileRow,enabled:Boolean,onStart:()->Unit,speech:LocalSpeechLab) {
     val dao=db.dao();val scope=rememberCoroutineScope()
     var completed by remember(profile.id){mutableStateOf<Set<String>>(emptySet())}
     var ready by remember(profile.id){mutableStateOf(false)}
@@ -33,7 +33,9 @@ import kotlinx.coroutines.launch
     if(lesson==null){Text("Currículo local concluído!");return}
     Text("Ano "+lesson.year+" — "+lesson.title,style=MaterialTheme.typography.titleMedium)
     Text(lesson.story)
+    OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(lesson.story.take(500))}){Text("Ouvir lição")}
     Text(lesson.question)
+    OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((lesson.question+". "+lesson.options.joinToString(". ")).take(500))}){Text("Ouvir pergunta e alternativas")}
     for((i,answer) in lesson.options.withIndex())FilterChip(selected=choice==i,onClick={choice=i},enabled=enabled&&!busy,label={Text(answer)})
     Button(enabled=enabled&&!busy&&choice in lesson.options.indices,onClick={
         onStart();busy=true

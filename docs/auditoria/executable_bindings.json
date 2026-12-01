@@ -1646,5 +1646,37 @@
     "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
     "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualSpellInputTest",
+    "method": "gameAnswersAreBoundToProfileStepAndSingleUse",
+    "scope": "Entrada de voz local em jogo com perfil/etapa e uso único; motor real MiniGame.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualSpellInputTest",
+    "method": "adventureAcceptsExactCanonicalChoiceWithoutChoosingAlternateBranch",
+    "scope": "Escolha canônica da aventura real pelo mesmo catálogo; ramo textual alternativo não executado por voz.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SceneSpellPolicyTest",
+    "method": "independentMatterPermitsOnlyExplicitLightSpells",
+    "scope": "Associação Lumos/Nox para controlador Matter independente, sem Accio ou simulação; integração física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-07-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualSpellInputTest",
+    "method": "gameAnswersAreBoundToProfileStepAndSingleUse",
+    "scope": "Sessão de jogo não emite AutomationIntent; não comprova fluxo inteiro em UI.",
+    "coverage": "PARTIAL"
   }
 ]

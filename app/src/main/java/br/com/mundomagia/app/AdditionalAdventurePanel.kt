@@ -5,7 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit){
+@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,voiceEnabled:Boolean){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
     var story by remember(profile.id){mutableStateOf(AdventureBook.stories.first())}
     var run by remember(profile.id){mutableStateOf<AdventureRun?>(null)}
@@ -34,8 +34,10 @@ import kotlinx.coroutines.*
     if(n!=null){
         Text(n.text)
         OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(n.text)}){Text("Ouvir narração local")}
-        for((i,c) in n.choices.withIndex())Button(enabled=!busy&&!paused,onClick={change{it.choose(i)}}){Text(c.label)}
-        OutlinedButton(enabled=!busy,onClick={change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}){Text(if(paused)"Retomar" else "Pausar")}
+        for((i,c) in n.choices.withIndex())Button(enabled=!busy&&!paused,onClick={onStart();change{it.choose(i)}}){Text(c.label)}
+        val spells=AdventureSpellChoices.options(n)
+        VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,voiceEnabled&&!busy&&!paused&&!n.complete,speech,stopEpoch,onStart,minimum){id->spells[id]?.let{i->change{it.choose(i)}}}
+        OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}){Text(if(paused)"Retomar" else "Pausar")}
         if(n.complete)Text("Missão concluída.")
     }
     Text(status)
