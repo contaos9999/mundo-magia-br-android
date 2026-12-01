@@ -40,6 +40,21 @@ def emit(version,output):
         assertTrue(db.dao().personalSpells(Q).isEmpty())
     }
     ''' if schema >= 8 else ""
+    practice_verify = '''
+        assertTrue(dao.allPracticePreferences().isEmpty())
+        val repo = ProfilePracticeRepository(db, ProfilePracticeStore(context))
+        assertEquals(ProfilePracticePreferences(), repo.read(P))
+        assertEquals(ProfilePracticePreferences(), repo.read(Q))
+        repo.save(P, ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT))
+        assertEquals(ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT), repo.read(P))
+        assertEquals(ProfilePracticePreferences(), repo.read(Q))
+        val currentArchive = LocalBackup.export(db, "backup-upgrade-fixture".toCharArray())
+        val currentClean = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
+        try {
+            assertEquals(2, LocalBackup.restore(currentClean, currentArchive, "backup-upgrade-fixture".toCharArray()))
+            assertEquals(dao.allPracticePreferences(), currentClean.dao().allPracticePreferences())
+        } finally { currentClean.close() }
+    ''' if schema >= 9 else ""
     backup_seed = '''
         val backup = LocalBackup.export(db, "backup-upgrade-fixture".toCharArray())
         context.openFileOutput("historical-upgrade.mmb", 0).use { it.write(backup) }
@@ -110,6 +125,7 @@ class HistoricalUpgradeTest{{
         {school_verify}
         {personal_verify}
         {backup_verify}
+        {practice_verify}
         val settings=LocalPreferencesStore(context).read()
         assertFalse(settings.sound);assertEquals(Sensitivity.STRICT,settings.sensitivity)
         assertTrue(ParentPinVault(context).enrolled())

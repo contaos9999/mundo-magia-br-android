@@ -995,23 +995,23 @@
     "caseId": "T-RF-37-01",
     "stage": "android",
     "classname": "br.com.mundomagia.app.CumulativeStorageTest",
-    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
-    "scope": "Todos os schemas SQLite 1–7 migram via Room para 8, validação efetiva de esquema e dados.",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Todos os schemas SQLite 1–8 migram via Room para 9, validação efetiva de esquema e dados.",
     "coverage": "COMPLETE"
   },
   {
     "caseId": "T-RNF-14",
     "stage": "android",
     "classname": "br.com.mundomagia.app.CumulativeStorageTest",
-    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
-    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–8, migração para 9, dados preservados e novo feitiço; não instala APK histórico.",
     "coverage": "PARTIAL"
   },
   {
     "caseId": "T-RF-25-02",
     "stage": "android",
     "classname": "br.com.mundomagia.app.CumulativeStorageTest",
-    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
     "scope": "Banco histórico schema 4 migrado pelo Room real, exportação criptografada e importação em banco limpo, repetição recusada, créditos e medalhas preservados sem duplicação.",
     "coverage": "COMPLETE"
   },
@@ -1019,8 +1019,8 @@
     "caseId": "E2E-023",
     "stage": "android",
     "classname": "br.com.mundomagia.app.CumulativeStorageTest",
-    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
-    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–8, migração para 9, dados preservados e novo feitiço; não instala APK histórico.",
     "coverage": "PARTIAL"
   },
   {

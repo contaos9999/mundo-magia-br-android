@@ -32,7 +32,7 @@ class CumulativeStorageTest {
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_normalizedName ON personal_spells(profileId,normalizedName)",
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)")
     )
-    @Test fun everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows()=runBlocking{
+    @Test fun everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val p=UUID.randomUUID().toString()
         val a=UUID.randomUUID().toString();val m=UUID.randomUUID().toString()

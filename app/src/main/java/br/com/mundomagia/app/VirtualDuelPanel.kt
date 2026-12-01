@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 @Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault){
@@ -41,8 +42,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         scope.launch{
             try{
                 val authorized=selected=="virtual-bot"||withContext(Dispatchers.IO){pinVault.verify(pass)}
-                // A bot requires no PIN; the session generation must still be visible before accepting moves.
-                if(!authorized||session!=expected||(epoch!=expected&&selected!="virtual-bot")){session=null;message="Duelo não autorizado.";return@launch}
+                // Wait for Compose to observe the central stop generation before starting either mode.
+                if(authorized&&epoch==expected-1)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it!=expected-1}}
+                if(!authorized||session!=expected||epoch!=expected){session=null;message="Duelo não autorizado.";return@launch}
                 val g=VirtualDuel(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime())
                 game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null
                 message="Duelo iniciado."
