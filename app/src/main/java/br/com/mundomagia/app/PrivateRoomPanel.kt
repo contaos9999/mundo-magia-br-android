@@ -48,7 +48,20 @@ import br.com.mundomagia.domain.DuelMove
             val turn=state?.turn;busy=true
             scope.launch{try{val result=withContext(Dispatchers.IO){PrivateRoomClient.state(current,turn,move){active.get()}}
                 if(active.get()){state=result;status="Estado confirmado pelo servidor."}
-            }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="Conexão encerrada ou resultado incerto. Nenhuma repetição automática; arena local disponível."}finally{busy=false}}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: RoomUnavailable) {
+                if (active.get()) {
+                    state = null
+                    status = "Conexão indisponível. Atualize o estado ao reconectar. A jogada anterior pode ter sido registrada."
+                }
+            } catch (_: Exception) {
+                clear()
+                status = "Sessão recusada ou dados da sala inválidos. A arena local está disponível."
+            } finally {
+                busy = false
+            }
+        }
         }
         Button(enabled=!busy,onClick={execute(null)}){Text("Atualizar estado")}
         state?.let{s->

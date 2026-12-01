@@ -1,4 +1,5 @@
 import unittest,ssl,tempfile,subprocess,threading,json,urllib.request,urllib.error
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from server import Rooms,Rejected,Server,token
 class PrivateRoomTest(unittest.TestCase):
@@ -38,9 +39,32 @@ class PrivateRoomTest(unittest.TestCase):
                         self.assertEqual("close",reply.headers.get("Connection"))
                         return json.load(reply)
                 host=post("create",owner,{})
-                guest=post("join",host["invite"],{"room":host["room"]})
-                body={"room":host["room"],"event":token(),"turn":0,"move":"ATTACK"}
-                self.assertEqual([100,80],post("move",host["token"],body)["life"])
+                room = {"room": host["room"]}
+                other = post("create", owner, {})
+                with self.assertRaises(urllib.error.HTTPError):
+                    post("join", host["invite"], {"room": other["room"]})
+
+                def race(op, bearer, payload):
+                    start = threading.Barrier(2)
+                    def attempt():
+                        start.wait(timeout=3)
+                        try:
+                            return post(op, bearer, payload)
+                        except urllib.error.HTTPError as error:
+                            with error:
+                                self.assertEqual(403, error.code)
+                            return None
+                    with ThreadPoolExecutor(2) as clients:
+                        attempts = [clients.submit(attempt), clients.submit(attempt)]
+                        results = [future.result(timeout=5) for future in attempts]
+                    self.assertEqual(1, sum(result is not None for result in results))
+                    return next(result for result in results if result is not None)
+
+                guest = race("join", host["invite"], room)
+                with self.assertRaises(urllib.error.HTTPError):
+                    post("state", guest["token"], {"room": other["room"]})
+                body = {**room, "event": token(), "turn": 0, "move": "ATTACK"}
+                self.assertEqual([100, 80], race("move", host["token"], body)["life"])
                 self.assertEqual(1,post("state",guest["token"],{"room":host["room"]})["turn"])
                 with self.assertRaises(urllib.error.HTTPError):post("move",host["token"],body)
                 with self.assertRaises(urllib.error.URLError):post("state",guest["token"],{"room":host["room"]},ssl.create_default_context())

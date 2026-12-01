@@ -4,6 +4,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
+import java.io.IOException
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import java.security.SecureRandom
@@ -11,6 +12,8 @@ import java.security.SecureRandom
 internal class PrivateRoom(val endpoint:HttpUrl,val room:String,val token:String,val role:Int,val invite:String?){
     override fun toString()="PrivateRoom(redacted)"
 }
+internal class RoomUnavailable : IOException()
+
 internal data class PrivateRoomState(val joined:Boolean,val turn:Int,val life:List<Int>,val shield:List<Boolean>,val outcome:String?)
 internal object PrivateRoomClient{
     private val secret=Regex("[0-9a-f]{64}")
@@ -34,11 +37,20 @@ internal class PrivateRoomTransport(private val client:OkHttpClient){
         val call=client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+key).header("Connection","close")
             .post(data.toString().toRequestBody("application/json".toMediaType())).build())
         check(active())
-        call.execute().use{response->
-            require(active()&&response.code==200)
-            val source=checkNotNull(response.body).source()
-            require(!source.request(4097))
-            return JSONObject(source.readUtf8())
+        try {
+            call.execute().use { response ->
+                check(active())
+                if (response.code in setOf(502, 503, 504)) throw RoomUnavailable()
+                require(response.code == 200)
+                val source = checkNotNull(response.body).source()
+                require(!source.request(4097))
+                return JSONObject(source.readUtf8())
+            }
+        } catch (e: javax.net.ssl.SSLException) {
+            throw e
+        } catch (_: IOException) {
+            check(active())
+            throw RoomUnavailable()
         }
     }
     fun connect(base:HttpUrl,key:String,room:String?,active:()->Boolean):PrivateRoom{

@@ -47,4 +47,10 @@ jobs:
           sleep 12
           kill -0 "$pid"
           (cd "$fabric"; HOME="$fabric" "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric")
-          python3 integrations/matter/native_lab.py "$tool" "$fabric"
+          python3 integrations/matter/native_lab.py "$tool" "$fabric" --evidence matter-native-evidence.json
+      - name: Publish sanitized native Matter observations
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-matter-https-evidence
+          path: matter-native-evidence.json
+          if-no-files-found: error
