@@ -35,3 +35,5 @@ Candidatos completos adicionais: T-RF-27-02 (falha parcial e resumo efetivo), T-
 Porta PersonalModelPort consumida pelo painel e pelo reconhecimento local, alimentada por PersonalCatalogueSource real. Flag de sessão para desligar reconhecimento personalizado; ao desabilitar cancela a sessão e narração. Contratos T-INT-120/121 candidatos completos com fonte Room, flag, colisão, indisponibilidade e isolamento. Sem inferir prova acústica ou vínculo físico. Quatro APIs obrigatórias.
 
 Guia editorial virtual v1 para todos os 52 verbetes, sessão exclusiva por perfil, sequência de etapas, rejeição de trace físico, replay, cancelamento e expiração. Três novos vínculos parciais; 193 vínculos totais. Não registrar gesto oficial, áudio revisado ou certificação física.
+
+Preferências de modalidade e sensibilidade do treino virtual persistem por UUID no DataStore; limiar efetivo nunca inferior ao global/adaptativo. Teste de reabertura, isolamento e esquema incompatível. Sem vínculo físico de varinha nem inclusão no backup atual. 196 vínculos programados.

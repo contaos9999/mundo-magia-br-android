@@ -1542,5 +1542,29 @@
     "method": "staleCancelledAndExpiredGuidesCannotAdvance",
     "scope": "Treino virtual cancela, expira e rejeita trace anterior; integração física não comprovada.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticePreferencesTest",
+    "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
+    "scope": "Preferências por UUID persistidas em DataStore reaberto, modo/sensibilidade separados, alteração não afeta configuração geral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticePreferencesTest",
+    "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
+    "scope": "Modalidade preferida persistente e consumida no perfil; associação física de varinha ainda pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticePreferencesTest",
+    "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
+    "scope": "DataStore real, preferências globais e por perfil preservadas, esquema futuro bloqueado; nenhuma autorização física.",
+    "coverage": "PARTIAL"
   }
 ]

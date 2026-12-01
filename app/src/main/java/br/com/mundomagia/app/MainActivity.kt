@@ -133,7 +133,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
-                                            selectedProfileId, { selectedProfileId = it },
+                                            selectedProfileId, { selectedProfileId = it }, preferences,
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)

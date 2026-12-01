@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences=LocalPreferences()){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -32,6 +32,17 @@ import java.util.UUID
     var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
     var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
+    val practiceStore=remember(context){ProfilePracticeStore(context)}
+    var profilePreferences by remember(active?.id){mutableStateOf<ProfilePracticePreferences?>(null)}
+    var practiceStatus by remember(active?.id){mutableStateOf("Carregando preferências do perfil.")}
+    var savingPractice by remember(active?.id){mutableStateOf(false)}
+    val preferenceProfile=active?.id
+    LaunchedEffect(preferenceProfile){
+        profilePreferences=null
+        if(preferenceProfile!=null)try{profilePreferences=practiceStore.read(preferenceProfile);practiceStatus="Preferências do perfil carregadas."}
+        catch(e:CancellationException){throw e}catch(_:Exception){practiceStatus="Preferências incompatíveis; treino configurável indisponível."}
+    }
+    val minConfidence=profilePreferences?.threshold(globalPreferences,threshold)?:1.0
     suspend fun refresh(profileId: String?){
         val next=ProfileSnapshots.load(db,profileId)
         profiles=next.profiles;attempts=next.attempts;successes=next.successes;favorites=next.favorites
@@ -80,7 +91,19 @@ import java.util.UUID
             val accepted=candidate.spellId==g.id
             scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p.id);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
-        MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange)
+        ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
+            if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id
+                scope.launch{try{practiceStore.save(selected,next);if(active?.id==selected){profilePreferences=next;practiceStatus="Preferências salvas."}}
+                catch(e:CancellationException){throw e}catch(_:Exception){if(active?.id==selected)practiceStatus="Falha ao salvar; configuração anterior mantida."}
+                finally{if(active?.id==selected)savingPractice=false}}
+            }
+        },practiceStatus)
+        when(profilePreferences?.modality){
+            PracticeModality.COMBINED->MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange,minConfidence)
+            PracticeModality.VOICE->LocalSpeechPanel(speech,onProfileChange)
+            PracticeModality.TOUCH->Text("Modalidade preferida: treino por toque abaixo.")
+            null->Text("Treino preferido indisponível até carregar as preferências.")
+        }
         HorizontalDivider()
         SchoolPanel(db,p,ready&&!busy,onProfileChange)
         HorizontalDivider()
@@ -100,13 +123,13 @@ import java.util.UUID
         HorizontalDivider()
         AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
-        TouchTrainingPad(target,ready&&!busy,onStart=onProfileChange,onComplete={points->
+        TouchTrainingPad(target,ready&&!busy&&profilePreferences!=null&&!savingPractice,onStart=onProfileChange,onComplete={points->
             if(!busy){
                 busy=true
                 val now=SystemClock.elapsedRealtime()
                 val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
-                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,threshold.threshold)
-                val expected=target;val feedback=LocalTutor.assess(expected,result,threshold.threshold,speech.speaking);val accepted=feedback.verdict==TutorVerdict.ACCEPTED
+                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,minConfidence)
+                val expected=target;val feedback=LocalTutor.assess(expected,result,minConfidence,speech.speaking);val accepted=feedback.verdict==TutorVerdict.ACCEPTED
                 scope.launch{try{
                     dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))
                     refresh(p.id);status=feedback.text
@@ -132,7 +155,7 @@ import java.util.UUID
         val profile=active
         if(profile!=null){
             OutlinedButton(onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
-            if(guideSpell==spell.id)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,threshold.threshold)}
+            if(guideSpell==spell.id&&profilePreferences!=null&&!savingPractice)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence)}
         }
         if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
             busy=true

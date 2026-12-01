@@ -13,7 +13,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
 import java.util.UUID
 
-@Composable fun MultimodalTrainingPanel(profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun MultimodalTrainingPanel(profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit,minConfidence:Double=.85){
     val context=LocalContext.current
     var target by remember(profile.id){mutableStateOf(LabGesture.UP)}
     var fusion by remember(profile.id){mutableStateOf<MixedTrainingFusion?>(null)}
@@ -24,7 +24,7 @@ import java.util.UUID
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){status=if(it)"Permissão concedida; inicie novamente." else "Microfone recusado."}
     fun close(){fusion?.close();fusion=null;activeEpoch=null}
     fun offer(c:RecognitionCandidate){
-        if(activeEpoch!=currentEpoch)return
+        if(activeEpoch!=currentEpoch||c.confidence<minConfidence)return
         val result=fusion?.offer(c,SystemClock.elapsedRealtime(),speech.speaking)
         if(result!=null){close();speech.stop();status="Treino confirmado: "+(SpellBook.byId(result)?.name?:result)+". Nenhuma ação física."}
         else status="Candidato recebido; aguardando combinação válida."
@@ -45,9 +45,9 @@ import java.util.UUID
     TouchTrainingPad(target,activeEpoch==stopEpoch,onStart={},onComplete={points->
         val now=SystemClock.elapsedRealtime()
         val cal=MotionCalibrator.calibrate(profile.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
-        val candidate=TrajectoryRecognizer.recognize(GestureTrace(profile.id,Source.SIMULATED,points,true),cal,now,.85)
+        val candidate=TrajectoryRecognizer.recognize(GestureTrace(profile.id,Source.SIMULATED,points,true),cal,now,minConfidence)
         val gesture=LabGesture.entries.firstOrNull{it.id==candidate.spellId}
-        if(gesture==null||speech.speaking)status=LocalTutor.assess(target,candidate,.85,speech.speaking).text+" Nenhum efeito."
+        if(gesture==null||speech.speaking)status=LocalTutor.assess(target,candidate,minConfidence,speech.speaking).text+" Nenhum efeito."
         else offer(RecognitionCandidate(Modality.MOTION,TrainingGestureMap.entries.getValue(gesture),profile.id,id,Source.SIMULATED,candidate.confidence,now))
     })
     OutlinedButton(onClick={close();onStopAll();status="Treino cancelado."}){Text("Cancelar treino combinado")}
