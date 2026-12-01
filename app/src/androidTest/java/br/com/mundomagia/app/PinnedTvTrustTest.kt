@@ -8,12 +8,14 @@ import org.junit.Assert.*
 import org.junit.runner.RunWith
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
+import java.io.IOException
+import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import javax.net.ssl.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import okhttp3.Dns
 import okhttp3.Request
 import okhttp3.tls.HeldCertificate
 import okhttp3.tls.HandshakeCertificates
@@ -84,22 +86,24 @@ class PinnedTvTrustTest{
     @Test fun lgProductionClientSendsDataOnlyToThePinnedIpAndLeaf() {
         val good = HeldCertificate.Builder().commonName("LG fixture").rsa2048().build()
         val other = HeldCertificate.Builder().commonName("Other LG fixture").rsa2048().build()
-        val target = checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS, "192.168.10.32", pin(good.certificate)))
+        val local = checkNotNull(NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>()
+            .firstOrNull { it.isSiteLocalAddress && !it.isLoopbackAddress })
+        val endpoint = checkNotNull(local.hostAddress)
+        val target = checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS, endpoint, pin(good.certificate)))
         val trust = checkNotNull(PinnedTvTrust.parse(target, good.certificatePem()))
-        val local = InetAddress.getLoopbackAddress()
-        val client = LgNativeRemote.pinnedClient(target, trust).newBuilder().dns(object : Dns {
-            override fun lookup(hostname: String): List<InetAddress> = listOf(local)
-        }).build()
+        val client = LgNativeRemote.pinnedClient(target, trust)
         val pool = Executors.newSingleThreadExecutor()
         try {
             val cases = listOf(
-                Triple(good, target.ip, true),
-                Triple(other, target.ip, false),
-                Triple(good, "192.168.10.33", false),
+                Triple(good, local, true),
+                Triple(other, local, false),
+                Triple(good, InetAddress.getByName("127.0.0.1"), false),
             )
-            for ((certificate, host, permit) in cases) {
+            for ((certificate, bindAddress, permit) in cases) {
                 val tls = HandshakeCertificates.Builder().heldCertificate(certificate).build().sslContext()
-                (tls.serverSocketFactory.createServerSocket(0, 1, local) as SSLServerSocket).use { server ->
+                (tls.serverSocketFactory.createServerSocket(0, 1, bindAddress) as SSLServerSocket).use { server ->
                     server.soTimeout = 6000
                     val received = pool.submit<Boolean> {
                         (server.accept() as SSLSocket).use { socket ->
@@ -114,12 +118,13 @@ class PinnedTvTrustTest{
                                 )
                                 socket.outputStream.flush()
                                 true
-                            } catch (_: SSLException) {
+                            } catch (error: IOException) {
+                                if (permit) throw error
                                 false
                             }
                         }
                     }
-                    val request = Request.Builder().url("https://$host:${server.localPort}/").build()
+                    val request = Request.Builder().url("https://${bindAddress.hostAddress}:${server.localPort}/").build()
                     val result = runCatching { client.newCall(request).execute().use { it.code } }
                     if (permit) assertEquals(200, result.getOrThrow())
                     else assertTrue(result.exceptionOrNull() is SSLException)
