@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/matter-android-sdk.yml'
       - 'scripts/assemble_matter_android_sdk.py'
+      - 'scripts/fetch_matter_paa_snapshot.py'
+      - 'scripts/test_fetch_matter_paa_snapshot.py'
       - 'integrations/matter/android/commissioning-ipk.patch'
       - 'scripts/prepare_matter_android_java_deps.py'
       - 'scripts/matter-android-java-deps.sha256'
@@ -20,6 +22,26 @@ permissions:
 env:
   CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
 jobs:
+  attestation-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install distribution X509 validation library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-cryptography
+      - name: Test certificate validation and snapshot integrity
+        run: /usr/bin/python3 scripts/test_fetch_matter_paa_snapshot.py
+      - name: Collect production DCL evidence without enabling commissioning
+        run: /usr/bin/python3 scripts/fetch_matter_paa_snapshot.py "$RUNNER_TEMP/mmb-paa-review"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matter-production-paa-review
+          path: ${{ runner.temp }}/mmb-paa-review/
+          if-no-files-found: error
   upstream:
     strategy:
       fail-fast: false
