@@ -1,8 +1,26 @@
+import java.security.MessageDigest
+
 plugins { id("com.android.application"); kotlin("android"); id("org.jetbrains.kotlin.plugin.compose"); id("com.google.devtools.ksp") }
 val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
 // Opt-in laboratory only: real upstream JNI/JARs built from the verified revision.
 val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
 val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
+val narrationDir=providers.gradleProperty("mmbNarrationDir").orNull?.let{file(it)}
+if(narrationDir!=null){
+    val rows=narrationDir.resolve("SHA256SUMS").readLines().filter{it.isNotBlank()}.associate{line->
+        require(line.matches(Regex("[0-9a-f]{64}  assets/narration/([0-9a-f]{64}\\.ogg|inventory.txt)")))
+        line.substring(66) to line.substring(0,64)
+    }
+    val inventory=narrationDir.resolve("assets/narration/inventory.txt").readLines()
+    require(inventory.size in 200..255&&inventory.distinct().size==inventory.size&&inventory.all{it.matches(Regex("[0-9a-f]{64}"))})
+    require(rows.keys==inventory.map{"assets/narration/"+it+".ogg"}.toSet()+"assets/narration/inventory.txt")
+    rows.forEach{(path,expected)->
+        val source=narrationDir.resolve(path);require(source.isFile&&source.length()>0)
+        val digest=MessageDigest.getInstance("SHA-256")
+        source.inputStream().use{input->val buffer=ByteArray(65536);while(true){val size=input.read(buffer);if(size<0)break;digest.update(buffer,0,size)}}
+        require(digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==expected)
+    }
+}
 val matterJars=listOf("CHIPController.jar","CHIPInteractionModel.jar","OnboardingPayload.jar","AndroidPlatform.jar",
     "libMatterJson.jar","libMatterTlv.jar","CHIPClusters.jar","CHIPClusterID.jar")
 if(matterSdkDir!=null){
@@ -18,7 +36,7 @@ if(matterSdkDir!=null){
     expected.forEach{path->
         val source=matterSdkDir.resolve(path)
         require(source.isFile&&source.length()>0)
-        val digest=java.security.MessageDigest.getInstance("SHA-256")
+        val digest=MessageDigest.getInstance("SHA-256")
         source.inputStream().use{input->val buffer=ByteArray(65536);while(true){val size=input.read(buffer);if(size<0)break;digest.update(buffer,0,size)}}
         require(digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==sums[path])
     }
@@ -35,6 +53,11 @@ android {
         sourceSets.getByName("main").jniLibs.srcDir(matterSdkDir.resolve("jni"))
         sourceSets.getByName("androidTest").java.srcDir("src/matterSdkAndroidTest/java")
         defaultConfig.ndk.abiFilters.addAll(listOf("arm64-v8a","x86_64"))
+    }
+    if(narrationDir!=null){
+        sourceSets.getByName("main").assets.srcDir(narrationDir.resolve("assets"))
+        sourceSets.getByName("androidTest").java.srcDir("src/narrationAndroidTest/java")
+        androidResources.noCompress.add("ogg")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

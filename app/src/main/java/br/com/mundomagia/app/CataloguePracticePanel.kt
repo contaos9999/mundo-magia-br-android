@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
     Text("Etapas: "+progress+"/"+guide.size)
     FilterChip(selected=input==CatalogueInput.TRACE,enabled=practice==null,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
     FilterChip(selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
-    OutlinedButton(enabled=practice==null&&speech.ttsReady,onClick={onStopAll();speech.speakText(spell.name+". Treino virtual: "+guide.joinToString(", depois "){it.ptName()})}){Text("Ouvir instruções do guia")}
+    OutlinedButton(enabled=practice==null&&speech.ttsReady,onClick={onStopAll();speech.speakText(NarrationContent.guide(spell))}){Text("Ouvir instruções do guia")}
     Button(enabled=practice==null,onClick={
         onStopAll();session=stopEpoch+1;progress=0
         practice=CataloguePractice(spell.id,profileId,SystemClock.elapsedRealtime(),input)

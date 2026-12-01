@@ -8,6 +8,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -22,6 +24,14 @@ class LocalSpeechLab(private val context:Context) {
     private val main=Handler(Looper.getMainLooper())
     private var recognizer:SpeechRecognizer?=null
     private var tts:TextToSpeech?=null
+    private var player:MediaPlayer?=null
+    private val prerecorded=runCatching{
+        context.assets.open("narration/inventory.txt").bufferedReader().use{reader->
+            val rows=reader.readLines()
+            require(rows.size in 200..255&&rows.distinct().size==rows.size&&rows.all{it.matches(Regex("[0-9a-f]{64}"))})
+            rows.toSet()
+        }
+    }.getOrDefault(emptySet())
     private var generation=0L
     private var timer:Runnable?=null
     private var closed=false
@@ -29,7 +39,7 @@ class LocalSpeechLab(private val context:Context) {
     var speaking by mutableStateOf(false);private set
     private var localVoiceReady by mutableStateOf(false)
     private var soundAllowed by mutableStateOf(false)
-    val ttsReady get()=localVoiceReady&&soundAllowed
+    val ttsReady get()=(localVoiceReady||prerecorded.isNotEmpty())&&soundAllowed
     var status by mutableStateOf("Voz local: nenhuma sessão iniciada");private set
     var recognized by mutableStateOf<String?>(null);private set
     init{
@@ -54,6 +64,8 @@ class LocalSpeechLab(private val context:Context) {
         listening=false;speaking=false;recognized=null
         try{old?.cancel()}catch(_:Exception){};try{old?.destroy()}catch(_:Exception){}
         try{tts?.stop()}catch(_:Exception){}
+        val oldPlayer=player;player=null
+        runCatching{oldPlayer?.release()}
     }
     fun close(){closed=true;stop();try{tts?.shutdown()}catch(_:Exception){};tts=null;localVoiceReady=false}
     private fun deadline(token:Long,ms:Long){
@@ -123,14 +135,37 @@ class LocalSpeechLab(private val context:Context) {
             r.startListening(intent);deadline(token,10000)
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
     }
-    fun speak(spell:SpellEntry)=speakText(spell.name+". "+spell.meaning)
+    fun speak(spell:SpellEntry)=speakText(NarrationContent.spell(spell))
+    private fun playRecorded(text:String,token:Long):Boolean{
+        val key=NarrationContent.key(text)
+        if(key !in prerecorded)return false
+        return try{
+            val audio=MediaPlayer();player=audio
+            audio.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            audio.setVolume(.35f,.35f)
+            context.assets.openFd("narration/"+key+".ogg").use{fd->audio.setDataSource(fd.fileDescriptor,fd.startOffset,fd.length)}
+            audio.setOnPreparedListener{
+                if(player===audio&&token==generation&&soundAllowed&&!closed){
+                    val duration=audio.duration
+                    if(duration !in 100..90000){stop();status="Áudio local inválido";return@setOnPreparedListener}
+                    try{audio.start();status="Narração pré-gerada offline; pronúncia sintética não revisada";deadline(token,duration.toLong()+2000)}
+                    catch(_:Exception){stop();status="Falha na reprodução offline"}
+                }
+            }
+            audio.setOnCompletionListener{if(player===audio&&token==generation){cancelTimer();player=null;audio.release();speaking=false;status="Narração encerrada"}}
+            audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha na reprodução offline"};true}
+            speaking=true;status="Preparando áudio offline";audio.prepareAsync();deadline(token,5000);true
+        }catch(_:Exception){val failed=player;player=null;runCatching{failed?.release()};speaking=false;false}
+    }
     fun speakText(text:String){
         if(text.length !in 1..500)return
         if(closed)return
         stop()
-        val engine=tts
-        if(!ttsReady||engine==null){status=if(!soundAllowed)"Narração desativada. Consulte o texto." else "Voz PT-BR local indisponível. Consulte o texto.";return}
+        if(!soundAllowed){status="Narração desativada. Consulte o texto.";return}
         val token=generation
+        if(playRecorded(text,token))return
+        val engine=tts
+        if(!localVoiceReady||engine==null){status="Voz PT-BR local indisponível. Consulte o texto.";return}
         val utterance="training-"+token
         try{
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){

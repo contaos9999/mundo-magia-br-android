@@ -1,0 +1,63 @@
+name: Offline Brazilian Portuguese narration laboratory
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/offline-narration.yml'
+      - 'scripts/build_offline_narration.py'
+      - 'core/domain/**'
+      - 'app/build.gradle.kts'
+      - 'app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt'
+      - 'app/src/narrationAndroidTest/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  generate-and-verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install open source build-time speech and codec tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg
+      - name: Export real editorial inventory and generate local audio
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :core:domain:test :core:domain:exportNarration --no-daemon
+          python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          dpkg-query -W espeak-ng espeak-ng-data ffmpeg > "$RUNNER_TEMP/mmb-voice/tool-packages.txt"
+      - name: Compile app with generated clips
+        run: gradle -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: gradle -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.PackagedNarrationTest :app:connectedDebugAndroidTest --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-narration-evidence
+          path: |
+            ${{ runner.temp }}/mmb-voice/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
