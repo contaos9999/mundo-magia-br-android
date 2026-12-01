@@ -35,7 +35,7 @@ env:
 jobs:
   attestation-evidence:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,8 +61,8 @@ jobs:
         run: /usr/bin/python3 scripts/fetch_matter_cd_snapshot.py "$RUNNER_TEMP/mmb-cd-review"
       - name: Audit revocation signer chains against the same PAA snapshot
         run: /usr/bin/python3 scripts/audit_matter_revocation_signers.py "$RUNNER_TEMP/mmb-paa-review" "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-revocation-review/signer-audit.json"
-      - name: Verify bounded real direct CRLs without authorizing commissioning
-        run: /usr/bin/python3 scripts/review_matter_crl_pilot.py "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-crl-pilot"
+      - name: Review all production CRL points within a bounded 45-minute budget
+        run: /usr/bin/python3 scripts/review_matter_crl_pilot.py "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-crl-pilot" --all-points
       - uses: actions/upload-artifact@v4
         if: always()
         with:

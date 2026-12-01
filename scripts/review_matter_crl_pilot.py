@@ -2,6 +2,7 @@
 """Bounded production CRL review. Signed HTTP CRLs are untrusted until validated.
 No credentials, redirect, proxy, private address, or commissioning approval.
 """
+import argparse
 import datetime as dt
 import hashlib
 import http.client
@@ -13,7 +14,7 @@ import ssl
 import sys
 import time
 from urllib.parse import urlsplit
-from collections import Counter
+from collections import Counter, defaultdict
 
 from cryptography import x509
 from matter_crl_validation import validate_direct_crl
@@ -89,7 +90,35 @@ def select(rows,audit):
             hosts.add(host)
     return selected[:64]
 
-def review(points_dir, out, download=fetch, now=None):
+def all_points(rows):
+    # Interleave hosts; do not let the largest manufacturer monopolize the budget.
+    first=[i for i,p in enumerate(rows) if p["isPAA"]]
+    by_host=defaultdict(list)
+    for i,p in enumerate(rows):
+        if not p["isPAA"]:
+            by_host[urlsplit(p["dataURL"]).hostname or ""].append(i)
+    groups=list(by_host.values())
+    return first+[group[j] for j in range(max(map(len,groups),default=0)) for group in groups if j<len(group)]
+
+def reason(exc):
+    # Emit only fixed validation messages and HTTP numeric status; never raw endpoint content.
+    safe={"delegated or unresolved signer","new digest metadata requires explicit supported verification",
+          "invalid URL","unreviewed CRL endpoint","nonpublic CRL endpoint","unexpected content encoding",
+          "CRL size outside bound","CRL authority mismatch","multiple distribution points not bound",
+          "Invalid CRL input","Noncanonical CRL","CRL issuer mismatch","CRL signer outside validity",
+          "Signer not authorized for CRL","CRL authority key mismatch","CRL missing freshness or expired",
+          "Unsupported CRL signature algorithm","Delta CRL requires full RFC5280 processing",
+          "Restricted CRL scope not implemented","CRL distribution point mismatch",
+          "Unknown critical CRL extension","Invalid revoked certificate entry","Indirect or unsupported critical entry",
+          "Unexpected removal in complete CRL","invalid certificate envelope","noncanonical certificate DER"}
+    msg=str(exc)
+    if msg in safe or (msg.startswith("HTTP status ") and msg[12:].isdigit()):
+        return msg
+    if isinstance(exc,x509.ExtensionNotFound):
+        return "missing extension "+exc.oid.dotted_string
+    return type(exc).__name__
+
+def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds=2700):
     now=now or dt.datetime.now(dt.timezone.utc)
     raw=(points_dir/"revocation-points.json").read_bytes()
     manifest=json.loads((points_dir/"signer-audit.json").read_text())
@@ -103,7 +132,13 @@ def review(points_dir, out, download=fetch, now=None):
         raise ValueError("signer audit row mismatch")
     out.mkdir(parents=True,exist_ok=False)
     results=[]
-    for i in select(rows,audit):
+    started=time.monotonic()
+    last_request={}
+    issuer_counts=Counter(p["issuerSubjectKeyID"].upper() for p in rows)
+    selected=all_points(rows) if full else select(rows,audit)
+    for i in selected:
+        if time.monotonic()-started>=budget_seconds:
+            break
         p,a=rows[i],audit[i]
         result={"index":i,"issuer_skid":p["issuerSubjectKeyID"],"url_sha256":a["url_sha256"]}
         try:
@@ -112,12 +147,20 @@ def review(points_dir, out, download=fetch, now=None):
             if p["dataDigest"] or str(p["dataFileSize"])!="0" or p["dataDigestType"]!=0:
                 raise ValueError("new digest metadata requires explicit supported verification")
             signer=decode_certificate(p["crlSignerCertificate"])
+            if download is fetch:
+                host=destination(p["dataURL"]).hostname
+                remaining=1.0-(time.monotonic()-last_request.get(host,0))
+                if remaining>0:
+                    time.sleep(remaining)
+                if time.monotonic()-started>=budget_seconds:
+                    break
+                last_request[host]=time.monotonic()
             raw=download(p["dataURL"])
             proof=validate_direct_crl(raw,signer,now,p["dataURL"])
             if proof["issuer_skid"]!=a["authority_skid"]:
                 raise ValueError("CRL authority mismatch")
             # Multiple distribution points need explicit partition matching even for a direct CRL.
-            same=sum(r["issuerSubjectKeyID"].upper()==p["issuerSubjectKeyID"].upper() for r in rows)
+            same=issuer_counts[p["issuerSubjectKeyID"].upper()]
             if same>1:
                 crl=x509.load_der_x509_crl(raw)
                 idp=crl.extensions.get_extension_for_class(x509.IssuingDistributionPoint).value
@@ -127,16 +170,21 @@ def review(points_dir, out, download=fetch, now=None):
             (out/file).write_bytes(raw)
             result.update(proof,file=file,state="DIRECT_CRL_VERIFIED_FOR_REVIEW")
         except Exception as exc:
-            result.update(state="UNRESOLVED",reason=type(exc).__name__)
+            result.update(state="UNRESOLVED",reason=reason(exc))
         results.append(result)
-        if download is fetch:
-            time.sleep(0.5)
     counts=dict(Counter(r["state"] for r in results))
     report={"points_total":len(rows),"attempted":len(results),"not_attempted":len(rows)-len(results),
             "counts":counts,"points":results,"observed_at":now.isoformat(),
+            "mode":"all-points" if full else "pilot","source_points_sha256":manifest["points_sha256"],
+            "budget_seconds":budget_seconds,"elapsed_seconds":round(time.monotonic()-started,2),
             "full_revocation_policy_verified":False,"commissioning_authorized":False}
     (out/"pilot.json").write_text(json.dumps(report,indent=2)+"\n")
     print("Production CRL pilot:",counts,"not attempted:",report["not_attempted"])
 
 if __name__=="__main__":
-    review(*(Path(x) for x in sys.argv[1:]))
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("points",type=Path)
+    parser.add_argument("output",type=Path)
+    parser.add_argument("--all-points",action="store_true")
+    args=parser.parse_args()
+    review(args.points,args.output,full=args.all_points)
