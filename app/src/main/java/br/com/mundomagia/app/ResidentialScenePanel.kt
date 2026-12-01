@@ -17,7 +17,6 @@ import kotlinx.coroutines.*
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.ZoneId
-import java.util.concurrent.atomic.AtomicBoolean
 
 internal object ResidentialSceneStorage {
     fun encode(s:ResidentialScene):String {
@@ -35,7 +34,7 @@ internal object ResidentialSceneStorage {
             SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v==2&&!j.isNull("spell"))j.getString("spell") else null).also{require(it.valid())}
     }
 }
-@Composable fun ResidentialScenePanel(vault:ParentPinVault,speech:LocalSpeechLab,active:AtomicBoolean,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun ResidentialScenePanel(vault:ParentPinVault,speech:LocalSpeechLab,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
     var saved by remember{mutableStateOf(runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.size<=20&&it.map{v->v.name}.distinct().size==it.size)}}.getOrNull())}
@@ -46,10 +45,8 @@ internal object ResidentialSceneStorage {
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
     var spellId by remember{mutableStateOf<String?>(null)};var voiceMode by remember{mutableStateOf(false)}
     var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
-    val epoch by rememberUpdatedState(stopEpoch)
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){status=if(it)"Permissão concedida; autorize novamente." else "Microfone recusado."}
     LaunchedEffect(stopEpoch){pending=null;token="";pin=""}
-    DisposableEffect(Unit){onDispose{active.set(false);speech.stop()}}
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
     fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId).also{require(it.valid())}}.getOrNull()
@@ -86,23 +83,37 @@ internal object ResidentialSceneStorage {
         }
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
         val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val started=SystemClock.elapsedRealtime()
-        pending=null;token="";pin="";busy=true;onStopAll();active.set(true);val expected=stopEpoch+1
-        scope.launch{
-            try{
-                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                if(!verified||!active.get()||epoch!=expected){status="Autorização recusada.";return@launch}
+        val access = ProtectedScope.RESIDENTIAL_SCENE
+        val boundTarget = protectedActionTarget(ResidentialSceneStorage.encode(s), voice.toString(), cert.lowercase())
+        pending=null;token="";pin="";busy=true;onStopAll()
+        val generation = authority.generation()
+        scope.launch {
+            var grant: ProtectedSessionAuthority.Grant? = null
+            try {
+                val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
+                val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
+                grant = authorized
+                if (authorized == null) {
+                    if (authority.generation() == generation) status = "Autorização recusada."
+                    return@launch
+                }
+                val stillAuthorized = { authority.allows(authorized, access, boundTarget) }
                 if(voice){
                     val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
                     speech.listenWithThreshold(.95){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
                     status="Diga "+SpellBook.byId(s.spellId!!)?.name+"; sessão única."
                     val listeningSince=SystemClock.elapsedRealtime()
-                    while(active.get()&&epoch==expected&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)
-                    val accepted=event?.let{armed.accept(it,SystemClock.elapsedRealtime(),System.currentTimeMillis(),verified,active.get()&&epoch==expected)}==true
-                    armed.revoke();speech.stop()
-                    if(!accepted){status="Nenhuma ação autorizada.";return@launch}
+                    while(stillAuthorized()&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)
+                    val accepted=event?.let{armed.accept(it,SystemClock.elapsedRealtime(),System.currentTimeMillis(),verified,stillAuthorized())}==true
+                    armed.revoke()
+                    if (authority.generation() == generation) speech.stop()
+                    if (!accepted) {
+                        if (authority.generation() == generation) status = "Nenhuma ação autorizada."
+                        return@launch
+                    }
                 }
                 val report=withContext(Dispatchers.IO){
-                    val permitted={active.get()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
+                    val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
                     val ha=HomeAssistantTransport(secret,permitted)
                     val hue=HueLightAdapter(secret,cert,permitted)
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
@@ -134,8 +145,18 @@ internal object ResidentialSceneStorage {
                     }
                     ResidentialGrant(s,started).execute(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)
                 }
-                if(epoch==expected&&active.get())status=ResidentialSceneSummary.format(report,s.steps.size)
-            }catch(e:CancellationException){throw e}catch(_:Exception){status="Cena não confirmada; confira estados reais."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
+                if(stillAuthorized())status=ResidentialSceneSummary.format(report,s.steps.size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (authority.generation() == generation) status = "Cena não confirmada; confira estados reais."
+            } finally {
+                if (voice && authority.generation() == generation) speech.stop()
+                authority.revoke(grant)
+                secret.fill('\u0000')
+                pass.fill('\u0000')
+                busy = false
+            }
         }
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)

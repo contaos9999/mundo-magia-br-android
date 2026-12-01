@@ -6,9 +6,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.*
 import br.com.mundomagia.domain.*
-import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable fun HomeIntegrationPanel(vault:ParentPinVault,stopEpoch:Int,active:AtomicBoolean,onStart:()->Unit){
+@Composable fun HomeIntegrationPanel(vault:ParentPinVault,stopEpoch:Int,authority:ProtectedSessionAuthority,onStopAll:()->Unit){
     val scope=rememberCoroutineScope()
     var url by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
     var listIds by remember { mutableStateOf("") }
@@ -16,30 +15,48 @@ import java.util.concurrent.atomic.AtomicBoolean
     var enrolled by remember{mutableStateOf(vault.enrolled())}
     var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Integração real ainda não homologada.")}
     var ask by remember{mutableStateOf<HomeOperation?>(null)}
-    val latestEpoch by rememberUpdatedState(stopEpoch)
-    DisposableEffect(Unit){onDispose{active.set(false)}}
     LaunchedEffect(stopEpoch){ask=null;token="";pin="";confirmPin="";enrolled=vault.enrolled()}
     fun execute(operation:HomeOperation){
         val endpoint=HomeEndpoint.parse(url,entity)?:run{message="Use HTTPS com IP privado e entidade light ou media_player.";return}
         if(!enrolled||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}){message="PIN e token válidos são obrigatórios.";return}
         val secret=token.toCharArray();val pass=pin.toCharArray()
         token="";pin="";ask=null;busy=true
-        // Does not reuse a BLE session or trigger from speech/gesture.
-        onStart();active.set(true);val epoch=stopEpoch+1
+        val access = if (operation == HomeOperation.READ) ProtectedScope.HOME_ASSISTANT_READ
+            else ProtectedScope.HOME_ASSISTANT_POWER
+        val target = protectedActionTarget(endpoint.base, endpoint.entity, operation.name)
+        onStopAll()
+        val generation = authority.generation()
         scope.launch {
-            try{
-                val result=withContext(Dispatchers.IO){
-                    val verified=vault.verify(pass)
-                    ExplicitHomeAction.execute(endpoint,operation,verified,true,HomeAssistantTransport(secret){active.get()}){active.get()}
+            var grant: ProtectedSessionAuthority.Grant? = null
+            try {
+                val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
+                val authorized = authority.issue(generation, access, target, verified, explicit = true)
+                grant = authorized
+                if (authorized == null) {
+                    if (authority.generation() == generation) message = "Operação bloqueada pelo controle de segurança."
+                    return@launch
                 }
-                if(active.get()&&epoch==latestEpoch)message=when(result.result){
+                val permitted = { authority.allows(authorized, access, target) }
+                val result = withContext(Dispatchers.IO) {
+                    ExplicitHomeAction.execute(endpoint, operation, verified, true, HomeAssistantTransport(secret, permitted), permitted)
+                }
+                if(permitted())message=when(result.result){
                     HomeResult.CONFIRMED->"Estado confirmado pela API: "+result.state
                     HomeResult.REQUESTED_UNCONFIRMED->"Pedido sem confirmação de estado. Não foi repetido. Confira o equipamento."
                     HomeResult.UNAVAILABLE->"Estado indisponível; confira endereço, certificado, token e entidade."
                     HomeResult.BLOCKED->"Operação bloqueada pelo controle de segurança."
                     HomeResult.UNSUPPORTED->"A TV não informa suporte a este comando. Nenhuma solicitação foi enviada."
                 }
-            }catch(e:CancellationException){throw e}catch(_:Exception){message="Operação não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (authority.generation() == generation) message = "Operação não confirmada."
+            } finally {
+                authority.revoke(grant)
+                secret.fill('\u0000')
+                pass.fill('\u0000')
+                busy = false
+            }
         }
     }
     fun observeAllowlist() {
@@ -50,33 +67,38 @@ import java.util.concurrent.atomic.AtomicBoolean
             message = "Informe a URL, as entidades autorizadas, o token e o PIN."
             return
         }
-        val base = url
+        val base = checkNotNull(HomeEndpoint.parse(url, ids.first())).base
+        val access = ProtectedScope.HOME_ASSISTANT_READ
+        val target = protectedActionTarget(base, "allowlist", *ids.sorted().toTypedArray())
         val pass = pin.toCharArray()
         val secret = token.toCharArray()
-        onStart()
-        val expectedEpoch = stopEpoch + 1
-        active.set(true)
+        onStopAll()
+        val generation = authority.generation()
         pin = ""
         token = ""
         busy = true
         scope.launch {
+            var grant: ProtectedSessionAuthority.Grant? = null
             try {
+                val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
+                val authorized = checkNotNull(authority.issue(generation, access, target, verified, explicit = true))
+                grant = authorized
+                val permitted = { authority.allows(authorized, access, target) }
                 val found = withContext(Dispatchers.IO) {
-                    check(vault.verify(pass) && active.get())
-                    HomeAssistantTransport(secret) { active.get() }.readAllowlist(base, ids)
+                    HomeAssistantTransport(secret, permitted).readAllowlist(base, ids)
                 }
-                if (active.get() && expectedEpoch == latestEpoch) {
+                if (permitted()) {
                     message = if (found.isEmpty()) "Nenhuma entidade autorizada respondeu."
                     else found.entries.joinToString("\n") { (id, state) -> "$id · $state" }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                message = "Consulta indisponível ou recusada."
+                if (authority.generation() == generation) message = "Consulta indisponível ou recusada."
             } finally {
+                authority.revoke(grant)
                 pass.fill('\u0000')
                 secret.fill('\u0000')
-                active.set(false)
                 busy = false
             }
         }
@@ -106,6 +128,6 @@ import java.util.concurrent.atomic.AtomicBoolean
         OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_OFF}){Text("Solicitar desligar")}
         ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
     }
-    OutlinedButton(onClick={active.set(false);ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}){Text("Cancelar operação")}
+    OutlinedButton(onClick={onStopAll();ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}){Text("Cancelar operação")}
     Text(message)
 }

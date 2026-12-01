@@ -1,8 +1,16 @@
 package br.com.mundomagia.domain
 
+import java.security.MessageDigest
+
 /** Volatile authorization. No persisted, simulated or transferable grant. */
 enum class ProtectedScope(val maximumMs:Long) {
-    LAN_DUEL(480000), MATTER_READ(120000), MATTER_LIGHT(120000)
+    LAN_DUEL(480_000),
+    MATTER_READ(120_000),
+    MATTER_LIGHT(120_000),
+    HOME_ASSISTANT_READ(120_000),
+    HOME_ASSISTANT_POWER(30_000),
+    RESIDENTIAL_SCENE(60_000),
+    VOICE_LIGHT(30_000),
 }
 class ProtectedSessionAuthority(private val monotonic:()->Long){
     class Grant internal constructor(internal val generation:Int,internal val scope:ProtectedScope,
@@ -30,4 +38,19 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     @Synchronized fun revoke(grant:Grant?){
         if(grant!=null&&grant===current)current=null
     }
+}
+
+/** Hash length-prefixed UTF-8 fields to bind a grant to a stable action and its targets. */
+fun protectedActionTarget(vararg fields: String): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    for (field in fields) {
+        val bytes = field.toByteArray(Charsets.UTF_8)
+        val length = bytes.size
+        digest.update((length ushr 24).toByte())
+        digest.update((length ushr 16).toByte())
+        digest.update((length ushr 8).toByte())
+        digest.update(length.toByte())
+        digest.update(bytes)
+    }
+    return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
 }

@@ -36,4 +36,41 @@ class ProtectedSessionAuthorityTest{
         assertFalse(allowed.get(2,java.util.concurrent.TimeUnit.SECONDS))
     }finally{resume.countDown();pool.shutdownNow()}
  }
+
+ @Test fun revokingCentralGrantStopsRemainingResidentialActions() {
+    val now = 100L
+    val wall = java.time.Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()
+    val authority = ProtectedSessionAuthority { now }
+    val access = ProtectedScope.RESIDENTIAL_SCENE
+    val scene = ResidentialScene(
+        "Sala", SceneProvider.HA, "https://192.168.1.5",
+        listOf(ResidentialStep("light.sala", true), ResidentialStep("light.corredor", true)),
+        SceneWindow(0, 1439, "UTC"),
+    )
+    val target = protectedActionTarget(scene.base, "light.sala", "light.corredor")
+    val grant = assertNotNull(authority.issue(authority.generation(), access, target, true, true))
+    assertNotEquals(protectedActionTarget("ab", "c"), protectedActionTarget("a", "bc"))
+    assertFalse(authority.allows(grant, access, protectedActionTarget(scene.base, "light.corredor")))
+    assertFalse(authority.allows(grant, ProtectedScope.VOICE_LIGHT, target))
+
+    val operations = mutableListOf<String>()
+    val transport = object : ResidentialPort {
+        override fun read(step: ResidentialStep): Boolean {
+            operations += "read:${step.resource}"
+            return false
+        }
+        override fun write(step: ResidentialStep): Boolean {
+            operations += "write:${step.resource}"
+            authority.revokeAll()
+            return true
+        }
+    }
+    val result = ResidentialGrant(scene, now).execute(true, true, transport, { now }, { wall }) {
+        authority.allows(grant, access, target)
+    }
+    assertEquals(listOf("read:light.sala", "write:light.sala"), operations)
+    assertEquals(HomeResult.REQUESTED_UNCONFIRMED, result.steps.single().result.result)
+    assertEquals(1, result.remaining)
+ }
+
 }

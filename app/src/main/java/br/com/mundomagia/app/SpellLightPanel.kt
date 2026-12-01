@@ -11,9 +11,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.*
 import br.com.mundomagia.domain.*
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable fun SpellLightPanel(vault:ParentPinVault,speech:LocalSpeechLab,active:AtomicBoolean,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun SpellLightPanel(vault:ParentPinVault,speech:LocalSpeechLab,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var provider by remember{mutableStateOf(LightProvider.HOME_ASSISTANT)}
     var url by remember{mutableStateOf("")};var resource by remember{mutableStateOf("")}
@@ -22,35 +21,57 @@ import java.util.concurrent.atomic.AtomicBoolean
     var busy by remember{mutableStateOf(false)};var ask by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf("Desarmado.")}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){status=if(it)"Permissão concedida. Arme novamente." else "Microfone recusado."}
-    val epoch by rememberUpdatedState(stopEpoch)
-    DisposableEffect(Unit){onDispose{active.set(false)}}
     LaunchedEffect(stopEpoch){ask=false;token="";pin=""}
     fun arm(){
         val target=LightTarget.parse(provider,url,resource)?:run{status="Endereço ou recurso inválido.";return}
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(provider==LightProvider.PHILIPS_HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="Confira PIN, token e certificado.";return}
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){ask=false;permission.launch(Manifest.permission.RECORD_AUDIO);return}
         val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val op=expected
-        ask=false;token="";pin="";busy=true;onStopAll();active.set(true);val expectedEpoch=stopEpoch+1
-        scope.launch{
-            try{
-                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                if(!verified||!active.get()||epoch!=expectedEpoch){status="Autorização recusada ou cancelada.";return@launch}
+        val access = ProtectedScope.VOICE_LIGHT
+        val boundTarget = protectedActionTarget(target.provider.name, target.base, target.resource, op.name, cert.lowercase())
+        ask=false;token="";pin="";busy=true;onStopAll()
+        val generation = authority.generation()
+        scope.launch {
+            var grant: ProtectedSessionAuthority.Grant? = null
+            try {
+                val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
+                val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
+                grant = authorized
+                if (authorized == null) {
+                    if (authority.generation() == generation) status = "Autorização recusada."
+                    return@launch
+                }
+                val permitted = { authority.allows(authorized, access, boundTarget) }
                 val armed=ArmedLightSession(target,SystemClock.elapsedRealtime(),op)
                 var event:VoiceLightEvent?=null
                 speech.listen { spell,confidence->event=VoiceLightEvent(UUID.randomUUID().toString(),spell.id,confidence.toDouble(),Source.REAL,SystemClock.elapsedRealtime()) }
                 status="Sessão única armada. Diga "+if(op==LightOperation.ON)"Lumos." else "Nox."
                 val start=SystemClock.elapsedRealtime()
-                while(active.get()&&epoch==expectedEpoch&&speech.listening&&SystemClock.elapsedRealtime()-start<12000)delay(50)
+                while(permitted()&&speech.listening&&SystemClock.elapsedRealtime()-start<12000)delay(50)
                 val e=event
-                val accepted=e?.let{armed.consume(it,SystemClock.elapsedRealtime(),verified,active.get()&&epoch==expectedEpoch)}
-                if(accepted==null){armed.revoke();status="Nenhum comando autorizado.";return@launch}
-                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert){active.get()} else HaLightAdapter(secret){active.get()}
-                val result=withContext(Dispatchers.IO){
-                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret){active.get()})HomeObservation(HomeResult.BLOCKED,null)
-                    else LightDispatch.execute(target,accepted,adapter){active.get()}
+                val accepted=e?.let{armed.consume(it,SystemClock.elapsedRealtime(),verified,permitted())}
+                if (accepted == null) {
+                    armed.revoke()
+                    if (authority.generation() == generation) status = "Nenhum comando autorizado."
+                    return@launch
                 }
-                if(active.get())status=when(result.result){HomeResult.CONFIRMED->"Estado confirmado: "+result.state;HomeResult.BLOCKED->"Ação bloqueada: autorização ou vínculo Matter não confirmado.";else->"Sem confirmação. Nenhum reenvio."}
-            }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
+                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,permitted) else HaLightAdapter(secret,permitted)
+                val result=withContext(Dispatchers.IO){
+                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,permitted))HomeObservation(HomeResult.BLOCKED,null)
+                    else LightDispatch.execute(target,accepted,adapter,permitted)
+                }
+                if(permitted())status=when(result.result){HomeResult.CONFIRMED->"Estado confirmado: "+result.state;HomeResult.BLOCKED->"Ação bloqueada: autorização ou vínculo Matter não confirmado.";else->"Sem confirmação. Nenhum reenvio."}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (authority.generation() == generation) status = "Operação não confirmada."
+            } finally {
+                if (authority.generation() == generation) speech.stop()
+                authority.revoke(grant)
+                secret.fill('\u0000')
+                pass.fill('\u0000')
+                busy = false
+            }
         }
     }
     AccessibleSectionTitle("Lumos / Nox — luz residencial experimental",large=true)

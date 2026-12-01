@@ -1854,5 +1854,13 @@
     "method": "backgroundGrantIsRevokedBeforeUiRecomposition",
     "scope": "Autoridade central volátil, escopo/alvo/geração/expiração, revogação entre threads; ligada aos painéis LAN e Matter Linux, demais módulos e prova UI física pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "revokingCentralGrantStopsRemainingResidentialActions",
+    "scope": "Revogação pela autoridade central durante a primeira ação da cena, sem leitura posterior ou envio ao próximo alvo; prova JVM com porta determinística. Integração no painel Android depende de validação instrumentada.",
+    "coverage": "PARTIAL"
   }
 ]

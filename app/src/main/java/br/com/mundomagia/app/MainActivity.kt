@@ -43,9 +43,6 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private lateinit var lab: BleLab
     private var stopEpoch by mutableIntStateOf(0)
     private val protectedSessions=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
-    private val homeActive=java.util.concurrent.atomic.AtomicBoolean(false)
-    private val sceneActive=java.util.concurrent.atomic.AtomicBoolean(false)
-    private val spellActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private lateinit var speech:LocalSpeechLab
     private lateinit var pinVault:ParentPinVault
     private var nativeHome:NativeHomeLightAccess?=null
@@ -147,9 +144,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.HOME -> {
                                         VirtualHomePanel(::stopAll)
                                         HorizontalDivider()
-                                        HomeIntegrationPanel(pinVault,stopEpoch,homeActive,::stopAll)
+                                        HomeIntegrationPanel(pinVault,stopEpoch,protectedSessions,::stopAll)
                                         HorizontalDivider()
-                                        ResidentialScenePanel(pinVault,speech,sceneActive,stopEpoch,::stopAll)
+                                        ResidentialScenePanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                         HorizontalDivider()
                                         ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll)
                                         HorizontalDivider()
@@ -161,7 +158,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         LightingSchedulePanel(pinVault)
                                         HorizontalDivider()
-                                        SpellLightPanel(pinVault,speech,spellActive,stopEpoch,::stopAll)
+                                        SpellLightPanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.TV -> {
                                         NativeTvProbePanel(pinVault,stopEpoch,::stopAll)
@@ -227,7 +224,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             onFailure = { "Sessões locais encerradas. Revogação da programação não confirmada." },
         )
     }
-    private fun stopAll(){stopEpoch=protectedSessions.revokeAll();homeActive.set(false);sceneActive.set(false);spellActive.set(false);speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){stopEpoch=protectedSessions.revokeAll();speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }
