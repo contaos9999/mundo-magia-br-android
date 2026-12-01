@@ -4,6 +4,7 @@ on:
     paths:
       - '.github/workflows/matter-android-sdk.yml'
       - 'scripts/assemble_matter_android_sdk.py'
+      - 'integrations/matter/android/commissioning-ipk.patch'
       - 'scripts/prepare_matter_android_java_deps.py'
       - 'scripts/matter-android-java-deps.sha256'
       - 'scripts/build_offline_narration.py'
@@ -11,6 +12,7 @@ on:
       - 'app/src/narrationAndroidTest/**'
       - 'app/build.gradle.kts'
       - 'app/src/matterSdk/**'
+      - 'app/src/noMatterSdk/**'
       - 'app/src/matterSdkAndroidTest/**'
   workflow_dispatch:
 permissions:
@@ -47,6 +49,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CHIP_REV"
           python3 scripts/checkout_submodules.py --shallow --platform android
           python3 "$GITHUB_WORKSPACE/scripts/prepare_matter_android_java_deps.py" "$PWD" "$GITHUB_WORKSPACE/scripts/matter-android-java-deps.sha256"
+          patch="$GITHUB_WORKSPACE/integrations/matter/android/commissioning-ipk.patch"
+          git apply --check "$patch"
+          git apply "$patch"
           source scripts/bootstrap.sh
           target="android-$CHIP_CPU-chip-tool"
           ./scripts/build/build_examples.py --target "$target" gen
@@ -71,6 +76,7 @@ jobs:
             cp "$src/jni/$CHIP_ABI/$so" "$dst/jni/$CHIP_ABI/"
           done
           cp LICENSE "$dst/LICENSE"
+          sha256sum "$patch" | cut -d' ' -f1 > "$dst/patch.sha256"
           printf '%s\n' "$CHIP_REV" > "$dst/revision.txt"
           cd "$dst"
           find jars jni -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
@@ -95,7 +101,7 @@ jobs:
         with:
           name: matter-sdk-x86_64
           path: sdk-x64
-      - run: python3 scripts/assemble_matter_android_sdk.py sdk-arm sdk-x64 "$RUNNER_TEMP/mmb-matter"
+      - run: python3 scripts/assemble_matter_android_sdk.py sdk-arm sdk-x64 "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -154,6 +160,7 @@ jobs:
             app/build/outputs/androidTest-results/connected/
             ${{ runner.temp }}/mmb-matter/SHA256SUMS
             ${{ runner.temp }}/mmb-matter/revision.txt
+            ${{ runner.temp }}/mmb-matter/patch.sha256
             ${{ runner.temp }}/mmb-voice/SHA256SUMS
             ${{ runner.temp }}/mmb-voice/tool-packages.txt
           if-no-files-found: error

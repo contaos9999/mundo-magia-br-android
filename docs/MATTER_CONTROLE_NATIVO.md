@@ -34,3 +34,26 @@ A primeira compilação comparativa da v1.6.1.0, run 46547569474, job 1423022437
 A revisão upstream v1.6.1.0 / 3bcdd56ba54fb88b2afb4bfef575014671df7aa7 foi consultada diretamente: .github/workflows/full-android.yaml usa a imagem oficial ghcr.io/project-chip/chip-build-android:200; docs/platforms/android/android_building.md indica NDK 28.2.13676358, SDK 34 e targets android-arm64-chip-tool e android-x64-chip-tool. O builder copia oito JARs e libCHIPController.so/libc++_shared.so. A imagem tem tag fixa upstream, mas ainda não foi fixada por digest; o build e suas dependências transitivas precisam revisão antes de distribuição.
 
 Novo workflow matter-android-sdk.yml compila as bibliotecas reais para arm64-v8a e x86_64, confere o SHA upstream e hashes dos binários, compara conteúdo de classes Java entre ABIs, empacota no APK do Mundo Magia via propriedade opcional mmbMatterAndroidSdkDir, verifica bibliotecas no ZIP e executa carregamento JNI no emulador API35. Sem SDK restrito, Google Home ou serviço pago. Não distribui o APK demo e não comissiona usando credenciais de teste. O build padrão continua sem SDK até a rota opcional ser comprovada e completada. Aguardando execução: não afirmar que compilou, que JNI carregou, que fabric própria existe ou que RF-30/INT-110 passaram. Próximas etapas: adaptar AndroidChipPlatform com armazenamento protegido e ciclo de vida, parâmetros de controlador/fabric, certificados e attestation sem bypass, comissionamento e cluster real OnOff/LevelControl sob autoridade central, descoberta, remoção e laboratório virtual interoperável; inspeção de dependências/licenças e assinatura. Não tratar este smoke test como implementação funcional integral.
+
+## SDK embarcado no Android
+
+A compilação de laboratório com o SDK nativo abre uma fabric no próprio Android
+mediante PIN e autorização de sessão. O aplicativo cria um identificador e uma
+chave de proteção de identidade (IPK) aleatórios por instalação. O armazenamento
+operacional do SDK usa AES-GCM com chave no Android Keystore, associa cada cifra
+ao nome do registro e interrompe a operação diante de erro de autenticação ou
+persistência. O aplicativo verifica a identidade comprimida da fabric ao abri-la.
+Não existe exportação da chave no backup.
+
+O SDK usa a revisão upstream fixada no workflow e registra o SHA-256 do patch
+local. No código upstream desta revisão, o emissor operacional local usava a IPK
+de teste ao entregar as credenciais ao dispositivo, mesmo com uma IPK privada
+configurada no controlador. O patch encaminha a chave configurada ao emissor.
+Os binários ARM64 e x86_64 usados no laboratório devem registrar a mesma revisão
+e o mesmo patch.
+
+A inicialização nativa usa um repositório de atestação que recusa raízes por
+padrão. O painel ainda não habilita pareamento, descoberta operacional, atuação
+sobre dispositivos ou remoção remota de fabric. Essas etapas exigem completar o
+fluxo de atestação e exercitar o SDK com um dispositivo virtual antes da
+campanha física. A opção de controlador CHIP Linux permanece disponível.

@@ -25,6 +25,10 @@ val matterJars=listOf("CHIPController.jar","CHIPInteractionModel.jar","Onboardin
     "libMatterJson.jar","libMatterTlv.jar","CHIPClusters.jar","CHIPClusterID.jar")
 if(matterSdkDir!=null){
     require(matterSdkDir.resolve("revision.txt").readText().trim()==matterRevision)
+    val patch = rootProject.file("integrations/matter/android/commissioning-ipk.patch")
+    val patchDigest = MessageDigest.getInstance("SHA-256").digest(patch.readBytes())
+        .joinToString("") { "%02x".format(it.toInt() and 255) }
+    require(matterSdkDir.resolve("patch.sha256").readText().trim() == patchDigest)
     val expected=matterJars.map{"jars/"+it}+listOf("arm64-v8a","x86_64").flatMap{abi->
         listOf("libCHIPController.so","libc++_shared.so").map{"jni/"+abi+"/"+it}
     }
@@ -48,8 +52,8 @@ android {
     compileSdk = 35
     defaultConfig { applicationId = "br.com.mundomagia.app"; minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").java.srcDir(if(homeSdkEnabled) "src/homeSdk/java" else "src/noHomeSdk/java")
+    sourceSets.getByName("main").java.srcDir(if (matterSdkDir != null) "src/matterSdk/java" else "src/noMatterSdk/java")
     if(matterSdkDir!=null){
-        sourceSets.getByName("main").java.srcDir("src/matterSdk/java")
         sourceSets.getByName("main").jniLibs.srcDir(matterSdkDir.resolve("jni"))
         sourceSets.getByName("androidTest").java.srcDir("src/matterSdkAndroidTest/java")
         defaultConfig.ndk.abiFilters.addAll(listOf("arm64-v8a","x86_64"))
