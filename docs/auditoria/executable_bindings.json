@@ -1686,5 +1686,29 @@
     "method": "sharedDeviceRequiresNewHandoffForEachTurnAndRejectsWrongActor",
     "scope": "Troca explícita e descartável por ator/turno no mesmo celular, motor virtual real e parada. Não comprova rede P2P ou duas varinhas.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns",
+    "scope": "Dois sockets TLS reais no emulador, motores VirtuaLDuel independentes reproduzem estados, turno incorreto bloqueado; Wi-Fi físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns",
+    "scope": "Autenticação de convite e sincronização real entre dois peers; não prova identidade por varinhas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-23-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "wrongInvitationNeverReceivesGameState",
+    "scope": "Convite divergente não recebe estado nem permite comando; modo LAN independente do servidor remoto.",
+    "coverage": "PARTIAL"
   }
 ]

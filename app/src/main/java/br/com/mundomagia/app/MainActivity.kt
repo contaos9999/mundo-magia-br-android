@@ -139,6 +139,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.MULTIPLAYER -> {
                                         LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity)
                                         HorizontalDivider()
+                                        LanDuelPanel(pinVault,stopEpoch,::stopAll)
+                                        HorizontalDivider()
                                         PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)
                                     }
                                     MagicSection.HOME -> {
