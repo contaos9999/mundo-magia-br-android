@@ -1918,5 +1918,13 @@
     "method": "realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker",
     "scope": "Instalação real no WorkManager, reabertura AES-GCM, ausência de ocorrência devida, bloqueio de estado intermediário e cancelamento persistente. Não prova execução de comando residencial ou suspensão física.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-090",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "realScheduleConsumerAcceptsLegacyAndRejectsMissingCorruptOrChangedScene",
+    "scope": "Produtor de cenas versão 1/2 e consumidor real WorkManager/cofre; instalação, schema futuro, duplicado e malformado, ausência, alteração, revogação e substituição de plano. Aguardar XML nas quatro APIs e adjudicação individual.",
+    "coverage": "PARTIAL"
   }
 ]

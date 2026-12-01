@@ -49,6 +49,11 @@ internal class LightingScheduleVault(private val context:Context){
             return ScheduledLight(id,p,token.toCharArray(),cert)
         }finally{plain.fill(0)}
     }
+    private fun definitions():List<ResidentialScene>?=runCatching{
+        val raw=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().toSet()
+        require(raw.size<=20)
+        raw.map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.map{scene->scene.name}.distinct().size==it.size)}
+    }.getOrNull()
     fun status():String=synchronized(mutex){
         if(prefs.contains("id")&&!prefs.getBoolean("ready",false))"Registro incompleto ou anterior; nova autorização necessária."
         else prefs.getString("status","Nenhuma programação.")!!
@@ -57,7 +62,7 @@ internal class LightingScheduleVault(private val context:Context){
     fun configured():Boolean=synchronized(mutex){prefs.contains("id")&&prefs.getBoolean("ready",false)}
     fun install(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long,authorized:()->Boolean):Boolean=synchronized(mutex){
         if(!authorized()||generation()!=expectedGeneration)return@synchronized false
-        val definitions=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().map(ResidentialSceneStorage::decode)
+        val definitions=definitions()?:return@synchronized false
         if(plan.scene !in definitions)return@synchronized false
         require(plan.valid()&&secret.isNotEmpty()&&secret.size<=2048&&secret.none{it.isWhitespace()||it.isISOControl()}&&(plan.scene.provider!=SceneProvider.HUE||cert.matches(Regex("[0-9a-fA-F]{64}"))))
         val id=UUID.randomUUID().toString();val record=ScheduledLight(id,plan,secret,cert)
@@ -82,22 +87,29 @@ internal class LightingScheduleVault(private val context:Context){
     fun replaceSceneDefinitions(expected: List<ResidentialScene>, updated: List<ResidentialScene>): Boolean =
         synchronized(mutex) {
             val definitions = context.getSharedPreferences("residential_scene_defs", Context.MODE_PRIVATE)
-            val stored = definitions.getStringSet("definitions", emptySet()).orEmpty()
-                .map(ResidentialSceneStorage::decode).sortedBy { it.name }
+            val stored = definitions() ?: return@synchronized false
             if (stored != expected.sortedBy { it.name }) return@synchronized false
             val encoded = updated.map(ResidentialSceneStorage::encode).toSet()
-            require(updated.size <= 20 && encoded.size == updated.size)
+            require(updated.size <= 20 && encoded.size == updated.size && updated.map{it.name}.distinct().size==updated.size)
             revoke()
             definitions.edit().putStringSet("definitions", encoded).commit()
         }
 
     fun read(id:String):ScheduledLight?=synchronized(mutex){
         if(!active(id))return@synchronized null
-        decode(id,prefs.getString("encrypted",null)?:return@synchronized null)
+        val record=decode(id,prefs.getString("encrypted",null)?:return@synchronized null)
+        if(record.plan.scene !in definitions().orEmpty()){
+            record.secret.fill('\u0000')
+            revoke(id,"Cena ausente ou inválida; programação revogada.")
+            return@synchronized null
+        }
+        record
     }
     fun active(id:String)=synchronized(mutex){prefs.getString("id",null)==id&&prefs.getBoolean("ready",false)}
     fun claim(id:String,plan:LightingSchedule):Long?=synchronized(mutex){
         if(!active(id))return@synchronized null
+        val record=read(id)?:return@synchronized null
+        try{if(record.plan!=plan)return@synchronized null}finally{record.secret.fill('\u0000')}
         val due=plan.due(System.currentTimeMillis(),SystemClock.elapsedRealtime(),boot(context),prefs.getLong("claim",0))?:return@synchronized null
         if(!prefs.edit().putLong("claim",due).putString("status","Ocorrência reservada; estado ainda não confirmado.").commit())null else due
     }
