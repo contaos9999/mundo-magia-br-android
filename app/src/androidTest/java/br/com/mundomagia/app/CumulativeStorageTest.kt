@@ -53,7 +53,7 @@ class CumulativeStorageTest {
                     old.version=version
                 }
                 val db=Room.databaseBuilder(ctx,LocalDatabase::class.java,name)
-                    .addMigrations(LocalDatabase.MIGRATION_1_2,LocalDatabase.MIGRATION_2_3,LocalDatabase.MIGRATION_3_4,LocalDatabase.MIGRATION_4_5,LocalDatabase.MIGRATION_5_6,LocalDatabase.MIGRATION_6_7,LocalDatabase.MIGRATION_7_8,LocalDatabase.MIGRATION_8_9).build()
+                    .addMigrations(*LocalDatabase.migrations()).build()
                 try{
                     val dao=db.dao()
                     assertEquals(ProfileRow(p,"Histórico","LEFT"),dao.profiles().single())

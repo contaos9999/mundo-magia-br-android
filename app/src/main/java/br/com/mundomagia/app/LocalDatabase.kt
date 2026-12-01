@@ -124,10 +124,12 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("CREATE TABLE IF NOT EXISTS profile_practice_preferences (profileId TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, modality TEXT NOT NULL, sensitivity TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
             }
         }
+        /** The complete non-destructive migration chain; production and tests use the same registry. */
+        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9)
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")
-                .addMigrations(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9).build().also{instance=it}
+                .addMigrations(*migrations()).build().also{instance=it}
         }
     }
 }
