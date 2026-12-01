@@ -26,6 +26,7 @@ class RemoteRoomIntegrationTest{
         val assets=InstrumentationRegistry.getInstrumentation().context.assets
         val cert=assets.open("mmb-room-fixture.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate}
         val key=assets.open("mmb-room-fixture-key.txt").bufferedReader().use{it.readText().trim()}
+        val (hostMember, guestMember) = assets.open("mmb-league-fixture.txt").bufferedReader().use { it.readLines() }
         val tls=HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
         fun clientBuilder() = OkHttpClient.Builder()
             .sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).proxy(Proxy.NO_PROXY)
@@ -41,10 +42,12 @@ class RemoteRoomIntegrationTest{
             assertTrue(hostVault.enroll("123456".toCharArray(),"123456".toCharArray()))
             assertTrue(guestVault.enroll("654321".toCharArray(),"654321".toCharArray()))
             assertTrue(runCatching{PrivateRoomAuthorization.connect(hostVault,"999999".toCharArray(),base,key,null,{true},hostClient)}.isFailure)
-            val host=PrivateRoomAuthorization.connect(hostVault,"123456".toCharArray(),base,key,null,{true},hostClient)
+            assertEquals(RoomStanding(0, 0, null), hostClient.standing(base, hostMember) { true })
+            assertTrue(runCatching { hostClient.standing(base, key) { true } }.isFailure)
+            val host=PrivateRoomAuthorization.connect(hostVault,"123456".toCharArray(),base,key,null,{true},hostClient,hostMember)
             assertFalse(hostClient.state(host,null,null){true}.joined)
             assertTrue(runCatching{PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,"0".repeat(64),host.room,{true},guestClient)}.isFailure)
-            val guest=PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,checkNotNull(host.invite),host.room,{true},guestClient)
+            val guest=PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,checkNotNull(host.invite),host.room,{true},guestClient,guestMember)
             assertTrue(runCatching{guestClient.connect(base,checkNotNull(host.invite),host.room){true}}.isFailure)
             assertTrue(runCatching{PrivateRoomClient.state(host,null,null){true}}.isFailure) // system TLS must reject fixture root
             var recoveredState: PrivateRoomState? = null
@@ -83,8 +86,27 @@ class RemoteRoomIntegrationTest{
                 assertTrue(runCatching{transport.state(room,turn,move.name){true}}.isFailure)
                 turn++
             }
+            val hostStanding = hostClient.standing(base, hostMember) { true }
+            val guestStanding = guestClient.standing(base, guestMember) { true }
+            assertEquals(1, hostStanding.played)
+            assertEquals(1, guestStanding.played)
+            when (checkNotNull(local.state.outcome)) {
+                DuelOutcome.FIRST_WINS -> {
+                    assertEquals(RoomStanding(1, 3, 1), hostStanding)
+                    assertEquals(RoomStanding(1, 0, 2), guestStanding)
+                }
+                DuelOutcome.SECOND_WINS -> {
+                    assertEquals(RoomStanding(1, 0, 2), hostStanding)
+                    assertEquals(RoomStanding(1, 3, 1), guestStanding)
+                }
+                DuelOutcome.DRAW -> {
+                    assertEquals(RoomStanding(1, 1, 1), hostStanding)
+                    assertEquals(RoomStanding(1, 1, 1), guestStanding)
+                }
+            }
             assertEquals(1, checkNotNull(recoveredState).turn)
             assertTrue(guestClient.leave(guest){true})
+            assertEquals(hostStanding, client().standing(base, hostMember) { true })
             assertTrue(runCatching { client().state(host, null, null) { true } }
                 .exceptionOrNull() is IllegalArgumentException)
             val offline=VirtualDuel("offline","host","virtual-bot",1000)

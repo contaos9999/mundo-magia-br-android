@@ -9,17 +9,24 @@ import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import java.security.SecureRandom
 
-internal class PrivateRoom(val endpoint:HttpUrl,val room:String,val token:String,val role:Int,val invite:String?){
+internal class PrivateRoom(
+    val endpoint: HttpUrl, val room: String, val token: String, val role: Int,
+    val invite: String?, val rankingKey: String? = null,
+) {
     override fun toString()="PrivateRoom(redacted)"
 }
 internal class RoomUnavailable : IOException()
+
+internal data class RoomStanding(val played: Int, val points: Int, val position: Int?)
 
 internal data class PrivateRoomState(val joined:Boolean,val turn:Int,val life:List<Int>,val shield:List<Boolean>,val outcome:String?)
 internal object PrivateRoomClient{
     private val secret=Regex("[0-9a-f]{64}")
     private val transport=PrivateRoomTransport(OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build())
-    fun connect(base:HttpUrl,key:String,room:String?,active:()->Boolean)=transport.connect(base,key,room,active)
+    fun connect(base: HttpUrl, key: String, room: String?, rankingKey: String? = null, active: () -> Boolean) =
+        transport.connect(base, key, room, rankingKey, active)
+    fun standing(base: HttpUrl, rankingKey: String, active: () -> Boolean) = transport.standing(base, rankingKey, active)
     fun state(room:PrivateRoom,turn:Int?,move:String?,active:()->Boolean)=transport.state(room,turn,move,active)
     fun leave(room:PrivateRoom,active:()->Boolean)=transport.leave(room,active)
     fun endpoint(raw:String):HttpUrl?=runCatching{
@@ -32,7 +39,7 @@ internal object PrivateRoomClient{
 internal class PrivateRoomTransport(private val client:OkHttpClient){
     private fun validSecret(value:String)=PrivateRoomClient.validSecret(value)
     private fun request(base:HttpUrl,op:String,key:String,data:JSONObject,active:()->Boolean):JSONObject{
-        require(active()&&validSecret(key)&&op in setOf("create","join","state","move","leave"))
+        require(active()&&base.isHttps&&validSecret(key)&&op in setOf("create","join","state","move","leave","ranking"))
         val url=base.newBuilder().addPathSegments("v1/"+op).build()
         val call=client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+key).header("Connection","close")
             .post(data.toString().toRequestBody("application/json".toMediaType())).build())
@@ -53,13 +60,17 @@ internal class PrivateRoomTransport(private val client:OkHttpClient){
             throw RoomUnavailable()
         }
     }
-    fun connect(base:HttpUrl,key:String,room:String?,active:()->Boolean):PrivateRoom{
-        require(room==null||validSecret(room))
-        val response=request(base,if(room==null)"create" else "join",key,if(room==null)JSONObject() else JSONObject().put("room",room),active)
+    fun connect(base: HttpUrl, key: String, room: String?, rankingKey: String? = null, active: () -> Boolean): PrivateRoom {
+        require(room == null || validSecret(room))
+        require(rankingKey == null || validSecret(rankingKey))
+        val body = JSONObject()
+        if (room != null) body.put("room", room)
+        if (rankingKey != null) body.put("rankingKey", rankingKey)
+        val response = request(base, if (room == null) "create" else "join", key, body, active)
         val id=response.getString("room");val token=response.getString("token");val role=response.getInt("role")
         val invite=if(role==0)response.getString("invite") else null
         require(validSecret(id)&&validSecret(token)&&(invite==null||validSecret(invite))&&role==(if(room==null)0 else 1)&&(room==null||room==id))
-        return PrivateRoom(base,id,token,role,invite)
+        return PrivateRoom(base, id, token, role, invite, rankingKey)
     }
     fun state(room:PrivateRoom,turn:Int?,move:String?,active:()->Boolean):PrivateRoomState{
         val body=JSONObject().put("room",room.room)
@@ -82,15 +93,37 @@ internal class PrivateRoomTransport(private val client:OkHttpClient){
         require(outcome==expected&&(move==null||t==checkNotNull(turn)+1))
         return PrivateRoomState(joined,t,lives,shield,outcome)
     }
+    fun standing(base: HttpUrl, rankingKey: String, active: () -> Boolean): RoomStanding {
+        val reply = request(base, "ranking", rankingKey, JSONObject(), active)
+        require(reply.keys().asSequence().toSet() == setOf("played", "points", "position"))
+        val played = reply.get("played") as? Int ?: error("Invalid match count")
+        val points = reply.get("points") as? Int ?: error("Invalid point total")
+        val position = if (reply.isNull("position")) null else reply.get("position") as? Int ?: error("Invalid position")
+        require(played >= 0 && points.toLong() in 0L..(played.toLong() * 3))
+        require(if (played == 0) position == null else position != null && position in 1..500)
+        return RoomStanding(played, points, position)
+    }
     fun leave(room:PrivateRoom,active:()->Boolean)=request(room.endpoint,"leave",room.token,JSONObject().put("room",room.room),active).getBoolean("closed")
 }
 
 internal object PrivateRoomAuthorization{
     fun connect(vault:ParentPinVault,pin:CharArray,base:HttpUrl,key:String,room:String?,active:()->Boolean,
-                transport:PrivateRoomTransport?=null):PrivateRoom{
+                transport:PrivateRoomTransport?=null, rankingKey: String? = null):PrivateRoom{
         try{
             check(active()&&vault.verify(pin)&&active())
-            return if(transport==null)PrivateRoomClient.connect(base,key,room,active)else transport.connect(base,key,room,active)
+            return if (transport == null) PrivateRoomClient.connect(base, key, room, rankingKey, active)
+            else transport.connect(base, key, room, rankingKey, active)
         }finally{pin.fill('\u0000')}
+    }
+    fun standing(
+        vault: ParentPinVault, pin: CharArray, base: HttpUrl, rankingKey: String,
+        active: () -> Boolean,
+    ): RoomStanding {
+        try {
+            check(active() && vault.verify(pin) && active())
+            return PrivateRoomClient.standing(base, rankingKey, active)
+        } finally {
+            pin.fill('\u0000')
+        }
     }
 }

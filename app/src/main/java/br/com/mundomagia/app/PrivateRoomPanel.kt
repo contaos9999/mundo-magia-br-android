@@ -12,33 +12,69 @@ import br.com.mundomagia.domain.DuelMove
     var generation by remember{mutableStateOf<Int?>(null)}
     var origin by remember{mutableStateOf("")};var roomId by remember{mutableStateOf("")}
     var key by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
+    var leagueKey by remember { mutableStateOf("") }
+    var standing by remember { mutableStateOf<RoomStanding?>(null) }
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var room by remember{mutableStateOf<PrivateRoom?>(null)}
     var state by remember{mutableStateOf<PrivateRoomState?>(null)}
     var status by remember{mutableStateOf("Modo remoto opcional; nenhum servidor padrão.")}
-    fun clear(){active.set(false);room=null;state=null;key="";pin="";consent=false;generation=null}
+    fun clear(){active.set(false);room=null;state=null;key="";pin="";leagueKey="";standing=null;consent=false;generation=null}
     LaunchedEffect(stopEpoch){if(generation!=stopEpoch){clear()}}
     DisposableEffect(Unit){onDispose{active.set(false)}}
     AccessibleSectionTitle("Sala privada de duelo virtual")
-    Text("Servidor HTTPS próprio, convite único, sessão de cinco minutos. Sem chat, nome, conta, ranking remoto ou comando residencial. A arena local funciona sem servidor.")
+    Text("Servidor HTTPS próprio, convite único, sessão de cinco minutos. Com chave da liga, ambos os jogadores disputam uma partida com pontuação persistente. A arena local funciona sem servidor.")
     if(room==null){
         OutlinedTextField(origin,{origin=it.take(200)},label={Text("Origem HTTPS autorizada")},enabled=!busy)
         OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("ID da sala (vazio para criar)")},enabled=!busy)
         OutlinedTextField(key,{key=it.take(64)},label={Text("Chave do responsável ou convite")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+        OutlinedTextField(leagueKey, { leagueKey = it.take(64) }, label = { Text("Chave da liga, se autorizado") },
+            visualTransformation = PasswordVisualTransformation(), enabled = !busy)
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
         FilterChip(selected=consent,onClick={consent=!consent},label={Text("Autorizar somente duelo privado")},enabled=!busy)
-        Button(enabled=!busy&&consent&&pin.length==6&&PrivateRoomClient.validSecret(key),onClick={
+        Button(enabled=!busy&&consent&&pin.length==6&&PrivateRoomClient.validSecret(key)&&
+            (leagueKey.isEmpty()||PrivateRoomClient.validSecret(leagueKey)),onClick={
             val base=PrivateRoomClient.endpoint(origin)
             if(base==null){status="Endereço HTTPS inválido.";return@Button}
             val pass=pin.toCharArray();val auth=key;val target=roomId.ifBlank{null}
-            onStopAll();generation=stopEpoch+1;active.set(true);pin="";key="";busy=true
+            val ranked = leagueKey.ifEmpty { null }
+            onStopAll();generation=stopEpoch+1;active.set(true);pin="";key="";leagueKey="";standing=null;busy=true
             scope.launch{try{
                 val connected=withContext(Dispatchers.IO){
-                    PrivateRoomAuthorization.connect(vault,pass,base,auth,target,{active.get()})
+                    PrivateRoomAuthorization.connect(vault,pass,base,auth,target,{active.get()},rankingKey=ranked)
                 }
                 if(active.get()){room=connected;status="Sala autenticada. Atualize o estado para jogar."}
             }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="Sala indisponível ou convite recusado. Use a arena local."}finally{pass.fill('\u0000');busy=false}}
         }){Text("Autorizar e conectar")}
+        OutlinedButton(enabled = !busy && consent && pin.length == 6 && PrivateRoomClient.validSecret(leagueKey), onClick = {
+            val base = PrivateRoomClient.endpoint(origin)
+            if (base == null) { status = "Endereço HTTPS inválido."; return@OutlinedButton }
+            val pass = pin.toCharArray()
+            val credential = leagueKey
+            onStopAll()
+            generation = stopEpoch + 1
+            active.set(true)
+            pin = ""
+            key = ""
+            leagueKey = ""
+            standing = null
+            busy = true
+            scope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        PrivateRoomAuthorization.standing(vault, pass, base, credential) { active.get() }
+                    }
+                    if (active.get()) { standing = result; status = "Classificação confirmada." }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (active.get()) status = "Classificação indisponível ou não autorizada."
+                } finally {
+                    active.set(false)
+                    pass.fill('\u0000')
+                    busy = false
+                }
+            }
+        }) { Text("Consultar minha classificação") }
     }else{
         val current=checkNotNull(room)
         Text("Sala: "+current.room)
@@ -64,6 +100,26 @@ import br.com.mundomagia.domain.DuelMove
         }
         }
         Button(enabled=!busy,onClick={execute(null)}){Text("Atualizar estado")}
+        current.rankingKey?.let { credential ->
+            OutlinedButton(enabled = !busy, onClick = {
+                busy = true
+                standing = null
+                scope.launch {
+                    try {
+                        val result = withContext(Dispatchers.IO) {
+                            PrivateRoomClient.standing(current.endpoint, credential) { active.get() }
+                        }
+                        if (active.get()) { standing = result; status = "Classificação confirmada." }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        if (active.get()) status = "Classificação indisponível ou não autorizada."
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text("Consultar minha classificação") }
+        }
         state?.let{s->
             Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn+" · escudos "+s.shield.joinToString(" / "){if(it)"ativo" else "inativo"})
             Text(s.outcome?:if(s.joined)"Partida ativa" else "Aguardando convidado")
@@ -75,5 +131,8 @@ import br.com.mundomagia.domain.DuelMove
         }){Text("Encerrar sala")}
     }
     OutlinedButton(onClick={clear();status="Sessão local cancelada; eventual sala remota expira."}){Text("Cancelar sessão remota")}
+    standing?.let {
+        Text("${it.played} partidas · ${it.points} pontos · " + (it.position?.let { n -> "${n}º lugar" } ?: "sem posição"))
+    }
     Text(status)
 }
