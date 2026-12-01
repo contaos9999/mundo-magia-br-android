@@ -6,6 +6,9 @@ on:
       - '.github/workflows/matter-android-sdk.yml'
       - 'scripts/assemble_matter_android_sdk.py'
       - 'scripts/fetch_matter_paa_snapshot.py'
+      - 'scripts/matter_crl_validation.py'
+      - 'scripts/test_matter_crl_validation.py'
+      - 'scripts/fetch_matter_revocation_points.py'
       - 'scripts/test_fetch_matter_paa_snapshot.py'
       - 'integrations/matter/android/commissioning-ipk.patch'
       - 'scripts/prepare_matter_android_java_deps.py'
@@ -35,13 +38,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-cryptography
       - name: Test certificate validation and snapshot integrity
-        run: /usr/bin/python3 scripts/test_fetch_matter_paa_snapshot.py
+        run: |
+          /usr/bin/python3 scripts/test_fetch_matter_paa_snapshot.py
+          /usr/bin/python3 scripts/test_matter_crl_validation.py
       - name: Collect production DCL evidence without enabling commissioning
         run: /usr/bin/python3 scripts/fetch_matter_paa_snapshot.py "$RUNNER_TEMP/mmb-paa-review"
+      - name: Collect production revocation-point records for review
+        if: always()
+        run: /usr/bin/python3 scripts/fetch_matter_revocation_points.py "$RUNNER_TEMP/mmb-revocation-review"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: matter-production-paa-review
-          path: ${{ runner.temp }}/mmb-paa-review/
+          path: |
+            ${{ runner.temp }}/mmb-paa-review/
+            ${{ runner.temp }}/mmb-revocation-review/
           if-no-files-found: error
   upstream:
     strategy:

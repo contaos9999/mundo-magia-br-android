@@ -37,7 +37,7 @@ jobs:
       - name: Exercise the application's vocabulary filters
         shell: bash
         run: |
-          MMB_PT_BR_NEGATIVE_CORPUS="$RUNNER_TEMP/fleurs-pt-br.tsv" gradle :core:domain:test --no-daemon --configure-on-demand \
+          MMB_PT_BR_NEGATIVE_CORPUS="$RUNNER_TEMP/fleurs-pt-br.tsv" bash scripts/run_gradle_checked.sh :core:domain:test --no-daemon --configure-on-demand \
             --tests br.com.mundomagia.domain.PtBrNegativeCorpusTest
       - uses: actions/upload-artifact@v4
         if: always()
