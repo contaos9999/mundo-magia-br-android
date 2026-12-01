@@ -7,6 +7,7 @@ on:
       - 'scripts/assemble_matter_android_sdk.py'
       - 'scripts/fetch_matter_paa_snapshot.py'
       - 'scripts/matter_crl_validation.py'
+      - 'scripts/audit_matter_revocation_signers.py'
       - 'scripts/fetch_matter_cd_snapshot.py'
       - 'scripts/test_matter_cd_snapshot.py'
       - 'integrations/matter/android/cd-reference.json'
@@ -53,6 +54,8 @@ jobs:
       - name: Collect CD signer certificates under pinned CSA root
         if: always()
         run: /usr/bin/python3 scripts/fetch_matter_cd_snapshot.py "$RUNNER_TEMP/mmb-cd-review"
+      - name: Audit revocation signer chains against the same PAA snapshot
+        run: /usr/bin/python3 scripts/audit_matter_revocation_signers.py "$RUNNER_TEMP/mmb-paa-review" "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-revocation-review/signer-audit.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
