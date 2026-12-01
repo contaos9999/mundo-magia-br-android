@@ -29,14 +29,23 @@ class CasterLab(private val abort: () -> Unit) {
     var capturing by mutableStateOf(false);private set
     private var contacts=false
     fun beginExample():Boolean{
-        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||!security.active(now()))return false
+        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||capturing||!security.active(now()))return false
         capture=IndexedImuCapture();captureStart=now();capturedCount=0;capturing=true;startImu()
+        // A synchronous failure may reset the link; do not advertise a capture
+        // when the start command was not accepted by the Android transport.
+        if(!busy||!authorized||!subscribed||!capturing){capture=null;capturing=false;capturedCount=0;return false}
         val task=Runnable{if(capturing){if(busy)abort() else discardExample();status="Captura encerrada por tempo excedido"}}
         captureDeadline=task;main.postDelayed(task,10000);return true
     }
     fun finishExample():ImuFeature?{
-        cancelCaptureDeadline();val f=capture?.takeIf{now()-captureStart in 0..10000}?.finish();capture=null;capturing=false;capturedCount=0
-        if(!busy)stopImu();return f
+        cancelCaptureDeadline()
+        val eligible=capturing&&authorized&&subscribed&&contacts&&!busy&&security.active(now())&&now()-captureStart in 0..10000
+        val f=if(eligible)capture?.finish() else null
+        capture=null;capturing=false;capturedCount=0
+        // A pending GATT write cannot be followed by a reliable stop command.
+        // Tear down the lab session rather than leave an unowned IMU stream.
+        if(busy||!authorized||!security.active(now())){if(gatt!=null)abort()}else stopImu()
+        return f
     }
     fun discardExample(){cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;if(!busy&&authorized&&subscribed)stopImu()}
     var kind: CasterKind? by mutableStateOf(null); private set

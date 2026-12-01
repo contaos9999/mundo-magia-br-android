@@ -19,4 +19,32 @@ class PhysicalLearningTest{
     assertNull(PhysicalTemplateLearning.propose(null,train,train))
     assertNull(PhysicalTemplateLearning.propose(null,train,validation.dropLast(1)))
  }
+
+ @Test fun clippedOrOutOfRangeRawSamplesCannotBecomeNormalizedGestures(){
+    val good=List(24){i->ImuSample(i*100,0,0,0,0,1000)}
+    for(rail in listOf(-32768,32767,-40000,40000)){
+        val samples=good.toMutableList()
+        samples[11]=samples[11].copy(gx=rail)
+        val c=IndexedImuCapture()
+        c.append(CasterReport.Imu(0,samples),true)
+        assertNull(c.finish())
+    }
+    val still=IndexedImuCapture()
+    still.append(CasterReport.Imu(0,List(24){ImuSample(0,0,0,0,0,1000)}),true)
+    assertNull(still.finish())
+ }
+ @Test fun physicalCaptureIsConsumedExactlyOnceIncludingRejectedAttempts(){
+    val good=List(24){i->ImuSample(i*100,0,0,0,0,1000)}
+    val c=IndexedImuCapture()
+    c.append(CasterReport.Imu(0,good),true)
+    assertNotNull(c.finish())
+    assertEquals(0,c.count())
+    c.append(CasterReport.Imu(24,good),true)
+    assertNull(c.finish())
+    val incomplete=IndexedImuCapture()
+    incomplete.append(CasterReport.Imu(0,good.take(12)),true)
+    assertNull(incomplete.finish())
+    incomplete.append(CasterReport.Imu(12,good.drop(12)),true)
+    assertNull(incomplete.finish())
+ }
 }

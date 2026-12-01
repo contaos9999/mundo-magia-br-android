@@ -8,18 +8,25 @@ class IndexedImuCapture{
     private val samples=mutableListOf<ImuSample>()
     private var next:Int?=null
     private var invalid=false
+    private var finished=false
     fun invalidate(){invalid=true;samples.clear()}
+    private fun unsaturated(s:ImuSample)=listOf(s.gx,s.gy,s.gz,s.ax,s.ay,s.az).all{it in -32767..32766}
     fun append(packet:CasterReport.Imu,allContacts:Boolean){
-        if(invalid)return
+        if(invalid||finished)return
+        // The wire format is signed 16-bit. At either rail the actual motion is
+        // indeterminate; normalizing a clipped value would make it look valid.
         if(!allContacts||packet.firstIndex !in 0..65535||packet.samples.isEmpty()||samples.size+packet.samples.size>512||
-            (next!=null&&next!=packet.firstIndex)){invalidate();return}
+            (next!=null&&next!=packet.firstIndex)||packet.samples.any{!unsaturated(it)}){invalidate();return}
         samples.addAll(packet.samples);next=(packet.firstIndex+packet.samples.size) and 65535
     }
     fun count()=samples.size
     fun finish():ImuFeature?{
-        if(invalid||samples.size !in 24..512)return null
+        if(finished)return null
+        finished=true
+        if(invalid||samples.size !in 24..512){samples.clear();return null}
         fun channels(s:ImuSample)=listOf(s.gx,s.gy,s.gz,s.ax,s.ay,s.az).map{it.toDouble()}
         val data=samples.map(::channels)
+        samples.clear()
         val initial=(0..5).map{i->data.take(4).map{it[i]}.average()}
         val centered=data.map{v->v.mapIndexed{i,x->x-initial[i]}}
         val scale=centered.flatten().maxOf{abs(it)}

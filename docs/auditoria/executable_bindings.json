@@ -1758,5 +1758,21 @@
     "method": "concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts",
     "scope": "Configuração protegida e tentativa concorrente no Keystore/prefs; demais configurações e gates não cobertos.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "clippedOrOutOfRangeRawSamplesCannotBecomeNormalizedGestures",
+    "scope": "Rejeita saturação de amostras brutas e captura estacionária antes da normalização; sem avaliação empírica com varinha.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "physicalCaptureIsConsumedExactlyOnceIncludingRejectedAttempts",
+    "scope": "Captura diagnóstica de uso único, descarte após término inclusive incompleto; sem teste da sessão BLE real.",
+    "coverage": "PARTIAL"
   }
 ]
