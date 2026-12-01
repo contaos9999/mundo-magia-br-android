@@ -13,6 +13,7 @@ import javax.net.ssl.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import okhttp3.Dns
 import okhttp3.Request
 import okhttp3.tls.HeldCertificate
 import okhttp3.tls.HandshakeCertificates
@@ -86,7 +87,9 @@ class PinnedTvTrustTest{
         val target = checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS, "192.168.10.32", pin(good.certificate)))
         val trust = checkNotNull(PinnedTvTrust.parse(target, good.certificatePem()))
         val local = InetAddress.getLoopbackAddress()
-        val client = LgNativeRemote.pinnedClient(target, trust).newBuilder().dns { listOf(local) }.build()
+        val client = LgNativeRemote.pinnedClient(target, trust).newBuilder().dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> = listOf(local)
+        }).build()
         val pool = Executors.newSingleThreadExecutor()
         try {
             val cases = listOf(

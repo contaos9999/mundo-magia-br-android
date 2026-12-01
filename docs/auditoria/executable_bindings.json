@@ -1478,5 +1478,13 @@
     "method": "alternativesWithSimilarConfidenceAndDifferentTextAreRejected",
     "scope": "Filtro de hipóteses consumido por LocalSpeechLab rejeita alternativas ambíguas e exige confiança válida. Transcrições de teste, sem permissão ou áudio real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterLightReportTest",
+    "method": "brokerResponseMustMatchLightIdentityAndRequestedState",
+    "scope": "Validação usada no cliente Android rejeita identidade, tipo e confirmação incompatíveis com o comando. Fixtures de resposta; sem prova de transporte do Android à fabric.",
+    "coverage": "PARTIAL"
   }
 ]

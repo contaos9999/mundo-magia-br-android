@@ -162,9 +162,13 @@ jobs:
           pattern: android-test-results-*
           path: evidence
       - name: Consolidar evidências individuais por caso, SHA e XML
-        run: python3 scripts/consolidate_case_evidence.py evidence consolidated-case-evidence.json
+        run: |
+          python3 scripts/consolidate_case_evidence.py evidence consolidated-case-evidence.json
+          python3 scripts/build_adjudication.py consolidated-case-evidence.json material-adjudication.json
       - uses: actions/upload-artifact@v4
         with:
           name: consolidated-case-evidence
-          path: consolidated-case-evidence.json
+          path: |
+            consolidated-case-evidence.json
+            material-adjudication.json
           if-no-files-found: error

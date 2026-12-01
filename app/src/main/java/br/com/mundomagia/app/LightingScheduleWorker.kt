@@ -65,6 +65,18 @@ internal class LightingScheduleVault(private val context:Context){
             true
         }catch(_:Exception){prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("status","Falha ao programar.").commit();false}
     }
+    fun replaceSceneDefinitions(expected: List<ResidentialScene>, updated: List<ResidentialScene>): Boolean =
+        synchronized(mutex) {
+            val definitions = context.getSharedPreferences("residential_scene_defs", Context.MODE_PRIVATE)
+            val stored = definitions.getStringSet("definitions", emptySet()).orEmpty()
+                .map(ResidentialSceneStorage::decode).sortedBy { it.name }
+            if (stored != expected.sortedBy { it.name }) return@synchronized false
+            val encoded = updated.map(ResidentialSceneStorage::encode).toSet()
+            require(updated.size <= 20 && encoded.size == updated.size)
+            revoke()
+            definitions.edit().putStringSet("definitions", encoded).commit()
+        }
+
     fun read(id:String):ScheduledLight?=synchronized(mutex){
         if(prefs.getString("id",null)!=id)return@synchronized null
         decode(id,prefs.getString("encrypted",null)?:return@synchronized null)

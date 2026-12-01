@@ -37,4 +37,16 @@ class ResidentialSceneTest {
         val res=ResidentialGrant(scene,0).execute(true,true,p,{1},{wall},{++checks<3})
         assertEquals(1,p.writes);assertEquals(1,res.remaining);assertEquals(HomeResult.REQUESTED_UNCONFIRMED,res.steps.single().result.result)
     }
+    @Test fun independentMatterSceneValidatesRealBrokerAddressAndStaysManual() {
+        val step = ResidentialStep("luz-escritorio", true)
+        val scene = ResidentialScene(
+            "Escritório", SceneProvider.INDEPENDENT_MATTER, "https://matter.lan:8443",
+            listOf(step), SceneWindow(0, 60, "America/Bahia"),
+        )
+        assertTrue(scene.valid())
+        assertFalse(scene.copy(spellId = "lumos").valid())
+        assertFalse(scene.copy(base = "http://matter.lan").valid())
+        assertFalse(scene.copy(base = "https://matter.lan/api").valid())
+        assertFalse(scene.copy(steps = listOf(step.copy(resource = "light.invalid"))).valid())
+    }
 }

@@ -70,7 +70,7 @@ class CasterLab(private val abort: () -> Unit) {
             (n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY)==0||n.getDescriptor(CasterProtocol.cccd)==null){
             status="Características incompatíveis; nenhum comando permitido";return
         }
-        gatt=g; kind=k; connectionToken=security.bind(k); command=s.getCharacteristic(k.uuid(2)); notify=s.getCharacteristic(k.uuid(3))
+        gatt=g; kind=k; connectionToken=security.bind(k); command=c; notify=n
         battery=g.getService(CasterProtocol.batteryService)?.getCharacteristic(CasterProtocol.batteryCharacteristic)?.takeIf {
             (it.properties and BluetoothGattCharacteristic.PROPERTY_READ)!=0
         }

@@ -4,6 +4,7 @@ package br.com.mundomagia.domain
 object SceneSpellPolicy {
     val supported=setOf("lumos","nox","accio")
     fun allowed(scene:ResidentialScene,spell:String):Boolean {
+        if (scene.provider == SceneProvider.INDEPENDENT_MATTER) return false
         val light=scene.provider==SceneProvider.HUE||scene.steps.all{it.resource.startsWith("light.")}
         val tv=scene.provider!=SceneProvider.HUE&&scene.steps.all{it.resource.startsWith("media_player.")}
         return when(spell){

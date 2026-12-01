@@ -53,10 +53,37 @@ internal object ResidentialSceneStorage {
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
     fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId).also{require(it.valid())}}.getOrNull()
-    fun save(rows:List<ResidentialScene>):Boolean=runCatching{require(rows.size<=20);prefs.edit().putStringSet("definitions",rows.map(ResidentialSceneStorage::encode).toSet()).commit()}.getOrDefault(false)
+    fun save(rows: List<ResidentialScene>, completion: String) {
+        val original = saved ?: return
+        val pass = pin.toCharArray()
+        pin = ""
+        busy = true
+        scope.launch {
+            try {
+                val stored = withContext(Dispatchers.IO) {
+                    vault.verify(pass) && LightingScheduleVault(context).replaceSceneDefinitions(original, rows)
+                }
+                if (stored) {
+                    saved = rows
+                    status = completion
+                } else status = "Alteração recusada. Confira o PIN e a definição atual."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                status = "Alteração não confirmada."
+            } finally {
+                pass.fill('\u0000')
+                busy = false
+            }
+        }
+    }
     fun execute(s:ResidentialScene,voice:Boolean){
         if(voice&&(s.spellId==null||s !in saved.orEmpty())){status="Salve a associação antes de armar.";return}
         if(voice&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pending=null;permission.launch(Manifest.permission.RECORD_AUDIO);return}
+        if (s.provider == SceneProvider.INDEPENDENT_MATTER && (voice || !PrivateRoomClient.validSecret(token))) {
+            status = "Confira a chave do controlador Matter e autorize a cena manualmente."
+            return
+        }
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
         val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val started=SystemClock.elapsedRealtime()
         pending=null;token="";pin="";busy=true;onStopAll();active.set(true);val expected=stopEpoch+1
@@ -84,12 +111,18 @@ internal object ResidentialSceneStorage {
                     val port=object:ResidentialPort{
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
                             SceneProvider.HUE->hue.read(light(step))
+                            SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.read(
+                                s.base, String(secret), step.resource, permitted,
+                            ).on
                             SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
                             SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->if(brand(step))ha.readPowerForScene(endpoint(step),step.on) else null
                         }
                         override fun write(step:ResidentialStep):Boolean=when(s.provider){
                             SceneProvider.HUE->hue.set(light(step),step.on)
+                            SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.dispatch(
+                                s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,
+                            ).confirmed
                             SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
@@ -103,39 +136,44 @@ internal object ResidentialSceneStorage {
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
     Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
-    for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList()},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
+    for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
     OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)
-    OutlinedTextField(base,{base=it.take(100)},label={Text("HTTPS IP privado")},enabled=!busy)
-    OutlinedTextField(resource,{resource=it.take(100)},label={Text("Entidade ou UUID da luz")},enabled=!busy)
+    OutlinedTextField(base,{base=it.take(100)},label={Text(if (provider == SceneProvider.INDEPENDENT_MATTER) "Origem HTTPS do controlador" else "HTTPS IP privado")},enabled=!busy)
+    OutlinedTextField(resource,{resource=it.take(100)},label={Text(if (provider == SceneProvider.INDEPENDENT_MATTER) "ID autorizado da luz" else "Entidade ou UUID da luz")},enabled=!busy)
     Row{Checkbox(checked=on,onCheckedChange={on=it},enabled=!busy);Text(if(on)"Ligar" else "Desligar")}
     OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}){Text("Adicionar ação")}
     steps.forEach{item->Row{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
     OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy)
     OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy)
     OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy)
-    Text("Feitiço associado (opcional, PIN para salvar)")
-    FilterChip(selected=spellId==null,enabled=!busy,onClick={spellId=null},label={Text("Sem feitiço")})
-    for(id in SceneSpellPolicy.supported.sorted())FilterChip(selected=spellId==id,enabled=!busy,onClick={spellId=id},label={Text(SpellBook.byId(id)!!.name)})
-    Button(enabled=!busy&&saved!=null,onClick={
-        val s=definition();if(s==null){status="Definição ou associação inválida.";return@Button}
-        val pass=pin.toCharArray();pin="";busy=true
-        scope.launch{try{
-            if(!withContext(Dispatchers.IO){vault.verify(pass)}){status="PIN necessário para salvar.";return@launch}
-            val rows=(saved.orEmpty().filterNot{it.name==s.name}+s).sortedBy{it.name}
-            if(rows.mapNotNull{it.spellId}.distinct().size!=rows.mapNotNull{it.spellId}.size){status="Feitiço já vinculado a outra cena.";return@launch}
-            if(save(rows)){saved=rows;LightingScheduleVault(context).revoke();status="Definição salva; programação anterior revogada; nenhuma ação enviada."}else status="Falha ao salvar."
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar."}finally{pass.fill('\u0000');busy=false}}
-    }){Text("Salvar definição com PIN")}
+    if (provider != SceneProvider.INDEPENDENT_MATTER) {
+        Text("Feitiço associado")
+        FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") })
+        for (id in SceneSpellPolicy.supported.sorted()) {
+            FilterChip(selected = spellId == id, enabled = !busy, onClick = { spellId = id },
+                label = { Text(SpellBook.byId(id)!!.name) })
+        }
+    }
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    Button(enabled = !busy && saved != null && pin.length == 6, onClick = {
+        val scene = definition()
+        if (scene == null) { status = "Definição ou associação inválida."; return@Button }
+        val rows = (saved.orEmpty().filterNot { it.name == scene.name } + scene).sortedBy { it.name }
+        val spells = rows.mapNotNull { it.spellId }
+        if (spells.distinct().size != spells.size) { status = "Feitiço já vinculado a outra cena."; return@Button }
+        save(rows, "Definição salva e programação anterior revogada.")
+    }) { Text("Salvar definição com PIN") }
     if(saved==null)Text("Definições incompatíveis; dados preservados, edição bloqueada.")
     for(s in saved.orEmpty())Row{
         OutlinedButton(enabled=!busy,onClick={onStopAll();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
-        TextButton(enabled=!busy,onClick={val rows=saved.orEmpty().filterNot{it.name==s.name};if(save(rows)){saved=rows;runCatching{LightingScheduleVault(context).revoke()}.onFailure{status="Cena excluída; revogação não confirmada."}} else status="Falha ao excluir."}){Text("Excluir")}
+        TextButton(enabled = !busy && pin.length == 6, onClick = {
+            save(saved.orEmpty().filterNot { it == s }, "Cena excluída e programação anterior revogada.")
+        }) { Text("Excluir com PIN") }
     }
     OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
     Button(enabled=!busy,onClick={voiceMode=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
-    Button(enabled=!busy,onClick={voiceMode=true;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
+    Button(enabled=!busy && provider != SceneProvider.INDEPENDENT_MATTER,onClick={voiceMode=true;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
     pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text(if(voiceMode)"Autorizar cena por voz" else "Confirmar ação residencial")},text={Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)},confirmButton={Button(onClick={execute(s,voiceMode)}){Text(if(voiceMode)"Autorizar e ouvir" else "Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
     OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
     Text(status)

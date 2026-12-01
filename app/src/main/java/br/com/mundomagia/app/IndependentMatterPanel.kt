@@ -11,11 +11,12 @@ import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
+import br.com.mundomagia.domain.IndependentMatterEndpoint
 
 internal object IndependentMatterClient{
     private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(120,TimeUnit.SECONDS).build()
-    fun request(origin:String,token:String,op:String,data:JSONObject,active:()->Boolean):JSONObject{
+    private fun request(origin:String,token:String,op:String,data:JSONObject,active:()->Boolean):JSONObject{
         val base=PrivateRoomClient.endpoint(origin)?:error("Invalid HTTPS origin")
         require(PrivateRoomClient.validSecret(token)&&op in setOf("list","read","prepare","set")&&active())
         val call=client.newCall(Request.Builder().url(base.newBuilder().addPathSegments("v1/"+op).build())
@@ -26,7 +27,65 @@ internal object IndependentMatterClient{
             return JSONObject(source.readUtf8())
         }
     }
-    fun requestId()=ByteArray(32).also{SecureRandom().nextBytes(it)}.joinToString(""){"%02x".format(it.toInt() and 255)}
+    fun discover(origin: String, token: String, active: () -> Boolean): List<Pair<String, Boolean>> {
+        val reply = request(origin, token, "list", JSONObject(), active)
+        require(reply.keys().asSequence().toSet() == setOf("lights"))
+        val lights = reply.getJSONArray("lights")
+        require(lights.length() <= 32)
+        return (0 until lights.length()).map { index ->
+            val row = lights.getJSONObject(index)
+            require(row.keys().asSequence().toSet() == setOf("id", "dimming"))
+            val id = row.get("id") as? String ?: error("Invalid light identity")
+            require(IndependentMatterEndpoint.valid(origin.trim().removeSuffix("/"), id))
+            id to (row.get("dimming") as? Boolean ?: error("Invalid capability"))
+        }.also { rows -> require(rows.map { it.first }.distinct().size == rows.size) }
+    }
+
+    fun read(origin: String, token: String, id: String, active: () -> Boolean): MatterLightReport {
+        require(IndependentMatterEndpoint.valid(origin.trim().removeSuffix("/"), id))
+        val report = MatterLightReport.parse(request(origin, token, "read", JSONObject().put("id", id), active), id)
+        require(report.confirmed)
+        return report
+    }
+
+    fun dispatch(
+        origin: String, token: String, id: String, action: String, level: Int?, active: () -> Boolean,
+    ): MatterLightReport {
+        require(IndependentMatterEndpoint.valid(origin.trim().removeSuffix("/"), id))
+        require((action == "level" && level in 1..254) || (action in setOf("on", "off") && level == null))
+        val requestId = ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it.toInt() and 255) }
+        val body = JSONObject().put("id", id).put("action", action).put("request", requestId).put("level", level ?: JSONObject.NULL)
+        val prepared = request(origin, token, "prepare", body, active)
+        require(prepared.keys().asSequence().toSet() == setOf("lease", "expiresInSeconds"))
+        val lease = prepared.get("lease") as? String ?: error("Invalid permission")
+        require(PrivateRoomClient.validSecret(lease) && prepared.get("expiresInSeconds") == 5 && active())
+        body.put("lease", lease)
+        val report = MatterLightReport.parse(request(origin, token, "set", body, active), id)
+        return report.confirmDispatch(action, level)
+    }
+}
+
+internal data class MatterLightReport(val on: Boolean, val level: Int?, val confirmed: Boolean) {
+    fun confirmDispatch(action: String, requested: Int?): MatterLightReport = copy(
+        confirmed = confirmed && when (action) {
+            "on" -> on
+            "off" -> !on
+            "level" -> on && level != null && level == requested
+            else -> false
+        },
+    )
+
+    companion object {
+        fun parse(reply: JSONObject, expectedId: String): MatterLightReport {
+            require(reply.keys().asSequence().toSet() == setOf("id", "on", "level", "confirmed"))
+            require(reply.get("id") == expectedId)
+            val on = reply.get("on") as? Boolean ?: error("Invalid light state")
+            val level = if (reply.isNull("level")) null else reply.get("level") as? Int ?: error("Invalid level")
+            require(level == null || (on && level in 1..254))
+            val confirmed = reply.get("confirmed") as? Boolean ?: error("Invalid confirmation")
+            return MatterLightReport(on, level, confirmed)
+        }
+    }
 }
 @Composable fun IndependentMatterPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
     val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
@@ -43,31 +102,33 @@ internal object IndependentMatterClient{
         if(busy||!consent||pin.length!=6||!PrivateRoomClient.validSecret(token))return
         val host=origin;val key=token;val id=selected;val requested=level
         if(op!="list"&&id==null)return
-        val pass=pin.toCharArray()
-        val body=JSONObject()
-        if(op!="list"){if(id==null)return;body.put("id",id)}
-        if(op=="set"){body.put("action",action).put("request",IndependentMatterClient.requestId()).put("level",if(action=="level")requested else JSONObject.NULL)}
+        val pass = pin.toCharArray()
         onStopAll();session=stopEpoch+1;active.set(true);token="";pin="";consent=false;busy=true
         scope.launch{try{
-            val result=withContext(Dispatchers.IO){
-                check(vault.verify(pass)&&active.get())
-                if(op=="set"){
-                    val prepared=IndependentMatterClient.request(host,key,"prepare",body){active.get()}
-                    val lease=prepared.getString("lease")
-                    require(PrivateRoomClient.validSecret(lease)&&prepared.getInt("expiresInSeconds")==5&&active.get())
-                    body.put("lease",lease)
+            val stillAuthorized = { active.get() }
+            if (op == "list") {
+                val found = withContext(Dispatchers.IO) {
+                    check(vault.verify(pass) && stillAuthorized())
+                    IndependentMatterClient.discover(host, key, stillAuthorized)
                 }
-                IndependentMatterClient.request(host,key,op,body){active.get()}
-            }
-            if(active.get()){
-                if(op=="list"){
-                    val array=result.getJSONArray("lights");require(array.length()<=32)
-                    devices=(0 until array.length()).map{i->val item=array.getJSONObject(i);val keyId=item.getString("id");require(keyId.matches(Regex("[a-z0-9_-]{1,32}")));keyId to item.getBoolean("dimming")}
-                    require(devices.map{it.first}.distinct().size==devices.size);selected=null;status="Luzes respondendo: "+devices.size
-                }else{
-                    require(result.getString("id")==id)
-                    val on=result.getBoolean("on");val observed=if(result.isNull("level"))null else result.getInt("level").also{require(it in 1..254)}
-                    status=(if(result.getBoolean("confirmed"))"Estado reportado pelo controlador: " else "Comando não confirmado: ")+(if(on)"ligada" else "desligada")+(observed?.let{" · nível "+it}?:"")+". Confira fisicamente."
+                if (stillAuthorized()) {
+                    devices = found
+                    selected = null
+                    status = "Luzes respondendo: " + devices.size
+                }
+            } else {
+                val report = withContext(Dispatchers.IO) {
+                    check(vault.verify(pass) && stillAuthorized())
+                    val target = checkNotNull(id)
+                    if (op == "read") IndependentMatterClient.read(host, key, target, stillAuthorized)
+                    else IndependentMatterClient.dispatch(
+                        host, key, target, checkNotNull(action), requested.takeIf { action == "level" }, stillAuthorized,
+                    )
+                }
+                if (stillAuthorized()) {
+                    status = (if (report.confirmed) "Estado reportado pelo controlador: " else "Comando não confirmado: ") +
+                        (if (report.on) "ligada" else "desligada") +
+                        (report.level?.let { " · nível " + it } ?: "") + ". Confira fisicamente."
                 }
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Controlador indisponível ou comando não confirmado. Não repetir automaticamente."}finally{pass.fill('\u0000');active.set(false);busy=false}}
