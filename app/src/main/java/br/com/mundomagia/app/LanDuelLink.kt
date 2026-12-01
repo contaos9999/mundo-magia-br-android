@@ -18,12 +18,12 @@ import javax.net.ssl.*
 
 internal class LanDuelInvite(val host:String,val port:Int,val certificate:X509Certificate,val secret:ByteArray){
     override fun toString()="LanDuelInvite(redacted)"
-    fun encode()="MMB-LAN2|"+host+"|"+port+"|"+Base64.getUrlEncoder().withoutPadding().encodeToString(certificate.encoded)+"|"+TvWire.keyText(secret)
+    fun encode()="MMB-LAN3|"+host+"|"+port+"|"+Base64.getUrlEncoder().withoutPadding().encodeToString(certificate.encoded)+"|"+TvWire.keyText(secret)
     companion object{
         const val PORT=45832
         fun parse(raw:String,fixture:Boolean=false):LanDuelInvite?=runCatching{
             require(raw.length in 100..4096)
-            val parts=raw.trim().split("|");require(parts.size==5&&parts[0]=="MMB-LAN2")
+            val parts=raw.trim().split("|");require(parts.size==5&&parts[0]=="MMB-LAN3")
             val host=parts[1];require(TvWire.privateIp(host)==host||(fixture&&host=="127.0.0.1"))
             val port=parts[2].toInt();require(port==PORT||(fixture&&port in 1024..65535))
             require(parts[3].matches(Regex("[A-Za-z0-9_-]{100,3000}"))&&parts[4].matches(Regex("[a-f0-9]{64}")))
@@ -171,11 +171,25 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         error("turn expired")
     }
     private data class RankSession(val hostNonce:String,val guestNonce:String,val firstKey:String,val secondKey:String)
-    private fun writeRankText(out:DataOutputStream,value:String){
-        check(permitted()&&value.length in 1..512);out.writeUTF(value);out.flush()
+    private fun writeRankText(out:DataOutputStream,value:String,max:Int=512){
+        check(permitted()&&value.length in 1..max&&value.all{it.code in 33..126})
+        val bytes=value.toByteArray(Charsets.US_ASCII);out.writeShort(bytes.size);out.write(bytes);out.flush()
     }
-    private fun readRankText(input:DataInputStream):String{
-        val value=input.readUTF();check(permitted()&&value.length in 1..512);return value
+    private fun readRankText(input:DataInputStream,max:Int=512):String{
+        val count=input.readUnsignedShort();check(permitted()&&count in 1..max)
+        val bytes=ByteArray(count);input.readFully(bytes);check(permitted()&&bytes.all{it.toInt() in 33..126})
+        return bytes.toString(Charsets.US_ASCII)
+    }
+    private fun sendHistory(out:DataOutputStream,vault:LanRankingVault,peer:String){
+        val records=vault.exportFor(peer,::permitted)
+        check(permitted()&&records.size<=LanRankingVault.MAX)
+        out.writeShort(records.size);out.flush()
+        records.forEach{writeRankText(out,it,2048)}
+    }
+    private fun receiveHistory(input:DataInputStream,vault:LanRankingVault,peer:String){
+        val count=input.readUnsignedShort();check(permitted()&&count<=LanRankingVault.MAX)
+        val batch=List(count){readRankText(input,2048)}
+        check(vault.mergeFrom(peer,batch,::permitted)&&permitted())
     }
     private fun rankStart(input:DataInputStream,out:DataOutputStream):RankSession?{
         // Fixture-only unranked mode is explicit; a ranked participant refuses downgrade.
@@ -187,7 +201,16 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         val otherNonce=readRankText(input);val other=readRankText(input)
         require(UUID.fromString(otherNonce).toString()==otherNonce&&otherNonce!=nonce&&own!=other)
         LanMatchProof.publicKey(other)
-        return if(role==0)RankSession(nonce,otherNonce,own,other) else RankSession(otherNonce,nonce,other,own)
+        val session=if(role==0)RankSession(nonce,otherNonce,own,other) else RankSession(otherNonce,nonce,other,own)
+        // Prove possession of the persistent key before exposing previous receipts.
+        val mine=vault.signChallenge(session.hostNonce,session.guestNonce,session.firstKey,session.secondKey,role,::permitted)
+        writeRankText(out,mine)
+        val signature=readRankText(input)
+        check(LanMatchProof.verify(other,LanRankingVault.sessionChallenge(session.hostNonce,session.guestNonce,session.firstKey,session.secondKey,1-role),signature)&&permitted())
+        // Sequential send/receive prevents a full socket buffer from deadlocking both peers.
+        if(role==0){sendHistory(out,vault,other);receiveHistory(input,vault,other)}
+        else{receiveHistory(input,vault,other);sendHistory(out,vault,other)}
+        return session
     }
     private fun rankFinish(input:DataInputStream,out:DataOutputStream,session:RankSession?,moves:List<DuelMove>,state:DuelState):String{
         if(session==null)return "Duelo concluído. Resultado de sessão, sem ranking."

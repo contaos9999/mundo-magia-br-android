@@ -149,4 +149,47 @@ class LanDuelLinkTest{
             }
         }
     }
+
+    @Test fun rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val ids=List(3){java.util.UUID.randomUUID().toString()}
+        val a=LanRankingVault(context,ids[0]);val b=LanRankingVault(context,ids[1]);val unrelated=LanRankingVault(context,ids[2])
+        val ka=a.publicKey();val kb=b.publicKey();val kc=unrelated.publicKey()
+        fun completed(first:String,second:String,one:LanRankingVault,two:LanRankingVault):LanMatchProof{
+            val raw=LanMatchProof(java.util.UUID.randomUUID().toString(),java.util.UUID.randomUUID().toString(),
+                first,second,List(9){DuelMove.ATTACK},"","")
+            return raw.copy(firstSignature=one.sign(raw){true},secondSignature=two.sign(raw){true})
+        }
+        val shared=completed(ka,kb,a,b);val private=completed(ka,kc,a,unrelated)
+        val invites=LinkedBlockingQueue<String>();val first=LinkedBlockingQueue<DuelState>();val second=LinkedBlockingQueue<DuelState>()
+        val host=LanDuelLink(0,{true},{first.offer(it)},{},rank=a)
+        val guest=LanDuelLink(1,{true},{second.offer(it)},{},rank=b)
+        try{
+            assertTrue(a.record(shared){true});assertTrue(a.record(private){true})
+            assertTrue(b.standings().isEmpty())
+            assertFalse(b.mergeFrom(ka,listOf(shared.encode(),private.encode())){true})
+            assertTrue(b.standings().isEmpty())
+            assertFalse(b.mergeFrom(ka,listOf(shared.encode(),shared.encode())){true})
+            assertTrue(b.standings().isEmpty())
+            host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            guest.guest(checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(15,TimeUnit.SECONDS)),true))){}
+            assertEquals(checkNotNull(first.poll(30,TimeUnit.SECONDS)),checkNotNull(second.poll(30,TimeUnit.SECONDS)))
+            assertEquals(1,b.standings().single().matches)
+            assertEquals(3,b.standings().single().peerPoints)
+            assertEquals(2,a.standings().size)
+            assertEquals(listOf(shared.encode()),a.exportFor(kb){true})
+            assertTrue(b.mergeFrom(ka,listOf(shared.encode())){true})
+            assertEquals(1,b.standings().single().matches)
+            val changed=LanRankingVault.sessionChallenge(shared.hostNonce,shared.guestNonce,ka,kb,0)
+            val sig=a.signChallenge(shared.hostNonce,shared.guestNonce,ka,kb,0){true}
+            assertTrue(LanMatchProof.verify(ka,changed,sig))
+            assertFalse(LanMatchProof.verify(ka,LanRankingVault.sessionChallenge(shared.hostNonce,java.util.UUID.randomUUID().toString(),ka,kb,0),sig))
+        }finally{
+            host.stop();guest.stop()
+            for(id in ids){
+                context.deleteSharedPreferences("lan_rank_"+id)
+                java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.lan.rank."+id)}
+            }
+        }
+    }
 }

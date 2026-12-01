@@ -94,7 +94,7 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
                 if(session!=expected||epoch!=expected||selected!=profile||!wifi.active()){status="Sessão revogada.";return@launch}
                 role=if(host)0 else 1;sentTurn=-1
                 var created:LanDuelLink?=null
-                val next=LanDuelLink(role,{wifi.active()},{s->main.post{if(link===created){state=s;invitation=""}}},{message->main.post{
+                val next=LanDuelLink(role,{wifi.active()},{s->main.post{if(link===created){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
                     if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){link=null;invitation="";refresh++}}
                 }},rank=rank)
                 created=next;link=next
@@ -106,7 +106,7 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")
-    Text("Mesma rede Wi-Fi privada, sem internet ou servidor externo. O anfitrião cria um convite temporário que contém o certificado público e uma chave secreta. Transfira-o pessoalmente ao convidado; não publique o convite. Cada aparelho exige seu PIN e perfil local. Resultados confirmados pelos dois aparelhos são assinados e guardados neste perfil, sem transmitir nome. O ranking é privado, por adversário; sem identidade física de varinha nem sincronização de partidas perdidas.")
+    Text("Mesma rede Wi-Fi privada, sem internet ou servidor externo. O anfitrião cria um convite temporário que contém o certificado público e uma chave secreta. Transfira-o pessoalmente ao convidado; não publique o convite. Cada aparelho exige seu PIN e perfil local. Resultados confirmados pelos dois aparelhos são assinados e guardados neste perfil, sem transmitir nome. O ranking é privado, por adversário; ao reencontrar a mesma identidade, recupera comprovantes já assinados pelos dois aparelhos. Partidas interrompidas antes das duas assinaturas não valem pontos. Sem identidade física de varinha.")
     if(link==null){
         if(profiles.isEmpty())Text("Crie um perfil local antes de iniciar.")
         for(profile in profiles)FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)})

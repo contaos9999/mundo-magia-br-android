@@ -1814,5 +1814,29 @@
     "method": "derivesOutcomeAndRejectsAlteredTranscriptIdentityAndIncompleteGame",
     "scope": "Assinaturas ECDSA e replay do motor: recusa transcript alterado, terceiro signatário e partida incompleta/excedente.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
+    "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
+    "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-078",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
+    "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
+    "coverage": "PARTIAL"
   }
 ]

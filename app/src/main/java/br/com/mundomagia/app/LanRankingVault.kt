@@ -38,6 +38,16 @@ internal class LanRankingVault(context:Context,profileId:String){
             initSign(identity.privateKey);update(proof.payload().toByteArray(Charsets.UTF_8));check(active());sign()
         })
     }
+    fun signChallenge(hostNonce:String,guestNonce:String,firstKey:String,secondKey:String,role:Int,active:()->Boolean):String=synchronized(lock){
+        check(active())
+        val identity=entry(false)
+        val own=LanMatchProof.bytesText(identity.certificate.publicKey.encoded)
+        check(own==(if(role==0)firstKey else secondKey))
+        val challenge=sessionChallenge(hostNonce,guestNonce,firstKey,secondKey,role)
+        LanMatchProof.bytesText(Signature.getInstance("SHA256withECDSA").run{
+            initSign(identity.privateKey);update(challenge);check(active());sign()
+        })
+    }
     private fun rows(own:String):List<LanMatchProof>{
         val records=prefs.getStringSet("receipts",emptySet())?:error("Ranking indisponível")
         require(records.size<=MAX)
@@ -56,6 +66,36 @@ internal class LanRankingVault(context:Context,profileId:String){
         if(current.size>=MAX||!active())return@synchronized false
         prefs.edit().putStringSet("receipts",(current.map{it.encode()}+proof.encode()).toSet()).commit()
     }
+    private fun pair(proof:LanMatchProof,own:String,peer:String)=
+        (proof.firstKey==own&&proof.secondKey==peer)||(proof.secondKey==own&&proof.firstKey==peer)
+    fun exportFor(peer:String,active:()->Boolean):List<String> = synchronized(lock){
+        check(active());LanMatchProof.publicKey(peer)
+        val own=LanMatchProof.bytesText(entry(false).certificate.publicKey.encoded)
+        require(peer!=own)
+        rows(own).filter{pair(it,own,peer)}.sortedBy{it.hostNonce}.map{it.encode()}.also{check(active())}
+    }
+    /** Commit only the whole validated batch. Nothing from unrelated peers is accepted. */
+    fun mergeFrom(peer:String,encoded:List<String>,active:()->Boolean):Boolean=synchronized(lock){
+        if(!active()||encoded.size>MAX)return@synchronized false
+        val own=LanMatchProof.bytesText(entry(false).certificate.publicKey.encoded)
+        if(peer==own)return@synchronized false
+        LanMatchProof.publicKey(peer)
+        val merged=rows(own).associateBy{it.hostNonce}.toMutableMap()
+        val incoming=mutableSetOf<String>()
+        for(raw in encoded){
+            if(!active())return@synchronized false
+            val proof=LanMatchProof.parse(raw)?:return@synchronized false
+            if(!pair(proof,own,peer)||!incoming.add(proof.hostNonce))return@synchronized false
+            val old=merged[proof.hostNonce]
+            if(old!=null&&old.payload()!=proof.payload())return@synchronized false
+            if(old==null)merged[proof.hostNonce]=proof
+        }
+        if(merged.size>MAX||!active())return@synchronized false
+        if(encoded.isEmpty())return@synchronized true
+        val all=merged.values.map{it.encode()}.toSet()
+        if(!active())return@synchronized false
+        prefs.edit().putStringSet("receipts",all).commit()
+    }
     fun standings():List<LanPeerScore> =synchronized(lock){
         if(prefs.all.isEmpty())return@synchronized emptyList()
         val own=LanMatchProof.bytesText(entry(false).certificate.publicKey.encoded)
@@ -73,5 +113,14 @@ internal class LanRankingVault(context:Context,profileId:String){
             LanPeerScore(LanMatchProof.fingerprint(peer),games.size,mine,theirs)
         }.sortedWith(compareByDescending<LanPeerScore>{it.points}.thenBy{it.peer})
     }
-    companion object{private const val MAX=500;private val lock=Any()}
+    companion object{
+        internal const val MAX=500
+        private val lock=Any()
+        fun sessionChallenge(hostNonce:String,guestNonce:String,firstKey:String,secondKey:String,role:Int):ByteArray{
+            require(role in 0..1&&hostNonce!=guestNonce&&firstKey!=secondKey)
+            require(UUID.fromString(hostNonce).toString()==hostNonce&&UUID.fromString(guestNonce).toString()==guestNonce)
+            LanMatchProof.publicKey(firstKey);LanMatchProof.publicKey(secondKey)
+            return listOf("MMB-LAN-AUTH1",hostNonce,guestNonce,firstKey,secondKey,role.toString()).joinToString("|").toByteArray(Charsets.UTF_8)
+        }
+    }
 }
