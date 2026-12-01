@@ -49,9 +49,12 @@ internal class LightingScheduleVault(private val context:Context){
             return ScheduledLight(id,p,token.toCharArray(),cert)
         }finally{plain.fill(0)}
     }
-    fun status():String=synchronized(mutex){prefs.getString("status","Nenhuma programação.")!!}
+    fun status():String=synchronized(mutex){
+        if(prefs.contains("id")&&!prefs.getBoolean("ready",false))"Registro incompleto ou anterior; nova autorização necessária."
+        else prefs.getString("status","Nenhuma programação.")!!
+    }
     fun generation():Long=synchronized(mutex){prefs.getLong("generation",0)}
-    fun configured():Boolean=synchronized(mutex){prefs.contains("id")}
+    fun configured():Boolean=synchronized(mutex){prefs.contains("id")&&prefs.getBoolean("ready",false)}
     fun install(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long,authorized:()->Boolean):Boolean=synchronized(mutex){
         if(!authorized()||generation()!=expectedGeneration)return@synchronized false
         val definitions=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().map(ResidentialSceneStorage::decode)
@@ -60,11 +63,13 @@ internal class LightingScheduleVault(private val context:Context){
         val id=UUID.randomUUID().toString();val record=ScheduledLight(id,plan,secret,cert)
         val encrypted=encode(record)
         if(!authorized()||generation()!=expectedGeneration)return@synchronized false
-        if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encrypted).putLong("claim",0).putString("status","Autorização ativa por até sete dias.").commit())return@synchronized false
+        if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encrypted).putLong("claim",0).putBoolean("ready",false).putString("status","Registro pendente; nenhuma atuação autorizada.").commit())return@synchronized false
         try{
             check(authorized())
             val work=PeriodicWorkRequestBuilder<LightingScheduleWorker>(15,TimeUnit.MINUTES).setInputData(workDataOf("id" to id)).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,work).result.get(10,TimeUnit.SECONDS)
+            check(authorized())
+            check(prefs.edit().putBoolean("ready",true).putString("status","Autorização ativa por até sete dias.").commit())
             check(authorized())
             true
         }catch(_:Exception){
@@ -87,10 +92,10 @@ internal class LightingScheduleVault(private val context:Context){
         }
 
     fun read(id:String):ScheduledLight?=synchronized(mutex){
-        if(prefs.getString("id",null)!=id)return@synchronized null
+        if(!active(id))return@synchronized null
         decode(id,prefs.getString("encrypted",null)?:return@synchronized null)
     }
-    fun active(id:String)=synchronized(mutex){prefs.getString("id",null)==id}
+    fun active(id:String)=synchronized(mutex){prefs.getString("id",null)==id&&prefs.getBoolean("ready",false)}
     fun claim(id:String,plan:LightingSchedule):Long?=synchronized(mutex){
         if(!active(id))return@synchronized null
         val due=plan.due(System.currentTimeMillis(),SystemClock.elapsedRealtime(),boot(context),prefs.getLong("claim",0))?:return@synchronized null
@@ -98,7 +103,7 @@ internal class LightingScheduleVault(private val context:Context){
     }
     fun report(id:String,message:String)=synchronized(mutex){if(active(id))prefs.edit().putString("status",message).commit()}
     fun revoke(id:String?=null,message:String="Programação revogada; comando em trânsito pode ter efeito.")=synchronized(mutex){
-        if(id!=null&&!active(id))return@synchronized
+        if(id!=null&&prefs.getString("id",null)!=id)return@synchronized
         check(prefs.edit().clear().putLong("generation",generation()+1).putString("status",message).commit())
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
     }

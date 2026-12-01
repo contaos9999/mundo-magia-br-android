@@ -1902,5 +1902,21 @@
     "method": "deniedOrStaleScheduleRegistrationDoesNotChangeDurableAuthorization",
     "scope": "Cofre real recusa concessão ausente ou geração obsoleta sem modificar estado persistido. Instalação assíncrona e comportamento de WorkManager ainda exigem prova própria.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker",
+    "scope": "Instalação real no WorkManager, reabertura AES-GCM, ausência de ocorrência devida, bloqueio de estado intermediário e cancelamento persistente. Não prova execução de comando residencial ou suspensão física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-090",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker",
+    "scope": "Instalação real no WorkManager, reabertura AES-GCM, ausência de ocorrência devida, bloqueio de estado intermediário e cancelamento persistente. Não prova execução de comando residencial ou suspensão física.",
+    "coverage": "PARTIAL"
   }
 ]

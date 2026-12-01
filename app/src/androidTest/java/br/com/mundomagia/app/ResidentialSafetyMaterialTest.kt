@@ -90,4 +90,48 @@ class ResidentialSafetyMaterialTest{
             assertEquals(generation,vault.generation())
         }finally{secret.fill('\u0000')}
     }
+
+    @Test fun realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(context)
+        val defs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val before=defs.getStringSet("definitions",null)?.toSet()
+        val preferences=context.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+        val work=androidx.work.WorkManager.getInstance(context)
+        val timeout=java.util.concurrent.TimeUnit.SECONDS
+        val synthetic=scene.copy(steps=listOf(ResidentialStep("light.a",true)),window=SceneWindow(0,1439,"UTC"))
+        val now=System.currentTimeMillis()
+        val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+        val plan=LightingSchedule(synthetic,720,setOf(tomorrow.dayOfWeek.value),now,android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(context))
+        val token="synthetic-worker-test-token".toCharArray()
+        try{
+            vault.revoke()
+            assertTrue(defs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(synthetic))).commit())
+            assertTrue(vault.install(plan,token,"",vault.generation()){true})
+            val id=checkNotNull(preferences.getString("id",null))
+            assertTrue(vault.configured())
+            assertTrue(vault.active(id))
+            val reopened=checkNotNull(LightingScheduleVault(context).read(id))
+            try{assertEquals(plan,reopened.plan);assertArrayEquals(token,reopened.secret)}finally{reopened.secret.fill('\u0000')}
+            assertFalse(preferences.getString("encrypted","")!!.contains(String(token)))
+            assertTrue(work.getWorkInfosForUniqueWork("mmb-lighting-schedule").get(10,timeout).any{!it.state.isFinished})
+            // The fixture occurrence is tomorrow: no network operation is due.
+            assertNull(vault.claim(id,plan))
+            assertTrue(preferences.edit().putBoolean("ready",false).commit())
+            assertFalse(vault.active(id))
+            assertNull(vault.read(id))
+            assertNull(vault.claim(id,plan))
+            vault.revoke(id)
+            work.cancelUniqueWork("mmb-lighting-schedule").result.get(10,timeout)
+            assertFalse(vault.configured())
+            assertTrue(work.getWorkInfosForUniqueWork("mmb-lighting-schedule").get(10,timeout).all{it.state.isFinished})
+        }finally{
+            token.fill('\u0000')
+            vault.revoke()
+            work.cancelUniqueWork("mmb-lighting-schedule").result.get(10,timeout)
+            val edit=defs.edit()
+            if(before==null)edit.remove("definitions") else edit.putStringSet("definitions",before)
+            edit.commit()
+        }
+    }
 }
