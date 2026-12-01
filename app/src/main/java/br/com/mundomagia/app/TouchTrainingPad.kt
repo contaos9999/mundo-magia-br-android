@@ -28,7 +28,7 @@ fun LabGesture.ptName()=when(this){
     val start by rememberUpdatedState(onStart);val complete by rememberUpdatedState(onComplete)
     val guide=remember(target){TrajectoryRecognizer.fixture(target,"guide",1000).points}
     val colors=MaterialTheme.colorScheme
-    Text("Trace a guia com o dedo, mantendo contato contínuo. Alternativa acessível: botões de treino simulado acima.")
+    Text("Trace a guia com o dedo, mantendo contato contínuo.")
     Canvas(Modifier.fillMaxWidth().height(220.dp).background(colors.surfaceVariant)
         .semantics{contentDescription="Área de treino simulado. Gesto "+target.ptName()}
         .pointerInput(target,enabled){

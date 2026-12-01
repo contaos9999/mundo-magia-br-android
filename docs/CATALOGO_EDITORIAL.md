@@ -4,3 +4,5 @@
 
 ## Guia virtual versionado v1
 Os 52 IDs existentes agora têm sequências originais de treino de tela, seis simples preservadas e 46 de três etapas distintas. Não são transcrições dos movimentos oficiais Magic Caster, nem ampliam o vocabulário residencial. Selecionar verbete e perfil; iniciar treino explícito, seguir guias estáticos, repetir somente a etapa rejeitada, cancelar ou expirar após 60 segundos. Narração TTS local opcional, sem alegação de pronúncia revisada. Nenhum progresso escolar ou ranking é concedido a partir desse laboratório.
+
+A alternativa por botões ensina a ordem dos movimentos sem exigir arrastar o dedo. É revisão explícita, não reconhecimento de movimento. Não gera evento de reconhecimento, pontuação ou efeito físico. Uma sessão não mistura as duas modalidades.

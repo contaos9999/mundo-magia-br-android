@@ -64,8 +64,9 @@ object CatalogueGuides {
         require(TrainingGestureMap.entries.all{(gesture,spell)->entries[spell]==listOf(gesture)})
     }
 }
+enum class CatalogueInput { TRACE, STEP_CHOICE }
 enum class CataloguePracticeResult { STEP_ACCEPTED, COMPLETED, RETRY, CLOSED }
-class CataloguePractice(val spellId:String, private val profileId:String, private val started:Long){
+class CataloguePractice(val spellId:String, private val profileId:String, private val started:Long,val input:CatalogueInput=CatalogueInput.TRACE){
     val steps=CatalogueGuides.entries.getValue(spellId)
     init{require(profileId.isNotBlank()&&started>=0)}
     var completedSteps=0;private set
@@ -73,16 +74,24 @@ class CataloguePractice(val spellId:String, private val profileId:String, privat
     private var lastAcceptedAt:Long?=null
     val expected get()=steps.getOrNull(completedSteps)
     fun cancel(){closed=true}
+    private fun advance(now:Long):CataloguePracticeResult{
+        completedSteps++;lastAcceptedAt=now
+        if(completedSteps==steps.size){cancel();return CataloguePracticeResult.COMPLETED}
+        return CataloguePracticeResult.STEP_ACCEPTED
+    }
+    /** Accessible rehearsal is an explicit choice, not a gesture recognition result. */
+    fun choose(gesture:LabGesture,profile:String,now:Long):CataloguePracticeResult{
+        if(closed||now<started||now-started>=60000){cancel();return CataloguePracticeResult.CLOSED}
+        if(input!=CatalogueInput.STEP_CHOICE||profile!=profileId||gesture!=expected||lastAcceptedAt?.let{now<=it}==true)return CataloguePracticeResult.RETRY
+        return advance(now)
+    }
     fun submit(trace:GestureTrace,now:Long,confidence:Double):CataloguePracticeResult{
         if(closed||now<started||now-started>=60000){cancel();return CataloguePracticeResult.CLOSED}
-        if(trace.profile!=profileId||trace.source!=Source.SIMULATED||trace.points.isEmpty()||
+        if(input!=CatalogueInput.TRACE||trace.profile!=profileId||trace.source!=Source.SIMULATED||trace.points.isEmpty()||
             trace.points.first().t<started||lastAcceptedAt?.let{trace.points.first().t<=it}==true)return CataloguePracticeResult.RETRY
         val cal=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
         val candidate=TrajectoryRecognizer.recognize(trace,cal,now,confidence)
         if(candidate.spellId!=expected?.id)return CataloguePracticeResult.RETRY
-        completedSteps++
-        lastAcceptedAt=now
-        if(completedSteps==steps.size){cancel();return CataloguePracticeResult.COMPLETED}
-        return CataloguePracticeResult.STEP_ACCEPTED
+        return advance(now)
     }
 }
