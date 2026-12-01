@@ -109,7 +109,7 @@ index f297a0bf..239828b5 100644
                                       Callback::Callback<OnNOCChainGeneration> * onCompletion);
  
      Crypto::P256Keypair mIssuer;
-+    uint8_t mIdentityProtectionKey[CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES] = {};
++    uint8_t mIdentityProtectionKey[Crypto::CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES] = {};
 +    bool mHasIdentityProtectionKey                                      = false;
      bool mInitialized  = false;
      uint32_t mIssuerId = 0;

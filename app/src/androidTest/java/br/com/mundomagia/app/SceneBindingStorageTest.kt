@@ -24,7 +24,8 @@ class SceneBindingStorageTest {
             vault.revoke()
             val scene=ResidentialScene("Luz",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"America/Bahia"))
             val plan=LightingSchedule(scene,600,setOf(1),System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
-            assertFalse(vault.install(plan,"token-test".toCharArray(),"",g))
+            val token="token-test".toCharArray()
+            try{assertFalse(vault.install(plan,token,"",g){true})}finally{token.fill('\u0000')}
             assertFalse(vault.configured())
         }finally{vault.revoke()}
     }
