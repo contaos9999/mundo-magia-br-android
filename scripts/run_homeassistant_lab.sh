@@ -2,14 +2,15 @@
 set -euo pipefail
 umask 077
 image=ghcr.io/home-assistant/home-assistant:2026.11.3
-fixture="$(mktemp -d)"
+fixture="$(mktemp -d -t mmb-ha.XXXXXXXX)"
 assets=app/src/androidTest/assets
 mkdir -p "$assets"
 container="mmb-ha-$RANDOM-$$"
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -f "$assets/mmb-ha-ci.pem" "$assets/mmb-ha-ci-token.txt"
-  rm -rf "$fixture"
+  # Home Assistant writes private files as container root in this temporary bind mount.
+  sudo -n rm -rf -- "$fixture"
 }
 trap cleanup EXIT
 mkdir -p "$fixture/custom_components/mmb_fixture"
