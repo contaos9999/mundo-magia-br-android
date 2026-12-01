@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -31,13 +31,28 @@ import java.util.UUID
     var favoritesOnly by remember{mutableStateOf(false)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
     var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
-    suspend fun refresh(p:ProfileRow?){
-        val next=ProfileSnapshots.load(db,p?.id)
+    suspend fun refresh(profileId: String?){
+        val next=ProfileSnapshots.load(db,profileId)
         profiles=next.profiles;attempts=next.attempts;successes=next.successes;favorites=next.favorites
         active=next.active
+        onSelectedProfile(next.active?.id)
     }
     fun clearActive(){active=null;attempts=0;successes=0;favorites=emptySet();favoritesOnly=false}
-    LaunchedEffect(dao){try{refresh(null);ready=true;status="Escolha ou crie um perfil."}catch(e:CancellationException){throw e}catch(_:Exception){status="Banco indisponível; dados preservados."}}
+    LaunchedEffect(dao) {
+        try {
+            refresh(selectedProfileId)
+            active?.let {
+                nickname = it.nickname
+                left = it.handedness == "LEFT"
+            }
+            ready = true
+            status = active?.let { "Perfil ativo: " + it.nickname } ?: "Escolha ou crie um perfil."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            status = "Banco indisponível; dados preservados."
+        }
+    }
     AccessibleSectionTitle("Prévia V1.0 — Magia Essencial",large=true)
     Text("Perfis locais e treino simulado. Nenhum comando físico.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
@@ -45,16 +60,16 @@ import java.util.UUID
     Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
         val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
         val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
-        scope.launch{try{dao.createProfile(row);refresh(row);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
+        scope.launch{try{dao.createProfile(row);refresh(row.id);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
     }){Text("Criar perfil")}
     for(p in profiles)OutlinedButton(enabled=ready&&!busy,onClick={
-        busy=true;onProfileChange();clearActive();scope.launch{try{refresh(p);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
+        busy=true;onProfileChange();clearActive();scope.launch{try{refresh(p.id);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
     active?.let{p->ProfileScopedContent(p.id){
         Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
             val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
             val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT")
-            scope.launch{try{check(dao.updateProfile(edited)==1);refresh(edited);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
+            scope.launch{try{check(dao.updateProfile(edited)==1);refresh(edited.id);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
         }){Text("Salvar alterações do perfil")}
         Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
         for(g in LabGesture.entries)OutlinedButton(enabled=ready&&!busy,onClick={
@@ -62,7 +77,7 @@ import java.util.UUID
             val now=SystemClock.elapsedRealtime();val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
             val candidate=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,p.id,now),cal,now,0.85)
             val accepted=candidate.spellId==g.id
-            scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
+            scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p.id);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
         MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange)
         HorizontalDivider()
@@ -93,7 +108,7 @@ import java.util.UUID
                 val expected=target;val feedback=LocalTutor.assess(expected,result,threshold.threshold,speech.speaking);val accepted=feedback.verdict==TutorVerdict.ACCEPTED
                 scope.launch{try{
                     dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))
-                    refresh(p);status=feedback.text
+                    refresh(p.id);status=feedback.text
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
             }
         })
@@ -116,7 +131,7 @@ import java.util.UUID
         val profile=active
         if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
             busy=true
-            scope.launch{try{if(spell.id in favorites)dao.removeFavorite(profile.id,spell.id) else dao.addFavorite(FavoriteRow(profile.id,spell.id));refresh(profile)}
+            scope.launch{try{if(spell.id in favorites)dao.removeFavorite(profile.id,spell.id) else dao.addFavorite(FavoriteRow(profile.id,spell.id));refresh(profile.id)}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
         }){Text(if(spell.id in favorites)"Remover dos favoritos" else "Adicionar aos favoritos")}
     }

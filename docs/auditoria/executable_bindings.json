@@ -1510,5 +1510,13 @@
     "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
     "scope": "Painel Compose de produção no Android com AR desabilitada, saída visual e textual, três símbolos sem duplicação, conclusão e reinício local. Nenhuma alegação de câmera ou rastreamento espacial físico. A recusa real da permissão do Android ainda requer execução separada.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "returningHomeStopsSimulationAndKeepsEmergencyStopReachable",
+    "scope": "Navegação na atividade real, cabeçalhos acessíveis e parada fixa com encerramento comprovado no simulador. TalkBack, contraste e alvos táteis dos fluxos restantes requerem validação.",
+    "coverage": "PARTIAL"
   }
 ]
