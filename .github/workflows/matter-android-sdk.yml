@@ -4,6 +4,11 @@ on:
     paths:
       - '.github/workflows/matter-android-sdk.yml'
       - 'scripts/assemble_matter_android_sdk.py'
+      - 'scripts/prepare_matter_android_java_deps.py'
+      - 'scripts/matter-android-java-deps.sha256'
+      - 'scripts/build_offline_narration.py'
+      - 'core/domain/**'
+      - 'app/src/narrationAndroidTest/**'
       - 'app/build.gradle.kts'
       - 'app/src/matterSdk/**'
       - 'app/src/matterSdkAndroidTest/**'
@@ -24,9 +29,12 @@ jobs:
             abi: x86_64
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/project-chip/chip-build-android:200
+      image: ghcr.io/project-chip/chip-build-android@sha256:5cd6396f5426f9a74ab7258f4037c6d63e1b48b3c3c88ccbab20403335ac8f8d
     timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Build native SDK from the same pinned upstream revision
         shell: bash
         env:
@@ -38,16 +46,29 @@ jobs:
           cd "$RUNNER_TEMP/chip"
           test "$(git rev-parse HEAD)" = "$CHIP_REV"
           python3 scripts/checkout_submodules.py --shallow --platform android
+          python3 "$GITHUB_WORKSPACE/scripts/prepare_matter_android_java_deps.py" "$PWD" "$GITHUB_WORKSPACE/scripts/matter-android-java-deps.sha256"
           source scripts/bootstrap.sh
-          ./scripts/run_in_build_env.sh "./scripts/build/build_examples.py --target android-$CHIP_CPU-chip-tool build"
-          src=examples/android/CHIPTool/app/libs
+          target="android-$CHIP_CPU-chip-tool"
+          ./scripts/build/build_examples.py --target "$target" gen
+          ninja -C "out/$target"
+          src="out/$target/lib"
+          jars=(
+            src/controller/java/CHIPController.jar
+            src/controller/java/CHIPInteractionModel.jar
+            src/controller/java/OnboardingPayload.jar
+            src/platform/android/AndroidPlatform.jar
+            src/controller/java/libMatterJson.jar
+            src/controller/java/libMatterTlv.jar
+            src/controller/java/CHIPClusters.jar
+            src/controller/java/CHIPClusterID.jar
+          )
           dst="$GITHUB_WORKSPACE/matter-sdk"
           mkdir -p "$dst/jars" "$dst/jni/$CHIP_ABI"
-          for jar in CHIPController CHIPInteractionModel OnboardingPayload AndroidPlatform libMatterJson libMatterTlv CHIPClusters CHIPClusterID; do
-            cp "$src/$jar.jar" "$dst/jars/"
+          for jar in "${jars[@]}"; do
+            cp "$src/$jar" "$dst/jars/"
           done
           for so in libCHIPController.so libc++_shared.so; do
-            cp "$src/jniLibs/$CHIP_ABI/$so" "$dst/jni/$CHIP_ABI/"
+            cp "$src/jni/$CHIP_ABI/$so" "$dst/jni/$CHIP_ABI/"
           done
           cp LICENSE "$dst/LICENSE"
           printf '%s\n' "$CHIP_REV" > "$dst/revision.txt"
@@ -84,11 +105,20 @@ jobs:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Compile actual Mundo Magia with the native SDK
+      - name: Generate offline Brazilian Portuguese clips for the same app
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg
+          gradle :core:domain:exportNarration --no-daemon
+          python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          dpkg-query -W espeak-ng espeak-ng-data ffmpeg > "$RUNNER_TEMP/mmb-voice/tool-packages.txt"
+      - name: Compile actual Mundo Magia with the native SDK and offline audio
         shell: bash
         run: |
           set -euo pipefail
-          gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+          gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" \
+            :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
           python3 - <<'PY'
           import zipfile
           with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
@@ -96,6 +126,10 @@ jobs:
                   for lib in ("libCHIPController.so", "libc++_shared.so"):
                       name = f"lib/{abi}/{lib}"
                       assert apk.getinfo(name).file_size > 0, name
+              inventory = apk.read("assets/narration/inventory.txt").decode("ascii").splitlines()
+              assert inventory
+              for clip in inventory:
+                  assert apk.getinfo(f"assets/narration/{clip}.ogg").file_size > 0, clip
           PY
       - name: Enable KVM
         run: |
@@ -108,7 +142,10 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest :app:connectedDebugAndroidTest --no-daemon
+          script: >-
+            gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice"
+            -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.PackagedNarrationTest
+            :app:connectedDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -117,4 +154,6 @@ jobs:
             app/build/outputs/androidTest-results/connected/
             ${{ runner.temp }}/mmb-matter/SHA256SUMS
             ${{ runner.temp }}/mmb-matter/revision.txt
+            ${{ runner.temp }}/mmb-voice/SHA256SUMS
+            ${{ runner.temp }}/mmb-voice/tool-packages.txt
           if-no-files-found: error
