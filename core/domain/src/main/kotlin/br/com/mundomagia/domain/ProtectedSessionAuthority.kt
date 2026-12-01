@@ -16,6 +16,7 @@ enum class ProtectedScope(val maximumMs:Long) {
     TV_POWER(30_000),
     TV_PAIR(120_000),
     TV_REVOKE(30_000),
+    SCHEDULE_INSTALL(30_000),
 }
 class ProtectedSessionAuthority(private val monotonic:()->Long){
     class Grant internal constructor(internal val generation:Int,internal val scope:ProtectedScope,

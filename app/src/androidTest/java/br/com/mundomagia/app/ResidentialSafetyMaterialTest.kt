@@ -75,4 +75,19 @@ class ResidentialSafetyMaterialTest{
             assertNull(plan.due(t,1000+t-c,1,0))
         }
     }
+
+    @Test fun deniedOrStaleScheduleRegistrationDoesNotChangeDurableAuthorization(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(context)
+        val generation=vault.generation()
+        val before=context.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE).all.toMap()
+        val plan=LightingSchedule(scene.copy(steps=listOf(ResidentialStep("light.a",true))),720,setOf(1),wall,1000,1)
+        val secret="synthetic-test-token".toCharArray()
+        try{
+            assertFalse(vault.install(plan,secret,"",generation){false})
+            assertFalse(vault.install(plan,secret,"",generation-1){true})
+            assertEquals(before,context.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE).all)
+            assertEquals(generation,vault.generation())
+        }finally{secret.fill('\u0000')}
+    }
 }

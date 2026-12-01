@@ -158,7 +158,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll)
                                         HorizontalDivider()
-                                        LightingSchedulePanel(pinVault)
+                                        LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                         HorizontalDivider()
                                         SpellLightPanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                     }

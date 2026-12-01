@@ -9,7 +9,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun LightingSchedulePanel(pinVault:ParentPinVault){
+@Composable fun LightingSchedulePanel(pinVault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope();val vault=remember{LightingScheduleVault(ctx)}
     var scenes by remember{mutableStateOf<List<ResidentialScene>>(emptyList())}
     var selected by remember{mutableStateOf<ResidentialScene?>(null)}
@@ -17,6 +17,10 @@ import kotlinx.coroutines.*
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
     var ask by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf(vault.status())}
+    val active=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
+    var session by remember{mutableStateOf<Int?>(null)}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);ask=null;pin="";token=""}}
+    DisposableEffect(Unit){onDispose{active.set(false)}}
     AccessibleSectionTitle("Programação autônoma de iluminação",large=true)
     Text("Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
     Button(enabled=!busy,onClick={
@@ -36,13 +40,22 @@ import kotlinx.coroutines.*
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()
         if(minute==null){status="Horário inválido.";return@Button}
         val plan=LightingSchedule(s,minute,days.toSet(),System.currentTimeMillis(),SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
-        val generation=vault.generation();val pass=pin.toCharArray();val secret=token.toCharArray();val cert=fingerprint;pin="";token="";busy=true
-        scope.launch{try{
-            val ok=withContext(Dispatchers.IO){pinVault.verify(pass)&&vault.install(plan,secret,cert,generation)}
-            status=if(ok)"Programação solicitada; consulte estado. Nenhum disparo imediato." else "Autorização recusada."
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{pass.fill('\u0000');secret.fill('\u0000');busy=false}}
+        val storedGeneration=vault.generation();val pass=pin.toCharArray();val secret=token.toCharArray();val cert=fingerprint;pin="";token="";busy=true
+        onStopAll();val generation=authority.generation();session=generation;active.set(true)
+        val access=ProtectedScope.SCHEDULE_INSTALL
+        val bound=protectedActionTarget(ResidentialSceneStorage.encode(s),minute.toString(),days.sorted().joinToString(","),cert,
+            plan.createdWall.toString(),plan.createdMono.toString(),plan.boot.toString())
+        scope.launch{
+        var grant:ProtectedSessionAuthority.Grant?=null
+        try{
+            val verified=withContext(Dispatchers.IO){pinVault.verify(pass)}
+            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+            val permitted={active.get()&&authority.allows(issued,access,bound)}
+            val ok=withContext(Dispatchers.IO){vault.install(plan,secret,cert,storedGeneration,permitted)}
+            if(authority.generation()==generation)status=if(ok)"Programação autorizada e registrada. Nenhum disparo imediato." else "Autorização recusada."
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);pass.fill('\u0000');secret.fill('\u0000');busy=false}}
     }){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
-    OutlinedButton(onClick={ask=null;pin="";token="";status=runCatching{vault.revoke();vault.status()}.getOrDefault("Revogação não confirmada.")}){Text("Revogar programação")}
+    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();vault.status()}.getOrDefault("Revogação não confirmada.")}){Text("Revogar programação")}
     OutlinedButton(onClick={status=vault.status()}){Text("Consultar situação")}
     Text(status)
 }

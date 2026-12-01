@@ -1894,5 +1894,13 @@
     "method": "tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation",
     "scope": "Escopo TV, destino/certificado/operação, expiração e geração. Consumidores Samsung/LG/Android TV ligados ao mesmo gate; não prova interoperabilidade física ou revogação de comando em trânsito.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "deniedOrStaleScheduleRegistrationDoesNotChangeDurableAuthorization",
+    "scope": "Cofre real recusa concessão ausente ou geração obsoleta sem modificar estado persistido. Instalação assíncrona e comportamento de WorkManager ainda exigem prova própria.",
+    "coverage": "PARTIAL"
   }
 ]

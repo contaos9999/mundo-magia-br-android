@@ -52,18 +52,27 @@ internal class LightingScheduleVault(private val context:Context){
     fun status():String=synchronized(mutex){prefs.getString("status","Nenhuma programação.")!!}
     fun generation():Long=synchronized(mutex){prefs.getLong("generation",0)}
     fun configured():Boolean=synchronized(mutex){prefs.contains("id")}
-    fun install(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long):Boolean=synchronized(mutex){
-        if(generation()!=expectedGeneration)return@synchronized false
+    fun install(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long,authorized:()->Boolean):Boolean=synchronized(mutex){
+        if(!authorized()||generation()!=expectedGeneration)return@synchronized false
         val definitions=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().map(ResidentialSceneStorage::decode)
         if(plan.scene !in definitions)return@synchronized false
         require(plan.valid()&&secret.isNotEmpty()&&secret.size<=2048&&secret.none{it.isWhitespace()||it.isISOControl()}&&(plan.scene.provider!=SceneProvider.HUE||cert.matches(Regex("[0-9a-fA-F]{64}"))))
         val id=UUID.randomUUID().toString();val record=ScheduledLight(id,plan,secret,cert)
-        if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encode(record)).putLong("claim",0).putString("status","Autorização ativa por até sete dias.").commit())return@synchronized false
+        val encrypted=encode(record)
+        if(!authorized()||generation()!=expectedGeneration)return@synchronized false
+        if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encrypted).putLong("claim",0).putString("status","Autorização ativa por até sete dias.").commit())return@synchronized false
         try{
+            check(authorized())
             val work=PeriodicWorkRequestBuilder<LightingScheduleWorker>(15,TimeUnit.MINUTES).setInputData(workDataOf("id" to id)).build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,work)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,work).result.get(10,TimeUnit.SECONDS)
+            check(authorized())
             true
-        }catch(_:Exception){prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("status","Falha ao programar.").commit();false}
+        }catch(_:Exception){
+            // A worker from an incomplete registration must never retain a valid ID.
+            check(prefs.edit().clear().putLong("generation",expectedGeneration+2).putString("status","Programação não confirmada; autorização removida.").commit())
+            runCatching{WorkManager.getInstance(context).cancelUniqueWork(WORK)}
+            false
+        }
     }
     fun replaceSceneDefinitions(expected: List<ResidentialScene>, updated: List<ResidentialScene>): Boolean =
         synchronized(mutex) {
