@@ -36,7 +36,7 @@ class ProviderTest(unittest.TestCase):
         self.config.write_text(json.dumps(self.data))
         self.config.chmod(0o600)
     def provider(self):
-        return HomeAssistantLightService(self.config,self.ledger,http=self.http,clock=lambda:100)
+        return HomeAssistantLightService.from_private_file(self.config,self.ledger,http=self.http,clock=lambda:100)
     def test_authorization_readback_and_replay_after_restart(self):
         event=request("Alexa.PowerController","TurnOn")
         self.assertEqual(handle(event,self.provider())["context"]["properties"][0]["value"],"ON")

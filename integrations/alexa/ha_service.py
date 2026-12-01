@@ -88,18 +88,28 @@ class ReservationStore:
             return cursor.rowcount==1
 
 class HomeAssistantLightService:
-    def __init__(self,config_path,ledger_path,*,http=None,clock=time.time):
-        self.config_path=private_file(config_path)
+    def __init__(self, read_config, ledger_path, *, http=None, clock=time.time):
+        self.read_config = read_config
         self.store=ReservationStore(ledger_path)
         self.clock=clock
         self.http=http or HttpsJson()
         self.subject=None
         self.token=None
         self.config=self._load()
+    @classmethod
+    def from_private_file(cls, config_path, ledger_path, **options):
+        path = private_file(config_path)
+
+        def read_config():
+            current = private_file(path)
+            if current.stat().st_size > 131072:
+                raise ValueError("config size")
+            return json.loads(current.read_text())
+
+        return cls(read_config, ledger_path, **options)
+
     def _load(self):
-        p=private_file(self.config_path)
-        if p.stat().st_size>131072: raise ValueError("config size")
-        c=json.loads(p.read_text())
+        c = self.read_config()
         for k in ("issuer","audience","client_id","client_secret","ha_token"):
             secret(c[k])
         https_url(c["introspection_url"])
@@ -167,7 +177,7 @@ class HomeAssistantLightService:
 
 def handle_configured(event,config_path,ledger_path):
     try:
-        service=HomeAssistantLightService(config_path,ledger_path)
+        service=HomeAssistantLightService.from_private_file(config_path,ledger_path)
     except Exception:
         service=None
     return handle(event,service)

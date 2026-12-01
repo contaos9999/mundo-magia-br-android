@@ -37,11 +37,16 @@ class CasterLab(private val abort: () -> Unit) {
         val task=Runnable{if(capturing){if(busy)abort() else discardExample();status="Captura encerrada por tempo excedido"}}
         captureDeadline=task;main.postDelayed(task,10000);return true
     }
-    fun finishExample():ImuFeature?{
+    fun finishExample(calibration: PhysicalImuCalibration): ImuFeature? =
+        finishCapture { it.finish(calibration) }
+
+    fun finishCalibration(): PhysicalImuCalibration? = finishCapture(IndexedImuCapture::finishStationary)
+
+    private fun <T> finishCapture(consume: (IndexedImuCapture) -> T?): T? {
         if(!capturing)return null
         cancelCaptureDeadline()
         val eligible=capturing&&authorized&&subscribed&&contacts&&!busy&&security.active(now())&&now()-captureStart in 0..10000
-        val f=if(eligible)capture?.finish() else null
+        val f=if(eligible)capture?.let(consume) else null
         capture=null;capturing=false;capturedCount=0
         // A pending GATT write cannot be followed by a reliable stop command.
         // Tear down the lab session rather than leave an unowned IMU stream.
@@ -164,7 +169,7 @@ class CasterLab(private val abort: () -> Unit) {
             is CasterReport.Firmware -> firmware=report.version
             is CasterReport.Touch -> {contacts=report.all;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0)capture?.invalidate()}
             is CasterReport.NativeSpell -> spell=report.label+" (nativo, somente diagnóstico)"
-            is CasterReport.Imu -> {imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last();capture?.let{if(now()-captureStart>10000){it.invalidate()}else if(contacts||capturedCount>0){it.append(report,contacts)};capturedCount=it.count()}}
+            is CasterReport.Imu -> {imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last();capture?.let{val received=now();if(received-captureStart>10000){it.invalidate()}else if(contacts||capturedCount>0){it.append(report,contacts,received)};capturedCount=it.count()}}
             is CasterReport.BoxStatus -> {report.lidRemoved?.let{lid=if(it)"Aberta" else "Fechada"};report.wandPresent?.let{presence=if(it)"Presente" else "Ausente"};report.usbConnected?.let{usb=if(it)"Conectado" else "Desconectado"}}
             null -> Unit
         }

@@ -23,10 +23,38 @@ class AdvancedLocalTest{
     try{
         assertNull(vault.read());assertTrue(vault.save(model(1)))
         assertEquals(model(1),PhysicalModelVault(ctx,profile).read())
+        assertFalse(vault.rollback())
+        assertEquals(model(1), vault.read())
         val stored=ctx.getSharedPreferences("physical_model_"+profile,Context.MODE_PRIVATE).getString("active",null)!!
         assertFalse(stored.contains("templates"));assertTrue(vault.save(model(2)))
         assertEquals(model(2),vault.read());assertTrue(vault.rollback());assertEquals(model(1),vault.read())
     }finally{ctx.deleteSharedPreferences("physical_model_"+profile)}
+ }
+ @Test fun stationaryCalibrationPersistsEncryptedForOnlyItsWandBinding() {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    val first = UUID.randomUUID().toString()
+    val second = UUID.randomUUID().toString()
+    val calibration = PhysicalImuCalibration(listOf(1.0, 2.0, 3.0), listOf(0.0, 0.0, 1000.0), 10.0)
+    try {
+        val vault = PhysicalModelVault(context, first)
+        assertTrue(vault.saveCalibration(calibration))
+        assertEquals(calibration, PhysicalModelVault(context, first).readCalibration())
+        assertNull(PhysicalModelVault(context, second).readCalibration())
+
+        val preferences = context.getSharedPreferences("physical_model_" + first, Context.MODE_PRIVATE)
+        val encrypted = preferences.getString("stationary_calibration", null)
+        assertNotNull(encrypted)
+        assertFalse(encrypted.orEmpty().contains("intervalMs"))
+
+        val other = context.getSharedPreferences("physical_model_" + second, Context.MODE_PRIVATE)
+        assertTrue(other.edit().putString("stationary_calibration", encrypted).commit())
+        assertThrows(javax.crypto.AEADBadTagException::class.java) {
+            PhysicalModelVault(context, second).readCalibration()
+        }
+    } finally {
+        context.deleteSharedPreferences("physical_model_" + first)
+        context.deleteSharedPreferences("physical_model_" + second)
+    }
  }
  @Test fun authenticatedLocalSocketTransfersActualFrame(){
     val ip=NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}.mapNotNull{TvWire.privateIp(it.hostAddress.orEmpty())}.firstOrNull()

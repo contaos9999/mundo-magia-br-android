@@ -69,20 +69,18 @@ def run(cert, key, ha_token_file):
         runner = threading.Thread(target=server.serve_forever, daemon=True)
         runner.start()
         try:
-            config = Path(directory) / "adapter.json"
             ledger = Path(directory) / "reservations.sqlite"
-            config.write_text(json.dumps({
+            config = {
                 "issuer": "mmb-ci-oauth", "audience": "mmb-ci-alexa", "client_id": client,
                 "client_secret": secret, "introspection_url": f"https://127.0.0.1:{server.server_port}/introspect",
                 "ha_base": "https://127.0.0.1:8444", "ha_token": ha_token_file.read_text().strip(),
                 "subjects": {"parent": {"light-ci": {"entity": "light.mmb_fixture_light", "name": "Luz autorizada"}}},
-            }))
-            config.chmod(0o600)
+            }
             transport = HttpsJson(ca_file=str(cert))
 
             def resolve(message):
                 # Recreate the service for every directive, like separate invocations.
-                return handle(message, HomeAssistantLightService(config, ledger, http=transport))
+                return handle(message, HomeAssistantLightService(lambda: config, ledger, http=transport))
 
             def read(entity, wanted, *, startup=False):
                 deadline = time.monotonic() + (60 if startup else 10)

@@ -4,29 +4,111 @@ import kotlin.math.*
 data class ImuFeature(val values:List<Double>){
     init{require(values.size==96&&values.all{it.isFinite()&&it in -1.0..1.0})}
 }
+data class PhysicalImuCalibration(
+    val gyroBias: List<Double>,
+    val gravity: List<Double>,
+    val intervalMs: Double,
+) {
+    init {
+        require(gyroBias.size == 3 && gravity.size == 3)
+        require((gyroBias + gravity).all { it.isFinite() && it in -32767.0..32766.0 })
+        require(gravity.norm() >= 128 && intervalMs in 1.0..100.0)
+    }
+
+    fun matchesStart(rest: List<ImuSample>, observedIntervalMs: Double?): Boolean {
+        if (rest.size < 4 || observedIntervalMs == null) return false
+        return accepts(averagedAxes(rest, gyro = true), averagedAxes(rest, gyro = false), observedIntervalMs)
+    }
+
+    fun accepts(other: PhysicalImuCalibration): Boolean = accepts(other.gyroBias, other.gravity, other.intervalMs)
+
+    private fun accepts(initialGyro: List<Double>, initialGravity: List<Double>, observedIntervalMs: Double): Boolean {
+        if (observedIntervalMs / intervalMs !in .65..1.35) return false
+        val magnitude = initialGravity.norm() / gravity.norm()
+        if (magnitude !in .7..1.3 || gyroBias.zip(initialGyro).any { (baseline, value) -> abs(baseline - value) > 80 }) {
+            return false
+        }
+        val similarity = initialGravity.zip(gravity).sumOf { (a, b) -> a * b } / (initialGravity.norm() * gravity.norm())
+        return similarity >= .965
+    }
+}
+
+private fun List<Double>.norm() = sqrt(sumOf { it * it })
+
+private fun ImuSample.axes(gyro: Boolean) = if (gyro) listOf(gx, gy, gz) else listOf(ax, ay, az)
+
+private fun averagedAxes(samples: List<ImuSample>, gyro: Boolean) =
+    (0..2).map { axis -> samples.map { it.axes(gyro)[axis] }.average() }
+
 class IndexedImuCapture{
     private val samples=mutableListOf<ImuSample>()
     private var next:Int?=null
     private var invalid=false
     private var finished=false
+    private var firstArrival: Long? = null
+    private var lastArrival: Long? = null
+    private var firstPacketSize = 0
+    private var timedPackets = 0
     fun invalidate(){invalid=true;samples.clear()}
     private fun unsaturated(s:ImuSample)=listOf(s.gx,s.gy,s.gz,s.ax,s.ay,s.az).all{it in -32767..32766}
-    fun append(packet:CasterReport.Imu,allContacts:Boolean){
+    fun append(packet:CasterReport.Imu,allContacts:Boolean,receivedAtMs:Long?=null){
         if(invalid||finished)return
         // The wire format is signed 16-bit. At either rail the actual motion is
         // indeterminate; normalizing a clipped value would make it look valid.
         if(!allContacts||packet.firstIndex !in 0..65535||packet.samples.isEmpty()||samples.size+packet.samples.size>512||
             (next!=null&&next!=packet.firstIndex)||packet.samples.any{!unsaturated(it)}){invalidate();return}
+        if (receivedAtMs != null) {
+            val previous = lastArrival
+            if (receivedAtMs < 0 || (previous != null && receivedAtMs < previous)) {
+                invalidate()
+                return
+            }
+            if (firstArrival == null) {
+                firstArrival = receivedAtMs
+                firstPacketSize = packet.samples.size
+            }
+            lastArrival = receivedAtMs
+            timedPackets++
+        }
         samples.addAll(packet.samples);next=(packet.firstIndex+packet.samples.size) and 65535
     }
     fun count()=samples.size
-    fun finish():ImuFeature?{
-        if(finished)return null
-        finished=true
-        if(invalid||samples.size !in 24..512){samples.clear();return null}
-        fun channels(s:ImuSample)=listOf(s.gx,s.gy,s.gz,s.ax,s.ay,s.az).map{it.toDouble()}
-        val data=samples.map(::channels)
+
+    private fun estimatedInterval(): Double? {
+        val start = firstArrival ?: return null
+        val end = lastArrival ?: return null
+        if (timedPackets < 3 || end - start < 120 || samples.size <= firstPacketSize) return null
+        return ((end - start).toDouble() / (samples.size - firstPacketSize)).takeIf { it in 1.0..100.0 }
+    }
+
+    private fun consume(minimum: Int): List<ImuSample>? {
+        if (finished) return null
+        finished = true
+        val data = samples.takeIf { !invalid && it.size in minimum..512 }?.toList()
         samples.clear()
+        return data
+    }
+
+    fun finishStationary(): PhysicalImuCalibration? {
+        val interval = estimatedInterval()
+        val data = consume(32) ?: return null
+        if (interval == null) return null
+        val bias = averagedAxes(data, gyro = true)
+        val reference = averagedAxes(data, gyro = false)
+        val magnitude = reference.norm()
+        if (magnitude < 128) return null
+        val stable = data.all { sample ->
+            sample.axes(true).zip(bias).all { (raw, center) -> abs(raw - center) <= 32 } &&
+                sample.axes(false).zip(reference).map { (raw, center) -> raw - center }.norm() <= magnitude * .08
+        }
+        return if (stable) PhysicalImuCalibration(bias, reference, interval) else null
+    }
+
+    fun finish(calibration: PhysicalImuCalibration? = null): ImuFeature? {
+        val interval = estimatedInterval()
+        val samples = consume(24) ?: return null
+        if (calibration != null && !calibration.matchesStart(samples.take(4), interval)) return null
+        val data = samples.map { (it.axes(true) + it.axes(false)).map(Int::toDouble) }
         val initial=(0..5).map{i->data.take(4).map{it[i]}.average()}
         val centered=data.map{v->v.mapIndexed{i,x->x-initial[i]}}
         val scale=centered.flatten().maxOf{abs(it)}

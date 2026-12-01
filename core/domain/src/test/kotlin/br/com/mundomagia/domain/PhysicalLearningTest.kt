@@ -47,4 +47,31 @@ class PhysicalLearningTest{
     incomplete.append(CasterReport.Imu(12,good.drop(12)),true)
     assertNull(incomplete.finish())
  }
+
+ @Test fun stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose() {
+    val still = ImuSample(3, -7, 4, 0, 0, 1000)
+    fun stream(rows: List<ImuSample>, strideMs: Long): IndexedImuCapture =
+        IndexedImuCapture().also { capture ->
+            rows.chunked(12).forEachIndexed { position, packet ->
+                capture.append(CasterReport.Imu(position * 12, packet), true, 1000 + position * strideMs)
+            }
+        }
+
+    val stationary = stream(List(36) { still }, 120)
+    val calibration = assertNotNull(stationary.finishStationary())
+    assertEquals(listOf(3.0, -7.0, 4.0), calibration.gyroBias)
+    assertEquals(listOf(0.0, 0.0, 1000.0), calibration.gravity)
+    assertEquals(10.0, calibration.intervalMs)
+    assertNull(stationary.finishStationary())
+
+    val knownGesture = List(36) { index ->
+        still.copy(gx = still.gx + (index - 4).coerceAtLeast(0) * 100)
+    }
+    assertNotNull(stream(knownGesture, 120).finish(calibration))
+    assertNull(stream(knownGesture, 300).finish(calibration))
+    assertNull(stream(knownGesture.map { it.copy(ax = 1000, az = 0) }, 120).finish(calibration))
+    assertNull(stream(knownGesture, 120).finishStationary())
+    assertNull(stream(List(36) { still }, 10).finishStationary())
+ }
+
 }

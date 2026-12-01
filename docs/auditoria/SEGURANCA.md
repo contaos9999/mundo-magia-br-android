@@ -40,3 +40,23 @@ RCA captura IMU (76bd881da8cae823506dbf58e2a3b6a470d5dcb2 e complemento deste co
 ## Ranking LAN privado (rodada seguinte)
 
 Protocolo MMB-LAN3: convite TLS temporário continua obrigatório; cada perfil gera identidade EC P-256 não exportável no Android Keystore. Dois desafios UUID frescos, chaves públicas pseudônimas e assinaturas ECDSA com domínio/role separados provam posse antes de transferir histórico. Só são aceitos comprovantes com as duas assinaturas válidas e replay determinístico do motor VirtualDuel até resultado final. Nenhuma API de pontuação fornecida; recusa de recibo incompleto, identidade/nonce/transcript adulterado, duplicação conflitante e lote de outro par. Persistência local em SharedPreferences privadas por perfil, máximo 500 registros (não descarta silenciosamente), reconciliação entre as mesmas duas chaves em novo convite, sem servidor externo, sem envio de nome/ID de perfil/PIN/endereço/chave privada e sem exportar histórico/chaves no backup. Identidade é pseudônima e estável para o ranking, não autenticação física de varinha nem proteção contra conluio de dois clientes modificados. A persistência em dois aparelhos não é atomicamente distribuída: comprovantes existentes podem ser recuperados em novo pareamento; partida sem ambas assinaturas permanece sem pontos. Sem retomada automática de partida incompleta; esta lacuna, torneios LAN e testes de Wi-Fi físico permanecem. Testes JVM e instrumentados adicionados com TLS loopback e Keystore real; aguardam aprovação no HEAD novo. Formato anterior MMB-LAN1/LAN2 rejeitado deliberadamente; não houve distribuição a usuários. As matrizes originais não foram alteradas.
+
+## Leitura dos scanners em e6b8824f48d398325f1eda75ecf57ed69af46f1d
+
+Cinco ZIPs do [run 46619513123](https://github.com/contaos9999/mundo-magia-br-android/actions/runs/46619513123)
+foram baixados e seus SHA-256 conferidos. Gitleaks retornou lista vazia.
+O OSV consultou 182 dependências e retornou zero achados. O SARIF Java/Kotlin
+registrou as três ocorrências históricas de TLS em LG e Android TV. Os caminhos
+TLS seguem sem alteração nesta rodada. A revisão assistida anterior sustenta a
+adjudicação das alegações estáticas no escopo daquele HEAD e segue necessária
+para o candidato final. O SARIF JavaScript/TypeScript retornou zero resultados.
+
+O SARIF Python 15472912434 sinalizou `py/clear-text-storage-sensitive-data` em
+`integrations/alexa/https_lab.py:74`. O laboratório CI copiava o segredo OAuth
+temporário e o token de Home Assistant de teste para um JSON local. O diretório
+era temporário e privado, mas o arquivo adicional era desnecessário. O
+laboratório agora fornece os valores em memória à mesma validação e ao mesmo
+adaptador HTTPS. A reserva SQLite continua no disco para exercitar replay entre
+invocações. A entrada operacional continua verificando a configuração privada
+fornecida pelo operador. O novo SARIF e o laboratório real do HEAD que contém a
+correção precisam confirmar o resultado.

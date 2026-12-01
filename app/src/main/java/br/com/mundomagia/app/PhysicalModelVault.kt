@@ -17,32 +17,83 @@ class PhysicalModelVault(context:Context,profile:String){
     private val id=UUID.fromString(profile).toString()
     private val prefs=context.applicationContext.getSharedPreferences("physical_model_"+id,Context.MODE_PRIVATE)
     private val alias="mundomagia.physical.model.v1"
-    private fun key(create:Boolean):SecretKey{
+    private fun key(create:Boolean):SecretKey = synchronized(storeLock) {
         val ks=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
-        (ks.getKey(alias,null) as? SecretKey)?.let{return it}
+        (ks.getKey(alias,null) as? SecretKey)?.let{return@synchronized it}
         check(create)
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply{init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())}.generateKey()
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply{init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())}.generateKey()
     }
-    private fun encode(m:PhysicalTemplateModel):String{
-        val plain=JSONObject().put("version",m.version).put("templates",JSONObject().apply{m.templates.forEach{(g,f)->put(g.name,JSONArray(f.values))}}).toString().toByteArray()
-        try{
-            val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key(true));c.updateAAD(id.toByteArray())
-            return Base64.encodeToString(c.iv+c.doFinal(plain),Base64.NO_WRAP)
-        }finally{plain.fill(0)}
+    private fun seal(json: JSONObject, purpose: String): String {
+        val plain = json.toString().toByteArray(Charsets.UTF_8)
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key(true))
+            cipher.updateAAD(purpose.toByteArray(Charsets.UTF_8))
+            return Base64.encodeToString(cipher.iv + cipher.doFinal(plain), Base64.NO_WRAP)
+        } finally {
+            plain.fill(0)
+        }
     }
-    private fun decode(value:String):PhysicalTemplateModel{
-        val bytes=Base64.decode(value,Base64.NO_WRAP);require(bytes.size in 29..30000)
-        val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,key(false),GCMParameterSpec(128,bytes.copyOfRange(0,12)));c.updateAAD(id.toByteArray())
-        val plain=c.doFinal(bytes,12,bytes.size-12)
-        try{
-            val json=JSONObject(plain.toString(Charsets.UTF_8));val rows=json.getJSONObject("templates")
-            return PhysicalTemplateModel(json.getInt("version"),LabGesture.entries.associateWith{g->val arr=rows.getJSONArray(g.name);require(arr.length()==96);ImuFeature((0..95).map{arr.getDouble(it)})})
-        }finally{plain.fill(0)}
+    private fun open(value: String, purpose: String): JSONObject {
+        val bytes = Base64.decode(value, Base64.NO_WRAP)
+        require(bytes.size in 29..30000)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes, 0, 12))
+        cipher.updateAAD(purpose.toByteArray(Charsets.UTF_8))
+        val plain = cipher.doFinal(bytes, 12, bytes.size - 12)
+        try {
+            return JSONObject(plain.toString(Charsets.UTF_8))
+        } finally {
+            plain.fill(0)
+        }
+    }
+    private fun encode(m: PhysicalTemplateModel): String = seal(
+        JSONObject().put("version", m.version).put("templates", JSONObject().apply {
+            m.templates.forEach { (gesture, feature) -> put(gesture.name, JSONArray(feature.values)) }
+        }),
+        id,
+    )
+    private fun decode(value: String): PhysicalTemplateModel {
+        val json = open(value, id)
+        val rows = json.getJSONObject("templates")
+        return PhysicalTemplateModel(json.getInt("version"), LabGesture.entries.associateWith { gesture ->
+            val samples = rows.getJSONArray(gesture.name)
+            require(samples.length() == 96)
+            ImuFeature((0..95).map(samples::getDouble))
+        })
+    }
+    internal fun saveCalibration(calibration: PhysicalImuCalibration): Boolean {
+        val json = JSONObject()
+            .put("version", 1)
+            .put("gyro", JSONArray(calibration.gyroBias))
+            .put("gravity", JSONArray(calibration.gravity))
+            .put("intervalMs", calibration.intervalMs)
+        return prefs.edit().putString("stationary_calibration", seal(json, "$id/calibration/1")).commit()
+    }
+    internal fun readCalibration(): PhysicalImuCalibration? {
+        val stored = prefs.getString("stationary_calibration", null) ?: return null
+        val json = open(stored, "$id/calibration/1")
+        require(json.getInt("version") == 1)
+        fun axes(name: String): List<Double> {
+            val array = json.getJSONArray(name)
+            require(array.length() == 3)
+            return (0..2).map(array::getDouble)
+        }
+        return PhysicalImuCalibration(axes("gyro"), axes("gravity"), json.getDouble("intervalMs"))
     }
     fun read():PhysicalTemplateModel?=prefs.getString("active",null)?.let(::decode)
-    fun save(m:PhysicalTemplateModel):Boolean{
-        val current=read();require(m.version==(current?.version?:0)+1)
-        return prefs.edit().putString("previous",prefs.getString("active",null)).putString("active",encode(m)).commit()
+    fun save(m: PhysicalTemplateModel): Boolean = synchronized(storeLock) {
+        val current = read()
+        require(current?.version != Int.MAX_VALUE && m.version == (current?.version ?: 0) + 1)
+        prefs.edit().putString("previous", prefs.getString("active", null)).putString("active", encode(m)).commit()
     }
-    fun rollback()=prefs.edit().putString("active",prefs.getString("previous",null)).remove("previous").commit()
+    fun rollback(): Boolean = synchronized(storeLock) {
+        val previous = prefs.getString("previous", null) ?: return@synchronized false
+        decode(previous)
+        prefs.edit().putString("active", previous).remove("previous").commit()
+    }
+
+    private companion object {
+        val storeLock = Any()
+    }
 }

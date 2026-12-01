@@ -1862,5 +1862,29 @@
     "method": "revokingCentralGrantStopsRemainingResidentialActions",
     "scope": "Revogação pela autoridade central durante a primeira ação da cena, sem leitura posterior ou envio ao próximo alvo; prova JVM com porta determinística. Integração no painel Android depende de validação instrumentada.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
+    "scope": "Calibração de viés, referência de gravidade e intervalo estimado com pacotes indexados sintéticos; gesto conhecido exercitado no domínio, sem varinha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "stationaryCalibrationPersistsEncryptedForOnlyItsWandBinding",
+    "scope": "Reabertura de registro cifrado, isolamento por associação e leitura negada para outro vínculo; fixture sem BLE físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
+    "scope": "Pacotes sintéticos em movimento, fora do intervalo ou com orientação inicial diferente são rejeitados; caminho sem emissão de feitiço.",
+    "coverage": "PARTIAL"
   }
 ]
