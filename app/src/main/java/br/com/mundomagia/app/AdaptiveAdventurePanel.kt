@@ -5,7 +5,7 @@ import androidx.compose.runtime.*
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
 
-@Composable fun AdaptiveAdventurePanel(db:LocalDatabase,profile:ProfileRow,attempts:Int,onStart:()->Unit){
+@Composable fun AdaptiveAdventurePanel(db:LocalDatabase,profile:ProfileRow,attempts:Int,onStart:()->Unit,speech:LocalSpeechLab?=null){
     var recommendation by remember(profile.id){mutableStateOf<PracticePlan?>(null)}
     LaunchedEffect(profile.id,attempts){
         recommendation=null
@@ -14,6 +14,10 @@ import kotlinx.coroutines.CancellationException
     }
     AccessibleSectionTitle("Professor adaptativo")
     Text(recommendation?.let{"Próximo treino sugerido: "+it.gesture.ptName()+". Acertos recentes: "+it.successes+"/"+it.sampleCount+"."} ?: "Histórico ainda indisponível.")
-    recommendation?.let{Text(LocalTutor.guidance(it.gesture))}
+    recommendation?.let{
+        val guidance=LocalTutor.guidance(it.gesture)
+        Text(guidance)
+        if(speech!=null)OutlinedButton(enabled=speech.ttsReady,onClick={onStart();speech.speakText(guidance.take(500))}){Text("Ouvir orientação do professor")}
+    }
     Text("Recomendação baseada no histórico local; não modifica o classificador físico.")
 }

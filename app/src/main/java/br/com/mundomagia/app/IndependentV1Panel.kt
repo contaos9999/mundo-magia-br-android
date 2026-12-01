@@ -108,9 +108,9 @@ import java.util.UUID
         HorizontalDivider()
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
         HorizontalDivider()
-        AdaptiveAdventurePanel(db,p,attempts,onProfileChange)
+        AdaptiveAdventurePanel(db,p,attempts,onProfileChange,speech)
         HorizontalDivider()
-        CompanionPanel(db,p)
+        CompanionPanel(db,p,speech,onProfileChange)
         HorizontalDivider()
         key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech)}
         HorizontalDivider()

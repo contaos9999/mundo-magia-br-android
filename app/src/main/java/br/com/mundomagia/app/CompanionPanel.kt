@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.semantics
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
 
-@Composable fun CompanionPanel(db:LocalDatabase,profile:ProfileRow){
+@Composable fun CompanionPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab?=null,onStart:()->Unit={}){
     var progress by remember(profile.id){mutableStateOf<CompanionProgress?>(null)}
     var status by remember(profile.id){mutableStateOf("Carregando conquistas locais.")}
     var show by remember(profile.id){mutableStateOf(false)}
@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
     progress?.let{p->
         Text("Nível "+p.level+" · "+p.stage,style=MaterialTheme.typography.titleMedium)
         Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        if(speech!=null)OutlinedButton(enabled=speech.ttsReady,onClick={onStart();speech.speakText(("Nível "+p.level+". "+p.stage+". "+p.message).take(500))}){Text("Ouvir Aurora")}
         Text("Medalhas únicas: "+p.medals.size+"/"+CompanionRewards.catalog.size)
         LinearProgressIndicator(progress={p.medals.size.toFloat()/CompanionRewards.catalog.size})
         OutlinedButton(onClick={show=!show}){Text(if(show)"Ocultar medalhas" else "Ver medalhas")}

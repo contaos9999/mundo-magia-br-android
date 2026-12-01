@@ -1710,5 +1710,21 @@
     "method": "wrongInvitationNeverReceivesGameState",
     "scope": "Convite divergente não recebe estado nem permite comando; modo LAN independente do servidor remoto.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolStudyContentTest",
+    "method": "completeUniqueGuidancePreservesCredits",
+    "scope": "28 lições com orientação individual e progressão sem crédito duplicado; UI e uso real ainda não integralmente adjudicados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolStudyContentTest",
+    "method": "completeUniqueGuidancePreservesCredits",
+    "scope": "Orientações pedagógicas por lição; narração e professor adaptativo precisam prova de execução UI.",
+    "coverage": "PARTIAL"
   }
 ]
