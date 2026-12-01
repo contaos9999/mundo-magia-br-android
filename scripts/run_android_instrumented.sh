@@ -38,4 +38,4 @@ for attempt in $(seq 1 20); do
   sleep 1
 done
 kill -0 "$pid"
-gradle :app:connectedDebugAndroidTest --no-daemon
+bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon

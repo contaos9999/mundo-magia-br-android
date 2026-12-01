@@ -2,6 +2,7 @@ name: Offline Brazilian Portuguese narration laboratory
 on:
   pull_request:
     paths:
+      - 'scripts/run_gradle_checked.sh'
       - '.github/workflows/offline-narration.yml'
       - 'scripts/build_offline_narration.py'
       - 'core/domain/**'
@@ -36,11 +37,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle :core:domain:test :core:domain:exportNarration --no-daemon
+          bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration --no-daemon
           python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           dpkg-query -W espeak-ng espeak-ng-data ffmpeg > "$RUNNER_TEMP/mmb-voice/tool-packages.txt"
       - name: Compile app with generated clips
-        run: gradle -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+        run: bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -52,7 +53,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: gradle -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.PackagedNarrationTest :app:connectedDebugAndroidTest --no-daemon
+          script: bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.PackagedNarrationTest :app:connectedDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:

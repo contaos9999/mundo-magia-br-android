@@ -2,6 +2,7 @@ name: Embedded Android Matter SDK laboratory
 on:
   pull_request:
     paths:
+      - 'scripts/run_gradle_checked.sh'
       - '.github/workflows/matter-android-sdk.yml'
       - 'scripts/assemble_matter_android_sdk.py'
       - 'scripts/fetch_matter_paa_snapshot.py'
@@ -138,14 +139,14 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y espeak-ng ffmpeg
-          gradle :core:domain:exportNarration --no-daemon
+          bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
           python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           dpkg-query -W espeak-ng espeak-ng-data ffmpeg > "$RUNNER_TEMP/mmb-voice/tool-packages.txt"
       - name: Compile actual Mundo Magia with the native SDK and offline audio
         shell: bash
         run: |
           set -euo pipefail
-          gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" \
+          bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" \
             :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
           python3 - <<'PY'
           import zipfile
@@ -171,7 +172,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: >-
-            gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice"
+            bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice"
             -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.PackagedNarrationTest
             :app:connectedDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4

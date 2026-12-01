@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verificar decisão de repetição restrita do Gradle
+        run: bash scripts/test_run_gradle_checked.sh
       - name: Verificar integridade das matrizes originais
         run: sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
       - name: Auditar estrutura das matrizes e gerar inventário de campanha
@@ -51,7 +53,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle :app:assembleRelease --no-daemon
+          bash scripts/run_gradle_checked.sh :app:assembleRelease --no-daemon
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
           sdk="$ANDROID_HOME/build-tools/35.0.0"
