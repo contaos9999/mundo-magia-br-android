@@ -4,12 +4,14 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.SystemClock
+import android.util.Log
 import chip.devicecontroller.CommissioningWindowStatus
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import chip.devicecontroller.ChipDeviceController
 import chip.devicecontroller.ControllerParams
 import chip.platform.AndroidBleManager
 import chip.platform.AndroidChipPlatform
+import chip.platform.AndroidNfcCommissioningManager
 import chip.platform.ChipMdnsCallbackImpl
 import chip.platform.DiagnosticDataProviderImpl
 import chip.platform.NsdManagerServiceBrowser
@@ -34,19 +36,25 @@ internal object EmbeddedMatterFabric {
         if (current != null) return current.storage.healthy() && current.controller.fabricIndex in 1..254
 
         val app = context.applicationContext
+        var stage = "load-sdk"
         try {
             EmbeddedMatterSdkProbe.load()
+            stage = "fabric-storage"
             val storage = MatterFabricStorage(app)
             val identity = storage.fabricIdentity()
             val platform: AndroidChipPlatform
             val controller: ChipDeviceController
             try {
                 if (!authorized()) return false
+                stage = "platform-init"
+                // SDK v1.6.1 initializes its NFC delegate even for on-network discovery.
+                // The upstream manager does not access a tag until explicitly given one.
                 platform = AndroidChipPlatform(
-                    AndroidBleManager(app), null, storage, PreferencesConfigurationManager(app),
+                    AndroidBleManager(app), AndroidNfcCommissioningManager(), storage, PreferencesConfigurationManager(app),
                     NsdManagerServiceResolver(app, NsdManagerServiceResolver.NsdManagerResolverAvailState()),
                     NsdManagerServiceBrowser(app), ChipMdnsCallbackImpl(), DiagnosticDataProviderImpl(app),
                 )
+                stage = "controller-init"
                 controller = ChipDeviceController(
                     ControllerParams.newBuilder()
                         .setFabricId(identity.id)
@@ -60,14 +68,18 @@ internal object EmbeddedMatterFabric {
             // Keep the native controller and its platform alive together, including on local validation failure.
             runtime = Runtime(platform, controller, storage)
             // CHIP defaults to test PAA roots. This stage does not authorize commissioning.
+            stage = "attestation-deny-all"
             controller.setAttestationTrustStoreDelegate(AttestationTrustStoreDelegate { null })
+            stage = "fabric-confirmation"
             check(controller.fabricIndex in 1..254)
             storage.confirmFabric(controller.compressedFabricId)
             return authorized()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("MMBMatter", "Initialization failed at $stage (${e.javaClass.simpleName})")
             initializationFailed = true
             return false
-        } catch (_: LinkageError) {
+        } catch (e: LinkageError) {
+            Log.e("MMBMatter", "Initialization failed at $stage (${e.javaClass.simpleName})")
             initializationFailed = true
             return false
         }
