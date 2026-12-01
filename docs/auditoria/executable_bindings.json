@@ -1566,5 +1566,21 @@
     "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
     "scope": "DataStore real, preferências globais e por perfil preservadas, esquema futuro bloqueado; nenhuma autorização física.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ParentPinSetupTest",
+    "method": "standaloneSettingsEnrollsWithoutHardwareAndNeverOverwritesExistingPin",
+    "scope": "Tela real de cadastro inicial sem BLE, PIN incorreto recusado, Keystore persistente, sem sobrescrita, cancelamento central solicitado e nenhuma sessão física concedida. Demais autorizações pendentes de prova integral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ParentPinSetupTest",
+    "method": "standaloneSettingsEnrollsWithoutHardwareAndNeverOverwritesExistingPin",
+    "scope": "Tela real de cadastro inicial sem BLE, PIN incorreto recusado, Keystore persistente, sem sobrescrita, cancelamento central solicitado e nenhuma sessão física concedida. Demais autorizações pendentes de prova integral.",
+    "coverage": "PARTIAL"
   }
 ]

@@ -133,7 +133,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
-                                            selectedProfileId, { selectedProfileId = it }, preferences,
+                                            selectedProfileId, { selectedProfileId = it }, if(preferencesReady)preferences else null,
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)
@@ -171,6 +171,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                                     }
                                     MagicSection.SETTINGS -> {
+                                        ParentPinSetupPanel(pinVault,::stopAll)
+                                        HorizontalDivider()
                                         PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
                                         HorizontalDivider()
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)

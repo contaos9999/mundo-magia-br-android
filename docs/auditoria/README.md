@@ -37,3 +37,5 @@ Porta PersonalModelPort consumida pelo painel e pelo reconhecimento local, alime
 Guia editorial virtual v1 para todos os 52 verbetes, sessão exclusiva por perfil, sequência de etapas, rejeição de trace físico, replay, cancelamento e expiração. Três novos vínculos parciais; 193 vínculos totais. Não registrar gesto oficial, áudio revisado ou certificação física.
 
 Preferências de modalidade e sensibilidade do treino virtual persistem por UUID no DataStore; limiar efetivo nunca inferior ao global/adaptativo. Teste de reabertura, isolamento e esquema incompatível. Sem vínculo físico de varinha nem inclusão no backup atual. 196 vínculos programados.
+
+Cadastro inicial do PIN nas configurações, independente da identificação BLE, com vault existente e nenhuma autorização de sessão. Teste Compose/Keystore real; prova pendente em CI. Configuração global indisponível bloqueia treino configurável e limiar se aplica ao reconhecimento de voz preferido. 198 vínculos programados.

@@ -39,7 +39,7 @@ import java.util.UUID
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){permission.launch(Manifest.permission.RECORD_AUDIO);return@Button}
         onStopAll();val sid=UUID.randomUUID().toString();id=sid;val now=SystemClock.elapsedRealtime()
         fusion=MixedTrainingFusion(profile.id,sid,now);activeEpoch=stopEpoch+1
-        speech.listen{spell,score->if(id==sid)offer(RecognitionCandidate(Modality.VOICE,spell.id,profile.id,sid,Source.REAL,score.toDouble(),SystemClock.elapsedRealtime()))}
+        speech.listenWithThreshold(minConfidence){spell,score->if(id==sid)offer(RecognitionCandidate(Modality.VOICE,spell.id,profile.id,sid,Source.REAL,score.toDouble(),SystemClock.elapsedRealtime()))}
         status="Fale e trace a guia. Nenhum comando físico."
     }){Text("Iniciar treino combinado")}
     TouchTrainingPad(target,activeEpoch==stopEpoch,onStart={},onComplete={points->

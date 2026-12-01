@@ -62,6 +62,10 @@ class LocalSpeechLab(private val context:Context) {
     }
     fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
         {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized)
+    fun listenWithThreshold(minConfidence:Double,onRecognized:((SpellEntry,Float)->Unit)?=null){
+        require(minConfidence in .85..1.0)
+        listenMatched({text,score->if(score!=null&&score.toDouble()>=minConfidence)ClosedVocabulary.match(text,score)else null},{it.name},onRecognized)
+    }
     fun listenPersonal(enabled:Boolean,profile:String,spells:List<PersonalSpell>?,onRecognized:(PersonalSpell,Float)->Unit){
         val catalogue = PersonalCatalogue.compose(enabled, profile, "", spells)
         if (!enabled || !catalogue.available || catalogue.entries.isEmpty()) return

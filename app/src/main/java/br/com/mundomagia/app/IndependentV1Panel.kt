@@ -11,7 +11,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences=LocalPreferences()){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -42,7 +42,8 @@ import java.util.UUID
         if(preferenceProfile!=null)try{profilePreferences=practiceStore.read(preferenceProfile);practiceStatus="Preferências do perfil carregadas."}
         catch(e:CancellationException){throw e}catch(_:Exception){practiceStatus="Preferências incompatíveis; treino configurável indisponível."}
     }
-    val minConfidence=profilePreferences?.threshold(globalPreferences,threshold)?:1.0
+    val effectivePreferences=profilePreferences.takeIf{globalPreferences!=null&&!savingPractice}
+    val minConfidence=effectivePreferences?.threshold(checkNotNull(globalPreferences),threshold)?:1.0
     suspend fun refresh(profileId: String?){
         val next=ProfileSnapshots.load(db,profileId)
         profiles=next.profiles;attempts=next.attempts;successes=next.successes;favorites=next.favorites
@@ -98,9 +99,9 @@ import java.util.UUID
                 finally{if(active?.id==selected)savingPractice=false}}
             }
         },practiceStatus)
-        when(profilePreferences?.modality){
+        when(effectivePreferences?.modality){
             PracticeModality.COMBINED->MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange,minConfidence)
-            PracticeModality.VOICE->LocalSpeechPanel(speech,onProfileChange)
+            PracticeModality.VOICE->LocalSpeechPanel(speech,onProfileChange,minConfidence)
             PracticeModality.TOUCH->Text("Modalidade preferida: treino por toque abaixo.")
             null->Text("Treino preferido indisponível até carregar as preferências.")
         }
@@ -123,7 +124,7 @@ import java.util.UUID
         HorizontalDivider()
         AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
         for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
-        TouchTrainingPad(target,ready&&!busy&&profilePreferences!=null&&!savingPractice,onStart=onProfileChange,onComplete={points->
+        TouchTrainingPad(target,ready&&!busy&&effectivePreferences!=null,onStart=onProfileChange,onComplete={points->
             if(!busy){
                 busy=true
                 val now=SystemClock.elapsedRealtime()
@@ -155,7 +156,7 @@ import java.util.UUID
         val profile=active
         if(profile!=null){
             OutlinedButton(onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
-            if(guideSpell==spell.id&&profilePreferences!=null&&!savingPractice)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence)}
+            if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence)}
         }
         if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
             busy=true
