@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'integrations/homeassistant/**'
+      - 'integrations/alexa/**'
       - 'app/src/main/java/br/com/mundomagia/app/Home*'
       - 'app/src/androidTest/java/br/com/mundomagia/app/HomeAssistantIntegrationTest.kt'
       - 'core/domain/src/main/kotlin/br/com/mundomagia/domain/HomeEndpoint.kt'
@@ -46,5 +47,6 @@ jobs:
           name: home-assistant-android-evidence
           path: |
             homeassistant-provenance.txt
+            alexa-ha-evidence.txt
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: warn

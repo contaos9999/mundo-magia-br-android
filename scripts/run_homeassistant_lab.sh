@@ -39,5 +39,7 @@ if [ "$ready" != true ]; then
 fi
 cp "$fixture/certificate.pem" "$assets/mmb-ha-ci.pem"
 docker exec "$container" cat /config/mmb_fixture_token > "$assets/mmb-ha-ci-token.txt"
+PYTHONDONTWRITEBYTECODE=1 python3 integrations/alexa/https_lab.py \
+  "$fixture/certificate.pem" "$fixture/key.pem" "$assets/mmb-ha-ci-token.txt" | tee alexa-ha-evidence.txt
 gradle :app:connectedDebugAndroidTest --no-daemon \
   -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.HomeAssistantIntegrationTest

@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import os
 import re
 import sqlite3
@@ -123,7 +124,8 @@ class HomeAssistantLightService:
         sub=j.get("sub")
         if j.get("active") is not True or j.get("iss")!=c["issuer"] or not (aud==c["audience"] or isinstance(aud,list) and c["audience"] in aud):
             raise AccessDenied()
-        if type(j.get("exp")) not in (int,float) or not self.clock()<j["exp"] or not isinstance(scopes,str) or "mmb:lights" not in scopes.split():
+        expires = j.get("exp")
+        if type(expires) not in (int, float) or not math.isfinite(expires) or not self.clock() < expires or not isinstance(scopes, str) or "mmb:lights" not in scopes.split():
             raise AccessDenied()
         if not isinstance(sub,str) or sub not in c["subjects"]: raise AccessDenied()
         self.config=c
