@@ -136,7 +136,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                             selectedProfileId, { selectedProfileId = it }, if(preferencesReady)preferences else null,
                                         )
                                     }
-                                    MagicSection.MULTIPLAYER -> PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)
+                                    MagicSection.MULTIPLAYER -> {
+                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity)
+                                        HorizontalDivider()
+                                        PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)
+                                    }
                                     MagicSection.HOME -> {
                                         VirtualHomePanel(::stopAll)
                                         HorizontalDivider()

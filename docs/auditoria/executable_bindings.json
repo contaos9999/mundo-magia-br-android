@@ -1678,5 +1678,13 @@
     "method": "gameAnswersAreBoundToProfileStepAndSingleUse",
     "scope": "Sessão de jogo não emite AutomationIntent; não comprova fluxo inteiro em UI.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalDuelHandoffTest",
+    "method": "sharedDeviceRequiresNewHandoffForEachTurnAndRejectsWrongActor",
+    "scope": "Troca explícita e descartável por ator/turno no mesmo celular, motor virtual real e parada. Não comprova rede P2P ou duas varinhas.",
+    "coverage": "PARTIAL"
   }
 ]

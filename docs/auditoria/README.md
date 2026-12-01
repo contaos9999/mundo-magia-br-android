@@ -45,3 +45,5 @@ Room 9, backup schema 7: preferências individuais em tabela transacional por pe
 Vínculo de varinha local por HMAC Keystore do endereço GATT identificado, PIN específico, sem autorização automática, associação exclusiva perfil/dispositivo, revogação com novo escopo de modelo. Não exporta identificador. O endereço BLE não é prova criptográfica e pode variar; modelo legado por perfil não é automaticamente reaproveitado. A autoria de duas varinhas reais continua pendente.
 
 Jogos e aventuras consomem palavras do catálogo através de VirtualSpellInput de sessão única por perfil/etapa, sem evento de automação; narração local de perguntas, sequência e escola. Cenas Matter independente permitem apenas Lumos/Nox armados com PIN e confirmação, descoberta autorizada antes de execução, leitura e expiração; teste negativo e de uso único. Nenhuma prova física ou acústica presumida.
+
+Arena local acessível diretamente da sala privada, sem servidor, PIN parental para dois perfis e confirmação de troca de turno descartável. Não equivale à autenticação individual ou sincronização de dois celulares/varinhas. Regressão JVM vinculada parcialmente.
