@@ -8,7 +8,7 @@ import br.com.mundomagia.domain.*
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
 
-@Composable fun AtvNativePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun AtvNativePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember{mutableStateOf<Int?>(null)}
@@ -22,21 +22,27 @@ import kotlinx.coroutines.*
         if(busy||!consent||pin.length!=6)return
         val target=NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return}
         val trust=if(revoke)null else PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return}
-        val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();session=stopEpoch+1;active.set(true)
-        scope.launch{try{
+        val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val generation=authority.generation();session=generation;active.set(true)
+        val access=when{revoke->ProtectedScope.TV_REVOKE;action==null->ProtectedScope.TV_PAIR;action==AtvAction.READ->ProtectedScope.TV_READ;else->ProtectedScope.TV_POWER}
+        val bound=protectedActionTarget(target.brand.name,target.ip,target.fingerprint,if(revoke)"revoke" else action?.name?:"pair")
+        scope.launch{
+        var grant:ProtectedSessionAuthority.Grant?=null
+        try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+            val permitted={active.get()&&authority.allows(issued,access,bound)}
             val result=if(revoke){
-                if(withContext(Dispatchers.IO){AtvNative.revoke(context,target,verified&&active.get())})"Identidade e pareamento locais removidos. Remova também o aplicativo na TV." else "Revogação não confirmada."
+                if(withContext(Dispatchers.IO){AtvNative.revoke(context,target,verified&&permitted())})"Identidade e pareamento locais removidos. Remova também o aplicativo na TV." else "Revogação não confirmada."
             }else if(action==null){
-                val ok=AtvNative.pair(context,target,checkNotNull(trust),verified,{active.get()}){
+                val ok=AtvNative.pair(context,target,checkNotNull(trust),verified,permitted){
                     withContext(Dispatchers.Main){
-                        check(active.get()&&session==epoch)
+                        check(permitted())
                         val deferred=CompletableDeferred<String>();pending=deferred;status="Digite o código hexadecimal que apareceu na TV."
-                        try{deferred.await()}finally{pending=null;code=""}
+                        try{withTimeout(90_000){deferred.await()}.also{check(permitted())}}finally{pending=null;code=""}
                     }
                 }
                 if(ok)"Pareamento aceito; consulte a conexão antes de controlar." else "Pareamento recusado ou não confirmado."
-            }else when(withContext(Dispatchers.IO){AtvNative.operate(context,target,checkNotNull(trust),action,verified){active.get()}}){
+            }else when(withContext(Dispatchers.IO){AtvNative.operate(context,target,checkNotNull(trust),action,verified,permitted)}){
                 AtvResult.BLOCKED->"Operação bloqueada ou capacidade ausente."
                 AtvResult.UNAVAILABLE->"TV indisponível; estado não confirmado."
                 AtvResult.ON->"TV informa ligada."
@@ -44,8 +50,8 @@ import kotlinx.coroutines.*
                 AtvResult.REQUEST_UNCONFIRMED->"Pedido enviado sem confirmação de estado; sem repetição."
                 AtvResult.STATE_CONFIRMED->"Estado desejado informado pela TV."
             }
-            if(active.get()&&session==epoch)status=result
-        }catch(e:TimeoutCancellationException){status="Prazo do pareamento encerrado."}catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{pass.fill('\u0000');cancel();busy=false}}
+            if(active.get()&&authority.generation()==generation)status=result
+        }catch(e:TimeoutCancellationException){status="Prazo do pareamento encerrado."}catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);pass.fill('\u0000');cancel();busy=false}}
     }
     AccessibleSectionTitle("Android / Google TV direto (Remote v2)")
     Text("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")

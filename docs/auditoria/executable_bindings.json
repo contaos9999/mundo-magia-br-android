@@ -1886,5 +1886,13 @@
     "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
     "scope": "Pacotes sintéticos em movimento, fora do intervalo ou com orientação inicial diferente são rejeitados; caminho sem emissão de feitiço.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation",
+    "scope": "Escopo TV, destino/certificado/operação, expiração e geração. Consumidores Samsung/LG/Android TV ligados ao mesmo gate; não prova interoperabilidade física ou revogação de comando em trânsito.",
+    "coverage": "PARTIAL"
   }
 ]

@@ -163,11 +163,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         SpellLightPanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.TV -> {
-                                        NativeTvProbePanel(pinVault,stopEpoch,::stopAll)
+                                        NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
-                                        LgWakePanel(pinVault,stopEpoch,::stopAll)
+                                        LgWakePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
-                                        AtvNativePanel(pinVault,stopEpoch,::stopAll)
+                                        AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                     }
                                     MagicSection.VISUAL -> {
                                         LocalVisualPanel(::stopAll, arEnabled = preferencesReady && !preferences.reducedMotion)

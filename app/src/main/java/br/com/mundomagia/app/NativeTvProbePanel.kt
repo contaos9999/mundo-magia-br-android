@@ -5,7 +5,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
 
-@Composable fun NativeTvProbePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun NativeTvProbePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val scope=rememberCoroutineScope()
     var brand by remember{mutableStateOf(NativeTvBrand.SAMSUNG)}
     var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
@@ -26,11 +26,18 @@ import java.util.concurrent.atomic.AtomicBoolean
     Button(enabled=!busy,onClick={
         val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
                 val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}
-        val pass=pin.toCharArray();pin="";busy=true;onStopAll();sessionEpoch=stopEpoch+1;active.set(true)
-        scope.launch{try{
-            val result=withContext(Dispatchers.IO){if(vault.verify(pass)&&active.get())NativeTvProbe.probe(target,trust){active.get()} else NativeTvObservation.UNAVAILABLE}
-            if(active.get()&&sessionEpoch==epoch)status=when(result){NativeTvObservation.ON->"API informa ligado.";NativeTvObservation.OFF->"API informa desligado.";NativeTvObservation.STANDBY->"API informa espera.";NativeTvObservation.TLS_ONLY->"TLS com certificado conferido; sem confirmação de controle.";NativeTvObservation.UNKNOWN->"Resposta sem estado confiável.";NativeTvObservation.UNAVAILABLE->"Consulta indisponível ou não autorizada."}
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{pass.fill('\u0000');active.set(false);busy=false}}
+        val pass=pin.toCharArray();pin="";busy=true;onStopAll();val generation=authority.generation();sessionEpoch=generation;active.set(true)
+        val access=ProtectedScope.TV_READ
+        val bound=protectedActionTarget(target.brand.name,target.ip,target.fingerprint,"read")
+        scope.launch{
+        var grant:ProtectedSessionAuthority.Grant?=null
+        try{
+            val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+            val permitted={active.get()&&authority.allows(issued,access,bound)}
+            val result=withContext(Dispatchers.IO){if(permitted())NativeTvProbe.probe(target,trust,permitted) else NativeTvObservation.UNAVAILABLE}
+            if(active.get()&&authority.generation()==generation)status=when(result){NativeTvObservation.ON->"API informa ligado.";NativeTvObservation.OFF->"API informa desligado.";NativeTvObservation.STANDBY->"API informa espera.";NativeTvObservation.TLS_ONLY->"TLS com certificado conferido; sem confirmação de controle.";NativeTvObservation.UNKNOWN->"Resposta sem estado confiável.";NativeTvObservation.UNAVAILABLE->"Consulta indisponível ou não autorizada."}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{authority.revoke(grant);pass.fill('\u0000');active.set(false);busy=false}}
     }){Text("Consultar diretamente, sem comando")}
     if(brand==NativeTvBrand.SAMSUNG){
         Text("Samsung: desligamento direto experimental por token previamente autorizado; não usa alternância de energia. Sem wake ou pareamento neste incremento.")
@@ -41,11 +48,18 @@ import java.util.concurrent.atomic.AtomicBoolean
                 confirmOff=false
                 val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
                 val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}
-                val pass=pin.toCharArray();val secret=pairingToken.toCharArray();pin="";pairingToken="";busy=true;onStopAll();sessionEpoch=stopEpoch+1;active.set(true)
-                scope.launch{try{
-                    val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,vault.verify(pass),true){active.get()}}
-                    if(active.get()&&sessionEpoch==epoch)status=when(result){SamsungCommandResult.BLOCKED->"Operação bloqueada.";SamsungCommandResult.NOT_SENT->"Comando não enviado.";SamsungCommandResult.SENT_UNCONFIRMED->"Envio incerto; confira a TV. Sem repetição.";SamsungCommandResult.OFF_REPORTED->"API informa desligado; confira o equipamento."}
-                }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
+                val pass=pin.toCharArray();val secret=pairingToken.toCharArray();pin="";pairingToken="";busy=true;onStopAll();val generation=authority.generation();sessionEpoch=generation;active.set(true)
+                val access=ProtectedScope.TV_POWER
+                val bound=protectedActionTarget(target.brand.name,target.ip,target.fingerprint,"off")
+                scope.launch{
+                var grant:ProtectedSessionAuthority.Grant?=null
+                try{
+                    val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                    val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+                    val permitted={active.get()&&authority.allows(issued,access,bound)}
+                    val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,verified,true,permitted)}
+                    if(active.get()&&authority.generation()==generation)status=when(result){SamsungCommandResult.BLOCKED->"Operação bloqueada.";SamsungCommandResult.NOT_SENT->"Comando não enviado.";SamsungCommandResult.SENT_UNCONFIRMED->"Envio incerto; confira a TV. Sem repetição.";SamsungCommandResult.OFF_REPORTED->"API informa desligado; confira o equipamento."}
+                }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
             }){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})
     }
     OutlinedButton(onClick={active.set(false);pairingToken="";pin="";confirmOff=false;status="Consulta cancelada."}){Text("Cancelar consulta")}

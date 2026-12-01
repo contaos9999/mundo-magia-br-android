@@ -73,4 +73,22 @@ class ProtectedSessionAuthorityTest{
     assertEquals(1, result.remaining)
  }
 
+
+ @Test fun tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation(){
+    var now=100L
+    val authority=ProtectedSessionAuthority{now}
+    val target=protectedActionTarget("SAMSUNG","192.168.1.4","a".repeat(64),"off")
+    val grant=assertNotNull(authority.issue(authority.generation(),ProtectedScope.TV_POWER,target,true,true))
+    assertTrue(authority.allows(grant,ProtectedScope.TV_POWER,target))
+    assertFalse(authority.allows(grant,ProtectedScope.TV_READ,target))
+    assertFalse(authority.allows(grant,ProtectedScope.TV_PAIR,target))
+    assertFalse(authority.allows(grant,ProtectedScope.TV_POWER,protectedActionTarget("SAMSUNG","192.168.1.5","a".repeat(64),"off")))
+    assertFalse(authority.allows(grant,ProtectedScope.TV_POWER,protectedActionTarget("SAMSUNG","192.168.1.4","b".repeat(64),"off")))
+    assertFalse(authority.allows(grant,ProtectedScope.TV_POWER,protectedActionTarget("SAMSUNG","192.168.1.4","a".repeat(64),"wake")))
+    now+=30_000
+    assertFalse(authority.allows(grant,ProtectedScope.TV_POWER,target))
+    val next=authority.revokeAll()
+    assertNull(authority.issue(next-1,ProtectedScope.TV_POWER,target,true,true))
+    assertNull(authority.issue(next,ProtectedScope.TV_POWER,target,false,true))
+ }
 }
