@@ -9,7 +9,66 @@ def emit(version,output):
     school_seed='dao.recordSchoolCredit(SchoolCreditRow(P,"year1-light",1,10))' if schema>=4 else ""
     favorite_verify='assertEquals(if(origin>=3)listOf("lumos") else emptyList<String>(),dao.favorites(P))' if schema>=3 else ""
     school_verify='assertEquals(if(origin>=4)listOf("year1-light") else emptyList<String>(),dao.schoolCredits(P).map{it.lessonId})' if schema>=4 else ""
+    personal_seed = '''
+        val custom = exampleSpell()
+        assertTrue(PersonalSpellStore.save(db, custom, verifiedPin = true, practiceComplete = true))
+        val scene = exampleScene()
+        val scenePrefs = context.getSharedPreferences("residential_scene_defs", 0)
+        assertTrue(scenePrefs.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
+    ''' if schema >= 8 else ""
+    personal_verify = '''
+        checkPersonalData(db, origin)
+        if (origin >= 8) {
+            val scenePrefs = context.getSharedPreferences("residential_scene_defs", 0)
+            val saved = requireNotNull(scenePrefs.getStringSet("definitions", null)).single()
+            assertEquals(exampleScene(), ResidentialSceneStorage.decode(saved))
+        }
+    ''' if schema >= 8 else ""
+    personal_helpers = '''
+    private fun exampleSpell() = PersonalSpell(
+        "00000000-0000-4000-8000-000000000006", P, "Brilho de Teste",
+        LabGesture.CIRCLE, LabGesture.ZIGZAG, PersonalEffect.STAR,
+    )
+    private fun exampleScene() = ResidentialScene(
+        "Cena de teste", SceneProvider.HA, "https://192.168.10.50:8123",
+        listOf(ResidentialStep("light.upgrade", true)),
+        SceneWindow(480, 1320, "America/Bahia"), "lumos",
+    )
+    private suspend fun checkPersonalData(db: LocalDatabase, origin: Int) {
+        val expected = if (origin >= 8) listOf(PersonalSpellStore.row(exampleSpell())) else emptyList()
+        assertEquals(expected, db.dao().personalSpells(P))
+        assertTrue(db.dao().personalSpells(Q).isEmpty())
+    }
+    ''' if schema >= 8 else ""
+    backup_seed = '''
+        val backup = LocalBackup.export(db, "backup-upgrade-fixture".toCharArray())
+        context.openFileOutput("historical-upgrade.mmb", 0).use { it.write(backup) }
+    ''' if schema >= 3 else ""
+    backup_verify = ""
+    if schema >= 3:
+        backup_personal = "checkPersonalData(clean, origin)" if schema >= 8 else ""
+        backup_school = ('assertEquals(if (origin >= 4) listOf("year1-light") else emptyList<String>(), restored.schoolCredits(P).map { it.lessonId })'
+                         if schema >= 4 else "")
+        backup_verify = f'''
+        if (origin >= 3) {{
+            val archive = context.openFileInput("historical-upgrade.mmb").use {{ it.readBytes() }}
+            val clean = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
+            try {{
+                assertEquals(2, LocalBackup.restore(clean, archive, "backup-upgrade-fixture".toCharArray()))
+                val restored = clean.dao()
+                assertEquals(setOf(P,Q), restored.profiles().map {{ it.id }}.toSet())
+                assertEquals(listOf("lumos"), restored.favorites(P))
+                assertEquals(1, restored.successes(P))
+                assertEquals(1, restored.attempts(Q))
+                {backup_school}
+                {backup_personal}
+            }} finally {{
+                clean.close()
+            }}
+        }}
+    '''
     output.write_text(f"""package br.com.mundomagia.app
+import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.mundomagia.domain.*
@@ -23,6 +82,7 @@ class HistoricalUpgradeTest{{
     private val P="00000000-0000-4000-8000-000000000001"
     private val Q="00000000-0000-4000-8000-000000000002"
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
+    {personal_helpers}
     @Test fun seed()=runBlocking{{
         val db=LocalDatabase.get(context);val dao=db.dao()
         assertTrue(dao.profiles().isEmpty())
@@ -32,6 +92,8 @@ class HistoricalUpgradeTest{{
         dao.recordAttempt(PracticeRow("00000000-0000-4000-8000-000000000004",Q,"lab.line.down",false,true,11))
         {favorite_seed}
         {school_seed}
+        {personal_seed}
+        {backup_seed}
         LocalPreferencesStore(context).save(LocalPreferences(false,Sensitivity.STRICT))
         assertTrue(ParentPinVault(context).enroll("123456".toCharArray(),"123456".toCharArray()))
         assertEquals(1,dao.successes(P))
@@ -46,6 +108,8 @@ class HistoricalUpgradeTest{{
         assertEquals(1,dao.attempts(Q));assertEquals(0,dao.successes(Q))
         {favorite_verify}
         {school_verify}
+        {personal_verify}
+        {backup_verify}
         val settings=LocalPreferencesStore(context).read()
         assertFalse(settings.sound);assertEquals(Sensitivity.STRICT,settings.sensitivity)
         assertTrue(ParentPinVault(context).enrolled())

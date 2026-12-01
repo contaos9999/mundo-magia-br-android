@@ -82,12 +82,14 @@ class LocalSpeechLab(private val context:Context) {
                 override fun onError(error:Int){if(token==generation){stop();status="Reconhecimento local indisponível ou não reconhecido (código $error)."}}
                 override fun onResults(results:Bundle?){
                     if(token!=generation||!listening||speaking)return
-                    val words=results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                    val score=results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
-                    val result=words?.firstOrNull()?.let{match(it,score)}
-                    stop();recognized=result?.let(name)
-                    status=result?.let{"Reconhecido: "+name(it)} ?: "Desconhecido ou confiança insuficiente"
-                    if(result!=null&&score!=null)onRecognized?.invoke(result,score)
+                    val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                    val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) ?: floatArrayOf()
+                    val hypothesis = ClosedVocabulary.firstUnambiguous(words, scores)
+                    val result = hypothesis?.let { (text, score) -> match(text, score) }
+                    stop()
+                    recognized = result?.let(name)
+                    status = result?.let { "Reconhecido: " + name(it) } ?: "Nome desconhecido, ambíguo ou confiança insuficiente."
+                    if (result != null && hypothesis != null) onRecognized?.invoke(result, hypothesis.second)
                 }
                 override fun onPartialResults(partialResults:Bundle?){}
                 override fun onEvent(eventType:Int,params:Bundle?){}

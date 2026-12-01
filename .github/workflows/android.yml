@@ -47,6 +47,29 @@ jobs:
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: gradle :core:domain:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Conferir empacotamento release sem assinatura de distribuição
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle :app:assembleRelease --no-daemon
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > release-manifest.txt
+          grep -Eq 'android:allowBackup\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
+          grep -Eq 'android:usesCleartextTraffic\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
+          ! grep -Eq 'android:debuggable\([^)]*\)=\(type 0x12\)0xffffffff$' release-manifest.txt
+          "$sdk/aapt" dump badging "$apk" > release-badging.txt
+          {
+            printf 'head=%s\nbase=%s\ncheckout=%s\nrun=%s\n' "$MMB_PR_HEAD" "$MMB_PR_BASE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|uses-permission:)" release-badging.txt
+            sha256sum "$apk"
+          } > unsigned-release-provenance.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-release-provenance
+          path: unsigned-release-provenance.txt
+          if-no-files-found: error
       - name: Vincular evidências JVM a casos originais
         if: always()
         run: python3 scripts/collect_case_evidence.py jvm core/domain/build/test-results/test case-evidence-jvm.json

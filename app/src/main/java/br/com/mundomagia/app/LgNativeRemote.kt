@@ -4,8 +4,6 @@ import okhttp3.*
 import org.json.JSONObject
 import org.json.JSONArray
 import java.net.Proxy
-import java.security.cert.X509Certificate
-import javax.net.ssl.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -27,13 +25,26 @@ object LgNativeRemote {
     internal fun activeResponse(m:JSONObject):Boolean=m.optString("id")=="state_1"&&m.optString("type")=="response"&&
         m.optJSONObject("payload")?.let{it.optBoolean("returnValue")&&it.optString("state")=="Active"}==true
     internal fun request(id:String,uri:String)=JSONObject().put("id",id).put("type","request").put("uri",uri)
+    internal fun pinnedClient(target: NativeTvEndpoint, trust: PinnedTvTrust): OkHttpClient {
+        require(target.brand == NativeTvBrand.LG_WEBOS && PinnedTvTrust.matches(target, trust.certificate))
+        val tls = trust.context()
+        return OkHttpClient.Builder()
+            .sslSocketFactory(tls.socketFactory, trust.manager)
+            .certificatePinner(trust.pinner)
+            .hostnameVerifier { host, session -> trust.exactHost(host, session) }
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
+    }
+
     internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean):LgResult{
         if(target.brand!=NativeTvBrand.LG_WEBOS||!pinVerified||!consent||!active()||key.size>256||key.any{it.isWhitespace()||it.isISOControl()})return LgResult.BLOCKED
         if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
-        val ssl=trust.context()
-        val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust.manager)
-            .certificatePinner(CertificatePinner.Builder().add(target.ip,CertificatePinner.pin(trust.certificate)).build()).hostnameVerifier{host,s->trust.exactHost(host,s)}
-            .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).connectTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).build()
+        val client = pinnedClient(target, trust)
         val outcome=AtomicReference(LgResult.NOT_CONFIRMED);val latch=CountDownLatch(1)
         val secret=String(key)
         val deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(45)

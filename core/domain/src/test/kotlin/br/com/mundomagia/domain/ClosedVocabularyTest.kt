@@ -14,4 +14,13 @@ class ClosedVocabularyTest {
  @Test fun everyEditorialEntryIsUniqueAfterNormalization(){
     assertEquals(52,SpellBook.entries.map{ClosedVocabulary.normalize(it.name)}.toSet().size)
  }
+    @Test fun alternativesWithSimilarConfidenceAndDifferentTextAreRejected() {
+        val name = "Estrela Serena"
+        assertNull(ClosedVocabulary.firstUnambiguous(listOf(name, "Estrada Serena"), floatArrayOf(.96f, .90f)))
+        assertNull(ClosedVocabulary.firstUnambiguous(listOf("Lumos", "Nox"), floatArrayOf(.98f, .94f)))
+        assertNull(ClosedVocabulary.firstUnambiguous(listOf(name), floatArrayOf(Float.NaN)))
+        assertNull(ClosedVocabulary.firstUnambiguous(listOf(name), floatArrayOf()))
+        assertEquals(name to .96f, ClosedVocabulary.firstUnambiguous(listOf(name, "Éstrela Serena"), floatArrayOf(.96f, .95f)))
+        assertEquals(name to .96f, ClosedVocabulary.firstUnambiguous(listOf(name, "Lumos"), floatArrayOf(.96f, .75f)))
+    }
 }

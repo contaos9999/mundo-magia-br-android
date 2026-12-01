@@ -47,8 +47,8 @@ class PersonalSpellStorageTest{
             db.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"));db.dao().createProfile(ProfileRow(q,"Outro","LEFT"))
             assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
             val now=10000L
-            fun practice(draft:PersonalSpell):PersonalEnrollment{
-                val run=PersonalEnrollment(draft,now)
+            fun practice(draft:PersonalSpell, replaces: PersonalSpell? = null):PersonalEnrollment{
+                val run=PersonalEnrollment(draft,now,replaces)
                 val cal=MotionCalibrator.calibrate(draft.profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                 for(g in listOf(draft.first,draft.second,draft.first,draft.second)){
                     val recognized=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,draft.profileId,now),cal,now,.85)
@@ -72,6 +72,20 @@ class PersonalSpellStorageTest{
             assertEquals(2,LocalBackup.restore(dest,LocalBackup.export(db,password),password))
             assertEquals(spell,PersonalSpellStore.checked(dest.dao().personalSpells(p).single()))
             assertTrue(dest.dao().personalSpells(q).isEmpty())
+
+            val edited = spell.copy(name = "Brilho Sereno", effect = PersonalEffect.FLOWER)
+            val editProof = practice(edited, spell)
+            assertTrue(PersonalSpellStore.enroll(db, editProof, p, vault, "123456".toCharArray(), { now }) { true })
+            assertFalse(PersonalSpellStore.enroll(db, editProof, p, vault, "123456".toCharArray(), { now }) { true })
+            val stale = practice(spell.copy(effect = PersonalEffect.SHIELD), spell)
+            assertFalse(PersonalSpellStore.enroll(db, stale, p, vault, "123456".toCharArray(), { now }) { true })
+            assertEquals(edited, PersonalSpellStore.checked(db.dao().personalSpells(p).single()))
+            assertFalse(PersonalSpellStore.revoke(db, spell, p, vault, "123456".toCharArray()) { true })
+            assertFalse(PersonalSpellStore.revoke(db, edited, q, vault, "123456".toCharArray()) { true })
+            assertFalse(PersonalSpellStore.revoke(db, edited, p, vault, "999999".toCharArray()) { true })
+            assertTrue(PersonalSpellStore.revoke(db, edited, p, vault, "123456".toCharArray()) { true })
+            assertTrue(db.dao().personalSpells(p).isEmpty())
+            assertFalse(PersonalSpellStore.enroll(db, practice(edited, edited), p, vault, "123456".toCharArray(), { now }) { true })
         }finally{
             password.fill('\u0000');db.close();dest.close();ctx.deleteSharedPreferences(ns)
             KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}

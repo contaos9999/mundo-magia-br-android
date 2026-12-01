@@ -1462,5 +1462,21 @@
     "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
     "scope": "Colisão canônica corrompida no produtor bloqueia modelo e voz; ID pessoal fora de associação residencial; sem homologação de áudio/automação real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "lgProductionClientSendsDataOnlyToThePinnedIpAndLeaf",
+    "scope": "Cliente OkHttp de produção para LG em TLS local. Confirma dados com folha/IP autorizados e rejeita folha e IP diferentes. Sem TV física ou inspeção de tráfego de outras funções.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-13-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ClosedVocabularyTest",
+    "method": "alternativesWithSimilarConfidenceAndDifferentTextAreRejected",
+    "scope": "Filtro de hipóteses consumido por LocalSpeechLab rejeita alternativas ambíguas e exige confiança válida. Transcrições de teste, sem permissão ou áudio real.",
+    "coverage": "PARTIAL"
   }
 ]

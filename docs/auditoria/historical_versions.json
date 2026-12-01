@@ -49,6 +49,14 @@
       "pr": 8
     },
     {
+      "key": "advanced",
+      "version": "Prévia avançada antes desta retomada",
+      "commit": "35bbac5e03fd5bffe4d039f1514d39beaf687f12",
+      "schema": 8,
+      "versionCode": 12,
+      "pr": 10
+    },
+    {
       "key": "current",
       "version": "HEAD cumulativo experimental",
       "commit": "CHECKOUT",
@@ -183,6 +191,12 @@
       "from": "v5",
       "to": "current",
       "schema": 4
+    },
+    {
+      "id": "HEAD-ADVANCED",
+      "from": "advanced",
+      "to": "current",
+      "schema": 8
     }
   ]
 }

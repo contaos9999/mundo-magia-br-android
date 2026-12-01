@@ -13,6 +13,7 @@ import javax.net.ssl.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import okhttp3.Request
 import okhttp3.tls.HeldCertificate
 import okhttp3.tls.HandshakeCertificates
 
@@ -79,6 +80,56 @@ class PinnedTvTrustTest{
             }
         }finally{pool.shutdownNow()}
     }
+    @Test fun lgProductionClientSendsDataOnlyToThePinnedIpAndLeaf() {
+        val good = HeldCertificate.Builder().commonName("LG fixture").rsa2048().build()
+        val other = HeldCertificate.Builder().commonName("Other LG fixture").rsa2048().build()
+        val target = checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS, "192.168.10.32", pin(good.certificate)))
+        val trust = checkNotNull(PinnedTvTrust.parse(target, good.certificatePem()))
+        val local = InetAddress.getLoopbackAddress()
+        val client = LgNativeRemote.pinnedClient(target, trust).newBuilder().dns { listOf(local) }.build()
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val cases = listOf(
+                Triple(good, target.ip, true),
+                Triple(other, target.ip, false),
+                Triple(good, "192.168.10.33", false),
+            )
+            for ((certificate, host, permit) in cases) {
+                val tls = HandshakeCertificates.Builder().heldCertificate(certificate).build().sslContext()
+                (tls.serverSocketFactory.createServerSocket(0, 1, local) as SSLServerSocket).use { server ->
+                    server.soTimeout = 6000
+                    val received = pool.submit<Boolean> {
+                        (server.accept() as SSLSocket).use { socket ->
+                            socket.soTimeout = 5000
+                            try {
+                                socket.startHandshake()
+                                val reader = socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                                if (reader.readLine()?.startsWith("GET / ") != true) return@submit false
+                                while (!reader.readLine().isNullOrEmpty()) Unit
+                                socket.outputStream.write(
+                                    "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII)
+                                )
+                                socket.outputStream.flush()
+                                true
+                            } catch (_: SSLException) {
+                                false
+                            }
+                        }
+                    }
+                    val request = Request.Builder().url("https://$host:${server.localPort}/").build()
+                    val result = runCatching { client.newCall(request).execute().use { it.code } }
+                    if (permit) assertEquals(200, result.getOrThrow())
+                    else assertTrue(result.exceptionOrNull() is SSLException)
+                    assertEquals(permit, received.get(8, TimeUnit.SECONDS))
+                }
+            }
+        } finally {
+            pool.shutdownNow()
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdown()
+        }
+    }
+
     @Test fun androidTvMutualTlsUsesNonexportablePerDeviceKeyAndRevokesIt(){
         val context=ApplicationProvider.getApplicationContext<Context>()
         val held=HeldCertificate.Builder().commonName("ATV fixture").rsa2048().build()
@@ -88,21 +139,43 @@ class PinnedTvTrustTest{
         assertNull(entry.privateKey.encoded)
         val pool=Executors.newSingleThreadExecutor()
         try{
-            val serverContext=HandshakeCertificates.Builder().heldCertificate(held).addTrustedCertificate(entry.certificate as X509Certificate).build().sslContext()
-            (serverContext.serverSocketFactory.createServerSocket(0,1,InetAddress.getLoopbackAddress()) as SSLServerSocket).use{server->
-                server.soTimeout=6000;server.enabledProtocols=arrayOf("TLSv1.2");server.needClientAuth=true
-                val worker=pool.submit<Boolean>{
-                    (server.accept() as SSLSocket).use{s->
-                        s.soTimeout=5000;s.startHandshake()
-                        val peer=s.session.peerCertificates.first() as X509Certificate
-                        peer.encoded.contentEquals(entry.certificate.encoded)&&s.inputStream.read()==42
+            val other = HeldCertificate.Builder().commonName("Other ATV fixture").rsa2048().build()
+            for ((serverIdentity, permit) in listOf(held to true, other to false)) {
+                val serverContext = HandshakeCertificates.Builder().heldCertificate(serverIdentity)
+                    .addTrustedCertificate(entry.certificate as X509Certificate).build().sslContext()
+                (serverContext.serverSocketFactory.createServerSocket(0, 1, InetAddress.getLoopbackAddress()) as SSLServerSocket).use { server ->
+                    server.soTimeout = 6000
+                    server.enabledProtocols = arrayOf("TLSv1.2")
+                    server.needClientAuth = true
+                    val worker = pool.submit<Boolean> {
+                        (server.accept() as SSLSocket).use { socket ->
+                            socket.soTimeout = 5000
+                            try {
+                                socket.startHandshake()
+                            } catch (e: SSLException) {
+                                if (permit) throw e
+                                return@submit false
+                            }
+                            assertTrue("Unverified server completed the mutual handshake", permit)
+                            val peer = socket.session.peerCertificates.first() as X509Certificate
+                            peer.encoded.contentEquals(entry.certificate.encoded) && socket.inputStream.read() == 42
+                        }
                     }
+                    val result = runCatching {
+                        val factory = AtvNative.clientContext(trust, entry).socketFactory
+                        (factory.createSocket(InetAddress.getLoopbackAddress(), server.localPort) as SSLSocket).use { socket ->
+                            socket.enabledProtocols = arrayOf("TLSv1.2")
+                            socket.soTimeout = 5000
+                            socket.startHandshake()
+                            assertTrue(trust.exactLeaf(socket.session))
+                            socket.outputStream.write(42)
+                            socket.outputStream.flush()
+                        }
+                    }
+                    if (permit) result.getOrThrow()
+                    else assertTrue(result.exceptionOrNull() is SSLHandshakeException)
+                    assertEquals(permit, worker.get(8, TimeUnit.SECONDS))
                 }
-                (AtvNative.clientContext(trust,entry).socketFactory.createSocket(InetAddress.getLoopbackAddress(),server.localPort) as SSLSocket).use{s->
-                    s.enabledProtocols=arrayOf("TLSv1.2");s.soTimeout=5000;s.startHandshake();assertTrue(trust.exactLeaf(s.session))
-                    s.outputStream.write(42);s.outputStream.flush()
-                }
-                assertTrue(worker.get(8,TimeUnit.SECONDS))
             }
             assertTrue(AtvNative.revoke(context,target,true))
             assertTrue(runCatching{AtvNative.key(target,false)}.isFailure)

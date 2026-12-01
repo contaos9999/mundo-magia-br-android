@@ -26,6 +26,8 @@ data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val n
     @Query("SELECT * FROM personal_spells WHERE profileId=:profileId ORDER BY normalizedName,id") fun observePersonalSpells(profileId:String):kotlinx.coroutines.flow.Flow<List<PersonalSpellRow>>
     @Query("SELECT * FROM personal_spells ORDER BY profileId,normalizedName,id") suspend fun allPersonalSpells():List<PersonalSpellRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun insertPersonalSpell(row:PersonalSpellRow)
+    @Update suspend fun updatePersonalSpell(row: PersonalSpellRow): Int
+    @Delete suspend fun deletePersonalSpell(row: PersonalSpellRow): Int
 
     @Query("""SELECT
         (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1 AND simulated=1) AS acceptedPractices,

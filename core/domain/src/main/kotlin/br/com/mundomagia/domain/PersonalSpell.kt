@@ -46,8 +46,15 @@ class PersonalSpellPractice(private val first:LabGesture,private val second:LabG
 }
 
 /** A completed enrollment is tied to one immutable draft, one profile and one bounded session. */
-class PersonalEnrollment(val spell:PersonalSpell,private val startedAt:Long){
-    init{require(startedAt>=0)}
+class PersonalEnrollment(
+    val spell: PersonalSpell,
+    private val startedAt: Long,
+    val replaces: PersonalSpell? = null,
+) {
+    init {
+        require(startedAt >= 0)
+        require(replaces == null || (replaces.id == spell.id && replaces.profileId == spell.profileId))
+    }
     private val practice=PersonalSpellPractice(spell.first,spell.second)
     private var closed=false
     val accepted get()=practice.accepted
