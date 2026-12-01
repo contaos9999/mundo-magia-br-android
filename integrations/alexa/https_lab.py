@@ -11,6 +11,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
+from urllib.error import HTTPError
 
 from ha_service import HomeAssistantLightService, HttpsJson
 from smart_home import handle
@@ -83,24 +84,32 @@ def run(cert, key, ha_token_file):
                 # Recreate the service for every directive, like separate invocations.
                 return handle(message, HomeAssistantLightService(config, ledger, http=transport))
 
-            def read(entity, wanted):
-                deadline = time.monotonic() + 10
+            def read(entity, wanted, *, startup=False):
+                deadline = time.monotonic() + (60 if startup else 10)
                 while time.monotonic() < deadline:
-                    state = transport.request(
-                        f"https://127.0.0.1:8444/api/states/{entity}",
-                        headers={"Authorization": "Bearer " + ha_token_file.read_text().strip()},
-                    )["state"]
+                    try:
+                        state = transport.request(
+                            f"https://127.0.0.1:8444/api/states/{entity}",
+                            headers={"Authorization": "Bearer " + ha_token_file.read_text().strip()},
+                        )["state"]
+                    except HTTPError as exc:
+                        # HA's HTTP endpoint may be ready before the fixture entity exists.
+                        # Only the initial fixture readiness check may retry 404.
+                        if not startup or exc.code != 404:
+                            raise
+                        time.sleep(0.25)
+                        continue
                     if state == wanted:
                         return
                     time.sleep(0.1)
-                raise AssertionError("Home Assistant did not report the requested state")
+                raise AssertionError(f"Home Assistant fixture {entity} did not report {wanted}")
 
             discovered = resolve(directive("Alexa.Discovery", "Discover"))
             assert [item["endpointId"] for item in discovered["event"]["payload"]["endpoints"]] == ["light-ci"]
             assert result_kind(resolve(directive("Alexa", "ReportState", endpoint="unlisted"))) == "NO_SUCH_ENDPOINT"
             assert result_kind(resolve(directive("Alexa", "ReportState", token=secrets.token_urlsafe()))) == "INVALID_AUTHORIZATION_CREDENTIAL"
-            read("light.mmb_fixture_light", "off")
-            read("light.mmb_other_light", "off")
+            read("light.mmb_fixture_light", "off", startup=True)
+            read("light.mmb_other_light", "off", startup=True)
 
             for name, expected in [("TurnOn", "on"), ("TurnOff", "off")]:
                 request = directive("Alexa.PowerController", name)
