@@ -64,4 +64,35 @@ class LocalSecurityAndPreferencesTest {
     }finally{job1.cancelAndJoin();job2.cancelAndJoin();file.delete()}
     Unit
  }
+
+ @Test fun concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val ns="pin_concurrent_"+UUID.randomUUID().toString()
+    val alias="mundomagia.test.$ns"
+    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
+    val pool=java.util.concurrent.Executors.newFixedThreadPool(6)
+    try {
+        val start=java.util.concurrent.CountDownLatch(1)
+        val first=pool.submit<Boolean>{start.await();ParentPinVault(ctx,ns).enroll("123456".toCharArray(),"123456".toCharArray())}
+        val second=pool.submit<Boolean>{start.await();ParentPinVault(ctx,ns).enroll("654321".toCharArray(),"654321".toCharArray())}
+        start.countDown()
+        val a=first.get(60,java.util.concurrent.TimeUnit.SECONDS)
+        val b=second.get(60,java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(a.xor(b))
+        val winner=if(a)"123456" else "654321"
+        assertTrue(ParentPinVault(ctx,ns).verify(winner.toCharArray()))
+        val attemptsStart=java.util.concurrent.CountDownLatch(1)
+        val attempts=(1..6).map{pool.submit<Boolean>{attemptsStart.await();ParentPinVault(ctx,ns).verify("999999".toCharArray())}}
+        attemptsStart.countDown()
+        attempts.forEach{assertFalse(it.get(60,java.util.concurrent.TimeUnit.SECONDS))}
+        assertEquals(5,prefs.getInt("failures",0))
+        assertTrue(prefs.getLong("until",0)>System.currentTimeMillis())
+        assertFalse(ParentPinVault(ctx,ns).verify(winner.toCharArray()))
+    }finally{
+        pool.shutdownNow()
+        prefs.edit().clear().commit()
+        ctx.deleteSharedPreferences(ns)
+        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+    }
+ }
 }
