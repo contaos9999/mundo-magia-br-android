@@ -125,11 +125,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 HorizontalDivider()
                 SpellLightPanel(pinVault,speech,spellActive,stopEpoch,::stopAll)
                 HorizontalDivider()
-                LocalVisualPanel(::stopAll)
+                LocalVisualPanel(::stopAll, arEnabled = preferencesReady && !preferences.reducedMotion)
                 HorizontalDivider()
                 if(preferencesReady&&!preferences.reducedMotion){
                     CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
-                    OutlinedButton(onClick={stopAll();startActivity(android.content.Intent(this@MainActivity,SpatialArActivity::class.java))}){Text("Abrir realidade aumentada espacial (ARCore)")}
                 }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                 Text("Diagnóstico local: sem gravação de áudio, imagens, MAC ou credenciais.",style=MaterialTheme.typography.bodySmall)
             } }

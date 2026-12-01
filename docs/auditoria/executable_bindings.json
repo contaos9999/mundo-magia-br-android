@@ -1494,5 +1494,21 @@
     "method": "tvWithoutWakeSupportDoesNotSendAPowerRequest",
     "scope": "Política de comando explícito usada pelo painel HA recusa TURN_ON quando a TV não declara a capacidade, sem envio e sem estado ligado. A verificação do equipamento e do firmware real permanece fora desta execução.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-20-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "scope": "Painel Compose de produção no Android com AR desabilitada, saída visual e textual, três símbolos sem duplicação, conclusão e reinício local. Nenhuma alegação de câmera ou rastreamento espacial físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-020",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "scope": "Painel Compose de produção no Android com AR desabilitada, saída visual e textual, três símbolos sem duplicação, conclusão e reinício local. Nenhuma alegação de câmera ou rastreamento espacial físico. A recusa real da permissão do Android ainda requer execução separada.",
+    "coverage": "PARTIAL"
   }
 ]

@@ -322,5 +322,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-20-02",
+    "criterion": "Negar câmera ou simular aparelho incompatível; experiência 2D disponível",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

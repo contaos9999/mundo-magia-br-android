@@ -9,12 +9,19 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /** Original small OpenGL renderer: camera texture + world-anchored geometric crystals. */
-class SpatialRenderer(private val getSession:()->Session?,private val rotation:()->Int,private val status:(String)->Unit,private val fail:(String)->Unit):GLSurfaceView.Renderer{
+class SpatialRenderer(
+    private val getSession: () -> Session?,
+    private val rotation: () -> Int,
+    private val status: (String) -> Unit,
+    private val tracked: (Int) -> Unit,
+    private val fail: (String) -> Unit,
+) : GLSurfaceView.Renderer {
     private val anchors=mutableListOf<Anchor>()
     private val pending=AtomicReference<Pair<Float,Float>?>(null)
     val clearRequested=AtomicBoolean(false)
@@ -22,6 +29,8 @@ class SpatialRenderer(private val getSession:()->Session?,private val rotation:(
     private var texture=0;private var cameraProgram=0;private var crystalProgram=0
     private var width=1;private var height=1
     private var previousStatus=""
+    private val trackedCount = AtomicInteger(0)
+    fun countTrackedAnchors(): Int = trackedCount.get()
     private var failed=false
     private fun buffer(v:FloatArray):FloatBuffer=ByteBuffer.allocateDirect(v.size*4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply{put(v);position(0)}
     private val quad=buffer(floatArrayOf(-1f,-1f,1f,-1f,-1f,1f,1f,1f))
@@ -38,7 +47,10 @@ class SpatialRenderer(private val getSession:()->Session?,private val rotation:(
         0f,0f,0f,.06f,.08f,0f,0f,.08f,-.06f))
     fun tap(x:Float,y:Float){pending.set(x to y)}
     fun resetTexture(){needsTexture.set(true)}
-    fun releaseAnchors(){anchors.forEach{runCatching{it.detach()}};anchors.clear();pending.set(null);previousStatus=""}
+    fun releaseAnchors(){anchors.forEach{runCatching{it.detach()}};anchors.clear();pending.set(null);previousStatus="";showTracked(0)}
+    private fun showTracked(count: Int) {
+        if (trackedCount.getAndSet(count) != count) tracked(count)
+    }
     private fun notify(message:String){if(message!=previousStatus){previousStatus=message;status(message)}}
     private fun shader(type:Int,src:String):Int{
         val id=glCreateShader(type);glShaderSource(id,src);glCompileShader(id)
@@ -76,7 +88,7 @@ class SpatialRenderer(private val getSession:()->Session?,private val rotation:(
                 glEnableVertexAttribArray(p);glEnableVertexAttribArray(u);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(p);glDisableVertexAttribArray(u);glDepthMask(true)
             }
             if(clearRequested.getAndSet(false))releaseAnchors()
-            if(camera.trackingState!=TrackingState.TRACKING){pending.set(null);notify("Rastreando ambiente. Mantenha-se parado e aponte para uma superfície livre.");return}
+            if(camera.trackingState!=TrackingState.TRACKING){pending.set(null);showTracked(0);notify("Rastreando ambiente. Mantenha-se parado e aponte para uma superfície livre.");return}
             val tap=pending.getAndSet(null)
             if(tap!=null&&anchors.size<5){
                 val hit=frame.hitTest(tap.first,tap.second).firstOrNull{h->val plane=h.trackable as? Plane;plane!=null&&plane.trackingState==TrackingState.TRACKING&&plane.isPoseInPolygon(h.hitPose)}
@@ -88,10 +100,12 @@ class SpatialRenderer(private val getSession:()->Session?,private val rotation:(
             camera.getProjectionMatrix(projection,0,.05f,50f);camera.getViewMatrix(view,0);Matrix.multiplyMM(pv,0,projection,0,view,0)
             glEnable(GL_DEPTH_TEST);glUseProgram(crystalProgram);val vertex=glGetAttribLocation(crystalProgram,"vertex");val uniform=glGetUniformLocation(crystalProgram,"mvp")
             crystal.position(0);glVertexAttribPointer(vertex,3,GL_FLOAT,false,0,crystal);glEnableVertexAttribArray(vertex)
-            for(anchor in anchors.filter{it.trackingState==TrackingState.TRACKING}){
+            val visible = anchors.filter { it.trackingState == TrackingState.TRACKING }
+            for(anchor in visible){
                 val model=FloatArray(16);val mvp=FloatArray(16);anchor.pose.toMatrix(model,0);Matrix.multiplyMM(mvp,0,pv,0,model,0);glUniformMatrix4fv(uniform,1,false,mvp,0);glDrawArrays(GL_TRIANGLES,0,24)
             }
             glDisableVertexAttribArray(vertex)
+            showTracked(visible.size)
         }catch(_:Exception){failed=true;fail("Sessão AR interrompida.")}
     }
 }
