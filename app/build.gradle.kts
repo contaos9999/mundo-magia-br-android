@@ -1,5 +1,28 @@
 plugins { id("com.android.application"); kotlin("android"); id("org.jetbrains.kotlin.plugin.compose"); id("com.google.devtools.ksp") }
 val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
+// Opt-in laboratory only: real upstream JNI/JARs built from the verified revision.
+val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
+val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
+val matterJars=listOf("CHIPController.jar","CHIPInteractionModel.jar","OnboardingPayload.jar","AndroidPlatform.jar",
+    "libMatterJson.jar","libMatterTlv.jar","CHIPClusters.jar","CHIPClusterID.jar")
+if(matterSdkDir!=null){
+    require(matterSdkDir.resolve("revision.txt").readText().trim()==matterRevision)
+    val expected=matterJars.map{"jars/"+it}+listOf("arm64-v8a","x86_64").flatMap{abi->
+        listOf("libCHIPController.so","libc++_shared.so").map{"jni/"+abi+"/"+it}
+    }
+    val sums=matterSdkDir.resolve("SHA256SUMS").readLines().filter{it.isNotBlank()}.associate{line->
+        require(line.matches(Regex("[0-9a-f]{64}  [A-Za-z0-9_./+-]+")))
+        line.substring(66) to line.substring(0,64)
+    }
+    require(sums.keys==expected.toSet())
+    expected.forEach{path->
+        val source=matterSdkDir.resolve(path)
+        require(source.isFile&&source.length()>0)
+        val digest=java.security.MessageDigest.getInstance("SHA-256")
+        source.inputStream().use{input->val buffer=ByteArray(65536);while(true){val size=input.read(buffer);if(size<0)break;digest.update(buffer,0,size)}}
+        require(digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==sums[path])
+    }
+}
 val castReceiverId=providers.gradleProperty("mmbCastReceiverId").orElse("").get()
 require(castReceiverId.isEmpty()||castReceiverId.matches(Regex("[0-9a-fA-F]{8}")))
 android {
@@ -7,12 +30,19 @@ android {
     compileSdk = 35
     defaultConfig { applicationId = "br.com.mundomagia.app"; minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").java.srcDir(if(homeSdkEnabled) "src/homeSdk/java" else "src/noHomeSdk/java")
+    if(matterSdkDir!=null){
+        sourceSets.getByName("main").java.srcDir("src/matterSdk/java")
+        sourceSets.getByName("main").jniLibs.srcDir(matterSdkDir.resolve("jni"))
+        sourceSets.getByName("androidTest").java.srcDir("src/matterSdkAndroidTest/java")
+        defaultConfig.ndk.abiFilters.addAll(listOf("arm64-v8a","x86_64"))
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core:domain"))
+    if(matterSdkDir!=null)implementation(files(matterJars.map{matterSdkDir.resolve("jars/"+it)}))
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.gms:play-services-cast-framework:22.1.0")

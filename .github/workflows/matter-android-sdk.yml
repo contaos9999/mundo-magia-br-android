@@ -1,0 +1,120 @@
+name: Embedded Android Matter SDK laboratory
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/matter-android-sdk.yml'
+      - 'scripts/assemble_matter_android_sdk.py'
+      - 'app/build.gradle.kts'
+      - 'app/src/matterSdk/**'
+      - 'app/src/matterSdkAndroidTest/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
+jobs:
+  upstream:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cpu: arm64
+            abi: arm64-v8a
+          - cpu: x64
+            abi: x86_64
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/project-chip/chip-build-android:200
+    timeout-minutes: 90
+    steps:
+      - name: Build native SDK from the same pinned upstream revision
+        shell: bash
+        env:
+          CHIP_CPU: ${{ matrix.cpu }}
+          CHIP_ABI: ${{ matrix.abi }}
+        run: |
+          set -eo pipefail
+          git clone --depth 1 --branch v1.6.1.0 https://github.com/project-chip/connectedhomeip.git "$RUNNER_TEMP/chip"
+          cd "$RUNNER_TEMP/chip"
+          test "$(git rev-parse HEAD)" = "$CHIP_REV"
+          python3 scripts/checkout_submodules.py --shallow --platform android
+          source scripts/bootstrap.sh
+          ./scripts/run_in_build_env.sh "./scripts/build/build_examples.py --target android-$CHIP_CPU-chip-tool build"
+          src=examples/android/CHIPTool/app/libs
+          dst="$GITHUB_WORKSPACE/matter-sdk"
+          mkdir -p "$dst/jars" "$dst/jni/$CHIP_ABI"
+          for jar in CHIPController CHIPInteractionModel OnboardingPayload AndroidPlatform libMatterJson libMatterTlv CHIPClusters CHIPClusterID; do
+            cp "$src/$jar.jar" "$dst/jars/"
+          done
+          for so in libCHIPController.so libc++_shared.so; do
+            cp "$src/jniLibs/$CHIP_ABI/$so" "$dst/jni/$CHIP_ABI/"
+          done
+          cp LICENSE "$dst/LICENSE"
+          printf '%s\n' "$CHIP_REV" > "$dst/revision.txt"
+          cd "$dst"
+          find jars jni -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matter-sdk-${{ matrix.abi }}
+          path: matter-sdk/
+          if-no-files-found: error
+  package-and-load:
+    needs: upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: matter-sdk-arm64-v8a
+          path: sdk-arm
+      - uses: actions/download-artifact@v4
+        with:
+          name: matter-sdk-x86_64
+          path: sdk-x64
+      - run: python3 scripts/assemble_matter_android_sdk.py sdk-arm sdk-x64 "$RUNNER_TEMP/mmb-matter"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile actual Mundo Magia with the native SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
+              for abi in ("arm64-v8a", "x86_64"):
+                  for lib in ("libCHIPController.so", "libc++_shared.so"):
+                      name = f"lib/{abi}/{lib}"
+                      assert apk.getinfo(name).file_size > 0, name
+          PY
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: gradle -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest :app:connectedDebugAndroidTest --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: embedded-sdk-evidence
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/mmb-matter/SHA256SUMS
+            ${{ runner.temp }}/mmb-matter/revision.txt
+          if-no-files-found: error
