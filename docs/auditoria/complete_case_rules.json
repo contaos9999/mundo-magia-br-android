@@ -298,5 +298,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "E2E-021",
+    "criterion": "Sala remota, convite e desconexão → Isolamento, autenticação e retorno ao modo local",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

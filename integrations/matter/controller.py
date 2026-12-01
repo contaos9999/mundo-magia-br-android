@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 
 CHIP_REVISION = "06523c22640ceb8b89f9a11ff2325a4481a178a3"
+CANDIDATE_CHIP_REVISION = "3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
 LIGHT_TYPES = {0x0100, 0x0101, 0x010C, 0x010D}
 class Rejected(Exception):
     pass
@@ -112,13 +113,16 @@ class ChipTool:
             raise Rejected("Unsupported command")
 
 class Controller:
-    def __init__(self,config_path):
+    def __init__(self, config_path, *, expected_revision=CHIP_REVISION):
+        if expected_revision not in (CHIP_REVISION, CANDIDATE_CHIP_REVISION):
+            raise Rejected("Unsupported SDK revision")
+        self.expected_revision = expected_revision
         self.config=private_path(config_path)
         self.lock=threading.Lock()
         self.leases={}
     def load(self,token):
         config=json.loads(private_path(self.config).read_text())
-        if set(config)!={"schema","revision","binary","binarySha256","fabricDirectory","tokenSha256","lights","enabled"} or config["schema"]!=1 or config["revision"]!=CHIP_REVISION or config["enabled"] is not True:
+        if set(config)!={"schema","revision","binary","binarySha256","fabricDirectory","tokenSha256","lights","enabled"} or config["schema"]!=1 or config["revision"]!=self.expected_revision or config["enabled"] is not True:
             raise Rejected("Controller not authorized")
         if not hmac.compare_digest(secret_hash(token),config["tokenSha256"]):
             raise Rejected("Unauthorized")

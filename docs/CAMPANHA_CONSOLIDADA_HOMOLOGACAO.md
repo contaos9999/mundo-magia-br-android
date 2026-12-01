@@ -165,3 +165,24 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 - AA12 Matter independente: host Linux autorizado, certificado TLS, fabric privada com PAA/CD de produção, lâmpada autorizada, leitura Descriptor, on/off, nível, rejeição de plugue e replay, revogação e perda de hub. Teste de dispositivo Linux no CI não substitui hardware e attestation de produção.
 
 - AA13 TV nativa: obter certificado público PEM por canal independente e conferir SHA-256 antes de importar no painel, sem confiar em captura não verificada. Certificado diferente deve bloquear; LG/Samsung exigem pin SPKI e folha, ATV exige mTLS com alias dedicado e código mostrado na TV. Revogação local não elimina autorização no aparelho; remover também na TV. Não usar certificados de teste em equipamento real.
+
+## Preparação do APK cumulativo
+
+O job Android verifica o pacote release sem assinatura, o identificador, as versões mínima e alvo, as permissões do manifesto, o SHA-256 e a proveniência do checkout. O artefato de CI contém o recibo da compilação. A assinatura de distribuição fica no ambiente autorizado do responsável.
+
+Depois de conferir no GitHub o SHA que atende aos gates automatizados, obtenha o código desse SHA em ambiente autorizado com Java 17, Gradle 8.9 e Android SDK/Build Tools 35.0.0. Gere o APK sem assinatura com `gradle :app:assembleRelease --no-daemon`. Confirme a identidade do pacote e alinhe o APK antes de assinar. Execute os comandos em terminal interativo, com o arquivo de assinatura e o alias já configurados pelo responsável. O `apksigner` solicitará as senhas no terminal quando necessário.
+
+```bash
+sdk="${ANDROID_HOME:?}/build-tools/35.0.0"
+apk=app/build/outputs/apk/release/app-release-unsigned.apk
+"$sdk/zipalign" -P 16 -f 4 "$apk" mundo-magia-br-alinhado.apk
+"$sdk/apksigner" sign --ks /caminho/privado/assinatura.jks --ks-key-alias alias_autorizado \
+  --out Mundo-Magia-BR.apk mundo-magia-br-alinhado.apk
+"$sdk/zipalign" -c -P 16 4 Mundo-Magia-BR.apk
+"$sdk/apksigner" verify --verbose --print-certs Mundo-Magia-BR.apk
+sha256sum Mundo-Magia-BR.apk
+```
+
+Registre o SHA do código, a versão, o hash do APK assinado e a impressão digital do certificado. Use esse único APK para toda a campanha. Se o celular já tiver um pacote com o mesmo identificador, confira primeiro se o certificado permite atualização. Quando houver certificado incompatível, preserve os dados exportáveis pelo backup antes de decidir pela reinstalação. A reinstalação apaga o PIN e as sessões locais. Prossiga com o roteiro desta campanha e registre os resultados físicos e os modelos testados no mesmo recibo. Classifique a entrega conforme o resultado dos gates e da campanha.
+
+[Assinatura de APK no Android](https://developer.android.com/tools/apksigner) · [Alinhamento de APK](https://developer.android.com/tools/zipalign)

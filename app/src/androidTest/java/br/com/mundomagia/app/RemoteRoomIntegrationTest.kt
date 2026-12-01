@@ -46,6 +46,11 @@ class RemoteRoomIntegrationTest{
             assertTrue(runCatching { hostClient.standing(base, key) { true } }.isFailure)
             val host=PrivateRoomAuthorization.connect(hostVault,"123456".toCharArray(),base,key,null,{true},hostClient,hostMember)
             assertFalse(hostClient.state(host,null,null){true}.joined)
+            val other = hostClient.connect(base, key, null) { true }
+            val otherWithHostToken = PrivateRoom(base, other.room, host.token, host.role, null)
+            assertTrue(runCatching { hostClient.state(otherWithHostToken, null, null) { true } }.isFailure)
+            assertFalse(hostClient.state(other, null, null) { true }.joined)
+            assertTrue(hostClient.leave(other) { true })
             assertTrue(runCatching{PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,"0".repeat(64),host.room,{true},guestClient)}.isFailure)
             val guest=PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,checkNotNull(host.invite),host.room,{true},guestClient,guestMember)
             assertTrue(runCatching{guestClient.connect(base,checkNotNull(host.invite),host.room){true}}.isFailure)

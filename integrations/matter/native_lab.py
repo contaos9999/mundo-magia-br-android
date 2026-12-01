@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from controller import CHIP_REVISION, Controller, secret_hash
+from controller import CANDIDATE_CHIP_REVISION, CHIP_REVISION, Controller, secret_hash
 from server import Server
 
 
@@ -27,7 +27,7 @@ def assert_rejected(post, operation, body, **kwargs):
         raise AssertionError(f"Broker accepted a denied {operation} request")
 
 
-def exercise(post, configure):
+def exercise(post, configure, revision):
     allowed = {"id": "lab-light"}
     unknown = {"id": "outside-allowlist"}
     assert post("list", {}) == {"lights": [{**allowed, "dimming": True}]}
@@ -75,7 +75,7 @@ def exercise(post, configure):
     configure(replacement, enabled=False)
     assert_rejected(post, "read", allowed, credential=replacement)
     return {
-        "sdkRevision": CHIP_REVISION,
+        "sdkRevision": revision,
         "transport": "HTTPS with an isolated, ephemeral trust anchor",
         "device": "connectedhomeip Linux software light",
         "observations": [
@@ -94,6 +94,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("fabric", type=Path)
     parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--sdk-revision", choices=(CHIP_REVISION, CANDIDATE_CHIP_REVISION), default=CHIP_REVISION)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
         folder = Path(directory)
@@ -105,7 +106,7 @@ def main():
         path = folder / "config.json"
         credential = secrets.token_hex(32)
         config = {
-            "schema": 1, "revision": CHIP_REVISION, "binary": str(args.binary.resolve()),
+            "schema": 1, "revision": args.sdk_revision, "binary": str(args.binary.resolve()),
             "binarySha256": binary_hash.hexdigest(), "fabricDirectory": str(args.fabric.resolve()),
             "lights": [{"id": "lab-light", "node": 1, "endpoint": 1, "dimming": True}],
         }
@@ -128,7 +129,7 @@ def main():
         tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(cert, key)
         client_tls = ssl.create_default_context(cafile=str(cert))
-        with Server(("127.0.0.1", 0), Controller(path), tls) as server:
+        with Server(("127.0.0.1", 0), Controller(path, expected_revision=args.sdk_revision), tls) as server:
             worker = threading.Thread(target=server.serve_forever, daemon=True)
             worker.start()
             try:
@@ -141,7 +142,7 @@ def main():
                     with urllib.request.urlopen(request, context=client_tls, timeout=80) as response:
                         return json.load(response)
 
-                evidence = exercise(post, configure)
+                evidence = exercise(post, configure, args.sdk_revision)
             finally:
                 server.shutdown()
                 worker.join()

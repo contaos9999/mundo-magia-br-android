@@ -9,7 +9,20 @@ permissions:
   contents: read
 jobs:
   native-matter:
-    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: v1.4.2.0
+            revision: 06523c22640ceb8b89f9a11ff2325a4481a178a3
+            runner: ubuntu-22.04
+          - sdk: v1.6.1.0
+            revision: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    env:
+      CHIP_TAG: ${{ matrix.sdk }}
+      CHIP_COMMIT: ${{ matrix.revision }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -26,9 +39,9 @@ jobs:
         shell: bash
         run: |
           set -eo pipefail
-          git clone --depth 1 --branch v1.4.2.0 https://github.com/project-chip/connectedhomeip.git "$RUNNER_TEMP/chip"
+          git clone --depth 1 --branch "$CHIP_TAG" https://github.com/project-chip/connectedhomeip.git "$RUNNER_TEMP/chip"
           cd "$RUNNER_TEMP/chip"
-          test "$(git rev-parse HEAD)" = 06523c22640ceb8b89f9a11ff2325a4481a178a3
+          test "$(git rev-parse HEAD)" = "$CHIP_COMMIT"
           python3 scripts/checkout_submodules.py --shallow --platform linux
           scripts/examples/gn_build_example.sh examples/chip-tool "$RUNNER_TEMP/mmb-chip-tool"
           scripts/examples/gn_build_example.sh examples/lighting-app/linux "$RUNNER_TEMP/mmb-light"
@@ -47,10 +60,10 @@ jobs:
           sleep 12
           kill -0 "$pid"
           (cd "$fabric"; HOME="$fabric" "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric")
-          python3 integrations/matter/native_lab.py "$tool" "$fabric" --evidence matter-native-evidence.json
+          python3 integrations/matter/native_lab.py "$tool" "$fabric" --sdk-revision "$CHIP_COMMIT" --evidence matter-native-evidence.json
       - name: Publish sanitized native Matter observations
         uses: actions/upload-artifact@v4
         with:
-          name: native-matter-https-evidence
+          name: native-matter-https-evidence-${{ matrix.sdk }}
           path: matter-native-evidence.json
           if-no-files-found: error
