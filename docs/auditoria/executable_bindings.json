@@ -1012,8 +1012,8 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.CumulativeStorageTest",
     "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
-    "scope": "Fixtures SQLite de cada schema 1–7, migração para 8, dados preservados e novo feitiço; não instala APK histórico.",
-    "coverage": "PARTIAL"
+    "scope": "Banco histórico schema 4 migrado pelo Room real, exportação criptografada e importação em banco limpo, repetição recusada, créditos e medalhas preservados sem duplicação.",
+    "coverage": "COMPLETE"
   },
   {
     "caseId": "E2E-023",

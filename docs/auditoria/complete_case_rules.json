@@ -310,5 +310,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "criterion": "Reimportar eventos e migrar dados; nenhuma perda ou duplicação",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToEightWithoutLosingRows",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

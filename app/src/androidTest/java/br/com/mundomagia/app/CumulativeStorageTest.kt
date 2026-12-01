@@ -63,6 +63,24 @@ class CumulativeStorageTest {
                     assertEquals(if(version>=2)1 else 0,facts.acceptedPractices)
                     assertEquals(if(version>=6)1 else 0,facts.completedAdventures)
                     assertEquals(if(version>=7)1 else 0,facts.completedGames)
+                    if (version == 4) {
+                        val expected = CompanionRewards.evaluate(facts)
+                        assertTrue(expected.medals.any { it.id == "school.first" })
+                        val clean = Room.inMemoryDatabaseBuilder(ctx, LocalDatabase::class.java).build()
+                        val password = "senha local fixture migração".toCharArray()
+                        try {
+                            val archive = LocalBackup.export(db, password)
+                            assertEquals(1, LocalBackup.restore(clean, archive, password))
+                            assertTrue(runCatching { LocalBackup.restore(clean, archive, password) }.isFailure)
+                            val actual = checkNotNull(clean.dao().companionFacts(p).first())
+                            assertEquals(facts, actual)
+                            assertEquals(expected, CompanionRewards.evaluate(actual))
+                            assertEquals(1, clean.dao().schoolCredits(p).size)
+                        } finally {
+                            password.fill('\u0000')
+                            clean.close()
+                        }
+                    }
                     val spell=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
                     assertTrue(PersonalSpellStore.save(db,spell,true,true))
                     assertEquals(spell,PersonalSpellStore.checked(dao.personalSpells(p).single()))

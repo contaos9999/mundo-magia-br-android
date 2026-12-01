@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -62,10 +63,20 @@ class LocalSpeechLab(private val context:Context) {
     fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
         {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized)
     fun listenPersonal(enabled:Boolean,profile:String,spells:List<PersonalSpell>?,onRecognized:(PersonalSpell,Float)->Unit){
-        if(!enabled||spells==null)return
-        listenMatched({text,confidence->PersonalModelPort.voice(enabled,profile,spells,text,confidence)}, {it.name}, onRecognized)
+        val catalogue = PersonalCatalogue.compose(enabled, profile, "", spells)
+        if (!enabled || !catalogue.available || catalogue.entries.isEmpty()) return
+        listenMatched(
+            { text, confidence -> PersonalModelPort.voice(enabled, profile, catalogue.entries, text, confidence) },
+            { it.name },
+            onRecognized,
+            catalogue.entries.map { it.name },
+        )
     }
-    private fun <T> listenMatched(match:(String,Float?)->T?,name:(T)->String,onRecognized:((T,Float)->Unit)?){
+
+    private fun <T> listenMatched(
+        match: (String, Float?) -> T?, name: (T) -> String,
+        onRecognized: ((T, Float) -> Unit)?, biasPhrases: List<String> = emptyList(),
+    ) {
         if(closed||speaking||listening)return
         stop()
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
@@ -101,6 +112,9 @@ class LocalSpeechLab(private val context:Context) {
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,3)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,false)
+                if (Build.VERSION.SDK_INT >= 33 && biasPhrases.isNotEmpty()) {
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(biasPhrases))
+                }
             }
             r.startListening(intent);deadline(token,10000)
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
