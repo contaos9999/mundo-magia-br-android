@@ -86,13 +86,13 @@ internal class LightingScheduleVault(private val context:Context){
     }
     fun replaceSceneDefinitions(expected: List<ResidentialScene>, updated: List<ResidentialScene>): Boolean =
         synchronized(mutex) {
-            val definitions = context.getSharedPreferences("residential_scene_defs", Context.MODE_PRIVATE)
+            val definitionPrefs = context.getSharedPreferences("residential_scene_defs", Context.MODE_PRIVATE)
             val stored = definitions() ?: return@synchronized false
             if (stored != expected.sortedBy { it.name }) return@synchronized false
             val encoded = updated.map(ResidentialSceneStorage::encode).toSet()
             require(updated.size <= 20 && encoded.size == updated.size && updated.map{it.name}.distinct().size==updated.size)
             revoke()
-            definitions.edit().putStringSet("definitions", encoded).commit()
+            definitionPrefs.edit().putStringSet("definitions", encoded).commit()
         }
 
     fun read(id:String):ScheduledLight?=synchronized(mutex){

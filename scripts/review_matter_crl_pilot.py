@@ -103,7 +103,7 @@ def all_points(rows):
 def reason(exc):
     # Emit only fixed validation messages and HTTP numeric status; never raw endpoint content.
     safe={"delegated or unresolved signer","new digest metadata requires explicit supported verification",
-          "invalid URL","unreviewed CRL endpoint","nonpublic CRL endpoint","unexpected content encoding",
+          "host temporarily suspended after rate-limit or service failure","invalid URL","unreviewed CRL endpoint","nonpublic CRL endpoint","unexpected content encoding",
           "CRL size outside bound","CRL authority mismatch","multiple distribution points not bound",
           "Invalid CRL input","Noncanonical CRL","CRL issuer mismatch","CRL signer outside validity",
           "Signer not authorized for CRL","CRL authority key mismatch","CRL missing freshness or expired",
@@ -119,6 +119,7 @@ def reason(exc):
     return type(exc).__name__
 
 def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds=2700):
+    fixed_now=now
     now=now or dt.datetime.now(dt.timezone.utc)
     raw=(points_dir/"revocation-points.json").read_bytes()
     manifest=json.loads((points_dir/"signer-audit.json").read_text())
@@ -134,6 +135,7 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
     results=[]
     started=time.monotonic()
     last_request={}
+    suspended_hosts=set()
     issuer_counts=Counter(p["issuerSubjectKeyID"].upper() for p in rows)
     selected=all_points(rows) if full else select(rows,audit)
     for i in selected:
@@ -149,6 +151,8 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
             signer=decode_certificate(p["crlSignerCertificate"])
             if download is fetch:
                 host=destination(p["dataURL"]).hostname
+                if host in suspended_hosts:
+                    raise ValueError("host temporarily suspended after rate-limit or service failure")
                 remaining=1.0-(time.monotonic()-last_request.get(host,0))
                 if remaining>0:
                     time.sleep(remaining)
@@ -156,7 +160,8 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
                     break
                 last_request[host]=time.monotonic()
             raw=download(p["dataURL"])
-            proof=validate_direct_crl(raw,signer,now,p["dataURL"])
+            checked_at=fixed_now or dt.datetime.now(dt.timezone.utc)
+            proof=validate_direct_crl(raw,signer,checked_at,p["dataURL"],target_scope="PAI" if p["isPAA"] else "DAC")
             if proof["issuer_skid"]!=a["authority_skid"]:
                 raise ValueError("CRL authority mismatch")
             # Multiple distribution points need explicit partition matching even for a direct CRL.
@@ -170,7 +175,10 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
             (out/file).write_bytes(raw)
             result.update(proof,file=file,state="DIRECT_CRL_VERIFIED_FOR_REVIEW")
         except Exception as exc:
-            result.update(state="UNRESOLVED",reason=reason(exc))
+            why=reason(exc)
+            if download is fetch and why in ("HTTP status 429","HTTP status 503"):
+                suspended_hosts.add(destination(p["dataURL"]).hostname)
+            result.update(state="UNRESOLVED",reason=why)
         results.append(result)
     counts=dict(Counter(r["state"] for r in results))
     report={"points_total":len(rows),"attempted":len(results),"not_attempted":len(rows)-len(results),

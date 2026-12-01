@@ -18,11 +18,15 @@ def utc(obj, prop):
     legacy = getattr(obj, prop)
     return legacy.replace(tzinfo=dt.timezone.utc) if legacy is not None else None
 
-def validate_direct_crl(raw, signer, now, expected_url):
+def validate_direct_crl(raw, signer, now, expected_url, *, target_scope=None):
     """Return serial numbers only after cryptographic and scope validation.
     Caller must independently prove signer chain and DCL point association.
-    Reject delegated, delta, partitioned, or indirect CRLs rather than guessing.
+    Reject delegated, delta, reason-partitioned or indirect CRLs rather than guessing.
+    A caller that proves the DCL authority role may specify 'PAI' (CA certs)
+    or 'DAC' (end-entity certs). Otherwise restricted type scopes are rejected.
     """
+    if target_scope not in (None,"PAI","DAC"):
+        raise ValueError("Unknown certificate scope")
     if not 1 <= len(raw) <= 8 * 1024 * 1024 or now.tzinfo is None:
         raise ValueError("Invalid CRL input")
     crl = x509.load_der_x509_crl(raw)
@@ -50,9 +54,10 @@ def validate_direct_crl(raw, signer, now, expected_url):
             raise ValueError("Delta CRL requires full RFC5280 processing")
         if ext.oid == ExtensionOID.ISSUING_DISTRIBUTION_POINT:
             value = ext.value
-            if (value.indirect_crl or value.only_contains_user_certs or value.only_contains_ca_certs
-                    or value.only_contains_attribute_certs or value.only_some_reasons is not None
-                    or value.relative_name is not None):
+            if (value.indirect_crl or value.only_contains_attribute_certs or value.only_some_reasons is not None
+                    or value.relative_name is not None
+                    or (value.only_contains_ca_certs and target_scope!="PAI")
+                    or (value.only_contains_user_certs and target_scope!="DAC")):
                 raise ValueError("Restricted CRL scope not implemented")
             if value.full_name is not None and list(value.full_name) != [x509.UniformResourceIdentifier(expected_url)]:
                 raise ValueError("CRL distribution point mismatch")
@@ -69,7 +74,8 @@ def validate_direct_crl(raw, signer, now, expected_url):
                 raise ValueError("Unexpected removal in complete CRL")
         revoked.add(entry.serial_number)
     return {"issuer_skid": skid.hex(), "crl_number": number, "next_update": next_update.isoformat(),
-            "sha256": hashlib.sha256(raw).hexdigest(), "revoked_serial_numbers": sorted(f"{n:X}" for n in revoked),
+            "sha256": hashlib.sha256(raw).hexdigest(), "target_scope":target_scope,
+            "this_update":last.isoformat(), "revoked_serial_numbers": sorted(f"{n:X}" for n in revoked),
             "direct_signature_and_time_verified": True, "chain_and_distribution_authority_verified": False,
             "commissioning_authorized": False}
 

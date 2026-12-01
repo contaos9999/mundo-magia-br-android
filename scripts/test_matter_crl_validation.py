@@ -22,12 +22,14 @@ class DirectCrlTest(unittest.TestCase):
                        .add_extension(self.skid, False).add_extension(x509.BasicConstraints(True, 1), True)
                        .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, None, None), True)
                        .sign(self.key, hashes.SHA256()))
-    def crl(self, *, key=None, expired=False, delta=False, skid=None):
+    def crl(self, *, key=None, expired=False, delta=False, skid=None, idp=None):
         builder = (x509.CertificateRevocationListBuilder().issuer_name(self.name)
                    .last_update(NOW-dt.timedelta(days=2))
                    .next_update(NOW+dt.timedelta(days=-1 if expired else 1))
                    .add_extension(x509.AuthorityKeyIdentifier(skid or self.skid.digest, None, None), False)
                    .add_extension(x509.CRLNumber(7), False))
+        if idp is not None:
+            builder=builder.add_extension(idp,True)
         if delta:
             builder = builder.add_extension(x509.DeltaCRLIndicator(6), True)
         entry = (x509.RevokedCertificateBuilder().serial_number(123).revocation_date(NOW-dt.timedelta(days=1)).build())
@@ -43,6 +45,19 @@ class DirectCrlTest(unittest.TestCase):
         for kwargs in ({"expired":True}, {"delta":True}, {"skid":b"x"*20}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 validate_direct_crl(self.crl(**kwargs), self.signer, NOW, URL)
+
+    def test_certificate_type_scope_bound_to_expected_matter_authority(self):
+        for ca,scope in ((True,"PAI"),(False,"DAC")):
+            idp=x509.IssuingDistributionPoint([x509.UniformResourceIdentifier(URL)],None,not ca,ca,None,False,False)
+            data=self.crl(idp=idp)
+            result=validate_direct_crl(data,self.signer,NOW,URL,target_scope=scope)
+            self.assertEqual(result["target_scope"],scope)
+            self.assertFalse(result["commissioning_authorized"])
+            for wrong in (None,"DAC" if ca else "PAI"):
+                with self.assertRaises(ValueError):
+                    validate_direct_crl(data,self.signer,NOW,URL,target_scope=wrong)
+            with self.assertRaises(ValueError):
+                validate_direct_crl(data,self.signer,NOW,"https://example.invalid/other",target_scope=scope)
 
 if __name__ == "__main__":
     unittest.main()
