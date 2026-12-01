@@ -37,6 +37,22 @@ def verify(c, issuer, now):
         raise ValueError("issuer cannot sign certificates")
     issuer.public_key().verify(c.signature,c.tbs_certificate_bytes,ec.ECDSA(c.signature_hash_algorithm))
 
+def verify_root(root,now):
+    # RFC 5280 permits omission of AKID in a self-signed trust anchor.
+    # Its exact DER must still match the approved, hashed snapshot.
+    check_cert(root,now)
+    if root.issuer!=root.subject:
+        raise ValueError("root is not self-issued")
+    if not root.extensions.get_extension_for_class(x509.BasicConstraints).value.ca or not root.extensions.get_extension_for_class(x509.KeyUsage).value.key_cert_sign:
+        raise ValueError("root cannot sign certificates")
+    try:
+        authority=akid(root)
+    except x509.ExtensionNotFound:
+        authority=skid(root)
+    if authority!=skid(root):
+        raise ValueError("root AKID mismatch")
+    root.public_key().verify(root.signature,root.tbs_certificate_bytes,ec.ECDSA(root.signature_hash_algorithm))
+
 def identifier(c, oid, marker):
     values=c.subject.get_attributes_for_oid(oid)
     if len(values)>1:
@@ -69,7 +85,7 @@ def audit_point(point,roots,now):
         root=roots.get(skid(top))
         if root is None or top.public_bytes(serialization.Encoding.DER)!=root.public_bytes(serialization.Encoding.DER):
             raise ValueError("unapproved self-signed root")
-        verify(top,root,now)
+        verify_root(root,now)
     else:
         root=roots.get(akid(top))
         if root is None:
@@ -110,7 +126,7 @@ def audit(paa_dir,points_dir,out,now=None):
         cert=x509.load_der_x509_certificate(raw)
         if skid(cert).hex()!=row["skid"] or skid(cert) in roots:
             raise ValueError("root identity mismatch")
-        verify(cert,cert,now)
+        verify_root(cert,now)
         roots[skid(cert)]=cert
     raw=(points_dir/"revocation-points.json").read_bytes()
     if hashlib.sha256(raw).hexdigest()!=pm["sha256"]:

@@ -8,6 +8,7 @@ on:
       - 'scripts/fetch_matter_paa_snapshot.py'
       - 'scripts/matter_crl_validation.py'
       - 'scripts/audit_matter_revocation_signers.py'
+      - 'scripts/test_audit_matter_revocation_signers.py'
       - 'scripts/review_matter_crl_pilot.py'
       - 'scripts/test_review_matter_crl_pilot.py'
       - 'scripts/fetch_matter_cd_snapshot.py'
@@ -49,6 +50,7 @@ jobs:
           /usr/bin/python3 scripts/test_matter_crl_validation.py
           /usr/bin/python3 scripts/test_matter_cd_snapshot.py
           /usr/bin/python3 scripts/test_review_matter_crl_pilot.py
+          /usr/bin/python3 scripts/test_audit_matter_revocation_signers.py
       - name: Collect production DCL evidence without enabling commissioning
         run: /usr/bin/python3 scripts/fetch_matter_paa_snapshot.py "$RUNNER_TEMP/mmb-paa-review"
       - name: Collect production revocation-point records for review
