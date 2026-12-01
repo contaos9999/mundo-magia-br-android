@@ -1838,5 +1838,21 @@
     "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
     "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "centralGenerationBindsScopeTargetPinAndMonotonicExpiry",
+    "scope": "Autoridade central volátil, escopo/alvo/geração/expiração, revogação entre threads; ligada aos painéis LAN e Matter Linux, demais módulos e prova UI física pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "backgroundGrantIsRevokedBeforeUiRecomposition",
+    "scope": "Autoridade central volátil, escopo/alvo/geração/expiração, revogação entre threads; ligada aos painéis LAN e Matter Linux, demais módulos e prova UI física pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

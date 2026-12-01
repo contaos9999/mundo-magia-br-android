@@ -12,6 +12,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
 import br.com.mundomagia.domain.IndependentMatterEndpoint
+import br.com.mundomagia.domain.ProtectedSessionAuthority
+import br.com.mundomagia.domain.ProtectedScope
 
 internal object IndependentMatterClient{
     private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
@@ -87,28 +89,35 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         }
     }
 }
-@Composable fun IndependentMatterPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun IndependentMatterPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     var session by remember{mutableStateOf<Int?>(null)}
+    var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var origin by remember{mutableStateOf("")};var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var devices by remember{mutableStateOf<List<Pair<String,Boolean>>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var level by remember{mutableIntStateOf(127)}
     var status by remember{mutableStateOf("Controlador local não configurado.")}
-    LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);token="";pin="";consent=false;devices=emptyList();selected=null}}
-    DisposableEffect(Unit){onDispose{active.set(false)}}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;devices=emptyList();selected=null}}
+    DisposableEffect(Unit){onDispose{authority.revoke(grant);active.set(false)}}
     fun execute(op:String,action:String?=null){
         if(busy||!consent||pin.length!=6||!PrivateRoomClient.validSecret(token))return
         val host=origin;val key=token;val id=selected;val requested=level
         if(op!="list"&&id==null)return
         val pass = pin.toCharArray()
-        onStopAll();session=stopEpoch+1;active.set(true);token="";pin="";consent=false;busy=true
+        val accessScope=if(op=="set")ProtectedScope.MATTER_LIGHT else ProtectedScope.MATTER_READ
+        val target=listOf(host,id.orEmpty(),op,action.orEmpty(),requested.toString()).joinToString("|")
+        onStopAll();val expected=authority.generation();session=expected;active.set(true);token="";pin="";consent=false;busy=true
         scope.launch{try{
-            val stillAuthorized = { active.get() }
+            val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+            check(active.get()&&verified)
+            val issued=checkNotNull(authority.issue(expected,accessScope,target,verified,true))
+            grant=issued
+            val stillAuthorized = { active.get()&&authority.allows(issued,accessScope,target) }
             if (op == "list") {
                 val found = withContext(Dispatchers.IO) {
-                    check(vault.verify(pass) && stillAuthorized())
+                    check(stillAuthorized())
                     IndependentMatterClient.discover(host, key, stillAuthorized)
                 }
                 if (stillAuthorized()) {
@@ -118,7 +127,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
                 }
             } else {
                 val report = withContext(Dispatchers.IO) {
-                    check(vault.verify(pass) && stillAuthorized())
+                    check(stillAuthorized())
                     val target = checkNotNull(id)
                     if (op == "read") IndependentMatterClient.read(host, key, target, stillAuthorized)
                     else IndependentMatterClient.dispatch(
@@ -131,7 +140,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
                         (report.level?.let { " · nível " + it } ?: "") + ". Confira fisicamente."
                 }
             }
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Controlador indisponível ou comando não confirmado. Não repetir automaticamente."}finally{pass.fill('\u0000');active.set(false);busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Controlador indisponível ou comando não confirmado. Não repetir automaticamente."}finally{pass.fill('\u0000');authority.revoke(grant);grant=null;active.set(false);busy=false}}
     }
     AccessibleSectionTitle("Matter independente (controlador CHIP Linux)")
     Text("Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
@@ -151,6 +160,6 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
             OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","level")}){Text("Ajustar nível com luz ligada")}
         }
     }
-    OutlinedButton(onClick={active.set(false);token="";pin="";consent=false;status="Cancelado localmente. Revogue a autorização também no controlador."}){Text("Cancelar operação")}
+    OutlinedButton(onClick={authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;status="Cancelado localmente. Revogue a autorização também no controlador."}){Text("Cancelar operação")}
     Text(status)
 }

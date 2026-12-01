@@ -37,11 +37,12 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
     }
 }
 
-@Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val main=remember{Handler(Looper.getMainLooper())}
     var link by remember{mutableStateOf<LanDuelLink?>(null)}
+    var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var invitation by remember{mutableStateOf("")}
     var entered by remember{mutableStateOf("")}
     var pin by remember{mutableStateOf("")}
@@ -69,9 +70,9 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
         catch(e:CancellationException){throw e}
         catch(_:Exception){rankingError=true}
     }
-    fun clear(){link?.stop();link=null;invitation="";entered="";pin="";state=null;role=-1;session=null;sentTurn=-1}
+    fun clear(){authority.revoke(grant);grant=null;link?.stop();link=null;invitation="";entered="";pin="";state=null;role=-1;session=null;sentTurn=-1}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)clear()}
-    DisposableEffect(Unit){onDispose{link?.stop()}}
+    DisposableEffect(Unit){onDispose{authority.revoke(grant);link?.stop()}}
     LaunchedEffect(link){
         val current=link?:return@LaunchedEffect
         while(link===current){delay(500);if(!current.networkAvailable()){clear();status="Rede Wi-Fi alterada; partida encerrada.";break}}
@@ -81,7 +82,7 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
         val wifi=LanWifiScope.current(context)?:run{status="Rede Wi-Fi privada única indisponível; use a arena no mesmo aparelho.";return}
         val invite=if(host)null else LanDuelInvite.parse(entered)
         if(!host&&(invite==null||!wifi.peer(InetAddress.getByName(invite.host)))){invite?.secret?.fill(0);status="Convite inválido ou fora da mesma rede.";return}
-        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";busy=true;onStopAll();val expected=stopEpoch+1;session=expected
+        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";busy=true;onStopAll();val expected=authority.generation();session=expected
         scope.launch{
             try{
                 val authorized=withContext(Dispatchers.IO){vault.verify(pass)}
@@ -92,17 +93,20 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
                     LanRankingVault(context,profile).also{it.publicKey()}
                 }
                 if(session!=expected||epoch!=expected||selected!=profile||!wifi.active()){status="Sessão revogada.";return@launch}
+                val issued=authority.issue(expected,ProtectedScope.LAN_DUEL,profile,authorized,true)
+                if(issued==null){status="Autorização central indisponível.";return@launch}
+                grant=issued
                 role=if(host)0 else 1;sentTurn=-1
                 var created:LanDuelLink?=null
-                val next=LanDuelLink(role,{wifi.active()},{s->main.post{if(link===created){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
-                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){link=null;invitation="";refresh++}}
+                val next=LanDuelLink(role,{wifi.active()&&authority.allows(issued,ProtectedScope.LAN_DUEL,profile)},{s->main.post{if(link===created){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
+                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){authority.revoke(issued);grant=null;link=null;invitation="";refresh++}}
                 }},rank=rank)
                 created=next;link=next
                 if(host)next.host(wifi.local,peerAllowed=wifi::peer,onInvite={code->main.post{if(link===created)invitation=code}})
                 else next.guest(checkNotNull(invite),wifi::bind)
             }catch(e:CancellationException){throw e}
             catch(_:Exception){status="Falha ao iniciar partida local.";clear()}
-            finally{pass.fill('\u0000');if(link==null)invite?.secret?.fill(0);busy=false}
+            finally{pass.fill('\u0000');if(link==null){authority.revoke(grant);grant=null;invite?.secret?.fill(0)};busy=false}
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")

@@ -42,6 +42,7 @@ private enum class MagicSection(val title: String) {
 class MainActivity: androidx.fragment.app.FragmentActivity() {
     private lateinit var lab: BleLab
     private var stopEpoch by mutableIntStateOf(0)
+    private val protectedSessions=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
     private val homeActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private val sceneActive=java.util.concurrent.atomic.AtomicBoolean(false)
     private val spellActive=java.util.concurrent.atomic.AtomicBoolean(false)
@@ -139,7 +140,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.MULTIPLAYER -> {
                                         LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity)
                                         HorizontalDivider()
-                                        LanDuelPanel(pinVault,stopEpoch,::stopAll)
+                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
                                         PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)
                                     }
@@ -154,7 +155,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         MatterCommissionPanel(pinVault,stopEpoch,::stopAll)
                                         HorizontalDivider()
-                                        IndependentMatterPanel(pinVault,stopEpoch,::stopAll)
+                                        IndependentMatterPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
                                         NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll)
                                         HorizontalDivider()
@@ -226,7 +227,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             onFailure = { "Sessões locais encerradas. Revogação da programação não confirmada." },
         )
     }
-    private fun stopAll(){homeActive.set(false);sceneActive.set(false);spellActive.set(false);stopEpoch++;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){stopEpoch=protectedSessions.revokeAll();homeActive.set(false);sceneActive.set(false);spellActive.set(false);speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }
