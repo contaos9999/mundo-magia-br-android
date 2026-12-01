@@ -1,6 +1,10 @@
 package br.com.mundomagia.app
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.SystemClock
+import chip.devicecontroller.CommissioningWindowStatus
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import chip.devicecontroller.ChipDeviceController
 import chip.devicecontroller.ControllerParams
@@ -67,6 +71,49 @@ internal object EmbeddedMatterFabric {
             initializationFailed = true
             return false
         }
+    }
+
+    /** Discovery is untrusted advertisement, never evidence of pairing or attestation. */
+    data class Advertisement(val discriminator:Long,val vendor:Int,val product:Int,val deviceType:Long)
+
+    @Synchronized
+    fun discover(context:Context,authorized:()->Boolean):List<Advertisement>?{
+        if(!authorized())return null
+        val manager=context.getSystemService(ConnectivityManager::class.java)?:return null
+        val network=manager.activeNetwork?:return null
+        fun permitted():Boolean=runCatching{
+            val caps=manager.getNetworkCapabilities(network)
+            authorized()&&manager.activeNetwork==network&&caps!=null&&
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }.getOrDefault(false)
+        if(!permitted()||!prepare(context,::permitted))return null
+        val controller=runtime?.controller?:return null
+        var started=false
+        var stopped=false
+        var result:List<Advertisement>?=null
+        try{
+            check(permitted())
+            started=true
+            controller.discoverCommissionableNodes()
+            val deadline=SystemClock.elapsedRealtime()+5000
+            while(permitted()&&SystemClock.elapsedRealtime()<deadline)Thread.sleep(100)
+            if(permitted()){
+                result=(0 until 32).mapNotNull{index->
+                    if(!permitted())return@mapNotNull null
+                    val node=controller.getDiscoveredDevice(index)?:return@mapNotNull null
+                    if(node.commissioningMode !in setOf(CommissioningWindowStatus.BasicWindowOpen,CommissioningWindowStatus.EnhancedWindowOpen)||
+                        node.discriminator !in 0L..4095L||node.vendorId !in 0..65535||node.productId !in 0..65535||
+                        node.deviceType !in 0L..0xffffffffL||node.port !in 1..65535)return@mapNotNull null
+                    Advertisement(node.discriminator,node.vendorId,node.productId,node.deviceType)
+                }.distinct()
+            }
+        }catch(_:Exception){result=null}
+        catch(_:LinkageError){initializationFailed=true;result=null}
+        finally{
+            if(started)stopped=runCatching{controller.stopCommissionableDiscovery();true}.getOrDefault(false)
+            if(started&&!stopped)initializationFailed=true
+        }
+        return result?.takeIf{stopped&&permitted()&&!initializationFailed}
     }
 
     private const val LAB_VENDOR_ID = 0xFFF4

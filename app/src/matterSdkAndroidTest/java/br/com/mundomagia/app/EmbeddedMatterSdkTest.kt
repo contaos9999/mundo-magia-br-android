@@ -24,6 +24,12 @@ class EmbeddedMatterSdkTest {
         assertFalse(EmbeddedMatterFabric.prepare(context) { false })
     }
 
+    @Test fun discoveryRequiresAuthorizationEvenWhenFabricAlreadyExists(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        assertTrue(EmbeddedMatterFabric.prepare(context){true})
+        assertNull(EmbeddedMatterFabric.discover(context){false})
+    }
+
     @Test fun fabricCredentialsAreEncryptedPersistentAndBoundToTheRecord() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val namespace = "mmb_fabric_fixture_${UUID.randomUUID()}"

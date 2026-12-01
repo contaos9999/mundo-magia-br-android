@@ -57,3 +57,7 @@ padrão. O painel ainda não habilita pareamento, descoberta operacional, atuaç
 sobre dispositivos ou remoção remota de fabric. Essas etapas exigem completar o
 fluxo de atestação e exercitar o SDK com um dispositivo virtual antes da
 campanha física. A opção de controlador CHIP Linux permanece disponível.
+
+### Descoberta Android autorizada
+
+A API Java upstream da revisão fixada expõe discoverCommissionableNodes/getDiscoveredDevice mas não StopCommissionableDiscovery, embora o método C++ exista. O patch versionado acrescenta a ponte JNI com StackLock e propagação de erro. A descoberta usa a fabric local, concessão MATTER_DISCOVER, Wi-Fi sem VPN, limite de cinco segundos, validação de campos e encerramento explícito; não apresenta IP, nomes, rotating ID ou pairing instruction. A falha de encerramento invalida novas operações do controlador neste processo. Os anúncios mDNS são não autenticados e não autorizam pareamento. O teste adicionado verifica recusa sem autorização, não prova descoberta material de um equipamento. Recompilar ambos ABIs, provar cancelamento e anúncio de luz Matter virtual, e implementar atestação/pareamento/leitura/controle/remover fabric antes de afirmar conclusão. A atestação permanece deny-all.

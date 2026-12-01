@@ -6,6 +6,7 @@ import java.security.MessageDigest
 enum class ProtectedScope(val maximumMs:Long) {
     LAN_DUEL(480_000),
     MATTER_FABRIC(30_000),
+    MATTER_DISCOVER(30_000),
     MATTER_READ(120_000),
     MATTER_LIGHT(120_000),
     HOME_ASSISTANT_READ(120_000),

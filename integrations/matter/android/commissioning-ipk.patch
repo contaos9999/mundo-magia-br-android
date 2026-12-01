@@ -114,3 +114,48 @@ index f297a0bf..239828b5 100644
      bool mInitialized  = false;
      uint32_t mIssuerId = 0;
      uint32_t mNow      = 0;
+diff --git a/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java b/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
+--- a/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
++++ b/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
+@@ -893,6 +893,11 @@
+     discoverCommissionableNodes(deviceControllerPtr);
+   }
+ 
++  /** Stops a previously started commissionable discovery. */
++  public void stopCommissionableDiscovery() {
++    stopCommissionableDiscovery(deviceControllerPtr);
++  }
++
+   public DiscoveredDevice getDiscoveredDevice(int idx) {
+     return getDiscoveredDevice(deviceControllerPtr, idx);
+   }
+@@ -1772,6 +1777,8 @@
+ 
+   private native void discoverCommissionableNodes(long deviceControllerPtr);
+ 
++  private native void stopCommissionableDiscovery(long deviceControllerPtr);
++
+   private native DiscoveredDevice getDiscoveredDevice(long deviceControllerPtr, int idx);
+ 
+   private native boolean openPairingWindow(long deviceControllerPtr, long devicePtr, int duration);
+diff --git a/src/controller/java/CHIPDeviceController-JNI.cpp b/src/controller/java/CHIPDeviceController-JNI.cpp
+--- a/src/controller/java/CHIPDeviceController-JNI.cpp
++++ b/src/controller/java/CHIPDeviceController-JNI.cpp
+@@ -1980,6 +1980,17 @@
+     }
+ }
+ 
++JNI_METHOD(void, stopCommissionableDiscovery)(JNIEnv * env, jobject self, jlong handle)
++{
++    chip::DeviceLayer::StackLock lock;
++    AndroidDeviceControllerWrapper * wrapper = AndroidDeviceControllerWrapper::FromJNIHandle(handle);
++    CHIP_ERROR err = wrapper->Controller()->StopCommissionableDiscovery();
++    if (err != CHIP_NO_ERROR)
++    {
++        JniReferences::GetInstance().ThrowError(env, sChipDeviceControllerExceptionCls, err);
++    }
++}
++
+ JNI_METHOD(jobject, getDiscoveredDevice)(JNIEnv * env, jobject self, jlong handle, jint idx)
+ {
+     chip::DeviceLayer::StackLock lock;
