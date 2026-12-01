@@ -49,6 +49,7 @@ class CumulativeStorageTest {
                     if(version>=5)old.execSQL("INSERT INTO duel_results VALUES (?, ?, 'virtual-bot', 'FIRST_WINS', 10)",arrayOf(m,p))
                     if(version>=6)old.execSQL("INSERT INTO adventure_progress VALUES (?, 'library', 1, 'end', 0)",arrayOf(p))
                     if(version>=7)old.execSQL("INSERT INTO mini_game_progress VALUES (?, 'MEMORY', 3, 0)",arrayOf(p))
+                    if(version>=8)old.execSQL("INSERT INTO personal_spells VALUES (?, ?, 'Brilho Antigo', 'brilho antigo', 'DOWN', 'LEFT', 'STAR')",arrayOf("00000000-0000-4000-8000-000000000096",p))
                     old.version=version
                 }
                 val db=Room.databaseBuilder(ctx,LocalDatabase::class.java,name)
@@ -62,7 +63,8 @@ class CumulativeStorageTest {
                     assertEquals(if(version>=5)1 else 0,dao.allDuels().size)
                     assertEquals(if(version>=6)"end" else null,dao.adventure(p,"library")?.node)
                     assertEquals(if(version>=7)1 else 0,dao.miniGames(p).size)
-                    assertTrue(dao.personalSpells(p).isEmpty())
+                    assertEquals(if(version>=8)1 else 0,dao.personalSpells(p).size)
+                    if(version>=8)assertEquals("Brilho Antigo",PersonalSpellStore.checked(dao.personalSpells(p).single()).name)
                     assertNull(dao.practicePreferences(p))
                     val facts=checkNotNull(dao.companionFacts(p).first())
                     assertEquals(if(version>=2)1 else 0,facts.acceptedPractices)
@@ -88,7 +90,7 @@ class CumulativeStorageTest {
                     }
                     val spell=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
                     assertTrue(PersonalSpellStore.save(db,spell,true,true))
-                    assertEquals(spell,PersonalSpellStore.checked(dao.personalSpells(p).single()))
+                    assertEquals(spell,PersonalSpellStore.checked(dao.personalSpells(p).single{it.id==spell.id}))
                 }finally{db.close()}
             }finally{ctx.deleteDatabase(name)}
         }

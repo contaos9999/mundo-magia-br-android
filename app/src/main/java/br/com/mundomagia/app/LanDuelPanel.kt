@@ -55,11 +55,15 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
     fun clear(){link?.stop();link=null;invitation="";entered="";pin="";state=null;role=-1;session=null;sentTurn=-1}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)clear()}
     DisposableEffect(Unit){onDispose{link?.stop()}}
+    LaunchedEffect(link){
+        val current=link?:return@LaunchedEffect
+        while(link===current){delay(500);if(!current.networkAvailable()){clear();status="Rede Wi-Fi alterada; partida encerrada.";break}}
+    }
     fun begin(host:Boolean){
         val wifi=LanWifiScope.current(context)?:run{status="Rede Wi-Fi privada única indisponível; use a arena no mesmo aparelho.";return}
         val invite=if(host)null else LanDuelInvite.parse(entered)
         if(!host&&(invite==null||!wifi.peer(InetAddress.getByName(invite.host)))){invite?.secret?.fill(0);status="Convite inválido ou fora da mesma rede.";return}
-        val pass=pin.toCharArray();entered="";pin="";busy=true;onStopAll();val expected=stopEpoch+1;session=expected
+        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";busy=true;onStopAll();val expected=stopEpoch+1;session=expected
         scope.launch{
             try{
                 val authorized=withContext(Dispatchers.IO){vault.verify(pass)}

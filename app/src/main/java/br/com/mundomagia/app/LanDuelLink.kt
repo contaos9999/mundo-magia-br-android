@@ -49,6 +49,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
     private val socket=AtomicReference<Socket?>(null)
     private fun now()=android.os.SystemClock.elapsedRealtime()
     private fun permitted()=running.get()&&active()
+    fun networkAvailable()=active()
     fun stop(){
         running.set(false)
         runCatching{socket.getAndSet(null)?.close()}
@@ -68,14 +69,15 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
     private fun start(work:()->Unit){
         require(used.compareAndSet(false,true));running.set(true)
         Thread{
-            try{check(permitted());work()}
-            catch(_:Exception){if(permitted())onStatus("Partida encerrada ou autenticação recusada; sem retomada automática.")}
+            try{work()}
+            catch(_:Exception){if(running.get())onStatus("Partida encerrada ou autenticação recusada; sem retomada automática.")}
             finally{stop()}
         }.start()
     }
     fun host(address:String,port:Int=LanDuelInvite.PORT,peerAllowed:(InetAddress)->Boolean,onInvite:(String)->Unit){
         require(role==0)
         start{
+            check(permitted())
             require(TvWire.privateIp(address)==address||(port==0&&address=="127.0.0.1"))
             val local=InetAddress.getByName(address)
             val held=HeldCertificate.Builder().commonName("Mundo Magia LAN temporário").rsa2048().addSubjectAlternativeName(address)
@@ -157,6 +159,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             check(now()<deadline);apply(game,move);send(out,game.state,move)
         }
         if(game.state.outcome!=null)onStatus("Duelo concluído. Resultado de sessão, sem ranking entre aparelhos.")
+        else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
     private fun playGuest(input:DataInputStream,out:DataOutputStream){
         val game=game();val deadline=now()+300000
@@ -176,5 +179,6 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             publish(game.state)
         }
         if(game.state.outcome!=null)onStatus("Duelo concluído. Resultado de sessão, sem ranking entre aparelhos.")
+        else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
 }
