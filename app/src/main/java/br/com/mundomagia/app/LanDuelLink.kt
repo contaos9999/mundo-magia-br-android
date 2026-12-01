@@ -38,7 +38,16 @@ internal class LanDuelInvite(val host:String,val port:Int,val certificate:X509Ce
     }
 }
 
-internal class LanDuelLink(private val role:Int,private val active:()->Boolean,private val onState:(DuelState)->Unit,private val onStatus:(String)->Unit){
+/** Test fixtures may shorten, never extend, the production phase limits. */
+internal data class LanDuelLimits(
+    val inviteMs:Long=120000, val handshakeMs:Long=8000, val gameMs:Long=300000, val turnMs:Long=60000
+){
+    init{require(inviteMs in 1..120000&&handshakeMs in 1..8000&&gameMs in 1..300000&&turnMs in 1..60000)}
+}
+
+internal class LanDuelLink(private val role:Int,private val active:()->Boolean,private val onState:(DuelState)->Unit,private val onStatus:(String)->Unit,
+    private val limits:LanDuelLimits=LanDuelLimits()){
+
     init{require(role in 0..1)}
     private val running=AtomicBoolean(false)
     private val used=AtomicBoolean(false)
@@ -48,13 +57,39 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
     private val listener=AtomicReference<SSLServerSocket?>(null)
     private val socket=AtomicReference<Socket?>(null)
     private fun now()=android.os.SystemClock.elapsedRealtime()
-    private fun permitted()=running.get()&&active()
+    private val phaseDeadline=AtomicLong(Long.MAX_VALUE)
+    private fun permitted()=running.get()&&now()<phaseDeadline.get()&&active()
     fun networkAvailable()=active()
-    fun stop(){
-        running.set(false)
+    @Synchronized private fun armDeadline(deadline:Long){
+        check(permitted()&&deadline>now())
+        phaseDeadline.set(deadline)
+    }
+    private fun closeTransport(){
         runCatching{socket.getAndSet(null)?.close()}
         runCatching{listener.getAndSet(null)?.close()}
         moves.clear()
+    }
+    fun stop(){
+        running.set(false)
+        closeTransport()
+    }
+    // Independent of the Compose screen: socket timeouts alone are inactivity limits,
+    // not absolute limits (a peer may send one byte at a time).
+    private fun watch(){
+        try{
+            while(running.get()){
+                val reason=synchronized(this){
+                    val failure=when{
+                        !runCatching{active()}.getOrDefault(false)->"Partida encerrada: rede Wi-Fi indisponível."
+                        now()>=phaseDeadline.get()->"Partida encerrada: prazo da sessão excedido."
+                        else->null
+                    }
+                    failure?.takeIf{running.compareAndSet(true,false)}
+                }
+                if(reason!=null){closeTransport();onStatus(reason);return}
+                Thread.sleep(100)
+            }
+        }catch(_:InterruptedException){Thread.currentThread().interrupt()}
     }
     fun submit(move:DuelMove):Boolean{
         val state=snapshot.get()?:return false
@@ -65,14 +100,15 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             if(submitted.compareAndSet(old,state.turn))return permitted()&&moves.offer(move)
         }
     }
-    private fun publish(state:DuelState){snapshot.set(state);onState(state)}
+    private fun publish(state:DuelState){check(permitted());snapshot.set(state);onState(state)}
     private fun start(work:()->Unit){
         require(used.compareAndSet(false,true));running.set(true)
-        Thread{
+        val watchdog=Thread({watch()},"mmb-lan-watch").apply{isDaemon=true;start()}
+        Thread({
             try{work()}
-            catch(_:Exception){if(running.get())onStatus("Partida encerrada ou autenticação recusada; sem retomada automática.")}
-            finally{stop()}
-        }.start()
+            catch(_:Exception){if(running.getAndSet(false))onStatus("Partida encerrada ou autenticação recusada; sem retomada automática.")}
+            finally{stop();watchdog.interrupt()}
+        },"mmb-lan-duel").start()
     }
     fun host(address:String,port:Int=LanDuelInvite.PORT,peerAllowed:(InetAddress)->Boolean,onInvite:(String)->Unit){
         require(role==0)
@@ -85,19 +121,21 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             val secret=ByteArray(32).also(SecureRandom()::nextBytes)
             try{
                 val server=HandshakeCertificates.Builder().heldCertificate(held).build().sslContext().serverSocketFactory.createServerSocket() as SSLServerSocket
-                listener.set(server);check(permitted());server.reuseAddress=false;server.bind(InetSocketAddress(local,port),1);server.soTimeout=120000
+                listener.set(server);check(permitted());server.reuseAddress=false;server.bind(InetSocketAddress(local,port),1);server.soTimeout=limits.inviteMs.toInt()
                 server.enabledProtocols=server.supportedProtocols.filter{it=="TLSv1.2"||it=="TLSv1.3"}.toTypedArray()
                 check(permitted())
+                armDeadline(now()+limits.inviteMs)
                 onInvite(LanDuelInvite(address,server.localPort,held.certificate,secret).encode())
                 onStatus("Aguardando um convidado por até dois minutos.")
                 val peer=server.accept() as SSLSocket
                 socket.set(peer);server.close();listener.set(null)
                 check(permitted()&&peerAllowed(peer.inetAddress))
-                peer.soTimeout=8000;peer.startHandshake();check(permitted())
+                armDeadline(now()+limits.handshakeMs)
+                peer.soTimeout=limits.handshakeMs.toInt();peer.startHandshake();check(permitted())
                 val input=DataInputStream(peer.inputStream);val out=DataOutputStream(peer.outputStream)
                 val supplied=ByteArray(32)
                 try{input.readFully(supplied);check(MessageDigest.isEqual(secret,supplied)&&permitted())}finally{supplied.fill(0);secret.fill(0)}
-                peer.soTimeout=60000
+                peer.soTimeout=limits.turnMs.toInt()
                 onStatus("Convidado autenticado. Joguem por até cinco minutos.")
                 playHost(input,out)
             }finally{secret.fill(0)}
@@ -107,8 +145,10 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         require(role==1)
         start{
             try{
+                armDeadline(now()+5000)
                 val raw=Socket(Proxy.NO_PROXY);socket.set(raw);check(permitted());bind(raw)
-                raw.connect(InetSocketAddress(invite.host,invite.port),5000);raw.soTimeout=8000
+                raw.connect(InetSocketAddress(invite.host,invite.port),5000);raw.soTimeout=limits.handshakeMs.toInt()
+                armDeadline(now()+limits.handshakeMs)
                 val tls=HandshakeCertificates.Builder().addTrustedCertificate(invite.certificate).build().sslSocketFactory()
                     .createSocket(raw,invite.host,invite.port,true) as SSLSocket
                 socket.set(tls);check(permitted())
@@ -118,13 +158,13 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
                 check(permitted()&&MessageDigest.isEqual(tls.session.peerCertificates.first().encoded,invite.certificate.encoded))
                 val input=DataInputStream(tls.inputStream);val out=DataOutputStream(tls.outputStream)
                 out.write(invite.secret);out.flush();invite.secret.fill(0)
-                tls.soTimeout=60000
+                tls.soTimeout=limits.turnMs.toInt()
                 playGuest(input,out)
             }finally{invite.secret.fill(0)}
         }
     }
     private fun nextMove(deadline:Long):DuelMove{
-        val turnDeadline=minOf(deadline,now()+60000)
+        val turnDeadline=minOf(deadline,phaseDeadline.get())
         while(permitted()&&now()<turnDeadline){
             moves.poll(250,TimeUnit.MILLISECONDS)?.let{check(permitted());return it}
         }
@@ -147,9 +187,11 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         val bytes=ByteArray(6);input.readFully(bytes);check(permitted());return bytes
     }
     private fun playHost(input:DataInputStream,out:DataOutputStream){
-        val game=game();val deadline=now()+300000
+        val game=game();val deadline=now()+limits.gameMs
+        armDeadline(minOf(deadline,now()+limits.turnMs))
         send(out,game.state,null)
         while(permitted()&&game.state.outcome==null&&now()<deadline){
+            armDeadline(minOf(deadline,now()+limits.turnMs))
             val turn=game.state.turn
             val move=if(turn%2==0)nextMove(deadline)else{
                 val wireTurn=input.readUnsignedByte();val ordinal=input.readUnsignedByte()
@@ -162,10 +204,12 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
     private fun playGuest(input:DataInputStream,out:DataOutputStream){
-        val game=game();val deadline=now()+300000
+        val game=game();val deadline=now()+limits.gameMs
+        armDeadline(minOf(deadline,now()+limits.turnMs))
         check(receive(input).contentEquals(stateBytes(game.state,null)))
         publish(game.state);onStatus("Anfitrião e convite autenticados. Joguem por até cinco minutos.")
         while(permitted()&&game.state.outcome==null&&now()<deadline){
+            armDeadline(minOf(deadline,now()+limits.turnMs))
             val pending=if(game.state.turn%2==1){
                 val move=nextMove(deadline);check(permitted())
                 out.writeByte(game.state.turn);out.writeByte(move.ordinal);out.flush();move

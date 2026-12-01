@@ -48,4 +48,57 @@ class LanDuelLinkTest{
             assertFalse(guest.submit(DuelMove.ATTACK));assertFalse(host.submit(DuelMove.ATTACK))
         }finally{host.stop();guest.stop()}
     }
+
+    @Test fun networkLossClosesListenerWithoutAnyUiPolling(){
+        val active=java.util.concurrent.atomic.AtomicBoolean(true)
+        val invites=LinkedBlockingQueue<String>()
+        val statuses=LinkedBlockingQueue<String>()
+        val states=LinkedBlockingQueue<DuelState>()
+        val host=LanDuelLink(0,{active.get()},{states.offer(it)},{statuses.offer(it)})
+        try{
+            host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            val invite=checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(12,TimeUnit.SECONDS)),true))
+            try{
+                active.set(false)
+                assertTrue(awaitClosed(statuses).contains("rede Wi-Fi"))
+                assertListenerClosed(invite.port)
+                assertNull(states.poll(300,TimeUnit.MILLISECONDS))
+                assertFalse(host.submit(DuelMove.ATTACK))
+            }finally{invite.secret.fill(0)}
+        }finally{host.stop()}
+    }
+
+    @Test fun unauthenticatedSocketCannotKeepHandshakeOpenPastDeadline(){
+        val invites=LinkedBlockingQueue<String>()
+        val statuses=LinkedBlockingQueue<String>()
+        val states=LinkedBlockingQueue<DuelState>()
+        val host=LanDuelLink(0,{true},{states.offer(it)},{statuses.offer(it)},LanDuelLimits(handshakeMs=500))
+        try{
+            host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            val invite=checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(12,TimeUnit.SECONDS)),true))
+            try{
+                java.net.Socket("127.0.0.1",invite.port).use{
+                    awaitClosed(statuses)
+                    assertNull(states.poll(300,TimeUnit.MILLISECONDS))
+                    assertFalse(host.submit(DuelMove.ATTACK))
+                    assertListenerClosed(invite.port)
+                }
+            }finally{invite.secret.fill(0)}
+        }finally{host.stop()}
+    }
+
+    private fun awaitClosed(statuses:LinkedBlockingQueue<String>):String{
+        val deadline=android.os.SystemClock.elapsedRealtime()+5000
+        while(android.os.SystemClock.elapsedRealtime()<deadline){
+            val message=statuses.poll(100,TimeUnit.MILLISECONDS)?:continue
+            if(message.startsWith("Partida encerrada"))return message
+        }
+        error("transport did not close")
+    }
+
+    private fun assertListenerClosed(port:Int){
+        assertTrue(runCatching{
+            java.net.Socket().use{it.connect(java.net.InetSocketAddress("127.0.0.1",port),500)}
+        }.isFailure)
+    }
 }
