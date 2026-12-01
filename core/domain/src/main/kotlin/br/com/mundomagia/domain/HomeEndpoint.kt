@@ -20,11 +20,12 @@ data class HomeEndpoint private constructor(val base:String,val entity:String) {
     }
 }
 enum class HomeOperation { READ, TURN_ON, TURN_OFF }
-enum class HomeResult { CONFIRMED, REQUESTED_UNCONFIRMED, UNAVAILABLE, BLOCKED }
+enum class HomeResult { CONFIRMED, REQUESTED_UNCONFIRMED, UNAVAILABLE, BLOCKED, UNSUPPORTED }
 data class HomeObservation(val result:HomeResult,val state:String?)
 interface HomeTransport {
     fun read(endpoint:HomeEndpoint):String?
     fun power(endpoint:HomeEndpoint,on:Boolean):Boolean
+    fun tvPowerSupport(endpoint: HomeEndpoint, on: Boolean): TvPowerSupport = TvPowerSupport.UNAVAILABLE
 }
 object ExplicitHomeAction {
     private val supported=setOf("on","off","unavailable","unknown","idle","standby","playing","paused","buffering")
@@ -37,10 +38,19 @@ object ExplicitHomeAction {
         }
         // One explicit request; never retry an uncertain write.
         val on=operation==HomeOperation.TURN_ON
+        if (endpoint.domain == "media_player") {
+            when (transport.tvPowerSupport(endpoint, on)) {
+                TvPowerSupport.UNSUPPORTED -> return HomeObservation(HomeResult.UNSUPPORTED, null)
+                TvPowerSupport.UNAVAILABLE -> return HomeObservation(HomeResult.UNAVAILABLE, null)
+                TvPowerSupport.SUPPORTED -> Unit
+            }
+            if (!active()) return HomeObservation(HomeResult.BLOCKED, null)
+        }
         if(!transport.power(endpoint,on))return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         val s=state()
-        val verified=if(on)s=="on" else s=="off"
+        val verified = if (endpoint.domain == "media_player") s?.let(TvPowerCapabilities::powerState) == on
+        else if (on) s == "on" else s == "off"
         return HomeObservation(if(verified)HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,s)
     }
 }

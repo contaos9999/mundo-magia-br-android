@@ -123,8 +123,8 @@ internal object ResidentialSceneStorage {
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.dispatch(
                                 s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,
                             ).confirmed
-                            SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
-                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&ha.readPowerForScene(endpoint(step),step.on)!=null&&permitted()&&ha.power(endpoint(step),step.on)
+                            SceneProvider.HA->permitted()&&ha.power(endpoint(step),step.on)
+                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
                         }
                     }

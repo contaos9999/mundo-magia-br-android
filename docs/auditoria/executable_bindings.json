@@ -1486,5 +1486,13 @@
     "method": "brokerResponseMustMatchLightIdentityAndRequestedState",
     "scope": "Validação usada no cliente Android rejeita identidade, tipo e confirmação incompatíveis com o comando. Fixtures de resposta; sem prova de transporte do Android à fabric.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "tvWithoutWakeSupportDoesNotSendAPowerRequest",
+    "scope": "Política de comando explícito usada pelo painel HA recusa TURN_ON quando a TV não declara a capacidade, sem envio e sem estado ligado. A verificação do equipamento e do firmware real permanece fora desta execução.",
+    "coverage": "PARTIAL"
   }
 ]

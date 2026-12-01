@@ -31,6 +31,7 @@ jobs:
           url="https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/pt_br/test.tsv"
           curl --proto '=https' --fail --silent --show-error --location --retry 2 --max-time 60 --max-filesize 3000000 "$url" --output "$RUNNER_TEMP/fleurs-pt-br.tsv"
           test -s "$RUNNER_TEMP/fleurs-pt-br.tsv"
+          printf '%s  %s\n' 4a7b8ae8ce07c355dcd2cf087a6486c7c3ab931d751b9a9218a9ee0cd798964b "$RUNNER_TEMP/fleurs-pt-br.tsv" | sha256sum -c -
           printf 'source=%s\nlicense=CC-BY-4.0\ncheckout=%s\n' "$url" "$(git rev-parse HEAD)" > corpus-provenance.txt
           sha256sum "$RUNNER_TEMP/fleurs-pt-br.tsv" >> corpus-provenance.txt
       - name: Exercise the application's vocabulary filters

@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 @Composable fun HomeIntegrationPanel(vault:ParentPinVault,stopEpoch:Int,active:AtomicBoolean,onStart:()->Unit){
     val scope=rememberCoroutineScope()
     var url by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
+    var listIds by remember { mutableStateOf("") }
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var confirmPin by remember{mutableStateOf("")}
     var enrolled by remember{mutableStateOf(vault.enrolled())}
     var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Integração real ainda não homologada.")}
@@ -36,10 +37,51 @@ import java.util.concurrent.atomic.AtomicBoolean
                     HomeResult.REQUESTED_UNCONFIRMED->"Pedido sem confirmação de estado. Não foi repetido. Confira o equipamento."
                     HomeResult.UNAVAILABLE->"Estado indisponível; confira endereço, certificado, token e entidade."
                     HomeResult.BLOCKED->"Operação bloqueada pelo controle de segurança."
+                    HomeResult.UNSUPPORTED->"A TV não informa suporte a este comando. Nenhuma solicitação foi enviada."
                 }
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Operação não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');active.set(false);busy=false}
         }
     }
+    fun observeAllowlist() {
+        val ids = listIds.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (ids.size !in 1..32 || ids.any { HomeEndpoint.parse(url, it) == null } ||
+            token.isBlank() || token.any { it.isWhitespace() || it.isISOControl() } || pin.length != 6
+        ) {
+            message = "Informe a URL, as entidades autorizadas, o token e o PIN."
+            return
+        }
+        val base = url
+        val pass = pin.toCharArray()
+        val secret = token.toCharArray()
+        onStart()
+        val expectedEpoch = stopEpoch + 1
+        active.set(true)
+        pin = ""
+        token = ""
+        busy = true
+        scope.launch {
+            try {
+                val found = withContext(Dispatchers.IO) {
+                    check(vault.verify(pass) && active.get())
+                    HomeAssistantTransport(secret) { active.get() }.readAllowlist(base, ids)
+                }
+                if (active.get() && expectedEpoch == latestEpoch) {
+                    message = if (found.isEmpty()) "Nenhuma entidade autorizada respondeu."
+                    else found.entries.joinToString("\n") { (id, state) -> "$id · $state" }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                message = "Consulta indisponível ou recusada."
+            } finally {
+                pass.fill('\u0000')
+                secret.fill('\u0000')
+                active.set(false)
+                busy = false
+            }
+        }
+    }
+
     AccessibleSectionTitle("Home Assistant — integração real experimental",large=true)
     Text("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token apenas nesta operação, sem backup. O envio não garante atuação.")
     if(!enrolled){
@@ -55,6 +97,11 @@ import java.util.concurrent.atomic.AtomicBoolean
         OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Token Home Assistant (não salvo)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true)
         OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy)
         Button(enabled=!busy,onClick={execute(HomeOperation.READ)}){Text("Consultar estado real")}
+        OutlinedTextField(listIds, { listIds = it.take(2048) },
+            label = { Text("Entidades autorizadas, separadas por vírgula") }, enabled = !busy)
+        OutlinedButton(enabled = !busy && listIds.isNotBlank(), onClick = ::observeAllowlist) {
+            Text("Listar entidades autorizadas")
+        }
         OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_ON}){Text("Solicitar ligar")}
         OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_OFF}){Text("Solicitar desligar")}
         ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}

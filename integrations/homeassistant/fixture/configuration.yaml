@@ -1,0 +1,45 @@
+homeassistant:
+  name: Mundo Magia CI
+  time_zone: America/Bahia
+
+api:
+
+http:
+  server_port: 8444
+  ssl_certificate: /config/certificate.pem
+  ssl_key: /config/key.pem
+
+mmb_fixture:
+
+input_boolean:
+  mmb_test_power:
+    name: Mundo Magia CI light
+  mmb_other_power:
+    name: Unlisted CI light
+
+template:
+  - light:
+      - name: MMB fixture light
+        default_entity_id: light.mmb_fixture_light
+        unique_id: mmb_fixture_light
+        state: "{{ is_state('input_boolean.mmb_test_power', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.mmb_test_power
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.mmb_test_power
+      - name: MMB other light
+        default_entity_id: light.mmb_other_light
+        unique_id: mmb_other_light
+        state: "{{ is_state('input_boolean.mmb_other_power', 'on') }}"
+        turn_on:
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.mmb_other_power
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.mmb_other_power

@@ -21,4 +21,25 @@ class HomeEndpointTest {
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,true,true,fake){false}.result)
     assertEquals(1,writes)
  }
+ @Test fun tvWithoutWakeSupportDoesNotSendAPowerRequest() {
+    val target = checkNotNull(HomeEndpoint.parse("https://192.168.1.10", "media_player.tv"))
+    var featureBits = 256L
+    var reported = "off"
+    var sends = 0
+    val transport = object : HomeTransport {
+        override fun read(endpoint: HomeEndpoint) = reported
+        override fun power(endpoint: HomeEndpoint, on: Boolean): Boolean { sends++; return true }
+        override fun tvPowerSupport(endpoint: HomeEndpoint, on: Boolean) =
+            TvPowerCapabilities.support("tv", featureBits, on)
+    }
+    val denied = ExplicitHomeAction.execute(target, HomeOperation.TURN_ON, true, true, transport)
+    assertEquals(HomeResult.UNSUPPORTED, denied.result)
+    assertNull(denied.state)
+    assertEquals(0, sends)
+    featureBits = 384L
+    reported = "playing"
+    val supported = ExplicitHomeAction.execute(target, HomeOperation.TURN_ON, true, true, transport)
+    assertEquals(HomeObservation(HomeResult.CONFIRMED, "playing"), supported)
+    assertEquals(1, sends)
+ }
 }

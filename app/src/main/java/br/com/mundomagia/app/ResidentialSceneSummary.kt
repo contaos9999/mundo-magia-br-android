@@ -16,6 +16,7 @@ internal object ResidentialSceneSummary{
                 HomeResult.CONFIRMED->"estado confirmado"
                 HomeResult.UNAVAILABLE->"indisponível"
                 HomeResult.BLOCKED->"bloqueado"
+                HomeResult.UNSUPPORTED->"não suportado"
                 HomeResult.REQUESTED_UNCONFIRMED->"pedido sem confirmação"
             }
         }+" | Não iniciadas: "+report.remaining
