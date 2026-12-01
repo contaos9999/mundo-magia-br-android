@@ -18,12 +18,12 @@ import javax.net.ssl.*
 
 internal class LanDuelInvite(val host:String,val port:Int,val certificate:X509Certificate,val secret:ByteArray){
     override fun toString()="LanDuelInvite(redacted)"
-    fun encode()="MMB-LAN1|"+host+"|"+port+"|"+Base64.getUrlEncoder().withoutPadding().encodeToString(certificate.encoded)+"|"+TvWire.keyText(secret)
+    fun encode()="MMB-LAN2|"+host+"|"+port+"|"+Base64.getUrlEncoder().withoutPadding().encodeToString(certificate.encoded)+"|"+TvWire.keyText(secret)
     companion object{
         const val PORT=45832
         fun parse(raw:String,fixture:Boolean=false):LanDuelInvite?=runCatching{
             require(raw.length in 100..4096)
-            val parts=raw.trim().split("|");require(parts.size==5&&parts[0]=="MMB-LAN1")
+            val parts=raw.trim().split("|");require(parts.size==5&&parts[0]=="MMB-LAN2")
             val host=parts[1];require(TvWire.privateIp(host)==host||(fixture&&host=="127.0.0.1"))
             val port=parts[2].toInt();require(port==PORT||(fixture&&port in 1024..65535))
             require(parts[3].matches(Regex("[A-Za-z0-9_-]{100,3000}"))&&parts[4].matches(Regex("[a-f0-9]{64}")))
@@ -46,7 +46,7 @@ internal data class LanDuelLimits(
 }
 
 internal class LanDuelLink(private val role:Int,private val active:()->Boolean,private val onState:(DuelState)->Unit,private val onStatus:(String)->Unit,
-    private val limits:LanDuelLimits=LanDuelLimits()){
+    private val limits:LanDuelLimits=LanDuelLimits(),private val rank:LanRankingVault?=null){
 
     init{require(role in 0..1)}
     private val running=AtomicBoolean(false)
@@ -170,6 +170,40 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         }
         error("turn expired")
     }
+    private data class RankSession(val hostNonce:String,val guestNonce:String,val firstKey:String,val secondKey:String)
+    private fun writeRankText(out:DataOutputStream,value:String){
+        check(permitted()&&value.length in 1..512);out.writeUTF(value);out.flush()
+    }
+    private fun readRankText(input:DataInputStream):String{
+        val value=input.readUTF();check(permitted()&&value.length in 1..512);return value
+    }
+    private fun rankStart(input:DataInputStream,out:DataOutputStream):RankSession?{
+        // Fixture-only unranked mode is explicit; a ranked participant refuses downgrade.
+        check(permitted());out.writeBoolean(rank!=null);out.flush()
+        check(input.readBoolean()==(rank!=null)&&permitted())
+        val vault=rank?:return null
+        val own=vault.publicKey();val nonce=UUID.randomUUID().toString()
+        writeRankText(out,nonce);writeRankText(out,own)
+        val otherNonce=readRankText(input);val other=readRankText(input)
+        require(UUID.fromString(otherNonce).toString()==otherNonce&&otherNonce!=nonce&&own!=other)
+        LanMatchProof.publicKey(other)
+        return if(role==0)RankSession(nonce,otherNonce,own,other) else RankSession(otherNonce,nonce,other,own)
+    }
+    private fun rankFinish(input:DataInputStream,out:DataOutputStream,session:RankSession?,moves:List<DuelMove>,state:DuelState):String{
+        if(session==null)return "Duelo concluído. Resultado de sessão, sem ranking."
+        check(permitted())
+        val vault=checkNotNull(rank)
+        val unsigned=LanMatchProof(session.hostNonce,session.guestNonce,session.firstKey,session.secondKey,moves.toList(),"","")
+        check(unsigned.outcome()==state.outcome&&state.outcome!=null)
+        val own=vault.sign(unsigned,::permitted)
+        writeRankText(out,own)
+        val other=readRankText(input)
+        val proof=if(role==0)unsigned.copy(firstSignature=own,secondSignature=other)
+            else unsigned.copy(firstSignature=other,secondSignature=own)
+        check(proof.verified()&&permitted())
+        return if(vault.record(proof,::permitted))"Duelo concluído. Resultado assinado pelos dois aparelhos e salvo neste perfil."
+            else "Duelo concluído. Resultado não salvo; ranking local indisponível."
+    }
     private fun game()=VirtualDuel(UUID.randomUUID().toString(),"first","second",now())
     private fun apply(game:VirtualDuel,move:DuelMove){
         val t=now()
@@ -189,6 +223,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
     private fun playHost(input:DataInputStream,out:DataOutputStream){
         val game=game();val deadline=now()+limits.gameMs
         armDeadline(minOf(deadline,now()+limits.turnMs))
+        val ranked=rankStart(input,out);val transcript=mutableListOf<DuelMove>()
         send(out,game.state,null)
         while(permitted()&&game.state.outcome==null&&now()<deadline){
             armDeadline(minOf(deadline,now()+limits.turnMs))
@@ -198,14 +233,15 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
                 require(wireTurn==turn&&ordinal in DuelMove.entries.indices)
                 DuelMove.entries[ordinal]
             }
-            check(now()<deadline);apply(game,move);send(out,game.state,move)
+            check(now()<deadline);apply(game,move);transcript.add(move);send(out,game.state,move)
         }
-        if(game.state.outcome!=null)onStatus("Duelo concluído. Resultado de sessão, sem ranking entre aparelhos.")
+        if(game.state.outcome!=null)onStatus(rankFinish(input,out,ranked,transcript,game.state))
         else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
     private fun playGuest(input:DataInputStream,out:DataOutputStream){
         val game=game();val deadline=now()+limits.gameMs
         armDeadline(minOf(deadline,now()+limits.turnMs))
+        val ranked=rankStart(input,out);val transcript=mutableListOf<DuelMove>()
         check(receive(input).contentEquals(stateBytes(game.state,null)))
         publish(game.state);onStatus("Anfitrião e convite autenticados. Joguem por até cinco minutos.")
         while(permitted()&&game.state.outcome==null&&now()<deadline){
@@ -220,9 +256,9 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             apply(game,move)
             // Both clients independently reproduce the real local engine.
             require(frame.contentEquals(stateBytes(game.state,move)))
-            publish(game.state)
+            transcript.add(move);publish(game.state)
         }
-        if(game.state.outcome!=null)onStatus("Duelo concluído. Resultado de sessão, sem ranking entre aparelhos.")
+        if(game.state.outcome!=null)onStatus(rankFinish(input,out,ranked,transcript,game.state))
         else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
 }

@@ -52,6 +52,23 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
     var sentTurn by remember{mutableIntStateOf(-1)}
     var status by remember{mutableStateOf("Nenhuma partida Wi-Fi iniciada.")}
     val epoch by rememberUpdatedState(stopEpoch)
+    var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
+    var selected by remember{mutableStateOf<String?>(null)}
+    var scores by remember{mutableStateOf<List<LanPeerScore>>(emptyList())}
+    var rankingError by remember{mutableStateOf(false)}
+    var refresh by remember{mutableIntStateOf(0)}
+    LaunchedEffect(Unit){
+        try{profiles=LocalDatabase.get(context).dao().profiles()}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){rankingError=true}
+    }
+    LaunchedEffect(selected,refresh){
+        scores=emptyList();rankingError=false
+        val id=selected?:return@LaunchedEffect
+        try{scores=withContext(Dispatchers.IO){LanRankingVault(context,id).standings()}}
+        catch(e:CancellationException){throw e}
+        catch(_:Exception){rankingError=true}
+    }
     fun clear(){link?.stop();link=null;invitation="";entered="";pin="";state=null;role=-1;session=null;sentTurn=-1}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)clear()}
     DisposableEffect(Unit){onDispose{link?.stop()}}
@@ -60,6 +77,7 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
         while(link===current){delay(500);if(!current.networkAvailable()){clear();status="Rede Wi-Fi alterada; partida encerrada.";break}}
     }
     fun begin(host:Boolean){
+        val profile=selected?.takeIf{id->profiles.any{it.id==id}}?:run{status="Selecione um perfil local.";return}
         val wifi=LanWifiScope.current(context)?:run{status="Rede Wi-Fi privada única indisponível; use a arena no mesmo aparelho.";return}
         val invite=if(host)null else LanDuelInvite.parse(entered)
         if(!host&&(invite==null||!wifi.peer(InetAddress.getByName(invite.host)))){invite?.secret?.fill(0);status="Convite inválido ou fora da mesma rede.";return}
@@ -69,11 +87,16 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
                 val authorized=withContext(Dispatchers.IO){vault.verify(pass)}
                 if(authorized&&epoch==expected-1)withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it!=expected-1}}
                 if(!authorized||session!=expected||epoch!=expected||!wifi.active()){status="Autorização ou rede indisponível.";return@launch}
+                val rank=withContext(Dispatchers.IO){
+                    check(LocalDatabase.get(context).dao().profiles().any{it.id==profile})
+                    LanRankingVault(context,profile).also{it.publicKey()}
+                }
+                if(session!=expected||epoch!=expected||selected!=profile||!wifi.active()){status="Sessão revogada.";return@launch}
                 role=if(host)0 else 1;sentTurn=-1
                 var created:LanDuelLink?=null
                 val next=LanDuelLink(role,{wifi.active()},{s->main.post{if(link===created){state=s;invitation=""}}},{message->main.post{
-                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){link=null;invitation=""}}
-                }})
+                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){link=null;invitation="";refresh++}}
+                }},rank=rank)
                 created=next;link=next
                 if(host)next.host(wifi.local,peerAllowed=wifi::peer,onInvite={code->main.post{if(link===created)invitation=code}})
                 else next.guest(checkNotNull(invite),wifi::bind)
@@ -83,12 +106,14 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")
-    Text("Mesma rede Wi-Fi privada, sem internet ou servidor externo. O anfitrião cria um convite temporário que contém o certificado público e uma chave secreta. Transfira-o pessoalmente ao convidado; não publique o convite. Cada aparelho exige seu PIN. Sem identidade física de varinha ou ranking entre aparelhos.")
+    Text("Mesma rede Wi-Fi privada, sem internet ou servidor externo. O anfitrião cria um convite temporário que contém o certificado público e uma chave secreta. Transfira-o pessoalmente ao convidado; não publique o convite. Cada aparelho exige seu PIN e perfil local. Resultados confirmados pelos dois aparelhos são assinados e guardados neste perfil, sem transmitir nome. O ranking é privado, por adversário; sem identidade física de varinha nem sincronização de partidas perdidas.")
     if(link==null){
+        if(profiles.isEmpty())Text("Crie um perfil local antes de iniciar.")
+        for(profile in profiles)FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)})
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-        Button(enabled=!busy&&pin.length==6,onClick={begin(true)}){Text("Criar partida Wi-Fi")}
+        Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}){Text("Criar partida Wi-Fi")}
         OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3)
-        OutlinedButton(enabled=!busy&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}){Text("Entrar na partida Wi-Fi")}
+        OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}){Text("Entrar na partida Wi-Fi")}
     }
     if(invitation.isNotEmpty())SelectionContainer{Text(invitation)}
     state?.let{s->
@@ -100,4 +125,11 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
     }
     OutlinedButton(onClick={clear();status="Partida local encerrada."}){Text("Encerrar partida Wi-Fi")}
     Text(status)
+    if(selected!=null){
+        AccessibleSectionTitle("Ranking privado deste perfil")
+        if(rankingError)Text("Histórico protegido indisponível; nenhuma pontuação presumida.")
+        else if(scores.isEmpty())Text("Nenhum resultado confirmado neste perfil.")
+        for(score in scores)Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints)
+        Text("Chaves e histórico permanecem neste aparelho e não são exportados no backup. Não é ranking global.")
+    }
 }

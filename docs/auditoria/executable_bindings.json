@@ -1774,5 +1774,45 @@
     "method": "physicalCaptureIsConsumedExactlyOnceIncludingRejectedAttempts",
     "scope": "Captura diagnóstica de uso único, descarte após término inclusive incompleto; sem teste da sessão BLE real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-077",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-078",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LanMatchProofTest",
+    "method": "derivesOutcomeAndRejectsAlteredTranscriptIdentityAndIncompleteGame",
+    "scope": "Assinaturas ECDSA e replay do motor: recusa transcript alterado, terceiro signatário e partida incompleta/excedente.",
+    "coverage": "PARTIAL"
   }
 ]

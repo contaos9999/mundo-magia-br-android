@@ -101,4 +101,52 @@ class LanDuelLinkTest{
             java.net.Socket().use{it.connect(java.net.InetSocketAddress("127.0.0.1",port),500)}
         }.isFailure)
     }
+
+    @Test fun rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val a=java.util.UUID.randomUUID().toString();val b=java.util.UUID.randomUUID().toString()
+        val va=LanRankingVault(context,a);val vb=LanRankingVault(context,b)
+        val invites=LinkedBlockingQueue<String>();val first=LinkedBlockingQueue<DuelState>();val second=LinkedBlockingQueue<DuelState>()
+        val firstStatus=LinkedBlockingQueue<String>();val secondStatus=LinkedBlockingQueue<String>()
+        val host=LanDuelLink(0,{true},{first.offer(it)},{firstStatus.offer(it)},rank=va)
+        val guest=LanDuelLink(1,{true},{second.offer(it)},{secondStatus.offer(it)},rank=vb)
+        try{
+            host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            guest.guest(checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(15,TimeUnit.SECONDS)),true))){}
+            var one=checkNotNull(first.poll(20,TimeUnit.SECONDS));var two=checkNotNull(second.poll(20,TimeUnit.SECONDS))
+            assertEquals(one,two)
+            while(one.outcome==null){
+                assertTrue((if(one.turn%2==0)host else guest).submit(DuelMove.ATTACK))
+                one=checkNotNull(first.poll(15,TimeUnit.SECONDS));two=checkNotNull(second.poll(15,TimeUnit.SECONDS));assertEquals(one,two)
+            }
+            assertEquals(DuelOutcome.FIRST_WINS,one.outcome)
+            fun confirmed(queue:LinkedBlockingQueue<String>){
+                val deadline=android.os.SystemClock.elapsedRealtime()+20000
+                while(android.os.SystemClock.elapsedRealtime()<deadline){
+                    val status=queue.poll(100,TimeUnit.MILLISECONDS)?:continue
+                    if(status.startsWith("Duelo concluído")){assertTrue(status.contains("salvo neste perfil"));return}
+                    assertFalse(status.startsWith("Partida encerrada"))
+                }
+                fail("Ranking não confirmado")
+            }
+            confirmed(firstStatus);confirmed(secondStatus)
+            val oneScore=LanRankingVault(context,a).standings().single()
+            val twoScore=LanRankingVault(context,b).standings().single()
+            assertEquals(1,oneScore.matches);assertEquals(3,oneScore.points);assertEquals(0,oneScore.peerPoints)
+            assertEquals(1,twoScore.matches);assertEquals(0,twoScore.points);assertEquals(3,twoScore.peerPoints)
+            assertEquals(LanMatchProof.fingerprint(vb.publicKey()),oneScore.peer)
+            val raw=context.getSharedPreferences("lan_rank_"+a,android.content.Context.MODE_PRIVATE).getStringSet("receipts",emptySet())!!.single()
+            val receipt=checkNotNull(LanMatchProof.parse(raw))
+            assertTrue(va.record(receipt){true})
+            assertFalse(va.record(receipt.copy(guestNonce=java.util.UUID.randomUUID().toString())){true})
+            assertFalse(va.record(receipt){false})
+            assertEquals(oneScore,LanRankingVault(context,a).standings().single())
+        }finally{
+            host.stop();guest.stop()
+            for(id in listOf(a,b)){
+                context.deleteSharedPreferences("lan_rank_"+id)
+                java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.lan.rank."+id)}
+            }
+        }
+    }
 }
