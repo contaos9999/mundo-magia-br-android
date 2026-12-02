@@ -20,3 +20,7 @@ Atualizações rotineiras da mesma PR cancelam execuções obsoletas do mesmo wo
 ## Limites
 
 Os registros de workflow podem continuar aparecendo na PR cumulativa, embora jobs de seis laboratórios não usem runner. Não prometer redução de 75% de registros ou custos. Medir jobs e minutos efetivos, não apenas runs. A política é conservadora: Android e segurança continuam nas PRs funcionais; filtros especializados existentes não foram estreitados. Nenhum teste, passo, matriz, classificação ou ruleset removido. Não declarar validação integral até verificar a execução real das novas rotas.
+
+## Correção da cadeia de dependências Android
+
+O job ci-scope é sempre executado, inclusive na PR cumulativa, pushes e workflow_dispatch. Fora de PR documental intermediária sem pedido de campanha integral, emite run_android=true sem exigir SHAs de PR. A execução instrumentada possui condição explícita de build bem-sucedido. A auditoria só pode ser omitida quando classificação documental foi aprovada e ambos os produtores foram intencionalmente omitidos; fora disso exige sucesso dos três jobs. Falha de classificação não certifica o candidato. Omitir ci-scope no destino main foi a causa da regressão observada no run 46814404629. Preservar matriz 31/33/34/35 e todos os passos de teste. O novo teste estático protege a topologia e não substitui a comprovação real no Actions.
