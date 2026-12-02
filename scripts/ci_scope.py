@@ -29,9 +29,13 @@ def changed_paths(base_sha, head_sha):
 
 def main():
     base_ref, base_sha, head_sha, output, summary = sys.argv[1:]
-    paths = changed_paths(base_sha, head_sha)
-    subprocess.run(["git", "diff", "--check", base_sha + "..." + head_sha, "--"], check=True)
-    doc_only = documentation_only(base_ref, paths)
+    # Main, push, dispatch and explicit full campaigns take the full route.
+    # No PR SHAs are required for non-PR events.
+    doc_only = False
+    if base_ref == "feat/advanced-independent":
+        paths = changed_paths(base_sha, head_sha)
+        subprocess.run(["git", "diff", "--check", base_sha + "..." + head_sha, "--"], check=True)
+        doc_only = documentation_only(base_ref, paths)
     with Path(output).open("a", encoding="utf-8") as stream:
         stream.write("run_android=" + ("false" if doc_only else "true") + "\n")
     with Path(summary).open("a", encoding="utf-8") as stream:
