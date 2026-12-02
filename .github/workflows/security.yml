@@ -2,8 +2,11 @@ name: Security evidence
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'ci/full/**']
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
 jobs:

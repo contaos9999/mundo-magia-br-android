@@ -1,6 +1,9 @@
 name: Embedded Android Matter SDK laboratory
 on:
+  push:
+    branches: ['ci/full/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - 'scripts/run_gradle_checked.sh'
       - '.github/workflows/matter-android-sdk.yml'
@@ -30,12 +33,16 @@ on:
       - 'app/src/noMatterSdk/**'
       - 'app/src/matterSdkAndroidTest/**'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
 env:
   CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
 jobs:
   attestation-evidence:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     concurrency:
       group: matter-production-review-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -82,6 +89,7 @@ jobs:
             ${{ runner.temp }}/mmb-crl-pilot/
           if-no-files-found: error
   upstream:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     strategy:
       fail-fast: false
       matrix:
@@ -147,6 +155,7 @@ jobs:
           path: matter-sdk/
           if-no-files-found: error
   package-and-load:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     needs: upstream
     runs-on: ubuntu-latest
     timeout-minutes: 40

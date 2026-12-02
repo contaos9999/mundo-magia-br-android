@@ -1,19 +1,51 @@
 name: Android experimental
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/full/**']
   pull_request:
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
 env:
   MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
 jobs:
+  ci-scope:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_android: ${{ steps.scope.outputs.run_android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test conservative routing
+        run: python3 scripts/test_ci_scope.py
+      - id: scope
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/ci_scope.py "$BASE_REF" "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - name: Validate baseline for documentation-only changes
+        if: ${{ steps.scope.outputs.run_android == 'false' }}
+        run: |
+          sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
+          python3 scripts/audit_baseline.py "$RUNNER_TEMP/campaign-cases.csv"
+          python3 scripts/classify_remaining.py "$RUNNER_TEMP/execution-routes.csv"
   build:
+    needs: ci-scope
+    if: ${{ !cancelled() && (needs.ci-scope.result != 'success' || needs.ci-scope.outputs.run_android != 'false') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Testar roteamento conservador do CI
+        run: python3 scripts/test_ci_scope.py
       - name: Verificar decisão de repetição restrita do Gradle
         run: bash scripts/test_run_gradle_checked.sh
       - name: Verificar integridade das matrizes originais
@@ -146,7 +178,7 @@ jobs:
 
   case-audit:
     needs: [build, android-instrumented]
-    if: ${{ always() }}
+    if: ${{ always() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
