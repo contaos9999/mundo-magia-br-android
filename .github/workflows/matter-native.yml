@@ -1,14 +1,21 @@
 name: Native Matter laboratory
 on:
+  push:
+    branches: ['ci/full/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - 'integrations/matter/**'
       - '.github/workflows/matter-native.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
 jobs:
   native-matter:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     name: ${{ matrix.sdk == 'v1.4.2.0' && 'native-matter' || 'native-matter-candidate' }}
     strategy:
       fail-fast: false

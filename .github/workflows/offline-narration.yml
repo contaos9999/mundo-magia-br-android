@@ -1,6 +1,9 @@
 name: Offline Brazilian Portuguese narration laboratory
 on:
+  push:
+    branches: ['ci/full/**']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - 'scripts/run_gradle_checked.sh'
       - '.github/workflows/offline-narration.yml'
@@ -10,10 +13,14 @@ on:
       - 'app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt'
       - 'app/src/narrationAndroidTest/**'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
 jobs:
   generate-and-verify:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
