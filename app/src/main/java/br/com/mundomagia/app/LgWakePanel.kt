@@ -25,7 +25,7 @@ import kotlinx.coroutines.*
         val trust=if(mode in 0..1)PinnedTvTrust.parse(checkNotNull(target),certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return} else null
         val pass=pin.toCharArray();val secret=key.toCharArray();val host=ip;val address=mac
         pin="";key="";consent=false;busy=true;onStopAll();val generation=authority.generation();session=generation;active.set(true)
-        val access=when(mode){0,1->ProtectedScope.TV_PAIR;2->ProtectedScope.TV_POWER;else->ProtectedScope.TV_REVOKE}
+        val access=when(mode){0,1->LgNativeRemote.scope(mode==1);2->ProtectedScope.TV_POWER;else->ProtectedScope.TV_REVOKE}
         val bound=protectedActionTarget("LG_WEBOS",host,target?.fingerprint.orEmpty(),address,mode.toString())
         scope.launch{
         var grant:ProtectedSessionAuthority.Grant?=null

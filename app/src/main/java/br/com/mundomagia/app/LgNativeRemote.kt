@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 enum class LgResult { BLOCKED, NOT_CONFIRMED, ACTIVE_REPORTED, OFF_REQUEST_ACKNOWLEDGED, OFF_REQUEST_UNCERTAIN }
 object LgNativeRemote {
+    internal fun scope(off:Boolean)=if(off)ProtectedScope.TV_POWER else ProtectedScope.TV_PAIR
     internal fun registration(key:String):JSONObject{
         val manifest=JSONObject().put("manifestVersion",1).put("appVersion","1.0")
             .put("permissions",JSONArray(listOf("READ_POWER_STATE","CONTROL_POWER")))
