@@ -93,6 +93,16 @@ class EmbeddedMatterSdkTest {
             assertEquals(listOf(first),storage.pairedNodes())
             assertTrue(storage.beginPair(other))
             assertEquals(listOf(first),MatterFabricStorage(context,namespace).pairedNodes())
+            assertNull(storage.beginRemoval(first.id)) // another pending pair is unresolved
+            assertEquals(other,storage.beginRemoval(other.id))
+            assertEquals(other,MatterFabricStorage(context,namespace).pendingRemoval())
+            assertTrue(storage.confirmRemoval(other))
+            assertNull(storage.pendingPair())
+            assertNull(storage.pendingRemoval())
+            assertEquals(listOf(first),storage.pairedNodes())
+            assertEquals(first,storage.beginRemoval(first.id))
+            assertTrue(storage.confirmRemoval(first))
+            assertTrue(storage.pairedNodes().isEmpty())
         }finally{
             context.deleteSharedPreferences(namespace)
             KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}

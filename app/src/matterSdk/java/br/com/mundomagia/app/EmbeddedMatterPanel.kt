@@ -191,5 +191,32 @@ internal fun EmbeddedMatterPanel(
     Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.ON)}){Text("Ligar luz")}
     Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.OFF)}){Text("Desligar luz")}
     Button(enabled=canControl&&levelText.toIntOrNull() in 1..254,onClick={lightOperation(NativeMatterLight.Action.LEVEL)}){Text("Ajustar intensidade")}
+    var removalConsent by remember{mutableStateOf(false)}
+    LaunchedEffect(stopEpoch){removalConsent=false;listed=emptyList();selectedNode=""}
+    Checkbox(checked=removalConsent,onCheckedChange={removalConsent=it},enabled=!busy)
+    Text("Autorizo remover somente a fabric Mundo Magia deste nó, inclusive em caso de pareamento pendente.")
+    Button(enabled=!busy&&removalConsent&&pin.length==6&&selectedNode.toLongOrNull()?.let{it>0}==true,onClick={
+        val id=checkNotNull(selectedNode.toLongOrNull())
+        val pass=pin.toCharArray()
+        pin="";removalConsent=false;busy=true;stopAll()
+        val generation=authority.generation();val access=ProtectedScope.MATTER_REMOVE
+        val target=protectedActionTarget("matter-remove",id.toString())
+        scope.launch{
+            var grant:ProtectedSessionAuthority.Grant?=null
+            try{
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                grant=authority.issue(generation,access,target,verified,true)
+                val issued=grant
+                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
+                val allowed={authority.allows(issued,access,target)}
+                val result=withContext(Dispatchers.IO){EmbeddedMatterFabric.remove(context,id,allowed)}
+                if(allowed())status=when(result){
+                    EmbeddedMatterFabric.PairOutcome.DENIED->"Remoção não autorizada ou nó desconhecido."
+                    EmbeddedMatterFabric.PairOutcome.CONFIRMED->"Remoção da fabric confirmada pelo SDK; registro local atualizado."
+                    EmbeddedMatterFabric.PairOutcome.REMOTE_STATE_UNCERTAIN->"Remoção não confirmada. Registro bloqueado; não presuma remoção física."
+                }
+            }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
+        }
+    }){Text("Remover dispositivo da fabric")}
     Text(status)
 }

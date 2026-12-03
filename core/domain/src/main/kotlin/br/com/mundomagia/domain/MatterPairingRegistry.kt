@@ -7,6 +7,7 @@ object MatterPairingRegistry {
     }
     const val PENDING="mmb/pending-pair"
     const val NODES="mmb/paired-nodes"
+    const val REMOVAL="mmb/pending-removal"
     const val LIMIT=32
     fun encode(node:Node)="${node.id}|${node.vendor}|${node.product}"
     fun decode(value:String):Node{
@@ -30,5 +31,18 @@ object MatterPairingRegistry {
         val existing=nodes(raw)
         require(existing.size<LIMIT&&existing.none{it.id==node.id})
         return (existing+node).joinToString("\n",transform=::encode)
+    }
+    fun removalTarget(id:Long,raw:String?,pending:String?,removal:String?):Node{
+        require(id>0)
+        val known=nodes(raw).firstOrNull{it.id==id}
+        val incomplete=pending?.let(::decode)
+        val target=known?:incomplete?.takeIf{it.id==id}?:error("Unknown node")
+        require(removal==null||decode(removal)==target)
+        require(incomplete==null||incomplete==target)
+        return target
+    }
+    fun remainingAfterRemoval(target:Node,raw:String?,pending:String?,removal:String?):String{
+        require(removal!=null&&removalTarget(target.id,raw,pending,removal)==target)
+        return nodes(raw).filterNot{it.id==target.id}.joinToString("\n",transform=::encode)
     }
 }

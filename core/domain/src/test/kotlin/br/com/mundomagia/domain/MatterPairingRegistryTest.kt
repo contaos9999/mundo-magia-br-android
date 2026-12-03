@@ -25,4 +25,15 @@ class MatterPairingRegistryTest {
         val full=(1L..32L).map{MatterPairingRegistry.Node(it,4742,7)}.joinToString("\n",transform=MatterPairingRegistry::encode)
         assertFails{MatterPairingRegistry.begin(MatterPairingRegistry.Node(33,4742,7),full,null)}
     }
+
+    @Test fun removalRequiresExactDurableTargetAndPreservesOtherNodes(){
+        val raw=listOf(first,second).joinToString("\n",transform=MatterPairingRegistry::encode)
+        val marker=MatterPairingRegistry.encode(first)
+        assertEquals(first,MatterPairingRegistry.removalTarget(first.id,raw,null,null))
+        assertFails{MatterPairingRegistry.removalTarget(second.id,raw,null,marker)}
+        assertFails{MatterPairingRegistry.remainingAfterRemoval(first,raw,null,null)}
+        assertEquals(listOf(second),MatterPairingRegistry.nodes(MatterPairingRegistry.remainingAfterRemoval(first,raw,null,marker)))
+        assertEquals("",MatterPairingRegistry.remainingAfterRemoval(first,null,marker,marker))
+        assertFails{MatterPairingRegistry.removalTarget(second.id,raw,marker,null)}
+    }
 }

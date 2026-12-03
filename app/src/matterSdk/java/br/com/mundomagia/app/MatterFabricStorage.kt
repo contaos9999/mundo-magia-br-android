@@ -121,6 +121,7 @@ internal class MatterFabricStorage(
 
     internal fun beginPair(node:MatterPairingRegistry.Node):Boolean = synchronized(processLock){
         try{
+            require(get(MatterPairingRegistry.REMOVAL)==null)
             val value=MatterPairingRegistry.begin(node,get(MatterPairingRegistry.NODES),get(MatterPairingRegistry.PENDING))
             set(MatterPairingRegistry.PENDING,value)
             true
@@ -134,6 +135,31 @@ internal class MatterFabricStorage(
                 .remove(MatterPairingRegistry.PENDING).commit()
             if(!committed)healthy=false
             committed
+        }catch(_:Exception){healthy=false;false}
+    }
+
+    internal fun pendingRemoval():MatterPairingRegistry.Node? = synchronized(processLock){
+        get(MatterPairingRegistry.REMOVAL)?.let(MatterPairingRegistry::decode)
+    }
+
+    internal fun beginRemoval(id:Long):MatterPairingRegistry.Node? = synchronized(processLock){
+        try{
+            val node=MatterPairingRegistry.removalTarget(id,get(MatterPairingRegistry.NODES),
+                get(MatterPairingRegistry.PENDING),get(MatterPairingRegistry.REMOVAL))
+            set(MatterPairingRegistry.REMOVAL,MatterPairingRegistry.encode(node))
+            node
+        }catch(_:Exception){null}
+    }
+
+    internal fun confirmRemoval(node:MatterPairingRegistry.Node):Boolean = synchronized(processLock){
+        try{
+            val remaining=MatterPairingRegistry.remainingAfterRemoval(node,get(MatterPairingRegistry.NODES),
+                get(MatterPairingRegistry.PENDING),get(MatterPairingRegistry.REMOVAL))
+            val editor=preferences.edit().putString(MatterPairingRegistry.NODES,encrypt(MatterPairingRegistry.NODES,remaining))
+                .remove(MatterPairingRegistry.REMOVAL)
+            if(pendingPair()==node)editor.remove(MatterPairingRegistry.PENDING)
+            val ok=editor.commit();if(!ok)healthy=false
+            ok
         }catch(_:Exception){healthy=false;false}
     }
 

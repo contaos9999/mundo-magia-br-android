@@ -12,6 +12,7 @@ import chip.devicecontroller.ControllerParams
 import chip.devicecontroller.CommissionParameters
 import chip.devicecontroller.DeviceAttestationDelegate
 import chip.devicecontroller.ICDDeviceInfo
+import chip.devicecontroller.UnpairDeviceCallback
 import br.com.mundomagia.domain.MatterPairingRegistry
 import matter.onboardingpayload.OnboardingPayloadParser
 import java.security.SecureRandom
@@ -159,7 +160,7 @@ internal object EmbeddedMatterFabric {
         if(!permitted()||!prepare(context,::permitted))return PairOutcome.DENIED
         val current=runtime?:return PairOutcome.DENIED
         val storage=current.storage
-        if(runCatching{storage.pendingPair()!=null||storage.pairedNodes().size>=MatterPairingRegistry.LIMIT}.getOrDefault(true))
+        if(runCatching{storage.pendingPair()!=null||storage.pendingRemoval()!=null||storage.pairedNodes().size>=MatterPairingRegistry.LIMIT}.getOrDefault(true))
             return PairOutcome.REMOTE_STATE_UNCERTAIN
         val trust=MatterProductionTrust.load(context,vendor,product,::permitted)?:return PairOutcome.DENIED
         if(!permitted())return PairOutcome.DENIED
@@ -263,7 +264,7 @@ internal object EmbeddedMatterFabric {
         if(!authorized()||!prepare(context,authorized))return null
         return runCatching{
             val storage=checkNotNull(runtime).storage
-            storage.pairedNodes().takeIf{authorized()}
+            (storage.pairedNodes()+listOfNotNull(storage.pendingPair(),storage.pendingRemoval())).distinctBy{it.id}.takeIf{authorized()}
         }.getOrNull()
     }
 
@@ -278,8 +279,47 @@ internal object EmbeddedMatterFabric {
         }.getOrDefault(false)
         if(!permitted()||!prepare(context,::permitted))return denied
         val current=runtime?:return denied
-        if(!runCatching{current.storage.pendingPair()==null&&current.storage.pairedNodes().any{it.id==node}}.getOrDefault(false))return denied
+        if(!runCatching{current.storage.pendingPair()==null&&current.storage.pendingRemoval()==null&&current.storage.pairedNodes().any{it.id==node}}.getOrDefault(false))return denied
         return NativeMatterLight.execute(current.controller,node,endpoint,action,level,::permitted)
+    }
+
+    @Synchronized fun remove(context:Context,id:Long,authorized:()->Boolean):PairOutcome{
+        if(id<=0||!authorized()||!NativeMatterLight.idle())return PairOutcome.DENIED
+        val manager=context.getSystemService(ConnectivityManager::class.java)?:return PairOutcome.DENIED
+        val network=manager.activeNetwork?:return PairOutcome.DENIED
+        fun permitted()=runCatching{
+            val caps=manager.getNetworkCapabilities(network)
+            authorized()&&manager.activeNetwork==network&&caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }.getOrDefault(false)
+        if(!permitted()||!prepare(context,::permitted))return PairOutcome.DENIED
+        val current=runtime?:return PairOutcome.DENIED
+        val node=current.storage.beginRemoval(id)?:return PairOutcome.DENIED
+        val result=AtomicReference<Boolean?>(null)
+        var submitted=false;var confirmed=false
+        try{
+            if(!permitted())return PairOutcome.REMOTE_STATE_UNCERTAIN
+            submitted=true
+            current.controller.unpairDeviceCallback(id,object:UnpairDeviceCallback{
+                override fun onError(status:Int,remoteDeviceId:Long){if(remoteDeviceId==id)result.compareAndSet(null,false)}
+                override fun onSuccess(remoteDeviceId:Long){if(remoteDeviceId==id)result.compareAndSet(null,true)}
+            })
+            val deadline=SystemClock.elapsedRealtime()+30_000
+            while(permitted()&&SystemClock.elapsedRealtime()<deadline){
+                val answer=result.get()
+                if(answer!=null){
+                    if(answer&&permitted()&&current.storage.confirmRemoval(node)){confirmed=true;return PairOutcome.CONFIRMED}
+                    return PairOutcome.REMOTE_STATE_UNCERTAIN
+                }
+                Thread.sleep(50)
+            }
+            return PairOutcome.REMOTE_STATE_UNCERTAIN
+        }catch(_:Exception){return PairOutcome.REMOTE_STATE_UNCERTAIN}
+        catch(_:LinkageError){return PairOutcome.REMOTE_STATE_UNCERTAIN}
+        finally{
+            // A remotely accepted RemoveFabric cannot be undone. Never allow more interactions
+            // after an uncertain submission; the encrypted tombstone survives process recreation.
+            if(submitted&&!confirmed)initializationFailed=true
+        }
     }
 
     private const val LAB_VENDOR_ID = 0xFFF4
