@@ -68,6 +68,28 @@ class LanDuelLinkTest{
         }finally{host.stop()}
     }
 
+    @Test fun concurrentStopAndNetworkLossCloseListenerBeforeReturning(){
+        repeat(3){
+            val active=java.util.concurrent.atomic.AtomicBoolean(true)
+            val invites=LinkedBlockingQueue<String>()
+            val host=LanDuelLink(0,{active.get()},{},{})
+            val pool=java.util.concurrent.Executors.newFixedThreadPool(2)
+            try{
+                host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+                val invite=checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(12,TimeUnit.SECONDS)),true))
+                try{
+                    val start=java.util.concurrent.CountDownLatch(1)
+                    val first=pool.submit{start.await();active.set(false);host.stop()}
+                    val second=pool.submit{start.await();host.stop()}
+                    start.countDown()
+                    first.get(5,TimeUnit.SECONDS);second.get(5,TimeUnit.SECONDS)
+                    assertListenerClosed(invite.port)
+                    assertFalse(host.submit(DuelMove.ATTACK))
+                }finally{invite.secret.fill(0)}
+            }finally{host.stop();pool.shutdownNow()}
+        }
+    }
+
     @Test fun unauthenticatedSocketCannotKeepHandshakeOpenPastDeadline(){
         val invites=LinkedBlockingQueue<String>()
         val statuses=LinkedBlockingQueue<String>()
