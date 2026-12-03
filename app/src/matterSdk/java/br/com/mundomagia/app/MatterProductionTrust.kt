@@ -40,7 +40,7 @@ internal object MatterProductionTrust {
         val raw=Base64.getDecoder().decode(match.groupValues[1].replace(Regex("[\\r\\n\\t ]"),""))
         return DirectMatterCrl.certificate(raw)
     }
-    private fun publicV4(address:Inet4Address):Boolean{
+    internal fun publicV4(address:Inet4Address):Boolean{
         val b=address.address.map{it.toInt() and 255}
         val a=b[0];val c=b[1];val d=b[2]
         return a in 1..223&&a !in setOf(10,127)&&
@@ -137,7 +137,7 @@ internal object MatterProductionTrust {
         }
         return valid.distinctBy{DirectMatterCrl.digest(it.encoded)}.single()
     }
-    private fun directPoint(rows:List<JSONObject>,issuer:X509Certificate,isPaa:Boolean,vendor:Int,product:Int):JSONObject{
+    internal fun directPoint(rows:List<JSONObject>,issuer:X509Certificate,isPaa:Boolean,vendor:Int,product:Int):JSONObject{
         val id=DirectMatterCrl.subjectKeyId(issuer)
         val r=rows.filter{normalizeSkid(it.getString("issuerSubjectKeyID"))==id}.single()
         require(r.getBoolean("isPAA")==isPaa&&r.getInt("revocationType")==1&&r.getInt("schemaVersion")==0)

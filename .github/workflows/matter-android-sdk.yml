@@ -251,7 +251,7 @@ jobs:
           disable-animations: true
           script: >-
             bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice"
-            -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.PackagedNarrationTest
+            -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.NativeMatterLightTest,br.com.mundomagia.app.MatterProductionTrustTest,br.com.mundomagia.app.PackagedNarrationTest
             :app:connectedDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
