@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import br.com.mundomagia.domain.MatterRevocationLedger
 import chip.platform.KeyValueStoreManager
 import java.nio.ByteBuffer
 import java.security.KeyStore
@@ -74,7 +75,8 @@ internal class MatterFabricStorage(
         }
     }
 
-    override fun set(key: String, value: String) = access(key) {
+    private fun encrypt(key:String,value:String):String {
+        require(key.length in 1..128 && key.none { it.isISOControl() })
         require(value.length <= 5500)
         val plain = value.toByteArray(Charsets.UTF_8)
         try {
@@ -83,12 +85,30 @@ internal class MatterFabricStorage(
             cipher.init(Cipher.ENCRYPT_MODE, secretKey())
             check(cipher.iv.size == 12)
             cipher.updateAAD(key.toByteArray(Charsets.UTF_8))
-            val encrypted = cipher.iv + cipher.doFinal(plain)
-            check(preferences.edit().putString(key, Base64.encodeToString(encrypted, Base64.NO_WRAP)).commit())
+            return Base64.encodeToString(cipher.iv + cipher.doFinal(plain), Base64.NO_WRAP)
         } finally {
             plain.fill(0)
         }
     }
+
+    override fun set(key: String, value: String) = access(key) {
+        check(preferences.edit().putString(key, encrypt(key,value)).commit())
+    }
+
+    /** Verify all high-water marks and commit the encrypted batch under the same process lock.
+     * A failed batch never exposes a new proof. This is not protection against full app-data deletion.
+     */
+    internal fun recordRevocationEvidence(records:List<MatterRevocationLedger.Record>,now:Long):Boolean =
+        synchronized(processLock){
+            if(!healthy)return@synchronized false
+            val changes=try{MatterRevocationLedger.updates(records,now,::get)}catch(_:Exception){return@synchronized false}
+            try{
+                val editor=preferences.edit()
+                changes.forEach{(key,value)->editor.putString(key,encrypt(key,value))}
+                if(!editor.commit()){healthy=false;return@synchronized false}
+                true
+            }catch(_:Exception){healthy=false;false}
+        }
 
     override fun delete(key: String) = access(key) {
         check(preferences.edit().remove(key).commit())
