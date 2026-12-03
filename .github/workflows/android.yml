@@ -26,6 +26,8 @@ jobs:
           persist-credentials: false
       - name: Test conservative routing
         run: python3 scripts/test_ci_scope.py
+      - name: Test evidence provenance and selective reexecution
+        run: python3 scripts/test_fetch_case_evidence.py
       - id: scope
         env:
           BASE_REF: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && github.event.pull_request.base.ref || '' }}
@@ -181,22 +183,24 @@ jobs:
     needs: [ci-scope, build, android-instrumented]
     if: ${{ always() && !((github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') && needs.build.result == 'skipped' && needs.android-instrumented.result == 'skipped') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Impedir certificação se qualquer job produtor não passou
         env:
           SCOPE_RESULT: ${{ needs.ci-scope.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           ANDROID_RESULT: ${{ needs.android-instrumented.result }}
         run: test "$SCOPE_RESULT" = success && test "$BUILD_RESULT" = success && test "$ANDROID_RESULT" = success
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: case-evidence-*
-          path: evidence
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: android-test-results-*
-          path: evidence
+      - name: Selecionar artefatos dos últimos produtores efetivamente aprovados
+        env:
+          MMB_ACTIONS_TOKEN: ${{ github.token }}
+        run: python3 scripts/fetch_case_evidence.py evidence
       - name: Consolidar evidências individuais por caso, SHA e XML
         run: |
           python3 scripts/consolidate_case_evidence.py evidence consolidated-case-evidence.json
@@ -207,4 +211,5 @@ jobs:
           path: |
             consolidated-case-evidence.json
             material-adjudication.json
+            evidence/producer-provenance.json
           if-no-files-found: error
