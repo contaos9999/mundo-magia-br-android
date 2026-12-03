@@ -14,16 +14,24 @@ from cryptography.hazmat.primitives import serialization
 from audit_matter_revocation_signers import audit_point, decode_certificate, skid, akid, verify, verify_root
 from matter_crl_validation import validate_direct_crl
 
-def status(cert,root,required_urls,verified_by_url,now):
+def status(cert,root,required_points,verified_points,now):
     verify(cert,root,now)
     if not cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
         raise ValueError("expected PAI CA certificate")
     # A revoked serial from any authenticated, relevant CRL is decisive for this review.
     serial=f"{cert.serial_number:X}"
-    if any(serial in p["revoked_serial_numbers"] for url,p in verified_by_url.items() if url in required_urls):
+    if any(serial in proof["revoked_serial_numbers"] for index,proof in verified_points.items() if index in required_points):
         return "REVOKED_IN_REVIEWED_CRL"
-    if not required_urls or not required_urls.issubset(verified_by_url):
+    # Every distinct DCL record needs its own proof, even when URLs coincide.
+    if not required_points or not required_points.keys() <= verified_points.keys():
         return "INCONCLUSIVE_MISSING_CRL"
+    by_url={}
+    for index,url in required_points.items():
+        digest=verified_points[index]["sha256"]
+        if url in by_url and by_url[url]!=digest:
+            return "INCONCLUSIVE_DISTRIBUTION_SCOPE"
+        by_url[url]=digest
+    required_urls=set(by_url)
     try:
         points=cert.extensions.get_extension_for_class(x509.CRLDistributionPoints).value
     except x509.ExtensionNotFound:
@@ -72,7 +80,7 @@ def review(paa_dir,points_dir,crl_dir,out,now=None):
         if not p["isPAA"]:
             continue
         issuer=bytes.fromhex(p["issuerSubjectKeyID"].replace(":",""))
-        required.setdefault(issuer,set()).add(p["dataURL"])
+        required.setdefault(issuer,{})[i]=p["dataURL"]
         item=attempted.get(i,{})
         if item.get("state")!="DIRECT_CRL_VERIFIED_FOR_REVIEW":
             continue
@@ -83,15 +91,19 @@ def review(paa_dir,points_dir,crl_dir,out,now=None):
             if item["file"]!=f"{i}.crl" or item["url_sha256"]!=hashlib.sha256(p["dataURL"].encode()).hexdigest():
                 raise ValueError("CRL record mismatch")
             cert=decode_certificate(p["crlSignerCertificate"])
+            if cert.public_bytes(serialization.Encoding.DER)!=roots[issuer].public_bytes(serialization.Encoding.DER):
+                raise ValueError("CRL signer differs from approved PAA")
+            if p["dataDigest"] or str(p["dataFileSize"])!="0" or p["dataDigestType"]!=0:
+                raise ValueError("unsupported point digest metadata")
             data=(crl_dir/item["file"]).read_bytes()
             if hashlib.sha256(data).hexdigest()!=item["sha256"]:
                 raise ValueError("CRL digest mismatch")
             proof=validate_direct_crl(data,cert,now,p["dataURL"],target_scope="PAI")
-            if len([r for r in rows if r["issuerSubjectKeyID"].upper()==p["issuerSubjectKeyID"].upper()])>1:
+            if len([r for r in rows if r["issuerSubjectKeyID"].replace(":","").upper()==p["issuerSubjectKeyID"].replace(":","").upper()])>1:
                 idp=x509.load_der_x509_crl(data).extensions.get_extension_for_class(x509.IssuingDistributionPoint).value
                 if list(idp.full_name or [])!=[x509.UniformResourceIdentifier(p["dataURL"])]:
                     raise ValueError("partition mismatch")
-            verified.setdefault(issuer,{})[p["dataURL"]]=proof
+            verified.setdefault(issuer,{})[i]=proof
         except Exception:
             # A report never declares a missing, stale, altered, or unsupported CRL clean.
             continue
@@ -109,7 +121,7 @@ def review(paa_dir,points_dir,crl_dir,out,now=None):
                 continue
             seen.add(cert_hash)
             issuer=skid(root)
-            decision=status(cert,root,required.get(issuer,set()),verified.get(issuer,{}),now)
+            decision=status(cert,root,required.get(issuer,{}),verified.get(issuer,{}),now)
             results.append({"source_index":i,"certificate_sha256":cert_hash,"pai_skid":skid(cert).hex(),
                             "paa_skid":issuer.hex(),"status":decision})
         except Exception:

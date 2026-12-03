@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from collections import Counter, defaultdict
 
 from cryptography import x509
-from matter_crl_validation import validate_direct_crl
+from matter_crl_validation import CrlFreshnessError, validate_direct_crl
 from audit_matter_revocation_signers import decode_certificate
 
 # Host inventory reviewed from production DCL artifact 15479084665.
@@ -107,6 +107,7 @@ def reason(exc):
           "CRL size outside bound","CRL authority mismatch","multiple distribution points not bound",
           "Invalid CRL input","Noncanonical CRL","CRL issuer mismatch","CRL signer outside validity",
           "Signer not authorized for CRL","CRL authority key mismatch","CRL missing freshness or expired",
+          "CRL nextUpdate missing","CRL invalid update interval","CRL thisUpdate in future","CRL nextUpdate expired",
           "Unsupported CRL signature algorithm","Delta CRL requires full RFC5280 processing",
           "Restricted CRL scope not implemented","CRL distribution point mismatch",
           "Unknown critical CRL extension","Invalid revoked certificate entry","Indirect or unsupported critical entry",
@@ -136,7 +137,7 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
     started=time.monotonic()
     last_request={}
     suspended_hosts=set()
-    issuer_counts=Counter(p["issuerSubjectKeyID"].upper() for p in rows)
+    issuer_counts=Counter(p["issuerSubjectKeyID"].replace(":","").upper() for p in rows)
     selected=all_points(rows) if full else select(rows,audit)
     for i in selected:
         if time.monotonic()-started>=budget_seconds:
@@ -165,7 +166,7 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
             if proof["issuer_skid"]!=a["authority_skid"]:
                 raise ValueError("CRL authority mismatch")
             # Multiple distribution points need explicit partition matching even for a direct CRL.
-            same=issuer_counts[p["issuerSubjectKeyID"].upper()]
+            same=issuer_counts[p["issuerSubjectKeyID"].replace(":","").upper()]
             if same>1:
                 crl=x509.load_der_x509_crl(raw)
                 idp=crl.extensions.get_extension_for_class(x509.IssuingDistributionPoint).value
@@ -179,6 +180,8 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
             if download is fetch and why in ("HTTP status 429","HTTP status 503"):
                 suspended_hosts.add(destination(p["dataURL"]).hostname)
             result.update(state="UNRESOLVED",reason=why)
+            if isinstance(exc,CrlFreshnessError):
+                result["signed_freshness_diagnostic"]=exc.evidence
         results.append(result)
     counts=dict(Counter(r["state"] for r in results))
     report={"points_total":len(rows),"attempted":len(results),"not_attempted":len(rows)-len(results),
