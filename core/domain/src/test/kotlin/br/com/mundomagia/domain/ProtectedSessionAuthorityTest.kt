@@ -72,6 +72,76 @@ class ProtectedSessionAuthorityTest{
     }finally{release.countDown();pool.shutdownNow()}
  }
 
+ @Test fun revocationCancelsOnlyTheWatchedGrantAndCanBeDetached(){
+    var now=100L
+    val a=ProtectedSessionAuthority{now}
+    val first=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true,10))
+    var cancellations=0
+    assertNull(a.watchRevocation(first,ProtectedScope.TV_PAIR,"tv:b"){cancellations++})
+    val watch=assertNotNull(a.watchRevocation(first,ProtectedScope.TV_PAIR,"tv:a"){cancellations++})
+    assertNull(a.watchRevocation(first,ProtectedScope.TV_PAIR,"tv:a"){fail("duplicate watch")})
+    a.revoke(first)
+    a.revoke(first)
+    watch.close()
+    assertEquals(1,cancellations)
+    val second=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true,10))
+    val detached=assertNotNull(a.watchRevocation(second,ProtectedScope.TV_PAIR,"tv:a"){cancellations++})
+    detached.close()
+    a.revoke(first)
+    a.revokeAll()
+    assertEquals(1,cancellations)
+    val third=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true,10))
+    now=110
+    assertNull(a.watchRevocation(third,ProtectedScope.TV_PAIR,"tv:a"){fail("expired watch")})
+ }
+
+ @Test fun socketInstallationAndRevocationAreOrdered(){
+    val a=ProtectedSessionAuthority{100}
+    val g=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true))
+    val entered=java.util.concurrent.CountDownLatch(1)
+    val release=java.util.concurrent.CountDownLatch(1)
+    val pool=java.util.concurrent.Executors.newFixedThreadPool(2)
+    var installed=false
+    var cancelled=false
+    val watch=assertNotNull(a.watchRevocation(g,ProtectedScope.TV_PAIR,"tv:a"){cancelled=installed})
+    try{
+        val start=pool.submit<Boolean>{a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){
+            entered.countDown();release.await();installed=true;true
+        }}
+        assertTrue(entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        val stop=pool.submit<Int>{a.revokeAll()}
+        release.countDown()
+        assertTrue(start.get(2,java.util.concurrent.TimeUnit.SECONDS))
+        stop.get(2,java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(cancelled)
+        assertFalse(a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){fail("revoked socket started")})
+    }finally{release.countDown();watch.close();pool.shutdownNow()}
+ }
+
+ @Test fun cancellationCannotHoldTheAuthorityLock(){
+    val a=ProtectedSessionAuthority{100}
+    val g=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true))
+    val cancelling=java.util.concurrent.CountDownLatch(1)
+    val release=java.util.concurrent.CountDownLatch(1)
+    val pool=java.util.concurrent.Executors.newFixedThreadPool(2)
+    val watch=assertNotNull(a.watchRevocation(g,ProtectedScope.TV_PAIR,"tv:a"){
+        cancelling.countDown();release.await()
+    })
+    try{
+        val stop=pool.submit<Int>{a.revokeAll()}
+        assertTrue(cancelling.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        val decision=pool.submit<Boolean>{a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){fail("revoked dispatch")}}
+        assertFalse(decision.get(2,java.util.concurrent.TimeUnit.SECONDS))
+        val next=pool.submit<ProtectedSessionAuthority.Grant?>{
+            a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:b",true,true)
+        }.get(2,java.util.concurrent.TimeUnit.SECONDS)
+        assertNotNull(next)
+        assertTrue(a.allows(next,ProtectedScope.TV_PAIR,"tv:b"))
+        release.countDown()
+        stop.get(2,java.util.concurrent.TimeUnit.SECONDS)
+    }finally{release.countDown();watch.close();pool.shutdownNow()}
+ }
+
  @Test fun revokingCentralGrantStopsRemainingResidentialActions() {
     val now = 100L
     val wall = java.time.Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()

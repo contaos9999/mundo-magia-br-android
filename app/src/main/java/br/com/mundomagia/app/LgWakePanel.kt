@@ -5,17 +5,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
 
 @Composable fun LgWakePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val context=LocalContext.current;val credentials=remember(context){TvCredentialVault(context)};val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
+    val panelGrant=remember{AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember{mutableStateOf<Int?>(null)}
     var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
     var mac by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);pin="";key="";consent=false}}
-    DisposableEffect(Unit){onDispose{active.set(false);authority.revokeAll()}}
+    DisposableEffect(Unit){onDispose{active.set(false);authority.revoke(panelGrant.getAndSet(null))}}
     fun execute(mode:Int){
         if(busy||!consent||pin.length!=6)return
         val target=if(mode!=2)NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,ip,fingerprint) else null
@@ -29,7 +31,7 @@ import kotlinx.coroutines.*
         var grant:ProtectedSessionAuthority.Grant?=null
         try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
             val permitted={active.get()&&authority.allows(issued,access,bound)}
             val result=withContext(Dispatchers.IO){
                 if(!permitted())return@withContext "Autorização recusada."
@@ -42,7 +44,8 @@ import kotlinx.coroutines.*
                     val saved=if(secret.isEmpty()&&verified&&permitted())credentials.read(device,true) else null
                     try{when(LgNativeRemote.run(device,checkNotNull(trust),saved?:secret,mode==1,verified,true,onRegistered={registered->
                         permitted()&&credentials.save(device,registered,verified,generation)
-                    },active=permitted,dispatch={enqueue->authority.dispatch(issued,access,bound,enqueue)})){
+                    },active=permitted,dispatch={enqueue->authority.dispatch(issued,access,bound,enqueue)},
+                        watchRevocation={cancel->authority.watchRevocation(issued,access,bound,cancel)})){
                     LgResult.BLOCKED->"Operação bloqueada."
                     LgResult.NOT_CONFIRMED->"Pareamento, permissão ou estado não confirmado."
                     LgResult.ACTIVE_REPORTED->"TV informa estado ativo."
@@ -52,7 +55,7 @@ import kotlinx.coroutines.*
                 }
             }
             if(active.get()&&authority.generation()==generation)status=result
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
     }
     AccessibleSectionTitle("LG direto e despertar TV na rede local")
     Text("LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
@@ -67,6 +70,6 @@ import kotlinx.coroutines.*
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}){Text("LG: parear e solicitar desligamento")}
     OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}){Text("Enviar wake uma vez")}
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(3)}){Text("Revogar chave LG local")}
-    OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação cancelada; comando já enviado pode ter efeito."}){Text("Cancelar")}
+    OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}){Text("Cancelar")}
     Text(status)
 }

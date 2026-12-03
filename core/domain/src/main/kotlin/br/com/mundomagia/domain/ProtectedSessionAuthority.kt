@@ -21,15 +21,24 @@ enum class ProtectedScope(val maximumMs:Long) {
 }
 class ProtectedSessionAuthority(private val monotonic:()->Long){
     class Grant internal constructor(internal val generation:Int,internal val scope:ProtectedScope,
-        internal val target:String,internal val issued:Long,internal val expires:Long)
+        internal val target:String,internal val issued:Long,internal val expires:Long) {
+        internal var onRevoked:(()->Unit)?=null
+    }
     private var epoch=0
     private var current:Grant?=null
     @Synchronized fun generation()=epoch
-    @Synchronized fun revokeAll():Int{
-        current=null
-        // Wrap only after clearing the grant; reference equality prevents stale reuse.
-        epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
-        return epoch
+    fun revokeAll():Int{
+        val (next,cancel)=synchronized(this){
+            val revoked=current
+            current=null
+            // Wrap only after clearing the grant; reference equality prevents stale reuse.
+            epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
+            val callback=revoked?.onRevoked
+            if(revoked!=null)revoked.onRevoked=null
+            epoch to callback
+        }
+        cancel?.invoke()
+        return next
     }
     @Synchronized fun issue(expected:Int,scope:ProtectedScope,target:String,pinVerified:Boolean,explicit:Boolean,
         durationMs:Long=scope.maximumMs):Grant?{
@@ -46,8 +55,24 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     @Synchronized fun dispatch(grant:Grant?,scope:ProtectedScope,target:String,enqueue:()->Boolean):Boolean {
         return allows(grant,scope,target)&&enqueue()
     }
-    @Synchronized fun revoke(grant:Grant?){
-        if(grant!=null&&grant===current)current=null
+    /** A revocation callback may run concurrently with operations for a newer grant. */
+    @Synchronized fun watchRevocation(grant:Grant?,scope:ProtectedScope,target:String,cancel:()->Unit):AutoCloseable? {
+        if(!allows(grant,scope,target)||grant?.onRevoked!=null)return null
+        checkNotNull(grant).onRevoked=cancel
+        return AutoCloseable {
+            synchronized(this) {
+                if(grant.onRevoked===cancel)grant.onRevoked=null
+            }
+        }
+    }
+    fun revoke(grant:Grant?){
+        val cancel=synchronized(this){
+            if(grant!=null&&grant===current){
+                current=null
+                grant.onRevoked.also{grant.onRevoked=null}
+            }else null
+        }
+        cancel?.invoke()
     }
 }
 

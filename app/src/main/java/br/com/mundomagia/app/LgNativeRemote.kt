@@ -41,7 +41,7 @@ object LgNativeRemote {
             .build()
     }
 
-    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean,dispatch:((()->Boolean)->Boolean)):LgResult{
+    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean,dispatch:((()->Boolean)->Boolean),watchRevocation:((()->Unit)->AutoCloseable?)):LgResult{
         if(target.brand!=NativeTvBrand.LG_WEBOS||!pinVerified||!consent||!active()||key.size>256||key.any{it.isWhitespace()||it.isISOControl()})return LgResult.BLOCKED
         if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
         val client = pinnedClient(target, trust)
@@ -49,7 +49,10 @@ object LgNativeRemote {
         val secret=String(key)
         val deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(45)
         fun permitted()=active()&&System.nanoTime()<deadline
-        val socket=client.newWebSocket(Request.Builder().url("wss://"+target.ip+":3001/").build(),object:WebSocketListener(){
+        val socket=AtomicReference<WebSocket?>(null)
+        val watch=watchRevocation{socket.get()?.cancel();latch.countDown()}
+        if(watch==null){client.dispatcher.executorService.shutdown();client.connectionPool.evictAll();return LgResult.BLOCKED}
+        val listener=object:WebSocketListener(){
             private var phase=0
             private fun finish(s:WebSocket){s.close(1000,null);latch.countDown()}
             override fun onOpen(s:WebSocket,response:Response){
@@ -89,11 +92,17 @@ object LgNativeRemote {
             }
             override fun onFailure(s:WebSocket,t:Throwable,response:Response?){latch.countDown()}
             override fun onClosed(s:WebSocket,code:Int,reason:String){latch.countDown()}
-        })
+        }
         try{
+            if(!dispatch{
+                if(!permitted())false else {
+                    socket.set(client.newWebSocket(Request.Builder().url("wss://"+target.ip+":3001/").build(),listener))
+                    true
+                }
+            })return LgResult.BLOCKED
             while(permitted()&&!latch.await(100,TimeUnit.MILLISECONDS)){}
         }catch(_:InterruptedException){Thread.currentThread().interrupt()}
-        finally{socket.cancel();client.dispatcher.executorService.shutdown();client.connectionPool.evictAll()}
+        finally{socket.get()?.cancel();watch.close();client.dispatcher.executorService.shutdown();client.connectionPool.evictAll()}
         return outcome.get()
     }
 }
