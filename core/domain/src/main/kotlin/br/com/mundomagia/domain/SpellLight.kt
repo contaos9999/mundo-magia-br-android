@@ -4,13 +4,16 @@ import java.util.UUID
 
 enum class LightProvider { HOME_ASSISTANT, MATTER_VIA_HOME_ASSISTANT, PHILIPS_HUE }
 data class LightTarget private constructor(val provider:LightProvider,val base:String,val resource:String) {
+    init { require(normalized(provider,base,resource)==(base to resource)) }
     companion object {
-        fun parse(provider:LightProvider,url:String,resource:String):LightTarget? {
+        private fun normalized(provider:LightProvider,url:String,resource:String):Pair<String,String>? {
             val ep=HomeEndpoint.parse(url,if(provider==LightProvider.PHILIPS_HUE)"light.hue" else resource)?:return null
             if(ep.domain!="light")return null
             val id=if(provider==LightProvider.PHILIPS_HUE)runCatching{UUID.fromString(resource.trim()).toString()}.getOrNull()?.takeIf{it==resource.trim().lowercase()}?:return null else ep.entity
-            return LightTarget(provider,ep.base,id)
+            return ep.base to id
         }
+        fun parse(provider:LightProvider,url:String,resource:String):LightTarget? =
+            normalized(provider,url,resource)?.let{(base,id)->LightTarget(provider,base,id)}
     }
 }
 enum class LightOperation { ON, OFF }

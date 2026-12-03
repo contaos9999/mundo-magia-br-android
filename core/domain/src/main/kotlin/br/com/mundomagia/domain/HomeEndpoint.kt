@@ -3,11 +3,12 @@ package br.com.mundomagia.domain
 import java.net.URI
 
 data class HomeEndpoint private constructor(val base:String,val entity:String) {
+    init { require(normalized(base,entity)==(base to entity)) }
     val domain get()=entity.substringBefore('.')
     val statePath get()="/api/states/"+entity
     fun powerPath(on:Boolean)="/api/services/"+domain+"/"+if(on)"turn_on" else "turn_off"
     companion object {
-        fun parse(url:String,entity:String):HomeEndpoint? = runCatching{
+        private fun normalized(url:String,entity:String):Pair<String,String>? = runCatching{
             val uri=URI(url.trim())
             require(uri.scheme=="https"&&uri.userInfo==null&&uri.rawQuery==null&&uri.rawFragment==null&&uri.rawPath in listOf("","/"))
             val host=uri.host?:error("host")
@@ -15,8 +16,10 @@ data class HomeEndpoint private constructor(val base:String,val entity:String) {
             require(a.size==4 && (a[0]==10||a[0]==192&&a[1]==168||a[0]==172&&a[1] in 16..31))
             require(uri.port==-1||uri.port in 1..65535)
             val e=entity.trim();require(e.matches(Regex("(light|media_player)\\.[a-z0-9_]{1,80}")))
-            HomeEndpoint("https://"+host+(if(uri.port==-1)"" else ":"+uri.port),e)
+            ("https://"+host+(if(uri.port==-1)"" else ":"+uri.port)) to e
         }.getOrNull()
+        fun parse(url:String,entity:String):HomeEndpoint? =
+            normalized(url,entity)?.let{(base,id)->HomeEndpoint(base,id)}
     }
 }
 enum class HomeOperation { READ, TURN_ON, TURN_OFF }

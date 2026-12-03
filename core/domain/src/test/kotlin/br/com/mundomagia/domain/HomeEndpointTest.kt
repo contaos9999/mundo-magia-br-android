@@ -8,6 +8,24 @@ class HomeEndpointTest {
     for(url in listOf("http://192.168.1.10","https://example.com","https://127.0.0.1","https://192.168.1.10@evil.com","https://192.168.1.10/api","https://8.8.8.8","https://192.168.1.10?x=y"))assertNull(HomeEndpoint.parse(url,"light.sala"))
     assertNull(HomeEndpoint.parse("https://192.168.1.10","lock.porta"))
  }
+ @Test fun copiesCannotBypassValidatedNetworkTargets(){
+    val home=checkNotNull(HomeEndpoint.parse("https://192.168.1.10","light.sala"))
+    assertEquals("light.cozinha",home.copy(entity="light.cozinha").entity)
+    assertFailsWith<IllegalArgumentException>{home.copy(base="https://example.com")}
+    assertFailsWith<IllegalArgumentException>{home.copy(entity="lock.porta")}
+    val tv=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.1.10","a".repeat(64)))
+    assertEquals("192.168.1.11",tv.copy(ip="192.168.1.11").ip)
+    assertFailsWith<IllegalArgumentException>{tv.copy(ip="8.8.8.8")}
+    assertFailsWith<IllegalArgumentException>{tv.copy(fingerprint="invalid")}
+    val light=checkNotNull(LightTarget.parse(LightProvider.HOME_ASSISTANT,"https://192.168.1.10","light.sala"))
+    assertEquals("light.cozinha",light.copy(resource="light.cozinha").resource)
+    assertFailsWith<IllegalArgumentException>{light.copy(base="https://example.com")}
+    assertFailsWith<IllegalArgumentException>{light.copy(resource="media_player.tv")}
+    val diagnostic=checkNotNull(ResidentialDiagnosticEndpoint.parse("https://192.168.1.10","switch.plug"))
+    assertEquals("climate.room",diagnostic.copy(entity="climate.room").entity)
+    assertFailsWith<IllegalArgumentException>{diagnostic.copy(base="https://example.com")}
+    assertFailsWith<IllegalArgumentException>{diagnostic.copy(entity="lock.porta")}
+ }
  @Test fun explicitAuthorizationAndReadback(){
     val ep=HomeEndpoint.parse("https://192.168.1.10","light.sala")!!
     var writes=0;var reads=0;var observed="off"
