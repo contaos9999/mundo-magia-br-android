@@ -43,8 +43,11 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
         try{
             if(enrolled() || !PinRules.valid(pin) || !pin.contentEquals(confirmation))return@synchronized false
             val salt=ByteArray(32).also{SecureRandom().nextBytes(it)}
-            val v=verifier(pin,salt,true)
-            return@synchronized prefs.edit().putString("salt",enc(salt)).putString("verifier",enc(v)).putInt("failures",0).putLong("last",0).putLong("until",0).commit()
+            try{
+                val v=verifier(pin,salt,true)
+                try{return@synchronized prefs.edit().putString("salt",enc(salt)).putString("verifier",enc(v)).putInt("failures",0).putLong("last",0).putLong("until",0).commit()}
+                finally{v.fill(0)}
+            }finally{salt.fill(0)}
         }finally{pin.fill('\u0000');confirmation.fill('\u0000')}
     }
     fun verify(pin:CharArray):Boolean = synchronized(processLock) {
@@ -54,16 +57,20 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
             val until=prefs.getLong("until",0);val last=prefs.getLong("last",0)
             if(PinRules.blocked(now,until,last))return@synchronized false
             val salt=dec(prefs.getString("salt",null)?:return@synchronized false)
-            val expected=dec(prefs.getString("verifier",null)?:return@synchronized false)
-            if(salt.size!=32 || expected.size!=32)return@synchronized false
-            val count=if(until>0 && now>=until)0 else prefs.getInt("failures",0).coerceIn(0,5)
-            // Persist the attempt before deriving; interrupted verification still consumes one.
-            val next=(count+1).coerceAtMost(5)
-            if(!prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",if(PinRules.lockout(next)>0)now+PinRules.lockout(next) else 0L).commit())return@synchronized false
-            val actual=verifier(pin,salt,false)
-            val ok=try{MessageDigest.isEqual(expected,actual)}finally{actual.fill(0)}
-            if(!ok)return@synchronized false
-            return@synchronized prefs.edit().putInt("failures",0).putLong("last",now).putLong("until",0).commit()
+            try{
+                val expected=dec(prefs.getString("verifier",null)?:return@synchronized false)
+                try{
+                    if(salt.size!=32 || expected.size!=32)return@synchronized false
+                    val count=if(until>0 && now>=until)0 else prefs.getInt("failures",0).coerceIn(0,5)
+                    // Persist the attempt before deriving; interrupted verification still consumes one.
+                    val next=(count+1).coerceAtMost(5)
+                    if(!prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",if(PinRules.lockout(next)>0)now+PinRules.lockout(next) else 0L).commit())return@synchronized false
+                    val actual=verifier(pin,salt,false)
+                    val ok=try{MessageDigest.isEqual(expected,actual)}finally{actual.fill(0)}
+                    if(!ok)return@synchronized false
+                    return@synchronized prefs.edit().putInt("failures",0).putLong("last",now).putLong("until",0).commit()
+                }finally{expected.fill(0)}
+            }finally{salt.fill(0)}
         }finally{pin.fill('\u0000')}
     }
 }
