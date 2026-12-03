@@ -9,6 +9,14 @@ import chip.devicecontroller.CommissioningWindowStatus
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import chip.devicecontroller.ChipDeviceController
 import chip.devicecontroller.ControllerParams
+import chip.devicecontroller.CommissionParameters
+import chip.devicecontroller.DeviceAttestationDelegate
+import chip.devicecontroller.ICDDeviceInfo
+import br.com.mundomagia.domain.MatterPairingRegistry
+import matter.onboardingpayload.OnboardingPayloadParser
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import chip.platform.AndroidBleManager
 import chip.platform.AndroidChipPlatform
 import chip.platform.AndroidNfcCommissioningManager
@@ -126,6 +134,129 @@ internal object EmbeddedMatterFabric {
             if(started&&!stopped)initializationFailed=true
         }
         return result?.takeIf{stopped&&permitted()&&!initializationFailed}
+    }
+
+    enum class PairOutcome{DENIED,CONFIRMED,REMOTE_STATE_UNCERTAIN}
+    private data class Attested(val pointer:Long,val dac:ByteArray,val pai:ByteArray)
+
+    /** Experimental on-network commissioning. No BLE/Thread provisioning or auto retry.
+     * No completion can be reported without native attestation, the exact session and durable registry.
+     */
+    @Synchronized
+    fun pairOnNetwork(context:Context,code:String,authorized:()->Boolean):PairOutcome{
+        if(!authorized()||initializationFailed||code.length !in 5..256||!code.startsWith("MT:"))return PairOutcome.DENIED
+        val payload=runCatching{OnboardingPayloadParser().parseQrCode(code)}.getOrNull()?:return PairOutcome.DENIED
+        val vendor=payload.vendorId;val product=payload.productId
+        if(vendor !in 1..0xFFEF||product !in 1..65535)return PairOutcome.DENIED
+        val manager=context.getSystemService(ConnectivityManager::class.java)?:return PairOutcome.DENIED
+        val network=manager.activeNetwork?:return PairOutcome.DENIED
+        val alive=AtomicBoolean(true)
+        fun permitted():Boolean=runCatching{
+            val caps=manager.getNetworkCapabilities(network)
+            alive.get()&&authorized()&&manager.activeNetwork==network&&caps!=null&&
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }.getOrDefault(false)
+        if(!permitted()||!prepare(context,::permitted))return PairOutcome.DENIED
+        val current=runtime?:return PairOutcome.DENIED
+        val storage=current.storage
+        if(runCatching{storage.pendingPair()!=null||storage.pairedNodes().size>=MatterPairingRegistry.LIMIT}.getOrDefault(true))
+            return PairOutcome.REMOTE_STATE_UNCERTAIN
+        val trust=MatterProductionTrust.load(context,vendor,product,::permitted)?:return PairOutcome.DENIED
+        if(!permitted())return PairOutcome.DENIED
+        val controller=current.controller
+        val node=runCatching{
+            val used=storage.pairedNodes().map{it.id}.toSet()
+            var id:Long
+            do{id=SecureRandom().nextLong() and Long.MAX_VALUE}while(id==0L||id in used)
+            MatterPairingRegistry.Node(id,vendor,product)
+        }.getOrNull()?:return PairOutcome.DENIED
+        val attested=AtomicReference<Attested?>(null)
+        val completed=AtomicReference<Long?>(null)
+        val failed=AtomicBoolean(false)
+        val listener=object:ChipDeviceController.CompletionListener{
+            override fun onConnectDeviceComplete(){}
+            override fun onStatusUpdate(status:Int){}
+            override fun onPairingComplete(errorCode:Long){if(errorCode!=0L)failed.set(true)}
+            override fun onPairingDeleted(errorCode:Long){}
+            override fun onCommissioningComplete(nodeId:Long,errorCode:Long){
+                if(nodeId==node.id&&!completed.compareAndSet(null,errorCode))failed.set(true)
+            }
+            override fun onReadCommissioningInfo(vendorId:Int,productId:Int,wifiEndpointId:Int,threadEndpointId:Int){
+                if(vendorId!=vendor||productId!=product)failed.set(true)
+            }
+            override fun onCommissioningStatusUpdate(nodeId:Long,stage:String,errorCode:Long){
+                if(nodeId==node.id&&errorCode!=0L)failed.set(true)
+            }
+            override fun onCommissioningStageStart(nodeId:Long,stage:String){}
+            override fun onNotifyChipConnectionClosed(){}
+            override fun onCloseBleComplete(){}
+            override fun onError(error:Throwable){failed.set(true)}
+            override fun onOpCSRGenerationComplete(csr:ByteArray){}
+            override fun onICDRegistrationInfoRequired(){failed.set(true)}
+            override fun onICDRegistrationComplete(errorCode:Long,icdDeviceInfo:ICDDeviceInfo?){if(errorCode!=0L)failed.set(true)}
+        }
+        var pending=false
+        var confirmed=false
+        var started=false
+        try{
+            controller.setCompletionListener(listener)
+            controller.setAttestationTrustStoreDelegate(trust,trust.cdTrustKeys())
+            controller.setDeviceAttestationDelegate(90,DeviceAttestationDelegate{ptr,info,error->
+                // Never enter JNI or wait on the UI from this stack-thread callback.
+                if(error!=0L||ptr==0L||info==null||!permitted()||info.vendorId!=vendor||info.productId!=product){
+                    failed.set(true)
+                }else{
+                    val dac=info.getDAC();val pai=info.getPAI();val cd=info.certificationDeclaration
+                    if(dac==null||pai==null||cd==null||cd.isEmpty()||cd.size>8192||
+                        !trust.hasCurrentRevocationEvidence(dac,pai)||
+                        !attested.compareAndSet(null,Attested(ptr,dac.clone(),pai.clone())))failed.set(true)
+                }
+            })
+            if(!permitted())return PairOutcome.DENIED
+            // Persist the exact pending node before any remote operation. It is not a paired node.
+            pending=storage.beginPair(node)
+            if(!pending)return PairOutcome.DENIED
+            if(!permitted())return PairOutcome.REMOTE_STATE_UNCERTAIN
+            started=true
+            controller.pairDeviceWithCode(node.id,code,true,true,CommissionParameters.Builder().build())
+            val deadline=SystemClock.elapsedRealtime()+90_000L
+            var continued=false
+            while(permitted()&&!failed.get()&&SystemClock.elapsedRealtime()<deadline){
+                val result=completed.get()
+                if(result!=null){
+                    val proof=attested.get()
+                    if(result==0L&&continued&&proof!=null&&permitted()&&
+                        trust.hasCurrentRevocationEvidence(proof.dac,proof.pai)&&storage.confirmPair(node)){
+                        confirmed=true
+                        return PairOutcome.CONFIRMED
+                    }
+                    return PairOutcome.REMOTE_STATE_UNCERTAIN
+                }
+                val proof=attested.get()
+                if(proof!=null&&!continued){
+                    if(controller.getDeviceBeingCommissionedPointer(node.id)!=proof.pointer||
+                        !permitted()||!trust.hasCurrentRevocationEvidence(proof.dac,proof.pai))return PairOutcome.REMOTE_STATE_UNCERTAIN
+                    continued=true
+                    // false preserves the native attestation result; no override is allowed in our SDK.
+                    controller.continueCommissioning(proof.pointer,false)
+                }
+                Thread.sleep(50)
+            }
+            return PairOutcome.REMOTE_STATE_UNCERTAIN
+        }catch(_:Exception){return if(pending)PairOutcome.REMOTE_STATE_UNCERTAIN else PairOutcome.DENIED}
+        catch(_:LinkageError){initializationFailed=true;return if(pending)PairOutcome.REMOTE_STATE_UNCERTAIN else PairOutcome.DENIED}
+        finally{
+            alive.set(false)
+            if(started&&!confirmed){
+                // An already transmitted request can still take effect. Keep the pending record,
+                // disable this runtime and do not retry or replace the verifier mid-operation.
+                runCatching{controller.stopDevicePairing(node.id)}
+                initializationFailed=true
+            }else{
+                val reset=runCatching{controller.setAttestationTrustStoreDelegate(AttestationTrustStoreDelegate{null});true}.getOrDefault(false)
+                if(!reset)initializationFailed=true
+            }
+        }
     }
 
     private const val LAB_VENDOR_ID = 0xFFF4

@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -26,11 +27,12 @@ internal fun EmbeddedMatterPanel(
     var pin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var qr by remember { mutableStateOf("") }
+    var pairConsent by remember{mutableStateOf(false)}
     var status by remember { mutableStateOf("Fabric local ainda não aberta nesta sessão.") }
     var found by remember { mutableStateOf<List<EmbeddedMatterFabric.Advertisement>>(emptyList()) }
     var scanGeneration by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(stopEpoch){if(scanGeneration!=stopEpoch)found=emptyList()}
-    LaunchedEffect(stopEpoch) { pin = "";qr="" }
+    LaunchedEffect(stopEpoch) { pin = "";qr="";pairConsent=false }
 
     AccessibleSectionTitle("Matter no Android")
     OutlinedTextField(
@@ -116,5 +118,31 @@ internal fun EmbeddedMatterPanel(
             }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
         }
     }){Text("Revisar confiança de produção")}
+    Text("Laboratório nativo: somente equipamento já conectado à rede. Um resultado remoto incerto bloqueia nova tentativa; não reinicie nem redefina o dispositivo automaticamente.")
+    Checkbox(checked=pairConsent,onCheckedChange={pairConsent=it},enabled=!busy)
+    Text("Autorizo o pareamento experimental na fabric local.")
+    Button(enabled=!busy&&pairConsent&&pin.length==6&&qr.startsWith("MT:"),onClick={
+        val code=qr;val pass=pin.toCharArray()
+        qr="";pin="";pairConsent=false;busy=true;stopAll()
+        val generation=authority.generation()
+        val access=ProtectedScope.MATTER_PAIR
+        val target=protectedActionTarget("matter-pair",code)
+        scope.launch{
+            var grant:ProtectedSessionAuthority.Grant?=null
+            try{
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                grant=authority.issue(generation,access,target,verified,true)
+                val issued=grant
+                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
+                val allowed={authority.allows(issued,access,target)}
+                val result=withContext(Dispatchers.IO){EmbeddedMatterFabric.pairOnNetwork(context,code,allowed)}
+                if(allowed())status=when(result){
+                    EmbeddedMatterFabric.PairOutcome.DENIED->"Pareamento não iniciado; confiança ou autorização indisponível."
+                    EmbeddedMatterFabric.PairOutcome.CONFIRMED->"Pareamento confirmado pelo SDK e registro local; valide o equipamento fisicamente."
+                    EmbeddedMatterFabric.PairOutcome.REMOTE_STATE_UNCERTAIN->"Estado remoto incerto. Nova tentativa bloqueada; não assuma que o equipamento foi removido."
+                }
+            }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
+        }
+    }){Text("Parear na rede (experimental)")}
     Text(status)
 }

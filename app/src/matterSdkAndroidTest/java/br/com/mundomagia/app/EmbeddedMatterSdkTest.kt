@@ -2,6 +2,7 @@ package br.com.mundomagia.app
 
 import android.content.Context
 import chip.devicecontroller.AttestationTrustStoreDelegate
+import br.com.mundomagia.domain.MatterPairingRegistry
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.security.KeyStore
@@ -71,4 +72,30 @@ class EmbeddedMatterSdkTest {
         }
     }
 
+
+    @Test fun pendingPairIsEncryptedDurableAndRequiresExactConfirmation(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val namespace="mmb_pair_fixture_${UUID.randomUUID()}"
+        val prefs=context.getSharedPreferences(namespace,Context.MODE_PRIVATE)
+        val alias="br.com.mundomagia.$namespace"
+        try{
+            val first=MatterPairingRegistry.Node(12345,4742,7)
+            val other=MatterPairingRegistry.Node(23456,4911,8)
+            val storage=MatterFabricStorage(context,namespace)
+            assertTrue(storage.beginPair(first))
+            assertTrue(storage.pairedNodes().isEmpty())
+            assertFalse(prefs.getString(MatterPairingRegistry.PENDING,"")!!.contains("12345|4742|7"))
+            val reopened=MatterFabricStorage(context,namespace)
+            assertEquals(first,reopened.pendingPair())
+            assertFalse(reopened.beginPair(other))
+            assertTrue(reopened.confirmPair(first))
+            assertNull(storage.pendingPair())
+            assertEquals(listOf(first),storage.pairedNodes())
+            assertTrue(storage.beginPair(other))
+            assertEquals(listOf(first),MatterFabricStorage(context,namespace).pairedNodes())
+        }finally{
+            context.deleteSharedPreferences(namespace)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+        }
+    }
 }

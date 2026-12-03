@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import br.com.mundomagia.domain.MatterRevocationLedger
+import br.com.mundomagia.domain.MatterPairingRegistry
 import chip.platform.KeyValueStoreManager
 import java.nio.ByteBuffer
 import java.security.KeyStore
@@ -109,6 +110,32 @@ internal class MatterFabricStorage(
                 true
             }catch(_:Exception){healthy=false;false}
         }
+
+    internal fun pairedNodes():List<MatterPairingRegistry.Node> = synchronized(processLock){
+        MatterPairingRegistry.nodes(get(MatterPairingRegistry.NODES))
+    }
+
+    internal fun pendingPair():MatterPairingRegistry.Node? = synchronized(processLock){
+        get(MatterPairingRegistry.PENDING)?.let(MatterPairingRegistry::decode)
+    }
+
+    internal fun beginPair(node:MatterPairingRegistry.Node):Boolean = synchronized(processLock){
+        try{
+            val value=MatterPairingRegistry.begin(node,get(MatterPairingRegistry.NODES),get(MatterPairingRegistry.PENDING))
+            set(MatterPairingRegistry.PENDING,value)
+            true
+        }catch(_:Exception){false}
+    }
+
+    internal fun confirmPair(node:MatterPairingRegistry.Node):Boolean = synchronized(processLock){
+        try{
+            val value=MatterPairingRegistry.confirm(node,get(MatterPairingRegistry.NODES),get(MatterPairingRegistry.PENDING))
+            val committed=preferences.edit().putString(MatterPairingRegistry.NODES,encrypt(MatterPairingRegistry.NODES,value))
+                .remove(MatterPairingRegistry.PENDING).commit()
+            if(!committed)healthy=false
+            committed
+        }catch(_:Exception){healthy=false;false}
+    }
 
     override fun delete(key: String) = access(key) {
         check(preferences.edit().remove(key).commit())
