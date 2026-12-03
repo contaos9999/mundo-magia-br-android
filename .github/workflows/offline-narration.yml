@@ -6,6 +6,7 @@ on:
     types: [opened, synchronize, reopened, labeled]
     paths:
       - 'scripts/run_gradle_checked.sh'
+      - 'scripts/maven_retry.py'
       - '.github/workflows/offline-narration.yml'
       - 'scripts/build_offline_narration.py'
       - 'core/domain/**'

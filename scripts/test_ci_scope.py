@@ -67,5 +67,74 @@ class ScopeTests(unittest.TestCase):
                 self.assertIn("'ci/full/**'", header)
 
 
+
+class MavenRecoveryTests(unittest.TestCase):
+    def test_retry_after_limits_and_http_date(self):
+        from datetime import datetime, timezone
+        from maven_retry import retry_delay
+        self.assertEqual(retry_delay(None), 60)
+        self.assertEqual(retry_delay("invalid"), 60)
+        self.assertEqual(retry_delay("0"), 30)
+        self.assertEqual(retry_delay("90"), 90)
+        self.assertIsNone(retry_delay("181"))
+        now = datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc)
+        self.assertEqual(retry_delay("Thu, 03 Dec 2026 00:01:30 GMT", now), 90)
+
+    def test_verified_cache_and_corrupt_cache(self):
+        from hashlib import sha256
+        from io import BytesIO
+        from prepare_matter_android_java_deps import verified_download
+        payload = b"pinned artifact"
+        digest = sha256(payload).hexdigest()
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "a.jar"
+            target.write_bytes(payload)
+            with patch("prepare_matter_android_java_deps.urlopen") as fetch:
+                self.assertEqual(verified_download("a/a.jar", digest, target), payload)
+                fetch.assert_not_called()
+            target.write_bytes(b"corrupt cache")
+            with patch("prepare_matter_android_java_deps.urlopen", return_value=BytesIO(payload)) as fetch:
+                self.assertEqual(verified_download("a/a.jar", digest, target), payload)
+                fetch.assert_called_once()
+
+    def test_matter_rate_limit_retries_once_and_verifies_hash(self):
+        from hashlib import sha256
+        from io import BytesIO
+        from urllib.error import HTTPError
+        from prepare_matter_android_java_deps import verified_download
+        payload = b"pinned artifact"
+        digest = sha256(payload).hexdigest()
+        def limited():
+            return HTTPError("https://repo.maven.apache.org", 429, "limited", {"Retry-After": "42"}, BytesIO())
+        with TemporaryDirectory() as tmp:
+            target = Path(tmp) / "a.jar"
+            with patch("prepare_matter_android_java_deps.urlopen", side_effect=[limited(), BytesIO(payload)]) as fetch, patch("prepare_matter_android_java_deps.sleep") as wait:
+                self.assertEqual(verified_download("a/a.jar", digest, target), payload)
+                self.assertEqual(fetch.call_count, 2)
+                wait.assert_called_once_with(42)
+            with patch("prepare_matter_android_java_deps.urlopen", side_effect=[limited(), limited()]) as fetch, patch("prepare_matter_android_java_deps.sleep") as wait:
+                with self.assertRaises(HTTPError):
+                    verified_download("a/a.jar", digest, target)
+                self.assertEqual(fetch.call_count, 2)
+                wait.assert_called_once_with(42)
+            with patch("prepare_matter_android_java_deps.urlopen", return_value=BytesIO(b"wrong")) as fetch, patch("prepare_matter_android_java_deps.sleep") as wait:
+                with self.assertRaises(ValueError):
+                    verified_download("a/a.jar", digest, target)
+                fetch.assert_called_once()
+                wait.assert_not_called()
+
+    def test_matter_aborts_long_retry_after_and_non_429(self):
+        from io import BytesIO
+        from urllib.error import HTTPError
+        from prepare_matter_android_java_deps import verified_download
+        with TemporaryDirectory() as tmp:
+            for code, delay in ((429, "181"), (403, "42")):
+                with self.subTest(code=code), patch("prepare_matter_android_java_deps.urlopen", side_effect=HTTPError("https://repo.maven.apache.org", code, "error", {"Retry-After": delay}, BytesIO())) as fetch, patch("prepare_matter_android_java_deps.sleep") as wait:
+                    with self.assertRaises(HTTPError):
+                        verified_download("a/a.jar", "0" * 64, Path(tmp) / "a.jar")
+                    fetch.assert_called_once()
+                    wait.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

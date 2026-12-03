@@ -64,10 +64,20 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         check(permitted()&&deadline>now())
         phaseDeadline.set(deadline)
     }
-    private fun closeTransport(){
+    @Synchronized private fun closeTransport(){
         runCatching{socket.getAndSet(null)?.close()}
         runCatching{listener.getAndSet(null)?.close()}
         moves.clear()
+    }
+    @Synchronized private fun bindListener(server:SSLServerSocket,local:InetAddress,port:Int){
+        if(!permitted()){server.close();error("session closed")}
+        listener.set(server)
+        server.reuseAddress=false
+        server.bind(InetSocketAddress(local,port),1)
+    }
+    @Synchronized private fun installSocket(next:Socket){
+        if(!permitted()){next.close();error("session closed")}
+        socket.set(next)
     }
     fun stop(){
         running.set(false)
@@ -121,14 +131,14 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             val secret=ByteArray(32).also(SecureRandom()::nextBytes)
             try{
                 val server=HandshakeCertificates.Builder().heldCertificate(held).build().sslContext().serverSocketFactory.createServerSocket() as SSLServerSocket
-                listener.set(server);check(permitted());server.reuseAddress=false;server.bind(InetSocketAddress(local,port),1);server.soTimeout=limits.inviteMs.toInt()
+                bindListener(server,local,port);server.soTimeout=limits.inviteMs.toInt()
                 server.enabledProtocols=server.supportedProtocols.filter{it=="TLSv1.2"||it=="TLSv1.3"}.toTypedArray()
                 check(permitted())
                 armDeadline(now()+limits.inviteMs)
                 onInvite(LanDuelInvite(address,server.localPort,held.certificate,secret).encode())
                 onStatus("Aguardando um convidado por até dois minutos.")
                 val peer=server.accept() as SSLSocket
-                socket.set(peer);server.close();listener.set(null)
+                installSocket(peer);server.close();listener.set(null)
                 check(permitted()&&peerAllowed(peer.inetAddress))
                 armDeadline(now()+limits.handshakeMs)
                 peer.soTimeout=limits.handshakeMs.toInt();peer.startHandshake();check(permitted())
@@ -146,12 +156,12 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         start{
             try{
                 armDeadline(now()+5000)
-                val raw=Socket(Proxy.NO_PROXY);socket.set(raw);check(permitted());bind(raw)
+                val raw=Socket(Proxy.NO_PROXY);installSocket(raw);check(permitted());bind(raw)
                 raw.connect(InetSocketAddress(invite.host,invite.port),5000);raw.soTimeout=limits.handshakeMs.toInt()
                 armDeadline(now()+limits.handshakeMs)
                 val tls=HandshakeCertificates.Builder().addTrustedCertificate(invite.certificate).build().sslSocketFactory()
                     .createSocket(raw,invite.host,invite.port,true) as SSLSocket
-                socket.set(tls);check(permitted())
+                installSocket(tls);check(permitted())
                 tls.enabledProtocols=tls.supportedProtocols.filter{it=="TLSv1.2"||it=="TLSv1.3"}.toTypedArray()
                 tls.sslParameters=tls.sslParameters.apply{endpointIdentificationAlgorithm="HTTPS"}
                 tls.startHandshake()
