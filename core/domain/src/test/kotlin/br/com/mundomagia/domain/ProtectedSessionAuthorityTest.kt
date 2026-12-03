@@ -212,4 +212,59 @@ class ProtectedSessionAuthorityTest{
     assertNull(authority.issue(next-1,ProtectedScope.TV_POWER,target,true,true))
     assertNull(authority.issue(next,ProtectedScope.TV_POWER,target,false,true))
  }
+
+ @Test fun individualRevocationInvalidatesDelayedIssuanceAndReportsDecision(){
+    var now=100L
+    val authority=ProtectedSessionAuthority{now}
+    val scope=ProtectedScope.HOME_ASSISTANT_POWER
+    val target=protectedActionTarget("https://192.168.1.1","light.a","TURN_ON")
+    val generation=authority.generation()
+    val grant=assertNotNull(authority.issue(generation,scope,target,true,true,10))
+    assertEquals(PolicyDecision.NO_GRANT,authority.decision(null,scope,target))
+    assertEquals(PolicyDecision.ALLOW,authority.decision(grant,scope,target))
+    assertEquals(PolicyDecision.WRONG_SCOPE,authority.decision(grant,ProtectedScope.HOME_ASSISTANT_READ,target))
+    assertEquals(PolicyDecision.WRONG_TARGET,authority.decision(grant,scope,"other"))
+    now=110
+    assertEquals(PolicyDecision.EXPIRED,authority.decision(grant,scope,target))
+    authority.revoke(grant)
+    assertEquals(PolicyDecision.STALE_CONTEXT,authority.decision(grant,scope,target))
+    assertNull(authority.issue(generation,scope,target,true,true))
+    assertNotNull(authority.issue(authority.generation(),scope,target,true,true))
+ }
+
+ @Test fun profileChangeRevokesCurrentGrantAndCancelsPendingIssuance(){
+    val authority=ProtectedSessionAuthority{100L}
+    val scope=ProtectedScope.HOME_ASSISTANT_POWER
+    val target="light:a"
+    val old=authority.generation()
+    val grant=assertNotNull(authority.issue(old,scope,target,true,true))
+    var cancelled=0
+    val watch=assertNotNull(authority.watchRevocation(grant,scope,target){cancelled++})
+    val next=authority.bindProfile("profile-a")
+    assertNotEquals(old,next)
+    assertEquals(1,cancelled)
+    assertEquals("profile-a",authority.securityContext().profileId)
+    assertFalse(authority.allows(grant,scope,target))
+    assertNull(authority.issue(old,scope,target,true,true))
+    watch.close()
+    authority.revoke(grant)
+    assertEquals(1,cancelled)
+    assertEquals(next,authority.bindProfile("profile-a"))
+    val newer=assertNotNull(authority.issue(next,scope,target,true,true))
+    assertTrue(authority.allows(newer,scope,target))
+    authority.bindProfile("profile-b")
+    assertFalse(authority.allows(newer,scope,target))
+    assertNull(authority.issue(next,scope,target,true,true))
+    val pending=authority.generation()
+    val executor=java.util.concurrent.Executors.newSingleThreadExecutor()
+    val waiting=java.util.concurrent.CountDownLatch(1)
+    val go=java.util.concurrent.CountDownLatch(1)
+    try{
+        val task=executor.submit<ProtectedSessionAuthority.Grant?>{waiting.countDown();go.await();authority.issue(pending,scope,target,true,true)}
+        assertTrue(waiting.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        authority.bindProfile(null)
+        go.countDown()
+        assertNull(task.get(2,java.util.concurrent.TimeUnit.SECONDS))
+    }finally{go.countDown();executor.shutdownNow()}
+ }
 }

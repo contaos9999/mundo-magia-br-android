@@ -76,6 +76,17 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         setContent {
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+            fun selectProfile(next:String?) {
+                if(protectedSessions.securityContext().profileId!=next){
+                    stopAll()
+                    stopEpoch=protectedSessions.bindProfile(next)
+                }
+                selectedProfileId=next
+            }
+            // Synchronize the restored selection, including activity recreation.
+            SideEffect {
+                if(protectedSessions.securityContext().profileId!=selectedProfileId)selectProfile(selectedProfileId)
+            }
             fun open(next: MagicSection?) {
                 stopAll()
                 section = next
@@ -131,7 +142,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
-                                            selectedProfileId, { selectedProfileId = it }, if(preferencesReady)preferences else null,
+                                            selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null,
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {

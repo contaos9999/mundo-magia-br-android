@@ -19,24 +19,41 @@ enum class ProtectedScope(val maximumMs:Long) {
     TV_REVOKE(30_000),
     SCHEDULE_INSTALL(30_000),
 }
+/** Runtime context, not a credential or a persisted authorization. Null profile is the local parent context. */
+data class SecurityContext(val generation:Int,val profileId:String?)
+enum class PolicyDecision { ALLOW, NO_GRANT, STALE_CONTEXT, WRONG_SCOPE, WRONG_TARGET, EXPIRED }
 class ProtectedSessionAuthority(private val monotonic:()->Long){
-    class Grant internal constructor(internal val generation:Int,internal val scope:ProtectedScope,
+    class Grant internal constructor(internal val context:SecurityContext,internal val scope:ProtectedScope,
         internal val target:String,internal val issued:Long,internal val expires:Long) {
         internal var onRevoked:(()->Unit)?=null
         internal var started=false
     }
     private var epoch=0
+    private var profileId:String?=null
     private var current:Grant?=null
     @Synchronized fun generation()=epoch
+    @Synchronized fun securityContext()=SecurityContext(epoch,profileId)
+    // Called under the authority monitor. A delayed issuance from the old context must fail,
+    // even when only its individual grant was revoked rather than all sessions.
+    private fun invalidateLocked():Pair<Int, (()->Unit)?> {
+        val revoked=current
+        current=null
+        epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
+        val callback=revoked?.onRevoked
+        if(revoked!=null)revoked.onRevoked=null
+        return epoch to callback
+    }
     fun revokeAll():Int{
+        val (next,cancel)=synchronized(this){invalidateLocked()}
+        cancel?.invoke()
+        return next
+    }
+    fun bindProfile(nextProfileId:String?):Int{
+        require(nextProfileId==null || (nextProfileId.isNotBlank() && nextProfileId.length<=128 && nextProfileId.none{it.isISOControl()}))
         val (next,cancel)=synchronized(this){
-            val revoked=current
-            current=null
-            // Wrap only after clearing the grant; reference equality prevents stale reuse.
-            epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
-            val callback=revoked?.onRevoked
-            if(revoked!=null)revoked.onRevoked=null
-            epoch to callback
+            if(profileId==nextProfileId)return epoch
+            profileId=nextProfileId
+            invalidateLocked()
         }
         cancel?.invoke()
         return next
@@ -46,12 +63,19 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         val now=monotonic()
         if(expected!=epoch||current!=null||!pinVerified||!explicit||target.isBlank()||target.length>512||
             target.any{it.isISOControl()}||durationMs !in 1..scope.maximumMs||now<0||now>Long.MAX_VALUE-durationMs)return null
-        return Grant(epoch,scope,target,now,now+durationMs).also{current=it}
+        return Grant(securityContext(),scope,target,now,now+durationMs).also{current=it}
     }
-    @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
+    @Synchronized fun decision(grant:Grant?,scope:ProtectedScope,target:String):PolicyDecision{
+        if(grant==null)return PolicyDecision.NO_GRANT
+        if(grant!==current||grant.context!=securityContext())return PolicyDecision.STALE_CONTEXT
+        if(grant.scope!=scope)return PolicyDecision.WRONG_SCOPE
+        if(grant.target!=target)return PolicyDecision.WRONG_TARGET
         val now=monotonic()
-        return grant!=null&&grant===current&&grant.generation==epoch&&grant.scope==scope&&grant.target==target&&now>=grant.issued&&now<grant.expires
+        if(now<grant.issued||now>=grant.expires)return PolicyDecision.EXPIRED
+        return PolicyDecision.ALLOW
     }
+    @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean =
+        decision(grant,scope,target)==PolicyDecision.ALLOW
     @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
         if(!allows(grant,scope,target)||grant?.started!=false)return false
         grant.started=true
@@ -73,10 +97,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     }
     fun revoke(grant:Grant?){
         val cancel=synchronized(this){
-            if(grant!=null&&grant===current){
-                current=null
-                grant.onRevoked.also{grant.onRevoked=null}
-            }else null
+            if(grant!=null&&grant===current)invalidateLocked().second else null
         }
         cancel?.invoke()
     }
