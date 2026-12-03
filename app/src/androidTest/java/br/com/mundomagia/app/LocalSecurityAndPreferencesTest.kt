@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -15,9 +16,38 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.security.KeyStore
 import java.util.UUID
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(AndroidJUnit4::class)
 class LocalSecurityAndPreferencesTest {
+ @Test fun automaticBackupAndDeviceTransferExcludeAllAppStorage(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    assertEquals(0,ctx.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+    val domains=setOf("root","file","database","sharedpref","external",
+        "device_root","device_file","device_database","device_sharedpref")
+    val excluded=mutableMapOf("cloud-backup" to mutableSetOf<String>(),"device-transfer" to mutableSetOf())
+    var section:String?=null
+    ctx.resources.getXml(R.xml.data_extraction_rules).use{parser->
+        while(true){
+            when(parser.next()){
+                XmlPullParser.END_DOCUMENT->break
+                XmlPullParser.START_TAG->when(parser.name){
+                    "cloud-backup","device-transfer"->section=parser.name
+                    "include"->fail("Automatic backup must not include app data")
+                    "exclude"->{
+                        val scope=checkNotNull(excluded[checkNotNull(section)])
+                        assertEquals(".",parser.getAttributeValue(null,"path"))
+                        assertTrue(scope.add(checkNotNull(parser.getAttributeValue(null,"domain"))))
+                    }
+                }
+                XmlPullParser.END_TAG->if(parser.name==section)section=null
+            }
+        }
+    }
+    assertEquals(domains,excluded["cloud-backup"])
+    assertEquals(domains,excluded["device-transfer"])
+ }
+
  @Test fun pinKeystorePersistsAndBlocksFiveWrongAttempts(){
     val ctx=ApplicationProvider.getApplicationContext<Context>()
     val ns="pin_test_"+UUID.randomUUID().toString()
