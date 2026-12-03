@@ -1,5 +1,5 @@
 import unittest
-from review_matter_crl_pilot import destination,select,all_points,reason
+from review_matter_crl_pilot import destination,select,all_points,reason,select_issuers
 class PilotTest(unittest.TestCase):
     def test_only_reviewed_public_endpoint_syntax(self):
         self.assertEqual(destination("http://crl.matter.webpki.net/a.crl").hostname,"crl.matter.webpki.net")
@@ -24,5 +24,18 @@ class PilotTest(unittest.TestCase):
         self.assertEqual(all_points(rows),[2,0,3,4,1])
         self.assertEqual(reason(ValueError("HTTP status 404")),"HTTP status 404")
         self.assertEqual(reason(ValueError("private details")),"ValueError")
+    def test_targeted_issuer_selection_preserves_distinct_records_and_skips_other_issuers(self):
+        a="AA"*20
+        b="BB"*20
+        rows=[{"isPAA":True,"dataURL":"http://crl.matter.webpki.net/root","issuerSubjectKeyID":a},
+              {"isPAA":False,"dataURL":"http://crl.matter.webpki.net/shared","issuerSubjectKeyID":b},
+              {"isPAA":False,"dataURL":"http://crl.matter.webpki.net/shared","issuerSubjectKeyID":":".join(["BB"]*20)},
+              {"isPAA":False,"dataURL":"http://crl.dscmatter.com/other","issuerSubjectKeyID":"CC"*20}]
+        self.assertEqual(select_issuers(rows,[a.lower(),b]),[0,1,2])
+        self.assertEqual(select_issuers(rows,[b]),[1,2])
+        self.assertEqual(select_issuers(rows,["DD"*20]),[])
+        for invalid in ([],["invalid"],[a,b,"CC"*20],[":".join(["AA"]*20)]):
+            with self.assertRaises(ValueError):
+                select_issuers(rows,invalid)
 if __name__=="__main__":
     unittest.main()

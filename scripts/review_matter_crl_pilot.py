@@ -8,6 +8,7 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import re
 from pathlib import Path
 import socket
 import ssl
@@ -100,6 +101,15 @@ def all_points(rows):
     groups=list(by_host.values())
     return first+[group[j] for j in range(max(map(len,groups),default=0)) for group in groups if j<len(group)]
 
+def select_issuers(rows,issuer_skids):
+    # At most the PAA and PAI of a single device. URLs come only from the
+    # reviewed DCL inventory, never from device-provided distribution strings.
+    if not 1<=len(issuer_skids)<=2 or any(not isinstance(s,str) or re.fullmatch(r"[0-9a-fA-F]{40}",s) is None for s in issuer_skids):
+        raise ValueError("expected one or two 20-byte issuer SKIDs")
+    wanted={s.upper() for s in issuer_skids}
+    return [i for i in all_points(rows) if rows[i]["issuerSubjectKeyID"].replace(":","").upper() in wanted]
+
+
 def reason(exc):
     # Emit only fixed validation messages and HTTP numeric status; never raw endpoint content.
     safe={"delegated or unresolved signer","new digest metadata requires explicit supported verification",
@@ -119,7 +129,9 @@ def reason(exc):
         return "missing extension "+exc.oid.dotted_string
     return type(exc).__name__
 
-def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds=2700):
+def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds=2700, issuer_skids=None):
+    if full and issuer_skids is not None:
+        raise ValueError("choose full or targeted review, not both")
     fixed_now=now
     now=now or dt.datetime.now(dt.timezone.utc)
     raw=(points_dir/"revocation-points.json").read_bytes()
@@ -138,12 +150,13 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
     last_request={}
     suspended_hosts=set()
     issuer_counts=Counter(p["issuerSubjectKeyID"].replace(":","").upper() for p in rows)
-    selected=all_points(rows) if full else select(rows,audit)
+    selected=select_issuers(rows,issuer_skids) if issuer_skids is not None else (all_points(rows) if full else select(rows,audit))
     for i in selected:
         if time.monotonic()-started>=budget_seconds:
             break
         p,a=rows[i],audit[i]
-        result={"index":i,"issuer_skid":p["issuerSubjectKeyID"],"url_sha256":a["url_sha256"]}
+        result={"index":i,"issuer_skid":p["issuerSubjectKeyID"],"url_sha256":a["url_sha256"],
+                "download_started":False,"download_completed":False}
         try:
             if a["state"]!="SIGNER_CHAIN_VERIFIED" or a.get("delegated"):
                 raise ValueError("delegated or unresolved signer")
@@ -160,7 +173,9 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
                 if time.monotonic()-started>=budget_seconds:
                     break
                 last_request[host]=time.monotonic()
+            result["download_started"]=True
             raw=download(p["dataURL"])
+            result["download_completed"]=True
             checked_at=fixed_now or dt.datetime.now(dt.timezone.utc)
             proof=validate_direct_crl(raw,signer,checked_at,p["dataURL"],target_scope="PAI" if p["isPAA"] else "DAC")
             if proof["issuer_skid"]!=a["authority_skid"]:
@@ -186,7 +201,11 @@ def review(points_dir, out, download=fetch, now=None, full=False, budget_seconds
     counts=dict(Counter(r["state"] for r in results))
     report={"points_total":len(rows),"attempted":len(results),"not_attempted":len(rows)-len(results),
             "counts":counts,"points":results,"observed_at":now.isoformat(),
-            "mode":"all-points" if full else "pilot","source_points_sha256":manifest["points_sha256"],
+            "mode":"targeted-issuers" if issuer_skids is not None else ("all-points" if full else "pilot"),
+            "selected_total":len(selected),"selected_not_attempted":len(selected)-len(results),
+            "downloads_started":sum(r["download_started"] for r in results),
+            "downloads_completed":sum(r["download_completed"] for r in results),
+            "source_points_sha256":manifest["points_sha256"],
             "budget_seconds":budget_seconds,"elapsed_seconds":round(time.monotonic()-started,2),
             "full_revocation_policy_verified":False,"commissioning_authorized":False}
     (out/"pilot.json").write_text(json.dumps(report,indent=2)+"\n")
@@ -196,6 +215,8 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("points",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--all-points",action="store_true")
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument("--all-points",action="store_true")
+    modes.add_argument("--issuer-skid",action="append",help="Exact PAA or PAI SKID, 40 hex digits; at most twice")
     args=parser.parse_args()
-    review(args.points,args.output,full=args.all_points)
+    review(args.points,args.output,full=args.all_points,issuer_skids=args.issuer_skid)
