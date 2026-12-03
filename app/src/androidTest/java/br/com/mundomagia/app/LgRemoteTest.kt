@@ -78,13 +78,7 @@ class LgRemoteTest {
                         socket.soTimeout=10_000
                         socket.startHandshake()
                         val input=socket.inputStream
-                        val headers=StringBuilder()
-                        while(!headers.endsWith("\r\n\r\n")){
-                            check(headers.length<16_384)
-                            val byte=input.read()
-                            if(byte<0)throw EOFException("Incomplete WebSocket handshake")
-                            headers.append(byte.toChar())
-                        }
+                        val headers=readHeaders(input)
                         val key=checkNotNull(headers.lines().firstOrNull{it.startsWith("Sec-WebSocket-Key:",true)})
                             .substringAfter(':').trim()
                         val accept=Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1")
@@ -140,6 +134,96 @@ class LgRemoteTest {
         }
     }
 
+    @Test fun samsungRevocationDistinguishesPendingAndDeliveredPower(){
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap{it.inetAddresses.toList()}.filterIsInstance<Inet4Address>()
+            .firstOrNull{it.isSiteLocalAddress&&!it.isLoopbackAddress})
+        val certificate=HeldCertificate.Builder().commonName("Samsung fixture").rsa2048().build()
+        val fingerprint=MessageDigest.getInstance("SHA-256").digest(certificate.certificate.encoded)
+            .joinToString(""){"%02x".format(it.toInt() and 255)}
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.SAMSUNG,checkNotNull(local.hostAddress),fingerprint))
+        val trust=checkNotNull(PinnedTvTrust.parse(target,certificate.certificatePem()))
+        val serverContext=HandshakeCertificates.Builder().heldCertificate(certificate).build().sslContext()
+        val pool=Executors.newFixedThreadPool(2)
+        try {
+            (serverContext.serverSocketFactory.createServerSocket(8002,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=10_000
+                for(mode in listOf("pending","delivered")){
+                    val pending=CountDownLatch(1)
+                    val delivered=CountDownLatch(1)
+                    val release=CountDownLatch(1)
+                    val authority=ProtectedSessionAuthority{System.nanoTime()/1_000_000}
+                    val grant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.TV_POWER,"samsung",true,true))
+                    val calls=AtomicInteger()
+                    try {
+                        val received=pool.submit<String?>{
+                            (server.accept() as SSLSocket).use{socket->
+                                socket.soTimeout=10_000;socket.startHandshake();readHeaders(socket.inputStream)
+                                val body="""{"device":{"type":"Samsung SmartTV","PowerState":"on"}}"""
+                                socket.outputStream.write(("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n"+body).toByteArray(Charsets.US_ASCII))
+                                socket.outputStream.flush()
+                            }
+                            (server.accept() as SSLSocket).use{socket->
+                                socket.soTimeout=10_000;socket.startHandshake()
+                                val input=socket.inputStream
+                                val headers=readHeaders(input)
+                                val key=checkNotNull(headers.lines().firstOrNull{it.startsWith("Sec-WebSocket-Key:",true)}).substringAfter(':').trim()
+                                val accept=Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1")
+                                    .digest((key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray(Charsets.US_ASCII)))
+                                socket.outputStream.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"+
+                                    "Connection: Upgrade\r\nSec-WebSocket-Accept: "+accept+"\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                                socket.outputStream.flush()
+                                val name=Base64.getEncoder().encodeToString("Mundo Magia BR".toByteArray(Charsets.UTF_8))
+                                writeFrame(socket,"""{"event":"ms.channel.connect","data":{"id":"a","token":"123","clients":[{"id":"a","attributes":{"name":"$name"}}]}}""")
+                                if(mode=="pending")try{readFrame(input)}catch(_:SocketException){null}catch(_:EOFException){null}
+                                else readFrame(input).also{delivered.countDown();check(release.await(10,TimeUnit.SECONDS))}
+                            }
+                        }
+                        val result=pool.submit<SamsungCommandResult>{
+                            SamsungRemote.off(target,trust,"123".toCharArray(),true,true,
+                                active={authority.allows(grant,ProtectedScope.TV_POWER,"samsung")},
+                                dispatch={send->
+                                    if(mode=="pending"&&calls.incrementAndGet()==2){pending.countDown();check(release.await(10,TimeUnit.SECONDS))}
+                                    authority.dispatch(grant,ProtectedScope.TV_POWER,"samsung",send)
+                                },
+                                watchRevocation={cancel->authority.watchRevocation(grant,ProtectedScope.TV_POWER,"samsung",cancel)})
+                        }
+                        if(mode=="pending"){
+                            assertTrue("Samsung power request did not reach the pending boundary",pending.await(10,TimeUnit.SECONDS))
+                            authority.revokeAll();release.countDown()
+                            assertEquals(SamsungCommandResult.NOT_SENT,result.get(10,TimeUnit.SECONDS))
+                            assertNull("A Samsung power command reached the server after revocation",received.get(10,TimeUnit.SECONDS))
+                        }else{
+                            assertTrue("The server did not receive the Samsung power request",delivered.await(10,TimeUnit.SECONDS))
+                            authority.revokeAll();release.countDown()
+                            assertEquals(SamsungCommandResult.SENT_UNCONFIRMED,result.get(10,TimeUnit.SECONDS))
+                            assertEquals("KEY_POWEROFF",JSONObject(checkNotNull(received.get(10,TimeUnit.SECONDS))).getJSONObject("params").getString("DataOfCmd"))
+                        }
+                    }finally{release.countDown();authority.revokeAll()}
+                }
+            }
+        }finally{pool.shutdownNow()}
+    }
+
+    @Test fun samsungRequiresMatchingTokenBeforeDispatch(){
+        val message=JSONObject("""{"event":"ms.channel.connect","data":{"id":"a","token":"123","clients":[{"id":"a","attributes":{"name":"client"}}]}}""")
+        assertTrue(SamsungRemote.authorized(message,"client","123".toCharArray()))
+        assertFalse(SamsungRemote.authorized(message,"client","124".toCharArray()))
+        assertFalse(SamsungRemote.authorized(message,"client","1234".toCharArray()))
+        assertFalse(SamsungRemote.authorized(message,"other","123".toCharArray()))
+    }
+
+    private fun readHeaders(input:InputStream):String{
+        val headers=StringBuilder()
+        while(!headers.endsWith("\r\n\r\n")){
+            check(headers.length<16_384)
+            val byte=input.read()
+            if(byte<0)throw EOFException("Incomplete HTTP headers")
+            headers.append(byte.toChar())
+        }
+        return headers.toString()
+    }
+
     private fun readFrame(input:InputStream):String{
         fun next():Int=input.read().also{if(it<0)throw EOFException()}
         val opcode=next() and 15
@@ -158,8 +242,10 @@ class LgRemoteTest {
     }
     private fun writeFrame(socket:SSLSocket,text:String){
         val data=text.toByteArray(Charsets.UTF_8)
-        require(data.size<126)
-        socket.outputStream.write(byteArrayOf(0x81.toByte(),data.size.toByte())+data)
+        require(data.size<=65535)
+        val header=if(data.size<126)byteArrayOf(0x81.toByte(),data.size.toByte())
+            else byteArrayOf(0x81.toByte(),126,(data.size ushr 8).toByte(),data.size.toByte())
+        socket.outputStream.write(header+data)
         socket.outputStream.flush()
     }
 }

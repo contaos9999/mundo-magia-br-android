@@ -10,11 +10,12 @@ import org.junit.runner.RunWith
 class SamsungRemoteTest{
     @Test fun acceptsOnlyMatchingConnectionAndToken(){
         val good=JSONObject("""{"event":"ms.channel.connect","data":{"id":"a","token":"123","clients":[{"id":"a","attributes":{"name":"client"}}]}}""")
-        assertTrue(SamsungRemote.authorized(good,"client","123"))
-        assertFalse(SamsungRemote.authorized(good,"other","123"))
-        assertFalse(SamsungRemote.authorized(good,"client","124"))
+        assertTrue(SamsungRemote.authorized(good,"client","123".toCharArray()))
+        assertFalse(SamsungRemote.authorized(good,"other","123".toCharArray()))
+        assertFalse(SamsungRemote.authorized(good,"client","124".toCharArray()))
+        assertFalse(SamsungRemote.authorized(good,"client","1234".toCharArray()))
         good.put("event","ms.channel.unauthorized")
-        assertFalse(SamsungRemote.authorized(good,"client","123"))
+        assertFalse(SamsungRemote.authorized(good,"client","123".toCharArray()))
         val p=SamsungRemote.payload()
         assertEquals("ms.remote.control",p.getString("method"))
         assertEquals("KEY_POWEROFF",p.getJSONObject("params").getString("DataOfCmd"))
