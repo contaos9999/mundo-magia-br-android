@@ -144,5 +144,52 @@ internal fun EmbeddedMatterPanel(
             }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
         }
     }){Text("Parear na rede (experimental)")}
+    var selectedNode by remember{mutableStateOf("")}
+    var endpointText by remember{mutableStateOf("1")}
+    var levelText by remember{mutableStateOf("127")}
+    var listed by remember{mutableStateOf<List<br.com.mundomagia.domain.MatterPairingRegistry.Node>>(emptyList())}
+    fun lightOperation(action:NativeMatterLight.Action?){
+        val node=selectedNode.toLongOrNull()
+        val ep=endpointText.toIntOrNull()
+        val desired=if(action==NativeMatterLight.Action.LEVEL)levelText.toIntOrNull() else null
+        if(action!=null&&(node==null||ep==null||(action==NativeMatterLight.Action.LEVEL&&desired !in 1..254)))return
+        val pass=pin.toCharArray();pin="";busy=true;stopAll()
+        val generation=authority.generation()
+        val access=if(action==null||action==NativeMatterLight.Action.READ)ProtectedScope.MATTER_READ else ProtectedScope.MATTER_LIGHT
+        val target=protectedActionTarget("native-matter",node?.toString().orEmpty(),ep?.toString().orEmpty(),action?.name.orEmpty(),desired?.toString().orEmpty())
+        scope.launch{
+            var grant:ProtectedSessionAuthority.Grant?=null
+            try{
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                grant=authority.issue(generation,access,target,verified,true)
+                val issued=grant
+                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
+                val allowed={authority.allows(issued,access,target)}
+                if(action==null){
+                    val rows=withContext(Dispatchers.IO){EmbeddedMatterFabric.knownNodes(context,allowed)}
+                    if(allowed()){listed=rows.orEmpty();status=if(rows==null)"Registro indisponível." else "Dispositivos registrados: "+rows.size}
+                }else{
+                    val result=withContext(Dispatchers.IO){EmbeddedMatterFabric.light(context,checkNotNull(node),checkNotNull(ep),action,desired,allowed)}
+                    if(allowed())status=when(result.state){
+                        NativeMatterLight.State.DENIED->"Operação bloqueada."
+                        NativeMatterLight.State.UNAVAILABLE->"Estado indisponível."
+                        NativeMatterLight.State.REPORTED->"Estado reportado: "+result.on
+                        NativeMatterLight.State.ACKNOWLEDGED->"Comando aceito e estado relido: "+result.on+(result.level?.let{" · nível "+it}?:"")
+                        NativeMatterLight.State.UNCERTAIN->"Resultado remoto não confirmado. Não repetir automaticamente."
+                    }
+                }
+            }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
+        }
+    }
+    Button(enabled=!busy&&pin.length==6,onClick={lightOperation(null)}){Text("Listar dispositivos da fabric")}
+    for(node in listed)Button(enabled=!busy,onClick={selectedNode=node.id.toString()}){Text("Nó "+node.id+" · VID "+node.vendor+" · PID "+node.product)}
+    OutlinedTextField(selectedNode,{selectedNode=it.filter{c->c in '0'..'9'}.take(19)},label={Text("Nó registrado")},enabled=!busy)
+    OutlinedTextField(endpointText,{endpointText=it.filter{c->c in '0'..'9'}.take(5)},label={Text("Endpoint de iluminação")},enabled=!busy)
+    OutlinedTextField(levelText,{levelText=it.filter{c->c in '0'..'9'}.take(3)},label={Text("Nível (1 a 254)")},enabled=!busy)
+    val canControl=!busy&&pin.length==6&&selectedNode.toLongOrNull()?.let{it>0}==true&&endpointText.toIntOrNull() in 1..65534
+    Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.READ)}){Text("Consultar luz")}
+    Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.ON)}){Text("Ligar luz")}
+    Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.OFF)}){Text("Desligar luz")}
+    Button(enabled=canControl&&levelText.toIntOrNull() in 1..254,onClick={lightOperation(NativeMatterLight.Action.LEVEL)}){Text("Ajustar intensidade")}
     Text(status)
 }

@@ -57,7 +57,9 @@ internal object MatterProductionTrust {
     }
     private class Transport(private val active:()->Boolean){
         private var total=0
-        private val deadline=SystemClock.elapsedRealtime()+120_000
+        private val beganElapsed=SystemClock.elapsedRealtime()
+        private val beganWall=System.currentTimeMillis()
+        private val deadline=beganElapsed+120_000
         private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).cache(null).callTimeout(15,TimeUnit.SECONDS)
             .connectTimeout(8,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS)
@@ -67,13 +69,21 @@ internal object MatterProductionTrust {
                 require(ipv4.isNotEmpty()&&ipv4.all(::publicV4))
                 ipv4
             }).build()
-        fun checkActive(){check(active()&&SystemClock.elapsedRealtime()<deadline)}
+        fun checkActive(){
+            val elapsed=SystemClock.elapsedRealtime()-beganElapsed
+            val wall=System.currentTimeMillis()-beganWall
+            check(active()&&elapsed in 0..120_000&&wall>=0&&kotlin.math.abs(wall-elapsed)<=30_000&&SystemClock.elapsedRealtime()<deadline)
+        }
         fun read(target:HttpUrl):ByteArray{
             checkActive()
             val request=Request.Builder().url(target).header("Accept","application/json, application/pkix-crl, application/octet-stream")
                 .header("Cache-Control","no-cache").get().build()
             return client.newCall(request).execute().use{response->
                 checkActive();require(response.code==200)
+                if(target.host==DCL){
+                    val server=requireNotNull(response.headers.getDate("Date")).time
+                    require(kotlin.math.abs(server-System.currentTimeMillis())<=120_000)
+                }
                 val body=requireNotNull(response.body);require(body.contentLength()<=MAX_BYTES)
                 body.byteStream().use{stream->
                     val out=ByteArrayOutputStream();val buffer=ByteArray(16384)
@@ -173,10 +183,10 @@ internal object MatterProductionTrust {
                 cert.verify(cdRoot.publicKey)
                 cert.encoded
             }.distinctBy{DirectMatterCrl.digest(it)}
-            require(cdKeys.isNotEmpty())
+            require(cdKeys.isNotEmpty()&&cdKeys.all{DirectMatterCrl.certificate(it).notAfter.time>now+300_000})
             val eligible=rows.filter{!it.getBoolean("isPAA")&&it.getInt("vid")==vendor&&it.getInt("pid") in setOf(0,product)&&
                 runCatching{url(it.getString("dataURL"),crlHosts);true}.getOrDefault(false)}
-            require(eligible.size in 1..8)
+            require(eligible.size==1) // A multi-PAI vendor needs a coherent shared snapshot before it can be supported.
             val storage=MatterFabricStorage(context,"matter_revocation_v1")
             val chains=mutableListOf<MatterChainEvidence>()
             for(candidate in eligible){

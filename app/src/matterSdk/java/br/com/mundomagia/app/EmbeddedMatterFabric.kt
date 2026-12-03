@@ -144,7 +144,7 @@ internal object EmbeddedMatterFabric {
      */
     @Synchronized
     fun pairOnNetwork(context:Context,code:String,authorized:()->Boolean):PairOutcome{
-        if(!authorized()||initializationFailed||code.length !in 5..256||!code.startsWith("MT:"))return PairOutcome.DENIED
+        if(!authorized()||initializationFailed||!NativeMatterLight.idle()||code.length !in 5..256||!code.startsWith("MT:"))return PairOutcome.DENIED
         val payload=runCatching{OnboardingPayloadParser().parseQrCode(code)}.getOrNull()?:return PairOutcome.DENIED
         val vendor=payload.vendorId;val product=payload.productId
         if(vendor !in 1..0xFFEF||product !in 1..65535)return PairOutcome.DENIED
@@ -257,6 +257,29 @@ internal object EmbeddedMatterFabric {
                 if(!reset)initializationFailed=true
             }
         }
+    }
+
+    @Synchronized fun knownNodes(context:Context,authorized:()->Boolean):List<MatterPairingRegistry.Node>?{
+        if(!authorized()||!prepare(context,authorized))return null
+        return runCatching{
+            val storage=checkNotNull(runtime).storage
+            storage.pairedNodes().takeIf{authorized()}
+        }.getOrNull()
+    }
+
+    @Synchronized fun light(context:Context,node:Long,endpoint:Int,action:NativeMatterLight.Action,level:Int?,authorized:()->Boolean):NativeMatterLight.Result{
+        val denied=NativeMatterLight.Result(NativeMatterLight.State.DENIED)
+        if(!authorized()||!NativeMatterLight.idle())return denied
+        val manager=context.getSystemService(ConnectivityManager::class.java)?:return denied
+        val network=manager.activeNetwork?:return denied
+        fun permitted()=runCatching{
+            val caps=manager.getNetworkCapabilities(network)
+            authorized()&&manager.activeNetwork==network&&caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        }.getOrDefault(false)
+        if(!permitted()||!prepare(context,::permitted))return denied
+        val current=runtime?:return denied
+        if(!runCatching{current.storage.pendingPair()==null&&current.storage.pairedNodes().any{it.id==node}}.getOrDefault(false))return denied
+        return NativeMatterLight.execute(current.controller,node,endpoint,action,level,::permitted)
     }
 
     private const val LAB_VENDOR_ID = 0xFFF4
