@@ -1,9 +1,26 @@
 package br.com.mundomagia.app
 import br.com.mundomagia.domain.ProtectedScope
 import br.com.mundomagia.domain.ProtectedSessionAuthority
+import br.com.mundomagia.domain.NativeTvBrand
+import br.com.mundomagia.domain.NativeTvEndpoint
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import java.io.EOFException
+import java.io.InputStream
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.SocketException
+import java.security.MessageDigest
+import java.util.Base64
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
 class LgRemoteTest {
     @Test fun powerRequestCannotUseAPairingGrant(){
         var now=100L
@@ -28,5 +45,117 @@ class LgRemoteTest {
         assertTrue(LgNativeRemote.activeResponse(state))
         state.getJSONObject("payload").put("returnValue",false);assertFalse(LgNativeRemote.activeResponse(state))
         assertEquals("ssap://system/turnOff",LgNativeRemote.request("off_2","ssap://system/turnOff").getString("uri"))
+    }
+
+    @Test fun realWebSocketDistinguishesPendingAndAlreadyDeliveredPower(){
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap{it.inetAddresses.toList()}.filterIsInstance<Inet4Address>()
+            .firstOrNull{it.isSiteLocalAddress&&!it.isLoopbackAddress})
+        val certificate=HeldCertificate.Builder().commonName("LG fixture").rsa2048().build()
+        val fingerprint=MessageDigest.getInstance("SHA-256").digest(certificate.certificate.encoded)
+            .joinToString(""){"%02x".format(it.toInt() and 255)}
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,checkNotNull(local.hostAddress),fingerprint))
+        val trust=checkNotNull(PinnedTvTrust.parse(target,certificate.certificatePem()))
+        val serverContext=HandshakeCertificates.Builder().heldCertificate(certificate).build().sslContext()
+        val pool=Executors.newFixedThreadPool(2)
+        try{
+            (serverContext.serverSocketFactory.createServerSocket(3001,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=10_000
+                for(mode in listOf("acknowledged","pending","delivered")){
+                val pending=CountDownLatch(1)
+                val delivered=CountDownLatch(1)
+                val release=CountDownLatch(1)
+                val authority=ProtectedSessionAuthority{System.nanoTime()/1_000_000}
+                val grant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.TV_POWER,"lg",true,true))
+                val calls=AtomicInteger()
+                try{
+                val received=pool.submit<String?>{
+                    (server.accept() as SSLSocket).use{socket->
+                        socket.soTimeout=10_000
+                        socket.startHandshake()
+                        val input=socket.inputStream
+                        val headers=StringBuilder()
+                        while(!headers.endsWith("\r\n\r\n")){
+                            check(headers.length<16_384)
+                            val byte=input.read()
+                            if(byte<0)throw EOFException("Incomplete WebSocket handshake")
+                            headers.append(byte.toChar())
+                        }
+                        val key=checkNotNull(headers.lines().firstOrNull{it.startsWith("Sec-WebSocket-Key:",true)})
+                            .substringAfter(':').trim()
+                        val accept=Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1")
+                            .digest((key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray(Charsets.US_ASCII)))
+                        socket.outputStream.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"+
+                            "Connection: Upgrade\r\nSec-WebSocket-Accept: "+accept+"\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                        socket.outputStream.flush()
+                        assertEquals("register_0",JSONObject(readFrame(input)).getString("id"))
+                        writeFrame(socket,"""{"id":"register_0","type":"registered","payload":{"client-key":"fixture-key"}}""")
+                        assertEquals("state_1",JSONObject(readFrame(input)).getString("id"))
+                        writeFrame(socket,"""{"id":"state_1","type":"response","payload":{"returnValue":true,"state":"Active"}}""")
+                        if(mode=="pending")try{readFrame(input)}catch(_:SocketException){null}catch(_:EOFException){null}
+                        else readFrame(input).also{
+                            assertEquals("off_2",JSONObject(it).getString("id"))
+                            if(mode=="delivered"){
+                                delivered.countDown()
+                                check(release.await(10,TimeUnit.SECONDS))
+                            }else writeFrame(socket,"""{"id":"off_2","type":"response","payload":{"returnValue":true}}""")
+                        }
+                    }
+                }
+                val result=pool.submit<LgResult>{
+                    LgNativeRemote.run(target,trust,CharArray(0),true,true,true,
+                        onRegistered={true},
+                        active={authority.allows(grant,ProtectedScope.TV_POWER,"lg")},
+                        dispatch={send->
+                            if(mode=="pending"&&calls.incrementAndGet()==4){pending.countDown();check(release.await(10,TimeUnit.SECONDS))}
+                            authority.dispatch(grant,ProtectedScope.TV_POWER,"lg",send)
+                        },
+                        watchRevocation={cancel->authority.watchRevocation(grant,ProtectedScope.TV_POWER,"lg",cancel)})
+                }
+                if(mode=="pending"){
+                    assertTrue("Power request did not reach the pending boundary",pending.await(10,TimeUnit.SECONDS))
+                    authority.revokeAll()
+                    release.countDown()
+                    assertEquals(LgResult.NOT_CONFIRMED,result.get(10,TimeUnit.SECONDS))
+                    assertNull("A power command reached the server after revocation",received.get(10,TimeUnit.SECONDS))
+                }else if(mode=="delivered"){
+                    assertTrue("The server did not receive the power request",delivered.await(10,TimeUnit.SECONDS))
+                    authority.revokeAll()
+                    release.countDown()
+                    assertEquals(LgResult.OFF_REQUEST_UNCERTAIN,result.get(10,TimeUnit.SECONDS))
+                    assertEquals("off_2",JSONObject(checkNotNull(received.get(10,TimeUnit.SECONDS))).getString("id"))
+                }else{
+                    assertEquals(LgResult.OFF_REQUEST_ACKNOWLEDGED,result.get(10,TimeUnit.SECONDS))
+                    assertEquals("off_2",JSONObject(checkNotNull(received.get(10,TimeUnit.SECONDS))).getString("id"))
+                }
+                }finally{release.countDown();authority.revokeAll()}
+                }
+            }
+        }finally{
+            pool.shutdownNow()
+        }
+    }
+
+    private fun readFrame(input:InputStream):String{
+        fun next():Int=input.read().also{if(it<0)throw EOFException()}
+        val opcode=next() and 15
+        val second=next()
+        check(second and 128!=0)
+        val length=when(val value=second and 127){
+            126->(next() shl 8) or next()
+            127->error("Unexpected long WebSocket frame")
+            else->value
+        }
+        check(length<=65536)
+        val mask=ByteArray(4){next().toByte()}
+        val data=ByteArray(length){i->(next() xor (mask[i%4].toInt() and 255)).toByte()}
+        check(opcode==1)
+        return data.toString(Charsets.UTF_8)
+    }
+    private fun writeFrame(socket:SSLSocket,text:String){
+        val data=text.toByteArray(Charsets.UTF_8)
+        require(data.size<126)
+        socket.outputStream.write(byteArrayOf(0x81.toByte(),data.size.toByte())+data)
+        socket.outputStream.flush()
     }
 }
