@@ -40,18 +40,125 @@ diff --git a/src/controller/java/AndroidDeviceControllerWrapper.cpp b/src/contro
      if (*errInfoOnFailure != CHIP_NO_ERROR)
      {
          return nullptr;
-@@ -646,7 +658,10 @@
+@@ -632,73 +644,51 @@
+     return CHIP_NO_ERROR;
+ }
  
-     deviceAttestationVerifier = new Credentials::DefaultDACVerifier(attestationTrustStoreBridge);
-     VerifyOrExit(deviceAttestationVerifier != nullptr, err = CHIP_ERROR_NO_MEMORY);
+-CHIP_ERROR AndroidDeviceControllerWrapper::UpdateAttestationTrustStoreBridge(jobject attestationTrustStoreDelegate,
+-                                                                             jobject cdTrustKeys)
+-{
+-    CHIP_ERROR err = CHIP_NO_ERROR;
+-
+-    DeviceAttestationVerifier * deviceAttestationVerifier = nullptr;
+-    chip::JniGlobalReference attestationTrustStoreDelegateRef;
+-    ReturnErrorOnFailure(attestationTrustStoreDelegateRef.Init(attestationTrustStoreDelegate));
+-    AttestationTrustStoreBridge * attestationTrustStoreBridge =
+-        new AttestationTrustStoreBridge(std::move(attestationTrustStoreDelegateRef));
+-    VerifyOrExit(attestationTrustStoreBridge != nullptr, err = CHIP_ERROR_NO_MEMORY);
+-
+-    deviceAttestationVerifier = new Credentials::DefaultDACVerifier(attestationTrustStoreBridge);
+-    VerifyOrExit(deviceAttestationVerifier != nullptr, err = CHIP_ERROR_NO_MEMORY);
 -    deviceAttestationVerifier->EnableVerboseLogs(true);
-+    deviceAttestationVerifier->EnableVerboseLogs(false);
-+    deviceAttestationVerifier->EnableCdTestKeySupport(false);
-+    err = deviceAttestationVerifier->SetRevocationDelegate(attestationTrustStoreBridge);
-+    VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INCORRECT_STATE);
+-
+-    if (mAttestationTrustStoreBridge != nullptr)
+-    {
+-        delete mAttestationTrustStoreBridge;
+-    }
+-    mAttestationTrustStoreBridge = attestationTrustStoreBridge;
+-    attestationTrustStoreBridge  = nullptr;
+-
+-    if (mDeviceAttestationVerifier != nullptr)
+-    {
+-        delete mDeviceAttestationVerifier;
+-    }
+-    mDeviceAttestationVerifier = deviceAttestationVerifier;
+-    deviceAttestationVerifier  = nullptr;
+-
+-    if (cdTrustKeys != nullptr)
+-    {
+-        WellKnownKeysTrustStore * cdTrustStore = mDeviceAttestationVerifier->GetCertificationDeclarationTrustStore();
+-        VerifyOrExit(cdTrustStore != nullptr, err = CHIP_ERROR_INCORRECT_STATE);
+-
+-        jint size;
+-        err = JniReferences::GetInstance().GetListSize(cdTrustKeys, size);
+-        VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INVALID_ARGUMENT);
+-
+-        for (jint i = 0; i < size; i++)
+-        {
+-            jobject jTrustKey = nullptr;
+-            err               = JniReferences::GetInstance().GetListItem(cdTrustKeys, i, jTrustKey);
+-
+-            VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INVALID_ARGUMENT);
+-
+-            JNIEnv * env = JniReferences::GetInstance().GetEnvForCurrentThread();
+-            JniByteArray jniTrustKey(env, static_cast<jbyteArray>(jTrustKey));
+-            err = cdTrustStore->AddTrustedKey(jniTrustKey.byteSpan());
+-            VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INVALID_ARGUMENT);
+-        }
+-    }
+-
+-    mController->SetDeviceAttestationVerifier(mDeviceAttestationVerifier);
+-
+-exit:
+-    if (err != CHIP_NO_ERROR)
+-    {
+-        if (attestationTrustStoreBridge != nullptr)
+-        {
+-            delete attestationTrustStoreBridge;
+-            attestationTrustStoreBridge = nullptr;
+-        }
+-    }
+-
+-    return err;
+-}
++CHIP_ERROR AndroidDeviceControllerWrapper::UpdateAttestationTrustStoreBridge(jobject attestationTrustStoreDelegate,
++                                                                             jobject cdTrustKeys)
++{
++    chip::JniGlobalReference attestationTrustStoreDelegateRef;
++    ReturnErrorOnFailure(attestationTrustStoreDelegateRef.Init(attestationTrustStoreDelegate));
++    std::unique_ptr<AttestationTrustStoreBridge> bridge(
++        new AttestationTrustStoreBridge(std::move(attestationTrustStoreDelegateRef)));
++    VerifyOrReturnError(bridge != nullptr, CHIP_ERROR_NO_MEMORY);
++    std::unique_ptr<Credentials::DefaultDACVerifier> verifier(new Credentials::DefaultDACVerifier(bridge.get()));
++    VerifyOrReturnError(verifier != nullptr, CHIP_ERROR_NO_MEMORY);
++    verifier->EnableVerboseLogs(false);
++    verifier->EnableCdTestKeySupport(false);
++    ReturnErrorOnFailure(verifier->SetRevocationDelegate(bridge.get()));
++    auto * cdTrustStore = verifier->GetCertificationDeclarationTrustStore();
++    VerifyOrReturnError(cdTrustStore != nullptr, CHIP_ERROR_INCORRECT_STATE);
++    cdTrustStore->SetAllowBuiltInKeys(false);
++
++    // Construct and validate everything before replacing the live controller pointers.
++    if (cdTrustKeys != nullptr)
++    {
++        JNIEnv * env = JniReferences::GetInstance().GetEnvForCurrentThread();
++        VerifyOrReturnError(env != nullptr, CHIP_ERROR_INCORRECT_STATE);
++        jint size = 0;
++        ReturnErrorOnFailure(JniReferences::GetInstance().GetListSize(cdTrustKeys, size));
++        VerifyOrReturnError(size >= 0 && size <= CHIP_CONFIG_NUM_CD_KEY_SLOTS, CHIP_ERROR_INVALID_ARGUMENT);
++        for (jint i = 0; i < size; i++)
++        {
++            JniLocalReferenceScope scope(env);
++            jobject jTrustKey = nullptr;
++            ReturnErrorOnFailure(JniReferences::GetInstance().GetListItem(cdTrustKeys, i, jTrustKey));
++            VerifyOrReturnError(jTrustKey != nullptr, CHIP_ERROR_INVALID_ARGUMENT);
++            JniByteArray jniTrustKey(env, static_cast<jbyteArray>(jTrustKey));
++            ReturnErrorOnFailure(cdTrustStore->AddTrustedKey(jniTrustKey.byteSpan()));
++        }
++    }
++
++    auto * oldVerifier = mDeviceAttestationVerifier;
++    auto * oldBridge = mAttestationTrustStoreBridge;
++    mController->SetDeviceAttestationVerifier(verifier.get());
++    mDeviceAttestationVerifier = verifier.release();
++    mAttestationTrustStoreBridge = bridge.release();
++    delete oldVerifier;
++    delete oldBridge;
++    return CHIP_NO_ERROR;
++}
  
-     if (mAttestationTrustStoreBridge != nullptr)
-     {
+ CHIP_ERROR AndroidDeviceControllerWrapper::StartOTAProvider(jobject otaProviderDelegate)
+ {
 diff --git a/src/controller/java/AndroidOperationalCredentialsIssuer.cpp b/src/controller/java/AndroidOperationalCredentialsIssuer.cpp
 index cd7c78ee..d147a4c7 100644
 --- a/src/controller/java/AndroidOperationalCredentialsIssuer.cpp
@@ -329,3 +436,57 @@ diff --git a/src/controller/java/DeviceAttestationDelegateBridge.cpp b/src/contr
          }
      }
  }
+diff --git a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h
+--- a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h
++++ b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h
+@@ -36,7 +36,8 @@
+     CHIP_ERROR AddTrustedKey(const ByteSpan & kid, const Crypto::P256PublicKey & pubKey) override;
+     CHIP_ERROR AddTrustedKey(const ByteSpan & derCertBytes) override;
+     CHIP_ERROR LookupVerifyingKey(const ByteSpan & kid, Crypto::P256PublicKey & outPubKey) const override;
+-    bool IsCdTestKey(const ByteSpan & kid) const override;
++    bool IsCdTestKey(const ByteSpan & kid) const override;
++    void SetAllowBuiltInKeys(bool enabled) { mAllowBuiltInKeys = enabled; }
+ 
+ protected:
+     struct SingleKeyEntry
+@@ -51,7 +52,8 @@
+ 
+     static constexpr size_t kMaxNumTrustedKeys = CHIP_CONFIG_NUM_CD_KEY_SLOTS;
+     std::array<SingleKeyEntry, kMaxNumTrustedKeys> mTrustedKeys;
+-    size_t mNumTrustedKeys = 0;
++    size_t mNumTrustedKeys = 0;
++    bool mAllowBuiltInKeys = true;
+ };
+ 
+ class DefaultDACVerifier : public DeviceAttestationVerifier
+diff --git a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
+--- a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
++++ b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
+@@ -860,15 +860,18 @@
+ 
+ CHIP_ERROR CsaCdKeysTrustStore::LookupVerifyingKey(const ByteSpan & kid, Crypto::P256PublicKey & outPubKey) const
+ {
+-    // First, search for the well known keys
+-    for (auto & cdSigningKey : gCdSigningKeys)
+-    {
+-        if (kid.data_equal(cdSigningKey.mKid))
+-        {
+-            outPubKey = cdSigningKey.mPubkey;
+-            return CHIP_NO_ERROR;
+-        }
+-    }
++    // Android production trust must use only currently approved explicit keys.
++    if (mAllowBuiltInKeys)
++    {
++        for (auto & cdSigningKey : gCdSigningKeys)
++        {
++            if (kid.data_equal(cdSigningKey.mKid))
++            {
++                outPubKey = cdSigningKey.mPubkey;
++                return CHIP_NO_ERROR;
++            }
++        }
++    }
+ 
+     // Seconds, search externally added keys
+     for (size_t keyIdx = 0; keyIdx < mNumTrustedKeys; keyIdx++)
