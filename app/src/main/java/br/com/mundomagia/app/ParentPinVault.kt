@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.os.SystemClock
+import android.provider.Settings
 import br.com.mundomagia.domain.PinRules
 import java.security.KeyStore
 import java.security.MessageDigest
@@ -17,7 +19,8 @@ import javax.crypto.spec.PBEKeySpec
 /** Local parent PIN. No plaintext storage, backup, logs, or remote services. */
 class ParentPinVault internal constructor(context:Context,namespace:String) {
     constructor(context:Context):this(context,"parent_pin_private")
-    private val prefs=context.applicationContext.getSharedPreferences(namespace,Context.MODE_PRIVATE)
+    private val appContext=context.applicationContext
+    private val prefs=appContext.getSharedPreferences(namespace,Context.MODE_PRIVATE)
     private val alias=if(namespace=="parent_pin_private") "mundomagia.parent.pin.hmac.v1" else "mundomagia.test.$namespace"
     // Vaults recreated by activities/tests share the same preferences and Keystore.
     // A monitor on the instance would allow concurrent enrollment or lost attempts.
@@ -54,8 +57,21 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
         try{
             if(!enrolled() || !PinRules.valid(pin))return@synchronized false
             val now=System.currentTimeMillis()
+            val elapsed=SystemClock.elapsedRealtime()
+            val boot=Settings.Global.getInt(appContext.contentResolver,Settings.Global.BOOT_COUNT,-1)
             val until=prefs.getLong("until",0);val last=prefs.getLong("last",0)
             if(PinRules.blocked(now,until,last))return@synchronized false
+            val failures=prefs.getInt("failures",0).coerceIn(0,5)
+            if(failures>=5){
+                if(!prefs.contains("elapsedUntil")||!prefs.contains("elapsedLast")||!prefs.contains("elapsedBoot")){
+                    if(elapsed<0||elapsed>Long.MAX_VALUE-PinRules.lockout(5))return@synchronized false
+                    check(prefs.edit().putLong("elapsedLast",elapsed).putLong("elapsedUntil",elapsed+PinRules.lockout(5))
+                        .putInt("elapsedBoot",boot).commit()){"Falha ao persistir bloqueio do PIN"}
+                    return@synchronized false
+                }
+                if(PinRules.blockedMonotonic(elapsed,prefs.getLong("elapsedLast",-1),
+                    prefs.getLong("elapsedUntil",-1),boot,prefs.getInt("elapsedBoot",-1)))return@synchronized false
+            }
             val salt=dec(prefs.getString("salt",null)?:return@synchronized false)
             try{
                 val expected=dec(prefs.getString("verifier",null)?:return@synchronized false)
@@ -64,11 +80,17 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
                     val count=if(until>0 && now>=until)0 else prefs.getInt("failures",0).coerceIn(0,5)
                     // Persist the attempt before deriving; interrupted verification still consumes one.
                     val next=(count+1).coerceAtMost(5)
-                    if(!prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",if(PinRules.lockout(next)>0)now+PinRules.lockout(next) else 0L).commit())return@synchronized false
+                    val delay=PinRules.lockout(next)
+                    if(now<0||elapsed<0||now>Long.MAX_VALUE-delay||elapsed>Long.MAX_VALUE-delay)return@synchronized false
+                    val edit=prefs.edit().putInt("failures",next).putLong("last",now).putLong("until",if(delay>0)now+delay else 0L)
+                    if(delay>0)edit.putLong("elapsedLast",elapsed).putLong("elapsedUntil",elapsed+delay).putInt("elapsedBoot",boot)
+                    else edit.remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot")
+                    if(!edit.commit())return@synchronized false
                     val actual=verifier(pin,salt,false)
                     val ok=try{MessageDigest.isEqual(expected,actual)}finally{actual.fill(0)}
                     if(!ok)return@synchronized false
-                    return@synchronized prefs.edit().putInt("failures",0).putLong("last",now).putLong("until",0).commit()
+                    return@synchronized prefs.edit().putInt("failures",0).putLong("last",now).putLong("until",0)
+                        .remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit()
                 }finally{expected.fill(0)}
             }finally{salt.fill(0)}
         }finally{pin.fill('\u0000')}

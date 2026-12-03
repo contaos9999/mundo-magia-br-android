@@ -31,4 +31,14 @@ class LabSecurityTest {
    assertEquals(0L,PinRules.lockout(4));assertEquals(60000L,PinRules.lockout(5))
    assertTrue(PinRules.blocked(10,100,0));assertTrue(PinRules.blocked(10,0,20));assertFalse(PinRules.blocked(100,100,20))
  }
+ @Test fun monotonicPinLockoutCannotBeSkippedByWallClockChangesOrRestart(){
+   assertTrue(PinRules.blockedMonotonic(10_999,10_000,70_000,7,7))
+   assertFalse(PinRules.blockedMonotonic(70_000,10_000,70_000,7,7))
+   assertTrue(PinRules.blockedMonotonic(59_999,100_000,160_000,8,7))
+   assertFalse(PinRules.blockedMonotonic(60_000,100_000,160_000,8,7))
+   assertTrue(PinRules.blockedMonotonic(60_000,100_000,160_000,7,7))
+   assertTrue(PinRules.blockedMonotonic(59_999,100_000,160_000,-1,-1))
+   assertFalse(PinRules.blockedMonotonic(60_000,100_000,160_000,-1,-1))
+   assertTrue(PinRules.blockedMonotonic(100,100,100,7,7))
+ }
 }

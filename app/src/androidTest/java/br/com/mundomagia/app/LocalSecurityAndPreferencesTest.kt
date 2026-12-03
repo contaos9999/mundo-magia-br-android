@@ -38,6 +38,11 @@ class LocalSecurityAndPreferencesTest {
         assertEquals(5,prefs.getInt("failures",0))
         assertTrue(prefs.getLong("until",0)>System.currentTimeMillis())
         assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(prefs.edit().putLong("until",1).putLong("last",1).commit())
+        assertFalse("Advancing the wall clock must not bypass the lockout",ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(prefs.edit().remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit())
+        assertFalse("A legacy lockout must be migrated conservatively",ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(prefs.getLong("elapsedUntil",0)>android.os.SystemClock.elapsedRealtime())
     } finally {
         prefs.edit().clear().commit()
         ctx.deleteSharedPreferences(ns)
