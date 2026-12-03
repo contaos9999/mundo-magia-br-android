@@ -95,4 +95,27 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
             }finally{salt.fill(0)}
         }finally{pin.fill('\u0000')}
     }
+
+    /** Rotate the existing PIN only after the current PIN and required revocation succeed.
+     * The process-wide monitor also serializes enrollment, verification and concurrent rotations.
+     * The caller must revoke live sessions before and after invoking this operation.
+     */
+    internal fun change(current:CharArray,newPin:CharArray,confirmation:CharArray,beforeReplace:()->Boolean):Boolean =
+        synchronized(processLock){
+            try{
+                if(!PinRules.valid(current)||!PinRules.valid(newPin)||!newPin.contentEquals(confirmation)||
+                    current.contentEquals(newPin)||!verify(current))return@synchronized false
+                val salt=ByteArray(32).also{SecureRandom().nextBytes(it)}
+                try{
+                    val next=verifier(newPin,salt,false)
+                    try{
+                        // Do not change credentials if the durable authorization could not be removed.
+                        if(!beforeReplace())return@synchronized false
+                        return@synchronized prefs.edit().putString("salt",enc(salt)).putString("verifier",enc(next))
+                            .putInt("failures",0).putLong("last",System.currentTimeMillis()).putLong("until",0)
+                            .remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit()
+                    }finally{next.fill(0)}
+                }finally{salt.fill(0)}
+            }finally{current.fill('\u0000');newPin.fill('\u0000');confirmation.fill('\u0000')}
+        }
 }

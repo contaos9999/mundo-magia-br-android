@@ -130,4 +130,40 @@ class LocalSecurityAndPreferencesTest {
         KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
     }
  }
+
+ @Test fun rotationRequiresCurrentPinAndDurableRevocationAcrossVaultInstances(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val ns="pin_rotation_"+UUID.randomUUID()
+    val alias="mundomagia.test.$ns"
+    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
+    val vault=ParentPinVault(ctx,ns)
+    try{
+        assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
+        val salt=prefs.getString("salt",null)
+        val verifier=prefs.getString("verifier",null)
+        var revocations=0
+        val old="999999".toCharArray();val next="654321".toCharArray();val confirmation="654321".toCharArray()
+        assertFalse(vault.change(old,next,confirmation){revocations++;true})
+        assertTrue(old.all{it=='\u0000'}&&next.all{it=='\u0000'}&&confirmation.all{it=='\u0000'})
+        assertEquals(0,revocations)
+        assertFalse(vault.change("123456".toCharArray(),"654321".toCharArray(),"654320".toCharArray()){revocations++;true})
+        assertEquals(0,revocations)
+        assertFalse(vault.change("123456".toCharArray(),"654321".toCharArray(),"654321".toCharArray()){revocations++;false})
+        assertEquals(1,revocations)
+        assertEquals(salt,prefs.getString("salt",null));assertEquals(verifier,prefs.getString("verifier",null))
+        assertTrue(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(vault.change("123456".toCharArray(),"654321".toCharArray(),"654321".toCharArray()){revocations++;true})
+        assertEquals(2,revocations)
+        assertNotEquals(salt,prefs.getString("salt",null));assertNotEquals(verifier,prefs.getString("verifier",null))
+        assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(ParentPinVault(ctx,ns).verify("654321".toCharArray()))
+        assertFalse(prefs.all.values.any{it=="123456"||it=="654321"})
+        repeat(5){assertFalse(ParentPinVault(ctx,ns).verify("999999".toCharArray()))}
+        assertFalse(vault.change("654321".toCharArray(),"123456".toCharArray(),"123456".toCharArray()){revocations++;true})
+        assertEquals(2,revocations)
+    }finally{
+        ctx.deleteSharedPreferences(ns)
+        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+    }
+ }
 }
