@@ -167,7 +167,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         EmbeddedMatterPanel(pinVault, protectedSessions, stopEpoch, ::stopAll)
                                         HorizontalDivider()
-                                        NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll)
+                                        NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
                                         LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                         HorizontalDivider()

@@ -1942,5 +1942,21 @@
     "method": "protectedAudioCeilingPersistsAndInvalidValuesFailSilent",
     "scope": "PIN real e persistência do limite local, recusa de credencial e valores inválidos; não prova amplitude real, todos equipamentos ou requisito integral.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-110",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "centralGrantBindsDeviceCommandLevelAndCannotBeReplayed",
+    "scope": "Autoridade central real e política consumidora; port fixture, sem comprovação SDK físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "revokeDuringReadOrSendDoesNotClaimSuccessOrSendAnotherRequest",
+    "scope": "Revogação antes/depois de envio no domínio; port fixture, sem prova de cancelamento do SDK em trânsito.",
+    "coverage": "PARTIAL"
   }
 ]
