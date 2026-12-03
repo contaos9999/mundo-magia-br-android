@@ -18,6 +18,9 @@ def status(cert,root,required_points,verified_points,now):
     verify(cert,root,now)
     if not cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca:
         raise ValueError("expected PAI CA certificate")
+    return serial_status(cert,required_points,verified_points)
+
+def serial_status(cert,required_points,verified_points):
     # A revoked serial from any authenticated, relevant CRL is decisive for this review.
     serial=f"{cert.serial_number:X}"
     if any(serial in proof["revoked_serial_numbers"] for index,proof in verified_points.items() if index in required_points):
@@ -43,8 +46,7 @@ def status(cert,root,required_points,verified_points,now):
             return "INCONCLUSIVE_DISTRIBUTION_SCOPE"
     return "NOT_LISTED_IN_REVIEWED_DIRECT_CRLS"
 
-def review(paa_dir,points_dir,crl_dir,out,now=None):
-    now=now or dt.datetime.now(dt.timezone.utc)
+def load_snapshot(paa_dir,points_dir,crl_dir,now):
     manifest=json.loads((paa_dir/"snapshot.json").read_text())
     point_meta=json.loads((points_dir/"review.json").read_text())
     raw=(points_dir/"revocation-points.json").read_bytes()
@@ -74,39 +76,50 @@ def review(paa_dir,points_dir,crl_dir,out,now=None):
     attempted={x["index"]:x for x in batch["points"]}
     if len(attempted)!=len(batch["points"]) or any(not 0<=i<len(rows) for i in attempted):
         raise ValueError("invalid review point indices")
+    return roots,rows,attempted,point_meta["sha256"]
+
+def direct_evidence(issuer_cert,is_paa,rows,attempted,roots,crl_dir,now):
+    """Revalidate all direct records for one exact issuer and certificate role."""
+    issuer=skid(issuer_cert)
     required={}
     verified={}
     for i,p in enumerate(rows):
-        if not p["isPAA"]:
+        if p["isPAA"]!=is_paa or bytes.fromhex(p["issuerSubjectKeyID"].replace(":",""))!=issuer:
             continue
-        issuer=bytes.fromhex(p["issuerSubjectKeyID"].replace(":",""))
-        required.setdefault(issuer,{})[i]=p["dataURL"]
+        required[i]=p["dataURL"]
         item=attempted.get(i,{})
         if item.get("state")!="DIRECT_CRL_VERIFIED_FOR_REVIEW":
             continue
         try:
             binding=audit_point(p,roots,now)
             if binding["delegated"] or binding["authority_skid"]!=issuer.hex():
-                raise ValueError("not direct PAA")
+                raise ValueError("not direct issuer")
             if item["file"]!=f"{i}.crl" or item["url_sha256"]!=hashlib.sha256(p["dataURL"].encode()).hexdigest():
                 raise ValueError("CRL record mismatch")
             cert=decode_certificate(p["crlSignerCertificate"])
-            if cert.public_bytes(serialization.Encoding.DER)!=roots[issuer].public_bytes(serialization.Encoding.DER):
-                raise ValueError("CRL signer differs from approved PAA")
+            if cert.public_bytes(serialization.Encoding.DER)!=issuer_cert.public_bytes(serialization.Encoding.DER):
+                raise ValueError("CRL signer differs from expected issuer")
             if p["dataDigest"] or str(p["dataFileSize"])!="0" or p["dataDigestType"]!=0:
                 raise ValueError("unsupported point digest metadata")
             data=(crl_dir/item["file"]).read_bytes()
             if hashlib.sha256(data).hexdigest()!=item["sha256"]:
                 raise ValueError("CRL digest mismatch")
-            proof=validate_direct_crl(data,cert,now,p["dataURL"],target_scope="PAI")
-            if len([r for r in rows if r["issuerSubjectKeyID"].replace(":","").upper()==p["issuerSubjectKeyID"].replace(":","").upper()])>1:
+            proof=validate_direct_crl(data,cert,now,p["dataURL"],target_scope="PAI" if is_paa else "DAC")
+            if len([r for r in rows if r["issuerSubjectKeyID"].replace(":","").upper()==issuer.hex().upper()])>1:
                 idp=x509.load_der_x509_crl(data).extensions.get_extension_for_class(x509.IssuingDistributionPoint).value
                 if list(idp.full_name or [])!=[x509.UniformResourceIdentifier(p["dataURL"])]:
                     raise ValueError("partition mismatch")
-            verified.setdefault(issuer,{})[i]=proof
+            verified[i]=proof
         except Exception:
-            # A report never declares a missing, stale, altered, or unsupported CRL clean.
+            # Missing, expired, altered or unsupported evidence never counts as clean.
             continue
+    return required,verified
+
+def review(paa_dir,points_dir,crl_dir,out,now=None):
+    now=now or dt.datetime.now(dt.timezone.utc)
+    roots,rows,attempted,source_digest=load_snapshot(paa_dir,points_dir,crl_dir,now)
+    evidence={issuer:direct_evidence(root,True,rows,attempted,roots,crl_dir,now)
+              for issuer,root in roots.items()}
     results=[]
     seen=set()
     for i,p in enumerate(rows):
@@ -121,13 +134,14 @@ def review(paa_dir,points_dir,crl_dir,out,now=None):
                 continue
             seen.add(cert_hash)
             issuer=skid(root)
-            decision=status(cert,root,required.get(issuer,{}),verified.get(issuer,{}),now)
+            required,verified=evidence.get(issuer,({},{}))
+            decision=status(cert,root,required,verified,now)
             results.append({"source_index":i,"certificate_sha256":cert_hash,"pai_skid":skid(cert).hex(),
                             "paa_skid":issuer.hex(),"status":decision})
         except Exception:
             results.append({"source_index":i,"status":"INCONCLUSIVE_ISSUER_OR_CERTIFICATE"})
     counts=dict(Counter(r["status"] for r in results))
-    out.write_text(json.dumps({"observed_at":now.isoformat(),"source_points_sha256":point_meta["sha256"],
+    out.write_text(json.dumps({"observed_at":now.isoformat(),"source_points_sha256":source_digest,
                                "counts":counts,"results":results,"dac_attestation_verified":False,
                                "commissioning_authorized":False},indent=2)+"\n")
     print("PAI serial review:",counts,"NOT a commissioning approval.")
