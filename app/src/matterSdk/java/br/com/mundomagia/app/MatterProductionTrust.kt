@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import br.com.mundomagia.domain.DirectMatterCrl
 import br.com.mundomagia.domain.MatterChainEvidence
+import br.com.mundomagia.domain.MatterCrlPointIdentity
 import br.com.mundomagia.domain.MatterRevocationLedger
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import java.io.ByteArrayOutputStream
@@ -141,7 +142,8 @@ internal object MatterProductionTrust {
         val id=DirectMatterCrl.subjectKeyId(issuer)
         val r=rows.filter{normalizeSkid(it.getString("issuerSubjectKeyID"))==id}.single()
         require(r.getBoolean("isPAA")==isPaa&&r.getInt("revocationType")==1&&r.getInt("schemaVersion")==0)
-        require(r.getInt("vid") in (if(isPaa)setOf(0,vendor) else setOf(vendor))&&r.getInt("pid") in setOf(0,product))
+        require(MatterCrlPointIdentity.matches(isPaa,DirectMatterCrl.matterId(issuer,false),
+            DirectMatterCrl.matterId(issuer,true),r.getInt("vid"),r.getInt("pid"),vendor,product))
         require(r.getString("crlSignerDelegator").isEmpty()&&r.getString("dataDigest").isEmpty()&&r.getInt("dataDigestType")==0&&r.getString("dataFileSize")=="0")
         require(pem(r.getString("crlSignerCertificate")).encoded.contentEquals(issuer.encoded))
         url(r.getString("dataURL"),crlHosts)
