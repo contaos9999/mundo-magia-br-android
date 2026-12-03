@@ -36,7 +36,8 @@ import kotlinx.coroutines.*
             val result=withContext(Dispatchers.IO){
                 if(!permitted())return@withContext "Autorização recusada."
                 if(mode==2){
-                    if(TvWake.send(context,host,address,verified,true,permitted))"Pacote wake enviado; ligação NÃO confirmada." else "Wake bloqueado ou indisponível."
+                    if(TvWake.send(context,host,address,verified,true,permitted,
+                        dispatch={send->authority.dispatch(issued,access,bound,send)}))"Pacote wake aceito para envio; ligação NÃO confirmada." else "Wake bloqueado ou indisponível."
                 }else if(mode==3){
                     if(credentials.revoke(checkNotNull(target),verified&&permitted()))"Chave local removida. Remova também a autorização na TV." else "Revogação não confirmada."
                 }else{

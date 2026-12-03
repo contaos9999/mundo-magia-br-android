@@ -5,10 +5,12 @@ import android.net.NetworkCapabilities
 import br.com.mundomagia.domain.HomeEndpoint
 import br.com.mundomagia.domain.WakePacket
 import java.net.*
+import java.nio.channels.DatagramChannel
 
 /** One local Wi-Fi broadcast, no discovery, remote forwarding, repeated packets or assumed success. */
 object TvWake {
-    fun send(context:Context,ip:String,mac:String,pinVerified:Boolean,consent:Boolean,active:()->Boolean):Boolean=try{
+    fun send(context:Context,ip:String,mac:String,pinVerified:Boolean,consent:Boolean,active:()->Boolean,
+        dispatch:((()->Boolean)->Boolean)):Boolean=try{
         require(pinVerified&&consent&&active())
         val ep=HomeEndpoint.parse("https://"+ip,"light.probe")?:error("target")
         require(ep.base=="https://"+ip)
@@ -21,11 +23,14 @@ object TvWake {
         val target=InetAddress.getByName(ip).address
         val candidates=links.linkAddresses.mapNotNull{la->WakePacket.broadcast(la.address.address,target,la.prefixLength)?.let{la.address to it}}
         val (local,broadcast)=candidates.single()
-        DatagramSocket(null).use{s->
+        DatagramChannel.open(StandardProtocolFamily.INET).use{channel->
+            val s=channel.socket()
             s.broadcast=true;s.bind(InetSocketAddress(local,0));network.bindSocket(s)
+            channel.configureBlocking(false)
             require(active())
-            s.send(DatagramPacket(packet,packet.size,InetAddress.getByAddress(broadcast),9))
+            WakeDatagram.send(channel,packet,InetSocketAddress(InetAddress.getByAddress(broadcast),9)){send->
+                dispatch{active()&&send()}
+            }
         }
-        true
     }catch(_:Exception){false}
 }
