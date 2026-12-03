@@ -37,6 +37,41 @@ class ProtectedSessionAuthorityTest{
     }finally{resume.countDown();pool.shutdownNow()}
  }
 
+ @Test fun dispatchRejectsWrongTargetAndExpiredOrRevokedGrant(){
+    var now=100L
+    val a=ProtectedSessionAuthority{now}
+    val g=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true,10))
+    var calls=0
+    assertFalse(a.dispatch(null,ProtectedScope.TV_PAIR,"tv:a"){calls++;true})
+    assertFalse(a.dispatch(g,ProtectedScope.TV_POWER,"tv:a"){calls++;true})
+    assertFalse(a.dispatch(g,ProtectedScope.TV_PAIR,"tv:b"){calls++;true})
+    assertTrue(a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){calls++;true})
+    now=110
+    assertFalse(a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){calls++;true})
+    a.revokeAll()
+    assertFalse(a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){calls++;true})
+    assertEquals(1,calls)
+ }
+
+ @Test fun revokeWaitsForEnqueueAndDeniesSubsequentDispatch(){
+    val a=ProtectedSessionAuthority{100}
+    val g=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true))
+    val entered=java.util.concurrent.CountDownLatch(1)
+    val release=java.util.concurrent.CountDownLatch(1)
+    val revokeStarted=java.util.concurrent.CountDownLatch(1)
+    val pool=java.util.concurrent.Executors.newFixedThreadPool(2)
+    try{
+        val first=pool.submit<Boolean>{a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){entered.countDown();release.await();true}}
+        assertTrue(entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        val revoke=pool.submit<Int>{revokeStarted.countDown();a.revokeAll()}
+        assertTrue(revokeStarted.await(2,java.util.concurrent.TimeUnit.SECONDS))
+        release.countDown()
+        assertTrue(first.get(2,java.util.concurrent.TimeUnit.SECONDS))
+        revoke.get(2,java.util.concurrent.TimeUnit.SECONDS)
+        assertFalse(a.dispatch(g,ProtectedScope.TV_PAIR,"tv:a"){fail("revoked dispatch executed")})
+    }finally{release.countDown();pool.shutdownNow()}
+ }
+
  @Test fun revokingCentralGrantStopsRemainingResidentialActions() {
     val now = 100L
     val wall = java.time.Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()

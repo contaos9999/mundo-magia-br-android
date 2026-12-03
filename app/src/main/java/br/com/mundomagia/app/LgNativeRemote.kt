@@ -41,7 +41,7 @@ object LgNativeRemote {
             .build()
     }
 
-    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean):LgResult{
+    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,pinVerified:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean,dispatch:((()->Boolean)->Boolean)):LgResult{
         if(target.brand!=NativeTvBrand.LG_WEBOS||!pinVerified||!consent||!active()||key.size>256||key.any{it.isWhitespace()||it.isISOControl()})return LgResult.BLOCKED
         if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
         val client = pinnedClient(target, trust)
@@ -52,7 +52,10 @@ object LgNativeRemote {
         val socket=client.newWebSocket(Request.Builder().url("wss://"+target.ip+":3001/").build(),object:WebSocketListener(){
             private var phase=0
             private fun finish(s:WebSocket){s.close(1000,null);latch.countDown()}
-            override fun onOpen(s:WebSocket,response:Response){if(!permitted()||!s.send(registration(secret).toString())){s.cancel();latch.countDown()}}
+            override fun onOpen(s:WebSocket,response:Response){
+                val message=registration(secret).toString()
+                if(!dispatch{permitted()&&s.send(message)}){s.cancel();latch.countDown()}
+            }
             override fun onMessage(s:WebSocket,text:String){
                 if(!permitted()||text.length>65536){s.cancel();latch.countDown();return}
                 val m=runCatching{JSONObject(text)}.getOrNull()?:run{s.cancel();latch.countDown();return}
@@ -63,14 +66,20 @@ object LgNativeRemote {
                         val saved=try{permitted()&&onRegistered(registered)}catch(_:Exception){false}finally{registered.fill('\u0000')}
                         if(!saved||!permitted()){finish(s);return}
                         phase=1
-                        if(!s.send(request("state_1","ssap://com.webos.service.tvpower/power/getPowerState").toString()))finish(s)
+                        val message=request("state_1","ssap://com.webos.service.tvpower/power/getPowerState").toString()
+                        if(!dispatch{permitted()&&s.send(message)})finish(s)
                     }
                     1->if(m.optString("id")=="state_1"){
                         if(!activeResponse(m)){finish(s);return}
                         if(!off){outcome.set(LgResult.ACTIVE_REPORTED);finish(s);return}
-                        if(!permitted()){finish(s);return}
-                        phase=2;outcome.set(LgResult.OFF_REQUEST_UNCERTAIN)
-                        if(!s.send(request("off_2","ssap://system/turnOff").toString()))finish(s)
+                        val message=request("off_2","ssap://system/turnOff").toString()
+                        val sent=dispatch{
+                            if(!permitted())false else {
+                                phase=2;outcome.set(LgResult.OFF_REQUEST_UNCERTAIN)
+                                s.send(message)
+                            }
+                        }
+                        if(!sent)finish(s)
                     }
                     2->if(m.optString("id")=="off_2"&&m.optString("type")=="response"){
                         if(m.optJSONObject("payload")?.optBoolean("returnValue")==true)outcome.set(LgResult.OFF_REQUEST_ACKNOWLEDGED)

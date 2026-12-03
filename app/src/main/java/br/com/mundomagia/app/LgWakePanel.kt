@@ -15,7 +15,7 @@ import kotlinx.coroutines.*
     var mac by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);pin="";key="";consent=false}}
-    DisposableEffect(Unit){onDispose{active.set(false)}}
+    DisposableEffect(Unit){onDispose{active.set(false);authority.revokeAll()}}
     fun execute(mode:Int){
         if(busy||!consent||pin.length!=6)return
         val target=if(mode!=2)NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,ip,fingerprint) else null
@@ -42,7 +42,7 @@ import kotlinx.coroutines.*
                     val saved=if(secret.isEmpty()&&verified&&permitted())credentials.read(device,true) else null
                     try{when(LgNativeRemote.run(device,checkNotNull(trust),saved?:secret,mode==1,verified,true,onRegistered={registered->
                         permitted()&&credentials.save(device,registered,verified,generation)
-                    },active=permitted)){
+                    },active=permitted,dispatch={enqueue->authority.dispatch(issued,access,bound,enqueue)})){
                     LgResult.BLOCKED->"Operação bloqueada."
                     LgResult.NOT_CONFIRMED->"Pareamento, permissão ou estado não confirmado."
                     LgResult.ACTIVE_REPORTED->"TV informa estado ativo."
@@ -67,6 +67,6 @@ import kotlinx.coroutines.*
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}){Text("LG: parear e solicitar desligamento")}
     OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}){Text("Enviar wake uma vez")}
     OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(3)}){Text("Revogar chave LG local")}
-    OutlinedButton(onClick={active.set(false);pin="";key="";consent=false;status="Operação cancelada."}){Text("Cancelar")}
+    OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação cancelada; comando já enviado pode ter efeito."}){Text("Cancelar")}
     Text(status)
 }

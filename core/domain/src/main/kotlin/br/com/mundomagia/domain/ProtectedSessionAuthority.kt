@@ -42,6 +42,10 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         val now=monotonic()
         return grant!=null&&grant===current&&grant.generation==epoch&&grant.scope==scope&&grant.target==target&&now>=grant.issued&&now<grant.expires
     }
+    /** Enqueue only a non-blocking operation; an accepted operation may already be in transit. */
+    @Synchronized fun dispatch(grant:Grant?,scope:ProtectedScope,target:String,enqueue:()->Boolean):Boolean {
+        return allows(grant,scope,target)&&enqueue()
+    }
     @Synchronized fun revoke(grant:Grant?){
         if(grant!=null&&grant===current)current=null
     }
