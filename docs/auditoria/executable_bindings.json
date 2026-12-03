@@ -1926,5 +1926,21 @@
     "method": "realScheduleConsumerAcceptsLegacyAndRejectsMissingCorruptOrChangedScene",
     "scope": "Produtor de cenas versão 1/2 e consumidor real WorkManager/cofre; instalação, schema futuro, duplicado e malformado, ausência, alteração, revogação e substituição de plano. Aguardar XML nas quatro APIs e adjudicação individual.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AudioSafetyPolicyTest",
+    "method": "everySupportedLimitCapsGainAndNeverRaisesRequestedTone",
+    "scope": "Limite de ganho local e teto do tom; não prova integração áudio/Android nem controle físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "protectedAudioCeilingPersistsAndInvalidValuesFailSilent",
+    "scope": "PIN real e persistência do limite local, recusa de credencial e valores inválidos; não prova amplitude real, todos equipamentos ou requisito integral.",
+    "coverage": "PARTIAL"
   }
 ]

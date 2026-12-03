@@ -166,4 +166,36 @@ class LocalSecurityAndPreferencesTest {
         KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
     }
  }
+
+ @Test fun protectedAudioCeilingPersistsAndInvalidValuesFailSilent(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val ns="audio_limit_"+UUID.randomUUID()
+    val alias="mundomagia.test.$ns"
+    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
+    val vault=ParentPinVault(ctx,ns)
+    try{
+        assertEquals(35,vault.audioCeiling())
+        assertFalse(vault.setAudioCeiling("123456".toCharArray(),10))
+        assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
+        val wrong="999999".toCharArray()
+        assertFalse(vault.setAudioCeiling(wrong,10))
+        assertTrue(wrong.all{it=='\u0000'})
+        assertFalse(vault.setAudioCeiling("123456".toCharArray(),36))
+        assertEquals(35,vault.audioCeiling())
+        assertTrue(vault.setAudioCeiling("123456".toCharArray(),10))
+        val reopened=ParentPinVault(ctx,ns)
+        assertEquals(10,reopened.audioCeiling())
+        assertTrue(reopened.setAudioCeiling("123456".toCharArray(),0))
+        assertEquals(0,vault.audioCeiling())
+        assertTrue(prefs.edit().putInt("audio_ceiling_percent",100).commit())
+        assertEquals(0,reopened.audioCeiling())
+        assertTrue(prefs.edit().putString("audio_ceiling_percent","invalid").commit())
+        assertEquals(0,vault.audioCeiling())
+        assertTrue(reopened.setAudioCeiling("123456".toCharArray(),20))
+        assertEquals(20,vault.audioCeiling())
+    }finally{
+        ctx.deleteSharedPreferences(ns)
+        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+    }
+ }
 }

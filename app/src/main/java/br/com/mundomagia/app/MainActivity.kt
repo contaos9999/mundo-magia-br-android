@@ -215,7 +215,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
         val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
         result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
-        if(fake.lastEffect!=null && preferences.sound && preferencesReady){try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,20);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}}
+        if(fake.lastEffect!=null && preferences.sound && preferencesReady){
+            val volume=AudioSafetyPolicy.allowedPercent(pinVault.audioCeiling(),20)
+            if(volume>0)try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,volume);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}
+        }
         fake.stop()
     }
     private fun savePreferences(next:LocalPreferences){

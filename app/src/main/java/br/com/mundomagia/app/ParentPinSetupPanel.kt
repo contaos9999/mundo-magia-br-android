@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import androidx.compose.foundation.text.KeyboardOptions
+import br.com.mundomagia.domain.AudioSafetyPolicy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -19,6 +20,10 @@ import kotlinx.coroutines.*
     var confirmation by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
     var changing by remember{mutableStateOf(false)}
+    var audioEditing by remember{mutableStateOf(false)}
+    var audioLimit by remember(vault){mutableIntStateOf(vault.audioCeiling())}
+    var audioDraft by remember(vault){mutableIntStateOf(vault.audioCeiling())}
+    var audioPin by remember{mutableStateOf("")}
     var currentPin by remember{mutableStateOf("")}
     var replacement by remember{mutableStateOf("")}
     var replacementConfirmation by remember{mutableStateOf("")}
@@ -47,7 +52,7 @@ import kotlinx.coroutines.*
         }){Text("Cadastrar PIN do responsável")}
     }else{
         OutlinedButton(enabled=!busy,onClick={
-            changing=!changing;currentPin="";replacement="";replacementConfirmation=""
+            changing=!changing;currentPin="";replacement="";replacementConfirmation="";audioEditing=false;audioPin=""
         }){Text(if(changing)"Cancelar alteração" else "Alterar PIN do responsável")}
         if(changing){
             OutlinedTextField(currentPin,{currentPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN atual")},
@@ -83,6 +88,33 @@ import kotlinx.coroutines.*
                     }
                 }
             }){Text("Confirmar alteração do PIN")}
+        }
+        Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
+        Text("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
+        OutlinedButton(enabled=!busy&&!changing,onClick={
+            audioEditing=!audioEditing;audioDraft=audioLimit;audioPin=""
+        }){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
+        if(audioEditing){
+            Text("Novo limite: $audioDraft%")
+            Slider(value=audioDraft.toFloat(),onValueChange={audioDraft=it.toInt().coerceIn(0,AudioSafetyPolicy.MAX_PERCENT)},
+                valueRange=0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(),steps=AudioSafetyPolicy.MAX_PERCENT-1,enabled=!busy)
+            OutlinedTextField(audioPin,{audioPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},
+                singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentAudioPin"))
+            Button(enabled=!busy&&audioPin.length==6,onClick={
+                val pass=audioPin.toCharArray();val requested=audioDraft
+                audioPin="";busy=true;onStopAll()
+                scope.launch{
+                    try{
+                        val saved=withContext(Dispatchers.IO){vault.setAudioCeiling(pass,requested)}
+                        audioLimit=vault.audioCeiling()
+                        status=if(saved)"Limite de áudio atualizado." else "Ajuste de áudio recusado."
+                        if(saved)audioEditing=false
+                    }catch(e:CancellationException){throw e}
+                    catch(_:Exception){status="Ajuste de áudio não confirmado."}
+                    finally{pass.fill('\u0000');onStopAll();busy=false}
+                }
+            }){Text("Confirmar limite de áudio")}
         }
     }
     Text(status)

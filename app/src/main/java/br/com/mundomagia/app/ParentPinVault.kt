@@ -7,6 +7,7 @@ import android.util.Base64
 import android.os.SystemClock
 import android.provider.Settings
 import br.com.mundomagia.domain.PinRules
+import br.com.mundomagia.domain.AudioSafetyPolicy
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -118,4 +119,18 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
                 }finally{salt.fill(0)}
             }finally{current.fill('\u0000');newPin.fill('\u0000');confirmation.fill('\u0000')}
         }
+
+    // Local safety preference, stored outside exportable profiles and backups.
+    // A corrupt or out-of-range preference must not enable audio.
+    internal fun audioCeiling():Int = runCatching{
+        prefs.getInt("audio_ceiling_percent",AudioSafetyPolicy.DEFAULT_PERCENT)
+            .takeIf(AudioSafetyPolicy::validCeiling)?:0
+    }.getOrDefault(0)
+
+    internal fun setAudioCeiling(pin:CharArray,percent:Int):Boolean=synchronized(processLock){
+        try{
+            if(!AudioSafetyPolicy.validCeiling(percent)||!verify(pin))return@synchronized false
+            prefs.edit().putInt("audio_ceiling_percent",percent).commit()
+        }finally{pin.fill('\u0000')}
+    }
 }
