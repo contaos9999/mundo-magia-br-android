@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Consolidate genuine same-attempt JUnit receipts. Partial observations never certify material cases."""
+"""Consolidate genuine JUnit receipts from verified producers of the same candidate/run. Partial observations never certify material cases."""
 import collections, csv, hashlib, json, os, pathlib, subprocess, sys, xml.etree.ElementTree as ET
+from fetch_case_evidence import receipt_attempt
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 source=pathlib.Path(sys.argv[1])
 output=pathlib.Path(sys.argv[2])
@@ -33,6 +34,8 @@ head=os.environ.get("MMB_PR_HEAD",checkout)
 base=os.environ.get("MMB_PR_BASE",checkout)
 run=os.environ.get("GITHUB_RUN_ID","local")
 attempt=os.environ.get("GITHUB_RUN_ATTEMPT","local")
+identity={"head":head,"base":base,"testedCheckout":checkout,"eventSha":checkout,"run":run,"attempt":attempt}
+provenance=json.loads((source/"producer-provenance.json").read_text()) if os.environ.get("GITHUB_ACTIONS")=="true" else None
 all_observations=collections.defaultdict(list)
 for artifact,(stage,api) in environments.items():
     folder=source/artifact
@@ -40,7 +43,8 @@ for artifact,(stage,api) in environments.items():
     assert len(candidates)==1, f"Missing/duplicate {artifact}"
     receipt=json.loads(candidates[0].read_text())
     assert (receipt["stage"],receipt["api"])==(stage,api)
-    assert (receipt["head"],receipt["baseSha"],receipt["testedCheckout"],receipt["eventSha"],receipt["run"],receipt["attempt"])==(head,base,checkout,checkout,run,attempt)
+    verified_attempt=receipt_attempt(provenance,identity,artifact,stage,api) if provenance is not None else attempt
+    assert (receipt["head"],receipt["baseSha"],receipt["testedCheckout"],receipt["eventSha"],receipt["run"],receipt["attempt"])==(head,base,checkout,checkout,run,verified_attempt)
     assert not receipt["missing"] and not receipt["nonpassing"]
     assert receipt["job"]==("build" if stage=="jvm" else "android-instrumented") or os.environ.get("GITHUB_ACTIONS")!="true"
     raw_folder=folder if stage=="jvm" else source/f"android-test-results-{api}"
@@ -86,5 +90,6 @@ for cid,c in canonical.items():
         if actual==required: material="PASS"
     rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"COMPLETE_PASS" if material=="PASS" else "PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":material,"observations":evidence})
 report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":sum(r["materialVerdict"]=="PASS" for r in rows),"materialPending":sum(r["materialVerdict"]=="PENDING" for r in rows),"cases":rows}
+if provenance is not None: report["producerProvenance"]=provenance
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Validated 257 original cases:",report["partialCases"],"with authenticated XML links;",report["materialPass"],"material PASS;",report["materialPending"],"pending material adjudication.")

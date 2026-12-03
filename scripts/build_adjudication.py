@@ -139,6 +139,7 @@ def build(evidence):
         "testedCheckout": evidence["testedCheckout"],
         "run": evidence["run"],
         "attempt": evidence["attempt"],
+        **({"producerProvenance": evidence["producerProvenance"]} if "producerProvenance" in evidence else {}),
         "notes": [
             "O julgamento de um caso segue o recibo autenticado do mesmo run.",
             "Uma rota de campanha física não torna a pendência exclusivamente externa.",
