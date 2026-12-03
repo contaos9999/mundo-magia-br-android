@@ -2,7 +2,8 @@
 # Retry only the exact configuration-time KSP lookup failure. Never retry a failed test.
 set -euo pipefail
 log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+headers="$(mktemp)"
+trap 'rm -f "$log" "$headers"' EXIT
 set +e
 gradle "$@" 2>&1 | tee "$log"
 rc=${PIPESTATUS[0]}
@@ -13,20 +14,19 @@ if ! grep -Fq "Plugin [id: 'com.google.devtools.ksp', version: '2.0.21-1.0.28'" 
    grep -Eq '^> Task .*FAILED|tests? completed, .*failed' "$log"; then
   exit "$rc"
 fi
-echo 'KSP configuration lookup failed; checking exact public Maven Central artifacts.'
+echo 'KSP configuration lookup failed; checking one exact public Maven Central artifact.'
 version=2.0.21-1.0.28
-base=https://repo.maven.apache.org/maven2/com/google/devtools/ksp
-for item in symbol-processing-gradle-plugin symbol-processing-api symbol-processing-common-deps; do
-  url="$base/$item/$version/$item-$version.pom"
-  # Only status and timing. No credentials, response body, mirrors, or TLS bypass.
-  curl --proto '=https' --connect-timeout 10 --max-time 25 --silent --show-error --output /dev/null \
-    --write-out "$item POM: HTTP %{http_code}; total %{time_total}s\n" "$url" || true
-done
-for extension in jar module; do
-  curl --proto '=https' --connect-timeout 10 --max-time 25 --silent --show-error --head --output /dev/null \
-    --write-out "KSP $extension: HTTP %{http_code}; total %{time_total}s\n" \
-    "$base/symbol-processing-gradle-plugin/$version/symbol-processing-gradle-plugin-$version.$extension" || true
-done
-echo 'Retrying the same tasks once, with exact versions and refreshed dependency metadata.'
-rm -f "$log"
-exec gradle "$@" --refresh-dependencies --info
+url="https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/$version/symbol-processing-gradle-plugin-$version.pom"
+status="$(curl --proto '=https' --connect-timeout 10 --max-time 25 --silent --show-error --head \
+  --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$url" || true)"
+echo "KSP POM: HTTP $status"
+case "$status" in
+  200|429) ;;
+  *) echo 'Artifact endpoint unavailable; stopping without repeating Gradle.'; exit "$rc" ;;
+esac
+retry_after="$(awk 'tolower($0) ~ /^retry-after:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); value=$0} END {print value}' "$headers")"
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+delay="$(python3 "$script_dir/maven_retry.py" "$retry_after")" || exit "$rc"
+echo "Waiting $delay seconds before one configuration retry; no forced refresh of cached dependencies."
+sleep "$delay"
+gradle "$@"

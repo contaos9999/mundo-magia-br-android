@@ -3,9 +3,10 @@ on:
   push:
     branches: ['ci/full/**']
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'scripts/run_gradle_checked.sh'
+      - 'scripts/maven_retry.py'
       - '.github/workflows/matter-android-sdk.yml'
       - 'scripts/assemble_matter_android_sdk.py'
       - 'scripts/fetch_matter_paa_snapshot.py'

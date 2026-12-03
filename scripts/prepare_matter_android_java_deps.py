@@ -7,12 +7,44 @@ import re
 import subprocess
 from tempfile import NamedTemporaryFile
 from urllib.request import urlopen
+from urllib.error import HTTPError
+from time import sleep
+from maven_retry import retry_delay
 
 CENTRAL = "https://repo.maven.apache.org/maven2/"
 UPSTREAM_SCRIPT = Path("third_party/java_deps/set_up_java_deps.sh")
 UNUSED_JAR = "google-collect-1.0-rc1.jar"
 UPSTREAM_ROW = re.compile(r'^download_jar "([^"]+)" "([^"]+)" "([^"]+)"$', re.MULTILINE)
 LOCK_ROW = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+\.jar)")
+
+
+MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
+
+
+def verified_download(coordinate: str, digest: str, target: Path) -> bytes:
+    if target.is_file() and not target.is_symlink():
+        with target.open("rb") as cached:
+            data = cached.read(MAX_ARTIFACT_BYTES + 1)
+        if len(data) <= MAX_ARTIFACT_BYTES and hashlib.sha256(data).hexdigest() == digest:
+            return data
+    for attempt in range(2):
+        try:
+            with urlopen(CENTRAL + coordinate, timeout=45) as response:
+                data = response.read(MAX_ARTIFACT_BYTES + 1)
+        except HTTPError as error:
+            if error.code != 429 or attempt:
+                raise
+            delay = retry_delay(error.headers.get("Retry-After") if error.headers else None)
+            if delay is None:
+                raise
+            error.close()
+            print(f"Maven Central HTTP 429: waiting {delay}s for one retry.", flush=True)
+            sleep(delay)
+            continue
+        if len(data) > MAX_ARTIFACT_BYTES or hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"SHA-256 mismatch: {coordinate}")
+        return data
+    raise RuntimeError("Unreachable download state")
 
 
 def prepare(chip: Path, lock: Path) -> None:
@@ -43,10 +75,7 @@ def prepare(chip: Path, lock: Path) -> None:
     artifacts.mkdir(exist_ok=True)
     for coordinate, digest in hashes.items():
         target = artifacts / Path(coordinate).name
-        with urlopen(CENTRAL + coordinate, timeout=45) as response:
-            data = response.read(8 * 1024 * 1024 + 1)
-        if len(data) > 8 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest:
-            raise ValueError(f"SHA-256 mismatch: {coordinate}")
+        data = verified_download(coordinate, digest, target)
         with NamedTemporaryFile(dir=artifacts, delete=False) as temporary:
             temporary.write(data)
         Path(temporary.name).replace(target)
