@@ -20,6 +20,24 @@ class SpellLightTest {
     assertNull(s.consume(e.copy(id="f"),112,true,true))
     val t=ArmedLightSession(target,100,LightOperation.ON);t.revoke();assertNull(t.consume(e,111,true,true))
  }
+ @Test fun concurrentConsumptionAndRevocationRemainOneShot(){
+    val event=VoiceLightEvent("e","lumos",.96,Source.REAL,110)
+    val pool=java.util.concurrent.Executors.newFixedThreadPool(8)
+    try {
+        repeat(100){
+            val armed=ArmedLightSession(target,100,LightOperation.ON)
+            val start=java.util.concurrent.CountDownLatch(1)
+            val results=(1..8).map{pool.submit<LightOperation?>{start.await();armed.consume(event,111,true,true)}}
+            start.countDown()
+            assertEquals(1,results.count{it.get(5,java.util.concurrent.TimeUnit.SECONDS)==LightOperation.ON})
+        }
+        val armed=ArmedLightSession(target,100,LightOperation.ON)
+        val start=java.util.concurrent.CountDownLatch(1)
+        val attempts=(1..8).map{pool.submit<LightOperation?>{start.await();armed.consume(event,111,true,true)}}
+        armed.revoke();start.countDown()
+        attempts.forEach{assertNull(it.get(5,java.util.concurrent.TimeUnit.SECONDS))}
+    } finally {pool.shutdownNow()}
+ }
  @Test fun transportOneWriteAndReadback(){
     var writes=0;var read=false
     val a=object:LightAdapter{override fun set(target:LightTarget,on:Boolean):Boolean{writes++;return true};override fun read(target:LightTarget)=read}

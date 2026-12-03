@@ -20,8 +20,8 @@ enum class LightOperation { ON, OFF }
 data class VoiceLightEvent(val id:String,val spellId:String,val confidence:Double,val source:Source,val issuedAt:Long)
 class ArmedLightSession(private val target:LightTarget,private val armedAt:Long,private val expected:LightOperation){
     private var consumed=false
-    fun revoke(){consumed=true}
-    fun consume(event:VoiceLightEvent,now:Long,pinVerified:Boolean,active:Boolean):LightOperation?{
+    @Synchronized fun revoke(){consumed=true}
+    @Synchronized fun consume(event:VoiceLightEvent,now:Long,pinVerified:Boolean,active:Boolean):LightOperation?{
         if(consumed||!pinVerified||!active||now<armedAt||now-armedAt>=20000||event.issuedAt !in armedAt..now||now-event.issuedAt>1500||event.id.isBlank()||event.source!=Source.REAL||event.confidence !in .95..1.0)return null
         val op=when(event.spellId){"lumos"->LightOperation.ON;"nox"->LightOperation.OFF;else->null}?:return null
         if(op!=expected)return null
