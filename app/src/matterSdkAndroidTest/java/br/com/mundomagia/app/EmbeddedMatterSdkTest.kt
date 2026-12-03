@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import android.content.Context
+import chip.devicecontroller.AttestationTrustStoreDelegate
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.security.KeyStore
@@ -22,6 +23,13 @@ class EmbeddedMatterSdkTest {
         assertTrue(EmbeddedMatterFabric.prepare(context) { true })
         assertTrue(EmbeddedMatterFabric.prepare(context) { true })
         assertFalse(EmbeddedMatterFabric.prepare(context) { false })
+    }
+
+    @Test fun trustStoreWithoutExplicitRevocationEvidenceDeniesByDefault() {
+        val store = AttestationTrustStoreDelegate { null }
+        assertFalse(store.hasCurrentRevocationEvidence(ByteArray(0), ByteArray(0)))
+        assertFalse(store.hasCurrentRevocationEvidence(ByteArray(256), ByteArray(256)))
+        assertNull(store.getProductAttestationAuthorityCert(ByteArray(20)))
     }
 
     @Test fun discoveryRequiresAuthorizationEvenWhenFabricAlreadyExists(){
