@@ -30,7 +30,7 @@ object DirectMatterCrl {
             .getParameterSpec(ECParameterSpec::class.java)
     }
     data class Stamp(val number:BigInteger,val thisUpdate:Long,val nextUpdate:Long,val digest:String)
-    class Proof internal constructor(val stamp:Stamp,private val revoked:Set<BigInteger>){
+    class Proof internal constructor(val stamp:Stamp,val issuerDigest:String,private val revoked:Set<BigInteger>){
         fun contains(serial:BigInteger)=serial in revoked
         fun fresh(now:Long)=now>=stamp.thisUpdate&&now<stamp.nextUpdate
         fun serials():Set<BigInteger> = revoked.toSet()
@@ -52,6 +52,8 @@ object DirectMatterCrl {
             return bytes.copyOfRange(at,at+length).also{at+=length}
         }
         fun done(){require(at==bytes.size)}
+        fun more()=at<bytes.size
+        fun peek()=bytes[at].toInt() and 255
     }
     private fun unwrap(bytes:ByteArray,tag:Int):ByteArray=Der(bytes).let{r->r.read(tag).also{r.done()}}
     private fun ext(value:ByteArray?,tag:Int):ByteArray=unwrap(unwrap(requireNotNull(value),4),tag)
@@ -59,6 +61,34 @@ object DirectMatterCrl {
         require(raw.isNotEmpty()&&raw.size<=21&&raw[0].toInt() and 128==0)
         require(raw.size==1||raw[0].toInt()!=0||raw[1].toInt() and 128!=0)
         return BigInteger(raw)
+    }
+    fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it.toInt() and 255)}
+    fun subjectKeyId(cert:X509Certificate):String=ext(cert.getExtensionValue(SKID),4).also{require(it.size==20)}.joinToString(""){"%02x".format(it.toInt() and 255)}
+    fun authorityKeyId(cert:X509Certificate):String=unwrap(ext(cert.getExtensionValue(AKID),48),128).also{require(it.size==20)}.joinToString(""){"%02x".format(it.toInt() and 255)}
+    /** Only explicit Matter VID/PID attributes; legacy CN encoding remains unsupported. */
+    fun matterId(cert:X509Certificate,product:Boolean):Int?{
+        val oid=byteArrayOf(0x2b,6,1,4,1,0x82.toByte(),0xa2.toByte(),0x7c,2,if(product)2 else 1)
+        val names=Der(unwrap(cert.subjectX500Principal.encoded,48))
+        var found:Int?=null
+        while(names.more()){
+            val set=Der(names.read(49))
+            while(set.more()){
+                val attr=Der(set.read(48))
+                val id=attr.read(6)
+                val tag=attr.peek();val value=attr.read(tag);attr.done()
+                if(id.contentEquals(oid)){
+                    require(found==null&&tag in listOf(12,19)&&value.size==4)
+                    val hex=value.toString(Charsets.US_ASCII)
+                    require(hex.matches(Regex("[0-9A-Fa-f]{4}")))
+                    found=hex.toInt(16)
+                }
+            }
+        }
+        return found
+    }
+    fun isP256(cert:X509Certificate):Boolean{
+        val params=(cert.publicKey as? ECPublicKey)?.params?:return false
+        return params.curve==p256.curve&&params.generator==p256.generator&&params.order==p256.order&&params.cofactor==p256.cofactor
     }
     fun certificate(der:ByteArray):X509Certificate{
         require(der.size in 1..8192)
@@ -71,8 +101,7 @@ object DirectMatterCrl {
         require(raw.size in 1..MAX_BYTES&&now>=0)
         issuer.checkValidity(Date(now))
         val key=issuer.publicKey as? ECPublicKey?:error("Unsupported issuer key")
-        val params=key.params
-        require(params.curve==p256.curve&&params.generator==p256.generator&&params.order==p256.order&&params.cofactor==p256.cofactor)
+        require(isP256(issuer))
         require(issuer.basicConstraints>=0&&issuer.keyUsage?.getOrNull(6)==true)
         val skid=ext(issuer.getExtensionValue(SKID),4)
         require(skid.size==20)
@@ -89,7 +118,7 @@ object DirectMatterCrl {
         val end=requireNotNull(crl.nextUpdate).time
         require(last<=now&&now<end&&last<end)
         val stamp=Stamp(integer(ext(crl.getExtensionValue(NUMBER),2)),last,end,
-            MessageDigest.getInstance("SHA-256").digest(raw).joinToString(""){"%02x".format(it.toInt() and 255)})
+            digest(raw))
         // A previous stamp must come from a trusted, durable high-water mark for the same issuer.
         if(previous!=null){
             require(stamp.number>=previous.number&&stamp.thisUpdate>=previous.thisUpdate)
@@ -102,6 +131,6 @@ object DirectMatterCrl {
             require(entry.revocationReason!=java.security.cert.CRLReason.REMOVE_FROM_CRL)
             require(revoked.add(entry.serialNumber))
         }
-        return Proof(stamp,revoked.toSet())
+        return Proof(stamp,digest(issuer.encoded),revoked.toSet())
     }
 }
