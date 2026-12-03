@@ -23,6 +23,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     class Grant internal constructor(internal val generation:Int,internal val scope:ProtectedScope,
         internal val target:String,internal val issued:Long,internal val expires:Long) {
         internal var onRevoked:(()->Unit)?=null
+        internal var started=false
     }
     private var epoch=0
     private var current:Grant?=null
@@ -50,6 +51,11 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
         val now=monotonic()
         return grant!=null&&grant===current&&grant.generation==epoch&&grant.scope==scope&&grant.target==target&&now>=grant.issued&&now<grant.expires
+    }
+    @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
+        if(!allows(grant,scope,target)||grant?.started!=false)return false
+        grant.started=true
+        return true
     }
     /** Enqueue only a non-blocking operation; an accepted operation may already be in transit. */
     @Synchronized fun dispatch(grant:Grant?,scope:ProtectedScope,target:String,enqueue:()->Boolean):Boolean {

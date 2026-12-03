@@ -32,11 +32,17 @@ interface HomeTransport {
 }
 object ExplicitHomeAction {
     private val supported=setOf("on","off","unavailable","unknown","idle","standby","playing","paused","buffering")
-    fun execute(endpoint:HomeEndpoint,operation:HomeOperation,pinVerified:Boolean,confirmed:Boolean,transport:HomeTransport,active:()->Boolean={true}):HomeObservation {
-        if(!pinVerified||!active()||(operation!=HomeOperation.READ&&!confirmed))return HomeObservation(HomeResult.BLOCKED,null)
+    fun execute(endpoint:HomeEndpoint,operation:HomeOperation,authority:ProtectedSessionAuthority,
+        grant:ProtectedSessionAuthority.Grant?,transport:HomeTransport):HomeObservation {
+        val scope=if(operation==HomeOperation.READ)ProtectedScope.HOME_ASSISTANT_READ else ProtectedScope.HOME_ASSISTANT_POWER
+        val target=protectedActionTarget(endpoint.base,endpoint.entity,operation.name)
+        val active={authority.allows(grant,scope,target)}
+        if(!authority.beginOnce(grant,scope,target))return HomeObservation(HomeResult.BLOCKED,null)
         fun state()=transport.read(endpoint)?.takeIf{it in supported}
         if(operation==HomeOperation.READ){
+            if(!active())return HomeObservation(HomeResult.BLOCKED,null)
             val s=state()
+            if(!active())return HomeObservation(HomeResult.BLOCKED,null)
             return HomeObservation(if(s==null||s in setOf("unavailable","unknown"))HomeResult.UNAVAILABLE else HomeResult.CONFIRMED,s)
         }
         // One explicit request; never retry an uncertain write.
@@ -49,9 +55,11 @@ object ExplicitHomeAction {
             }
             if (!active()) return HomeObservation(HomeResult.BLOCKED, null)
         }
+        if(!active())return HomeObservation(HomeResult.BLOCKED,null)
         if(!transport.power(endpoint,on))return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         val s=state()
+        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         val verified = if (endpoint.domain == "media_player") s?.let(TvPowerCapabilities::powerState) == on
         else if (on) s == "on" else s == "off"
         return HomeObservation(if(verified)HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,s)

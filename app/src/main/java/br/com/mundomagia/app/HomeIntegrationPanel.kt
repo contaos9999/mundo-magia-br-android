@@ -38,7 +38,7 @@ import br.com.mundomagia.domain.*
                 }
                 val permitted = { authority.allows(authorized, access, target) }
                 val result = withContext(Dispatchers.IO) {
-                    ExplicitHomeAction.execute(endpoint, operation, verified, true, HomeAssistantTransport(secret, permitted), permitted)
+                    ExplicitHomeAction.execute(endpoint, operation, authority, authorized, HomeAssistantTransport(secret, permitted))
                 }
                 if(permitted())message=when(result.result){
                     HomeResult.CONFIRMED->"Estado confirmado pela API: "+result.state

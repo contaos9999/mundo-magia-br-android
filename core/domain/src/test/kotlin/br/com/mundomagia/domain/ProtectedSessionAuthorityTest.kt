@@ -53,6 +53,22 @@ class ProtectedSessionAuthorityTest{
     assertEquals(1,calls)
  }
 
+ @Test fun onlyOneConcurrentOperationCanBeginForAGrant(){
+    val a=ProtectedSessionAuthority{100L}
+    val g=assertNotNull(a.issue(a.generation(),ProtectedScope.HOME_ASSISTANT_POWER,"target",true,true))
+    assertFalse(a.beginOnce(g,ProtectedScope.HOME_ASSISTANT_POWER,"other"))
+    val pool=java.util.concurrent.Executors.newFixedThreadPool(8)
+    val start=java.util.concurrent.CountDownLatch(1)
+    try {
+        val attempts=(1..8).map{pool.submit<Boolean>{start.await();a.beginOnce(g,ProtectedScope.HOME_ASSISTANT_POWER,"target")}}
+        start.countDown()
+        assertEquals(1,attempts.count{it.get(5,java.util.concurrent.TimeUnit.SECONDS)})
+        assertTrue(a.allows(g,ProtectedScope.HOME_ASSISTANT_POWER,"target"))
+        a.revoke(g)
+        assertFalse(a.beginOnce(g,ProtectedScope.HOME_ASSISTANT_POWER,"target"))
+    } finally {pool.shutdownNow()}
+ }
+
  @Test fun revokeWaitsForEnqueueAndDeniesSubsequentDispatch(){
     val a=ProtectedSessionAuthority{100}
     val g=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_PAIR,"tv:a",true,true))

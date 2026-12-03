@@ -30,6 +30,7 @@ class HomeAssistantIntegrationTest {
         val missing = checkNotNull(HomeEndpoint.parse(base, "light.mmb_missing"))
         val transport = HomeAssistantTransport(credential, { true }, tls)
         val invalid = "invalid-ci-token".toCharArray()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
         try {
             val end = SystemClock.elapsedRealtime() + 10_000
             while (transport.read(target) != "off" && SystemClock.elapsedRealtime() < end) SystemClock.sleep(200)
@@ -43,12 +44,17 @@ class HomeAssistantIntegrationTest {
                 checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8445", target.entity))
             ))
             assertEquals(HomeResult.BLOCKED, ExplicitHomeAction.execute(
-                target, HomeOperation.TURN_ON, false, true, transport,
+                target, HomeOperation.TURN_ON, authority, null, transport,
             ).result)
             assertEquals("off", transport.read(target))
 
             for ((operation, expected) in listOf(HomeOperation.TURN_ON to "on", HomeOperation.TURN_OFF to "off")) {
-                val result = ExplicitHomeAction.execute(target, operation, true, true, transport)
+                val bound=protectedActionTarget(target.base,target.entity,operation.name)
+                val grant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,bound,true,true))
+                val permitted={authority.allows(grant,ProtectedScope.HOME_ASSISTANT_POWER,bound)}
+                val result = try {
+                    ExplicitHomeAction.execute(target,operation,authority,grant,HomeAssistantTransport(credential,permitted,tls))
+                } finally { authority.revoke(grant) }
                 assertTrue(result.result in setOf(HomeResult.CONFIRMED, HomeResult.REQUESTED_UNCONFIRMED))
                 if (result.result == HomeResult.CONFIRMED) assertEquals(expected, result.state)
                 val deadline = SystemClock.elapsedRealtime() + 5000
