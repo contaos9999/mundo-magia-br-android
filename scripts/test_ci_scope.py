@@ -44,5 +44,28 @@ class ScopeTests(unittest.TestCase):
         self.assertIn('test "$SCOPE_RESULT" = success && test "$BUILD_RESULT" = success && test "$ANDROID_RESULT" = success', audit)
 
 
+    def test_ready_for_review_never_restarts_ci(self):
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        specialized = (
+            "historical-upgrade", "home-assistant-native", "matter-android-sdk",
+            "matter-native", "offline-narration", "voice-corpus",
+        )
+        for name in specialized:
+            with self.subTest(workflow=name):
+                header = (workflows / (name + ".yml")).read_text().split("\nconcurrency:", 1)[0]
+                self.assertNotIn("ready_for_review", header)
+                self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
+                self.assertIn("workflow_dispatch:", header)
+                self.assertIn("'ci/full/**'", header)
+        for name in ("android", "security"):
+            with self.subTest(workflow=name):
+                header = (workflows / (name + ".yml")).read_text().split("\nconcurrency:", 1)[0]
+                self.assertIn("\n  pull_request:\n", header)
+                self.assertNotIn("ready_for_review", header)
+                self.assertNotIn("types:", header)
+                self.assertIn("workflow_dispatch:", header)
+                self.assertIn("'ci/full/**'", header)
+
+
 if __name__ == "__main__":
     unittest.main()
