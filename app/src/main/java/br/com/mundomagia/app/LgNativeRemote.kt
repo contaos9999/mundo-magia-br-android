@@ -11,17 +11,18 @@ import java.util.concurrent.atomic.AtomicReference
 enum class LgResult { BLOCKED, NOT_CONFIRMED, ACTIVE_REPORTED, OFF_REQUEST_ACKNOWLEDGED, OFF_REQUEST_UNCERTAIN }
 object LgNativeRemote {
     internal fun scope(off:Boolean)=if(off)ProtectedScope.TV_POWER else ProtectedScope.TV_PAIR
-    internal fun registration(key:String):JSONObject{
+    internal fun registration(key:CharArray):JSONObject{
         val manifest=JSONObject().put("manifestVersion",1).put("appVersion","1.0")
             .put("permissions",JSONArray(listOf("READ_POWER_STATE","CONTROL_POWER")))
         val payload=JSONObject().put("forcePairing",false).put("pairingType","PROMPT").put("manifest",manifest)
-        if(key.isNotBlank())payload.put("client-key",key)
+        if(key.isNotEmpty())payload.put("client-key",String(key))
         return JSONObject().put("id","register_0").put("type","register").put("payload",payload)
     }
-    internal fun registrationAccepted(m:JSONObject,key:String):Boolean{
+    internal fun registrationAccepted(m:JSONObject,key:CharArray):Boolean{
         val returned=m.optJSONObject("payload")?.optString("client-key").orEmpty()
         return m.optString("id")=="register_0"&&m.optString("type")=="registered"&&returned.isNotBlank()&&returned.length<=256&&
-            returned.none{it.isWhitespace()||it.isISOControl()}&&(key.isBlank()||key==returned)
+            returned.none{it.isWhitespace()||it.isISOControl()}&&
+            (key.isEmpty()||(key.size==returned.length&&key.indices.all{key[it]==returned[it]}))
     }
     internal fun activeResponse(m:JSONObject):Boolean=m.optString("id")=="state_1"&&m.optString("type")=="response"&&
         m.optJSONObject("payload")?.let{it.optBoolean("returnValue")&&it.optString("state")=="Active"}==true
@@ -47,7 +48,6 @@ object LgNativeRemote {
         if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
         val client = pinnedClient(target, trust)
         val outcome=AtomicReference(LgResult.NOT_CONFIRMED);val latch=CountDownLatch(1)
-        val secret=String(key)
         val deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(45)
         fun permitted()=active()&&System.nanoTime()<deadline
         val socket=AtomicReference<WebSocket?>(null)
@@ -57,15 +57,14 @@ object LgNativeRemote {
             private var phase=0
             private fun finish(s:WebSocket){s.close(1000,null);latch.countDown()}
             override fun onOpen(s:WebSocket,response:Response){
-                val message=registration(secret).toString()
-                if(!dispatch{permitted()&&s.send(message)}){s.cancel();latch.countDown()}
+                if(!dispatch{permitted()&&s.send(registration(key).toString())}){s.cancel();latch.countDown()}
             }
             override fun onMessage(s:WebSocket,text:String){
                 if(!permitted()||text.length>65536){s.cancel();latch.countDown();return}
                 val m=runCatching{JSONObject(text)}.getOrNull()?:run{s.cancel();latch.countDown();return}
                 if(m.optString("type")=="error"){finish(s);return}
                 when(phase){
-                    0->if(registrationAccepted(m,secret)){
+                    0->if(registrationAccepted(m,key)){
                         val registered=m.getJSONObject("payload").getString("client-key").toCharArray()
                         val saved=try{permitted()&&onRegistered(registered)}catch(_:Exception){false}finally{registered.fill('\u0000')}
                         if(!saved||!permitted()){finish(s);return}
