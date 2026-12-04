@@ -88,8 +88,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     OutlinedButton(onClick={game?.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}){Text("Encerrar duelo")}
     Text(message)
     DuelExternalDisplay(state,stopEpoch,activity)
-    TvLanPanel(state,stopEpoch,activity)
-    OptionalCastPanel(state,stopEpoch,activity)
+    TvLanPanel(state,stopEpoch,activity,authority,pinVault)
+    OptionalCastPanel(state,stopEpoch,activity,authority,pinVault)
     AccessibleSectionTitle("Ranking familiar local persistente",large=false)
     for((id,score) in scores)Text(name(id)+": "+score+" pontos")
 }
