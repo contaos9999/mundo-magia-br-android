@@ -65,8 +65,8 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         phaseDeadline.set(deadline)
     }
     @Synchronized private fun closeTransport(){
-        runCatching{socket.getAndSet(null)?.close()}
         runCatching{listener.getAndSet(null)?.close()}
+        runCatching{socket.getAndSet(null)?.close()}
         moves.clear()
     }
     @Synchronized private fun bindListener(server:SSLServerSocket,local:InetAddress,port:Int){
@@ -78,6 +78,36 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
     @Synchronized private fun installSocket(next:Socket){
         if(!permitted()){next.close();error("session closed")}
         socket.set(next)
+    }
+    // Serialize short, bounded accept calls with listener closure. On Android a
+    // blocked native accept can briefly retain the listening endpoint after close.
+    // Stop sets running=false before taking this monitor, so no new accept starts.
+    // Never hold the monitor for TLS negotiation, game I/O or the full invite timeout.
+    private fun acceptPeer(server:SSLServerSocket):SSLSocket {
+        while(true){
+            val peer=synchronized(this){
+                check(permitted() && listener.get()===server)
+                val remaining=phaseDeadline.get()-now()
+                check(remaining>0)
+                server.soTimeout=minOf(100L,remaining).toInt()
+                val accepted=try{server.accept() as SSLSocket}catch(_:SocketTimeoutException){null}
+                if(accepted!=null){
+                    try{
+                        check(permitted())
+                        socket.set(accepted)
+                        server.close()
+                        listener.set(null)
+                    }catch(e:Exception){
+                        runCatching{accepted.close()}
+                        throw e
+                    }
+                }
+                accepted
+            }
+            if(peer!=null)return peer
+            // Release the monitor between polls for stop/watchdog.
+            Thread.yield()
+        }
     }
     fun stop(){
         running.set(false)
@@ -131,14 +161,13 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             val secret=ByteArray(32).also(SecureRandom()::nextBytes)
             try{
                 val server=HandshakeCertificates.Builder().heldCertificate(held).build().sslContext().serverSocketFactory.createServerSocket() as SSLServerSocket
-                bindListener(server,local,port);server.soTimeout=limits.inviteMs.toInt()
+                bindListener(server,local,port)
                 server.enabledProtocols=server.supportedProtocols.filter{it=="TLSv1.2"||it=="TLSv1.3"}.toTypedArray()
                 check(permitted())
                 armDeadline(now()+limits.inviteMs)
                 onInvite(LanDuelInvite(address,server.localPort,held.certificate,secret).encode())
                 onStatus("Aguardando um convidado por até dois minutos.")
-                val peer=server.accept() as SSLSocket
-                installSocket(peer);server.close();listener.set(null)
+                val peer=acceptPeer(server)
                 check(permitted()&&peerAllowed(peer.inetAddress))
                 armDeadline(now()+limits.handshakeMs)
                 peer.soTimeout=limits.handshakeMs.toInt();peer.startHandshake();check(permitted())
