@@ -50,14 +50,15 @@ import java.util.UUID
                 while(permitted()&&speech.listening&&SystemClock.elapsedRealtime()-start<12000)delay(50)
                 val e=event
                 val accepted=e?.let{armed.consume(it,SystemClock.elapsedRealtime(),verified,permitted())}
-                if (accepted == null) {
+                if (accepted == null || !authority.beginOnce(authorized,access,boundTarget)) {
                     armed.revoke()
                     if (authority.generation() == generation) status = "Nenhum comando autorizado."
                     return@launch
                 }
-                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,permitted) else HaLightAdapter(secret,permitted)
+                val gate=HomeRequestGate(authority,authorized,access,boundTarget)
+                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,permitted,gate) else HaLightAdapter(secret,permitted,gate)
                 val result=withContext(Dispatchers.IO){
-                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,permitted))HomeObservation(HomeResult.BLOCKED,null)
+                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,permitted,gate))HomeObservation(HomeResult.BLOCKED,null)
                     else LightDispatch.execute(target,accepted,adapter,permitted)
                 }
                 if(permitted())status=when(result.result){HomeResult.CONFIRMED->"Estado confirmado: "+result.state;HomeResult.BLOCKED->"Ação bloqueada: autorização ou vínculo Matter não confirmado.";else->"Sem confirmação. Nenhum reenvio."}

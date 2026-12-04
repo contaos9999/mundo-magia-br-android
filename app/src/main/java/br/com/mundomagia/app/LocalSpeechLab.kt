@@ -22,6 +22,7 @@ import java.util.Locale
 /** Explicit one-shot training, on-device provider only, never dispatches effects. */
 class LocalSpeechLab(private val context:Context) {
     private val main=Handler(Looper.getMainLooper())
+    private val parentAudio=ParentPinVault(context)
     private var recognizer:SpeechRecognizer?=null
     private var tts:TextToSpeech?=null
     private var player:MediaPlayer?=null
@@ -136,16 +137,19 @@ class LocalSpeechLab(private val context:Context) {
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
     }
     fun speak(spell:SpellEntry)=speakText(NarrationContent.spell(spell))
-    private fun playRecorded(text:String,token:Long):Boolean{
+    private fun playRecorded(text:String,token:Long,gain:Float):Boolean{
         val key=NarrationContent.key(text)
         if(key !in prerecorded)return false
         return try{
             val audio=MediaPlayer();player=audio
             audio.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            audio.setVolume(.35f,.35f)
+            audio.setVolume(gain,gain)
             context.assets.openFd("narration/"+key+".ogg").use{fd->audio.setDataSource(fd.fileDescriptor,fd.startOffset,fd.length)}
             audio.setOnPreparedListener{
                 if(player===audio&&token==generation&&soundAllowed&&!closed){
+                    val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                    if(currentGain<=0f){stop();status="Áudio bloqueado pelo limite do responsável.";return@setOnPreparedListener}
+                    audio.setVolume(currentGain,currentGain)
                     val duration=audio.duration
                     if(duration !in 100..90000){stop();status="Áudio local inválido";return@setOnPreparedListener}
                     try{audio.start();status="Narração pré-gerada offline; pronúncia sintética não revisada";deadline(token,duration.toLong()+2000)}
@@ -162,8 +166,10 @@ class LocalSpeechLab(private val context:Context) {
         if(closed)return
         stop()
         if(!soundAllowed){status="Narração desativada. Consulte o texto.";return}
+        val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
+        if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
         val token=generation
-        if(playRecorded(text,token))return
+        if(playRecorded(text,token,gain))return
         val engine=tts
         if(!localVoiceReady||engine==null){status="Voz PT-BR local indisponível. Consulte o texto.";return}
         val utterance="training-"+token
@@ -174,7 +180,10 @@ class LocalSpeechLab(private val context:Context) {
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"
-            if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,null,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
+            val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+            if(currentGain<=0f){stop();status="Áudio bloqueado pelo limite do responsável.";return}
+            val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,currentGain)}
+            if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,params,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
         }catch(_:Exception){stop();status="Falha na narração local"}
     }
 }

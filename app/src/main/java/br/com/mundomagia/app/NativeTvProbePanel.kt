@@ -4,6 +4,7 @@ import androidx.compose.runtime.*
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 @Composable fun NativeTvProbePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val scope=rememberCoroutineScope()
@@ -12,10 +13,11 @@ import java.util.concurrent.atomic.AtomicBoolean
     var pairingToken by remember{mutableStateOf("")};var confirmOff by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma consulta direta.")}
     val active=remember{AtomicBoolean(false)}
+    val panelGrant=remember{AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
     val epoch by rememberUpdatedState(stopEpoch)
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){active.set(false);pin="";pairingToken="";confirmOff=false}}
-    DisposableEffect(Unit){onDispose{active.set(false)}}
+    DisposableEffect(Unit){onDispose{active.set(false);authority.revoke(panelGrant.getAndSet(null))}}
     AccessibleSectionTitle("Diagnóstico direto de Smart TV",large=true)
     Text("Sem Home Assistant nesta consulta. Samsung: leitura de estado e desligamento experimental por token já pareado. LG e Android TV: somente confirmação de transporte TLS; pareamento e comandos ainda não disponíveis. O certificado precisa ser conferido por canal independente.")
     for(v in NativeTvBrand.entries)FilterChip(selected=brand==v,enabled=!busy,onClick={brand=v;fingerprint="";certificatePem="";pairingToken=""},label={Text(when(v){NativeTvBrand.SAMSUNG->"Samsung";NativeTvBrand.LG_WEBOS->"LG webOS";NativeTvBrand.ANDROID_TV->"Android / Google TV"})})
@@ -33,11 +35,11 @@ import java.util.concurrent.atomic.AtomicBoolean
         var grant:ProtectedSessionAuthority.Grant?=null
         try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
             val permitted={active.get()&&authority.allows(issued,access,bound)}
             val result=withContext(Dispatchers.IO){if(permitted())NativeTvProbe.probe(target,trust,permitted) else NativeTvObservation.UNAVAILABLE}
             if(active.get()&&authority.generation()==generation)status=when(result){NativeTvObservation.ON->"API informa ligado.";NativeTvObservation.OFF->"API informa desligado.";NativeTvObservation.STANDBY->"API informa espera.";NativeTvObservation.TLS_ONLY->"TLS com certificado conferido; sem confirmação de controle.";NativeTvObservation.UNKNOWN->"Resposta sem estado confiável.";NativeTvObservation.UNAVAILABLE->"Consulta indisponível ou não autorizada."}
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{authority.revoke(grant);pass.fill('\u0000');active.set(false);busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');active.set(false);busy=false}}
     }){Text("Consultar diretamente, sem comando")}
     if(brand==NativeTvBrand.SAMSUNG){
         Text("Samsung: desligamento direto experimental por token previamente autorizado; não usa alternância de energia. Sem wake ou pareamento neste incremento.")
@@ -55,13 +57,15 @@ import java.util.concurrent.atomic.AtomicBoolean
                 var grant:ProtectedSessionAuthority.Grant?=null
                 try{
                     val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                    val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+                    val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
                     val permitted={active.get()&&authority.allows(issued,access,bound)}
-                    val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,verified,true,permitted)}
+                    val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,verified,true,permitted,
+                        dispatch={send->authority.dispatch(issued,access,bound,send)},
+                        watchRevocation={cancel->authority.watchRevocation(issued,access,bound,cancel)})}
                     if(active.get()&&authority.generation()==generation)status=when(result){SamsungCommandResult.BLOCKED->"Operação bloqueada.";SamsungCommandResult.NOT_SENT->"Comando não enviado.";SamsungCommandResult.SENT_UNCONFIRMED->"Envio incerto; confira a TV. Sem repetição.";SamsungCommandResult.OFF_REPORTED->"API informa desligado; confira o equipamento."}
-                }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
+                }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
             }){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})
     }
-    OutlinedButton(onClick={active.set(false);pairingToken="";pin="";confirmOff=false;status="Consulta cancelada."}){Text("Cancelar consulta")}
+    OutlinedButton(onClick={active.set(false);authority.revoke(panelGrant.getAndSet(null));pairingToken="";pin="";confirmOff=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}){Text("Cancelar consulta")}
     Text(status)
 }

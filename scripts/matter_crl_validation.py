@@ -18,6 +18,30 @@ def utc(obj, prop):
     legacy = getattr(obj, prop)
     return legacy.replace(tzinfo=dt.timezone.utc) if legacy is not None else None
 
+class CrlFreshnessError(ValueError):
+    """Diagnostic only: signature verified, temporal acceptance denied."""
+    def __init__(self, reason, raw, last, next_update):
+        super().__init__(reason)
+        self.evidence = {
+            "sha256": hashlib.sha256(raw).hexdigest(),
+            "this_update": last.isoformat(),
+            "next_update": next_update.isoformat() if next_update is not None else None,
+            "signature_verified": True,
+            "freshness_verified": False,
+        }
+
+
+def require_freshness(raw, last, next_update, now):
+    if next_update is None:
+        raise CrlFreshnessError("CRL nextUpdate missing", raw, last, next_update)
+    if next_update <= last:
+        raise CrlFreshnessError("CRL invalid update interval", raw, last, next_update)
+    if last > now:
+        raise CrlFreshnessError("CRL thisUpdate in future", raw, last, next_update)
+    if now >= next_update:
+        raise CrlFreshnessError("CRL nextUpdate expired", raw, last, next_update)
+
+
 def validate_direct_crl(raw, signer, now, expected_url, *, target_scope=None):
     """Return serial numbers only after cryptographic and scope validation.
     Caller must independently prove signer chain and DCL point association.
@@ -42,12 +66,11 @@ def validate_direct_crl(raw, signer, now, expected_url, *, target_scope=None):
     if crl.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier).value.key_identifier != skid:
         raise ValueError("CRL authority key mismatch")
     last, next_update = utc(crl, "last_update"), utc(crl, "next_update")
-    if next_update is None or not last <= now < next_update:
-        raise ValueError("CRL missing freshness or expired")
     key = signer.public_key()
     if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(key.curve, ec.SECP256R1) or not isinstance(crl.signature_hash_algorithm, hashes.SHA256):
         raise ValueError("Unsupported CRL signature algorithm")
     key.verify(crl.signature, crl.tbs_certlist_bytes, ec.ECDSA(crl.signature_hash_algorithm))
+    require_freshness(raw, last, next_update, now)
     number = crl.extensions.get_extension_for_class(x509.CRLNumber).value.crl_number
     for ext in crl.extensions:
         if ext.oid == ExtensionOID.DELTA_CRL_INDICATOR:

@@ -3,40 +3,117 @@ package br.com.mundomagia.app
 import br.com.mundomagia.domain.*
 import org.json.JSONObject
 import java.net.Proxy
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLSocketFactory
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.tls.HandshakeCertificates
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
-/** Standard TLS trust and hostname verification; no trust-all, redirects, proxy or retries. */
+/** Shared boundary for interactive grants and persisted, individually claimed schedules. */
+internal interface RequestGate {
+    fun allowed():Boolean
+    fun dispatch(enqueue:()->Boolean):Boolean
+    fun watch(cancel:()->Unit):AutoCloseable?
+}
+
+/** A grant-bound cancellation/dispatch adapter for interactive HA requests. */
+internal class HomeRequestGate(
+    private val authority:ProtectedSessionAuthority,
+    private val grant:ProtectedSessionAuthority.Grant,
+    private val scope:ProtectedScope,
+    private val target:String,
+):RequestGate{
+    override fun allowed()=authority.allows(grant,scope,target)
+    override fun dispatch(enqueue:()->Boolean)=authority.dispatch(grant,scope,target,enqueue)
+    override fun watch(cancel:()->Unit)=authority.watchRevocation(grant,scope,target,cancel)
+}
+
+/** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
 class HomeAssistantTransport internal constructor(
     private val token: CharArray,
     private val active: () -> Boolean,
-    private val fixtureTls: SSLSocketFactory?,
+    private val fixtureTls: HandshakeCertificates?,
+    private val gate:RequestGate?,
 ) : HomeTransport {
-    constructor(token: CharArray, active: () -> Boolean) : this(token, active, null)
+    constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
+    internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
+
+    private fun permitted() = active() && (gate?.allowed() ?: true)
+
+    // A single native Call per request. Register cancellation before atomically
+    // enqueuing it with the central grant. No TLS handshake or blocking I/O under
+    // the authority monitor. A request already accepted by the OS may take effect.
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(0,1,TimeUnit.SECONDS))
+            .addNetworkInterceptor { chain ->
+                // Even a server-requested HTTP follow-up (e.g. 503 Retry-After: 0)
+                // must never repeat a physical action.
+                val once=chain.request().tag(AtomicBoolean::class.java)
+                if(!permitted() || once?.compareAndSet(false,true)!=true)throw IOException("Request not authorized")
+                chain.proceed(chain.request())
+            }
+            .apply { fixtureTls?.let { sslSocketFactory(it.sslSocketFactory(),it.trustManager) } }
+            .build()
+    }
 
     private fun request(endpoint:HomeEndpoint,path:String,body:String?):Pair<Int,String>{
-        check(active())
-        val c=URL(endpoint.base+path).openConnection(Proxy.NO_PROXY) as HttpsURLConnection
-        try{
-            fixtureTls?.let { c.sslSocketFactory = it }
-            c.instanceFollowRedirects=false;c.connectTimeout=5000;c.readTimeout=5000
-            c.useCaches=false;c.setRequestProperty("Authorization","Bearer "+String(token));c.setRequestProperty("Accept","application/json")
-            if(body!=null){c.requestMethod="POST";c.doOutput=true;c.setRequestProperty("Content-Type","application/json");val bytes=body.toByteArray(Charsets.UTF_8);c.setFixedLengthStreamingMode(bytes.size);check(active());c.outputStream.use{check(active());it.write(bytes)}}
-            check(active());val status=c.responseCode
-            if(status !in 200..299)return status to ""
-            if(body!=null)return status to ""
-            val result=c.inputStream.use{input->
-                val buffer=ByteArray(4096);val out=java.io.ByteArrayOutputStream()
-                while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=65536);out.write(buffer,0,n)}
-                out.toString("UTF-8")
+        check(permitted())
+        val request=Request.Builder().url(endpoint.base+path)
+            .header("Authorization","Bearer "+String(token))
+            .header("Accept","application/json")
+            .header("Cache-Control","no-store")
+            .tag(AtomicBoolean::class.java,AtomicBoolean(false))
+            .apply { if(body!=null)post(body.toRequestBody("application/json".toMediaType())) }
+            .build()
+        val call=client.newCall(request)
+        val done=CountDownLatch(1)
+        val result=AtomicReference<Pair<Int,String>?>(null)
+        val watcher=gate?.watch { call.cancel();done.countDown() }
+        if(gate!=null&&watcher==null){call.cancel();error("Grant revoked")}
+        try {
+            val callback=object:Callback{
+                override fun onFailure(call:Call,e:IOException){done.countDown()}
+                override fun onResponse(call:Call,response:Response){
+                    try{
+                        response.use { r ->
+                            if(!permitted())return
+                            val value=if(!r.isSuccessful||body!=null)"" else {
+                                checkNotNull(r.body).byteStream().use { input ->
+                                    val buffer=ByteArray(4096);val out=java.io.ByteArrayOutputStream()
+                                    while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=65536);out.write(buffer,0,n)}
+                                    out.toString("UTF-8")
+                                }
+                            }
+                            if(permitted())result.set(r.code to value)
+                        }
+                    }catch(_:Exception){/* No confirmation on invalid or cancelled response. */}
+                    finally{done.countDown()}
+                }
             }
-            return status to result
-        }finally{c.disconnect()}
+            val enqueue={if(!permitted())false else {call.enqueue(callback);true}}
+            check(if(gate!=null)gate.dispatch(enqueue) else enqueue())
+            while(permitted()&&!done.await(100,TimeUnit.MILLISECONDS)){}
+            check(permitted())
+            return checkNotNull(result.get())
+        }catch(e:InterruptedException){Thread.currentThread().interrupt();throw e}
+        finally{call.cancel();watcher?.close();client.connectionPool.evictAll()}
     }
     private fun statePayload(endpoint: HomeEndpoint): JSONObject? {
         val (code, body) = request(endpoint, endpoint.statePath, null)
-        if (code !in 200..299 || !active()) return null
+        if (code !in 200..299 || !permitted()) return null
         return JSONObject(body).takeIf { it.get("entity_id") == endpoint.entity }
     }
 
@@ -49,11 +126,11 @@ class HomeAssistantTransport internal constructor(
         val endpoints = ids.map { checkNotNull(HomeEndpoint.parse(base, it)) }
         return buildMap {
             for (endpoint in endpoints) {
-                check(active())
+                check(permitted())
                 val state = read(endpoint)
                 if (state != null && state !in setOf("unknown", "unavailable")) put(endpoint.entity, state)
             }
-            check(active())
+            check(permitted())
         }
     }
 

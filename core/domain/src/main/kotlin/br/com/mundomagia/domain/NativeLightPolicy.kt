@@ -10,15 +10,26 @@ interface NativeLightPort {
     suspend fun send(id:String,command:NativeLightCommand,level:Int?):Boolean
 }
 object NativeLightPolicy {
-    /** A single explicit operation. Never toggle, never retry, and never interpret cached state as proof. */
-    suspend fun execute(port:NativeLightPort,id:String,command:NativeLightCommand,level:Int?,pin:Boolean,consent:Boolean,active:()->Boolean):Pair<NativeLightResult,NativeLightState?>{
-        if(!pin||!consent||!active()||id.isBlank()||id.length>512||
+    fun scope(command:NativeLightCommand)=if(command==NativeLightCommand.READ)ProtectedScope.GOOGLE_HOME_LIGHT_READ else ProtectedScope.GOOGLE_HOME_LIGHT_WRITE
+    fun target(id:String,command:NativeLightCommand,level:Int?)=protectedActionTarget("GOOGLE_HOME",id,command.name,level?.toString().orEmpty())
+    /** A single centrally authorized operation. Never toggle, retry, or interpret cached state as proof. */
+    suspend fun execute(port:NativeLightPort,id:String,command:NativeLightCommand,level:Int?,
+        authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?):Pair<NativeLightResult,NativeLightState?>{
+        if(id.isBlank()||id.length>512||id.any{it.isISOControl()}||
             (command==NativeLightCommand.LEVEL&&level !in 1..254)||
             (command!=NativeLightCommand.LEVEL&&level!=null))return NativeLightResult.BLOCKED to null
-        val before=port.read(id)?:return NativeLightResult.UNAVAILABLE to null
+        val scope=scope(command)
+        val target=target(id,command,level)
+        if(!authority.beginOnce(grant,scope,target))return NativeLightResult.BLOCKED to null
+        fun active()=authority.allows(grant,scope,target)
         if(!active())return NativeLightResult.BLOCKED to null
+        val before=port.read(id)
+        if(!active())return NativeLightResult.BLOCKED to null
+        if(before==null)return NativeLightResult.UNAVAILABLE to null
         if(command==NativeLightCommand.READ)return NativeLightResult.STATE_REPORTED to before
         if(before.on==null||(command==NativeLightCommand.LEVEL&&(!before.levelSupported||before.on!=true)))return NativeLightResult.BLOCKED to before
+        if(!active())return NativeLightResult.BLOCKED to null
+        // An SDK request already submitted may execute after revocation; never claim physical cancellation.
         if(!port.send(id,command,level)||!active())return NativeLightResult.REQUEST_UNCONFIRMED to null
         val after=port.read(id)
         if(!active()||after==null)return NativeLightResult.REQUEST_UNCONFIRMED to null

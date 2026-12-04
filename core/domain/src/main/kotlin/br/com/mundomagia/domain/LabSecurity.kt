@@ -36,4 +36,12 @@ object PinRules {
     fun valid(pin:CharArray)=pin.size==6 && pin.all { it in '0'..'9' }
     fun blocked(now:Long,until:Long,last:Long)=now<last || now<until
     fun lockout(failures:Int)=if(failures>=5)60_000L else 0L
+    fun blockedMonotonic(now:Long,last:Long,until:Long,boot:Int,lastBoot:Int):Boolean {
+        if(now<0||last<0||until<=last)return true
+        if(boot>=0&&lastBoot>=0){
+            if(boot!=lastBoot)return now<lockout(5)
+            if(now<last)return true
+        }else if(now<last)return now<lockout(5)
+        return now<until
+    }
 }

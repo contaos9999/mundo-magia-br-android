@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Retry only the exact configuration-time KSP lookup failure. Never retry a failed test.
 set -euo pipefail
+# A verified exact cache is an explicit offline build contract. No network
+# retry is permitted if a cached dependency is incomplete.
+if [[ "${MMB_GRADLE_OFFLINE:-false}" == true ]]; then
+  exec gradle --offline "$@"
+fi
 log="$(mktemp)"
 headers="$(mktemp)"
 trap 'rm -f "$log" "$headers"' EXIT

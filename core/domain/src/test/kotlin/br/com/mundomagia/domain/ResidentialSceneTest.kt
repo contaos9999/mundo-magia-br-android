@@ -37,6 +37,35 @@ class ResidentialSceneTest {
         val res=ResidentialGrant(scene,0).execute(true,true,p,{1},{wall},{++checks<3})
         assertEquals(1,p.writes);assertEquals(1,res.remaining);assertEquals(HomeResult.REQUESTED_UNCONFIRMED,res.steps.single().result.result)
     }
+    @Test fun nativeMatterSceneBindsFabricNodeEndpointAndOneShotVoice(){
+        val base=NativeMatterSceneTarget.fabricReference(-1L)
+        val step=ResidentialStep("123/1",true)
+        val native=scene.copy(provider=SceneProvider.NATIVE_MATTER,base=base,steps=listOf(step),spellId="lumos")
+        assertTrue(native.valid())
+        assertFalse(native.copy(base="https://matter.lan").valid())
+        assertFalse(native.copy(steps=listOf(step.copy(resource="0123/1"))).valid())
+        assertFalse(native.copy(steps=listOf(step.copy(resource="123/65535"))).valid())
+        assertFalse(native.copy(spellId="accio").valid())
+        assertFalse(native.copy(spellId="nox").valid())
+        assertTrue(native.copy(steps=listOf(step.copy(on=false)),spellId="nox").valid())
+        val armed=ArmedSceneSpell(native,1000)
+        val event=VoiceLightEvent("fixture","lumos",.98,Source.REAL,1100)
+        assertFalse(armed.accept(event.copy(source=Source.SIMULATED),1200,wall,true,true))
+        assertFalse(armed.accept(event,1200,wall,true,false))
+        assertTrue(armed.accept(event,1200,wall,true,true))
+        assertFalse(armed.accept(event,1200,wall,true,true))
+        val port=object:ResidentialPort{
+            var on=false
+            var writes=0
+            override fun read(step:ResidentialStep):Boolean?=on
+            override fun write(step:ResidentialStep):Boolean{writes++;on=step.on;return true}
+        }
+        val grant=ResidentialGrant(native,1000)
+        assertEquals(0,grant.execute(true,true,port,{1200},{wall},{true}).remaining)
+        assertEquals(1,port.writes)
+        assertEquals(1,grant.execute(true,true,port,{1201},{wall},{true}).remaining)
+        assertEquals(1,port.writes)
+    }
     @Test fun independentMatterSceneValidatesRealBrokerAddressAndRestrictedSpellBindings() {
         val step = ResidentialStep("luz-escritorio", true)
         val scene = ResidentialScene(

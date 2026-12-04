@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -15,9 +16,38 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.security.KeyStore
 import java.util.UUID
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(AndroidJUnit4::class)
 class LocalSecurityAndPreferencesTest {
+ @Test fun automaticBackupAndDeviceTransferExcludeAllAppStorage(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    assertEquals(0,ctx.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+    val domains=setOf("root","file","database","sharedpref","external",
+        "device_root","device_file","device_database","device_sharedpref")
+    val excluded=mutableMapOf("cloud-backup" to mutableSetOf<String>(),"device-transfer" to mutableSetOf())
+    var section:String?=null
+    ctx.resources.getXml(R.xml.data_extraction_rules).use{parser->
+        while(true){
+            when(parser.next()){
+                XmlPullParser.END_DOCUMENT->break
+                XmlPullParser.START_TAG->when(parser.name){
+                    "cloud-backup","device-transfer"->section=parser.name
+                    "include"->fail("Automatic backup must not include app data")
+                    "exclude"->{
+                        val scope=checkNotNull(excluded[checkNotNull(section)])
+                        assertEquals(".",parser.getAttributeValue(null,"path"))
+                        assertTrue(scope.add(checkNotNull(parser.getAttributeValue(null,"domain"))))
+                    }
+                }
+                XmlPullParser.END_TAG->if(parser.name==section)section=null
+            }
+        }
+    }
+    assertEquals(domains,excluded["cloud-backup"])
+    assertEquals(domains,excluded["device-transfer"])
+ }
+
  @Test fun pinKeystorePersistsAndBlocksFiveWrongAttempts(){
     val ctx=ApplicationProvider.getApplicationContext<Context>()
     val ns="pin_test_"+UUID.randomUUID().toString()
@@ -38,6 +68,11 @@ class LocalSecurityAndPreferencesTest {
         assertEquals(5,prefs.getInt("failures",0))
         assertTrue(prefs.getLong("until",0)>System.currentTimeMillis())
         assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(prefs.edit().putLong("until",1).putLong("last",1).commit())
+        assertFalse("Advancing the wall clock must not bypass the lockout",ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(prefs.edit().remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit())
+        assertFalse("A legacy lockout must be migrated conservatively",ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(prefs.getLong("elapsedUntil",0)>android.os.SystemClock.elapsedRealtime())
     } finally {
         prefs.edit().clear().commit()
         ctx.deleteSharedPreferences(ns)
@@ -91,6 +126,74 @@ class LocalSecurityAndPreferencesTest {
     }finally{
         pool.shutdownNow()
         prefs.edit().clear().commit()
+        ctx.deleteSharedPreferences(ns)
+        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+    }
+ }
+
+ @Test fun rotationRequiresCurrentPinAndDurableRevocationAcrossVaultInstances(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val ns="pin_rotation_"+UUID.randomUUID()
+    val alias="mundomagia.test.$ns"
+    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
+    val vault=ParentPinVault(ctx,ns)
+    try{
+        assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
+        val salt=prefs.getString("salt",null)
+        val verifier=prefs.getString("verifier",null)
+        var revocations=0
+        val old="999999".toCharArray();val next="654321".toCharArray();val confirmation="654321".toCharArray()
+        assertFalse(vault.change(old,next,confirmation){revocations++;true})
+        assertTrue(old.all{it=='\u0000'}&&next.all{it=='\u0000'}&&confirmation.all{it=='\u0000'})
+        assertEquals(0,revocations)
+        assertFalse(vault.change("123456".toCharArray(),"654321".toCharArray(),"654320".toCharArray()){revocations++;true})
+        assertEquals(0,revocations)
+        assertFalse(vault.change("123456".toCharArray(),"654321".toCharArray(),"654321".toCharArray()){revocations++;false})
+        assertEquals(1,revocations)
+        assertEquals(salt,prefs.getString("salt",null));assertEquals(verifier,prefs.getString("verifier",null))
+        assertTrue(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(vault.change("123456".toCharArray(),"654321".toCharArray(),"654321".toCharArray()){revocations++;true})
+        assertEquals(2,revocations)
+        assertNotEquals(salt,prefs.getString("salt",null));assertNotEquals(verifier,prefs.getString("verifier",null))
+        assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
+        assertTrue(ParentPinVault(ctx,ns).verify("654321".toCharArray()))
+        assertFalse(prefs.all.values.any{it=="123456"||it=="654321"})
+        repeat(5){assertFalse(ParentPinVault(ctx,ns).verify("999999".toCharArray()))}
+        assertFalse(vault.change("654321".toCharArray(),"123456".toCharArray(),"123456".toCharArray()){revocations++;true})
+        assertEquals(2,revocations)
+    }finally{
+        ctx.deleteSharedPreferences(ns)
+        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
+    }
+ }
+
+ @Test fun protectedAudioCeilingPersistsAndInvalidValuesFailSilent(){
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val ns="audio_limit_"+UUID.randomUUID()
+    val alias="mundomagia.test.$ns"
+    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
+    val vault=ParentPinVault(ctx,ns)
+    try{
+        assertEquals(35,vault.audioCeiling())
+        assertFalse(vault.setAudioCeiling("123456".toCharArray(),10))
+        assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
+        val wrong="999999".toCharArray()
+        assertFalse(vault.setAudioCeiling(wrong,10))
+        assertTrue(wrong.all{it=='\u0000'})
+        assertFalse(vault.setAudioCeiling("123456".toCharArray(),36))
+        assertEquals(35,vault.audioCeiling())
+        assertTrue(vault.setAudioCeiling("123456".toCharArray(),10))
+        val reopened=ParentPinVault(ctx,ns)
+        assertEquals(10,reopened.audioCeiling())
+        assertTrue(reopened.setAudioCeiling("123456".toCharArray(),0))
+        assertEquals(0,vault.audioCeiling())
+        assertTrue(prefs.edit().putInt("audio_ceiling_percent",100).commit())
+        assertEquals(0,reopened.audioCeiling())
+        assertTrue(prefs.edit().putString("audio_ceiling_percent","invalid").commit())
+        assertEquals(0,vault.audioCeiling())
+        assertTrue(reopened.setAudioCeiling("123456".toCharArray(),20))
+        assertEquals(20,vault.audioCeiling())
+    }finally{
         ctx.deleteSharedPreferences(ns)
         KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
     }

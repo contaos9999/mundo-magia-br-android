@@ -6,6 +6,16 @@ val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
 val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
 val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
 val narrationDir=providers.gradleProperty("mmbNarrationDir").orNull?.let{file(it)}
+val interopDir=providers.gradleProperty("mmbMatterInteropFixtureDir").orNull?.let{file(it)}
+val virtualNativeDir=providers.gradleProperty("mmbMatterVirtualNativeDir").orNull?.let{file(it)}
+require((interopDir!=null)==(virtualNativeDir!=null))
+if(interopDir!=null){
+    require(matterSdkDir!=null)
+    val public=interopDir.resolve("matter-virtual-lab")
+    val expected=setOf("paa.der","pai.der","dac.der","cd.der","cd-signer.der","paa.crl","pai.crl")
+    require(interopDir.list()?.toSet()==setOf("matter-virtual-lab")&&public.list()?.toSet()==expected)
+    require(expected.all{public.resolve(it).isFile&&public.resolve(it).length() in 1..8192})
+}
 if(narrationDir!=null){
     val rows=narrationDir.resolve("SHA256SUMS").readLines().filter{it.isNotBlank()}.associate{line->
         require(line.matches(Regex("[0-9a-f]{64}  assets/narration/([0-9a-f]{64}\\.ogg|inventory.txt)")))
@@ -24,6 +34,7 @@ if(narrationDir!=null){
 val matterJars=listOf("CHIPController.jar","CHIPInteractionModel.jar","OnboardingPayload.jar","AndroidPlatform.jar",
     "libMatterJson.jar","libMatterTlv.jar","CHIPClusters.jar","CHIPClusterID.jar")
 if(matterSdkDir!=null){
+    require(!matterSdkDir.resolve("purpose.txt").exists())
     require(matterSdkDir.resolve("revision.txt").readText().trim()==matterRevision)
     val patch = rootProject.file("integrations/matter/android/commissioning-ipk.patch")
     val patchDigest = MessageDigest.getInstance("SHA-256").digest(patch.readBytes())
@@ -45,18 +56,38 @@ if(matterSdkDir!=null){
         require(digest.digest().joinToString(""){"%02x".format(it.toInt() and 255)}==sums[path])
     }
 }
+if(virtualNativeDir!=null){
+    require(virtualNativeDir.canonicalFile!=matterSdkDir?.canonicalFile)
+    require(virtualNativeDir.resolve("purpose.txt").readText().trim()=="virtual-matter-emulator-only-v1")
+    require(virtualNativeDir.resolve("revision.txt").readText().trim()==matterRevision)
+    fun digest(file:java.io.File)=MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}
+    require(virtualNativeDir.resolve("base-patch.sha256").readText().trim()==digest(rootProject.file("integrations/matter/android/commissioning-ipk.patch")))
+    require(virtualNativeDir.resolve("builder.sha256").readText().trim()==digest(rootProject.file("scripts/build_matter_virtual_android_sdk.sh")))
+    val expected=setOf("jni/x86_64/libCHIPController.so","jni/x86_64/libc++_shared.so")
+    val rows=virtualNativeDir.resolve("SHA256SUMS").readLines()
+    require(rows.size==expected.size&&rows.all{it.matches(Regex("[0-9a-f]{64}  [A-Za-z0-9_./+-]+"))})
+    val sums=rows.associate{it.substring(66) to it.substring(0,64)}
+    require(sums.keys==expected)
+    require(virtualNativeDir.resolve("jni").walkTopDown().filter{it.isFile}.map{it.relativeTo(virtualNativeDir).invariantSeparatorsPath}.toSet()==expected)
+    expected.forEach{path->val source=virtualNativeDir.resolve(path);require(source.isFile&&source.length()>0&&digest(source)==sums[path])}
+    layout.buildDirectory.set(layout.projectDirectory.dir("build/matter-virtual-lab"))
+}
 val castReceiverId=providers.gradleProperty("mmbCastReceiverId").orElse("").get()
 require(castReceiverId.isEmpty()||castReceiverId.matches(Regex("[0-9a-fA-F]{8}")))
 android {
     namespace = "br.com.mundomagia.app"
     compileSdk = 35
-    defaultConfig { applicationId = "br.com.mundomagia.app"; minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
+    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").java.srcDir(if(homeSdkEnabled) "src/homeSdk/java" else "src/noHomeSdk/java")
     sourceSets.getByName("main").java.srcDir(if (matterSdkDir != null) "src/matterSdk/java" else "src/noMatterSdk/java")
     if(matterSdkDir!=null){
-        sourceSets.getByName("main").jniLibs.srcDir(matterSdkDir.resolve("jni"))
+        sourceSets.getByName("main").jniLibs.srcDir((virtualNativeDir?:matterSdkDir).resolve("jni"))
         sourceSets.getByName("androidTest").java.srcDir("src/matterSdkAndroidTest/java")
-        defaultConfig.ndk.abiFilters.addAll(listOf("arm64-v8a","x86_64"))
+        defaultConfig.ndk.abiFilters.addAll(if(virtualNativeDir!=null) listOf("x86_64") else listOf("arm64-v8a","x86_64"))
+    }
+    if(interopDir!=null){
+        sourceSets.getByName("androidTest").java.srcDir("src/matterInteropAndroidTest/java")
+        sourceSets.getByName("androidTest").assets.srcDir(interopDir)
     }
     if(narrationDir!=null){
         sourceSets.getByName("main").assets.srcDir(narrationDir.resolve("assets"))
@@ -65,6 +96,11 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if(virtualNativeDir!=null) variant.enable=false
+    }
 }
 kotlin { jvmToolchain(17) }
 dependencies {
@@ -86,6 +122,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.7.2")
     ksp("androidx.room:room-compiler:2.7.2")
     implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+    androidTestImplementation(kotlin("test"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test:core:1.6.1")

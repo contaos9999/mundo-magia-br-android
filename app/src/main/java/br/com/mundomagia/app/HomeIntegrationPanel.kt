@@ -38,7 +38,7 @@ import br.com.mundomagia.domain.*
                 }
                 val permitted = { authority.allows(authorized, access, target) }
                 val result = withContext(Dispatchers.IO) {
-                    ExplicitHomeAction.execute(endpoint, operation, verified, true, HomeAssistantTransport(secret, permitted), permitted)
+                    ExplicitHomeAction.execute(endpoint, operation, authority, authorized, HomeAssistantTransport(secret, permitted, HomeRequestGate(authority,authorized,access,target)))
                 }
                 if(permitted())message=when(result.result){
                     HomeResult.CONFIRMED->"Estado confirmado pela API: "+result.state
@@ -83,9 +83,10 @@ import br.com.mundomagia.domain.*
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val authorized = checkNotNull(authority.issue(generation, access, target, verified, explicit = true))
                 grant = authorized
+                check(authority.beginOnce(authorized,access,target))
                 val permitted = { authority.allows(authorized, access, target) }
                 val found = withContext(Dispatchers.IO) {
-                    HomeAssistantTransport(secret, permitted).readAllowlist(base, ids)
+                    HomeAssistantTransport(secret, permitted, HomeRequestGate(authority,authorized,access,target)).readAllowlist(base, ids)
                 }
                 if (permitted()) {
                     message = if (found.isEmpty()) "Nenhuma entidade autorizada respondeu."

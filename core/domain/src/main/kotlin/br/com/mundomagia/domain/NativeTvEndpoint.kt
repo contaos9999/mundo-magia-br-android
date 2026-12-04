@@ -1,6 +1,10 @@
 package br.com.mundomagia.domain
 enum class NativeTvBrand(val port:Int){SAMSUNG(8002),LG_WEBOS(3001),ANDROID_TV(6467)}
 data class NativeTvEndpoint private constructor(val brand:NativeTvBrand,val ip:String,val fingerprint:String){
+    init {
+        require(HomeEndpoint.parse("https://"+ip+":"+brand.port,"light.probe")?.base=="https://"+ip+":"+brand.port)
+        require(fingerprint.matches(Regex("[0-9a-f]{64}")))
+    }
     companion object{
         fun parse(brand:NativeTvBrand,ip:String,fingerprint:String):NativeTvEndpoint?{
             val host=ip.trim()

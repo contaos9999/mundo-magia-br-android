@@ -7,10 +7,17 @@ enum class ProtectedScope(val maximumMs:Long) {
     LAN_DUEL(480_000),
     MATTER_FABRIC(30_000),
     MATTER_DISCOVER(30_000),
+    MATTER_TRUST_REVIEW(150_000),
+    MATTER_PAIR(240_000),
+    MATTER_REMOVE(60_000),
     MATTER_READ(120_000),
     MATTER_LIGHT(120_000),
     HOME_ASSISTANT_READ(120_000),
     HOME_ASSISTANT_POWER(30_000),
+    GOOGLE_HOME_ACCESS(120_000),
+    GOOGLE_HOME_DISCOVER(30_000),
+    GOOGLE_HOME_LIGHT_READ(30_000),
+    GOOGLE_HOME_LIGHT_WRITE(30_000),
     RESIDENTIAL_SCENE(60_000),
     VOICE_LIGHT(30_000),
     TV_READ(30_000),
@@ -19,31 +26,87 @@ enum class ProtectedScope(val maximumMs:Long) {
     TV_REVOKE(30_000),
     SCHEDULE_INSTALL(30_000),
 }
+/** Runtime context, not a credential or a persisted authorization. Null profile is the local parent context. */
+data class SecurityContext(val generation:Int,val profileId:String?)
+enum class PolicyDecision { ALLOW, NO_GRANT, STALE_CONTEXT, WRONG_SCOPE, WRONG_TARGET, EXPIRED }
 class ProtectedSessionAuthority(private val monotonic:()->Long){
-    class Grant internal constructor(internal val generation:Int,internal val scope:ProtectedScope,
-        internal val target:String,internal val issued:Long,internal val expires:Long)
+    class Grant internal constructor(internal val context:SecurityContext,internal val scope:ProtectedScope,
+        internal val target:String,internal val issued:Long,internal val expires:Long) {
+        internal var onRevoked:(()->Unit)?=null
+        internal var started=false
+    }
     private var epoch=0
+    private var profileId:String?=null
     private var current:Grant?=null
     @Synchronized fun generation()=epoch
-    @Synchronized fun revokeAll():Int{
+    @Synchronized fun securityContext()=SecurityContext(epoch,profileId)
+    // Called under the authority monitor. A delayed issuance from the old context must fail,
+    // even when only its individual grant was revoked rather than all sessions.
+    private fun invalidateLocked():Pair<Int, (()->Unit)?> {
+        val revoked=current
         current=null
-        // Wrap only after clearing the grant; reference equality prevents stale reuse.
         epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
-        return epoch
+        val callback=revoked?.onRevoked
+        if(revoked!=null)revoked.onRevoked=null
+        return epoch to callback
+    }
+    fun revokeAll():Int{
+        val (next,cancel)=synchronized(this){invalidateLocked()}
+        cancel?.invoke()
+        return next
+    }
+    fun bindProfile(nextProfileId:String?):Int{
+        require(nextProfileId==null || (nextProfileId.isNotBlank() && nextProfileId.length<=128 && nextProfileId.none{it.isISOControl()}))
+        val (next,cancel)=synchronized(this){
+            if(profileId==nextProfileId)return epoch
+            profileId=nextProfileId
+            invalidateLocked()
+        }
+        cancel?.invoke()
+        return next
     }
     @Synchronized fun issue(expected:Int,scope:ProtectedScope,target:String,pinVerified:Boolean,explicit:Boolean,
         durationMs:Long=scope.maximumMs):Grant?{
         val now=monotonic()
         if(expected!=epoch||current!=null||!pinVerified||!explicit||target.isBlank()||target.length>512||
             target.any{it.isISOControl()}||durationMs !in 1..scope.maximumMs||now<0||now>Long.MAX_VALUE-durationMs)return null
-        return Grant(epoch,scope,target,now,now+durationMs).also{current=it}
+        return Grant(securityContext(),scope,target,now,now+durationMs).also{current=it}
     }
-    @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
+    @Synchronized fun decision(grant:Grant?,scope:ProtectedScope,target:String):PolicyDecision{
+        if(grant==null)return PolicyDecision.NO_GRANT
+        if(grant!==current||grant.context!=securityContext())return PolicyDecision.STALE_CONTEXT
+        if(grant.scope!=scope)return PolicyDecision.WRONG_SCOPE
+        if(grant.target!=target)return PolicyDecision.WRONG_TARGET
         val now=monotonic()
-        return grant!=null&&grant===current&&grant.generation==epoch&&grant.scope==scope&&grant.target==target&&now>=grant.issued&&now<grant.expires
+        if(now<grant.issued||now>=grant.expires)return PolicyDecision.EXPIRED
+        return PolicyDecision.ALLOW
     }
-    @Synchronized fun revoke(grant:Grant?){
-        if(grant!=null&&grant===current)current=null
+    @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean =
+        decision(grant,scope,target)==PolicyDecision.ALLOW
+    @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
+        if(!allows(grant,scope,target)||grant?.started!=false)return false
+        grant.started=true
+        return true
+    }
+    /** Enqueue only a non-blocking operation; an accepted operation may already be in transit. */
+    @Synchronized fun dispatch(grant:Grant?,scope:ProtectedScope,target:String,enqueue:()->Boolean):Boolean {
+        return allows(grant,scope,target)&&enqueue()
+    }
+    /** A revocation callback may run concurrently with operations for a newer grant. */
+    @Synchronized fun watchRevocation(grant:Grant?,scope:ProtectedScope,target:String,cancel:()->Unit):AutoCloseable? {
+        if(!allows(grant,scope,target)||grant?.onRevoked!=null)return null
+        checkNotNull(grant).onRevoked=cancel
+        return AutoCloseable {
+            synchronized(this) {
+                if(grant.onRevoked===cancel)grant.onRevoked=null
+            }
+        }
+    }
+    fun revoke(grant:Grant?){
+        val cancel=synchronized(this){
+            if(grant!=null&&grant===current)invalidateLocked().second else null
+        }
+        cancel?.invoke()
     }
 }
 

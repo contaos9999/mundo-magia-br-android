@@ -6,7 +6,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-from matter_crl_validation import validate_direct_crl
+from matter_crl_validation import CrlFreshnessError, require_freshness, validate_direct_crl
 
 NOW = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
 URL = "https://example.invalid/crl"
@@ -58,6 +58,27 @@ class DirectCrlTest(unittest.TestCase):
                     validate_direct_crl(data,self.signer,NOW,URL,target_scope=wrong)
             with self.assertRaises(ValueError):
                 validate_direct_crl(data,self.signer,NOW,"https://example.invalid/other",target_scope=scope)
+
+    def test_signed_expired_crl_has_diagnostic_but_no_approval(self):
+        raw=self.crl(expired=True)
+        with self.assertRaisesRegex(CrlFreshnessError,"CRL nextUpdate expired") as rejected:
+            validate_direct_crl(raw,self.signer,NOW,URL)
+        self.assertTrue(rejected.exception.evidence["signature_verified"])
+        self.assertFalse(rejected.exception.evidence["freshness_verified"])
+        self.assertIsNotNone(rejected.exception.evidence["next_update"])
+        # A false timestamp from an unauthenticated CRL is not a signed diagnostic.
+        with self.assertRaises(InvalidSignature):
+            validate_direct_crl(self.crl(expired=True,key=ec.generate_private_key(ec.SECP256R1())),self.signer,NOW,URL)
+
+    def test_freshness_reasons_and_exclusive_end(self):
+        day=dt.timedelta(days=1)
+        for last,end,reason in ((NOW-day,None,"CRL nextUpdate missing"),
+                                (NOW,NOW,"CRL invalid update interval"),
+                                (NOW+day,NOW+2*day,"CRL thisUpdate in future"),
+                                (NOW-day,NOW,"CRL nextUpdate expired")):
+            with self.subTest(reason=reason),self.assertRaisesRegex(CrlFreshnessError,reason):
+                require_freshness(b"fixture",last,end,NOW)
+        require_freshness(b"fixture",NOW,NOW+day,NOW)
 
 if __name__ == "__main__":
     unittest.main()

@@ -25,11 +25,17 @@ class PaiReviewTest(unittest.TestCase):
                     .sign(f.key,hashes.SHA256()))
         proof=validate_direct_crl(f.crl(),f.signer,fixtures.NOW,fixtures.URL,target_scope="PAI")
         url=fixtures.URL
-        self.assertEqual(status(child(123),f.signer,{url},{url:proof},fixtures.NOW),"REVOKED_IN_REVIEWED_CRL")
-        self.assertEqual(status(child(124),f.signer,{url},{url:proof},fixtures.NOW),"NOT_LISTED_IN_REVIEWED_DIRECT_CRLS")
-        self.assertEqual(status(child(124),f.signer,{url},{},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
-        self.assertEqual(status(child(123),f.signer,{url},{"https://example.invalid/unrelated":proof},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
-        self.assertEqual(status(child(124),f.signer,set(),{},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
+        self.assertEqual(status(child(123),f.signer,{0:url},{0:proof},fixtures.NOW),"REVOKED_IN_REVIEWED_CRL")
+        self.assertEqual(status(child(124),f.signer,{0:url},{0:proof},fixtures.NOW),"NOT_LISTED_IN_REVIEWED_DIRECT_CRLS")
+        self.assertEqual(status(child(124),f.signer,{0:url},{},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
+        self.assertEqual(status(child(123),f.signer,{0:url},{1:proof},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
+        self.assertEqual(status(child(124),f.signer,{},{},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
+
+        self.assertEqual(status(child(124),f.signer,{0:url,1:url},{0:proof},fixtures.NOW),"INCONCLUSIVE_MISSING_CRL")
+        self.assertEqual(status(child(124),f.signer,{0:url,1:url},{0:proof,1:proof},fixtures.NOW),"NOT_LISTED_IN_REVIEWED_DIRECT_CRLS")
+        conflicting=dict(proof,sha256="different")
+        self.assertEqual(status(child(124),f.signer,{0:url,1:url},{0:proof,1:conflicting},fixtures.NOW),"INCONCLUSIVE_DISTRIBUTION_SCOPE")
+        self.assertEqual(status(child(123),f.signer,{0:url,1:url},{0:proof},fixtures.NOW),"REVOKED_IN_REVIEWED_CRL")
 
 if __name__=="__main__":
     unittest.main()

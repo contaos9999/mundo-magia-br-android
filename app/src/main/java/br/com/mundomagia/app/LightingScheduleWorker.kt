@@ -24,6 +24,14 @@ internal class LightingScheduleVault(private val context:Context){
         private val mutex=Any()
         private const val ALIAS="mundomagia.lighting.schedule.v1"
         private const val WORK="mmb-lighting-schedule"
+        // One occurrence at a time; a watcher belongs to its exact schedule ID.
+        private var watcher:Pair<String,()->Unit>?=null
+        private fun cancelWatcher(id:String?=null){
+            val entry=watcher?:return
+            if(id!=null&&id!=entry.first)return
+            watcher=null
+            runCatching{entry.second()}
+        }
         fun boot(context:Context)=Settings.Global.getInt(context.contentResolver,Settings.Global.BOOT_COUNT,-1)
     }
     private val prefs=context.applicationContext.getSharedPreferences("lighting_schedule_v1",Context.MODE_PRIVATE)
@@ -61,7 +69,7 @@ internal class LightingScheduleVault(private val context:Context){
     fun generation():Long=synchronized(mutex){prefs.getLong("generation",0)}
     fun configured():Boolean=synchronized(mutex){prefs.contains("id")&&prefs.getBoolean("ready",false)}
     fun install(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long,authorized:()->Boolean):Boolean=synchronized(mutex){
-        if(!authorized()||generation()!=expectedGeneration)return@synchronized false
+        if(!authorized()||generation()!=expectedGeneration||expectedGeneration>Long.MAX_VALUE-2)return@synchronized false
         val definitions=definitions()?:return@synchronized false
         if(plan.scene !in definitions)return@synchronized false
         require(plan.valid()&&secret.isNotEmpty()&&secret.size<=2048&&secret.none{it.isWhitespace()||it.isISOControl()}&&(plan.scene.provider!=SceneProvider.HUE||cert.matches(Regex("[0-9a-fA-F]{64}"))))
@@ -69,6 +77,7 @@ internal class LightingScheduleVault(private val context:Context){
         val encrypted=encode(record)
         if(!authorized()||generation()!=expectedGeneration)return@synchronized false
         if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encrypted).putLong("claim",0).putBoolean("ready",false).putString("status","Registro pendente; nenhuma atuação autorizada.").commit())return@synchronized false
+        cancelWatcher()
         try{
             check(authorized())
             val work=PeriodicWorkRequestBuilder<LightingScheduleWorker>(15,TimeUnit.MINUTES).setInputData(workDataOf("id" to id)).build()
@@ -106,6 +115,24 @@ internal class LightingScheduleVault(private val context:Context){
         record
     }
     fun active(id:String)=synchronized(mutex){prefs.getString("id",null)==id&&prefs.getBoolean("ready",false)}
+
+    /**
+     * No transport enqueue can cross a committed schedule revocation or replacement.
+     * Bind to the occurrence already claimed, never to a generic persisted token.
+     * Only enqueue/cancel is permitted in the monitor, not TLS or response I/O.
+     */
+    fun occurrenceGate(id:String,due:Long,live:()->Boolean):RequestGate=object:RequestGate{
+        private fun allowedLocked()=active(id)&&prefs.getLong("claim",0)==due&&due>0&&live()
+        override fun allowed()=synchronized(mutex){allowedLocked()}
+        override fun dispatch(enqueue:()->Boolean)=synchronized(mutex){allowedLocked()&&enqueue()}
+        override fun watch(cancel:()->Unit):AutoCloseable?=synchronized(mutex){
+            if(!allowedLocked()||watcher!=null)return@synchronized null
+            val entry=id to cancel
+            watcher=entry
+            AutoCloseable{synchronized(mutex){if(watcher===entry)watcher=null}}
+        }
+    }
+
     fun claim(id:String,plan:LightingSchedule):Long?=synchronized(mutex){
         if(!active(id))return@synchronized null
         val record=read(id)?:return@synchronized null
@@ -116,7 +143,10 @@ internal class LightingScheduleVault(private val context:Context){
     fun report(id:String,message:String)=synchronized(mutex){if(active(id))prefs.edit().putString("status",message).commit()}
     fun revoke(id:String?=null,message:String="Programação revogada; comando em trânsito pode ter efeito.")=synchronized(mutex){
         if(id!=null&&prefs.getString("id",null)!=id)return@synchronized
-        check(prefs.edit().clear().putLong("generation",generation()+1).putString("status",message).commit())
+        val next=generation()
+        check(next<Long.MAX_VALUE)
+        check(prefs.edit().clear().putLong("generation",next+1).putString("status",message).commit())
+        cancelWatcher(id)
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
     }
 }
@@ -134,9 +164,10 @@ class LightingScheduleWorker(context:Context,params:WorkerParameters):Worker(con
                 System.currentTimeMillis()-due in 0 until 20*60000L&&p.scene.window.permits(System.currentTimeMillis())&&SystemClock.elapsedRealtime()-started in 0..59999 }
             val s=p.scene;val step=s.steps.single()
             val target=LightTarget.parse(when(s.provider){SceneProvider.HUE->LightProvider.PHILIPS_HUE;SceneProvider.MATTER_HA->LightProvider.MATTER_VIA_HOME_ASSISTANT;else->LightProvider.HOME_ASSISTANT},s.base,step.resource)?:return Result.failure()
-            val adapter=if(s.provider==SceneProvider.HUE)HueLightAdapter(record.secret,record.fingerprint,active) else HaLightAdapter(record.secret,active)
+            val gate=vault.occurrenceGate(id,due,active)
+            val adapter=if(s.provider==SceneProvider.HUE)HueLightAdapter(record.secret,record.fingerprint,active,gate) else HaLightAdapter(record.secret,active,gate)
             val port=object:ResidentialPort{
-                private fun bound()=active()&&(s.provider!=SceneProvider.MATTER_HA||MatterRegistry.verify(target,record.secret,active))
+                private fun bound()=gate.allowed()&&(s.provider!=SceneProvider.MATTER_HA||MatterRegistry.verify(target,record.secret,active,gate))
                 override fun read(step:ResidentialStep)=if(bound())adapter.read(target) else null
                 override fun write(step:ResidentialStep)=bound()&&adapter.set(target,step.on)
             }
