@@ -27,7 +27,9 @@ jobs:
       - name: Test conservative routing
         run: python3 scripts/test_ci_scope.py
       - name: Test evidence provenance and selective reexecution
-        run: python3 scripts/test_fetch_case_evidence.py
+        run: |
+          python3 scripts/test_fetch_case_evidence.py
+          python3 scripts/test_evidence_http_retry.py
       - id: scope
         env:
           BASE_REF: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && github.event.pull_request.base.ref || '' }}

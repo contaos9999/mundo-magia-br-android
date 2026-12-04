@@ -13,6 +13,7 @@ import urllib.request
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
+from evidence_http_retry import EvidenceHttpRetry
 
 PRODUCERS = {"build": ("case-evidence-jvm",)}
 for api in (31, 33, 34, 35):
@@ -116,12 +117,13 @@ def client(repo, token):
     require(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo), "Invalid repository")
     require(bool(token), "Missing read-only Actions token")
     opener = urllib.request.build_opener(NoRedirect())
+    retry = EvidenceHttpRetry()
 
     def get(path, binary=False):
         url = f"https://api.github.com/repos/{repo}/{path}"
         req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
         try:
-            response = opener.open(req, timeout=60)
+            response = retry.open(opener.open, req, timeout=60)
         except urllib.error.HTTPError as error:
             if not binary or error.code not in (301, 302, 303, 307, 308):
                 raise ValueError(f"GitHub API HTTP {error.code}") from None
