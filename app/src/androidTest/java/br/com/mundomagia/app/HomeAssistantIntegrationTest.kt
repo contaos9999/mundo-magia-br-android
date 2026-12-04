@@ -86,6 +86,61 @@ class HomeAssistantIntegrationTest {
         }
     }
 
+    @Test fun m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest(){
+        val entity="light.mmb_context_fixture"
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap{it.inetAddresses.toList()}.filterIsInstance<Inet4Address>()
+            .firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})
+        val host=checkNotNull(local.hostAddress)
+        val cert=HeldCertificate.Builder().commonName("HA context fixture").rsa2048().addSubjectAlternativeName(host).build()
+        val serverTls=HandshakeCertificates.Builder().heldCertificate(cert).build().sslContext()
+        val clientTls=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val workers=Executors.newSingleThreadExecutor()
+        val a=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        a.bindProfile("ha-fixture")
+        val secret="synthetic-context-token".toCharArray()
+        try{
+            (serverTls.serverSocketFactory.createServerSocket(0,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=8000
+                val endpoint=checkNotNull(HomeEndpoint.parse("https://"+host+":"+server.localPort,entity))
+                val scope=ProtectedScope.HOME_ASSISTANT_READ
+                val bound=protectedActionTarget(endpoint.base,endpoint.entity,HomeOperation.READ.name)
+                val g=checkNotNull(a.issue(a.generation(),scope,bound,true,true))
+                val live=a.securityContext()
+                fun transport(context:SecurityContext?)=HomeAssistantTransport(secret,{true},clientTls,HomeRequestGate(a,g,scope,bound,context))
+                val peer=workers.submit<Boolean>{
+                    (server.accept() as SSLSocket).use{socket->
+                        socket.soTimeout=5000
+                        socket.startHandshake()
+                        val reader=socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                        check(reader.readLine()?.startsWith("GET "+endpoint.statePath+" ")==true)
+                        var authorized=false
+                        while(true){
+                            val line=reader.readLine()?:error("Incomplete request")
+                            if(line.isEmpty())break
+                            if(line=="Authorization: Bearer "+String(secret))authorized=true
+                        }
+                        check(authorized)
+                        val body=org.json.JSONObject().put("entity_id",entity).put("state","off").toString().toByteArray()
+                        socket.outputStream.write(("HTTP/1.1 200 OK\r\nContent-Length: "+body.size+"\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                        socket.outputStream.write(body);socket.outputStream.flush()
+                    }
+                    server.soTimeout=1200
+                    try{server.accept().use{};false}catch(_:SocketTimeoutException){true}
+                }
+                for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+                    assertNull(transport(bad).read(endpoint))
+                    assertFalse(transport(bad).power(endpoint,true))
+                }
+                val valid=transport(live)
+                assertEquals("off",valid.read(endpoint))
+                a.bindProfile("other")
+                assertNull(valid.read(endpoint));assertFalse(valid.power(endpoint,true))
+                assertTrue("Unexpected follow-up socket",peer.get(5,TimeUnit.SECONDS))
+            }
+        }finally{a.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
+    }
+
     @Test fun revocationCancelsAlreadyDispatchedRequestWithoutConfirmingOrRepeating() {
         // Real local TLS transport, independent of the external HA fixture.
         // A delivered POST may already affect the device; only confirmation and

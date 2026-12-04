@@ -2198,5 +2198,13 @@
     "method": "m28ScheduleRegistrationUsesCentralPolicyAndRejectsStaleContext",
     "scope": "Registro real cifrado e WorkManager, política central e contexto atual, ausente, inválido, anterior/futuro, revogado; nenhuma ocorrência antecipada, revogação explícita.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-092",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest",
+    "scope": "Adaptador HA real de produção por TLS, contexto inválido, ausente, antigo/futuro e perfil errado bloqueiam antes da rede, estado retornado sob contexto válido, troca de perfil invalida novas chamadas. Servidor TLS controlado, sem alegação física.",
+    "coverage": "COMPLETE"
   }
 ]
