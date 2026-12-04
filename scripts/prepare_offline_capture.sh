@@ -37,5 +37,5 @@ done
 adb -s "$serial" shell "chmod 700 $dir/tcpdump $loader"
 cmd="$loader --library-path $dir $dir/tcpdump"
 adb -s "$serial" shell "$cmd -D" > "$out/interfaces.txt" 2>&1
-grep -Eq '(^|[[:space:]])any([[:space:]]|$)' "$out/interfaces.txt"
+grep -Eq '^[0-9]+[.]any([[:space:]]|$)' "$out/interfaces.txt"
 printf '%s\n' "$cmd" > "$out/command.txt"

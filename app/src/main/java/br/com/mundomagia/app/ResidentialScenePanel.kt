@@ -55,10 +55,18 @@ internal object ResidentialSceneStorage {
         val pass = pin.toCharArray()
         pin = ""
         busy = true
+        onStopAll()
+        val expected=authority.generation()
+        val bound=sceneEditTarget(original,rows)
         scope.launch {
+            var grant:ProtectedSessionAuthority.Grant?=null
             try {
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                val issued=authority.issue(expected,ProtectedScope.SCENE_EDIT,bound,verified,true)
+                grant=issued
+                val security=authority.securityContext()
                 val stored = withContext(Dispatchers.IO) {
-                    vault.verify(pass) && LightingScheduleVault(context).replaceSceneDefinitions(original, rows)
+                    LightingScheduleVault(context).replaceSceneDefinitionsAuthorized(original,rows,authority,issued,security)
                 }
                 if (stored) {
                     saved = rows
@@ -69,6 +77,7 @@ internal object ResidentialSceneStorage {
             } catch (_: Exception) {
                 status = "Alteração não confirmada."
             } finally {
+                authority.revoke(grant)
                 pass.fill('\u0000')
                 busy = false
             }

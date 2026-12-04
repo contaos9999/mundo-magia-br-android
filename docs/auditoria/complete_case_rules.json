@@ -490,5 +490,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-089",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M27 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m27SceneEditorConsumesCentralPolicyBeforeChangingRealDefinitions",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-091",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M28 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m28ScheduleRegistrationUsesCentralPolicyAndRejectsStaleContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

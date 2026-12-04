@@ -93,15 +93,35 @@ internal class LightingScheduleVault(private val context:Context){
             false
         }
     }
-    fun replaceSceneDefinitions(expected: List<ResidentialScene>, updated: List<ResidentialScene>): Boolean =
+    fun replaceSceneDefinitionsAuthorized(expected:List<ResidentialScene>,updated:List<ResidentialScene>,authority:ProtectedSessionAuthority,
+        grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?):Boolean {
+        val bound=sceneEditTarget(expected,updated)
+        return replaceSceneDefinitions(expected,updated){authority.decisionForContext(grant,ProtectedScope.SCENE_EDIT,bound,security)==PolicyDecision.ALLOW}
+    }
+    fun installAuthorized(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long,
+        authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?,active:()->Boolean):Boolean {
+        val bound=scheduleInstallTarget(plan,cert)
+        return install(plan,secret,cert,expectedGeneration){active()&&authority.decisionForContext(grant,ProtectedScope.SCHEDULE_INSTALL,bound,security)==PolicyDecision.ALLOW}
+    }
+    fun replaceSceneDefinitions(expected: List<ResidentialScene>, updated: List<ResidentialScene>,authorized:()->Boolean={true}): Boolean =
         synchronized(mutex) {
+            if(!authorized())return@synchronized false
             val definitionPrefs = context.getSharedPreferences("residential_scene_defs", Context.MODE_PRIVATE)
             val stored = definitions() ?: return@synchronized false
             if (stored != expected.sortedBy { it.name }) return@synchronized false
             val encoded = updated.map(ResidentialSceneStorage::encode).toSet()
             require(updated.size <= 20 && encoded.size == updated.size && updated.map{it.name}.distinct().size==updated.size)
+            if(!authorized())return@synchronized false
+            val original=definitionPrefs.getStringSet("definitions",null)?.toSet()
             revoke()
-            definitionPrefs.edit().putStringSet("definitions", encoded).commit()
+            if(!authorized())return@synchronized false
+            if(!definitionPrefs.edit().putStringSet("definitions", encoded).commit())return@synchronized false
+            if(authorized())true else{
+                val rollback=definitionPrefs.edit()
+                if(original==null)rollback.remove("definitions")else rollback.putStringSet("definitions",original)
+                check(rollback.commit())
+                false
+            }
         }
 
     fun read(id:String):ScheduledLight?=synchronized(mutex){
@@ -150,6 +170,12 @@ internal class LightingScheduleVault(private val context:Context){
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
     }
 }
+internal fun sceneEditTarget(expected:List<ResidentialScene>,updated:List<ResidentialScene>):String =
+    protectedActionTarget("scene-edit",expected.size.toString(),*expected.sortedBy{it.name}.map(ResidentialSceneStorage::encode).toTypedArray(),
+        "updated",updated.size.toString(),*updated.sortedBy{it.name}.map(ResidentialSceneStorage::encode).toTypedArray())
+internal fun scheduleInstallTarget(plan:LightingSchedule,cert:String):String =
+    protectedActionTarget(ResidentialSceneStorage.encode(plan.scene),plan.minute.toString(),plan.days.sorted().joinToString(","),cert,
+        plan.createdWall.toString(),plan.createdMono.toString(),plan.boot.toString())
 class LightingScheduleWorker(context:Context,params:WorkerParameters):Worker(context,params){
     override fun doWork():Result{
         val id=inputData.getString("id")?:return Result.failure()

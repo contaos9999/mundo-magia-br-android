@@ -2182,5 +2182,21 @@
     "method": "m23RemoteSecurityContextRejectsOldMissingInvalidAndRevokedVersionsWithActualServer",
     "scope": "Consumidor remoto de produção rejeita contexto ausente, versão antiga/futura, inválido e perfil divergente antes da rede; servidor Python/TLS real e mudança de perfil revoga.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-089",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m27SceneEditorConsumesCentralPolicyBeforeChangingRealDefinitions",
+    "scope": "Editor produtivo consome decisão M32, valida grant/destino e contexto atual, ausente, inválido, anterior/futuro, revogado; persistência real SharedPreferences, recusa sem alteração.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-091",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m28ScheduleRegistrationUsesCentralPolicyAndRejectsStaleContext",
+    "scope": "Registro real cifrado e WorkManager, política central e contexto atual, ausente, inválido, anterior/futuro, revogado; nenhuma ocorrência antecipada, revogação explícita.",
+    "coverage": "COMPLETE"
   }
 ]

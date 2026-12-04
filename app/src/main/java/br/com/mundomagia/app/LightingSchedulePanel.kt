@@ -43,15 +43,14 @@ import kotlinx.coroutines.*
         val storedGeneration=vault.generation();val pass=pin.toCharArray();val secret=token.toCharArray();val cert=fingerprint;pin="";token="";busy=true
         onStopAll();val generation=authority.generation();session=generation;active.set(true)
         val access=ProtectedScope.SCHEDULE_INSTALL
-        val bound=protectedActionTarget(ResidentialSceneStorage.encode(s),minute.toString(),days.sorted().joinToString(","),cert,
-            plan.createdWall.toString(),plan.createdMono.toString(),plan.boot.toString())
+        val bound=scheduleInstallTarget(plan,cert)
         scope.launch{
         var grant:ProtectedSessionAuthority.Grant?=null
         try{
             val verified=withContext(Dispatchers.IO){pinVault.verify(pass)}
             val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
-            val permitted={active.get()&&authority.allows(issued,access,bound)}
-            val ok=withContext(Dispatchers.IO){vault.install(plan,secret,cert,storedGeneration,permitted)}
+            val security=authority.securityContext()
+            val ok=withContext(Dispatchers.IO){vault.installAuthorized(plan,secret,cert,storedGeneration,authority,issued,security){active.get()}}
             if(authority.generation()==generation)status=if(ok)"Programação autorizada e registrada. Nenhum disparo imediato." else "Autorização recusada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);pass.fill('\u0000');secret.fill('\u0000');busy=false}}
     }){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}

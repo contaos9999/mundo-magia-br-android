@@ -27,6 +27,7 @@ enum class ProtectedScope(val maximumMs:Long) {
     GOOGLE_HOME_LIGHT_READ(30_000),
     GOOGLE_HOME_LIGHT_WRITE(30_000),
     RESIDENTIAL_SCENE(60_000),
+    SCENE_EDIT(30_000),
     VOICE_LIGHT(30_000),
     TV_READ(30_000),
     TV_POWER(30_000),

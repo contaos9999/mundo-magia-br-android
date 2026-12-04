@@ -146,6 +146,82 @@ class ResidentialSafetyMaterialTest{
         }finally{secret.fill('\u0000')}
     }
 
+    @Test fun m27SceneEditorConsumesCentralPolicyBeforeChangingRealDefinitions(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(context)
+        val prefs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=prefs.getStringSet("definitions",null)?.toSet()
+        val previous=listOf(scene)
+        val updated=listOf(scene.copy(name="Cena atualizada"))
+        val a=ProtectedSessionAuthority{1000L}
+        val bound=sceneEditTarget(previous,updated)
+        try{
+            assertTrue(prefs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(scene))).commit())
+            val g=checkNotNull(a.issue(a.generation(),ProtectedScope.SCENE_EDIT,bound,true,true))
+            val live=a.securityContext()
+            val before=prefs.all.toMap()
+            for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+                assertFalse(vault.replaceSceneDefinitionsAuthorized(previous,updated,a,g,bad))
+            }
+            assertFalse(vault.replaceSceneDefinitionsAuthorized(previous,updated,a,null,live))
+            assertFalse(vault.replaceSceneDefinitionsAuthorized(previous,listOf(scene.copy(name="Outro")),a,g,live))
+            assertEquals(before,prefs.all)
+            assertTrue(vault.replaceSceneDefinitionsAuthorized(previous,updated,a,g,live))
+            assertEquals(setOf(ResidentialSceneStorage.encode(updated.single())),prefs.getStringSet("definitions",null))
+            a.revoke(g)
+            assertFalse(vault.replaceSceneDefinitionsAuthorized(updated,previous,a,g,live))
+            assertEquals(setOf(ResidentialSceneStorage.encode(updated.single())),prefs.getStringSet("definitions",null))
+        }finally{
+            a.revokeAll();vault.revoke()
+            val edit=prefs.edit()
+            if(original==null)edit.remove("definitions")else edit.putStringSet("definitions",original)
+            edit.commit()
+        }
+    }
+
+    @Test fun m28ScheduleRegistrationUsesCentralPolicyAndRejectsStaleContext(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(context)
+        val defs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=defs.getStringSet("definitions",null)?.toSet()
+        val prefs=context.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+        val work=androidx.work.WorkManager.getInstance(context)
+        val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val synthetic=scene.copy(steps=listOf(ResidentialStep("light.a",true)),window=SceneWindow(0,1439,"UTC"))
+        val now=System.currentTimeMillis()
+        val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+        val plan=LightingSchedule(synthetic,720,setOf(tomorrow.dayOfWeek.value),now,android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(context))
+        val secret="synthetic-schedule-contract".toCharArray()
+        try{
+            vault.revoke()
+            assertTrue(defs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(synthetic))).commit())
+            val generation=vault.generation()
+            val g=checkNotNull(a.issue(a.generation(),ProtectedScope.SCHEDULE_INSTALL,scheduleInstallTarget(plan,""),true,true))
+            val live=a.securityContext();val before=prefs.all.toMap()
+            for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+                assertFalse(vault.installAuthorized(plan,secret,"",generation,a,g,bad){true})
+            }
+            assertFalse(vault.installAuthorized(plan,secret,"",generation,a,null,live){true})
+            assertFalse(vault.installAuthorized(plan,secret,"",generation,a,g,live){false})
+            assertEquals(before,prefs.all)
+            assertTrue(vault.installAuthorized(plan,secret,"",generation,a,g,live){true})
+            assertTrue(vault.configured())
+            val id=checkNotNull(prefs.getString("id",null))
+            assertNull(vault.claim(id,plan))
+            a.revoke(g)
+            assertFalse(vault.installAuthorized(plan,secret,"",vault.generation(),a,g,live){true})
+            vault.revoke(id)
+            work.cancelUniqueWork("mmb-lighting-schedule").result.get(10,java.util.concurrent.TimeUnit.SECONDS)
+            assertFalse(vault.configured())
+        }finally{
+            a.revokeAll();secret.fill('\u0000');vault.revoke()
+            work.cancelUniqueWork("mmb-lighting-schedule").result.get(10,java.util.concurrent.TimeUnit.SECONDS)
+            val edit=defs.edit()
+            if(original==null)edit.remove("definitions")else edit.putStringSet("definitions",original)
+            edit.commit()
+        }
+    }
+
     @Test fun realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker(){
         val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val vault=LightingScheduleVault(context)
