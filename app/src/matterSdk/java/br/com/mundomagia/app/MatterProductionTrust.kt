@@ -9,6 +9,7 @@ import br.com.mundomagia.domain.MatterRevocationLedger
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.Proxy
 import java.security.cert.X509Certificate
 import java.util.Base64
@@ -64,11 +65,13 @@ internal object MatterProductionTrust {
         private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).cache(null).callTimeout(15,TimeUnit.SECONDS)
             .connectTimeout(8,TimeUnit.SECONDS).readTimeout(8,TimeUnit.SECONDS)
-            .dns(Dns{host->
-                val resolved=Dns.SYSTEM.lookup(host)
-                val ipv4=resolved.filterIsInstance<Inet4Address>()
-                require(ipv4.isNotEmpty()&&ipv4.all(::publicV4))
-                ipv4
+            .dns(object:Dns{
+                override fun lookup(hostname:String):List<InetAddress>{
+                    val resolved=Dns.SYSTEM.lookup(hostname)
+                    val ipv4=resolved.filterIsInstance<Inet4Address>()
+                    require(ipv4.isNotEmpty()&&ipv4.all(::publicV4))
+                    return ipv4
+                }
             }).build()
         fun checkActive(){
             val elapsed=SystemClock.elapsedRealtime()-beganElapsed
