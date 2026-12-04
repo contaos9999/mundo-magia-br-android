@@ -3,6 +3,8 @@ package br.com.mundomagia.app
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.mundomagia.domain.DirectMatterCrl
@@ -20,9 +22,11 @@ import chip.platform.AndroidNfcCommissioningManager
 import chip.platform.ChipMdnsCallbackImpl
 import chip.platform.DiagnosticDataProviderImpl
 import chip.platform.NsdManagerServiceBrowser
-import chip.platform.NsdManagerServiceResolver
+import chip.platform.ServiceResolver
+import chip.platform.ChipMdnsCallback
 import chip.platform.PreferencesConfigurationManager
 import java.util.UUID
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.*
@@ -36,6 +40,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class NativeMatterVirtualInteropTest {
     private data class Attested(val pointer:Long,val dac:ByteArray,val pai:ByteArray)
+    /** Emulator NAT cannot reliably carry multicast between guest and host.
+     * Resolve only the exact fixture operational instance to the emulator host.
+     * Native PASE/CASE, attestation, clusters and remote RemoveFabric remain real.
+     * This is not a test of production mDNS or Bluetooth radio discovery.
+     */
+    private class LabResolver:ServiceResolver{
+        val instance=AtomicReference<String?>(null)
+        override fun resolve(name:String,type:String,callbackHandle:Long,contextHandle:Long,callback:ChipMdnsCallback){
+            Handler(Looper.getMainLooper()).post{
+                val expected=instance.get()
+                val match=expected!=null&&name.equals(expected,ignoreCase=true)&&type.trimEnd('.')=="_matter._tcp"
+                callback.handleServiceResolve(name,type,if(match)"mmb-fixture.local" else null,
+                    if(match)"10.0.2.2" else null,if(match)5540 else 0,if(match)emptyMap() else null,callbackHandle,contextHandle)
+            }
+        }
+        override fun publish(name:String,host:String,type:String,port:Int,keys:Array<String>,values:Array<ByteArray>,subtypes:Array<String>){}
+        override fun removeServices(){}
+    }
     @Test fun commissionReadControlAndRemoveActualSoftwareLight(){
         val inst=InstrumentationRegistry.getInstrumentation()
         require(InstrumentationRegistry.getArguments().getString("mmbVirtualHost")=="10.0.2.2")
@@ -63,8 +85,9 @@ class NativeMatterVirtualInteropTest {
         EmbeddedMatterSdkProbe.load()
         val namespace="mmb_virtual_fixture_"+UUID.randomUUID()
         val storage=MatterFabricStorage(context,namespace)
+        val resolver=LabResolver()
         val platform=AndroidChipPlatform(AndroidBleManager(context),AndroidNfcCommissioningManager(),storage,
-            PreferencesConfigurationManager(context),NsdManagerServiceResolver(context,NsdManagerServiceResolver.NsdManagerResolverAvailState()),
+            PreferencesConfigurationManager(context),resolver,
             NsdManagerServiceBrowser(context),ChipMdnsCallbackImpl(),DiagnosticDataProviderImpl(context))
         val identity=storage.fabricIdentity()
         val controller=try{
@@ -79,6 +102,7 @@ class NativeMatterVirtualInteropTest {
         try{
             check(platform.getBLEManager()!=null)
             storage.confirmFabric(controller.compressedFabricId)
+            resolver.instance.set(String.format(Locale.ROOT,"%016X-%016X",controller.compressedFabricId,node))
             controller.setAttestationTrustStoreDelegate(trust,listOf(cd))
             controller.setCompletionListener(object:ChipDeviceController.CompletionListener{
                 override fun onConnectDeviceComplete(){}
@@ -101,9 +125,10 @@ class NativeMatterVirtualInteropTest {
                 override fun onICDRegistrationComplete(errorCode:Long,icdDeviceInfo:ICDDeviceInfo?){if(errorCode!=0L)failed.set(true)}
             })
             controller.setDeviceAttestationDelegate(90,DeviceAttestationDelegate{ptr,info,error->
+                val deviceDac=info?.getDAC();val devicePai=info?.getPAI()
                 if(error!=0L||ptr==0L||info==null||info.vendorId!=0xFFF1||info.productId!=0x8000||
-                    !trust.hasCurrentRevocationEvidence(info.getDAC(),info.getPAI())||
-                    !attested.compareAndSet(null,Attested(ptr,info.getDAC().clone(),info.getPAI().clone())))failed.set(true)
+                    deviceDac==null||devicePai==null||!trust.hasCurrentRevocationEvidence(deviceDac,devicePai)||
+                    !attested.compareAndSet(null,Attested(ptr,deviceDac.clone(),devicePai.clone())))failed.set(true)
             })
             controller.pairDeviceWithAddress(node,"10.0.2.2",5540,3840,20202021L,CommissionParameters.Builder().build())
             val deadline=SystemClock.elapsedRealtime()+90_000L
@@ -143,6 +168,7 @@ class NativeMatterVirtualInteropTest {
             assertTrue("removed fabric still reported an operational state",after.state in setOf(NativeMatterLight.State.UNAVAILABLE,NativeMatterLight.State.DENIED))
         }finally{
             active.set(false)
+            resolver.instance.set(null)
             if(!commissioned&&completed.get()==null)runCatching{controller.stopDevicePairing(node)}
             runCatching{controller.close()}
             context.deleteSharedPreferences(namespace)

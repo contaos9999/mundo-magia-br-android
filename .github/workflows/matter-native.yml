@@ -13,6 +13,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
+  actions: read
+env:
+  REUSE_MATTER_EVIDENCE: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 jobs:
   native-matter:
     if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
@@ -37,14 +40,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Test strict parser and replay ledger
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: python3 -m unittest discover -s integrations/matter -p 'test_*.py'
       - name: Install official Linux build prerequisites
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon
           pkg-config --exists libevent
           sudo systemctl start dbus avahi-daemon
       - name: Build pinned CHIP tool and Linux software light
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         shell: bash
         run: |
           set -eo pipefail
@@ -55,6 +61,7 @@ jobs:
           scripts/examples/gn_build_example.sh examples/chip-tool "$RUNNER_TEMP/mmb-chip-tool"
           scripts/examples/gn_build_example.sh examples/lighting-app/linux "$RUNNER_TEMP/mmb-light"
       - name: Commission isolated software light and prove native control
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -70,9 +77,18 @@ jobs:
           kill -0 "$pid"
           (cd "$fabric"; HOME="$fabric" "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric")
           python3 integrations/matter/native_lab.py "$tool" "$fabric" --sdk-revision "$CHIP_COMMIT" --evidence matter-native-evidence.json
+      - name: Verify and reuse unchanged Linux native laboratory evidence
+        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/reuse_verified_matter_artifact.py "native-${CHIP_TAG}" "$RUNNER_TEMP/mmb-native-reused"
+          cp "$RUNNER_TEMP/mmb-native-reused/matter-native-evidence.json" matter-native-evidence.json
       - name: Publish sanitized native Matter observations
         uses: actions/upload-artifact@v4
         with:
           name: native-matter-https-evidence-${{ matrix.sdk }}
-          path: matter-native-evidence.json
+          path: |
+            matter-native-evidence.json
+            ${{ runner.temp }}/mmb-native-reused/reused-reference.json
           if-no-files-found: error

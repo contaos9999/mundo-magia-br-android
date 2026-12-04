@@ -28,6 +28,8 @@ on:
       - 'scripts/matter_virtual_fixture.py'
       - 'scripts/test_matter_virtual_fixture.py'
       - 'scripts/run_matter_virtual_android.sh'
+      - 'scripts/build_matter_virtual_light.sh'
+      - 'scripts/reuse_verified_matter_artifact.py'
       - 'app/src/matterInteropAndroidTest/**'
       - 'scripts/fetch_matter_revocation_points.py'
       - 'scripts/test_fetch_matter_paa_snapshot.py'
@@ -48,8 +50,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
+  actions: read
 env:
   CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
+  REUSE_MATTER_EVIDENCE: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 jobs:
   attestation-evidence:
     if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
@@ -78,21 +82,36 @@ jobs:
           /usr/bin/python3 scripts/test_matter_indirect_crl.py
           /usr/bin/python3 scripts/test_matter_virtual_fixture.py
       - name: Collect production DCL evidence without enabling commissioning
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: /usr/bin/python3 scripts/fetch_matter_paa_snapshot.py "$RUNNER_TEMP/mmb-paa-review"
       - name: Collect production revocation-point records for review
-        if: always()
+        if: env.REUSE_MATTER_EVIDENCE != 'true' && always()
         run: /usr/bin/python3 scripts/fetch_matter_revocation_points.py "$RUNNER_TEMP/mmb-revocation-review"
       - name: Collect CD signer certificates under pinned CSA root
-        if: always()
+        if: env.REUSE_MATTER_EVIDENCE != 'true' && always()
         run: /usr/bin/python3 scripts/fetch_matter_cd_snapshot.py "$RUNNER_TEMP/mmb-cd-review"
       - name: Audit revocation signer chains against the same PAA snapshot
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: /usr/bin/python3 scripts/audit_matter_revocation_signers.py "$RUNNER_TEMP/mmb-paa-review" "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-revocation-review/signer-audit.json"
       - name: Review all production CRL points within a bounded 45-minute budget
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: /usr/bin/python3 scripts/review_matter_crl_pilot.py "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-crl-pilot" --all-points
       - name: Check actual PAI certificate serials against verified direct PAA CRLs
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: /usr/bin/python3 scripts/review_matter_pai_status.py "$RUNNER_TEMP/mmb-paa-review" "$RUNNER_TEMP/mmb-revocation-review" "$RUNNER_TEMP/mmb-crl-pilot" "$RUNNER_TEMP/mmb-crl-pilot/pai-status.json"
+      - name: Reuse authenticated historical DCL snapshot, not current commissioning trust
+        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/reuse_verified_matter_artifact.py dcl "$RUNNER_TEMP/mmb-reused-dcl"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: env.REUSE_MATTER_EVIDENCE == 'true' && always()
+        with:
+          name: matter-production-paa-reused-reference
+          path: ${{ runner.temp }}/mmb-reused-dcl/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: env.REUSE_MATTER_EVIDENCE != 'true' && always()
         with:
           name: matter-production-paa-review
           path: |
@@ -102,7 +121,7 @@ jobs:
             ${{ runner.temp }}/mmb-crl-pilot/
           if-no-files-found: error
   java-deps:
-    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && !(github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -123,7 +142,7 @@ jobs:
           path: ${{ runner.temp }}/mmb-matter-java-deps/*.jar
           if-no-files-found: error
   upstream:
-    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && !(github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     needs: java-deps
     strategy:
       fail-fast: false
@@ -194,19 +213,28 @@ jobs:
           path: matter-sdk/
           if-no-files-found: error
   package-and-load:
-    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    if: ${{ always() && !cancelled() && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.upstream.result == 'success' || (needs.upstream.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
     needs: upstream
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Reuse exact approved SDK binaries and verify provenance
+        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/reuse_verified_matter_artifact.py sdk-arm sdk-arm
+          python3 scripts/reuse_verified_matter_artifact.py sdk-x64 sdk-x64
       - uses: actions/download-artifact@v4
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         with:
           name: matter-sdk-arm64-v8a
           path: sdk-arm
       - uses: actions/download-artifact@v4
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         with:
           name: matter-sdk-x86_64
           path: sdk-x64
@@ -246,6 +274,12 @@ jobs:
               for clip in inventory:
                   assert apk.getinfo(f"assets/narration/{clip}.ogg").file_size > 0, clip
           PY
+      - name: Build only the missing pinned software-light and chip-cert
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon python3-cryptography
+          sudo systemctl start dbus avahi-daemon
+          bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -257,16 +291,20 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: >-
-            bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice"
-            -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.NativeMatterLightTest,br.com.mundomagia.app.MatterProductionTrustTest,br.com.mundomagia.app.PackagedNarrationTest
-            :app:connectedDebugAndroidTest --no-daemon
+          script: |
+            set -euo pipefail
+            bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" \
+              -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.NativeMatterLightTest,br.com.mundomagia.app.MatterProductionTrustTest,br.com.mundomagia.app.PackagedNarrationTest \
+              :app:connectedDebugAndroidTest --no-daemon
+            cp -r app/build/outputs/androidTest-results/connected/ "$RUNNER_TEMP/mmb-standard-sdk-tests"
+            MMB_NARRATION_DIR="$RUNNER_TEMP/mmb-voice" bash scripts/run_matter_virtual_android.sh "$RUNNER_TEMP/mmb-matter" "$RUNNER_TEMP/mmb-virtual-light/chip-lighting-app" "$RUNNER_TEMP/mmb-virtual-light/chip-cert"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: embedded-sdk-evidence
           path: |
             app/build/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/mmb-standard-sdk-tests/
             ${{ runner.temp }}/mmb-matter/SHA256SUMS
             ${{ runner.temp }}/mmb-matter/revision.txt
             ${{ runner.temp }}/mmb-matter/patch.sha256

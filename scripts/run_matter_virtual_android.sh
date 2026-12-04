@@ -14,7 +14,13 @@ test -s "$sdk/SHA256SUMS"
 test "$(cat "$sdk/revision.txt")" = 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
 (cd "$sdk"; sha256sum -c SHA256SUMS)
 serial="${ANDROID_SERIAL:-}"
+if [[ -z "$serial" ]]; then
+  mapfile -t emulators < <(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" {print $1}')
+  [[ ${#emulators[@]} == 1 ]]
+  serial="${emulators[0]}"
+fi
 [[ "$serial" =~ ^emulator-[0-9]+$ ]]
+export ANDROID_SERIAL="$serial"
 test "$(adb -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 tmp="$(mktemp -d)"
 pid=""
@@ -30,7 +36,9 @@ pid=$!
 sleep 5
 kill -0 "$pid"
 # Do not use any production account, fallback or retry on transport failure.
-bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$sdk" \
+args=()
+if [[ -n "${MMB_NARRATION_DIR:-}" ]]; then args+=("-PmmbNarrationDir=$MMB_NARRATION_DIR"); fi
+bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$sdk" "${args[@]}" \
   -PmmbMatterInteropFixtureDir="$tmp/fixture/android-test-assets" \
   -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.NativeMatterVirtualInteropTest \
   -Pandroid.testInstrumentationRunnerArguments.mmbVirtualHost=10.0.2.2 \
