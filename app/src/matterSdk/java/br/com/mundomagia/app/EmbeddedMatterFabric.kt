@@ -10,10 +10,12 @@ import chip.devicecontroller.AttestationTrustStoreDelegate
 import chip.devicecontroller.ChipDeviceController
 import chip.devicecontroller.ControllerParams
 import chip.devicecontroller.CommissionParameters
+import chip.devicecontroller.NetworkCredentials
 import chip.devicecontroller.DeviceAttestationDelegate
 import chip.devicecontroller.ICDDeviceInfo
 import chip.devicecontroller.UnpairDeviceCallback
 import br.com.mundomagia.domain.MatterPairingRegistry
+import br.com.mundomagia.domain.MatterProvisioningInput
 import br.com.mundomagia.domain.NativeMatterSceneTarget
 import matter.onboardingpayload.OnboardingPayloadParser
 import java.security.SecureRandom
@@ -141,21 +143,43 @@ internal object EmbeddedMatterFabric {
     enum class PairOutcome{DENIED,CONFIRMED,REMOTE_STATE_UNCERTAIN}
     private data class Attested(val pointer:Long,val dac:ByteArray,val pai:ByteArray)
 
-    /** Experimental on-network commissioning. No BLE/Thread provisioning or auto retry.
-     * No completion can be reported without native attestation, the exact session and durable registry.
-     */
     @Synchronized
-    fun pairOnNetwork(context:Context,code:String,authorized:()->Boolean):PairOutcome{
+    fun pairOnNetwork(context:Context,code:String,authorized:()->Boolean):PairOutcome =
+        pair(context,code,null,authorized)
+
+    @Synchronized
+    fun pairBleWifi(context:Context,code:String,ssid:String,password:CharArray,authorized:()->Boolean):PairOutcome{
+        if(!authorized()||!MatterProvisioningInput.wifi(ssid,password))return PairOutcome.DENIED
+        val credentials=NetworkCredentials.forWiFi(NetworkCredentials.WiFiCredentials(ssid,String(password)))
+        return pair(context,code,credentials,authorized)
+    }
+
+    @Synchronized
+    fun pairBleThread(context:Context,code:String,dataset:ByteArray,authorized:()->Boolean):PairOutcome{
+        if(!authorized()||!MatterProvisioningInput.thread(dataset))return PairOutcome.DENIED
+        // JNI retains its own references during commissioning; never overwrite its active buffer.
+        val credentials=NetworkCredentials.forThread(NetworkCredentials.ThreadCredentials(dataset.clone()))
+        return pair(context,code,credentials,authorized)
+    }
+
+    /** One explicit transport; never use SDK automatic discovery as a BLE fallback.
+     * The same production attestation, exact pending node and terminal confirmation gate every route.
+     */
+    private fun pair(context:Context,code:String,credentials:NetworkCredentials?,authorized:()->Boolean):PairOutcome{
         if(!authorized()||initializationFailed||!NativeMatterLight.idle()||code.length !in 5..256||!code.startsWith("MT:"))return PairOutcome.DENIED
         val payload=runCatching{OnboardingPayloadParser().parseQrCode(code)}.getOrNull()?:return PairOutcome.DENIED
         val vendor=payload.vendorId;val product=payload.productId
         if(vendor !in 1..0xFFEF||product !in 1..65535)return PairOutcome.DENIED
+        if(credentials!=null&&(payload.hasShortDiscriminator||payload.getLongDiscriminatorValue() !in 0..4095||
+            !NativeMatterBleLink.available(context)))return PairOutcome.DENIED
         val manager=context.getSystemService(ConnectivityManager::class.java)?:return PairOutcome.DENIED
         val network=manager.activeNetwork?:return PairOutcome.DENIED
         val alive=AtomicBoolean(true)
+        var link:NativeMatterBleLink?=null
         fun permitted():Boolean=runCatching{
             val caps=manager.getNetworkCapabilities(network)
-            alive.get()&&authorized()&&manager.activeNetwork==network&&caps!=null&&
+            alive.get()&&authorized()&&(link?.healthy()!=false)&&(credentials==null||NativeMatterBleLink.available(context))&&
+                manager.activeNetwork==network&&caps!=null&&
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         }.getOrDefault(false)
         if(!permitted()||!prepare(context,::permitted))return PairOutcome.DENIED
@@ -201,6 +225,10 @@ internal object EmbeddedMatterFabric {
         var confirmed=false
         var started=false
         try{
+            if(credentials!=null){
+                link=NativeMatterBleLink.open(context,current.platform.getBLEManager(),payload.getLongDiscriminatorValue(),
+                    vendor,product,::permitted)?:return PairOutcome.DENIED
+            }
             controller.setCompletionListener(listener)
             controller.setAttestationTrustStoreDelegate(trust,trust.cdTrustKeys())
             controller.setDeviceAttestationDelegate(90,DeviceAttestationDelegate{ptr,info,error->
@@ -220,15 +248,21 @@ internal object EmbeddedMatterFabric {
             if(!pending)return PairOutcome.DENIED
             if(!permitted())return PairOutcome.REMOTE_STATE_UNCERTAIN
             started=true
-            controller.pairDeviceWithCode(node.id,code,true,true,CommissionParameters.Builder().build())
+            if(credentials==null){
+                controller.pairDeviceWithCode(node.id,code,true,true,CommissionParameters.Builder().build())
+            }else{
+                val connected=checkNotNull(link)
+                controller.pairDeviceThroughBLE(connected.gatt,connected.connectionId,node.id,payload.setupPinCode,
+                    CommissionParameters.Builder().setNetworkCredentials(credentials).build())
+            }
             val deadline=SystemClock.elapsedRealtime()+90_000L
             var continued=false
             while(permitted()&&!failed.get()&&SystemClock.elapsedRealtime()<deadline){
                 val result=completed.get()
                 if(result!=null){
                     val proof=attested.get()
-                    if(result==0L&&continued&&proof!=null&&permitted()&&
-                        trust.hasCurrentRevocationEvidence(proof.dac,proof.pai)&&storage.confirmPair(node)){
+                    if(result==0L&&continued&&proof!=null&&!failed.get()&&permitted()&&
+                        trust.hasCurrentRevocationEvidence(proof.dac,proof.pai)&&!failed.get()&&storage.confirmPair(node)){
                         confirmed=true
                         return PairOutcome.CONFIRMED
                     }
@@ -258,6 +292,7 @@ internal object EmbeddedMatterFabric {
                 val reset=runCatching{controller.setAttestationTrustStoreDelegate(AttestationTrustStoreDelegate{null});true}.getOrDefault(false)
                 if(!reset)initializationFailed=true
             }
+            if(link?.close()==false)initializationFailed=true
         }
     }
 

@@ -27,6 +27,17 @@ class EmbeddedMatterSdkTest {
         assertFalse(EmbeddedMatterFabric.prepare(context) { false })
     }
 
+    @Test fun bleProvisioningDeniesBeforeNativeSubmission(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val code="MT:invalid"
+        val password="12345678".toCharArray()
+        try{
+            assertEquals(EmbeddedMatterFabric.PairOutcome.DENIED,EmbeddedMatterFabric.pairBleWifi(context,code,"Lab",password){false})
+            assertEquals(EmbeddedMatterFabric.PairOutcome.DENIED,EmbeddedMatterFabric.pairBleWifi(context,code,"",password){true})
+            assertEquals(EmbeddedMatterFabric.PairOutcome.DENIED,EmbeddedMatterFabric.pairBleThread(context,code,ByteArray(0)){true})
+        }finally{password.fill('\u0000')}
+    }
+
     @Test fun nativeSceneRouteRequiresGrantAndNeverFallsBack(){
         val context=ApplicationProvider.getApplicationContext<Context>()
         assertTrue(NativeMatterSceneBridge.available())

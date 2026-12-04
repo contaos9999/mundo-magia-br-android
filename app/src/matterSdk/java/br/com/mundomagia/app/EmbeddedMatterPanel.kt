@@ -1,5 +1,8 @@
 package br.com.mundomagia.app
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
@@ -7,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import br.com.mundomagia.domain.MatterProvisioningInput
 import br.com.mundomagia.domain.ProtectedScope
 import br.com.mundomagia.domain.protectedActionTarget
 import matter.onboardingpayload.OnboardingPayloadParser
@@ -28,11 +32,19 @@ internal fun EmbeddedMatterPanel(
     var busy by remember { mutableStateOf(false) }
     var qr by remember { mutableStateOf("") }
     var pairConsent by remember{mutableStateOf(false)}
+    var pairingMode by remember{mutableStateOf("rede")}
+    var wifiSsid by remember{mutableStateOf("")}
+    var wifiPassword by remember{mutableStateOf("")}
+    var datasetHex by remember{mutableStateOf("")}
     var status by remember { mutableStateOf("Fabric local ainda não aberta nesta sessão.") }
     var found by remember { mutableStateOf<List<EmbeddedMatterFabric.Advertisement>>(emptyList()) }
     var scanGeneration by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(stopEpoch){if(scanGeneration!=stopEpoch)found=emptyList()}
-    LaunchedEffect(stopEpoch) { pin = "";qr="";pairConsent=false }
+    LaunchedEffect(stopEpoch) { pin = "";qr="";pairConsent=false;wifiSsid="";wifiPassword="";datasetHex="" }
+    val blePermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
+        pairConsent=false
+        status="Confira as permissões e autorize novamente; nenhum pareamento iniciado."
+    }
 
     AccessibleSectionTitle("Matter no Android")
     OutlinedTextField(
@@ -120,32 +132,65 @@ internal fun EmbeddedMatterPanel(
             }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
         }
     }){Text("Revisar confiança de produção")}
-    Text("Laboratório nativo: somente equipamento já conectado à rede. Um resultado remoto incerto bloqueia nova tentativa; não reinicie nem redefina o dispositivo automaticamente.")
+    Text("Pareamento experimental: escolha um único transporte. Bluetooth deve estar ativo; Thread exige um Border Router acessível. Não há fallback ou repetição automática.")
+    for(mode in listOf("rede","wifi","thread")){
+        Button(enabled=!busy&&pairingMode!=mode,onClick={
+            pairingMode=mode;pairConsent=false;wifiSsid="";wifiPassword="";datasetHex=""
+        }){Text(when(mode){"rede"->"Dispositivo já na rede";"wifi"->"BLE + Wi-Fi";else->"BLE + Thread"})}
+    }
+    if(pairingMode=="wifi"){
+        OutlinedTextField(wifiSsid,{wifiSsid=it.take(32);pairConsent=false},label={Text("SSID Wi-Fi (ASCII)")},enabled=!busy,singleLine=true)
+        OutlinedTextField(wifiPassword,{wifiPassword=it.take(63);pairConsent=false},label={Text("Senha Wi-Fi (ASCII; vazia para rede aberta)")},enabled=!busy,
+            singleLine=true,visualTransformation=PasswordVisualTransformation())
+    }else if(pairingMode=="thread"){
+        OutlinedTextField(datasetHex,{datasetHex=it.take(508);pairConsent=false},label={Text("Dataset Thread ativo (hexadecimal)")},enabled=!busy,
+            singleLine=true,visualTransformation=PasswordVisualTransformation())
+    }
+    if(pairingMode!="rede"&&!NativeMatterBleLink.hasPermissions(context)){
+        Button(enabled=!busy,onClick={
+            pairConsent=false
+            blePermissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
+        }){Text("Autorizar Bluetooth")}
+    }
     Checkbox(checked=pairConsent,onCheckedChange={pairConsent=it},enabled=!busy)
-    Text("Autorizo o pareamento experimental na fabric local.")
+    Text("Autorizo este único pareamento na fabric local e, se escolhido, o envio das credenciais de rede ao equipamento autenticado.")
     Button(enabled=!busy&&pairConsent&&pin.length==6&&qr.startsWith("MT:"),onClick={
-        val code=qr;val pass=pin.toCharArray()
-        qr="";pin="";pairConsent=false;busy=true;stopAll()
+        val code=qr;val pass=pin.toCharArray();val mode=pairingMode;val ssid=wifiSsid
+        val wifi=wifiPassword.toCharArray()
+        val dataset=if(mode=="thread"&&datasetHex.length%2==0&&datasetHex.matches(Regex("[0-9a-fA-F]{2,508}")))
+            ByteArray(datasetHex.length/2){i->datasetHex.substring(2*i,2*i+2).toInt(16).toByte()} else ByteArray(0)
+        qr="";pin="";wifiSsid="";wifiPassword="";datasetHex="";pairConsent=false;busy=true;stopAll()
         val generation=authority.generation()
         val access=ProtectedScope.MATTER_PAIR
-        val target=protectedActionTarget("matter-pair",code)
+        val target=protectedActionTarget("matter-pair",code,mode,ssid)
         scope.launch{
             var grant:ProtectedSessionAuthority.Grant?=null
             try{
+                if((mode=="wifi"&&!MatterProvisioningInput.wifi(ssid,wifi))||
+                    (mode=="thread"&&!MatterProvisioningInput.thread(dataset))||
+                    (mode!="rede"&&!NativeMatterBleLink.available(context))){
+                    status="Credenciais ou Bluetooth indisponíveis; pareamento não iniciado.";return@launch
+                }
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
                 if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
                 val allowed={authority.allows(issued,access,target)}
-                val result=withContext(Dispatchers.IO){EmbeddedMatterFabric.pairOnNetwork(context,code,allowed)}
+                val result=withContext(Dispatchers.IO){
+                    when(mode){
+                        "wifi"->EmbeddedMatterFabric.pairBleWifi(context,code,ssid,wifi,allowed)
+                        "thread"->EmbeddedMatterFabric.pairBleThread(context,code,dataset,allowed)
+                        else->EmbeddedMatterFabric.pairOnNetwork(context,code,allowed)
+                    }
+                }
                 if(allowed())status=when(result){
-                    EmbeddedMatterFabric.PairOutcome.DENIED->"Pareamento não iniciado; confiança ou autorização indisponível."
+                    EmbeddedMatterFabric.PairOutcome.DENIED->"Pareamento não iniciado; confiança, rede ou autorização indisponível."
                     EmbeddedMatterFabric.PairOutcome.CONFIRMED->"Pareamento confirmado pelo SDK e registro local; valide o equipamento fisicamente."
                     EmbeddedMatterFabric.PairOutcome.REMOTE_STATE_UNCERTAIN->"Estado remoto incerto. Nova tentativa bloqueada; não assuma que o equipamento foi removido."
                 }
-            }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
+            }finally{authority.revoke(grant);pass.fill('\u0000');wifi.fill('\u0000');dataset.fill(0);busy=false}
         }
-    }){Text("Parear na rede (experimental)")}
+    }){Text("Parear uma vez (experimental)")}
     var selectedNode by remember{mutableStateOf("")}
     var endpointText by remember{mutableStateOf("1")}
     var levelText by remember{mutableStateOf("127")}
