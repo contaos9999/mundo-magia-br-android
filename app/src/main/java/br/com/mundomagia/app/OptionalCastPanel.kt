@@ -14,6 +14,15 @@ import org.json.JSONObject
 import java.util.UUID
 
 private const val NAMESPACE="urn:x-cast:br.com.mundomagia.duel.v1"
+/** Selection permission is never a grant to send frames to arbitrary receivers. */
+internal fun castDeviceTarget(appId:String,deviceId:String):String=protectedActionTarget("cast-device",appId,deviceId)
+internal class CastDisplayGate(private val authority:ProtectedSessionAuthority,private val grant:ProtectedSessionAuthority.Grant?,
+    private val context:SecurityContext?,private val appId:String,private val deviceId:String){
+    fun allowed(currentDevice:String?)=currentDevice==deviceId&&
+        authority.decisionForContext(grant,ProtectedScope.CAST_DISPLAY,castDeviceTarget(appId,deviceId),context)==PolicyDecision.ALLOW
+    fun dispatch(currentDevice:String?,send:()->Boolean)=currentDevice==deviceId&&
+        authority.dispatchForContext(grant,ProtectedScope.CAST_DISPLAY,castDeviceTarget(appId,deviceId),context,send)
+}
 class MundoCastOptions:OptionsProvider{
     override fun getCastOptions(context:Context):CastOptions=CastOptions.Builder()
         .setReceiverApplicationId(BuildConfig.CAST_RECEIVER_ID)
@@ -29,13 +38,16 @@ class MundoCastOptions:OptionsProvider{
         return
     }
     val scope=rememberCoroutineScope()
-    val target=remember{protectedActionTarget("cast-display",BuildConfig.CAST_RECEIVER_ID)}
+    val target=remember{protectedActionTarget("cast-selection",BuildConfig.CAST_RECEIVER_ID)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var pin by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
     var attempt by remember{mutableIntStateOf(0)}
-    fun allowed()=authority.allows(grant,ProtectedScope.CAST_DISPLAY,target)
+    var security by remember{mutableStateOf<SecurityContext?>(null)}
+    var displayGate by remember{mutableStateOf<CastDisplayGate?>(null)}
     var cast by remember{mutableStateOf<CastContext?>(null)}
+    fun deviceId()=runCatching{cast?.sessionManager?.currentCastSession?.castDevice?.deviceId}.getOrNull()
+    fun allowed()=displayGate?.let{gate->gate.allowed(deviceId())}?: (authority.decisionForContext(grant,ProtectedScope.CAST_DISPLAY,target,security)==PolicyDecision.ALLOW)
     var requested by remember{mutableStateOf(false)}
     var connected by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("Selecione o receptor e autorize a exibição.")}
@@ -43,7 +55,7 @@ class MundoCastOptions:OptionsProvider{
     val latest by rememberUpdatedState(state)
     fun stop(){attempt++;
         armed=false;requested=false;connected=false;pin=""
-        val old=grant;grant=null
+        val old=grant;grant=null;security=null;displayGate=null
         runCatching{cast?.sessionManager?.endCurrentSession(true)};cast=null
         authority.revoke(old)
     }
@@ -62,7 +74,7 @@ class MundoCastOptions:OptionsProvider{
                 if(ticket!=attempt||latest==null)return@launch
                 val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
                 if(issued==null){message="Autorização central recusada.";return@launch}
-                grant=issued;requested=true
+                grant=issued;security=authority.securityContext();requested=true
                 CastContext.getSharedInstance(activity,activity.mainExecutor).addOnSuccessListener{if(grant===issued&&allowed())cast=it}.addOnFailureListener{if(grant===issued){stop();message="Cast indisponível."}}
             }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Cast indisponível."}finally{pass.fill('\u0000');busy=false}}
         }){Text("Habilitar seletor Cast")}
@@ -74,16 +86,38 @@ class MundoCastOptions:OptionsProvider{
             CastButtonFactory.setUpMediaRouteButton(activity,activity.mainExecutor,this)
         }})
         LaunchedEffect(cast){while(true){val wasConnected=connected;connected=runCatching{cast?.sessionManager?.currentCastSession?.isConnected==true}.getOrDefault(false);if(wasConnected&&!connected){stop();message="Receptor desconectado; duelo continua no celular.";break};delay(300)}}
-        Button(enabled=connected&&!armed&&allowed(),onClick={if(!allowed())return@Button;armed=true;message="Exibição solicitada; verifique o receptor."}){Text("Autorizar exibição do duelo")}
+        if(connected&&!armed){
+            OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirme o PIN para este receptor")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
+            Button(enabled=!busy&&pin.length==6&&allowed(),onClick={
+                val selected=cast?.sessionManager?.currentCastSession?:return@Button
+                val receiver=deviceId()?.takeIf{it.isNotBlank()}?:return@Button
+                val prior=grant?:return@Button
+                val pass=pin.toCharArray();pin="";busy=true;val ticket=attempt
+                scope.launch{
+                    try{
+                        val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                        if(!verified||ticket!=attempt||grant!==prior||!allowed()||deviceId()!=receiver||cast?.sessionManager?.currentCastSession!==selected)return@launch
+                        authority.revoke(prior)
+                        val issued=authority.issue(authority.generation(),ProtectedScope.CAST_DISPLAY,castDeviceTarget(BuildConfig.CAST_RECEIVER_ID,receiver),verified,true)
+                        if(issued==null){stop();message="Autorização do receptor recusada.";return@launch}
+                        grant=issued;security=authority.securityContext()
+                        displayGate=CastDisplayGate(authority,issued,security,BuildConfig.CAST_RECEIVER_ID,receiver)
+                        armed=true;message="Exibição solicitada para o receptor selecionado."
+                    }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Autorização do receptor indisponível."}
+                    finally{pass.fill('\u0000');busy=false}
+                }
+            }){Text("Autorizar exibição do duelo")}
+        }
         LaunchedEffect(armed){
             if(!armed)return@LaunchedEffect
             val session=cast?.sessionManager?.currentCastSession?:run{armed=false;return@LaunchedEffect}
             val activeGrant=grant?:run{armed=false;return@LaunchedEffect}
+            val gate=displayGate?:run{armed=false;return@LaunchedEffect}
             val id=UUID.randomUUID().toString();var seq=0L;val start=SystemClock.elapsedRealtime()
             while(armed&&latest!=null&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<300000){
                 val f=TvFrame.from(latest)
                 val json=JSONObject().put("v",1).put("session",id).put("seq",seq++).put("life1",f.life1).put("life2",f.life2).put("turn",f.turn).put("result",f.result)
-                val sent=authority.dispatch(activeGrant,ProtectedScope.CAST_DISPLAY,target){
+                val sent=gate.dispatch(deviceId()){
                     if(!session.isConnected||cast?.sessionManager?.currentCastSession!==session)false else{
                         session.sendMessage(NAMESPACE,json.toString()).setResultCallback{r->if(!r.isSuccess&&armed&&grant===activeGrant){stop();message="Falha de envio; jogo local preservado."}};true
                     }

@@ -2238,5 +2238,13 @@
     "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
     "scope": "Fallback 2D existente preservado; câmera e AR agora exigem contexto local e política de movimento, AR reinício explícito após onPause. Falta teste positivo do consumidor de câmera e validação material da permissão real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "castSelectionCannotAuthorizeFramesAndReceiverReplacementIsDenied",
+    "scope": "Gate produtivo Cast exige grant do dispositivo específico e recusa contexto inválido/ausente/antigo/revogado e troca de receptor; envio controlado, SDK Cast físico não comprovado. TV LAN restrita à rede Wi-Fi original.",
+    "coverage": "PARTIAL"
   }
 ]

@@ -50,6 +50,29 @@ class Phase02CentralContractTest {
         }
     }
 
+    @Test fun castSelectionCannotAuthorizeFramesAndReceiverReplacementIsDenied(){
+        val a=ProtectedSessionAuthority{1000L}
+        val app="fixture-app"
+        val selected="fixture-device"
+        val selection=checkNotNull(a.issue(a.generation(),ProtectedScope.CAST_DISPLAY,protectedActionTarget("cast-selection",app),true,true))
+        val before=CastDisplayGate(a,selection,a.securityContext(),app,selected)
+        assertFalse(before.dispatch(selected){fail("Selection grant sent a frame");true})
+        a.revoke(selection)
+        val g=checkNotNull(a.issue(a.generation(),ProtectedScope.CAST_DISPLAY,castDeviceTarget(app,selected),true,true))
+        val live=a.securityContext()
+        for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+            assertFalse(CastDisplayGate(a,g,bad,app,selected).dispatch(selected){fail("Invalid context sent a frame");true})
+        }
+        val gate=CastDisplayGate(a,g,live,app,selected)
+        var sends=0
+        assertFalse(gate.dispatch("different"){sends++;true})
+        assertFalse(gate.dispatch(null){sends++;true})
+        assertTrue(gate.dispatch(selected){sends++;true})
+        a.revoke(g)
+        assertFalse(gate.dispatch(selected){sends++;true})
+        assertEquals(1,sends)
+    }
+
     @Test fun tvLanTransportsRejectWrongScopeTargetAndRevokedGrantBeforeStarting(){
         val a=ProtectedSessionAuthority{100L}
         val address="192.168.123.17"
