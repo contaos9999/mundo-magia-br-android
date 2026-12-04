@@ -8,6 +8,15 @@ import java.io.FileNotFoundException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
 import org.junit.Test
@@ -74,6 +83,77 @@ class HomeAssistantIntegrationTest {
         } finally {
             credential.fill('\u0000')
             invalid.fill('\u0000')
+        }
+    }
+
+    @Test fun revocationCancelsAlreadyDispatchedRequestWithoutConfirmingOrRepeating() {
+        // Real local TLS transport, independent of the external HA fixture.
+        // A delivered POST may already affect the device; only confirmation and
+        // subsequent requests are denied after revocation.
+        val entity="light.mmb_fixture_light"
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap{it.inetAddresses.toList()}.filterIsInstance<Inet4Address>()
+            .firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})
+        val host=checkNotNull(local.hostAddress)
+        val certificate=HeldCertificate.Builder().commonName("HA isolated fixture")
+            .rsa2048().addSubjectAlternativeName(host).build()
+        val serverTls=HandshakeCertificates.Builder().heldCertificate(certificate).build().sslContext()
+        val clientTls=HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+        val arrived=CountDownLatch(1)
+        val reply=CountDownLatch(1)
+        val workers=Executors.newFixedThreadPool(2)
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val credential="local-ha-fixture".toCharArray()
+        try {
+            (serverTls.serverSocketFactory.createServerSocket(0,1,local) as SSLServerSocket).use { server ->
+                server.soTimeout=6000
+                val endpoint=checkNotNull(HomeEndpoint.parse("https://"+host+":"+server.localPort,entity))
+                val access=ProtectedScope.HOME_ASSISTANT_POWER
+                val bound=protectedActionTarget(endpoint.base,endpoint.entity,HomeOperation.TURN_ON.name)
+                val grant=checkNotNull(authority.issue(authority.generation(),access,bound,true,true))
+                val serverResult=workers.submit<Boolean>{
+                    (server.accept() as SSLSocket).use { socket ->
+                        socket.soTimeout=5000
+                        socket.startHandshake()
+                        val reader=socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                        check(reader.readLine()?.startsWith("POST "+endpoint.powerPath(true)+" ")==true)
+                        var length=-1
+                        while(true){
+                            val header=reader.readLine()?:error("Incomplete HTTP request")
+                            if(header.isEmpty())break
+                            if(header.substringBefore(':').equals("Content-Length",ignoreCase=true))
+                                length=header.substringAfter(':').trim().toInt()
+                        }
+                        check(length in 1..256)
+                        val body=CharArray(length)
+                        var offset=0
+                        while(offset<body.size){val n=reader.read(body,offset,body.size-offset);check(n>0);offset+=n}
+                        check(org.json.JSONObject(String(body)).getString("entity_id")==entity)
+                        arrived.countDown()
+                        check(reply.await(5,TimeUnit.SECONDS))
+                        runCatching{
+                            socket.outputStream.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+                            socket.outputStream.flush()
+                        }
+                    }
+                    server.soTimeout=900
+                    try { server.accept().use{};false }catch(_:SocketTimeoutException){true}
+                }
+                val transport=HomeAssistantTransport(credential,{true},clientTls,HomeRequestGate(authority,grant,access,bound))
+                val result=workers.submit<HomeObservation>{ExplicitHomeAction.execute(endpoint,HomeOperation.TURN_ON,authority,grant,transport)}
+                assertTrue("authorized POST did not reach local TLS server",arrived.await(8,TimeUnit.SECONDS))
+                authority.revoke(grant)
+                // The response is deliberately withheld until the revoked client returns.
+                assertEquals(HomeResult.REQUESTED_UNCONFIRMED,result.get(3,TimeUnit.SECONDS).result)
+                assertFalse(transport.power(endpoint,true))
+                reply.countDown()
+                assertTrue("unexpected follow-up request",serverResult.get(5,TimeUnit.SECONDS))
+            }
+        } finally {
+            authority.revokeAll()
+            reply.countDown()
+            workers.shutdownNow()
+            credential.fill('\u0000')
         }
     }
 }
