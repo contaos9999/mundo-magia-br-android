@@ -142,11 +142,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
-                                            selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null,
+                                            selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {
-                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity)
+                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile)
                                         HorizontalDivider()
                                         LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()

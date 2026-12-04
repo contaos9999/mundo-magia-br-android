@@ -10,9 +10,28 @@ class VirtualDuel(val matchId:String,firstId:String,secondId:String,private val 
     var state=DuelState(DuelFighter(firstId),DuelFighter(secondId));private set
     private val seen=mutableSetOf<String>()
     private var stopped=false
+    private var boundAuthority:ProtectedSessionAuthority?=null
+    private var boundContext:SecurityContext?=null
+    companion object {
+        /** Local game only; never grants a physical or network capability. */
+        fun authorized(matchId:String,firstId:String,secondId:String,startedAt:Long,
+            authority:ProtectedSessionAuthority,context:SecurityContext?):VirtualDuel? =
+            if(context?.profileId!=firstId)null else authority.localSimulation(context){
+                VirtualDuel(matchId,firstId,secondId,startedAt).also{
+                    it.boundAuthority=authority;it.boundContext=context
+                }
+            }
+    }
+    fun isAuthorized(authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        authority.localSimulation(context){!stopped&&boundAuthority===authority&&boundContext==context}?:false
+    fun playAuthorized(e:DuelEvent,now:Long,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        authority.localSimulation(context){
+            boundAuthority===authority&&boundContext==context&&playInternal(e,now)
+        }?:false
     fun stop(){stopped=true}
     fun actor()=if(state.turn%2==0)state.first.id else state.second.id
-    fun play(e:DuelEvent,now:Long):Boolean {
+    fun play(e:DuelEvent,now:Long):Boolean = boundAuthority==null&&playInternal(e,now)
+    private fun playInternal(e:DuelEvent,now:Long):Boolean {
         if(stopped||state.outcome!=null||now<startedAt||now-startedAt>=300000||
             e.issuedAt !in startedAt..now||now-e.issuedAt>5000||e.matchId!=matchId||e.turn!=state.turn||
             e.playerId!=actor()||e.eventId.isBlank()||e.source!=Source.SIMULATED||e.context!=Context.GAME||!seen.add(e.eventId))return false

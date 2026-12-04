@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 
-@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault){
+@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault,authority:ProtectedSessionAuthority){
     var opponent by remember(profile.id){mutableStateOf("virtual-bot")}
     var pin by remember(profile.id){mutableStateOf("")}
     var handoff by remember(profile.id){mutableStateOf<LocalDuelHandoff?>(null)}
@@ -24,12 +24,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     val scope=rememberCoroutineScope()
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember(profile.id){mutableStateOf<Int?>(null)}
+    var gameContext by remember(profile.id){mutableStateOf<SecurityContext?>(null)}
     var saving by remember(profile.id){mutableStateOf(false)}
     var scores by remember(profile.id){mutableStateOf<List<Pair<String,Int>>>(emptyList())}
     suspend fun reloadRanking(){scores=DuelResultStore.ranking(db)}
     LaunchedEffect(profile.id){try{reloadRanking()}catch(e:CancellationException){throw e}catch(_:Exception){message="Ranking indisponível"}}
     DisposableEffect(profile.id){onDispose{game?.stop();handoff?.stop()}}
-    LaunchedEffect(stopEpoch){if(session!=stopEpoch){game?.stop();handoff?.stop();game=null;state=null;session=null;handoff=null;acceptedTurn=null;pin=""}}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){game?.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin=""}}
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
     AccessibleSectionTitle("V4.0 — Arena virtual",large=true)
     Text("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
@@ -38,14 +39,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     if(opponent!="virtual-bot"&&game==null)OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para duelo de dois perfis")},visualTransformation=PasswordVisualTransformation(),enabled=!starting)
     Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
         val selected=opponent;val pass=pin.toCharArray();pin="";starting=true
-        onStart();val expected=stopEpoch+1;session=expected
+        onStart();val security=authority.securityContext();val expected=security.generation;session=expected
         scope.launch{
             try{
                 val authorized=selected=="virtual-bot"||withContext(Dispatchers.IO){pinVault.verify(pass)}
                 // Wait for Compose to observe the central stop generation before starting either mode.
                 if(authorized&&epoch==expected-1)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it!=expected-1}}
                 if(!authorized||session!=expected||epoch!=expected){session=null;message="Duelo não autorizado.";return@launch}
-                val g=VirtualDuel(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime())
+                val g=VirtualDuel.authorized(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime(),authority,security)
+                    ?:run{session=null;message="Contexto de segurança recusado.";return@launch}
+                gameContext=security
                 game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null
                 message="Duelo iniciado."
             }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Autorização indisponível."}
@@ -61,28 +64,28 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             Text("Turno de "+name(game?.actor().orEmpty()))
             if(handoff!=null&&acceptedTurn!=s.turn)Button(enabled=enabled&&!saving&&session==epoch,onClick={
                 val g=game?:return@Button
-                if(handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
+                if(g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
             }){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
             for(move in DuelMove.entries)OutlinedButton(enabled=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn),onClick={
                 val g=game?:return@OutlinedButton
-                if(session!=epoch)return@OutlinedButton
+                if(session!=epoch||!g.isAuthorized(authority,gameContext))return@OutlinedButton
                 if(handoff!=null&&handoff?.consume(g,g.actor(),s.turn)!=true)return@OutlinedButton
                 acceptedTurn=null
-                fun send(m:DuelMove):Boolean{val now=SystemClock.elapsedRealtime();return g.play(DuelEvent(UUID.randomUUID().toString(),g.matchId,g.actor(),g.state.turn,m,Source.SIMULATED,Context.GAME,now),now)}
+                fun send(m:DuelMove):Boolean{val now=SystemClock.elapsedRealtime();return g.playAuthorized(DuelEvent(UUID.randomUUID().toString(),g.matchId,g.actor(),g.state.turn,m,Source.SIMULATED,Context.GAME,now),now,authority,gameContext)}
                 if(!send(move)){message="Turno recusado ou sessão expirada"}else{
                     if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove())
                     state=g.state
                     message=when(g.state.outcome){DuelOutcome.FIRST_WINS->name(g.state.first.id)+" venceu";DuelOutcome.SECOND_WINS->name(g.state.second.id)+" venceu";DuelOutcome.DRAW->"Empate";null->"Turno concluído"}
                     g.state.outcome?.let{outcome->
                         saving=true
-                        scope.launch{try{val saved=DuelResultStore.record(db,g,profile.id,System.currentTimeMillis()){session==epoch&&game===g};reloadRanking();if(!saved)message="Resultado não registrado ou já existente"}
+                        scope.launch{try{val saved=DuelResultStore.record(db,g,profile.id,System.currentTimeMillis()){session==epoch&&game===g&&g.isAuthorized(authority,gameContext)};reloadRanking();if(!saved)message="Resultado não registrado ou já existente"}
                         catch(e:CancellationException){throw e}catch(_:Exception){message="Resultado não registrado ou já existente"}finally{saving=false}}
                     }
                 }
             }){Text(when(move){DuelMove.ATTACK->"Ataque mágico virtual";DuelMove.DEFEND->"Escudo virtual";DuelMove.REST->"Recuperar energia"})}
         }
     }
-    OutlinedButton(onClick={game?.stop();handoff?.stop();game=null;state=null;session=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}){Text("Encerrar duelo")}
+    OutlinedButton(onClick={game?.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}){Text("Encerrar duelo")}
     Text(message)
     DuelExternalDisplay(state,stopEpoch,activity)
     TvLanPanel(state,stopEpoch,activity)
