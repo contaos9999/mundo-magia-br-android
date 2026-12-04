@@ -130,7 +130,7 @@ class MatterTokenEnvelopeTests(unittest.TestCase):
         for token in ("ghs_fixture123", "ghs_12345_eyJhbGciOiJSUzI1NiJ9.eyJmb28iOiJiYXIifQ.sig-_fixture"):
             with self.subTest(token=token):
                 self.assertTrue(token_envelope(token))
-                with patch.dict("os.environ", {"GH_TOKEN": token}), patch("reuse_verified_matter_artifact.subprocess.run") as run:
+                with patch("reuse_verified_matter_artifact.os.environ", {"GH_TOKEN": token}), patch("reuse_verified_matter_artifact.subprocess.run") as run:
                     run.return_value.stdout = b"{}"
                     self.assertEqual({}, matter_api("/actions/runs/123"))
                     argv = run.call_args.args[0]
@@ -142,7 +142,7 @@ class MatterTokenEnvelopeTests(unittest.TestCase):
         for token in ("", "a\nb", "a\rb", "a b", "a\tb", 'a"b', "a\\b", "aé", "a:b", "a\x00b"):
             with self.subTest(token=repr(token)):
                 self.assertFalse(token_envelope(token))
-                with patch.dict("os.environ", {"GH_TOKEN": token}), patch("reuse_verified_matter_artifact.subprocess.run") as run:
+                with patch("reuse_verified_matter_artifact.os.environ", {"GH_TOKEN": token}), patch("reuse_verified_matter_artifact.subprocess.run") as run:
                     with self.assertRaisesRegex(ValueError, "invalid token envelope"):
                         matter_api("/actions/runs/123")
                     run.assert_not_called()
