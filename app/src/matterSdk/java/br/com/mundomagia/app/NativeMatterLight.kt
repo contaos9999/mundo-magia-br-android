@@ -62,14 +62,24 @@ internal object NativeMatterLight {
     }
     private class Lease(val controller:ChipDeviceController,val pointer:Long){
         private var pending=0;private var closed=false;private var released=false
+        private val releaseResult=CompletableFuture<Boolean>()
         @Synchronized fun start(){check(!closed);pending++}
         @Synchronized fun done(){check(pending>0);pending--;releaseIfReady()}
         @Synchronized fun close(){closed=true;releaseIfReady()}
+        fun closeAndAwait(allowed:()->Boolean){
+            close()
+            // Never wait under the lease monitor or JNI callback. A timed-out release keeps busy.
+            waitFor(releaseResult,allowed,2)
+        }
         private fun releaseIfReady(){
             if(!closed||pending!=0||released)return
             released=true
             // JNI callbacks may run under the SDK stack lock; release on another thread.
-            releases.execute{if(runCatching{controller.releaseConnectedDevicePointer(pointer);true}.getOrDefault(false))busy.set(false)}
+            releases.execute{
+                val ok=runCatching{controller.releaseConnectedDevicePointer(pointer);true}.getOrDefault(false)
+                if(ok)busy.set(false)
+                releaseResult.complete(ok)
+            }
         }
     }
     private fun connect(controller:ChipDeviceController,node:Long,allowed:()->Boolean):Lease?{
@@ -152,6 +162,6 @@ internal object NativeMatterLight {
             val actual=if(action==Action.LEVEL)level(lease,endpoint,allowed) else null
             val matches=if(action==Action.LEVEL)after&&actual==desired else after==(action==Action.ON)
             return if(matches&&allowed())Result(State.ACKNOWLEDGED,after,actual) else Result(State.UNCERTAIN)
-        }finally{lease.close()}
+        }finally{lease.closeAndAwait(allowed)}
     }
 }

@@ -4,8 +4,9 @@ package br.com.mundomagia.domain
 object SceneSpellPolicy {
     val supported=setOf("lumos","nox","accio")
     fun allowed(scene:ResidentialScene,spell:String):Boolean {
-        val light=scene.provider==SceneProvider.INDEPENDENT_MATTER||scene.provider==SceneProvider.HUE||scene.steps.all{it.resource.startsWith("light.")}
-        val tv=scene.provider!=SceneProvider.INDEPENDENT_MATTER&&scene.provider!=SceneProvider.HUE&&scene.steps.all{it.resource.startsWith("media_player.")}
+        val localLight=scene.provider in setOf(SceneProvider.INDEPENDENT_MATTER,SceneProvider.NATIVE_MATTER,SceneProvider.HUE)
+        val light=localLight||scene.steps.all{it.resource.startsWith("light.")}
+        val tv=!localLight&&scene.steps.all{it.resource.startsWith("media_player.")}
         return when(spell){
             "lumos"->light&&scene.steps.all{it.on}
             "nox"->light&&scene.steps.none{it.on}

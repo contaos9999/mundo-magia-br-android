@@ -56,9 +56,11 @@ internal fun EmbeddedMatterPanel(
                 val issued = authority.issue(generation, access, target, verified, explicit = true)
                 grant = issued
                 val permitted = { authority.allows(issued, access, target) }
-                val ready = withContext(Dispatchers.IO) { EmbeddedMatterFabric.prepare(context, permitted) }
+                val reference = withContext(Dispatchers.IO) {
+                    if(EmbeddedMatterFabric.prepare(context,permitted))EmbeddedMatterFabric.sceneFabricReference(permitted) else null
+                }
                 if (authority.generation() == generation) {
-                    status = if (ready) "Fabric própria aberta. Pareamento ainda indisponível."
+                    status = if (reference!=null) "Fabric própria aberta. Referência para cenas: "+reference
                     else "Fabric indisponível ou autorização recusada."
                 }
             } finally {

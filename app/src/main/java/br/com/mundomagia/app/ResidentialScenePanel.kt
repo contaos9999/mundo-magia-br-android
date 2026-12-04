@@ -77,12 +77,17 @@ internal object ResidentialSceneStorage {
     fun execute(s:ResidentialScene,voice:Boolean){
         if(voice&&(s.spellId==null||s !in saved.orEmpty())){status="Salve a associação antes de armar.";return}
         if(voice&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pending=null;permission.launch(Manifest.permission.RECORD_AUDIO);return}
+        val native=s.provider==SceneProvider.NATIVE_MATTER
+        if(native&&!NativeMatterSceneBridge.available()){
+            status="SDK Matter embarcado indisponível nesta versão; nenhuma ação enviada."
+            return
+        }
         if (s.provider == SceneProvider.INDEPENDENT_MATTER && !PrivateRoomClient.validSecret(token)) {
             status = "Confira a chave do controlador Matter e autorize a cena."
             return
         }
-        if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
-        val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val started=SystemClock.elapsedRealtime()
+        if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||(!native&&(token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}))||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
+        val secret=if(native)CharArray(0) else token.toCharArray();val pass=pin.toCharArray();val cert=if(native)"" else fingerprint;val started=SystemClock.elapsedRealtime()
         val access = ProtectedScope.RESIDENTIAL_SCENE
         val boundTarget = protectedActionTarget(ResidentialSceneStorage.encode(s), voice.toString(), cert.lowercase())
         pending=null;token="";pin="";busy=true;onStopAll()
@@ -93,7 +98,7 @@ internal object ResidentialSceneStorage {
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
                 grant = authorized
-                if (authorized == null) {
+                if (authorized == null || (native&&!authority.beginOnce(authorized,access,boundTarget))) {
                     if (authority.generation() == generation) status = "Autorização recusada."
                     return@launch
                 }
@@ -114,8 +119,9 @@ internal object ResidentialSceneStorage {
                 }
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
-                    val ha=HomeAssistantTransport(secret,permitted)
-                    val hue=HueLightAdapter(secret,cert,permitted)
+                    val ha by lazy{HomeAssistantTransport(secret,permitted)}
+                    val hue by lazy{HueLightAdapter(secret,cert,permitted)}
+                    fun nativeTarget(step:ResidentialStep)=checkNotNull(NativeMatterSceneTarget.parse(s.base,step.resource))
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
                     fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
                     fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted)}==true
@@ -125,6 +131,7 @@ internal object ResidentialSceneStorage {
                     }
                     val port=object:ResidentialPort{
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
+                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.read(context,nativeTarget(step),permitted)
                             SceneProvider.HUE->hue.read(light(step))
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.read(
                                 s.base, String(secret), step.resource, permitted,
@@ -134,6 +141,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->if(brand(step))ha.readPowerForScene(endpoint(step),step.on) else null
                         }
                         override fun write(step:ResidentialStep):Boolean=when(s.provider){
+                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.write(context,nativeTarget(step),step.on,permitted)
                             SceneProvider.HUE->hue.set(light(step),step.on)
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.dispatch(
                                 s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,
@@ -161,10 +169,10 @@ internal object ResidentialSceneStorage {
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
     Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
-    for(p in SceneProvider.entries)FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
+    for(p in SceneProvider.entries.filter{it!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available()})FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null;base="";resource="";token=""},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.NATIVE_MATTER->"Matter direto no Android";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
     OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)
-    OutlinedTextField(base,{base=it.take(100)},label={Text(if (provider == SceneProvider.INDEPENDENT_MATTER) "Origem HTTPS do controlador" else "HTTPS IP privado")},enabled=!busy)
-    OutlinedTextField(resource,{resource=it.take(100)},label={Text(if (provider == SceneProvider.INDEPENDENT_MATTER) "ID autorizado da luz" else "Entidade ou UUID da luz")},enabled=!busy)
+    OutlinedTextField(base,{base=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Referência da fabric local (matter-fabric:...)";SceneProvider.INDEPENDENT_MATTER->"Origem HTTPS do controlador";else->"HTTPS IP privado"})},enabled=!busy)
+    OutlinedTextField(resource,{resource=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Nó/endpoint da luz (ex.: 123/1)";SceneProvider.INDEPENDENT_MATTER->"ID autorizado da luz";else->"Entidade ou UUID da luz"})},enabled=!busy)
     Row{Checkbox(checked=on,onCheckedChange={on=it},enabled=!busy);Text(if(on)"Ligar" else "Desligar")}
     OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}){Text("Adicionar ação")}
     steps.forEach{item->Row{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
@@ -174,7 +182,7 @@ internal object ResidentialSceneStorage {
     run {
         Text("Feitiço associado")
         FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") })
-        for (id in SceneSpellPolicy.supported.filter{provider!=SceneProvider.INDEPENDENT_MATTER||it in setOf("lumos","nox")}.sorted()) {
+        for (id in SceneSpellPolicy.supported.filter{provider !in setOf(SceneProvider.INDEPENDENT_MATTER,SceneProvider.NATIVE_MATTER)||it in setOf("lumos","nox")}.sorted()) {
             FilterChip(selected = spellId == id, enabled = !busy, onClick = { spellId = id },
                 label = { Text(SpellBook.byId(id)!!.name) })
         }
@@ -195,7 +203,8 @@ internal object ResidentialSceneStorage {
             save(saved.orEmpty().filterNot { it == s }, "Cena excluída e programação anterior revogada.")
         }) { Text("Excluir com PIN") }
     }
-    OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    else Text("Use a referência exibida ao preparar a fabric local e um nó pareado. Sem senha externa, sem agendamento e sem fallback automático.")
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
     Button(enabled=!busy,onClick={voiceMode=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
     Button(enabled=!busy,onClick={voiceMode=true;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}

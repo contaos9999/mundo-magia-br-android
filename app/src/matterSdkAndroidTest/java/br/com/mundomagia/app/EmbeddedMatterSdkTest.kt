@@ -3,6 +3,7 @@ package br.com.mundomagia.app
 import android.content.Context
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import br.com.mundomagia.domain.MatterPairingRegistry
+import br.com.mundomagia.domain.NativeMatterSceneTarget
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.security.KeyStore
@@ -24,6 +25,22 @@ class EmbeddedMatterSdkTest {
         assertTrue(EmbeddedMatterFabric.prepare(context) { true })
         assertTrue(EmbeddedMatterFabric.prepare(context) { true })
         assertFalse(EmbeddedMatterFabric.prepare(context) { false })
+    }
+
+    @Test fun nativeSceneRouteRequiresGrantAndNeverFallsBack(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        assertTrue(NativeMatterSceneBridge.available())
+        assertNull(EmbeddedMatterFabric.sceneFabricReference{false})
+        assertTrue(EmbeddedMatterFabric.prepare(context){true})
+        val reference=checkNotNull(EmbeddedMatterFabric.sceneFabricReference{true})
+        val target=checkNotNull(NativeMatterSceneTarget.parse(reference,"1/1"))
+        assertNull(NativeMatterSceneBridge.read(context,target){false})
+        assertFalse(NativeMatterSceneBridge.write(context,target,true){false})
+        // Different fabric and a node not in this fabric cannot dispatch.
+        val other=if(reference=="matter-fabric:1")"matter-fabric:2" else "matter-fabric:1"
+        val wrong=checkNotNull(NativeMatterSceneTarget.parse(other,"1/1"))
+        assertFalse(NativeMatterSceneBridge.write(context,wrong,true){true})
+        assertNull(NativeMatterSceneBridge.read(context,target){true})
     }
 
     @Test fun trustStoreWithoutExplicitRevocationEvidenceDeniesByDefault() {

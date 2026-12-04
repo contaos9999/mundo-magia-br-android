@@ -2,7 +2,7 @@ package br.com.mundomagia.domain
 
 import java.net.URI
 
-enum class SceneProvider(val platform:String?=null) { HA, MATTER_HA("matter"), HUE, SAMSUNG_HA("samsungtv"), LG_WEBOS_HA("webostv"), ANDROID_TV_HA("androidtv_remote"), INDEPENDENT_MATTER }
+enum class SceneProvider(val platform:String?=null) { HA, MATTER_HA("matter"), HUE, SAMSUNG_HA("samsungtv"), LG_WEBOS_HA("webostv"), ANDROID_TV_HA("androidtv_remote"), INDEPENDENT_MATTER, NATIVE_MATTER }
 data class ResidentialStep(val resource:String,val on:Boolean)
 data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow,val spellId:String?=null) {
     fun valid():Boolean {
@@ -13,6 +13,7 @@ data class ResidentialScene(val name:String,val provider:SceneProvider,val base:
             SceneProvider.MATTER_HA -> LightTarget.parse(LightProvider.MATTER_VIA_HOME_ASSISTANT,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true
             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA -> HomeEndpoint.parse(base,s.resource)?.let{it.base==base&&it.entity==s.resource&&it.domain=="media_player"}==true
             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterEndpoint.valid(base, s.resource)
+            SceneProvider.NATIVE_MATTER -> NativeMatterSceneTarget.parse(base,s.resource)!=null
             SceneProvider.HUE -> LightTarget.parse(LightProvider.PHILIPS_HUE,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true
         } }
     }

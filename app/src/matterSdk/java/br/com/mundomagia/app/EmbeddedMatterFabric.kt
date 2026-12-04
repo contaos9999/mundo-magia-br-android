@@ -14,6 +14,7 @@ import chip.devicecontroller.DeviceAttestationDelegate
 import chip.devicecontroller.ICDDeviceInfo
 import chip.devicecontroller.UnpairDeviceCallback
 import br.com.mundomagia.domain.MatterPairingRegistry
+import br.com.mundomagia.domain.NativeMatterSceneTarget
 import matter.onboardingpayload.OnboardingPayloadParser
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
@@ -268,7 +269,25 @@ internal object EmbeddedMatterFabric {
         }.getOrNull()
     }
 
-    @Synchronized fun light(context:Context,node:Long,endpoint:Int,action:NativeMatterLight.Action,level:Int?,authorized:()->Boolean):NativeMatterLight.Result{
+    @Synchronized fun sceneFabricReference(authorized:()->Boolean):String?{
+        if(!authorized()||initializationFailed)return null
+        val current=runtime?:return null
+        return runCatching{
+            if(!current.storage.healthy()||!authorized())null
+            else NativeMatterSceneTarget.fabricReference(current.controller.compressedFabricId).takeIf{authorized()}
+        }.getOrNull()
+    }
+
+    @Synchronized fun light(context:Context,node:Long,endpoint:Int,action:NativeMatterLight.Action,level:Int?,authorized:()->Boolean):NativeMatterLight.Result =
+        lightBound(context,node,endpoint,action,level,null,authorized)
+
+    @Synchronized fun lightForScene(context:Context,target:NativeMatterSceneTarget,action:NativeMatterLight.Action,authorized:()->Boolean):NativeMatterLight.Result{
+        if(action !in setOf(NativeMatterLight.Action.READ,NativeMatterLight.Action.ON,NativeMatterLight.Action.OFF))
+            return NativeMatterLight.Result(NativeMatterLight.State.DENIED)
+        return lightBound(context,target.node,target.endpoint,action,null,target.fabric,authorized)
+    }
+
+    private fun lightBound(context:Context,node:Long,endpoint:Int,action:NativeMatterLight.Action,level:Int?,expectedFabric:String?,authorized:()->Boolean):NativeMatterLight.Result{
         val denied=NativeMatterLight.Result(NativeMatterLight.State.DENIED)
         if(!authorized()||!NativeMatterLight.idle())return denied
         val manager=context.getSystemService(ConnectivityManager::class.java)?:return denied
@@ -279,6 +298,7 @@ internal object EmbeddedMatterFabric {
         }.getOrDefault(false)
         if(!permitted()||!prepare(context,::permitted))return denied
         val current=runtime?:return denied
+        if(expectedFabric!=null&&sceneFabricReference(::permitted)!=expectedFabric)return denied
         if(!runCatching{current.storage.pendingPair()==null&&current.storage.pendingRemoval()==null&&current.storage.pairedNodes().any{it.id==node}}.getOrDefault(false))return denied
         return NativeMatterLight.execute(current.controller,node,endpoint,action,level,::permitted)
     }
