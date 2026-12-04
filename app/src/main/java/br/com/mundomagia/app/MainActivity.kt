@@ -153,7 +153,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions)
                                     }
                                     MagicSection.HOME -> {
-                                        VirtualHomePanel(::stopAll)
+                                        VirtualHomePanel(::stopAll,protectedSessions,stopEpoch)
                                         HorizontalDivider()
                                         HomeIntegrationPanel(pinVault,stopEpoch,protectedSessions,::stopAll)
                                         HorizontalDivider()

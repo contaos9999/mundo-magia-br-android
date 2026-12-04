@@ -334,5 +334,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-096",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M32 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m32ConsumesVersionedSecurityContextFromM33WithRealPinAndFailClosedDispatch",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-037",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M11 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

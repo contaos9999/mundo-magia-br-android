@@ -39,7 +39,7 @@ data class SecurityContext(val generation:Int,val profileId:String?,val schemaVe
 }
 enum class PolicyDecision {
     ALLOW, NO_GRANT, STALE_CONTEXT, WRONG_SCOPE, WRONG_TARGET, EXPIRED,
-    CONTEXT_UNAVAILABLE, INVALID_CONTEXT, UNSUPPORTED_CONTEXT_VERSION
+    CONTEXT_UNAVAILABLE, INVALID_CONTEXT, UNSUPPORTED_CONTEXT_VERSION, LOCAL_ONLY
 }
 class ProtectedSessionAuthority(private val monotonic:()->Long){
     class Grant internal constructor(internal val context:SecurityContext,internal val scope:ProtectedScope,
@@ -91,17 +91,29 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     /** Context is versioned data, not a bearer credential. Require the very
      * same live grant; never authorize a caller using a copied ALLOW value. */
     @Synchronized fun decisionForContext(grant:Grant?,scope:ProtectedScope,target:String,context:SecurityContext?):PolicyDecision{
-        if(context==null)return PolicyDecision.CONTEXT_UNAVAILABLE
-        if(context.schemaVersion!=SecurityContext.VERSION)return PolicyDecision.UNSUPPORTED_CONTEXT_VERSION
-        if(context.generation<0||!SecurityContext.validProfile(context.profileId))return PolicyDecision.INVALID_CONTEXT
+        val local=decisionForLocalContext(context)
+        if(local!=PolicyDecision.LOCAL_ONLY)return local
         if(grant==null)return PolicyDecision.NO_GRANT
-        if(grant!==current||grant.context!=context||context!=securityContext())return PolicyDecision.STALE_CONTEXT
+        if(grant!==current||grant.context!=context)return PolicyDecision.STALE_CONTEXT
         if(grant.scope!=scope)return PolicyDecision.WRONG_SCOPE
         if(grant.target!=target)return PolicyDecision.WRONG_TARGET
         val now=monotonic()
         if(now<grant.issued||now>=grant.expires)return PolicyDecision.EXPIRED
         return PolicyDecision.ALLOW
     }
+    /** LOCAL_ONLY is deliberately different from ALLOW. It is valid only for
+     * purely local simulated state, never a protected transport or grant. */
+    @Synchronized fun decisionForLocalContext(context:SecurityContext?):PolicyDecision{
+        if(context==null)return PolicyDecision.CONTEXT_UNAVAILABLE
+        if(context.schemaVersion!=SecurityContext.VERSION)return PolicyDecision.UNSUPPORTED_CONTEXT_VERSION
+        if(context.generation<0||!SecurityContext.validProfile(context.profileId))return PolicyDecision.INVALID_CONTEXT
+        if(context!=securityContext())return PolicyDecision.STALE_CONTEXT
+        return PolicyDecision.LOCAL_ONLY
+    }
+    // Used only by the domain's pure local simulation engine, with no I/O.
+    @Synchronized internal fun <T:Any> localSimulation(context:SecurityContext?,block:()->T):T? =
+        if(decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY)block() else null
+
     @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean =
         decision(grant,scope,target)==PolicyDecision.ALLOW
     @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean{

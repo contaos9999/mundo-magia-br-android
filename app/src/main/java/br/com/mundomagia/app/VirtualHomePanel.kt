@@ -10,12 +10,13 @@ import br.com.mundomagia.domain.*
 import java.time.ZoneId
 import java.util.UUID
 
-@Composable fun VirtualHomePanel(onStart:()->Unit){
+@Composable fun VirtualHomePanel(onStart:()->Unit,authority:ProtectedSessionAuthority,stopEpoch:Int){
     val engine=remember{VirtualSceneEngine()}
     val context=LocalContext.current
     val store=remember{context.getSharedPreferences("virtual_scenes_v1",AndroidContext.MODE_PRIVATE)}
     var saved by remember{mutableStateOf(runCatching{store.getStringSet("scenes",emptySet())!!.toSet().map(VirtualSceneCodec::decode).sortedBy{it.name}.also{require(it.size<=20 && it.map{scene->scene.name}.distinct().size==it.size)}}.getOrNull())}
     var session by remember{mutableStateOf<PreviewSession?>(null)}
+    var sessionContext by remember{mutableStateOf<SecurityContext?>(null)}
     var state by remember{mutableStateOf(engine.snapshot())}
     var name by remember{mutableStateOf("Cinema mágico")}
     var light by remember{mutableStateOf(true)}
@@ -28,6 +29,7 @@ import java.util.UUID
     var custom by remember{mutableStateOf("")}
     var customNames by remember{mutableStateOf<List<String>>(emptyList())}
     DisposableEffect(engine){onDispose{engine.stop()}}
+    LaunchedEffect(stopEpoch){if(sessionContext?.generation!=stopEpoch){engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}}
     Text("V2.0 — Casa Encantada virtual",style=MaterialTheme.typography.titleLarge)
     Text("Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
     OutlinedTextField(value=name,onValueChange={name=it.take(40)},label={Text("Nome da cena")},singleLine=true)
@@ -55,7 +57,7 @@ import java.util.UUID
     for(item in saved.orEmpty()){
         Row{
             OutlinedButton(onClick={
-                engine.stop();session=null;name=item.name
+                engine.stop();session=null;sessionContext=null;name=item.name
                 light=item.actions.lastOrNull{it.operation==VirtualOperation.LIGHT_POWER}?.value==1
                 brightness=(item.actions.lastOrNull{it.operation==VirtualOperation.LIGHT_BRIGHTNESS}?.value?:0).toFloat()
                 tv=item.actions.lastOrNull{it.operation==VirtualOperation.TV_POWER}?.value==1
@@ -68,16 +70,19 @@ import java.util.UUID
             }){Text("Excluir")}
         }
     }
-    Button(onClick={onStart();val now=SystemClock.elapsedRealtime();val s=PreviewSession(UUID.randomUUID().toString(),"preview",now,now+300000);engine.open(s);session=s;report="Sessão virtual de cinco minutos iniciada"}){Text("Iniciar sessão virtual")}
+    Button(onClick={onStart();val now=SystemClock.elapsedRealtime();val ctx=authority.securityContext()
+        val s=PreviewSession(UUID.randomUUID().toString(),ctx.profileId?:"local-preview",now,now+300000)
+        if(engine.openAuthorized(s,authority,ctx)){sessionContext=ctx;session=s;report="Sessão virtual de cinco minutos iniciada"}
+        else{engine.stop();sessionContext=null;session=null;report="Contexto local recusado"}}){Text("Iniciar sessão virtual")}
     OutlinedButton(onClick={val a=engine.preview(draft());report=if(a.isEmpty())"Cena inválida" else "Prévia: lâmpada "+(if(light)"ligada" else "desligada")+", brilho "+(if(light)brightness.toInt() else 0)+"%, TV "+(if(tv)"ligada" else "desligada")}){Text("Pré-visualizar cena")}
     Button(enabled=session!=null,onClick={
         val s=session?:return@Button;val now=SystemClock.elapsedRealtime()
-        val r=engine.run(draft(),PreviewInvocation(UUID.randomUUID().toString(),s.sessionId,s.profileId,Source.SIMULATED,Context.LAB,now),now,System.currentTimeMillis(),if(fault)VirtualDevice.TELEVISION else null)
+        val r=engine.runAuthorized(draft(),PreviewInvocation(UUID.randomUUID().toString(),s.sessionId,s.profileId,Source.SIMULATED,Context.LAB,now),now,System.currentTimeMillis(),authority,sessionContext,if(fault)VirtualDevice.TELEVISION else null)
         state=engine.snapshot()
         report=r.blockedReason?:((if(r.partial)"Falha parcial simulada. " else "")+r.results.joinToString("; "){a->when(a.action.operation){VirtualOperation.LIGHT_POWER->"Lâmpada";VirtualOperation.LIGHT_BRIGHTNESS->"Brilho";VirtualOperation.TV_POWER->"TV";VirtualOperation.TV_VOLUME->"Volume"}+": "+if(a.outcome==PreviewOutcome.SIMULATED_APPLIED)"aplicado virtualmente" else "falha simulada"})
     }){Text("Executar somente na simulação")}
-    OutlinedButton(enabled=session!=null,onClick={report=if(engine.restore(SystemClock.elapsedRealtime()))"Estado virtual anterior restaurado" else "Não há restauração disponível";state=engine.snapshot()}){Text("Restaurar estado virtual anterior")}
-    OutlinedButton(onClick={engine.stop();session=null;report="Sessão virtual encerrada"}){Text("Encerrar sessão virtual")}
+    OutlinedButton(enabled=session!=null,onClick={report=if(engine.restoreAuthorized(SystemClock.elapsedRealtime(),authority,sessionContext))"Estado virtual anterior restaurado" else "Não há restauração disponível";state=engine.snapshot()}){Text("Restaurar estado virtual anterior")}
+    OutlinedButton(onClick={engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}){Text("Encerrar sessão virtual")}
     Text("Estado virtual: lâmpada "+(if(state[VirtualOperation.LIGHT_POWER]==1)"ligada" else "desligada")+" · brilho "+state[VirtualOperation.LIGHT_BRIGHTNESS]+"% · TV "+(if(state[VirtualOperation.TV_POWER]==1)"ligada" else "desligada"))
     Text(report)
     Text("Validação de nome de feitiço personalizado (prévia)",style=MaterialTheme.typography.titleMedium)

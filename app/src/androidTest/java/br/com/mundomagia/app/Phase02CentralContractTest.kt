@@ -1,0 +1,81 @@
+package br.com.mundomagia.app
+
+import android.content.Context as AndroidContext
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.mundomagia.domain.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.security.KeyStore
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class Phase02CentralContractTest {
+    @Test fun m32ConsumesVersionedSecurityContextFromM33WithRealPinAndFailClosedDispatch(){
+        val context=ApplicationProvider.getApplicationContext<AndroidContext>()
+        val ns="phase02-contract-"+UUID.randomUUID()
+        val vault=ParentPinVault(context,ns)
+        val a=ProtectedSessionAuthority{100L}
+        try{
+            assertTrue(vault.enroll("815703".toCharArray(),"815703".toCharArray()))
+            a.bindProfile("child-fixture")
+            val scope=ProtectedScope.RESIDENTIAL_DIAGNOSTIC
+            val target=protectedActionTarget("fixture","switch.plug","READ")
+            assertNull(a.issue(a.generation(),scope,target,vault.verify("815704".toCharArray()),true))
+            val g=checkNotNull(a.issue(a.generation(),scope,target,vault.verify("815703".toCharArray()),true))
+            val live=a.securityContext()
+            var calls=0
+            for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),
+                live.copy(generation=-1),live.copy(profileId=""),live.copy(profileId="other"))){
+                assertFalse(a.dispatchForContext(g,scope,target,bad){calls++;true})
+                assertNull(a.watchForContext(g,scope,target,bad){fail("Rejected context registered")})
+            }
+            assertEquals(0,calls)
+            assertEquals(PolicyDecision.NO_GRANT,a.decisionForContext(null,scope,target,live))
+            assertFalse(a.dispatchForContext(g,ProtectedScope.TV_POWER,target,live){calls++;true})
+            assertFalse(a.dispatchForContext(g,scope,"other",live){calls++;true})
+            var cancelled=0
+            val watch=checkNotNull(a.watchForContext(g,scope,target,live){cancelled++})
+            assertTrue(a.dispatchForContext(g,scope,target,live){calls++;true})
+            assertEquals(1,calls)
+            a.bindProfile("other")
+            assertEquals(1,cancelled)
+            assertFalse(a.dispatchForContext(g,scope,target,live){calls++;true})
+            assertEquals(1,calls)
+            watch.close()
+        }finally{
+            a.revokeAll();context.deleteSharedPreferences(ns)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}
+        }
+    }
+
+    @Test fun m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext(){
+        val a=ProtectedSessionAuthority{100L}
+        a.bindProfile("child-fixture")
+        val ctx=a.securityContext()
+        val engine=VirtualSceneEngine()
+        val scene=VirtualScene("Fixture",listOf(VirtualAction(VirtualOperation.LIGHT_POWER,1)))
+        val session=PreviewSession("session","child-fixture",100,10000)
+        fun event(id:String,source:Source=Source.SIMULATED)=PreviewInvocation(id,session.sessionId,session.profileId,source,Context.LAB,101)
+        val initial=engine.snapshot()
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="other"))){
+            assertFalse(engine.openAuthorized(session,a,bad))
+            assertTrue(engine.runAuthorized(scene,event("bad"),101,0,a,bad).results.isEmpty())
+            assertEquals(initial,engine.snapshot())
+        }
+        assertEquals(PolicyDecision.LOCAL_ONLY,a.decisionForLocalContext(ctx))
+        assertFalse(a.allows(null,ProtectedScope.TV_POWER,"fixture"))
+        assertTrue(engine.openAuthorized(session,a,ctx))
+        assertTrue(engine.runAuthorized(scene,event("real",Source.REAL),101,0,a,ctx).results.isEmpty())
+        assertEquals(initial,engine.snapshot())
+        assertEquals(PreviewOutcome.SIMULATED_APPLIED,
+            engine.runAuthorized(scene,event("good"),101,0,a,ctx).results.single().outcome)
+        assertEquals(1,engine.snapshot()[VirtualOperation.LIGHT_POWER])
+        val changed=engine.snapshot()
+        a.revokeAll()
+        assertTrue(engine.runAuthorized(scene,event("after"),101,0,a,ctx).results.isEmpty())
+        assertFalse(engine.restoreAuthorized(101,a,ctx))
+        assertEquals(changed,engine.snapshot())
+    }
+}

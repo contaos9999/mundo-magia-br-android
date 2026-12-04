@@ -37,6 +37,21 @@ class VirtualSceneEngine {
         require(value.sessionId.isNotBlank()&&value.profileId.isNotBlank()&&value.startedAt>=0&&value.expiresAt>value.startedAt&&value.expiresAt-value.startedAt<=300000)
         session=value;ledger.clear();prior=null
     }
+    /** Real consumer of the central local-only policy. The engine has no physical port. */
+    fun openAuthorized(value:PreviewSession,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        authority.localSimulation(context){
+            if(value.profileId!=(context?.profileId?:"local-preview"))false else{open(value);true}
+        }?:false
+    fun runAuthorized(scene:VirtualScene,event:PreviewInvocation,now:Long,wallMs:Long,
+        authority:ProtectedSessionAuthority,context:SecurityContext?,fault:VirtualDevice?=null):PreviewReport =
+        authority.localSimulation(context){
+            if(event.profileId!=(context?.profileId?:"local-preview"))PreviewReport("Perfil virtual inválido",emptyList())
+            else run(scene,event,now,wallMs,fault)
+        }?:PreviewReport("Contexto local indisponível, inválido ou revogado",emptyList())
+    fun restoreAuthorized(now:Long,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        authority.localSimulation(context){
+            session?.profileId==(context?.profileId?:"local-preview")&&restore(now)
+        }?:false
     fun stop(){session=null;ledger.clear();prior=null}
     fun snapshot():Map<VirtualOperation,Int> = values.toMap()
     fun preview(scene:VirtualScene):List<VirtualAction> = if(scene.valid())scene.actions.toList() else emptyList()

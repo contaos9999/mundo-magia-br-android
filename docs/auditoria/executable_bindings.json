@@ -1992,11 +1992,11 @@
     "coverage": "PARTIAL"
   },
   {
-    "caseId": "T-INT-098",
+    "caseId": "T-RF-33-02",
     "stage": "android",
     "classname": "br.com.mundomagia.app.GatedJsonCallTest",
     "method": "versionedContextIsCheckedByActualDiagnosticConsumer",
-    "scope": "Diagnóstico residencial usa gate e contexto versionado; port HTTP fixture. Exportador de diagnóstico e integração completa M34 permanecem pendentes.",
+    "scope": "Diagnóstico residencial usa gate e contexto versionado; port HTTP fixture. Não prova todas permissões nem tráfego offline.",
     "coverage": "PARTIAL"
   },
   {
@@ -2038,5 +2038,21 @@
     "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
     "scope": "Backup real Room/cifra, dados sensíveis fora do schema e recusa transacional de campo inválido. Não comprova contrato SecurityContext completo.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m32ConsumesVersionedSecurityContextFromM33WithRealPinAndFailClosedDispatch",
+    "scope": "Contrato vivo M33 SecurityContext→M32 autoridade real: contexto válido, inválido, indisponível, versão anterior, futura e revogada; PIN real Keystore, despacho e cancelamento. Não implica homologação de outros consumidores.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-037",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext",
+    "scope": "Contrato M32 PolicyDecision→M11 motor virtual real: LOCAL_ONLY válido, contexto inválido, ausente e antigo; origem real negada, revogação impede novo estado/restauração, nenhuma autorização física.",
+    "coverage": "COMPLETE"
   }
 ]
