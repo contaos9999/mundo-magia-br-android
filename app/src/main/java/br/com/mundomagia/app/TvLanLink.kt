@@ -7,9 +7,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Single authenticated, read-only receiver; no discovery, routing, control or background service. */
 class TvLanSender(private val address:String,private val authority:ProtectedSessionAuthority,
-    private val grant:ProtectedSessionAuthority.Grant,private val onStatus:(String)->Unit){
+    private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val onStatus:(String)->Unit){
     private val target=protectedActionTarget("tv-lan-send",address)
-    private fun permitted()=running.get()&&authority.allows(grant,ProtectedScope.TV_LAN_DISPLAY,target)
+    private fun permitted()=running.get()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
     val key=TvWire.randomBytes(16)
     val code=TvWire.keyText(key)
     private val running=AtomicBoolean(false)
@@ -19,7 +19,7 @@ class TvLanSender(private val address:String,private val authority:ProtectedSess
     fun update(frame:TvFrame){snapshot.set(frame)}
     fun start(){
         if(!running.compareAndSet(false,true))return
-        val watch=authority.watchRevocation(grant,ProtectedScope.TV_LAN_DISPLAY,target){stop();onStatus("Sessão encerrada: autorização central revogada.")}
+        val watch=authority.watchForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
         Thread{
             var session:ByteArray?=null
@@ -49,14 +49,14 @@ class TvLanSender(private val address:String,private val authority:ProtectedSess
     fun stop(){running.set(false);key.fill(0);runCatching{peer?.close()};runCatching{server?.close()}}
 }
 class TvLanReceiver(private val address:String,private val key:ByteArray,private val authority:ProtectedSessionAuthority,
-    private val grant:ProtectedSessionAuthority.Grant,private val onFrame:(TvFrame)->Unit,private val onStatus:(String)->Unit){
+    private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val onFrame:(TvFrame)->Unit,private val onStatus:(String)->Unit){
     private val target=protectedActionTarget("tv-lan-receive",address)
-    private fun permitted()=running.get()&&authority.allows(grant,ProtectedScope.TV_LAN_DISPLAY,target)
+    private fun permitted()=running.get()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
     private val running=AtomicBoolean(false)
     @Volatile private var socket:Socket?=null
     fun start(){
         if(!running.compareAndSet(false,true))return
-        val watch=authority.watchRevocation(grant,ProtectedScope.TV_LAN_DISPLAY,target){stop();onStatus("Sessão encerrada: autorização central revogada.")}
+        val watch=authority.watchForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
         Thread{
             var session:ByteArray?=null

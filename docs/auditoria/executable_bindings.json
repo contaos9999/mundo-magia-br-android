@@ -2054,5 +2054,37 @@
     "method": "m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext",
     "scope": "Contrato M32 PolicyDecision→M11 motor virtual real: LOCAL_ONLY válido, contexto inválido, ausente e antigo; origem real negada, revogação impede novo estado/restauração, nenhuma autorização física.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-022",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m08DuelConsumesCentralPolicyWithValidInvalidAbsentAndOldContext",
+    "scope": "M08 motor de duelo local de produção consome decisão M32: contexto atual, versão antiga/futura, inválido, indisponível, revogação e origem física recusada sem mudar estado; não certifica demais contratos nem hardware.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "tvLanTransportsRejectWrongScopeTargetAndRevokedGrantBeforeStarting",
+    "scope": "Porta TV LAN produtiva recusa contexto ausente, inválido, antigo, futuro e grant incorreto/revogado antes de socket; Cast e tela externa ainda requerem prova material.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "authenticatedLocalSocketTransfersActualFrame",
+    "scope": "Socket TCP autenticado real, frame de motor de duelo e revogação central; prova parcial da transmissão, não SDK Cast.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-018",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "authenticatedLocalSocketTransfersActualFrame",
+    "scope": "Transmissor e receptor reais no emulador, frame de partida local, revogação e perda real do socket, jogo continua sem perda; tela/TV física e UI ainda pendentes.",
+    "coverage": "PARTIAL"
   }
 ]

@@ -56,7 +56,7 @@ class Phase02CentralContractTest {
         val target=protectedActionTarget("tv-lan-send",address)
         val wrong=checkNotNull(a.issue(a.generation(),ProtectedScope.CASTER_LAB,target,true,true))
         val statuses=mutableListOf<String>()
-        val sender=TvLanSender(address,a,wrong){statuses.add(it)}
+        val sender=TvLanSender(address,a,wrong,a.securityContext()){statuses.add(it)}
         sender.start()
         assertEquals(listOf("Sessão encerrada: autorização central recusada."),statuses)
         assertTrue(sender.key.all{it==0.toByte()})
@@ -64,7 +64,7 @@ class Phase02CentralContractTest {
         a.revokeAll()
         val valid=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
         val receiveKey=ByteArray(16){7}
-        val receiver=TvLanReceiver(address,receiveKey,a,valid,{fail("Unauthorized frame")},{statuses.add(it)})
+        val receiver=TvLanReceiver(address,receiveKey,a,valid,a.securityContext(),{fail("Unauthorized frame")},{statuses.add(it)})
         receiver.start()
         assertTrue(receiveKey.all{it==0.toByte()})
         assertEquals("Sessão encerrada: autorização central recusada.",statuses.last())
@@ -72,8 +72,49 @@ class Phase02CentralContractTest {
         a.revokeAll()
         val own=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
         a.revokeAll()
-        TvLanSender(address,a,own){statuses.add(it)}.start()
+        TvLanSender(address,a,own,a.securityContext()){statuses.add(it)}.start()
         assertEquals(3,statuses.size)
+        val live=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
+        val ctx=a.securityContext()
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="other"))){
+            val rejected=TvLanSender(address,a,live,bad){statuses.add(it)}
+            rejected.start()
+            assertTrue(rejected.key.all{it==0.toByte()})
+            assertEquals("Sessão encerrada: autorização central recusada.",statuses.last())
+            assertTrue(a.allows(live,ProtectedScope.TV_LAN_DISPLAY,target))
+        }
+        TvLanSender(address,a,null,ctx){statuses.add(it)}.start()
+        assertEquals(9,statuses.size)
+        a.revokeAll()
+    }
+
+    @Test fun m08DuelConsumesCentralPolicyWithValidInvalidAbsentAndOldContext(){
+        val a=ProtectedSessionAuthority{100L}
+        a.bindProfile("player-a")
+        val ctx=a.securityContext()
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="player-b"))){
+            assertNull(VirtualDuel.authorized("m","player-a","player-b",100,a,bad))
+        }
+        val g=checkNotNull(VirtualDuel.authorized("m","player-a","player-b",100,a,ctx))
+        val event=DuelEvent("one","m","player-a",0,DuelMove.ATTACK,Source.SIMULATED,Context.GAME,100)
+        val initial=g.state
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="player-b"))){
+            assertFalse(g.playAuthorized(event,101,a,bad))
+            assertEquals(initial,g.state)
+        }
+        assertFalse(g.play(event,101))
+        assertFalse(g.playAuthorized(event.copy(source=Source.REAL),101,a,ctx))
+        assertEquals(initial,g.state)
+        assertEquals(PolicyDecision.LOCAL_ONLY,a.decisionForLocalContext(ctx))
+        assertFalse(a.dispatch(null,ProtectedScope.TV_POWER,"tv"){fail("Local game cannot dispatch physical effect");true})
+        assertTrue(g.playAuthorized(event,101,a,ctx))
+        assertEquals(80,g.state.second.life)
+        val before=g.state
+        a.revokeAll()
+        val next=event.copy(eventId="two",playerId="player-b",turn=1)
+        assertFalse(g.playAuthorized(next,101,a,ctx))
+        assertFalse(g.playAuthorized(next,101,a,a.securityContext()))
+        assertEquals(before,g.state)
     }
 
     @Test fun m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext(){

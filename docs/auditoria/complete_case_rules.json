@@ -358,5 +358,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-022",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M08 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m08DuelConsumesCentralPolicyWithValidInvalidAbsentAndOldContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

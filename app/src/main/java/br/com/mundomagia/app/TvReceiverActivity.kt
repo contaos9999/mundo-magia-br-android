@@ -23,7 +23,7 @@ class TvReceiverActivity:ComponentActivity(){
     private var message by mutableStateOf("Aguardando conexão.")
     private var connected by mutableStateOf(false)
     private val main=Handler(Looper.getMainLooper())
-    private fun close(){val old=grant;grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false}
+    private fun close(){grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false}
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
         setContent{MaterialTheme(colorScheme=darkColorScheme()){Surface(Modifier.fillMaxSize()){
             var ip by remember{mutableStateOf("")};var code by remember{mutableStateOf("")}
@@ -43,7 +43,7 @@ class TvReceiverActivity:ComponentActivity(){
                         if(issued==null){message="Autorização central recusada. Configure o PIN no aplicativo.";return@launch}
                         grant=issued;connected=true
                         var receiver:TvLanReceiver?=null
-                        val created=TvLanReceiver(address,secret,authority,issued,{f->main.post{if(link===receiver&&authority.allows(issued,ProtectedScope.TV_LAN_DISPLAY,target))frame=f}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
+                        val created=TvLanReceiver(address,secret,authority,issued,authority.securityContext(),{f->main.post{if(link===receiver&&authority.allows(issued,ProtectedScope.TV_LAN_DISPLAY,target))frame=f}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
                         receiver=created;link=created;handedOff=true;created.start()
                     }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Conexão indisponível."}finally{if(!handedOff)secret.fill(0);pass.fill('\u0000');busy=false}}
                 }){Text("Conectar")}

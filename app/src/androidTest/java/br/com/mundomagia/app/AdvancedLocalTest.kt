@@ -60,13 +60,35 @@ class AdvancedLocalTest{
     val ip=NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}.mapNotNull{TvWire.privateIp(it.hostAddress.orEmpty())}.firstOrNull()
     assertNotNull("Emulator must expose a private IPv4 interface",ip)
     val listening=CountDownLatch(1);val received=CountDownLatch(1);val value=AtomicReference<TvFrame>()
-    val sender=TvLanSender(ip!!){s->if(s.startsWith("Aguardando receptor"))listening.countDown()}
-    val expected=TvFrame(80,60,2,0);sender.update(expected)
-    val receiver=TvLanReceiver(ip,TvWire.parseKey(sender.code)!!,{f->value.set(f);received.countDown()},{})
+    val address=checkNotNull(ip)
+    val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+    val b=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+    a.bindProfile("local-a")
+    val local=a.securityContext()
+    val now=android.os.SystemClock.elapsedRealtime()
+    val game=checkNotNull(VirtualDuel.authorized("match","local-a","virtual-bot",now,a,local))
+    val sendTarget=protectedActionTarget("tv-lan-send",address)
+    val receiveTarget=protectedActionTarget("tv-lan-receive",address)
+    val sg=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,sendTarget,true,true))
+    val rg=checkNotNull(b.issue(b.generation(),ProtectedScope.TV_LAN_DISPLAY,receiveTarget,true,true))
+    val lost=CountDownLatch(1)
+    val sender=TvLanSender(address,a,sg,a.securityContext()){s->if(s.startsWith("Aguardando receptor"))listening.countDown()}
+    assertTrue(game.playAuthorized(DuelEvent("one","match","local-a",0,DuelMove.ATTACK,Source.SIMULATED,br.com.mundomagia.domain.Context.GAME,now),now,a,local))
+    val expected=TvFrame.from(game.state);sender.update(expected)
+    val receiver=TvLanReceiver(address,TvWire.parseKey(sender.code)!!,b,rg,b.securityContext(),{f->value.set(f);received.countDown()},{status->if(status.startsWith("Transmissão encerrada")||status.startsWith("Sessão encerrada"))lost.countDown()})
     try{
         sender.start();assertTrue("Local server did not bind",listening.await(10,TimeUnit.SECONDS))
         receiver.start();assertTrue("Authenticated frame not received",received.await(10,TimeUnit.SECONDS))
         assertEquals(expected,value.get())
-    }finally{receiver.stop();sender.stop()}
+        val before=game.state
+        a.revoke(sg)
+        assertTrue("Receiver did not observe loss of real socket",lost.await(10,TimeUnit.SECONDS))
+        assertFalse(a.allows(sg,ProtectedScope.TV_LAN_DISPLAY,sendTarget))
+        assertEquals(before,game.state)
+        val next=android.os.SystemClock.elapsedRealtime()
+        assertTrue(game.playAuthorized(DuelEvent("two","match","virtual-bot",1,DuelMove.DEFEND,Source.SIMULATED,br.com.mundomagia.domain.Context.GAME,next),next,a,local))
+        assertEquals(2,game.state.turn)
+        a.revokeAll();assertFalse(game.isAuthorized(a,local))
+    }finally{a.revokeAll();b.revokeAll();receiver.stop();sender.stop()}
  }
 }

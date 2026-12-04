@@ -44,7 +44,7 @@ import kotlinx.coroutines.*
             if(issued==null){message="Autorização central recusada.";return@launch}
             grant=issued
             var sender:TvLanSender?=null
-            val created=TvLanSender(address,authority,issued){m->main.post{if(link===sender){message=m;if(m.startsWith("Sessão")&&!m.startsWith("Sessão autenticada")||m.startsWith("Receptor indisponível"))stop()}}}
+            val created=TvLanSender(address,authority,issued,authority.securityContext()){m->main.post{if(link===sender){message=m;if(m.startsWith("Sessão")&&!m.startsWith("Sessão autenticada")||m.startsWith("Receptor indisponível"))stop()}}}
             sender=created;link=created;created.update(TvFrame.from(latest));created.start()
         }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Transmissão indisponível."}finally{pass.fill('\u0000');busy=false}}
     }){Text("Abrir sessão de pareamento")}
