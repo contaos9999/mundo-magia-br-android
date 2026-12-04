@@ -19,7 +19,7 @@ class TvLanSender(private val address:String,private val authority:ProtectedSess
     fun update(frame:TvFrame){snapshot.set(frame)}
     fun start(){
         if(!running.compareAndSet(false,true))return
-        val watch=authority.watchRevocation(grant,ProtectedScope.TV_LAN_DISPLAY,target){stop()}
+        val watch=authority.watchRevocation(grant,ProtectedScope.TV_LAN_DISPLAY,target){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
         Thread{
             var session:ByteArray?=null
@@ -56,7 +56,7 @@ class TvLanReceiver(private val address:String,private val key:ByteArray,private
     @Volatile private var socket:Socket?=null
     fun start(){
         if(!running.compareAndSet(false,true))return
-        val watch=authority.watchRevocation(grant,ProtectedScope.TV_LAN_DISPLAY,target){stop()}
+        val watch=authority.watchRevocation(grant,ProtectedScope.TV_LAN_DISPLAY,target){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
         Thread{
             var session:ByteArray?=null
@@ -70,7 +70,7 @@ class TvLanReceiver(private val address:String,private val key:ByteArray,private
                 while(permitted()&&android.os.SystemClock.elapsedRealtime()<deadline){
                     val b=ByteArray(TvWire.FRAME_BYTES);input.readFully(b)
                     val frame=TvWire.open(session,seq++,b);check(permitted());if(seq==1L)onStatus("Sessão autenticada.")
-                    onFrame(frame)
+                    if(permitted())onFrame(frame)
                 }
                 if(running.get())onStatus("Sessão encerrada.")
             }catch(_:Exception){if(running.get())onStatus("Transmissão encerrada ou não autenticada.")}

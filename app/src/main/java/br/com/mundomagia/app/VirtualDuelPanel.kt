@@ -31,6 +31,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     LaunchedEffect(profile.id){try{reloadRanking()}catch(e:CancellationException){throw e}catch(_:Exception){message="Ranking indisponível"}}
     DisposableEffect(profile.id){onDispose{game?.stop();handoff?.stop()}}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){game?.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin=""}}
+    LaunchedEffect(game,gameContext){
+        val current=game?:return@LaunchedEffect
+        while(game===current){
+            if(!current.isAuthorized(authority,gameContext)){
+                current.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null
+                message="Sessão encerrada pela autoridade central. Resultados já registrados permanecem locais.";break
+            }
+            kotlinx.coroutines.delay(100)
+        }
+    }
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
     AccessibleSectionTitle("V4.0 — Arena virtual",large=true)
     Text("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")

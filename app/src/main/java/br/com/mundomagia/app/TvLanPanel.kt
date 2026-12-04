@@ -12,12 +12,13 @@ import kotlinx.coroutines.*
     val scope=rememberCoroutineScope()
     var pin by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
+    var attempt by remember{mutableIntStateOf(0)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var ip by remember{mutableStateOf("")}
     var link by remember{mutableStateOf<TvLanSender?>(null)}
     var message by remember{mutableStateOf("Nenhuma transmissão LAN iniciada.")}
     val main=remember{Handler(Looper.getMainLooper())}
-    fun stop(){val old=grant;grant=null;link?.stop();link=null;authority.revoke(old);pin=""}
+    fun stop(){attempt++;val old=grant;grant=null;link?.stop();link=null;authority.revoke(old);pin=""}
     DisposableEffect(activity){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,e->if(e==androidx.lifecycle.Lifecycle.Event.ON_STOP)stop()}
         activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer);stop()}
@@ -34,9 +35,10 @@ import kotlinx.coroutines.*
     OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP privado do celular")},enabled=link==null)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para transmissão")},visualTransformation=PasswordVisualTransformation(),enabled=!busy&&link==null)
     Button(enabled=!busy&&link==null&&state!=null&&TvWire.privateIp(ip)!=null&&pin.length==6,onClick={
-        val address=ip;val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation()
+        val address=ip;val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+            if(ticket!=attempt)return@launch
             val issued=authority.issue(expected,ProtectedScope.TV_LAN_DISPLAY,protectedActionTarget("tv-lan-send",address),verified,true)
             if(issued==null){message="Autorização central recusada.";return@launch}
             grant=issued

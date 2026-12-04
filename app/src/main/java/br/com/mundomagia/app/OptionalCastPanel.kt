@@ -33,6 +33,7 @@ class MundoCastOptions:OptionsProvider{
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var pin by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
+    var attempt by remember{mutableIntStateOf(0)}
     fun allowed()=authority.allows(grant,ProtectedScope.CAST_DISPLAY,target)
     var cast by remember{mutableStateOf<CastContext?>(null)}
     var requested by remember{mutableStateOf(false)}
@@ -40,7 +41,7 @@ class MundoCastOptions:OptionsProvider{
     var message by remember{mutableStateOf("Selecione o receptor e autorize a exibição.")}
     var armed by remember{mutableStateOf(false)}
     val latest by rememberUpdatedState(state)
-    fun stop(){
+    fun stop(){attempt++;
         armed=false;requested=false;connected=false;pin=""
         val old=grant;grant=null
         runCatching{cast?.sessionManager?.endCurrentSession(true)};cast=null
@@ -54,10 +55,11 @@ class MundoCastOptions:OptionsProvider{
     if(!requested){
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
         Button(enabled=!busy&&pin.length==6&&state!=null,onClick={
-            val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation()
+            val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
             scope.launch{try{
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
+                if(ticket!=attempt)return@launch
+            val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
                 if(issued==null){message="Autorização central recusada.";return@launch}
                 grant=issued;requested=true
                 CastContext.getSharedInstance(activity,activity.mainExecutor).addOnSuccessListener{if(grant===issued&&allowed())cast=it}.addOnFailureListener{if(grant===issued){stop();message="Cast indisponível."}}
@@ -75,13 +77,14 @@ class MundoCastOptions:OptionsProvider{
         LaunchedEffect(armed){
             if(!armed)return@LaunchedEffect
             val session=cast?.sessionManager?.currentCastSession?:run{armed=false;return@LaunchedEffect}
+            val activeGrant=grant?:run{armed=false;return@LaunchedEffect}
             val id=UUID.randomUUID().toString();var seq=0L;val start=SystemClock.elapsedRealtime()
             while(armed&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<300000){
                 val f=TvFrame.from(latest)
                 val json=JSONObject().put("v",1).put("session",id).put("seq",seq++).put("life1",f.life1).put("life2",f.life2).put("turn",f.turn).put("result",f.result)
-                val sent=authority.dispatch(grant,ProtectedScope.CAST_DISPLAY,target){
+                val sent=authority.dispatch(activeGrant,ProtectedScope.CAST_DISPLAY,target){
                     if(!session.isConnected||cast?.sessionManager?.currentCastSession!==session)false else{
-                        session.sendMessage(NAMESPACE,json.toString()).setResultCallback{r->if(!r.isSuccess&&armed){stop();message="Falha de envio; jogo local preservado."}};true
+                        session.sendMessage(NAMESPACE,json.toString()).setResultCallback{r->if(!r.isSuccess&&armed&&grant===activeGrant){stop();message="Falha de envio; jogo local preservado."}};true
                     }
                 }
                 if(!sent){stop();message="Autorização central recusada.";break}

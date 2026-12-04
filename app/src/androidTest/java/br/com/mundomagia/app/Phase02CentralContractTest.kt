@@ -50,6 +50,32 @@ class Phase02CentralContractTest {
         }
     }
 
+    @Test fun tvLanTransportsRejectWrongScopeTargetAndRevokedGrantBeforeStarting(){
+        val a=ProtectedSessionAuthority{100L}
+        val address="192.168.123.17"
+        val target=protectedActionTarget("tv-lan-send",address)
+        val wrong=checkNotNull(a.issue(a.generation(),ProtectedScope.CASTER_LAB,target,true,true))
+        val statuses=mutableListOf<String>()
+        val sender=TvLanSender(address,a,wrong){statuses.add(it)}
+        sender.start()
+        assertEquals(listOf("Sessão encerrada: autorização central recusada."),statuses)
+        assertTrue(sender.key.all{it==0.toByte()})
+        assertTrue(a.allows(wrong,ProtectedScope.CASTER_LAB,target))
+        a.revokeAll()
+        val valid=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
+        val receiveKey=ByteArray(16){7}
+        val receiver=TvLanReceiver(address,receiveKey,a,valid,{fail("Unauthorized frame")},{statuses.add(it)})
+        receiver.start()
+        assertTrue(receiveKey.all{it==0.toByte()})
+        assertEquals("Sessão encerrada: autorização central recusada.",statuses.last())
+        assertTrue(a.allows(valid,ProtectedScope.TV_LAN_DISPLAY,target))
+        a.revokeAll()
+        val own=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
+        a.revokeAll()
+        TvLanSender(address,a,own){statuses.add(it)}.start()
+        assertEquals(3,statuses.size)
+    }
+
     @Test fun m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext(){
         val a=ProtectedSessionAuthority{100L}
         a.bindProfile("child-fixture")
