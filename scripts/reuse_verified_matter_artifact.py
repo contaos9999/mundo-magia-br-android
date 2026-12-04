@@ -35,6 +35,7 @@ SOURCE_HEADS={
 VOICE_INPUTS={
     "core/domain/src/main":"ce343764b230497c3bec9ee863ccd03604c1fa43",
     "core/domain/build.gradle.kts":"f7993a224793464ea3ddcb192545bc20b1accf78",
+    "gradle.properties":"97f494ecc3128dddf56c35511d9e3cecbfea8931",
     "build.gradle.kts":"bede94b7af549d42fb5998971461adf171287754",
     "settings.gradle.kts":"cc520d5540b9543346d379d9421cf8469dab1194",
     "scripts/build_offline_narration.py":"d692ac1ad72740a441078794cd8a159689ea2a3e",

@@ -56,3 +56,21 @@ for scenario in ok testfail unrelated ksp kspstill longwait unavailable; do
   test "$(sort -u "$FIXTURE_CALLS")" = ":app:assembleDebug --no-daemon"
 done
 echo 'Seven retry-control scenarios passed (fixture only).'
+
+# A restored dependency cache must never cause a network probe or online retry.
+for scenario in ok kspstill testfail; do
+  : > "$FIXTURE_CALLS"; : > "$FIXTURE_WAITS"; : > "$FIXTURE_PROBES"
+  export FIXTURE_MODE="$scenario"
+  rc=0
+  MMB_GRADLE_OFFLINE=true bash scripts/run_gradle_checked.sh :app:assembleDebug --no-daemon || rc=$?
+  case "$scenario" in
+    ok) test "$rc" = 0;;
+    kspstill) test "$rc" = 5;;
+    testfail) test "$rc" = 3;;
+  esac
+  test "$(wc -l < "$FIXTURE_CALLS")" = 1
+  test "$(cat "$FIXTURE_CALLS")" = "--offline :app:assembleDebug --no-daemon"
+  test ! -s "$FIXTURE_PROBES"
+  test ! -s "$FIXTURE_WAITS"
+done
+echo 'Three offline no-network-retry scenarios passed (fixture only).'
