@@ -15,7 +15,7 @@ env:
 jobs:
   ci-scope:
     # Always run: a skipped ancestor propagates to downstream jobs.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       run_android: ${{ steps.scope.outputs.run_android }}
@@ -45,7 +45,7 @@ jobs:
   build:
     needs: ci-scope
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Testar roteamento conservador do CI
@@ -158,7 +158,7 @@ jobs:
   android-instrumented:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -231,7 +231,7 @@ jobs:
   case-audit:
     needs: [ci-scope, build, android-instrumented]
     if: ${{ always() && !((github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') && needs.build.result == 'skipped' && needs.android-instrumented.result == 'skipped') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read

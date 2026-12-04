@@ -4,6 +4,16 @@ set -euo pipefail
 api="${1:?Android API required}"
 [[ "$api" =~ ^(31|33|34|35)$ ]]
 : "${ANDROID_HOME:?Android SDK location required}"
+# The QEMU launcher needs the host PulseAudio runtime even for headless CI.
+# Install only when missing; never execute the emulator before checking it.
+pulse_available() {
+  ldconfig -p | grep -F 'libpulse.so.0 ' >/dev/null
+}
+if ! pulse_available; then
+  sudo apt-get update
+  sudo apt-get install -y --no-install-recommends libpulse0
+  pulse_available
+fi
 log="$(mktemp)"
 trap 'rm -f "$log"' EXIT
 install() {
