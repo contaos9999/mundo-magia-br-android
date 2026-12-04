@@ -102,7 +102,8 @@ internal object ResidentialSceneStorage {
                     if (authority.generation() == generation) status = "Autorização recusada."
                     return@launch
                 }
-                val stillAuthorized = { authority.allows(authorized, access, boundTarget) }
+                val securityContext=authority.securityContext()
+                val stillAuthorized = { authority.decisionForContext(authorized,access,boundTarget,securityContext)==PolicyDecision.ALLOW }
                 if(voice){
                     val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
                     speech.listenWithThreshold(.95){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
@@ -119,7 +120,7 @@ internal object ResidentialSceneStorage {
                 }
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
-                    val gate=HomeRequestGate(authority,authorized,access,boundTarget)
+                    val gate=HomeRequestGate(authority,authorized,access,boundTarget,securityContext)
                     val ha by lazy{HomeAssistantTransport(secret,permitted,gate)}
                     val hue by lazy{HueLightAdapter(secret,cert,permitted,gate)}
                     fun nativeTarget(step:ResidentialStep)=checkNotNull(NativeMatterSceneTarget.parse(s.base,step.resource))
@@ -152,7 +153,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted,gate)&&ha.power(endpoint(step),step.on)
                         }
                     }
-                    ResidentialGrant(s,started).execute(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)
+                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,boundTarget,securityContext,permitted)
                 }
                 if(stillAuthorized())status=ResidentialSceneSummary.format(report,s.steps.size)
             } catch (e: CancellationException) {

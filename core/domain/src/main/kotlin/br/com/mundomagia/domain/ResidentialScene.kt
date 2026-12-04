@@ -35,6 +35,16 @@ interface ResidentialPort {
 /** A one-shot in-memory grant. Never serialized, scheduled in background or restored on restart. */
 class ResidentialGrant(private val scene:ResidentialScene,private val start:Long) {
     private var consumed=false
+    /** Interactive scene consumer: bind every step and readback to the original
+     * grant and versioned context; the scheduled path has a separate durable gate. */
+    @Synchronized fun executeAuthorized(pin:Boolean,confirmed:Boolean,port:ResidentialPort,
+        monotonic:()->Long,wall:()->Long,authority:ProtectedSessionAuthority,
+        grant:ProtectedSessionAuthority.Grant?,target:String,context:SecurityContext?,
+        active:()->Boolean):SceneExecution =
+        execute(pin,confirmed,port,monotonic,wall){
+            active()&&authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context)==PolicyDecision.ALLOW
+        }
+
     @Synchronized fun execute(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
         if(consumed)return SceneExecution(emptyList(),scene.steps.size)
         consumed=true

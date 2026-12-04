@@ -60,7 +60,7 @@ class MundoCastOptions:OptionsProvider{
             scope.launch{try{
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 if(ticket!=attempt||latest==null)return@launch
-            val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
+                val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
                 if(issued==null){message="Autorização central recusada.";return@launch}
                 grant=issued;requested=true
                 CastContext.getSharedInstance(activity,activity.mainExecutor).addOnSuccessListener{if(grant===issued&&allowed())cast=it}.addOnFailureListener{if(grant===issued){stop();message="Cast indisponível."}}

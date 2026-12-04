@@ -2118,5 +2118,21 @@
     "method": "m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction",
     "scope": "Professor virtual produtivo recebe decisão M32 e rejeita contexto ausente, inválido, antigo/futuro e revogado, sem avaliação falsa nem grant físico.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-031",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m10ScenePolicyRefusesWrongGrantAndRevokesPendingWrites",
+    "scope": "Motor de cenas M10 efetivo recusa PolicyDecision por escopo, destino, versão inválida/anterior/futura, contexto ausente e revogado; interrompe fila após primeiro envio. Porta controlada, sem declarar atuação física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-032",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m10SceneConsumerRejectsAbsentOldInvalidAndWrongContextBeforeAnyProviderCall",
+    "scope": "Motor M10 efetivo consome SecurityContext explícito, recusa ausente, inválido, versão anterior/futura e perfil trocado sem acessar porta; versão atual executa três passos com leitura de retorno controlada. Sem prova física.",
+    "coverage": "COMPLETE"
   }
 ]
