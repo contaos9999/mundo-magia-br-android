@@ -394,5 +394,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-026",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M09 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.MiniGamePersistenceTest",
+    "method": "m09MiniGamePolicyRejectsInvalidAbsentAndOldContextWithoutSavingProgress",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-085",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M26 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.TutorAccessibilityTest",
+    "method": "m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

@@ -11,8 +11,8 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStart:()->Unit,minimum:Double,voiceEnabled:Boolean){
-    val dao=db.dao()
+@Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStart:()->Unit,minimum:Double,voiceEnabled:Boolean,authority:ProtectedSessionAuthority){
+    fun allowed(context:SecurityContext?)=context?.profileId==profile.id&&authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
     val scope=rememberCoroutineScope()
     var kind by remember{mutableStateOf(MiniGameKind.MEMORY)}
     var game by remember{mutableStateOf(MiniGame(kind))}
@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
         reveal=true
     }
     suspend fun load(){
-        val rows=dao.miniGames(profile.id)
+        val rows=checkNotNull(MiniGameProgressRepository.loadAuthorized(db,profile.id,authority,authority.securityContext()))
         records=rows.associateBy{MiniGameKind.valueOf(it.kind)}
         require(records.values.all{it.rounds in 0..3})
         require(records.keys.all{MiniGame.unlocked(it,records.mapValues{e->e.value.rounds})})
@@ -41,10 +41,11 @@ import kotlinx.coroutines.launch
     fun persist(message:String){
         val row=MiniGameProgressRow(profile.id,kind.name,game.state.round,game.state.paused)
         val prior=records[kind];val next=game.state;val selected=kind
+        val security=authority.securityContext();if(!allowed(security)){ready=false;feedback="Contexto de jogo recusado; progresso salvo preservado.";return}
         busy=true
         scope.launch{
             try{
-                check(MiniGameProgressRepository.persist(db,profile.id,selected,prior,next))
+                check(MiniGameProgressRepository.persistAuthorized(db,profile.id,selected,prior,next,authority,security))
                 records=records+(kind to row)
                 state=game.state
                 feedback=message
@@ -73,7 +74,7 @@ import kotlinx.coroutines.launch
         }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={onStart();speech.speakText(game.question())}){Text("Ouvir pergunta")}}
         val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","orchideous") else game.sequence().sorted()
         fun submit(id:String){
-            if(busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
+            if(!allowed(authority.securityContext())||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
             val old=state.round
             val ok=game.submit(id)
             val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
@@ -81,7 +82,7 @@ import kotlinx.coroutines.launch
         }
         for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id)}){Text(SpellBook.byId(id)?.name?:id)}
         VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),voiceEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),speech,stopEpoch,onStart,minimum,::submit)
-        OutlinedButton(enabled=ready&&!busy,onClick={onStart();game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
+        OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
     }else Text("Desafio completo! Progresso salvo.")
     Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }

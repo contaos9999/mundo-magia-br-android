@@ -2102,5 +2102,21 @@
     "method": "m01ProfileConsumerRejectsAbsentOldInvalidAndWrongProfileSecurityContext",
     "scope": "Consumidor M01 lê perfil e favoritos reais em Room mediante SecurityContext; versão atual/anterior/futura, inválido, ausente, perfil errado e revogado; sem misturar dados.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-026",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MiniGamePersistenceTest",
+    "method": "m09MiniGamePolicyRejectsInvalidAbsentAndOldContextWithoutSavingProgress",
+    "scope": "Jogo real e persistência Room no consumidor M09 com decisão válida, esquema inválido, ausente, anterior/futuro e revogação; recusa preserva progresso e perfil.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-085",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TutorAccessibilityTest",
+    "method": "m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction",
+    "scope": "Professor virtual produtivo recebe decisão M32 e rejeita contexto ausente, inválido, antigo/futuro e revogado, sem avaliação falsa nem grant físico.",
+    "coverage": "COMPLETE"
   }
 ]

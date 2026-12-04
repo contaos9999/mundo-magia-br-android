@@ -11,6 +11,13 @@ object LocalTutor{
         LabGesture.CIRCLE->"Contorne a guia em um círculo contínuo e volte ao ponto inicial."
         LabGesture.ZIGZAG->"Siga as mudanças de direção da guia em zigue-zague."
     }
+    /** Consume local-only policy before giving an evaluation; no physical capability. */
+    fun assessAuthorized(target:LabGesture,candidate:Candidate?,threshold:Double,narrating:Boolean,profile:String,
+        authority:ProtectedSessionAuthority,context:SecurityContext?):TutorFeedback =
+        if(context?.profileId!=profile)TutorFeedback(TutorVerdict.RETRY,"Contexto do treino indisponível. Selecione o perfil novamente.")
+        else authority.localSimulation(context){assess(target,candidate,threshold,narrating)}
+            ?:TutorFeedback(TutorVerdict.RETRY,"Contexto do treino indisponível. Selecione o perfil novamente.")
+
     /** Only gives a local text evaluation, never a SpellConfirmed, EffectIntent or command. */
     fun assess(target:LabGesture,candidate:Candidate?,threshold:Double,narrating:Boolean):TutorFeedback{
         if(narrating)return TutorFeedback(TutorVerdict.RETRY,"Aguarde o fim da explicação e tente novamente. "+guidance(target))

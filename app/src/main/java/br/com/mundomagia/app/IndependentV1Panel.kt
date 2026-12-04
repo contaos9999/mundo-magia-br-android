@@ -105,7 +105,7 @@ import java.util.UUID
             }
         },practiceStatus)
         when(effectivePreferences?.modality){
-            PracticeModality.COMBINED->MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange,minConfidence)
+            PracticeModality.COMBINED->MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange,minConfidence,authority)
             PracticeModality.VOICE->LocalSpeechPanel(speech,onProfileChange,minConfidence)
             PracticeModality.TOUCH->Text("Modalidade preferida: treino por toque abaixo.")
             null->Text("Treino preferido indisponível até carregar as preferências.")
@@ -119,7 +119,7 @@ import java.util.UUID
         HorizontalDivider()
         key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech)}
         HorizontalDivider()
-        key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null)}
+        key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
         HorizontalDivider()
         AdditionalAdventurePanel(db,p,speech,onProfileChange,stopEpoch,minConfidence,effectivePreferences!=null)
         HorizontalDivider()
@@ -135,7 +135,7 @@ import java.util.UUID
                 val now=SystemClock.elapsedRealtime()
                 val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                 val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,minConfidence)
-                val expected=target;val feedback=LocalTutor.assess(expected,result,minConfidence,speech.speaking);val accepted=feedback.verdict==TutorVerdict.ACCEPTED
+                val expected=target;val feedback=LocalTutor.assessAuthorized(expected,result,minConfidence,speech.speaking,p.id,authority,authority.securityContext());val accepted=feedback.verdict==TutorVerdict.ACCEPTED
                 val security=authority.securityContext()
                 scope.launch{try{
                     check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()),authority,security))
