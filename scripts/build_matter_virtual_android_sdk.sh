@@ -34,9 +34,18 @@ source scripts/bootstrap.sh
 target=android-x64-chip-tool
 ./scripts/build/build_examples.py --target "$target" gen
 ninja -C "out/$target"
+# Same GN output layout as the pinned production build. The successful
+# link step writes lib/jni/x86_64, not lib/src/jni/x86_64.
+native_dir="out/$target/lib/jni/x86_64"
+for so in libCHIPController.so libc++_shared.so; do
+  test -s "$native_dir/$so" && test -f "$native_dir/$so" && test ! -L "$native_dir/$so" || {
+    echo "Missing expected native SDK output: $native_dir/$so" >&2
+    exit 1
+  }
+done
 mkdir -p "$out/jni/x86_64"
 for so in libCHIPController.so libc++_shared.so; do
-  cp "out/$target/lib/src/jni/x86_64/$so" "$out/jni/x86_64/"
+  cp "$native_dir/$so" "$out/jni/x86_64/"
 done
 cp LICENSE "$out/LICENSE"
 printf '%s\n' "$rev" > "$out/revision.txt"
