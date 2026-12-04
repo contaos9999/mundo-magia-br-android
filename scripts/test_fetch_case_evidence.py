@@ -9,7 +9,8 @@ from unittest.mock import patch
 from pathlib import Path
 from fetch_case_evidence import PRODUCERS, artifact_ids, extract, fetch, receipt_attempt, select_producers, verify_archive
 
-from reuse_verified_matter_artifact import api as matter_api, token_envelope
+from reuse_verified_matter_artifact import api as matter_api, token_envelope, verify_narration, verify_virtual
+from wait_android_dependency_cache import matching
 
 HEAD = "a" * 40
 RUN = "100"
@@ -147,6 +148,26 @@ class MatterTokenEnvelopeTests(unittest.TestCase):
                         matter_api("/actions/runs/123")
                     run.assert_not_called()
 
+
+class SharedMatterInputsTests(unittest.TestCase):
+    def test_unverified_or_incomplete_archives_rejected(self):
+        for validator in (verify_narration,verify_virtual):
+            with zipfile.ZipFile(io.BytesIO(zipped())) as z:
+                with self.assertRaises((ValueError,KeyError)):
+                    validator(z,set(z.namelist()))
+
+    def test_exact_cache_producer_identity(self):
+        repo="contaos9999/mundo-magia-br-android"
+        head="a"*40
+        base="b"*40
+        run={"head_sha":head,"event":"pull_request","path":".github/workflows/android.yml",
+             "head_repository":{"full_name":repo},"repository":{"full_name":repo},
+             "pull_requests":[{"number":20,"head":{"sha":head},"base":{"sha":base}}]}
+        self.assertTrue(matching(run,20,head,base))
+        self.assertFalse(matching(run,10,head,base))
+        self.assertFalse(matching(run,20,head,"c"*40))
+        self.assertFalse(matching(dict(run,event="push"),20,head,base))
+        self.assertFalse(matching(dict(run,head_repository={"full_name":"other/repo"}),20,head,base))
 
 if __name__ == "__main__":
     unittest.main()

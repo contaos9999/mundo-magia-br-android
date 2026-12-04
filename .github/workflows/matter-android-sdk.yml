@@ -32,6 +32,7 @@ on:
       - 'scripts/build_matter_virtual_light.sh'
       - 'scripts/build_matter_virtual_android_sdk.sh'
       - 'scripts/reuse_verified_matter_artifact.py'
+      - 'scripts/wait_android_dependency_cache.py'
       - 'app/src/matterInteropAndroidTest/**'
       - 'scripts/fetch_matter_revocation_points.py'
       - 'scripts/test_fetch_matter_paa_snapshot.py'
@@ -230,14 +231,13 @@ jobs:
         with:
           name: matter-java-dependencies
           path: ${{ runner.temp }}/mmb-matter-java-deps
-      - uses: actions/download-artifact@v4
+      - name: Reuse proven emulator-only SDK without recompiling unchanged JNI
         if: env.REUSE_MATTER_EVIDENCE == 'true'
-        with:
-          name: matter-java-dependencies
-          run-id: 47235425432
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/mmb-matter-java-deps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/reuse_verified_matter_artifact.py virtual matter-virtual-native
       - name: Build distinct emulator-only x64 SDK
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         shell: bash
         run: bash scripts/build_matter_virtual_android_sdk.sh "$GITHUB_WORKSPACE/matter-virtual-native" "$RUNNER_TEMP/mmb-matter-java-deps"
       - uses: actions/upload-artifact@v4
@@ -280,12 +280,48 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore exact trusted Gradle dependency cache
+        id: shared-deps
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}
+      - name: Wait only for current Android build to publish exact dependency cache
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_android_dependency_cache.py
+      - name: Restore cache produced by the successful Android build
+        id: published-deps
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}
+          fail-on-cache-miss: true
+      - name: Require offline Gradle resolution from exact cache
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        run: echo 'MMB_GRADLE_OFFLINE=true' >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore already approved canonical Portuguese narration
+        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/reuse_verified_matter_artifact.py voice "$RUNNER_TEMP/mmb-voice"
       - name: Generate offline Brazilian Portuguese clips for the same app
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -346,4 +382,6 @@ jobs:
             ${{ runner.temp }}/mmb-matter/patch.sha256
             ${{ runner.temp }}/mmb-voice/SHA256SUMS
             ${{ runner.temp }}/mmb-voice/tool-packages.txt
+            ${{ runner.temp }}/mmb-voice/reused-reference.json
+            ${{ runner.temp }}/mmb-matter-virtual-native/reused-reference.json
           if-no-files-found: error
