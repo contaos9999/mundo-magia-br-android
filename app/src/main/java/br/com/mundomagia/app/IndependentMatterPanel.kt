@@ -11,17 +11,47 @@ import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
-import br.com.mundomagia.domain.IndependentMatterEndpoint
-import br.com.mundomagia.domain.ProtectedSessionAuthority
-import br.com.mundomagia.domain.ProtectedScope
-import br.com.mundomagia.domain.protectedActionTarget
+import br.com.mundomagia.domain.*
 
+internal fun matterOperationTarget(origin:String,id:String?,op:String,action:String?,level:Int?):String =
+    protectedActionTarget(checkNotNull(PrivateRoomClient.endpoint(origin)).toString(),id.orEmpty(),op,action.orEmpty(),level?.toString().orEmpty())
+
+/** The independent Matter controller receives only the operation and endpoint authorized
+ * by the original context. A scene uses its separately bound scene gate. */
+internal class IndependentMatterGate(
+    authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant,
+    private val origin:String,private val id:String?,private val op:String,
+    private val action:String?,private val level:Int?,security:SecurityContext?,
+):RequestGate{
+    private val scope=if(op=="set")ProtectedScope.MATTER_LIGHT else ProtectedScope.MATTER_READ
+    private val target=matterOperationTarget(origin,id,op,action,level)
+    private val gate=HomeRequestGate(authority,grant,scope,target,security)
+    override fun allowed()=gate.allowed()
+    override fun watch(cancel:()->Unit)=gate.watch(cancel)
+    override fun dispatch(enqueue:()->Boolean)=gate.dispatch(enqueue)
+    @Synchronized fun permits(endpoint:String,method:String,body:JSONObject):Boolean{
+        if(!allowed()||PrivateRoomClient.endpoint(endpoint)!=PrivateRoomClient.endpoint(origin))return false
+        return when(op){
+            "list"->method=="list"&&body.length()==0
+            "read"->method=="read"&&body.optString("id")==id
+            "set"->method in setOf("prepare","set")&&body.optString("id")==id&&body.optString("action")==action&&
+                (if(level==null)body.isNull("level") else body.optInt("level",-1)==level)
+            else->false
+        }
+    }
+}
 internal object IndependentMatterClient{
-    private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(120,TimeUnit.SECONDS).build()
+    private val transport=IndependentMatterTransport(OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false).callTimeout(120,TimeUnit.SECONDS).build())
+    fun discover(origin:String,token:String,active:()->Boolean,gate:RequestGate)=transport.discover(origin,token,active,gate)
+    fun read(origin:String,token:String,id:String,active:()->Boolean,gate:RequestGate)=transport.read(origin,token,id,active,gate)
+    fun dispatch(origin:String,token:String,id:String,action:String,level:Int?,active:()->Boolean,gate:RequestGate)=transport.dispatch(origin,token,id,action,level,active,gate)
+}
+internal class IndependentMatterTransport(private val client:OkHttpClient){
     private fun request(origin:String,token:String,op:String,data:JSONObject,active:()->Boolean,gate:RequestGate):JSONObject{
         val base=PrivateRoomClient.endpoint(origin)?:error("Invalid HTTPS origin")
         require(PrivateRoomClient.validSecret(token)&&op in setOf("list","read","prepare","set")&&active())
+        if(gate is IndependentMatterGate)check(gate.permits(origin,op,data))
         val request=Request.Builder().url(base.newBuilder().addPathSegments("v1/"+op).build())
             .header("Authorization","Bearer "+token).post(data.toString().toRequestBody("application/json".toMediaType())).build()
         val response=GatedJsonCall.execute(client,request,active,gate,8192)
@@ -106,7 +136,9 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         if(op!="list"&&id==null)return
         val pass = pin.toCharArray()
         val accessScope=if(op=="set")ProtectedScope.MATTER_LIGHT else ProtectedScope.MATTER_READ
-        val target=protectedActionTarget(host,id.orEmpty(),op,action.orEmpty(),requested.toString())
+        val operationId=id.takeUnless{op=="list"}
+        val operationLevel=requested.takeIf{action=="level"}
+        val target=runCatching{matterOperationTarget(host,operationId,op,action,operationLevel)}.getOrElse{status="Origem HTTPS inválida.";pass.fill('\u0000');return}
         onStopAll();val expected=authority.generation();session=expected;active.set(true);token="";pin="";consent=false;busy=true
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
@@ -114,8 +146,9 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
             val issued=checkNotNull(authority.issue(expected,accessScope,target,verified,true))
             grant=issued
             check(authority.beginOnce(issued,accessScope,target))
-            val gate=HomeRequestGate(authority,issued,accessScope,target)
-            val stillAuthorized = { active.get()&&authority.allows(issued,accessScope,target) }
+            val security=authority.securityContext()
+            val gate=IndependentMatterGate(authority,issued,host,operationId,op,action,operationLevel,security)
+            val stillAuthorized = { active.get()&&gate.allowed() }
             if (op == "list") {
                 val found = withContext(Dispatchers.IO) {
                     check(stillAuthorized())

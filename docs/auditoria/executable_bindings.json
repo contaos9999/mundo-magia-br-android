@@ -2254,5 +2254,13 @@
     "method": "m37LegacyUpgradeConsumesCurrentContextAndPreservesRealDataOnRejection",
     "scope": "Consumidor de migração de dados reais SharedPreferences/DataStore para Room; contexto ausente, antigo/futuro, inválido e revogado não altera dados; contexto válido migra e preserva valor mais novo. Não substitui E2E de APK histórico.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-093",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterLightReportTest",
+    "method": "independentMatterTransportRejectsInvalidContextAndWrongLightBeforeRealTls",
+    "scope": "Consumidor Matter independente produtivo usa SecurityContext e destino/ação vinculados, TLS real em fixture isolada. Prova do controlador CHIP Android embarcado, BLE e integração cumulativa Matter ainda pendente.",
+    "coverage": "PARTIAL"
   }
 ]
