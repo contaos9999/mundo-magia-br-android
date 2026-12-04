@@ -61,4 +61,39 @@ class TvCredentialVaultTest{
             first.revoke(target,true)
         }
     }
+
+    @Test fun centralRevocationAtPublicationCannotOverwriteStoredCredential(){
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val fp=UUID.randomUUID().toString().replace("-","").repeat(2)
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.100.24",fp))
+        val vault=TvCredentialVault(ctx)
+        val old="previous-local-fixture".toCharArray()
+        val fresh="updated-local-fixture".toCharArray()
+        val authority=ProtectedSessionAuthority{100L}
+        val access=ProtectedScope.TV_PAIR
+        val bound=protectedActionTarget("LG_WEBOS",target.ip,target.fingerprint,"","0")
+        try{
+            val generation=vault.generation(target)
+            assertTrue(vault.save(target,old,true,generation))
+            val first=checkNotNull(authority.issue(authority.generation(),access,bound,true,true))
+            assertFalse(vault.saveWithDispatch(target,fresh,generation,{authority.allows(first,access,bound)}){
+                publish->
+                // Force revocation exactly after encryption and before publication.
+                authority.revoke(first)
+                authority.dispatch(first,access,bound,publish)
+            })
+            assertArrayEquals(old,vault.read(target,true))
+            assertNull(vault.readWhileAuthorized(target){authority.allows(first,access,bound)})
+            val second=checkNotNull(authority.issue(authority.generation(),access,bound,true,true))
+            assertTrue(vault.saveWithDispatch(target,fresh,generation,{authority.allows(second,access,bound)}){
+                publish->authority.dispatch(second,access,bound,publish)
+            })
+            authority.revoke(second)
+            assertArrayEquals(fresh,vault.read(target,true))
+            assertTrue(vault.revoke(target,true))
+            assertNull(vault.read(target,true))
+        }finally{
+            authority.revokeAll();old.fill('\u0000');fresh.fill('\u0000');vault.revoke(target,true)
+        }
+    }
 }

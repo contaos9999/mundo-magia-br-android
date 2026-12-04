@@ -42,9 +42,11 @@ import kotlinx.coroutines.*
                     if(credentials.revoke(checkNotNull(target),verified&&permitted()))"Chave local removida. Remova também a autorização na TV." else "Revogação não confirmada."
                 }else{
                     val device=checkNotNull(target);val generation=credentials.generation(device)
-                    val saved=if(secret.isEmpty()&&verified&&permitted())credentials.read(device,true) else null
+                    val saved=if(secret.isEmpty()&&verified)credentials.readWhileAuthorized(device,permitted) else null
                     try{when(LgNativeRemote.run(device,checkNotNull(trust),saved?:secret,mode==1,verified,true,onRegistered={registered->
-                        permitted()&&credentials.save(device,registered,verified,generation)
+                        verified&&credentials.saveWithDispatch(device,registered,generation,permitted){
+                            publish->authority.dispatch(issued,access,bound,publish)
+                        }
                     },active=permitted,dispatch={enqueue->authority.dispatch(issued,access,bound,enqueue)},
                         watchRevocation={cancel->authority.watchRevocation(issued,access,bound,cancel)})){
                     LgResult.BLOCKED->"Operação bloqueada."

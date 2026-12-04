@@ -26,8 +26,9 @@ class TvCredentialVault(context:Context){
         }.generateKey()
     }
     fun generation(e:NativeTvEndpoint)=synchronized(processLock){prefs.getLong(id(e)+".generation",0)}
-    fun read(e:NativeTvEndpoint,authorized:Boolean):CharArray?=synchronized(processLock){
-        if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS)return@synchronized null
+    fun read(e:NativeTvEndpoint,authorized:Boolean):CharArray?=readWhileAuthorized(e){authorized}
+    internal fun readWhileAuthorized(e:NativeTvEndpoint,active:()->Boolean):CharArray?=synchronized(processLock){
+        if(!active()||e.brand!=NativeTvBrand.LG_WEBOS)return@synchronized null
         val value=prefs.getString(id(e),null)?:return@synchronized null
         val bytes=Base64.decode(value,Base64.NO_WRAP);require(bytes.size in 29..1052)
         val c=Cipher.getInstance("AES/GCM/NoPadding")
@@ -35,17 +36,39 @@ class TvCredentialVault(context:Context){
         val plain=c.doFinal(bytes,12,bytes.size-12)
         try{
             require(plain.size in 1..256&&plain.all{it.toInt() in 33..126})
-            CharArray(plain.size){plain[it].toInt().toChar()}
+            if(!active())null else CharArray(plain.size){plain[it].toInt().toChar()}
         }finally{plain.fill(0)}
     }
     private fun valid(v:CharArray)=v.size in 1..256&&v.all{it.code in 33..126}
-    fun save(e:NativeTvEndpoint,value:CharArray,authorized:Boolean,expectedGeneration:Long):Boolean=synchronized(processLock){
-        if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
+    private fun encrypted(e:NativeTvEndpoint,value:CharArray):String{
         val plain=ByteArray(value.size){value[it].code.toByte()}
         try{
             val c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,key(e,true));c.updateAAD(id(e).toByteArray())
-            prefs.edit().putString(id(e),Base64.encodeToString(c.iv+c.doFinal(plain),Base64.NO_WRAP)).commit()
+            return Base64.encodeToString(c.iv+c.doFinal(plain),Base64.NO_WRAP)
         }finally{plain.fill(0)}
+    }
+    // Retained for the local vault contract tests. Production pairing uses the
+    // central dispatch gate below, not a snapshot Boolean of authorization.
+    internal fun save(e:NativeTvEndpoint,value:CharArray,authorized:Boolean,expectedGeneration:Long):Boolean=synchronized(processLock){
+        if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
+        prefs.edit().putString(id(e),encrypted(e,value)).commit()
+    }
+    /**
+     * Prepare ciphertext outside the authority monitor. Publish the already
+     * prepared preference edit under the same central dispatch boundary as
+     * revocation. apply() publishes to process memory and schedules persistence;
+     * it does not wait for durable disk I/O. A publication accepted before
+     * revocation is not rolled back by a later session stop.
+     */
+    internal fun saveWithDispatch(e:NativeTvEndpoint,value:CharArray,expectedGeneration:Long,
+        active:()->Boolean,dispatch:(()->Boolean)->Boolean):Boolean=synchronized(processLock){
+        if(!active()||e.brand!=NativeTvBrand.LG_WEBOS||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
+        val cipher=encrypted(e,value)
+        val edit=prefs.edit().putString(id(e),cipher)
+        if(!active())return@synchronized false
+        dispatch{
+            if(!active())false else {edit.apply();true}
+        }
     }
     fun revoke(e:NativeTvEndpoint,authorized:Boolean):Boolean=synchronized(processLock){
         if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS)return@synchronized false
