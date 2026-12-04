@@ -159,7 +159,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         ResidentialScenePanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                         HorizontalDivider()
-                                        ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll)
+                                        ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
                                         MatterCommissionPanel(pinVault,stopEpoch,::stopAll)
                                         HorizontalDivider()

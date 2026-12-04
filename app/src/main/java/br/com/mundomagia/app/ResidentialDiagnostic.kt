@@ -2,9 +2,10 @@ package br.com.mundomagia.app
 
 import br.com.mundomagia.domain.ResidentialDiagnosticEndpoint
 import org.json.JSONObject
-import java.net.URL
 import java.net.Proxy
-import javax.net.ssl.HttpsURLConnection
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 object ResidentialDiagnostic {
     internal fun parse(target:ResidentialDiagnosticEndpoint,json:JSONObject):String?{
@@ -24,20 +25,18 @@ object ResidentialDiagnostic {
             else->null
         }
     }
-    fun read(target:ResidentialDiagnosticEndpoint,token:CharArray,active:()->Boolean):String?=try{
-        require(active()&&token.isNotEmpty()&&token.none{it.isWhitespace()||it.isISOControl()})
-        val c=URL(target.base+target.statePath).openConnection(Proxy.NO_PROXY) as HttpsURLConnection
-        try{
-            c.requestMethod="GET";c.instanceFollowRedirects=false;c.connectTimeout=5000;c.readTimeout=5000;c.useCaches=false
-            c.setRequestProperty("Authorization","Bearer "+String(token));c.setRequestProperty("Accept","application/json")
-            if(!active()||c.responseCode!=200)null else{
-                val bytes=c.inputStream.use{input->
-                    val out=java.io.ByteArrayOutputStream();val b=ByteArray(4096)
-                    while(true){check(active());val n=input.read(b);if(n<0)break;require(out.size()+n<=65536);out.write(b,0,n)}
-                    out.toByteArray()
-                }
-                if(active())parse(target,JSONObject(bytes.toString(Charsets.UTF_8))) else null
-            }
-        }finally{c.disconnect()}
+    private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+        .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+        .connectTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS)
+        .callTimeout(15,TimeUnit.SECONDS).build()
+
+    internal fun read(target:ResidentialDiagnosticEndpoint,token:CharArray,active:()->Boolean,
+                      gate:RequestGate,fixture:OkHttpClient?=null):String?=try{
+        require(active()&&gate.allowed()&&token.isNotEmpty()&&token.none{it.isWhitespace()||it.isISOControl()})
+        val request=Request.Builder().url(target.base+target.statePath)
+            .header("Authorization","Bearer "+String(token)).header("Accept","application/json")
+            .header("Cache-Control","no-store").get().build()
+        val payload=GatedJsonCall.execute(fixture?:client,request,active,gate,65536)
+        if(payload.code==200&&active()&&gate.allowed())parse(target,JSONObject(payload.body)) else null
     }catch(_:Exception){null}
 }

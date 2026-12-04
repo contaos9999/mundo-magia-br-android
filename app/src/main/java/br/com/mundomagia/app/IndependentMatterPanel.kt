@@ -14,23 +14,22 @@ import kotlinx.coroutines.*
 import br.com.mundomagia.domain.IndependentMatterEndpoint
 import br.com.mundomagia.domain.ProtectedSessionAuthority
 import br.com.mundomagia.domain.ProtectedScope
+import br.com.mundomagia.domain.protectedActionTarget
 
 internal object IndependentMatterClient{
     private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(120,TimeUnit.SECONDS).build()
-    private fun request(origin:String,token:String,op:String,data:JSONObject,active:()->Boolean):JSONObject{
+    private fun request(origin:String,token:String,op:String,data:JSONObject,active:()->Boolean,gate:RequestGate):JSONObject{
         val base=PrivateRoomClient.endpoint(origin)?:error("Invalid HTTPS origin")
         require(PrivateRoomClient.validSecret(token)&&op in setOf("list","read","prepare","set")&&active())
-        val call=client.newCall(Request.Builder().url(base.newBuilder().addPathSegments("v1/"+op).build())
-            .header("Authorization","Bearer "+token).post(data.toString().toRequestBody("application/json".toMediaType())).build())
-        check(active());call.execute().use{r->
-            require(active()&&r.code==200)
-            val source=checkNotNull(r.body).source();require(!source.request(8193))
-            return JSONObject(source.readUtf8())
-        }
+        val request=Request.Builder().url(base.newBuilder().addPathSegments("v1/"+op).build())
+            .header("Authorization","Bearer "+token).post(data.toString().toRequestBody("application/json".toMediaType())).build()
+        val response=GatedJsonCall.execute(client,request,active,gate,8192)
+        require(active()&&gate.allowed()&&response.code==200)
+        return JSONObject(response.body)
     }
-    fun discover(origin: String, token: String, active: () -> Boolean): List<Pair<String, Boolean>> {
-        val reply = request(origin, token, "list", JSONObject(), active)
+    fun discover(origin: String, token: String, active: () -> Boolean, gate:RequestGate): List<Pair<String, Boolean>> {
+        val reply = request(origin, token, "list", JSONObject(), active,gate)
         require(reply.keys().asSequence().toSet() == setOf("lights"))
         val lights = reply.getJSONArray("lights")
         require(lights.length() <= 32)
@@ -43,26 +42,26 @@ internal object IndependentMatterClient{
         }.also { rows -> require(rows.map { it.first }.distinct().size == rows.size) }
     }
 
-    fun read(origin: String, token: String, id: String, active: () -> Boolean): MatterLightReport {
+    fun read(origin: String, token: String, id: String, active: () -> Boolean, gate:RequestGate): MatterLightReport {
         require(IndependentMatterEndpoint.valid(origin.trim().removeSuffix("/"), id))
-        val report = MatterLightReport.parse(request(origin, token, "read", JSONObject().put("id", id), active), id)
+        val report = MatterLightReport.parse(request(origin, token, "read", JSONObject().put("id", id), active,gate), id)
         require(report.confirmed)
         return report
     }
 
     fun dispatch(
-        origin: String, token: String, id: String, action: String, level: Int?, active: () -> Boolean,
+        origin: String, token: String, id: String, action: String, level: Int?, active: () -> Boolean, gate:RequestGate,
     ): MatterLightReport {
         require(IndependentMatterEndpoint.valid(origin.trim().removeSuffix("/"), id))
         require((action == "level" && level in 1..254) || (action in setOf("on", "off") && level == null))
         val requestId = ByteArray(32).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it.toInt() and 255) }
         val body = JSONObject().put("id", id).put("action", action).put("request", requestId).put("level", level ?: JSONObject.NULL)
-        val prepared = request(origin, token, "prepare", body, active)
+        val prepared = request(origin, token, "prepare", body, active,gate)
         require(prepared.keys().asSequence().toSet() == setOf("lease", "expiresInSeconds"))
         val lease = prepared.get("lease") as? String ?: error("Invalid permission")
         require(PrivateRoomClient.validSecret(lease) && prepared.get("expiresInSeconds") == 5 && active())
         body.put("lease", lease)
-        val report = MatterLightReport.parse(request(origin, token, "set", body, active), id)
+        val report = MatterLightReport.parse(request(origin, token, "set", body, active,gate), id)
         return report.confirmDispatch(action, level)
     }
 }
@@ -107,18 +106,20 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         if(op!="list"&&id==null)return
         val pass = pin.toCharArray()
         val accessScope=if(op=="set")ProtectedScope.MATTER_LIGHT else ProtectedScope.MATTER_READ
-        val target=listOf(host,id.orEmpty(),op,action.orEmpty(),requested.toString()).joinToString("|")
+        val target=protectedActionTarget(host,id.orEmpty(),op,action.orEmpty(),requested.toString())
         onStopAll();val expected=authority.generation();session=expected;active.set(true);token="";pin="";consent=false;busy=true
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
             check(active.get()&&verified)
             val issued=checkNotNull(authority.issue(expected,accessScope,target,verified,true))
             grant=issued
+            check(authority.beginOnce(issued,accessScope,target))
+            val gate=HomeRequestGate(authority,issued,accessScope,target)
             val stillAuthorized = { active.get()&&authority.allows(issued,accessScope,target) }
             if (op == "list") {
                 val found = withContext(Dispatchers.IO) {
                     check(stillAuthorized())
-                    IndependentMatterClient.discover(host, key, stillAuthorized)
+                    IndependentMatterClient.discover(host, key, stillAuthorized,gate)
                 }
                 if (stillAuthorized()) {
                     devices = found
@@ -129,9 +130,9 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
                 val report = withContext(Dispatchers.IO) {
                     check(stillAuthorized())
                     val target = checkNotNull(id)
-                    if (op == "read") IndependentMatterClient.read(host, key, target, stillAuthorized)
+                    if (op == "read") IndependentMatterClient.read(host, key, target, stillAuthorized,gate)
                     else IndependentMatterClient.dispatch(
-                        host, key, target, checkNotNull(action), requested.takeIf { action == "level" }, stillAuthorized,
+                        host, key, target, checkNotNull(action), requested.takeIf { action == "level" }, stillAuthorized,gate,
                     )
                 }
                 if (stillAuthorized()) {

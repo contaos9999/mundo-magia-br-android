@@ -5,6 +5,7 @@ import java.security.MessageDigest
 /** Volatile authorization. No persisted, simulated or transferable grant. */
 enum class ProtectedScope(val maximumMs:Long) {
     LAN_DUEL(480_000),
+    RESIDENTIAL_DIAGNOSTIC(30_000),
     MATTER_FABRIC(30_000),
     MATTER_DISCOVER(30_000),
     MATTER_TRUST_REVIEW(150_000),

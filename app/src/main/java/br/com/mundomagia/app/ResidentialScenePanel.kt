@@ -127,7 +127,7 @@ internal object ResidentialSceneStorage {
                     fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
                     fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted,gate)}==true
                     if(s.provider==SceneProvider.INDEPENDENT_MATTER){
-                        val discovered=IndependentMatterClient.discover(s.base,String(secret),permitted).map{it.first}.toSet()
+                        val discovered=IndependentMatterClient.discover(s.base,String(secret),permitted,gate).map{it.first}.toSet()
                         require(s.steps.all{it.resource in discovered}&&permitted())
                     }
                     val port=object:ResidentialPort{
@@ -135,7 +135,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.read(context,nativeTarget(step),permitted)
                             SceneProvider.HUE->hue.read(light(step))
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.read(
-                                s.base, String(secret), step.resource, permitted,
+                                s.base, String(secret), step.resource, permitted,gate,
                             ).on
                             SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted,gate))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
                             SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)
@@ -145,7 +145,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.write(context,nativeTarget(step),step.on,permitted)
                             SceneProvider.HUE->hue.set(light(step),step.on)
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.dispatch(
-                                s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,
+                                s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,gate,
                             ).confirmed
                             SceneProvider.HA->permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&permitted()&&ha.power(endpoint(step),step.on)
