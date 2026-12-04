@@ -50,6 +50,29 @@ class Phase02CentralContractTest {
         }
     }
 
+    @Test fun bleAndCasterRejectStaleOrUnavailableContextBeforeAccessingTransport(){
+        val context=ApplicationProvider.getApplicationContext<AndroidContext>()
+        val a=ProtectedSessionAuthority{1000L}
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync{
+            val lab=BleLab(context,a)
+            val live=a.securityContext()
+            try{
+                for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+                    lab.scanAuthorized(bad)
+                    assertFalse(lab.scanning);assertTrue(lab.devices.isEmpty())
+                    assertEquals("Contexto Bluetooth indisponível",lab.state)
+                    assertFalse(lab.caster.grant(lab.caster.connectionToken,true,bad))
+                }
+                a.revokeAll()
+                lab.scanAuthorized(live)
+                assertFalse(lab.scanning);assertTrue(lab.devices.isEmpty())
+                assertFalse(lab.caster.grant(lab.caster.connectionToken,true,live))
+                assertFalse(lab.caster.authorized)
+            }finally{lab.disconnect()}
+        }
+    }
+
     @Test fun castSelectionCannotAuthorizeFramesAndReceiverReplacementIsDenied(){
         val a=ProtectedSessionAuthority{1000L}
         val app="fixture-app"

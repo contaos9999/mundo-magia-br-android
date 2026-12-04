@@ -71,7 +71,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var session: String? by mutableStateOf(null)
     private var result by mutableStateOf("Nenhuma tentativa")
     private var emergencyStatus by mutableStateOf<String?>(null)
-    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
+    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
+        result=if(lab.hasPermissions())"Permissões concedidas. Toque novamente para buscar." else "Permissões Bluetooth negadas"
+    }
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}

@@ -10,16 +10,18 @@ import br.com.mundomagia.domain.*
 
 /** Explicit lab session; no raw writes, no replay, no home automation. All methods run on main. */
 @SuppressLint("MissingPermission")
-class CasterLab(private val authority:ProtectedSessionAuthority,private val abort: () -> Unit) {
+class CasterLab(private val authority:ProtectedSessionAuthority,private val transportLive:()->Boolean,private val abort: () -> Unit) {
     private val main=Handler(Looper.getMainLooper())
     private val security=LabSecurity()
     private var centralGrant:ProtectedSessionAuthority.Grant?=null
     private var centralTarget:String?=null
     private var centralWatch:AutoCloseable?=null
-    fun authorizationGeneration()=authority.generation()
-    private fun centralActive()=centralTarget?.let{authority.allows(centralGrant,ProtectedScope.CASTER_LAB,it)}==true
+    private var connectionContext:SecurityContext?=null
+    private var centralContext:SecurityContext?=null
+    fun authorizationContext()=authority.securityContext()
+    private fun centralActive()=transportLive()&&centralTarget?.let{authority.decisionForContext(centralGrant,ProtectedScope.CASTER_LAB,it,centralContext)==PolicyDecision.ALLOW}==true
     private fun clearCentral(){
-        val grant=centralGrant;centralGrant=null;centralTarget=null
+        val grant=centralGrant;centralGrant=null;centralTarget=null;centralContext=null
         centralWatch?.close();centralWatch=null;authority.revoke(grant)
     }
     private var expiry:Runnable?=null
@@ -85,14 +87,16 @@ class CasterLab(private val authority:ProtectedSessionAuthority,private val abor
     var usb by mutableStateOf("Desconhecido"); private set
     private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; busy=false }
     fun reset() {
-        clearCentral()
+        clearCentral();connectionContext=null
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); gatt=null; command=null; notify=null; battery=null; kind=null
         cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
         lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
     }
-    fun attach(g: BluetoothGatt) {
+    fun attach(g: BluetoothGatt,context:SecurityContext?) {
         reset()
+        if(!transportLive()||authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY){status="Contexto Bluetooth indisponível";return}
+        connectionContext=context
         val driver=DriverRegistry.builtIn.resolve(g.services.map{it.uuid}.toSet())
         if(driver==null){status="Serviço incompatível ou ambíguo; nenhum comando permitido";return}
         val k=driver.kind
@@ -109,14 +113,15 @@ class CasterLab(private val authority:ProtectedSessionAuthority,private val abor
         status="Serviço identificado; confirme seu dispositivo e habilite notificações"
     }
     internal fun wandAddress():String?=if(kind==CasterKind.WAND)runCatching{gatt?.device?.address}.getOrNull()else null
-    fun grant(token:Long,verified:Boolean,expectedGeneration:Int):Boolean {
+    fun grant(token:Long,verified:Boolean,context:SecurityContext?):Boolean {
         val device=gatt?:return false
-        if(authorized||token!=connectionToken||authority.generation()!=expectedGeneration)return false
+        if(authorized||token!=connectionToken||!transportLive()||context!=connectionContext||authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY)return false
+        val expectedGeneration=checkNotNull(context).generation
         val target=protectedActionTarget("caster",device.device.address,token.toString(),kind?.name.orEmpty())
         val grant=authority.issue(expectedGeneration,ProtectedScope.CASTER_LAB,target,verified,true)?:return false
         if(!security.grant(token,verified,now())){authority.revoke(grant);return false}
-        centralGrant=grant;centralTarget=target
-        centralWatch=authority.watchRevocation(grant,ProtectedScope.CASTER_LAB,target){main.post{if(centralGrant===grant)revoke()}}
+        centralGrant=grant;centralTarget=target;centralContext=context
+        centralWatch=authority.watchForContext(grant,ProtectedScope.CASTER_LAB,target,context){main.post{if(centralGrant===grant)revoke()}}
         if(centralWatch==null){clearCentral();security.revoke();return false}
         authorized=true;expiry?.let(main::removeCallbacks)
         val task=Runnable{revoke()};expiry=task;main.postDelayed(task,300000)
@@ -130,7 +135,7 @@ class CasterLab(private val authority:ProtectedSessionAuthority,private val abor
     private fun start(message:String, operation:()->Boolean) {
         if(busy || gatt==null || !authorized || !centralActive()) return
         busy=true; status=message
-        val ok=try { centralTarget?.let{authority.dispatch(centralGrant,ProtectedScope.CASTER_LAB,it,operation)}==true } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
+        val ok=try { centralTarget?.let{authority.dispatchForContext(centralGrant,ProtectedScope.CASTER_LAB,it,centralContext){transportLive()&&operation()}}==true } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
         if(!ok){clearPending(); abort(); status="Operação recusada; reconecte";return}
         pending=Runnable {clearPending();abort();status="Tempo excedido; reconecte sem repetir automaticamente"}
         main.postDelayed(pending!!,5000)

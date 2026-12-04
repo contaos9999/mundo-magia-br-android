@@ -14,7 +14,7 @@ import br.com.mundomagia.domain.*
 // Read-only GATT laboratory: no unverified vendor UUIDs, writes or firmware changes.
 @SuppressLint("MissingPermission")
 class BleLab(private val context: Context,private val authority:ProtectedSessionAuthority) {
-    val caster = CasterLab(authority) { disconnect() }
+    val caster = CasterLab(authority,{contextLive()&&allowed()}) { disconnect() }
     private var linkContext:SecurityContext?=null
     private fun contextLive()=authority.decisionForLocalContext(linkContext)==PolicyDecision.LOCAL_ONLY
     private val guard=object:Runnable{
@@ -48,7 +48,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     var lastGattStatus: Int? by mutableStateOf(null); private set
     fun hasPermissions() = allowed()
     private fun failScan(callback: ScanCallback, errorCode: Int) {
-        if(activeCallback !== callback) return
+        if(activeCallback !== callback||!contextLive()||!allowed()) return
         lastScanError=errorCode
         val retry = scanGuard.shouldRetry(errorCode)
         stopScan()
@@ -62,11 +62,18 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         }
     }
     fun scan() {
+        if(scanning)return
+        disconnect()
+        scanAuthorized(authority.securityContext())
+    }
+    internal fun scanAuthorized(security:SecurityContext?) {
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth indisponível";return}
         if(scanning) return
         val now=android.os.SystemClock.elapsedRealtime()
         if(!scanGuard.begin(now)){state="Aguarde alguns segundos antes de buscar novamente.";return}
         disconnect(); devices.clear(); seen.clear(); inventory=emptyList();lastScanError=null;lastGattStatus=null
-        linkContext=authority.securityContext();beginScan();watch()
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth revogado";return}
+        linkContext=security;beginScan();watch()
     }
     private fun beginScan() {
         if(!contextLive()){state="Contexto Bluetooth revogado";return}
@@ -90,6 +97,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             scanner=s;activeCallback=callback;scanning=true
             state="Buscando dispositivos por 12 segundos"
             val settings=ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
+            if(!contextLive()||!allowed()){stopScan();state="Contexto Bluetooth revogado";return}
             s.startScan(null,settings,callback)
             val task=Runnable{if(activeCallback===callback){stopScan();state=if(devices.isEmpty())"Nenhum dispositivo encontrado. Confira carga e modo de descoberta da varinha." else "Busca concluída: selecione seu dispositivo."}}
             scanTimeout=task;main.postDelayed(task,12000)
@@ -107,6 +115,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     private fun closeGatt(){connecting=false;caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
     fun connect(peripheral: Peripheral){
         if(connecting)return
+        if(!contextLive()||!allowed()||(peripheral !in devices&&peripheral!==previous)){state="Seleção Bluetooth expirada; busque novamente.";return}
         disconnect(); inventory=emptyList()
         linkContext=authority.securityContext()
         if(!contextLive()||!allowed()){state="Permissão revogada";return}
@@ -133,7 +142,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     cancelTimeout();connecting=false
                     if(status!=BluetoothGatt.GATT_SUCCESS){closeGatt();canReconnect=previous!=null;state="Falha na descoberta ($status)";return@post}
                     inventory=g.services.flatMap{s->listOf("Serviço ${s.uuid}")+s.characteristics.map{c->"  Característica ${c.uuid} | propriedades ${c.properties}"}}
-                    state="GATT descoberto · compatibilidade física pendente";caster.attach(g)
+                    state="GATT descoberto · compatibilidade física pendente";caster.attach(g,linkContext)
                 }}
             },BluetoothDevice.TRANSPORT_LE)
             gatt=connection;watch()
@@ -141,5 +150,5 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             timeout=Runnable{closeGatt();canReconnect=previous!=null;state="Tempo de conexão/descoberta excedido"};main.postDelayed(timeout!!,15000)
         }catch(_:SecurityException){closeGatt();state="Permissão revogada"}
     }
-    fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;inventory=emptyList();state="Desconectado"}
+    fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();state="Desconectado"}
 }
