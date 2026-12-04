@@ -42,6 +42,8 @@ data class SecurityContext(val generation:Int,val profileId:String?,val schemaVe
         internal fun validProfile(id:String?)=id==null||(id.isNotBlank()&&id.length<=128&&id.none{it.isISOControl()})
     }
 }
+/** Settings are local presentation constraints, never credentials for effects. */
+data class LocalFeaturePolicy(val audio:Boolean,val motion:Boolean,val minimumConfidence:Double)
 enum class PolicyDecision {
     ALLOW, NO_GRANT, STALE_CONTEXT, WRONG_SCOPE, WRONG_TARGET, EXPIRED,
     CONTEXT_UNAVAILABLE, INVALID_CONTEXT, UNSUPPORTED_CONTEXT_VERSION, LOCAL_ONLY
@@ -58,6 +60,11 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     private var epoch=0
     private var profileId:String?=null
     private var current:Grant?=null
+    /** M32 consumes the current M12 contract. Legacy storage must be decoded
+     * by PreferencesSchema first; an unknown or absent contract fails closed. */
+    fun settingsPolicy(version:Int?,settings:LocalPreferences?):LocalFeaturePolicy =
+        if(version!=PreferencesSchema.VERSION||settings==null)LocalFeaturePolicy(false,false,1.0)
+        else LocalFeaturePolicy(settings.sound,!settings.reducedMotion,settings.sensitivity.minConfidence)
     @Synchronized fun generation()=epoch
     @Synchronized fun securityContext()=SecurityContext(epoch,profileId)
     // Called under the authority monitor. A delayed issuance from the old context must fail,

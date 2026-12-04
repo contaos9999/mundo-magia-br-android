@@ -550,5 +550,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-095",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M32 consome contrato de M12; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "m32ConsumesVersionedAppSettingsFromRealDataStoreWithoutPhysicalPermission",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

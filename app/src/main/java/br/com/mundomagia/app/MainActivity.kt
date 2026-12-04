@@ -51,6 +51,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private lateinit var preferenceStore: LocalPreferencesStore
     private var preferences by mutableStateOf(LocalPreferences())
     private var preferencesReady by mutableStateOf(false)
+    private fun featurePolicy()=protectedSessions.settingsPolicy(if(preferencesReady)PreferencesSchema.VERSION else null,preferences.takeIf{preferencesReady})
     private var saving by mutableStateOf(false)
     private var preferenceStatus by mutableStateOf("Carregando configurações...")
     private var exportStatus by mutableStateOf("Nenhum relatório exportado")
@@ -74,7 +75,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
-        lifecycleScope.launch { try { preferences=preferenceStore.read();speech.applyPreferences(preferences);preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
+        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;speech.applyPreferences(preferences.takeIf{featurePolicy().audio});preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent {
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -184,9 +185,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                     }
                                     MagicSection.VISUAL -> {
-                                        LocalVisualPanel(::stopAll, arEnabled = preferencesReady && !preferences.reducedMotion)
+                                        LocalVisualPanel(::stopAll, arEnabled = featurePolicy().motion)
                                         HorizontalDivider()
-                                        if(preferencesReady&&!preferences.reducedMotion){
+                                        if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll)
                                         }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                                     }
@@ -222,7 +223,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
         val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
         result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
-        if(fake.lastEffect!=null && preferences.sound && preferencesReady){
+        if(fake.lastEffect!=null && featurePolicy().audio){
             val volume=AudioSafetyPolicy.allowedPercent(pinVault.audioCeiling(),20)
             if(volume>0)try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,volume);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}
         }
@@ -232,7 +233,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         if(!preferencesReady || saving)return
         saving=true
         if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound))stopAll()
-        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;speech.applyPreferences(next);preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
+        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;speech.applyPreferences(next.takeIf{featurePolicy().audio});preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
     }
     private fun exportReport(mode:DiagnosticMode){
         if(pendingReport!=null)return

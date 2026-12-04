@@ -9,6 +9,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import br.com.mundomagia.domain.LocalPreferences
 import br.com.mundomagia.domain.Sensitivity
+import br.com.mundomagia.domain.ProtectedSessionAuthority
+import br.com.mundomagia.domain.PreferencesSchema
+import br.com.mundomagia.domain.ProtectedScope
 import kotlinx.coroutines.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -80,6 +83,37 @@ class LocalSecurityAndPreferencesTest {
     }
  }
 
+ @Test fun m32ConsumesVersionedAppSettingsFromRealDataStoreWithoutPhysicalPermission()=runBlocking{
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val file=File(ctx.cacheDir,"policy-prefs-"+UUID.randomUUID()+".preferences_pb")
+    val job=SupervisorJob()
+    val authority=ProtectedSessionAuthority{1000L}
+    try{
+        val backing=PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job),produceFile={file})
+        val store=LocalPreferencesStore(backing)
+        store.save(LocalPreferences(true,Sensitivity.STRICT,false))
+        val actual=store.read()
+        val valid=authority.settingsPolicy(PreferencesSchema.VERSION,actual)
+        assertTrue(valid.audio);assertTrue(valid.motion);assertEquals(.90,valid.minimumConfidence,0.0)
+        for(version in listOf(null,-1,0,2,99)){
+            val denied=authority.settingsPolicy(version,actual)
+            assertFalse(denied.audio);assertFalse(denied.motion);assertEquals(1.0,denied.minimumConfidence,0.0)
+        }
+        val absent=authority.settingsPolicy(PreferencesSchema.VERSION,null)
+        assertFalse(absent.audio);assertFalse(absent.motion)
+        store.save(LocalPreferences(false,Sensitivity.VERY_STRICT,true))
+        val restricted=authority.settingsPolicy(PreferencesSchema.VERSION,store.read())
+        assertFalse(restricted.audio);assertFalse(restricted.motion);assertEquals(.95,restricted.minimumConfidence,0.0)
+        backing.edit{it[intPreferencesKey("schema_version")]=0}
+        val migrated=authority.settingsPolicy(PreferencesSchema.VERSION,store.read())
+        assertEquals(restricted,migrated)
+        backing.edit{it[intPreferencesKey("schema_version")]=99}
+        assertTrue(runCatching{store.read()}.isFailure)
+        assertFalse(authority.settingsPolicy(null,null).audio)
+        assertFalse(authority.dispatch(null,ProtectedScope.TV_POWER,"fixture"){fail("Settings must not authorize transport");true})
+    }finally{job.cancelAndJoin();file.delete()}
+    Unit
+ }
  @Test fun dataStorePersistsAndRejectsFutureSchema()=runBlocking {
     val ctx=ApplicationProvider.getApplicationContext<Context>()
     val file=File(ctx.cacheDir,"prefs-"+UUID.randomUUID()+".preferences_pb")
