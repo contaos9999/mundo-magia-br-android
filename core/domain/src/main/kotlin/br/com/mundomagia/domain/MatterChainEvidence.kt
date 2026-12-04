@@ -67,7 +67,15 @@ class MatterChainEvidence private constructor(
         }
         fun fromReviewedDirectChain(paa:X509Certificate,pai:X509Certificate,
             paaProof:DirectMatterCrl.Proof,paiProof:DirectMatterCrl.Proof,
-            vendor:Int,product:Int,observedWall:Long,observedElapsed:Long):MatterChainEvidence{
+            vendor:Int,product:Int,observedWall:Long,observedElapsed:Long):MatterChainEvidence =
+            requireNotNull(reviewedDirectChainOrNull(paa,pai,paaProof,paiProof,vendor,product,observedWall,observedElapsed))
+
+        /** Null only for a structurally verified chain with an explicitly revoked PAI.
+         * This lets callers persist the signed revocation before denying the device.
+         */
+        fun reviewedDirectChainOrNull(paa:X509Certificate,pai:X509Certificate,
+            paaProof:DirectMatterCrl.Proof,paiProof:DirectMatterCrl.Proof,
+            vendor:Int,product:Int,observedWall:Long,observedElapsed:Long):MatterChainEvidence?{
             require(vendor in 1..65535&&product in 1..65535&&observedWall>=0&&observedElapsed>=0)
             requireRole(paa,Role.PAA,observedWall);requireRole(pai,Role.PAI,observedWall)
             require(paa.issuerX500Principal==paa.subjectX500Principal);paa.verify(paa.publicKey)
@@ -77,7 +85,8 @@ class MatterChainEvidence private constructor(
             require(pai.getExtensionValue(CRL_DP)==null)
             signedBy(pai,paa)
             require(paaProof.issuerDigest==DirectMatterCrl.digest(paa.encoded)&&paiProof.issuerDigest==DirectMatterCrl.digest(pai.encoded))
-            require(paaProof.fresh(observedWall)&&paiProof.fresh(observedWall)&&!paaProof.contains(pai.serialNumber))
+            require(paaProof.fresh(observedWall)&&paiProof.fresh(observedWall))
+            if(paaProof.contains(pai.serialNumber))return null
             return MatterChainEvidence(paa,pai,paaProof,paiProof,vendor,product,observedWall,observedElapsed)
         }
     }

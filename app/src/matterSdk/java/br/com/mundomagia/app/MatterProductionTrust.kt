@@ -188,33 +188,55 @@ internal object MatterProductionTrust {
             require(cdKeys.isNotEmpty()&&cdKeys.all{DirectMatterCrl.certificate(it).notAfter.time>now+300_000})
             val eligible=rows.filter{!it.getBoolean("isPAA")&&it.getInt("vid")==vendor&&it.getInt("pid") in setOf(0,product)&&
                 runCatching{url(it.getString("dataURL"),crlHosts);true}.getOrDefault(false)}
-            require(eligible.size==1) // A multi-PAI vendor needs a coherent shared snapshot before it can be supported.
+            require(eligible.size in 1..MatterRevocationLedger.MAX_CANDIDATES)
             val storage=MatterFabricStorage(context,"matter_revocation_v1")
-            val chains=mutableListOf<MatterChainEvidence>()
-            for(candidate in eligible){
+            data class CachedProof(val certificateDigest:String,val location:HttpUrl,val proof:DirectMatterCrl.Proof)
+            data class Candidate(val root:X509Certificate,val pai:X509Certificate,
+                val rootProof:DirectMatterCrl.Proof,val paiProof:DirectMatterCrl.Proof)
+            val verifiedRoots=mutableMapOf<String,X509Certificate>()
+            val verifiedProofs=mutableMapOf<String,CachedProof>()
+            fun proofFor(issuer:X509Certificate,point:JSONObject):DirectMatterCrl.Proof{
                 t.checkActive()
-                try{
-                    val pai=pem(candidate.getString("crlSignerCertificate"))
-                    val rootId=DirectMatterCrl.authorityKeyId(pai)
-                    require(rootId!=CD_SKID)
-                    val root=approved(t,roots.filter{normalizeSkid(it.getString("subjectKeyId"))==rootId}.single(),System.currentTimeMillis())
-                    val rp=directPoint(rows,root,true,vendor,product)
-                    val pp=directPoint(rows,pai,false,vendor,product)
-                    val rootRaw=t.read(url(rp.getString("dataURL"),crlHosts))
-                    val paiRaw=t.read(url(pp.getString("dataURL"),crlHosts))
-                    t.checkActive()
-                    val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
-                    require(wall>=now&&wall-now<=120_000)
-                    val rootProof=DirectMatterCrl.verify(rootRaw,root,wall)
-                    val paiProof=DirectMatterCrl.verify(paiRaw,pai,wall)
-                    val records=listOf(MatterRevocationLedger.Record(DirectMatterCrl.subjectKeyId(root),rootProof),
-                        MatterRevocationLedger.Record(DirectMatterCrl.subjectKeyId(pai),paiProof))
-                    // Persist even a signed current list which explicitly revokes the candidate.
-                    check(storage.recordRevocationEvidence(records,wall))
-                    val chain=MatterChainEvidence.fromReviewedDirectChain(root,pai,rootProof,paiProof,vendor,product,wall,elapsed)
-                    chains.add(chain)
-                }catch(_:Exception){/* This candidate remains inconclusive; never use a fallback root or list. */}
+                val id=DirectMatterCrl.subjectKeyId(issuer)
+                val digest=DirectMatterCrl.digest(issuer.encoded)
+                val location=url(point.getString("dataURL"),crlHosts)
+                val existing=verifiedProofs[id]
+                if(existing!=null){
+                    require(existing.certificateDigest==digest&&existing.location==location&&existing.proof.fresh(System.currentTimeMillis()))
+                    return existing.proof
+                }
+                val raw=t.read(location)
+                t.checkActive()
+                val proof=DirectMatterCrl.verify(raw,issuer,System.currentTimeMillis())
+                verifiedProofs[id]=CachedProof(digest,location,proof)
+                return proof
             }
+            val candidates=eligible.map{candidate->
+                t.checkActive()
+                val pai=pem(candidate.getString("crlSignerCertificate"))
+                val rootId=DirectMatterCrl.authorityKeyId(pai)
+                require(rootId!=CD_SKID)
+                val root=verifiedRoots.getOrPut(rootId){
+                    approved(t,roots.filter{normalizeSkid(it.getString("subjectKeyId"))==rootId}.single(),System.currentTimeMillis())
+                }
+                val rp=directPoint(rows,root,true,vendor,product)
+                val pp=directPoint(rows,pai,false,vendor,product)
+                Candidate(root,pai,proofFor(root,rp),proofFor(pai,pp))
+            }
+            t.checkActive()
+            val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
+            require(wall>=now&&wall-now<=120_000)
+            // All candidates share one observation time. Any malformed or incomplete chain aborts.
+            // A correctly signed CRL revoking a PAI is still durably recorded, but its chain is excluded.
+            val chains=candidates.mapNotNull{c->
+                MatterChainEvidence.reviewedDirectChainOrNull(c.root,c.pai,c.rootProof,c.paiProof,vendor,product,wall,elapsed)
+            }
+            val records=MatterRevocationLedger.coherentRecords(candidates.flatMap{c->
+                listOf(MatterRevocationLedger.Record(DirectMatterCrl.subjectKeyId(c.root),c.rootProof),
+                    MatterRevocationLedger.Record(DirectMatterCrl.subjectKeyId(c.pai),c.paiProof))
+            })
+            t.checkActive()
+            check(storage.recordRevocationEvidence(records,wall))
             t.checkActive()
             return if(chains.isNotEmpty()&&storage.healthy())Session(chains,cdKeys,authorized) else null
         }catch(_:Exception){return null}

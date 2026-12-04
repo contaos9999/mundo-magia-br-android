@@ -5,6 +5,8 @@ import java.math.BigInteger
 /** Stores the last accepted full direct CRL per issuer, not per device or URL. */
 object MatterRevocationLedger {
     data class Record(val issuerKeyId:String,val proof:DirectMatterCrl.Proof)
+    const val MAX_CANDIDATES=4
+    private const val MAX_RECORDS=2*MAX_CANDIDATES
     const val CLOCK_KEY="mmb/crl-clock"
     fun key(issuerKeyId:String):String {
         require(issuerKeyId.matches(Regex("[0-9a-f]{40}")))
@@ -24,11 +26,22 @@ object MatterRevocationLedger {
         require(encode(stamp)==value)
         return stamp
     }
+    /** A shared PAA can occur in several candidate chains, but never with conflicting proof. */
+    fun coherentRecords(records:List<Record>):List<Record>{
+        require(records.size in 1..MAX_RECORDS)
+        val unique=linkedMapOf<String,Record>()
+        for(record in records){
+            key(record.issuerKeyId)
+            val previous=unique.putIfAbsent(record.issuerKeyId,record)
+            if(previous!=null)require(previous.proof.issuerDigest==record.proof.issuerDigest&&previous.proof.stamp==record.proof.stamp)
+        }
+        return unique.values.toList()
+    }
     /** Call under a storage transaction; persist every returned entry atomically before use.
      * Invalid/stale records and clock regression fail closed. No deletion on failure.
      */
     fun updates(records:List<Record>,now:Long,read:(String)->String?):Map<String,String>{
-        require(records.size in 1..2&&records.map{it.issuerKeyId}.distinct().size==records.size&&now>=0)
+        require(records.size in 1..MAX_RECORDS&&records.map{it.issuerKeyId}.distinct().size==records.size&&now>=0)
         val lastWall=read(CLOCK_KEY)?.let{value->value.toLong().also{require(it>=0&&it.toString()==value)}}
         require(lastWall==null||now>=lastWall)
         val result=linkedMapOf(CLOCK_KEY to now.toString())

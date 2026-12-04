@@ -19,6 +19,24 @@ class MatterRevocationLedgerTest {
         update(proof(8,now-10));assertEquals(BigInteger.valueOf(8),MatterRevocationLedger.decode(store.getValue(MatterRevocationLedger.key(id))).number)
         assertFails{update(proof(8,now-10),now+100)}
     }
+    @Test fun coherentSharedRootAndMultiplePaiRecordsAreCommittedAsOneBatch(){
+        val root=MatterRevocationLedger.Record(id,proof())
+        val pai1=MatterRevocationLedger.Record("bc".repeat(20),proof())
+        val pai2=MatterRevocationLedger.Record("de".repeat(20),proof())
+        val merged=MatterRevocationLedger.coherentRecords(listOf(root,pai1,root,pai2))
+        assertEquals(listOf(root,pai1,pai2),merged)
+        val store=mutableMapOf<String,String>()
+        val changes=MatterRevocationLedger.updates(merged,now,store::get)
+        assertEquals(4,changes.size)
+        assertTrue(store.isEmpty())
+        store.putAll(changes)
+        val before=store.toMap()
+        assertFails{MatterRevocationLedger.coherentRecords(listOf(root,root.copy(proof=proof(8))))}
+        assertFails{MatterRevocationLedger.coherentRecords(List(9){root})}
+        assertFails{MatterRevocationLedger.updates(listOf(root.copy(proof=proof(8)),pai1.copy(proof=proof(6)),pai2),now,store::get)}
+        assertEquals(before,store)
+        assertFails{MatterRevocationLedger.updates(merged,now+100,store::get)}
+    }
     @Test fun rejectsMalformedOrDuplicateRecordsWithoutPartialUpdates(){
         val other="ef".repeat(20)
         val store=mutableMapOf(MatterRevocationLedger.key(other) to "corrupt")
