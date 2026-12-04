@@ -23,7 +23,7 @@ class VisualMissionTest {
         compose.setContent {
             MaterialTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    LocalVisualPanel(onStart = {}, arEnabled = false)
+                    LocalVisualPanel(onStart = {}, authority = br.com.mundomagia.domain.ProtectedSessionAuthority{1000L}, arEnabled = false)
                 }
             }
         }

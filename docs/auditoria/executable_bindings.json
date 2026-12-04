@@ -2230,5 +2230,13 @@
     "method": "m32ConsumesVersionedAppSettingsFromRealDataStoreWithoutPhysicalPermission",
     "scope": "M32 avalia contrato atual M12 em DataStore real, configurações ausentes, versão inválida/futura/anterior negam áudio e movimento; armazenamento legado decodificado pelo provedor; configurações não concedem transporte. MainActivity usa decisão em áudio e câmera.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-063",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "scope": "Fallback 2D existente preservado; câmera e AR agora exigem contexto local e política de movimento, AR reinício explícito após onPause. Falta teste positivo do consumidor de câmera e validação material da permissão real.",
+    "coverage": "PARTIAL"
   }
 ]

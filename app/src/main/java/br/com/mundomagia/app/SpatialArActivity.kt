@@ -12,6 +12,9 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import com.google.ar.core.*
+import br.com.mundomagia.domain.*
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 /** Optional ARCore, local world tracking only. No cloud anchors, recording or geospatial API. */
 class SpatialArActivity:ComponentActivity(){
@@ -23,7 +26,11 @@ class SpatialArActivity:ComponentActivity(){
     private lateinit var surface:GLSurfaceView
     private lateinit var renderer:SpatialRenderer
     private lateinit var label:TextView
-    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->if(ok)startAr() else fallback("Câmera recusada.")}
+    private val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+    private var security:SecurityContext?=null
+    private var settings:LocalPreferences?=null
+    private fun permitted()=authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY&&authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok)label.text="Permissão concedida. Toque novamente em Abrir AR." else fallback("Câmera recusada.")}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         label=TextView(this).apply{setPadding(16,16,16,16);text="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
@@ -31,18 +38,18 @@ class SpatialArActivity:ComponentActivity(){
             text = "Concluir missão espacial"
             isEnabled = false
             setOnClickListener {
-                if (running && renderer.countTrackedAnchors() >= 3) {
+                if (running && permitted() && renderer.countTrackedAnchors() >= 3) {
                     setResult(Activity.RESULT_OK)
                     finish()
                 }
             }
         }
         renderer = SpatialRenderer(
-            { if (running) session else null },
+            { if (running && permitted()) session else null },
             { display?.rotation ?: 0 },
             { message -> runOnUiThread { if (!isFinishing) label.text = message } },
             { count -> runOnUiThread {
-                finishMission.isEnabled = running && count >= 3 && renderer.countTrackedAnchors() >= 3
+                finishMission.isEnabled = running && permitted() && count >= 3 && renderer.countTrackedAnchors() >= 3
             } },
             { message -> runOnUiThread { fallback(message) } },
         )
@@ -51,15 +58,28 @@ class SpatialArActivity:ComponentActivity(){
             renderMode=GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener{v,e->if(e.action==MotionEvent.ACTION_UP){renderer.tap(e.x,e.y);v.performClick()};true}
         }
+        val open=Button(this).apply{
+            text="Abrir AR local"
+            setOnClickListener{
+                lifecycleScope.launch{
+                    try{
+                        settings=LocalPreferencesStore(this@SpatialArActivity).read()
+                        if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return@launch
+                        security=authority.securityContext()
+                        if(permitted())startAr() else fallback("Política de movimento não autoriza AR.")
+                    }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){fallback("Preferências locais indisponíveis.")}
+                }
+            }
+        }
         val clear=Button(this).apply{text="Remover objetos";setOnClickListener{renderer.clearRequested.set(true)}}
         val exit=Button(this).apply{text="Voltar ao modo 2D";setOnClickListener{finish()}}
         setContentView(LinearLayout(this).apply{
-            orientation=LinearLayout.VERTICAL;addView(label);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));addView(clear);addView(finishMission);addView(exit)
+            orientation=LinearLayout.VERTICAL;addView(label);addView(open);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));addView(clear);addView(finishMission);addView(exit)
         })
     }
-    override fun onResume(){super.onResume();startAr()}
     private fun startAr(){
         if(running||isFinishing)return
+        if(!permitted()){fallback("Contexto AR indisponível.");return}
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             if(!permissionRequested){permissionRequested=true;permission.launch(Manifest.permission.CAMERA)}
             return
@@ -75,7 +95,7 @@ class SpatialArActivity:ComponentActivity(){
                 }
                 label.text = "Verificando compatibilidade AR."
                 surface.postDelayed({
-                    if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) startAr()
+                    if (permitted()&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) startAr()
                 }, 250)
                 return
             }
@@ -87,11 +107,12 @@ class SpatialArActivity:ComponentActivity(){
                 s.configure(Config(s).apply{planeFindingMode=Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL;cloudAnchorMode=Config.CloudAnchorMode.DISABLED;geospatialMode=Config.GeospatialMode.DISABLED;updateMode=Config.UpdateMode.LATEST_CAMERA_IMAGE})
                 session=s
             }
-            session!!.resume();running=true;renderer.resetTexture();surface.onResume()
+            check(permitted());session!!.resume();running=true;renderer.resetTexture();surface.onResume()
         }catch(_:Exception){fallback("AR espacial indisponível.")}
     }
     private fun fallback(reason:String){if(isFinishing)return;Toast.makeText(this,reason+" O modo 2D continua disponível.",Toast.LENGTH_LONG).show();finish()}
     override fun onPause(){
+        authority.revokeAll();security=null
         if(running){running=false;surface.onPause();renderer.releaseAnchors();runCatching{session?.pause()}}
         super.onPause()
     }

@@ -20,7 +20,7 @@ import br.com.mundomagia.domain.*
 import kotlin.math.*
 
 @Composable
-fun LocalVisualPanel(onStart: () -> Unit, arEnabled: Boolean = false) {
+fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, arEnabled: Boolean = false) {
     val context = LocalContext.current
     var effect by remember { mutableStateOf<LocalVisualEffect?>(null) }
     var recorded by rememberSaveable { mutableIntStateOf(0) }
@@ -37,7 +37,9 @@ fun LocalVisualPanel(onStart: () -> Unit, arEnabled: Boolean = false) {
     if (arEnabled) {
         OutlinedButton(onClick = {
             onStart()
-            launcher.launch(Intent(context, SpatialArActivity::class.java))
+            if(authority.decisionForLocalContext(authority.securityContext())==PolicyDecision.LOCAL_ONLY){
+                launcher.launch(Intent(context, SpatialArActivity::class.java))
+            }else returnedTo2d=true
         }) { Text("Iniciar missão espacial") }
     }
     if (returnedTo2d || !arEnabled) Text("Modo 2D disponível sem câmera.")
