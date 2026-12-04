@@ -17,7 +17,7 @@ import java.net.Socket
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 
-private class LanWifiScope(private val manager:ConnectivityManager,val network:Network,val local:String,val prefix:Int){
+internal class LanWifiScope(private val manager:ConnectivityManager,val network:Network,val local:String,val prefix:Int){
     fun active():Boolean=runCatching{
         val caps=manager.getNetworkCapabilities(network)?:return false
         manager.activeNetwork==network&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)&&

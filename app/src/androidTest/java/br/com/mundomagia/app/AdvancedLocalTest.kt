@@ -72,10 +72,15 @@ class AdvancedLocalTest{
     val sg=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,sendTarget,true,true))
     val rg=checkNotNull(b.issue(b.generation(),ProtectedScope.TV_LAN_DISPLAY,receiveTarget,true,true))
     val lost=CountDownLatch(1)
-    val sender=TvLanSender(address,a,sg,a.securityContext()){s->if(s.startsWith("Aguardando receptor"))listening.countDown()}
+    val network=object:TvNetworkGate{
+        override fun active()=true
+        override fun accepts(peer:java.net.InetAddress)=peer.hostAddress==address
+        override fun bind(socket:java.net.Socket){socket.bind(java.net.InetSocketAddress(address,0))}
+    }
+    val sender=TvLanSender(address,a,sg,a.securityContext(),network){s->if(s.startsWith("Aguardando receptor"))listening.countDown()}
     assertTrue(game.playAuthorized(DuelEvent("one","match","local-a",0,DuelMove.ATTACK,Source.SIMULATED,br.com.mundomagia.domain.Context.GAME,now),now,a,local))
     val expected=TvFrame.from(game.state);sender.update(expected)
-    val receiver=TvLanReceiver(address,TvWire.parseKey(sender.code)!!,b,rg,b.securityContext(),{f->value.set(f);received.countDown()},{status->if(status.startsWith("Transmissão encerrada")||status.startsWith("Sessão encerrada"))lost.countDown()})
+    val receiver=TvLanReceiver(address,TvWire.parseKey(sender.code)!!,b,rg,b.securityContext(),network,{f->value.set(f);received.countDown()},{status->if(status.startsWith("Transmissão encerrada")||status.startsWith("Sessão encerrada"))lost.countDown()})
     try{
         sender.start();assertTrue("Local server did not bind",listening.await(10,TimeUnit.SECONDS))
         receiver.start();assertTrue("Authenticated frame not received",received.await(10,TimeUnit.SECONDS))

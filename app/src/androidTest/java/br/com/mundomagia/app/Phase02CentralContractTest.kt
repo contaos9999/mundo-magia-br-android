@@ -56,7 +56,12 @@ class Phase02CentralContractTest {
         val target=protectedActionTarget("tv-lan-send",address)
         val wrong=checkNotNull(a.issue(a.generation(),ProtectedScope.CASTER_LAB,target,true,true))
         val statuses=mutableListOf<String>()
-        val sender=TvLanSender(address,a,wrong,a.securityContext()){statuses.add(it)}
+        val network=object:TvNetworkGate{
+            override fun active()=true
+            override fun accepts(peer:java.net.InetAddress)=false
+            override fun bind(socket:java.net.Socket){fail("Rejected socket")}
+        }
+        val sender=TvLanSender(address,a,wrong,a.securityContext(),network){statuses.add(it)}
         sender.start()
         assertEquals(listOf("Sessão encerrada: autorização central recusada."),statuses)
         assertTrue(sender.key.all{it==0.toByte()})
@@ -64,7 +69,7 @@ class Phase02CentralContractTest {
         a.revokeAll()
         val valid=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
         val receiveKey=ByteArray(16){7}
-        val receiver=TvLanReceiver(address,receiveKey,a,valid,a.securityContext(),{fail("Unauthorized frame")},{statuses.add(it)})
+        val receiver=TvLanReceiver(address,receiveKey,a,valid,a.securityContext(),network,{fail("Unauthorized frame")},{statuses.add(it)})
         receiver.start()
         assertTrue(receiveKey.all{it==0.toByte()})
         assertEquals("Sessão encerrada: autorização central recusada.",statuses.last())
@@ -72,18 +77,18 @@ class Phase02CentralContractTest {
         a.revokeAll()
         val own=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
         a.revokeAll()
-        TvLanSender(address,a,own,a.securityContext()){statuses.add(it)}.start()
+        TvLanSender(address,a,own,a.securityContext(),network){statuses.add(it)}.start()
         assertEquals(3,statuses.size)
         val live=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_LAN_DISPLAY,target,true,true))
         val ctx=a.securityContext()
         for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="other"))){
-            val rejected=TvLanSender(address,a,live,bad){statuses.add(it)}
+            val rejected=TvLanSender(address,a,live,bad,network){statuses.add(it)}
             rejected.start()
             assertTrue(rejected.key.all{it==0.toByte()})
             assertEquals("Sessão encerrada: autorização central recusada.",statuses.last())
             assertTrue(a.allows(live,ProtectedScope.TV_LAN_DISPLAY,target))
         }
-        TvLanSender(address,a,null,ctx){statuses.add(it)}.start()
+        TvLanSender(address,a,null,ctx,network){statuses.add(it)}.start()
         assertEquals(9,statuses.size)
         a.revokeAll()
     }

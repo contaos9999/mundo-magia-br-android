@@ -5,22 +5,45 @@ import java.io.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+/** A TV session is confined to its originally selected Wi-Fi network.
+ * Tests exercise the transport through an isolated explicit local fixture. */
+internal interface TvNetworkGate {
+    fun active():Boolean
+    fun accepts(peer:InetAddress):Boolean
+    fun bind(socket:Socket)
+}
+internal fun LanWifiScope.tvGate()=object:TvNetworkGate{
+    override fun active()=this@tvGate.active()
+    override fun accepts(peer:InetAddress)=this@tvGate.peer(peer)
+    override fun bind(socket:Socket)=this@tvGate.bind(socket)
+}
 /** Single authenticated, read-only receiver; no discovery, routing, control or background service. */
-class TvLanSender(private val address:String,private val authority:ProtectedSessionAuthority,
-    private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val onStatus:(String)->Unit){
+internal class TvLanSender(private val address:String,private val authority:ProtectedSessionAuthority,
+    private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val network:TvNetworkGate,private val onStatus:(String)->Unit){
     private val target=protectedActionTarget("tv-lan-send",address)
-    private fun permitted()=running.get()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
+    private fun permitted()=running.get()&&network.active()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
     val key=TvWire.randomBytes(16)
     val code=TvWire.keyText(key)
     private val running=AtomicBoolean(false)
     private val snapshot=AtomicReference(TvFrame(100,100,0,0))
     @Volatile private var server:ServerSocket?=null
     @Volatile private var peer:Socket?=null
-    fun update(frame:TvFrame){snapshot.set(frame)}
+    fun update(frame:TvFrame){if(permitted()||!running.get())snapshot.set(frame)}
     fun start(){
         if(!running.compareAndSet(false,true))return
         val watch=authority.watchForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
+        val watchdog=Thread{
+            try{
+                while(running.get()){
+                    if(!permitted()){
+                        if(running.get()){stop();onStatus("Sessão encerrada: rede ou autorização indisponível.")}
+                        break
+                    }
+                    Thread.sleep(100)
+                }
+            }catch(_:InterruptedException){Thread.currentThread().interrupt()}
+        }.apply{isDaemon=true;start()}
         Thread{
             var session:ByteArray?=null
             try{
@@ -29,7 +52,7 @@ class TvLanSender(private val address:String,private val authority:ProtectedSess
                 if(!permitted())return@Thread
                 onStatus("Aguardando receptor por até 20 segundos.")
                 val socket=listener.accept();peer=socket;listener.close()
-                if(!permitted()||TvWire.privateIp(socket.inetAddress.hostAddress.orEmpty())==null){onStatus("Sessão encerrada: receptor recusado.");return@Thread}
+                if(!permitted()||!network.accepts(socket.inetAddress)){onStatus("Sessão encerrada: receptor recusado.");return@Thread}
                 socket.soTimeout=5000
                 val input=DataInputStream(socket.getInputStream());val out=DataOutputStream(socket.getOutputStream())
                 val challenge=TvWire.randomBytes(16);check(permitted());out.write(challenge);out.flush()
@@ -43,26 +66,38 @@ class TvLanSender(private val address:String,private val authority:ProtectedSess
                 }
                 onStatus("Sessão de transmissão encerrada.")
             }catch(_:Exception){if(running.get())onStatus("Receptor indisponível ou autenticação recusada. Jogo local preservado.")}
-            finally{session?.fill(0);watch.close();stop();authority.revoke(grant)}
+            finally{session?.fill(0);watch.close();stop();watchdog.interrupt();authority.revoke(grant)}
         }.start()
     }
     fun stop(){running.set(false);key.fill(0);runCatching{peer?.close()};runCatching{server?.close()}}
 }
-class TvLanReceiver(private val address:String,private val key:ByteArray,private val authority:ProtectedSessionAuthority,
-    private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val onFrame:(TvFrame)->Unit,private val onStatus:(String)->Unit){
+internal class TvLanReceiver(private val address:String,private val key:ByteArray,private val authority:ProtectedSessionAuthority,
+    private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val network:TvNetworkGate,private val onFrame:(TvFrame)->Unit,private val onStatus:(String)->Unit){
     private val target=protectedActionTarget("tv-lan-receive",address)
-    private fun permitted()=running.get()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
+    private fun permitted()=running.get()&&network.active()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
     private val running=AtomicBoolean(false)
     @Volatile private var socket:Socket?=null
     fun start(){
         if(!running.compareAndSet(false,true))return
         val watch=authority.watchForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
+        val watchdog=Thread{
+            try{
+                while(running.get()){
+                    if(!permitted()){
+                        if(running.get()){stop();onStatus("Sessão encerrada: rede ou autorização indisponível.")}
+                        break
+                    }
+                    Thread.sleep(100)
+                }
+            }catch(_:InterruptedException){Thread.currentThread().interrupt()}
+        }.apply{isDaemon=true;start()}
         Thread{
             var session:ByteArray?=null
             try{
                 val host=TvWire.privateIp(address)?:error("IP")
-                val s=Socket();socket=s;if(!permitted()){s.close();return@Thread};s.connect(InetSocketAddress(host,45831),5000);s.soTimeout=5000
+                val remote=InetAddress.getByName(host);check(network.accepts(remote))
+                val s=Socket(Proxy.NO_PROXY);socket=s;if(!permitted()){s.close();return@Thread};network.bind(s);check(permitted()&&network.accepts(remote));s.connect(InetSocketAddress(remote,45831),5000);s.soTimeout=5000
                 val input=DataInputStream(s.getInputStream());val out=DataOutputStream(s.getOutputStream())
                 val c=ByteArray(16);input.readFully(c);check(permitted());out.write(TvWire.proof(key,c));out.flush()
                 session=TvWire.sessionKey(key,c);key.fill(0)
@@ -74,7 +109,7 @@ class TvLanReceiver(private val address:String,private val key:ByteArray,private
                 }
                 if(running.get())onStatus("Sessão encerrada.")
             }catch(_:Exception){if(running.get())onStatus("Transmissão encerrada ou não autenticada.")}
-            finally{session?.fill(0);watch.close();stop();authority.revoke(grant)}
+            finally{session?.fill(0);watch.close();stop();watchdog.interrupt();authority.revoke(grant)}
         }.start()
     }
     fun stop(){running.set(false);key.fill(0);runCatching{socket?.close()}}

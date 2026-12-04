@@ -35,6 +35,8 @@ class TvReceiverActivity:ComponentActivity(){
                 OutlinedTextField(value=code,onValueChange={code=it.take(32)},label={Text("Chave de sessão")},enabled=!connected,visualTransformation=PasswordVisualTransformation())
                 OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável configurado neste aparelho")},enabled=!connected&&!busy,visualTransformation=PasswordVisualTransformation())
                 Button(enabled=!busy&&!connected&&TvWire.privateIp(ip)!=null&&code.length==32&&pin.length==6,onClick={
+                    val wifi=LanWifiScope.current(this@TvReceiverActivity)
+                    if(wifi==null||!wifi.peer(java.net.InetAddress.getByName(ip))){message="Celular fora da rede Wi-Fi atual.";return@Button}
                     val secret=TvWire.parseKey(code)?:return@Button;code="";val pass=pin.toCharArray();pin="";val address=ip;close();busy=true;val expected=authority.generation()
                     scope.launch{var handedOff=false;try{
                         val verified=withContext(Dispatchers.IO){vault.verify(pass)}
@@ -43,7 +45,8 @@ class TvReceiverActivity:ComponentActivity(){
                         if(issued==null){message="Autorização central recusada. Configure o PIN no aplicativo.";return@launch}
                         grant=issued;connected=true
                         var receiver:TvLanReceiver?=null
-                        val created=TvLanReceiver(address,secret,authority,issued,authority.securityContext(),{f->main.post{if(link===receiver&&authority.allows(issued,ProtectedScope.TV_LAN_DISPLAY,target))frame=f}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
+                        val security=authority.securityContext()
+                        val created=TvLanReceiver(address,secret,authority,issued,security,wifi.tvGate(),{f->main.post{if(link===receiver&&authority.decisionForContext(issued,ProtectedScope.TV_LAN_DISPLAY,target,security)==PolicyDecision.ALLOW&&wifi.active())frame=f}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
                         receiver=created;link=created;handedOff=true;created.start()
                     }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Conexão indisponível."}finally{if(!handedOff)secret.fill(0);pass.fill('\u0000');busy=false}}
                 }){Text("Conectar")}
