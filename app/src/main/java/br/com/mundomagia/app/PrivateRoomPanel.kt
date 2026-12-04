@@ -4,12 +4,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
-import br.com.mundomagia.domain.DuelMove
+import br.com.mundomagia.domain.*
 
-@Composable fun PrivateRoomPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun PrivateRoomPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val scope=rememberCoroutineScope()
     val active=remember{AtomicBoolean(false)}
     var generation by remember{mutableStateOf<Int?>(null)}
+    var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
+    var requestGate by remember{mutableStateOf<RequestGate?>(null)}
     var origin by remember{mutableStateOf("")};var roomId by remember{mutableStateOf("")}
     var key by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var leagueKey by remember { mutableStateOf("") }
@@ -18,9 +20,10 @@ import br.com.mundomagia.domain.DuelMove
     var room by remember{mutableStateOf<PrivateRoom?>(null)}
     var state by remember{mutableStateOf<PrivateRoomState?>(null)}
     var status by remember{mutableStateOf("Modo remoto opcional; nenhum servidor padrão.")}
-    fun clear(){active.set(false);room=null;state=null;key="";pin="";leagueKey="";standing=null;consent=false;generation=null}
+    fun clear(){authority.revoke(grant);grant=null;requestGate=null;active.set(false);room=null;state=null;key="";pin="";leagueKey="";standing=null;consent=false;generation=null}
     LaunchedEffect(stopEpoch){if(generation!=stopEpoch){clear()}}
-    DisposableEffect(Unit){onDispose{active.set(false)}}
+    DisposableEffect(Unit){onDispose{clear()}}
+    LaunchedEffect(requestGate){val current=requestGate?:return@LaunchedEffect;while(current.allowed())delay(100);if(requestGate===current){clear();status="Autorização encerrada; eventual sala remota expira."}}
     AccessibleSectionTitle("Sala privada de duelo virtual")
     Text("Servidor HTTPS próprio, convite único, sessão de cinco minutos. Com chave da liga, ambos os jogadores disputam uma partida com pontuação persistente. A arena local funciona sem servidor.")
     if(room==null){
@@ -37,12 +40,21 @@ import br.com.mundomagia.domain.DuelMove
             if(base==null){status="Endereço HTTPS inválido.";return@Button}
             val pass=pin.toCharArray();val auth=key;val target=roomId.ifBlank{null}
             val ranked = leagueKey.ifEmpty { null }
-            onStopAll();generation=stopEpoch+1;active.set(true);pin="";key="";leagueKey="";standing=null;busy=true
+            onStopAll();val expected=authority.generation();generation=expected;active.set(true);pin="";key="";leagueKey="";standing=null;busy=true
             scope.launch{try{
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                val access=ProtectedScope.REMOTE_ROOM
+                val bound=protectedActionTarget(base.toString(),target.orEmpty(),if(ranked==null)"unranked" else "ranked")
+                val issued=checkNotNull(authority.issue(expected,access,bound,verified&&active.get(),true))
+                grant=issued
+                check(authority.beginOnce(issued,access,bound))
+                val gate=HomeRequestGate(authority,issued,access,bound)
+                requestGate=gate
                 val connected=withContext(Dispatchers.IO){
-                    PrivateRoomAuthorization.connect(vault,pass,base,auth,target,{active.get()},rankingKey=ranked)
+                    PrivateRoomClient.connect(base,auth,target,ranked,gate){active.get()}
                 }
-                if(active.get()){room=connected;status="Sala autenticada. Atualize o estado para jogar."}
+                if(active.get()&&gate.allowed()){room=connected;status="Sala autenticada. Atualize o estado para jogar."}
+                else clear()
             }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="Sala indisponível ou convite recusado. Use a arena local."}finally{pass.fill('\u0000');busy=false}}
         }){Text("Autorizar e conectar")}
         OutlinedButton(enabled = !busy && consent && pin.length == 6 && PrivateRoomClient.validSecret(leagueKey), onClick = {
@@ -51,7 +63,8 @@ import br.com.mundomagia.domain.DuelMove
             val pass = pin.toCharArray()
             val credential = leagueKey
             onStopAll()
-            generation = stopEpoch + 1
+            val expected=authority.generation()
+            generation = expected
             active.set(true)
             pin = ""
             key = ""
@@ -60,16 +73,24 @@ import br.com.mundomagia.domain.DuelMove
             busy = true
             scope.launch {
                 try {
-                    val result = withContext(Dispatchers.IO) {
-                        PrivateRoomAuthorization.standing(vault, pass, base, credential) { active.get() }
+                    val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                    val access=ProtectedScope.REMOTE_RANKING
+                    val bound=protectedActionTarget(base.toString(),"ranking")
+                    val issued=checkNotNull(authority.issue(expected,access,bound,verified&&active.get(),true))
+                    grant=issued
+                    check(authority.beginOnce(issued,access,bound))
+                    val gate=HomeRequestGate(authority,issued,access,bound)
+                    requestGate=gate
+                    val result=withContext(Dispatchers.IO){
+                        PrivateRoomClient.standing(base,credential,gate){active.get()}
                     }
-                    if (active.get()) { standing = result; status = "Classificação confirmada." }
+                    if(active.get()&&gate.allowed()){standing=result;status="Classificação confirmada."}
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     if (active.get()) status = "Classificação indisponível ou não autorizada."
                 } finally {
-                    active.set(false)
+                    authority.revoke(grant);grant=null;requestGate=null;active.set(false)
                     pass.fill('\u0000')
                     busy = false
                 }
@@ -77,13 +98,14 @@ import br.com.mundomagia.domain.DuelMove
         }) { Text("Consultar minha classificação") }
     }else{
         val current=checkNotNull(room)
+        val gate=checkNotNull(requestGate)
         Text("Sala: "+current.room)
         current.invite?.takeIf{state?.joined!=true}?.let{Text("Convite de uso único: "+it)}
         fun execute(move:String?){
-            if(busy||!active.get())return
+            if(busy||!active.get()||!gate.allowed())return
             val turn=state?.turn;busy=true
-            scope.launch{try{val result=withContext(Dispatchers.IO){PrivateRoomClient.state(current,turn,move){active.get()}}
-                if(active.get()){state=result;status="Estado confirmado pelo servidor."}
+            scope.launch{try{val result=withContext(Dispatchers.IO){PrivateRoomClient.state(current,turn,move,gate){active.get()}}
+                if(active.get()&&gate.allowed()){state=result;status="Estado confirmado pelo servidor."}
             } catch (e: CancellationException) {
                 throw e
             } catch (_: RoomUnavailable) {
@@ -107,9 +129,9 @@ import br.com.mundomagia.domain.DuelMove
                 scope.launch {
                     try {
                         val result = withContext(Dispatchers.IO) {
-                            PrivateRoomClient.standing(current.endpoint, credential) { active.get() }
+                            PrivateRoomClient.standing(current.endpoint, credential,gate) { active.get() }
                         }
-                        if (active.get()) { standing = result; status = "Classificação confirmada." }
+                        if (active.get()&&gate.allowed()) { standing = result; status = "Classificação confirmada." }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
@@ -126,7 +148,7 @@ import br.com.mundomagia.domain.DuelMove
             for(move in DuelMove.entries)OutlinedButton(enabled=!busy&&s.joined&&s.outcome==null&&s.turn%2==current.role,onClick={execute(move.name)}){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Descansar"})}
         }
         OutlinedButton(enabled=!busy,onClick={
-            busy=true;scope.launch{try{val ok=withContext(Dispatchers.IO){PrivateRoomClient.leave(current){active.get()}};status=if(ok)"Sala encerrada." else "Encerramento não confirmado."}
+            busy=true;scope.launch{try{val ok=withContext(Dispatchers.IO){PrivateRoomClient.leave(current,gate){active.get()}};status=if(ok)"Sala encerrada." else "Encerramento não confirmado."}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Encerramento remoto não confirmado; sessão expira automaticamente."}finally{clear();busy=false}}
         }){Text("Encerrar sala")}
     }

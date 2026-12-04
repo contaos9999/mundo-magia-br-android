@@ -54,7 +54,16 @@ class RemoteRoomIntegrationTest{
             assertTrue(runCatching{PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,"0".repeat(64),host.room,{true},guestClient)}.isFailure)
             val guest=PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,checkNotNull(host.invite),host.room,{true},guestClient,guestMember)
             assertTrue(runCatching{guestClient.connect(base,checkNotNull(host.invite),host.room){true}}.isFailure)
-            assertTrue(runCatching{PrivateRoomClient.state(host,null,null){true}}.isFailure) // system TLS must reject fixture root
+            val central=ProtectedSessionAuthority{android.os.SystemClock.elapsedRealtime()}
+            val access=ProtectedScope.REMOTE_ROOM
+            val bound=protectedActionTarget(base.toString(),host.room,"fixture")
+            val g=checkNotNull(central.issue(central.generation(),access,bound,true,true))
+            val gate=HomeRequestGate(central,g,access,bound)
+            assertTrue(runCatching{PrivateRoomClient.state(host,null,null,gate){true}}.isFailure) // system TLS must reject fixture root
+            val guarded=PrivateRoomTransport(clientBuilder().build(),gate)
+            assertTrue(guarded.state(host,null,null){true}.joined)
+            central.revoke(g)
+            assertTrue(runCatching{guarded.state(host,null,null){true}}.isFailure)
             var recoveredState: PrivateRoomState? = null
             val movePosts = AtomicInteger()
             val disconnectedClient = PrivateRoomTransport(clientBuilder().addInterceptor { chain ->

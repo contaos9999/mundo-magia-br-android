@@ -150,7 +150,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
-                                        PrivateRoomPanel(pinVault, stopEpoch, ::stopAll)
+                                        PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions)
                                     }
                                     MagicSection.HOME -> {
                                         VirtualHomePanel(::stopAll)
@@ -161,7 +161,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
-                                        MatterCommissionPanel(pinVault,stopEpoch,::stopAll)
+                                        MatterCommissionPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
                                         IndependentMatterPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()

@@ -6,6 +6,9 @@ import java.security.MessageDigest
 enum class ProtectedScope(val maximumMs:Long) {
     LAN_DUEL(480_000),
     RESIDENTIAL_DIAGNOSTIC(30_000),
+    REMOTE_ROOM(300_000),
+    REMOTE_RANKING(30_000),
+    MATTER_PLATFORM_COMMISSION(15_000),
     MATTER_FABRIC(30_000),
     MATTER_DISCOVER(30_000),
     MATTER_TRUST_REVIEW(150_000),

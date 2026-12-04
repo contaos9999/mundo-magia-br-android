@@ -12,56 +12,71 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import br.com.mundomagia.domain.CommissioningGate
+import br.com.mundomagia.domain.*
 import com.google.android.gms.home.matter.Matter
 import com.google.android.gms.home.matter.commissioning.CommissioningRequest
 import kotlinx.coroutines.*
 
-@Composable fun MatterCommissionPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun MatterCommissionPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val scope=rememberCoroutineScope()
-    val gate=remember{CommissioningGate()}
+    var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var pin by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
     var consent by remember{mutableStateOf(false)};var external by remember{mutableStateOf(false)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
-    val epoch by rememberUpdatedState(stopEpoch)
+    fun cancel(){authority.revoke(grant);grant=null;sessionEpoch=null}
     var status by remember{mutableStateOf("Nenhum comissionamento iniciado.")}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
-        external=false;busy=false;gate.revoke()
+        external=false;busy=false;cancel()
         status=if(result.resultCode==Activity.RESULT_OK)"Android retornou RESULT_OK para comissionamento. Controle pelo app não comprovado."
         else "Comissionamento cancelado ou não confirmado."
     }
-    LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch&&!external){gate.revoke();consent=false;pin=""}}
+    LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch&&!external){cancel();busy=false;consent=false;pin=""}}
     DisposableEffect(owner){
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP&&!external){gate.revoke();consent=false;pin=""}}
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP&&!external){cancel();consent=false;pin=""}}
         owner.lifecycle.addObserver(observer)
-        onDispose{gate.revoke();owner.lifecycle.removeObserver(observer)}
+        onDispose{cancel();owner.lifecycle.removeObserver(observer)}
     }
     AccessibleSectionTitle("Matter — comissionamento Android",large=true)
     Text("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")})
     Button(enabled=!busy&&consent&&pin.length==6,onClick={
-        val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();sessionEpoch=stopEpoch+1
+        val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected
         scope.launch{
             try{
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                if(sessionEpoch!=epoch||!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)||!gate.arm(verified,true,SystemClock.elapsedRealtime())){
-                    busy=false;status="Autorização recusada.";return@launch
+                if(sessionEpoch!=expected)return@launch
+                val access=ProtectedScope.MATTER_PLATFORM_COMMISSION
+                val bound=protectedActionTarget("google-platform","launch-commissioning")
+                val issued=authority.issue(expected,access,bound,verified&&sessionEpoch==expected,true)
+                grant=issued
+                if(issued==null||!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)||
+                    !authority.beginOnce(issued,access,bound)){
+                    cancel();busy=false;status="Autorização recusada.";return@launch
                 }
                 status="Solicitando tela de configuração do Android."
-                Matter.getCommissioningClient(context).commissionDevice(CommissioningRequest.builder().build())
-                    .addOnSuccessListener{sender->
-                        if(sessionEpoch==epoch&&owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)&&gate.consume(SystemClock.elapsedRealtime())){
-                            try{external=true;launcher.launch(IntentSenderRequest.Builder(sender).build())}
-                            catch(_:Exception){external=false;busy=false;status="Tela de comissionamento indisponível."}
-                        }else{gate.revoke();busy=false;status="Autorização expirada ou cancelada."}
-                    }
-                    .addOnFailureListener{gate.revoke();busy=false;status="Serviço Matter indisponível ou solicitação recusada."}
-            }catch(e:CancellationException){throw e}catch(_:Exception){gate.revoke();busy=false;status="Não foi possível iniciar comissionamento."}finally{pass.fill('\u0000')}
+                val started=authority.dispatch(issued,access,bound){
+                    Matter.getCommissioningClient(context).commissionDevice(CommissioningRequest.builder().build())
+                        .addOnSuccessListener{sender->
+                            if(grant===issued){
+                                try{
+                                    val launched=authority.dispatch(issued,access,bound){
+                                        if(!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))false
+                                        else{external=true;launcher.launch(IntentSenderRequest.Builder(sender).build());true}
+                                    }
+                                    if(!launched){cancel();busy=false;status="Autorização expirada ou cancelada."}
+                                }catch(_:Exception){external=false;cancel();busy=false;status="Tela de comissionamento indisponível."}
+                            }
+                        }
+                        .addOnFailureListener{if(grant===issued){cancel();busy=false;status="Serviço Matter indisponível ou solicitação recusada."}}
+                    true
+                }
+                if(!started){cancel();busy=false;status="Autorização revogada."}
+            }catch(e:CancellationException){throw e}catch(_:Exception){cancel();busy=false;status="Não foi possível iniciar comissionamento."}finally{pass.fill('\u0000')}
         }
     }){Text("Abrir configuração Matter")}
-    OutlinedButton(enabled=!external,onClick={gate.revoke();sessionEpoch=null;pin="";consent=false;status="Autorização local revogada."}){Text("Revogar autorização local")}
+    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}){Text("Revogar autorização local")}
     Text(status)
 }

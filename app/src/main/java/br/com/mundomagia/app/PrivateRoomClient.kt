@@ -22,13 +22,14 @@ internal data class RoomStanding(val played: Int, val points: Int, val position:
 internal data class PrivateRoomState(val joined:Boolean,val turn:Int,val life:List<Int>,val shield:List<Boolean>,val outcome:String?)
 internal object PrivateRoomClient{
     private val secret=Regex("[0-9a-f]{64}")
-    private val transport=PrivateRoomTransport(OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build())
-    fun connect(base: HttpUrl, key: String, room: String?, rankingKey: String? = null, active: () -> Boolean) =
-        transport.connect(base, key, room, rankingKey, active)
-    fun standing(base: HttpUrl, rankingKey: String, active: () -> Boolean) = transport.standing(base, rankingKey, active)
-    fun state(room:PrivateRoom,turn:Int?,move:String?,active:()->Boolean)=transport.state(room,turn,move,active)
-    fun leave(room:PrivateRoom,active:()->Boolean)=transport.leave(room,active)
+    private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+        .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build()
+    private fun transport(gate:RequestGate)=PrivateRoomTransport(client,gate)
+    fun connect(base: HttpUrl, key: String, room: String?, rankingKey: String? = null,gate:RequestGate,active: () -> Boolean) =
+        transport(gate).connect(base, key, room, rankingKey, active)
+    fun standing(base: HttpUrl, rankingKey: String,gate:RequestGate,active: () -> Boolean) = transport(gate).standing(base, rankingKey, active)
+    fun state(room:PrivateRoom,turn:Int?,move:String?,gate:RequestGate,active:()->Boolean)=transport(gate).state(room,turn,move,active)
+    fun leave(room:PrivateRoom,gate:RequestGate,active:()->Boolean)=transport(gate).leave(room,active)
     fun endpoint(raw:String):HttpUrl?=runCatching{
         val url=raw.trim().toHttpUrlOrNull()?:return null
         url.takeIf{it.isHttps&&it.username.isEmpty()&&it.password.isEmpty()&&it.encodedPath=="/"&&it.query==null&&it.fragment==null&&it.port in listOf(443,8443)}
@@ -36,16 +37,25 @@ internal object PrivateRoomClient{
     fun validSecret(value:String)=secret.matches(value)
 }
 /** The only production instance uses platform TLS; tests may supply an isolated fixture client. */
-internal class PrivateRoomTransport(private val client:OkHttpClient){
+internal class PrivateRoomTransport(private val client:OkHttpClient,private val gate:RequestGate?=null){
     private fun validSecret(value:String)=PrivateRoomClient.validSecret(value)
     private fun request(base:HttpUrl,op:String,key:String,data:JSONObject,active:()->Boolean):JSONObject{
         require(active()&&base.isHttps&&validSecret(key)&&op in setOf("create","join","state","move","leave","ranking"))
         val url=base.newBuilder().addPathSegments("v1/"+op).build()
-        val call=client.newCall(Request.Builder().url(url).header("Authorization","Bearer "+key).header("Connection","close")
-            .post(data.toString().toRequestBody("application/json".toMediaType())).build())
+        val request=Request.Builder().url(url).header("Authorization","Bearer "+key).header("Connection","close")
+            .post(data.toString().toRequestBody("application/json".toMediaType())).build()
         check(active())
         try {
-            call.execute().use { response ->
+            if(gate!=null){
+                val result=GatedJsonCall.execute(client,request,active,gate,4096)
+                check(active()&&gate.allowed())
+                if(result.code in setOf(502,503,504))throw RoomUnavailable()
+                require(result.code==200)
+                return JSONObject(result.body)
+            }
+            // Explicitly injected isolated fixture transport only; production factory
+            // above always requires a non-null central gate.
+            client.newCall(request).execute().use { response ->
                 check(active())
                 if (response.code in setOf(502, 503, 504)) throw RoomUnavailable()
                 require(response.code == 200)
@@ -108,22 +118,10 @@ internal class PrivateRoomTransport(private val client:OkHttpClient){
 
 internal object PrivateRoomAuthorization{
     fun connect(vault:ParentPinVault,pin:CharArray,base:HttpUrl,key:String,room:String?,active:()->Boolean,
-                transport:PrivateRoomTransport?=null, rankingKey: String? = null):PrivateRoom{
+                transport:PrivateRoomTransport, rankingKey: String? = null):PrivateRoom{
         try{
             check(active()&&vault.verify(pin)&&active())
-            return if (transport == null) PrivateRoomClient.connect(base, key, room, rankingKey, active)
-            else transport.connect(base, key, room, rankingKey, active)
+            return transport.connect(base, key, room, rankingKey, active)
         }finally{pin.fill('\u0000')}
-    }
-    fun standing(
-        vault: ParentPinVault, pin: CharArray, base: HttpUrl, rankingKey: String,
-        active: () -> Boolean,
-    ): RoomStanding {
-        try {
-            check(active() && vault.verify(pin) && active())
-            return PrivateRoomClient.standing(base, rankingKey, active)
-        } finally {
-            pin.fill('\u0000')
-        }
     }
 }
