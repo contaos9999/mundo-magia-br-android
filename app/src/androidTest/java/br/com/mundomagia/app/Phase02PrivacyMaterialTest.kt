@@ -1,0 +1,80 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.mundomagia.domain.*
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyStore
+import java.util.UUID
+
+/** Synthetic, isolated records only. This exercises real Keystore/preferences,
+ * Room, the backup cipher and the existing diagnostic export boundary. */
+@RunWith(AndroidJUnit4::class)
+class Phase02PrivacyMaterialTest {
+    @Test fun persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val ns="privacy-test-"+UUID.randomUUID()
+        val pin="815703"
+        val canary="fixture-"+UUID.randomUUID()
+        val secret=canary.toCharArray()
+        val pass=("backup-fixture-"+UUID.randomUUID()).toCharArray()
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.100.27",
+            UUID.randomUUID().toString().replace("-","").repeat(2)))
+        val pinVault=ParentPinVault(ctx,ns)
+        val tvVault=TvCredentialVault(ctx)
+        val source=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        val destination=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        try{
+            assertTrue(pinVault.enroll(pin.toCharArray(),pin.toCharArray()))
+            assertTrue(tvVault.save(target,secret,true,tvVault.generation(target)))
+            val restored=checkNotNull(tvVault.read(target,true))
+            try{assertArrayEquals(secret,restored)}finally{restored.fill('\u0000')}
+            val prefsRoot=File(ctx.applicationInfo.dataDir,"shared_prefs")
+            val pinXml=File(prefsRoot,ns+".xml").readText()
+            assertFalse(pinXml.contains(">"+pin+"</string>"))
+            assertFalse(pinXml.contains("value=\""+pin+"\""))
+            val tvXml=File(prefsRoot,"tv_pairing_private.xml").readText()
+            assertFalse(tvXml.contains(canary))
+            val id=UUID.randomUUID().toString()
+            source.dao().createProfile(ProfileRow(id,"Aprendiz","LEFT"))
+            val encrypted=LocalBackup.export(source,pass)
+            val plain=BackupCipher.decrypt(encrypted,pass)
+            try{
+                val json=JSONObject(plain.toString(Charsets.UTF_8))
+                assertEquals(setOf("schema","profiles","attempts","favorites","school","duels","adventures","games","spells","practicePreferences"),json.keys().asSequence().toSet())
+                assertEquals(setOf("id","nickname","handedness"),json.getJSONArray("profiles").getJSONObject(0).keys().asSequence().toSet())
+                assertFalse(json.toString().contains(canary))
+                assertFalse(json.toString().contains("\""+pin+"\""))
+                val diagnostic=DiagnosticEnvelope.encode(DiagnosticReport.create(DiagnosticMode.PHYSICAL_LAB,
+                    android.os.Build.VERSION.SDK_INT,CasterKind.entries.first(),true,82,"token="+canary,2,133))
+                // A token-like string must not be copied to a diagnostics export.
+                assertFalse(diagnostic.contains(canary))
+                assertTrue(DiagnosticEnvelope.verify(diagnostic))
+                for(field in listOf("token","pin","rawAudio")){
+                    val forged=JSONObject(json.toString()).put(field,canary).toString().toByteArray(Charsets.UTF_8)
+                    try{
+                        val bad=BackupCipher.encrypt(forged,pass)
+                        try{assertTrue(runCatching{LocalBackup.restore(destination,bad,pass)}.isFailure)}
+                        finally{bad.fill(0)}
+                        assertTrue(destination.dao().profiles().isEmpty())
+                    }finally{forged.fill(0)}
+                }
+                assertEquals(1,LocalBackup.restore(destination,encrypted,pass))
+                assertEquals(id,destination.dao().profiles().single().id)
+            }finally{plain.fill(0);encrypted.fill(0)}
+        }finally{
+            source.close();destination.close();secret.fill('\u0000');pass.fill('\u0000')
+            tvVault.revoke(target,true)
+            ctx.deleteSharedPreferences(ns)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}
+        }
+        Unit
+    }
+}

@@ -32,7 +32,14 @@ class RemoteRoomIntegrationTest{
             .sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).proxy(Proxy.NO_PROXY)
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .callTimeout(8, TimeUnit.SECONDS)
-        fun client() = PrivateRoomTransport(clientBuilder().build())
+        fun fixtureGate():RequestGate{
+            val a=ProtectedSessionAuthority{100L}
+            val access=ProtectedScope.REMOTE_ROOM
+            val target=protectedActionTarget("isolated-room-fixture")
+            val g=checkNotNull(a.issue(a.generation(),access,target,true,true))
+            return HomeRequestGate(a,g,access,target)
+        }
+        fun client() = PrivateRoomTransport(clientBuilder().build(),fixtureGate())
         val base=checkNotNull(PrivateRoomClient.endpoint("https://10.0.2.2:8443/"))
         assertNull(PrivateRoomClient.endpoint("http://10.0.2.2:8443/"))
         val hostClient=client();val guestClient=client()
@@ -74,7 +81,7 @@ class RemoteRoomIntegrationTest{
                     throw IOException("Fixture drops the response after the server accepts the move")
                 }
                 response
-            }.build())
+            }.build(),fixtureGate())
             val local=VirtualDuel("lab","host","guest",1000)
             val moves=listOf(DuelMove.DEFEND,DuelMove.ATTACK,DuelMove.REST,DuelMove.ATTACK,DuelMove.ATTACK,DuelMove.DEFEND,DuelMove.ATTACK,DuelMove.REST)
             var turn=0
@@ -129,5 +136,15 @@ class RemoteRoomIntegrationTest{
         }finally{
             for(ns in listOf(a,b)){ctx.deleteSharedPreferences(ns);KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}}
         }
+    }
+}
+
+internal object PrivateRoomAuthorization{
+    fun connect(vault:ParentPinVault,pin:CharArray,base:HttpUrl,key:String,room:String?,active:()->Boolean,
+                transport:PrivateRoomTransport, rankingKey: String? = null):PrivateRoom{
+        try{
+            check(active()&&vault.verify(pin)&&active())
+            return transport.connect(base, key, room, rankingKey, active)
+        }finally{pin.fill('\u0000')}
     }
 }

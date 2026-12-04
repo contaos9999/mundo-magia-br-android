@@ -7,12 +7,74 @@ import okhttp3.Request
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import java.util.concurrent.atomic.AtomicInteger
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.SocketTimeoutException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLServerSocket
+import javax.net.ssl.SSLSocket
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GatedJsonCallTest {
+    @Test fun realDiagnosticHttpsResponseAfterRevocationCannotConfirmOrStartAnotherCall(){
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}
+            .filterIsInstance<Inet4Address>().firstOrNull{
+                ResidentialDiagnosticEndpoint.parse("https://"+it.hostAddress,"switch.plug")!=null
+            })
+        val host=checkNotNull(local.hostAddress)
+        val cert=HeldCertificate.Builder().commonName("isolated diagnostic fixture")
+            .addSubjectAlternativeName(host).rsa2048().build()
+        val serverTls=HandshakeCertificates.Builder().heldCertificate(cert).build()
+        val clientTls=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val client=OkHttpClient.Builder().sslSocketFactory(clientTls.sslSocketFactory(),clientTls.trustManager)
+            .proxy(java.net.Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+            .retryOnConnectionFailure(false).callTimeout(15,TimeUnit.SECONDS).build()
+        val workers=Executors.newFixedThreadPool(2)
+        val arrived=CountDownLatch(1);val release=CountDownLatch(1)
+        val a=ProtectedSessionAuthority{android.os.SystemClock.elapsedRealtime()}
+        val secret="isolated-diagnostic-fixture".toCharArray()
+        try{
+            (serverTls.sslContext().serverSocketFactory
+                .createServerSocket(0,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=6000
+                val target=checkNotNull(ResidentialDiagnosticEndpoint.parse("https://"+host+":"+server.localPort,"switch.plug"))
+                val scope=ProtectedScope.RESIDENTIAL_DIAGNOSTIC
+                val bound=protectedActionTarget(target.base,target.entity,"READ")
+                val grant=checkNotNull(a.issue(a.generation(),scope,bound,true,true))
+                val gate=HomeRequestGate(a,grant,scope,bound)
+                val receiver=workers.submit<Boolean>{
+                    (server.accept() as SSLSocket).use{socket->
+                        socket.soTimeout=5000;socket.startHandshake()
+                        val reader=socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                        check(reader.readLine()?.startsWith("GET /api/states/switch.plug ")==true)
+                        while(true){val line=reader.readLine()?:error("Incomplete HTTP");if(line.isEmpty())break}
+                        arrived.countDown();check(release.await(5,TimeUnit.SECONDS))
+                        runCatching{
+                            val data="""{"entity_id":"switch.plug","state":"on","attributes":{"device_class":"outlet"}}""".toByteArray()
+                            socket.outputStream.write(("HTTP/1.1 200 OK\r\nContent-Length: "+data.size+"\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                            socket.outputStream.write(data);socket.outputStream.flush()
+                        }
+                    }
+                    server.soTimeout=900
+                    try{server.accept().use{};false}catch(_:SocketTimeoutException){true}
+                }
+                val pending=workers.submit<String?>{ResidentialDiagnostic.read(target,secret,{true},gate,client)}
+                assertTrue("authorized diagnostic did not reach TLS fixture",arrived.await(8,TimeUnit.SECONDS))
+                a.revoke(grant)
+                assertNull(pending.get(3,TimeUnit.SECONDS))
+                assertNull(ResidentialDiagnostic.read(target,secret,{true},gate,client))
+                release.countDown()
+                assertTrue("unexpected second connection",receiver.get(5,TimeUnit.SECONDS))
+            }
+        }finally{a.revokeAll();release.countDown();workers.shutdownNow();secret.fill('\u0000');client.connectionPool.evictAll();client.dispatcher.executorService.shutdown()}
+    }
     @Test fun versionedContextIsCheckedByActualDiagnosticConsumer(){
         val a=ProtectedSessionAuthority{100L}
         a.bindProfile("profile-a")

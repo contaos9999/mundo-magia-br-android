@@ -1982,5 +1982,61 @@
     "method": "profileChangeRevokesCurrentGrantAndCancelsPendingIssuance",
     "scope": "Contexto central de perfil e consumidor autoridade, revogação e tentativa atrasada; XML anterior autenticado no HEAD 0b315f3. Contrato completo, persistência e consumidores adicionais pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VersionedSecurityContextTest",
+    "method": "invalidOldMissingAndForeignContextsCannotDispatchOrRegisterCancellation",
+    "scope": "Autoridade real: versão válida, anterior/futura, ausência, contexto inválido, outro perfil/instância, revogação. Não comprova todos consumidores Android.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-098",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.GatedJsonCallTest",
+    "method": "versionedContextIsCheckedByActualDiagnosticConsumer",
+    "scope": "Diagnóstico residencial usa gate e contexto versionado; port HTTP fixture. Exportador de diagnóstico e integração completa M34 permanecem pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.GatedJsonCallTest",
+    "method": "diagnosticAndIndependentMatterCannotDispatchRevokedGrant",
+    "scope": "Recusa PIN incorreto e grant revogado em diagnóstico e Matter independente; não comprova perfil infantil ou todos transportes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.GatedJsonCallTest",
+    "method": "realDiagnosticHttpsResponseAfterRevocationCannotConfirmOrStartAnotherCall",
+    "scope": "TLS local real, revogação depois de GET, sem confirmação nem conexão seguinte; não prova todos transportes ou comando físico em trânsito.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+    "scope": "Inspeção XML real de cofres, backup descriptografado, allowlist, rejeição de campos injetados, diagnóstico sanitizado. Não comprova captura de áudio bruto padrão nem toda a persistência.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+    "scope": "Prova de armazenamento e exportação de dados sintéticos; captura de tráfego offline e áudio real ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-100",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+    "scope": "Backup real Room/cifra, dados sensíveis fora do schema e recusa transacional de campo inválido. Não comprova contrato SecurityContext completo.",
+    "coverage": "PARTIAL"
   }
 ]

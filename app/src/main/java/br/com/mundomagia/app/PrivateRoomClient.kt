@@ -36,8 +36,8 @@ internal object PrivateRoomClient{
     }.getOrNull()
     fun validSecret(value:String)=secret.matches(value)
 }
-/** The only production instance uses platform TLS; tests may supply an isolated fixture client. */
-internal class PrivateRoomTransport(private val client:OkHttpClient,private val gate:RequestGate?=null){
+/** Production uses platform TLS; isolated tests may supply fixture TLS. All requests require a gate. */
+internal class PrivateRoomTransport(private val client:OkHttpClient,private val gate:RequestGate){
     private fun validSecret(value:String)=PrivateRoomClient.validSecret(value)
     private fun request(base:HttpUrl,op:String,key:String,data:JSONObject,active:()->Boolean):JSONObject{
         require(active()&&base.isHttps&&validSecret(key)&&op in setOf("create","join","state","move","leave","ranking"))
@@ -46,23 +46,11 @@ internal class PrivateRoomTransport(private val client:OkHttpClient,private val 
             .post(data.toString().toRequestBody("application/json".toMediaType())).build()
         check(active())
         try {
-            if(gate!=null){
-                val result=GatedJsonCall.execute(client,request,active,gate,4096)
-                check(active()&&gate.allowed())
-                if(result.code in setOf(502,503,504))throw RoomUnavailable()
-                require(result.code==200)
-                return JSONObject(result.body)
-            }
-            // Explicitly injected isolated fixture transport only; production factory
-            // above always requires a non-null central gate.
-            client.newCall(request).execute().use { response ->
-                check(active())
-                if (response.code in setOf(502, 503, 504)) throw RoomUnavailable()
-                require(response.code == 200)
-                val source = checkNotNull(response.body).source()
-                require(!source.request(4097))
-                return JSONObject(source.readUtf8())
-            }
+            val result=GatedJsonCall.execute(client,request,active,gate,4096)
+            check(active()&&gate.allowed())
+            if(result.code in setOf(502,503,504))throw RoomUnavailable()
+            require(result.code==200)
+            return JSONObject(result.body)
         } catch (e: javax.net.ssl.SSLException) {
             throw e
         } catch (_: IOException) {
@@ -116,12 +104,3 @@ internal class PrivateRoomTransport(private val client:OkHttpClient,private val 
     fun leave(room:PrivateRoom,active:()->Boolean)=request(room.endpoint,"leave",room.token,JSONObject().put("room",room.room),active).getBoolean("closed")
 }
 
-internal object PrivateRoomAuthorization{
-    fun connect(vault:ParentPinVault,pin:CharArray,base:HttpUrl,key:String,room:String?,active:()->Boolean,
-                transport:PrivateRoomTransport, rankingKey: String? = null):PrivateRoom{
-        try{
-            check(active()&&vault.verify(pin)&&active())
-            return transport.connect(base, key, room, rankingKey, active)
-        }finally{pin.fill('\u0000')}
-    }
-}
