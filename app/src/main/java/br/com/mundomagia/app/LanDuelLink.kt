@@ -146,7 +146,19 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         val watchdog=Thread({watch()},"mmb-lan-watch").apply{isDaemon=true;start()}
         Thread({
             try{work()}
-            catch(_:Exception){if(running.getAndSet(false))onStatus("Partida encerrada ou autenticação recusada; sem retomada automática.")}
+            catch(_:Exception){
+                // The accept poll may observe network loss before the watchdog.
+                // Preserve the specific reason and close before publishing it.
+                if(running.getAndSet(false)){
+                    val reason=when{
+                        !runCatching{active()}.getOrDefault(false)->"Partida encerrada: rede Wi-Fi indisponível."
+                        now()>=phaseDeadline.get()->"Partida encerrada: prazo da sessão excedido."
+                        else->"Partida encerrada ou autenticação recusada; sem retomada automática."
+                    }
+                    closeTransport()
+                    onStatus(reason)
+                }
+            }
             finally{stop();watchdog.interrupt()}
         },"mmb-lan-duel").start()
     }
