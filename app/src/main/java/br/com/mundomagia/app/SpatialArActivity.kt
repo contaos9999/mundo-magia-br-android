@@ -27,8 +27,8 @@ class SpatialArActivity:ComponentActivity(){
     private lateinit var renderer:SpatialRenderer
     private lateinit var label:TextView
     private val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
-    private var security:SecurityContext?=null
-    private var settings:LocalPreferences?=null
+    @Volatile private var security:SecurityContext?=null
+    @Volatile private var settings:LocalPreferences?=null
     private fun permitted()=authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY&&authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion
     private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok)label.text="Permissão concedida. Toque novamente em Abrir AR." else fallback("Câmera recusada.")}
     override fun onCreate(savedInstanceState:Bundle?){
@@ -61,11 +61,13 @@ class SpatialArActivity:ComponentActivity(){
         val open=Button(this).apply{
             text="Abrir AR local"
             setOnClickListener{
+                val requested=authority.securityContext()
                 lifecycleScope.launch{
                     try{
-                        settings=LocalPreferencesStore(this@SpatialArActivity).read()
-                        if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return@launch
-                        security=authority.securityContext()
+                        val loaded=LocalPreferencesStore(this@SpatialArActivity).read()
+                        if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)||authority.decisionForLocalContext(requested)!=PolicyDecision.LOCAL_ONLY)return@launch
+                        settings=loaded
+                        security=requested
                         if(permitted())startAr() else fallback("Política de movimento não autoriza AR.")
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){fallback("Preferências locais indisponíveis.")}
                 }
