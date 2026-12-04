@@ -30,9 +30,8 @@ object DirectMatterCrl {
             .getParameterSpec(ECParameterSpec::class.java)
     }
     data class Stamp(val number:BigInteger,val thisUpdate:Long,val nextUpdate:Long,val digest:String)
-    class Proof internal constructor(val stamp:Stamp,val issuerDigest:String,val issuerKeyId:String,private val revoked:Set<BigInteger>){
+    class Proof internal constructor(override val stamp:Stamp,override val issuerDigest:String,override val issuerKeyId:String,private val revoked:Set<BigInteger>):MatterCrlEvidence{
         fun contains(serial:BigInteger)=serial in revoked
-        fun fresh(now:Long)=now>=stamp.thisUpdate&&now<stamp.nextUpdate
         fun serials():Set<BigInteger> = revoked.toSet()
     }
     // Minimal strict DER reader for extension values. No indefinite or nonminimal lengths.

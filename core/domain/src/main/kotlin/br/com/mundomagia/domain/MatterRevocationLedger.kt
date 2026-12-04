@@ -2,11 +2,11 @@ package br.com.mundomagia.domain
 
 import java.math.BigInteger
 
-/** Stores the last accepted full direct CRL per issuer, not per device or URL. */
+/** Stores the last accepted complete CRL per actual signer, not per device or URL. */
 object MatterRevocationLedger {
-    data class Record(val issuerKeyId:String,val proof:DirectMatterCrl.Proof)
+    data class Record(val issuerKeyId:String,val proof:MatterCrlEvidence)
     const val MAX_CANDIDATES=4
-    private const val MAX_RECORDS=2*MAX_CANDIDATES
+    private const val MAX_RECORDS=4*MAX_CANDIDATES
     const val CLOCK_KEY="mmb/crl-clock"
     fun key(issuerKeyId:String):String {
         require(issuerKeyId.matches(Regex("[0-9a-f]{40}")))

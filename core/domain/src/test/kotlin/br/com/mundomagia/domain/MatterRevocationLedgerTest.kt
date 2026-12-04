@@ -32,7 +32,7 @@ class MatterRevocationLedgerTest {
         store.putAll(changes)
         val before=store.toMap()
         assertFails{MatterRevocationLedger.coherentRecords(listOf(root,root.copy(proof=proof(8))))}
-        assertFails{MatterRevocationLedger.coherentRecords(List(9){root})}
+        assertFails{MatterRevocationLedger.coherentRecords(List(17){root})}
         assertFails{MatterRevocationLedger.updates(listOf(root.copy(proof=proof(8)),pai1.copy(proof=proof(6,issuer=pai1.issuerKeyId)),pai2),now,store::get)}
         assertEquals(before,store)
         assertFails{MatterRevocationLedger.updates(merged,now+100,store::get)}

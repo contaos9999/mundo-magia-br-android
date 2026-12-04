@@ -10,7 +10,7 @@ import java.util.Date
  */
 class MatterChainEvidence private constructor(
     private val paa:X509Certificate, private val pai:X509Certificate,
-    private val paaProof:DirectMatterCrl.Proof, private val paiProof:DirectMatterCrl.Proof,
+    private val paaProof:MatterRevocationCoverage, private val paiProof:MatterRevocationCoverage,
     private val vendor:Int, private val product:Int,
     private val observedWall:Long, private val observedElapsed:Long
 ){
@@ -21,7 +21,7 @@ class MatterChainEvidence private constructor(
         val wallAge=wall-observedWall;val elapsedAge=elapsed-observedElapsed
         require(wallAge<=MAX_AGE&&elapsedAge<=MAX_AGE&&kotlin.math.abs(wallAge-elapsedAge)<=CLOCK_TOLERANCE)
         paa.checkValidity(Date(wall));pai.checkValidity(Date(wall))
-        paaProof.fresh(wall)&&paiProof.fresh(wall)&&!paaProof.contains(pai.serialNumber)
+        paaProof.covers(pai,wall)&&paiProof.fresh(wall)&&!paaProof.contains(pai)
     }.getOrDefault(false)
     fun rootFor(skid:ByteArray,wall:Long,elapsed:Long):ByteArray?{
         if(skid.size!=20||!current(wall,elapsed))return null
@@ -33,15 +33,14 @@ class MatterChainEvidence private constructor(
         val dac=DirectMatterCrl.certificate(dacDer)
         requireRole(dac,Role.DAC,wall)
         require(DirectMatterCrl.matterId(dac,false)==vendor&&DirectMatterCrl.matterId(dac,true)==product)
-        require(dac.getExtensionValue(CRL_DP)==null) // partitions not supported yet
+        require(paiProof.covers(dac,wall))
         signedBy(dac,pai)
-        !paiProof.contains(dac.serialNumber)
+        !paiProof.contains(dac)
     }.getOrDefault(false)
     private enum class Role{PAA,PAI,DAC}
     companion object {
         private const val MAX_AGE=300_000L
         private const val CLOCK_TOLERANCE=30_000L
-        private const val CRL_DP="2.5.29.31"
         private const val SIG="1.2.840.10045.4.3.2"
         private val critical=setOf("2.5.29.19","2.5.29.15","2.5.29.14","2.5.29.35")
         private fun requireRole(cert:X509Certificate,role:Role,wall:Long){
@@ -75,6 +74,11 @@ class MatterChainEvidence private constructor(
          */
         fun reviewedDirectChainOrNull(paa:X509Certificate,pai:X509Certificate,
             paaProof:DirectMatterCrl.Proof,paiProof:DirectMatterCrl.Proof,
+            vendor:Int,product:Int,observedWall:Long,observedElapsed:Long):MatterChainEvidence? =
+            reviewedChainOrNull(paa,pai,MatterRevocationCoverage.direct(paaProof),MatterRevocationCoverage.direct(paiProof),vendor,product,observedWall,observedElapsed)
+
+        fun reviewedChainOrNull(paa:X509Certificate,pai:X509Certificate,
+            paaProof:MatterRevocationCoverage,paiProof:MatterRevocationCoverage,
             vendor:Int,product:Int,observedWall:Long,observedElapsed:Long):MatterChainEvidence?{
             require(vendor in 1..65535&&product in 1..65535&&observedWall>=0&&observedElapsed>=0)
             requireRole(paa,Role.PAA,observedWall);requireRole(pai,Role.PAI,observedWall)
@@ -82,11 +86,10 @@ class MatterChainEvidence private constructor(
             if(paa.getExtensionValue("2.5.29.35")!=null)require(DirectMatterCrl.authorityKeyId(paa)==DirectMatterCrl.subjectKeyId(paa))
             require(DirectMatterCrl.matterId(paa,false) in listOf(null,vendor)&&DirectMatterCrl.matterId(paa,true)==null)
             require(DirectMatterCrl.matterId(pai,false)==vendor&&DirectMatterCrl.matterId(pai,true) in listOf(null,product))
-            require(pai.getExtensionValue(CRL_DP)==null)
             signedBy(pai,paa)
-            require(paaProof.issuerDigest==DirectMatterCrl.digest(paa.encoded)&&paiProof.issuerDigest==DirectMatterCrl.digest(pai.encoded))
-            require(paaProof.fresh(observedWall)&&paiProof.fresh(observedWall))
-            if(paaProof.contains(pai.serialNumber))return null
+            require(paaProof.authorityDigest==DirectMatterCrl.digest(paa.encoded)&&paiProof.authorityDigest==DirectMatterCrl.digest(pai.encoded))
+            require(paaProof.covers(pai,observedWall)&&paiProof.fresh(observedWall))
+            if(paaProof.contains(pai))return null
             return MatterChainEvidence(paa,pai,paaProof,paiProof,vendor,product,observedWall,observedElapsed)
         }
     }
