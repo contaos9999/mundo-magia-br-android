@@ -269,13 +269,15 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     }
     private fun emergencyStop() {
         pendingReport=null;pendingReportUri=null
-        stopAll()
-        emergencyStatus = runCatching { LightingScheduleVault(this).revoke() }.fold(
-            onSuccess = { "Sessões encerradas. Confira se os efeitos físicos cessaram." },
-            onFailure = { "Sessões locais encerradas. Revogação da programação não confirmada." },
-        )
+        val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this),::closeLocalSessions)
+        emergencyStatus=when{
+            stopped.local&&stopped.schedule->"Sessões encerradas. Confira se os efeitos físicos cessaram."
+            !stopped.schedule->"Revogação da programação não confirmada; confira os equipamentos."
+            else->"Programação revogada; encerramento de uma sessão local não confirmado."
+        }
     }
-    private fun stopAll(){stopEpoch=protectedSessions.revokeAll();speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    private fun stopAll(){closeLocalSessions(protectedSessions.revokeAll())}
+    private fun closeLocalSessions(epoch:Int){stopEpoch=epoch;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }

@@ -55,6 +55,57 @@ class ResidentialSafetyMaterialTest{
         assertEquals(3,ResidentialGrant(scene,1000).execute(true,true,port,{1002},{wall-12*3600000L},{true}).remaining)
         assertEquals(listOf("light.a"),port.writes)
     }
+    @Test fun emergencyStopCoordinatesLiveSceneQueueAndRealPersistedScheduleEvenOnLocalFailure(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(context)
+        val defs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=defs.getStringSet("definitions",null)?.toSet()
+        val prefs=context.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+        val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val work=androidx.work.WorkManager.getInstance(context)
+        val synthetic=scene.copy(steps=listOf(ResidentialStep("light.a",true)),window=SceneWindow(0,1439,"UTC"))
+        val now=System.currentTimeMillis()
+        val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+        val plan=LightingSchedule(synthetic,720,setOf(tomorrow.dayOfWeek.value),now,android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(context))
+        val secret="emergency-synthetic-token".toCharArray()
+        try{
+            vault.revoke()
+            assertTrue(defs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(synthetic))).commit())
+            val install=checkNotNull(a.issue(a.generation(),ProtectedScope.SCHEDULE_INSTALL,scheduleInstallTarget(plan,""),true,true))
+            assertTrue(vault.installAuthorized(plan,secret,"",vault.generation(),a,install,a.securityContext()){true})
+            val id=checkNotNull(prefs.getString("id",null))
+            assertTrue(vault.configured())
+            assertNull(vault.claim(id,plan)) // outside authorized time
+            a.revoke(install)
+            val scope=ProtectedScope.RESIDENTIAL_SCENE
+            val target=protectedActionTarget(ResidentialSceneStorage.encode(scene),"false","")
+            val grant=checkNotNull(a.issue(a.generation(),scope,target,true,true))
+            val live=a.securityContext()
+            var stopped:EmergencyStopCoordinator.Result?=null
+            val port=FixturePort(onWrite={
+                stopped=EmergencyStopCoordinator.stop(a,vault){error("Synthetic close failure")}
+            })
+            val start=android.os.SystemClock.elapsedRealtime()
+            val run=ResidentialGrant(scene,start)
+            val report=run.executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,target,live){true}
+            assertEquals(EmergencyStopCoordinator.Result(false,true),stopped)
+            assertEquals(listOf("light.a"),port.writes)
+            assertEquals(2,report.remaining)
+            assertEquals(HomeResult.REQUESTED_UNCONFIRMED,report.steps.single().result.result)
+            assertFalse(a.allows(grant,scope,target))
+            assertFalse(vault.configured());assertNull(vault.read(id))
+            assertFalse(vault.occurrenceGate(id,123L){true}.dispatch{fail("Revoked schedule dispatched");true})
+            assertEquals(3,ResidentialGrant(scene,start).executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,target,live){true}.remaining)
+            assertEquals(listOf("light.a"),port.writes)
+        }finally{
+            a.revokeAll();secret.fill('\u0000');vault.revoke()
+            work.cancelUniqueWork("mmb-lighting-schedule").result.get(10,java.util.concurrent.TimeUnit.SECONDS)
+            val edit=defs.edit()
+            if(original==null)edit.remove("definitions")else edit.putStringSet("definitions",original)
+            edit.commit()
+        }
+    }
+
     @Test fun m10SceneConsumerRejectsAbsentOldInvalidAndWrongContextBeforeAnyProviderCall(){
         val a=ProtectedSessionAuthority{1000L}
         a.bindProfile("a")

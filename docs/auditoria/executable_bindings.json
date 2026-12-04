@@ -2270,5 +2270,13 @@
     "method": "vendorProbeConsumesContextWithActualPinnedTlsAndNoUnauthorizedSocket",
     "scope": "Sonda Samsung produtiva consome contexto explícito, TLS pinado real em fixture, rejeições sem socket; LG/Android TV e demais adaptadores ainda não homologados integralmente.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "emergencyStopCoordinatesLiveSceneQueueAndRealPersistedScheduleEvenOnLocalFailure",
+    "scope": "Coordenador usado pelo botão de emergência, fila real ResidentialGrant com porta controlada, programação cifrada e WorkManager reais fora do horário; revoga contexto e registro mesmo em falha de cleanup, recusa novas operações. Falta prova UI e ocorrência ativa via transporte real.",
+    "coverage": "PARTIAL"
   }
 ]

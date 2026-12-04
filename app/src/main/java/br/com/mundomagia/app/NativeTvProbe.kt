@@ -22,9 +22,10 @@ object NativeTvProbe {
         val target=protectedActionTarget(e.brand.name,e.ip,e.fingerprint,"read")
         if(grant==null||!active()||authority.decisionForContext(grant,ProtectedScope.TV_READ,target,security)!=PolicyDecision.ALLOW)return NativeTvObservation.UNAVAILABLE
         val gate=HomeRequestGate(authority,grant,ProtectedScope.TV_READ,target,security)
-        return probe(e,trust,{active()&&gate.allowed()},gate)
+        return probeGated(e,trust,{active()&&gate.allowed()},gate)
     }
-    internal fun probe(e:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean,gate:RequestGate?=null):NativeTvObservation=try{
+    internal fun probe(e:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean):NativeTvObservation=probeGated(e,trust,active,null)
+    private fun probeGated(e:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean,gate:RequestGate?):NativeTvObservation=try{
         check(active()&&pinned(e,trust.certificate))
         val ssl=trust.context()
         if(e.brand==NativeTvBrand.SAMSUNG){
