@@ -5,8 +5,11 @@ import tempfile
 import unittest
 import zipfile
 from copy import deepcopy
+from unittest.mock import patch
 from pathlib import Path
 from fetch_case_evidence import PRODUCERS, artifact_ids, extract, fetch, receipt_attempt, select_producers, verify_archive
+
+from reuse_verified_matter_artifact import api as matter_api, token_envelope
 
 HEAD = "a" * 40
 RUN = "100"
@@ -120,6 +123,29 @@ class ProvenanceTests(unittest.TestCase):
                     elif mode == "duplicate_id": rec["artifactId"] = bad["artifacts"]["android-test-results-35"]["artifactId"]
                     else: del bad["artifacts"]["android-test-results-35"]
                     with self.assertRaises(ValueError): receipt_attempt(bad, IDENTITY, "case-evidence-android-35", "android", "35")
+
+
+class MatterTokenEnvelopeTests(unittest.TestCase):
+    def test_legacy_and_stateless_synthetic_tokens(self):
+        for token in ("ghs_fixture123", "ghs_12345_eyJhbGciOiJSUzI1NiJ9.eyJmb28iOiJiYXIifQ.sig-_fixture"):
+            with self.subTest(token=token):
+                self.assertTrue(token_envelope(token))
+                with patch.dict("os.environ", {"GH_TOKEN": token}), patch("reuse_verified_matter_artifact.subprocess.run") as run:
+                    run.return_value.stdout = b"{}"
+                    self.assertEqual({}, matter_api("/actions/runs/123"))
+                    argv = run.call_args.args[0]
+                    self.assertNotIn(token, " ".join(argv))
+                    self.assertIn(("Authorization: Bearer " + token).encode(), run.call_args.kwargs["input"])
+                    self.assertNotIn("--location-trusted", argv)
+
+    def test_reject_config_or_header_injection_before_curl(self):
+        for token in ("", "a\nb", "a\rb", "a b", "a\tb", 'a"b', "a\\b", "aé", "a:b", "a\x00b"):
+            with self.subTest(token=repr(token)):
+                self.assertFalse(token_envelope(token))
+                with patch.dict("os.environ", {"GH_TOKEN": token}), patch("reuse_verified_matter_artifact.subprocess.run") as run:
+                    with self.assertRaisesRegex(ValueError, "invalid token envelope"):
+                        matter_api("/actions/runs/123")
+                    run.assert_not_called()
 
 
 if __name__ == "__main__":

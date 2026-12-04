@@ -6,6 +6,7 @@ Any changed build input, expired artifact, or digest mismatch fails closed.
 import hashlib
 import json
 import os
+import re
 from pathlib import Path, PurePosixPath
 import stat
 import subprocess
@@ -57,11 +58,18 @@ def inputs(mode):
         require(got==expected,"Previously verified input changed: "+path)
 
 
+def token_envelope(token):
+    # Validate only the ASCII characters safe in the curl config/header, not JWT
+    # claims or token length. GitHub installation tokens can now use base64url
+    # segments separated by dots (ghs_APPID_JWT).
+    return bool(re.fullmatch(r"[A-Za-z0-9_.-]+", token))
+
+
 def api(path, output=None):
     # curl strips Authorization on cross-origin redirects by default. Never use
     # --location-trusted. Supply secret via stdin, not command-line arguments.
     token=os.environ["GH_TOKEN"]
-    require(token and all(c.isalnum() or c=="_" for c in token),"invalid token envelope")
+    require(token_envelope(token),"invalid token envelope")
     command=["curl","--fail","--silent","--show-error","--location","--max-redirs","2",
              "--proto","=https","--proto-redir","=https","--max-time","180","--config","-",
              "https://api.github.com/repos/"+REPO+path]
