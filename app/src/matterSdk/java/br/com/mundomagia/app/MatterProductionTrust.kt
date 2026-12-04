@@ -6,6 +6,7 @@ import br.com.mundomagia.domain.DirectMatterCrl
 import br.com.mundomagia.domain.MatterChainEvidence
 import br.com.mundomagia.domain.MatterCrlPointIdentity
 import br.com.mundomagia.domain.MatterRevocationLedger
+import br.com.mundomagia.domain.MatterTrustWindow
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import java.io.ByteArrayOutputStream
 import java.net.Inet4Address
@@ -153,19 +154,23 @@ internal object MatterProductionTrust {
         return r
     }
     class Session internal constructor(private val chains:List<MatterChainEvidence>,private val cdKeys:List<ByteArray>,
-        private val authorized:()->Boolean):AttestationTrustStoreDelegate{
-        val chainCount:Int get()=chains.size
-        fun cdTrustKeys():List<ByteArray> = cdKeys.map{it.clone()}
+        private val window:MatterTrustWindow,private val authorized:()->Boolean):AttestationTrustStoreDelegate{
+        private fun active():Boolean=authorized()&&window.isCurrent(System.currentTimeMillis(),SystemClock.elapsedRealtime())
+        val chainCount:Int get()=if(active())chains.size else 0
+        fun cdTrustKeys():List<ByteArray> {
+            check(active())
+            return cdKeys.map{it.clone()}
+        }
         override fun getProductAttestationAuthorityCert(skid:ByteArray):ByteArray?{
-            if(!authorized())return null
+            if(!active())return null
             val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
             val roots=chains.mapNotNull{it.rootFor(skid,wall,elapsed)}.distinctBy{DirectMatterCrl.digest(it)}
-            return roots.singleOrNull()
+            return roots.singleOrNull().takeIf{active()}
         }
         override fun hasCurrentRevocationEvidence(dac:ByteArray,pai:ByteArray):Boolean{
-            if(!authorized())return false
+            if(!active())return false
             val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
-            return chains.any{it.checkDevice(dac,pai,wall,elapsed)}&&authorized()
+            return chains.any{it.checkDevice(dac,pai,wall,elapsed)}&&active()
         }
     }
     /** Collect a bounded set of candidate PAIs for the QR VID/PID, not a device-provided trust anchor. */
@@ -188,7 +193,10 @@ internal object MatterProductionTrust {
                 cert.verify(cdRoot.publicKey)
                 cert.encoded
             }.distinctBy{DirectMatterCrl.digest(it)}
-            require(cdKeys.isNotEmpty()&&cdKeys.all{DirectMatterCrl.certificate(it).notAfter.time>now+300_000})
+            require(cdKeys.isNotEmpty())
+            val cdCertificates=cdKeys.map{DirectMatterCrl.certificate(it)}+cdRoot
+            val cdExpiry=cdCertificates.minOf{it.notAfter.time}
+            require(cdExpiry>now+300_000)
             val eligible=rows.filter{!it.getBoolean("isPAA")&&it.getInt("vid")==vendor&&it.getInt("pid") in setOf(0,product)&&
                 runCatching{url(it.getString("dataURL"),crlHosts);true}.getOrDefault(false)}
             require(eligible.size in 1..MatterRevocationLedger.MAX_CANDIDATES)
@@ -229,6 +237,8 @@ internal object MatterProductionTrust {
             t.checkActive()
             val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
             require(wall>=now&&wall-now<=120_000)
+            cdCertificates.forEach{it.checkValidity(Date(wall))}
+            val window=MatterTrustWindow(wall,elapsed,cdExpiry)
             // All candidates share one observation time. Any malformed or incomplete chain aborts.
             // A correctly signed CRL revoking a PAI is still durably recorded, but its chain is excluded.
             val chains=candidates.mapNotNull{c->
@@ -241,7 +251,8 @@ internal object MatterProductionTrust {
             t.checkActive()
             check(storage.recordRevocationEvidence(records,wall))
             t.checkActive()
-            return if(chains.isNotEmpty()&&storage.healthy())Session(chains,cdKeys,authorized) else null
+            return if(chains.isNotEmpty()&&storage.healthy()&&window.isCurrent(System.currentTimeMillis(),SystemClock.elapsedRealtime()))
+                Session(chains,cdKeys,window,authorized) else null
         }catch(_:Exception){return null}
         finally{t.close()}
     }
