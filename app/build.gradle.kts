@@ -10,7 +10,7 @@ val interopDir=providers.gradleProperty("mmbMatterInteropFixtureDir").orNull?.le
 if(interopDir!=null){
     require(matterSdkDir!=null)
     val public=interopDir.resolve("matter-virtual-lab")
-    val expected=setOf("paa.der","pai.der","dac.der","cd-signer.der","paa.crl","pai.crl")
+    val expected=setOf("paa.der","pai.der","dac.der","cd.der","paa.crl","pai.crl")
     require(interopDir.list()?.toSet()==setOf("matter-virtual-lab")&&public.list()?.toSet()==expected)
     require(expected.all{public.resolve(it).isFile&&public.resolve(it).length() in 1..8192})
 }
