@@ -30,7 +30,7 @@ object DirectMatterCrl {
             .getParameterSpec(ECParameterSpec::class.java)
     }
     data class Stamp(val number:BigInteger,val thisUpdate:Long,val nextUpdate:Long,val digest:String)
-    class Proof internal constructor(val stamp:Stamp,val issuerDigest:String,private val revoked:Set<BigInteger>){
+    class Proof internal constructor(val stamp:Stamp,val issuerDigest:String,val issuerKeyId:String,private val revoked:Set<BigInteger>){
         fun contains(serial:BigInteger)=serial in revoked
         fun fresh(now:Long)=now>=stamp.thisUpdate&&now<stamp.nextUpdate
         fun serials():Set<BigInteger> = revoked.toSet()
@@ -131,6 +131,6 @@ object DirectMatterCrl {
             require(entry.revocationReason!=java.security.cert.CRLReason.REMOVE_FROM_CRL)
             require(revoked.add(entry.serialNumber))
         }
-        return Proof(stamp,digest(issuer.encoded),revoked.toSet())
+        return Proof(stamp,digest(issuer.encoded),subjectKeyId(issuer),revoked.toSet())
     }
 }

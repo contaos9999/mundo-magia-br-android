@@ -31,6 +31,7 @@ object MatterRevocationLedger {
         require(records.size in 1..MAX_RECORDS)
         val unique=linkedMapOf<String,Record>()
         for(record in records){
+            require(record.issuerKeyId==record.proof.issuerKeyId)
             key(record.issuerKeyId)
             val previous=unique.putIfAbsent(record.issuerKeyId,record)
             if(previous!=null)require(previous.proof.issuerDigest==record.proof.issuerDigest&&previous.proof.stamp==record.proof.stamp)
@@ -46,6 +47,7 @@ object MatterRevocationLedger {
         require(lastWall==null||now>=lastWall)
         val result=linkedMapOf(CLOCK_KEY to now.toString())
         for((id,proof) in records){
+            require(id==proof.issuerKeyId)
             val k=key(id)
             require(proof.fresh(now))
             val next=proof.stamp
