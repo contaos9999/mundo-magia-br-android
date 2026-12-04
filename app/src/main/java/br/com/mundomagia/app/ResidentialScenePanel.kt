@@ -119,12 +119,13 @@ internal object ResidentialSceneStorage {
                 }
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
-                    val ha by lazy{HomeAssistantTransport(secret,permitted,HomeRequestGate(authority,authorized,access,boundTarget))}
-                    val hue by lazy{HueLightAdapter(secret,cert,permitted)}
+                    val gate=HomeRequestGate(authority,authorized,access,boundTarget)
+                    val ha by lazy{HomeAssistantTransport(secret,permitted,gate)}
+                    val hue by lazy{HueLightAdapter(secret,cert,permitted,gate)}
                     fun nativeTarget(step:ResidentialStep)=checkNotNull(NativeMatterSceneTarget.parse(s.base,step.resource))
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
                     fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
-                    fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted)}==true
+                    fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted,gate)}==true
                     if(s.provider==SceneProvider.INDEPENDENT_MATTER){
                         val discovered=IndependentMatterClient.discover(s.base,String(secret),permitted).map{it.first}.toSet()
                         require(s.steps.all{it.resource in discovered}&&permitted())
@@ -136,7 +137,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.read(
                                 s.base, String(secret), step.resource, permitted,
                             ).on
-                            SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
+                            SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted,gate))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
                             SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->if(brand(step))ha.readPowerForScene(endpoint(step),step.on) else null
                         }
@@ -148,7 +149,7 @@ internal object ResidentialSceneStorage {
                             ).confirmed
                             SceneProvider.HA->permitted()&&ha.power(endpoint(step),step.on)
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&permitted()&&ha.power(endpoint(step),step.on)
-                            SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted)&&ha.power(endpoint(step),step.on)
+                            SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted,gate)&&ha.power(endpoint(step),step.on)
                         }
                     }
                     ResidentialGrant(s,started).execute(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,permitted)

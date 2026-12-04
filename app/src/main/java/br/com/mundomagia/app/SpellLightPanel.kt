@@ -55,9 +55,10 @@ import java.util.UUID
                     if (authority.generation() == generation) status = "Nenhum comando autorizado."
                     return@launch
                 }
-                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,permitted) else HaLightAdapter(secret,permitted,HomeRequestGate(authority,authorized,access,boundTarget))
+                val gate=HomeRequestGate(authority,authorized,access,boundTarget)
+                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,permitted,gate) else HaLightAdapter(secret,permitted,gate)
                 val result=withContext(Dispatchers.IO){
-                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,permitted))HomeObservation(HomeResult.BLOCKED,null)
+                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,permitted,gate))HomeObservation(HomeResult.BLOCKED,null)
                     else LightDispatch.execute(target,accepted,adapter,permitted)
                 }
                 if(permitted())status=when(result.result){HomeResult.CONFIRMED->"Estado confirmado: "+result.state;HomeResult.BLOCKED->"Ação bloqueada: autorização ou vínculo Matter não confirmado.";else->"Sem confirmação. Nenhum reenvio."}
