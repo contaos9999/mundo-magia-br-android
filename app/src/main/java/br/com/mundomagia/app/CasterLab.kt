@@ -10,9 +10,18 @@ import br.com.mundomagia.domain.*
 
 /** Explicit lab session; no raw writes, no replay, no home automation. All methods run on main. */
 @SuppressLint("MissingPermission")
-class CasterLab(private val abort: () -> Unit) {
+class CasterLab(private val authority:ProtectedSessionAuthority,private val abort: () -> Unit) {
     private val main=Handler(Looper.getMainLooper())
     private val security=LabSecurity()
+    private var centralGrant:ProtectedSessionAuthority.Grant?=null
+    private var centralTarget:String?=null
+    private var centralWatch:AutoCloseable?=null
+    fun authorizationGeneration()=authority.generation()
+    private fun centralActive()=centralTarget?.let{authority.allows(centralGrant,ProtectedScope.CASTER_LAB,it)}==true
+    private fun clearCentral(){
+        val grant=centralGrant;centralGrant=null;centralTarget=null
+        centralWatch?.close();centralWatch=null;authority.revoke(grant)
+    }
     private var expiry:Runnable?=null
     var connectionToken by mutableStateOf(0L); private set
     private fun now()=android.os.SystemClock.elapsedRealtime()
@@ -29,7 +38,7 @@ class CasterLab(private val abort: () -> Unit) {
     var capturing by mutableStateOf(false);private set
     private var contacts=false
     fun beginExample():Boolean{
-        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||capturing||!security.active(now()))return false
+        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||capturing||!(centralActive()&&security.active(now())))return false
         capture=IndexedImuCapture();captureStart=now();capturedCount=0;capturing=true;startImu()
         // A synchronous failure may reset the link; do not advertise a capture
         // when the start command was not accepted by the Android transport.
@@ -45,19 +54,19 @@ class CasterLab(private val abort: () -> Unit) {
     private fun <T> finishCapture(consume: (IndexedImuCapture) -> T?): T? {
         if(!capturing)return null
         cancelCaptureDeadline()
-        val eligible=capturing&&authorized&&subscribed&&contacts&&!busy&&security.active(now())&&now()-captureStart in 0..10000
+        val eligible=capturing&&authorized&&subscribed&&contacts&&!busy&&(centralActive()&&security.active(now()))&&now()-captureStart in 0..10000
         val f=if(eligible)capture?.let(consume) else null
         capture=null;capturing=false;capturedCount=0
         // A pending GATT write cannot be followed by a reliable stop command.
         // Tear down the lab session rather than leave an unowned IMU stream.
-        if(busy||!authorized||!security.active(now())){if(gatt!=null)abort()}else stopImu()
+        if(busy||!authorized||!(centralActive()&&security.active(now()))){if(gatt!=null)abort()}else stopImu()
         return f
     }
     fun discardExample(){
         val wasCapturing=capturing
         cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0
         if(!wasCapturing)return
-        if(busy||!authorized||!subscribed||!security.active(now())){
+        if(busy||!authorized||!subscribed||!(centralActive()&&security.active(now()))){
             if(gatt!=null)abort()
         }else stopImu()
     }
@@ -76,6 +85,7 @@ class CasterLab(private val abort: () -> Unit) {
     var usb by mutableStateOf("Desconhecido"); private set
     private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; busy=false }
     fun reset() {
+        clearCentral()
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); gatt=null; command=null; notify=null; battery=null; kind=null
         cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
@@ -99,21 +109,28 @@ class CasterLab(private val abort: () -> Unit) {
         status="Serviço identificado; confirme seu dispositivo e habilite notificações"
     }
     internal fun wandAddress():String?=if(kind==CasterKind.WAND)runCatching{gatt?.device?.address}.getOrNull()else null
-    fun grant(token:Long,verified:Boolean):Boolean {
-        if(!security.grant(token,verified,now()) || gatt==null)return false
+    fun grant(token:Long,verified:Boolean,expectedGeneration:Int):Boolean {
+        val device=gatt?:return false
+        if(authorized||token!=connectionToken||authority.generation()!=expectedGeneration)return false
+        val target=protectedActionTarget("caster",device.device.address,token.toString(),kind?.name.orEmpty())
+        val grant=authority.issue(expectedGeneration,ProtectedScope.CASTER_LAB,target,verified,true)?:return false
+        if(!security.grant(token,verified,now())){authority.revoke(grant);return false}
+        centralGrant=grant;centralTarget=target
+        centralWatch=authority.watchRevocation(grant,ProtectedScope.CASTER_LAB,target){main.post{if(centralGrant===grant)revoke()}}
+        if(centralWatch==null){clearCentral();security.revoke();return false}
         authorized=true;expiry?.let(main::removeCallbacks)
         val task=Runnable{revoke()};expiry=task;main.postDelayed(task,300000)
         return true
     }
-    fun revoke(){security.revoke();authorized=false;if(gatt!=null)abort()}
+    fun revoke(){clearCentral();security.revoke();authorized=false;if(gatt!=null)abort()}
     private fun permitted(action:LabAction):Boolean {
-        if(!security.active(now())){if(authorized)revoke();return false}
+        if(!(centralActive()&&security.active(now()))){if(authorized)revoke();return false}
         return security.allow(action,Source.REAL,now(),subscribed)
     }
     private fun start(message:String, operation:()->Boolean) {
-        if(busy || gatt==null || !authorized) return
+        if(busy || gatt==null || !authorized || !centralActive()) return
         busy=true; status=message
-        val ok=try { operation() } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
+        val ok=try { centralTarget?.let{authority.dispatch(centralGrant,ProtectedScope.CASTER_LAB,it,operation)}==true } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
         if(!ok){clearPending(); abort(); status="Operação recusada; reconecte";return}
         pending=Runnable {clearPending();abort();status="Tempo excedido; reconecte sem repetir automaticamente"}
         main.postDelayed(pending!!,5000)
@@ -129,7 +146,7 @@ class CasterLab(private val abort: () -> Unit) {
         }
     }
     fun onDescriptor(g:BluetoothGatt,d:BluetoothGattDescriptor,code:Int) {
-        if(g!==gatt || !busy || d.uuid!=CasterProtocol.cccd || d.characteristic!==notify)return
+        if(g!==gatt || !centralActive() || !busy || d.uuid!=CasterProtocol.cccd || d.characteristic!==notify)return
         subscribed=code==BluetoothGatt.GATT_SUCCESS
         finish(subscribed,"Notificações habilitadas; ainda sem homologação")
     }
@@ -139,7 +156,7 @@ class CasterLab(private val abort: () -> Unit) {
         start("Consultando bateria"){g.readCharacteristic(c)}
     }
     fun onRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,code:Int) {
-        if(g!==gatt || !busy || c!==battery)return
+        if(g!==gatt || !centralActive() || !busy || c!==battery)return
         batteryPercent=if(code==BluetoothGatt.GATT_SUCCESS) CasterProtocol.battery(value) else null
         finish(code==BluetoothGatt.GATT_SUCCESS,"Bateria: "+(batteryPercent?.let{"$it%"}?:"formato não reconhecido"))
     }
@@ -152,7 +169,7 @@ class CasterLab(private val abort: () -> Unit) {
         }
     }
     fun onWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,code:Int) {
-        if(g!==gatt || !busy || c!==command)return
+        if(g!==gatt || !centralActive() || !busy || c!==command)return
         finish(code==BluetoothGatt.GATT_SUCCESS,"Envio concluído no Android; efeito físico não confirmado")
     }
     fun firmwareQuery()=send(LabAction.FIRMWARE,CasterProtocol.firmware())
@@ -163,7 +180,7 @@ class CasterLab(private val abort: () -> Unit) {
     fun clearLed()=send(LabAction.LED_CLEAR,CasterProtocol.clear())
     fun vibrate()=send(LabAction.VIBRATION,kind?.let(CasterProtocol::vibrate))
     fun onNotification(g:BluetoothGatt,c:BluetoothGattCharacteristic,p:ByteArray) {
-        if(g!==gatt || c!==notify || !subscribed || !authorized || !security.active(now()))return
+        if(g!==gatt || c!==notify || !subscribed || !authorized || !(centralActive()&&security.active(now())))return
         val k=kind?:return
         when(val report=CasterProtocol.decode(k,p)){
             is CasterReport.Firmware -> firmware=report.version
