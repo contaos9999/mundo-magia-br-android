@@ -63,11 +63,13 @@ class NativeMatterVirtualInteropTest {
         require(InstrumentationRegistry.getArguments().getString("mmbVirtualHost")=="10.0.2.2")
         require(Build.HARDWARE in setOf("ranchu","goldfish"))
         val context=inst.targetContext.applicationContext
+        require(BuildConfig.MATTER_VIRTUAL_LAB&&context.packageName=="br.com.mundomagia.app.matterlab")
         fun fixture(name:String)=inst.context.assets.open("matter-virtual-lab/"+name).use{it.readBytes().also{raw->require(raw.size in 1..8192)}}
         val root=DirectMatterCrl.certificate(fixture("paa.der"))
         val pai=DirectMatterCrl.certificate(fixture("pai.der"))
         val dac=fixture("dac.der")
         val cd=fixture("cd.der")
+        val signer=fixture("cd-signer.der")
         val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
         val rootProof=DirectMatterCrl.verify(fixture("paa.crl"),root,wall)
         val paiProof=DirectMatterCrl.verify(fixture("pai.crl"),pai,wall)
@@ -103,9 +105,9 @@ class NativeMatterVirtualInteropTest {
             check(platform.getBLEManager()!=null)
             storage.confirmFabric(controller.compressedFabricId)
             resolver.instance.set(String.format(Locale.ROOT,"%016X-%016X",controller.compressedFabricId,node))
-            // Use only the SDK's built-in development CD verifier for this test VID.
-            // Do not register an arbitrary self-signed CD signer or override native attestation.
-            controller.setAttestationTrustStoreDelegate(trust)
+            // Only the isolated x86_64 lab derivative accepts this explicit pinned
+            // development signer. The production SDK continues to reject it.
+            controller.setAttestationTrustStoreDelegate(trust,listOf(signer))
             controller.setCompletionListener(object:ChipDeviceController.CompletionListener{
                 override fun onConnectDeviceComplete(){}
                 override fun onStatusUpdate(status:Int){}

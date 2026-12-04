@@ -99,6 +99,7 @@ def generate(output, chip_cert):
     if not 1 <= len(raw) <= 8192 or raw[0] != 0x30:
         raise ValueError('invalid signed CD envelope')
     (public/'cd.der').write_bytes(raw)
+    (public/'cd-signer.der').write_bytes(der(x509.load_pem_x509_certificate(cert.read_bytes())))
     provider['certification_declaration'] = raw.hex()
     target = output/'dac-provider.json'
     target.write_text(json.dumps(provider,separators=(',',':'))+'\n')

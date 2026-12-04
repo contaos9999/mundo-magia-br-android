@@ -30,6 +30,7 @@ on:
       - 'scripts/run_matter_virtual_android.sh'
       - 'scripts/run_matter_sdk_android_tests.sh'
       - 'scripts/build_matter_virtual_light.sh'
+      - 'scripts/build_matter_virtual_android_sdk.sh'
       - 'scripts/reuse_verified_matter_artifact.py'
       - 'app/src/matterInteropAndroidTest/**'
       - 'scripts/fetch_matter_revocation_points.py'
@@ -213,9 +214,40 @@ jobs:
           name: matter-sdk-${{ matrix.abi }}
           path: matter-sdk/
           if-no-files-found: error
+  virtual-sdk-x64:
+    if: ${{ always() && !cancelled() && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.java-deps.result == 'success' || (needs.java-deps.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
+    needs: java-deps
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/project-chip/chip-build-android@sha256:5cd6396f5426f9a74ab7258f4037c6d63e1b48b3c3c88ccbab20403335ac8f8d
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        with:
+          name: matter-java-dependencies
+          path: ${{ runner.temp }}/mmb-matter-java-deps
+      - uses: actions/download-artifact@v4
+        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        with:
+          name: matter-java-dependencies
+          run-id: 47235425432
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/mmb-matter-java-deps
+      - name: Build distinct emulator-only x64 SDK
+        shell: bash
+        run: bash scripts/build_matter_virtual_android_sdk.sh "$GITHUB_WORKSPACE/matter-virtual-native" "$RUNNER_TEMP/mmb-matter-java-deps"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matter-virtual-native-emulator-only
+          path: matter-virtual-native/
+          if-no-files-found: error
   package-and-load:
-    if: ${{ always() && !cancelled() && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.upstream.result == 'success' || (needs.upstream.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
-    needs: upstream
+    if: ${{ always() && !cancelled() && needs.virtual-sdk-x64.result == 'success' && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.upstream.result == 'success' || (needs.upstream.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
+    needs: [upstream, virtual-sdk-x64]
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
@@ -240,6 +272,10 @@ jobs:
           name: matter-sdk-x86_64
           path: sdk-x64
       - run: python3 scripts/assemble_matter_android_sdk.py sdk-arm sdk-x64 "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
+      - uses: actions/download-artifact@v4
+        with:
+          name: matter-virtual-native-emulator-only
+          path: ${{ runner.temp }}/mmb-matter-virtual-native
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -299,6 +335,11 @@ jobs:
           name: embedded-sdk-evidence
           path: |
             app/build/outputs/androidTest-results/connected/
+            app/build/matter-virtual-lab/outputs/androidTest-results/connected/
+            ${{ runner.temp }}/mmb-matter-virtual-native/SHA256SUMS
+            ${{ runner.temp }}/mmb-matter-virtual-native/purpose.txt
+            ${{ runner.temp }}/mmb-matter-virtual-native/base-patch.sha256
+            ${{ runner.temp }}/mmb-matter-virtual-native/builder.sha256
             ${{ runner.temp }}/mmb-standard-sdk-tests/
             ${{ runner.temp }}/mmb-matter/SHA256SUMS
             ${{ runner.temp }}/mmb-matter/revision.txt
