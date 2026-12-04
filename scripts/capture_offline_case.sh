@@ -58,6 +58,7 @@ stop() {
     adb -s "$serial" shell kill -INT "$remote_pid"
     sleep 1
     adb -s "$serial" pull "$remote" "$out/$1.pcap"
+    adb -s "$serial" pull "$remote.log" "$out/$1-capture-stats.txt"
     adb -s "$serial" shell rm -f "$remote" "$remote.log"
     remote_pid="";remote=""
   else
@@ -73,7 +74,7 @@ stop() {
 start control
 adb -s "$serial" shell ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 || true
 stop control
-test -s "$out/control-ip.txt"
+grep -E '10\.0\.2\.2: ICMP echo request' "$out/control-ip.txt" >/dev/null
 # Leave the network enabled; disabling it would not prove absence of attempts.
 start offline
 adb -s "$serial" shell am instrument -w -e mmbCapture true -e class "$test" "$runner" | tee "$out/instrumentation.txt"
@@ -89,3 +90,6 @@ if [[ "$count" != 0 ]]; then
 fi
 echo 'ZERO OBSERVED IP PACKETS IN THIS CAPTURE WINDOW ONLY; coverage and provider attribution still required.' | tee -a "$out/result.txt"
 if [[ "$backend" != device-any ]]; then exit 1; fi
+for stats in "$out/control-capture-stats.txt" "$out/offline-capture-stats.txt"; do
+  grep -Eq '^0 packets? dropped by kernel' "$stats" || { echo "UNADJUDICATED: packet drop statistics unavailable or nonzero" >> "$out/result.txt"; exit 1; }
+done

@@ -48,18 +48,18 @@ if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 35 ]]; then
   (
     set -euo pipefail
     serial="$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2=="device" {print $1}')"
-    [[ "$serial" =~ ^emulator-[0-9]+$ ]]
-    if ! command -v tcpdump >/dev/null; then sudo apt-get install -y --no-install-recommends tcpdump; fi
+    [[ "$serial" =~ ^emulator-[0-9]+$ ]] || exit 2
+    if ! command -v tcpdump >/dev/null; then sudo apt-get install -y --no-install-recommends tcpdump || exit 3; fi
     # Connected Gradle may uninstall the test APK; reinstall the already-built artifacts.
     if ! adb -s "$serial" shell pm list instrumentation | grep -F 'br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner'; then
-      adb -s "$serial" install -r -t app/build/outputs/apk/debug/app-debug.apk
-      adb -s "$serial" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+      adb -s "$serial" install -r -t app/build/outputs/apk/debug/app-debug.apk || exit 4
+      adb -s "$serial" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 5
     fi
-    adb -s "$serial" shell pm revoke br.com.mundomagia.app android.permission.RECORD_AUDIO
+    adb -s "$serial" shell pm revoke br.com.mundomagia.app android.permission.RECORD_AUDIO || exit 6
     for case in 'OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated' 'OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort' 'Phase02PrivacyMaterialTest#deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture'; do
       name="${case##*#}"
       rc=0
-      bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" > "$out/$name.log" 2>&1 || rc=$?
+      timeout 120s bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" > "$out/$name.log" 2>&1 || rc=$?
       printf '%s exit=%s\n' "$case" "$rc" >> "$out/capture-index.txt"
     done
   ) || printf 'UNADJUDICATED: setup failed (exit=%s)\n' "$?" >> "$out/capture-index.txt"
