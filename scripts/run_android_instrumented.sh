@@ -55,13 +55,18 @@ if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 35 ]]; then
       adb -s "$serial" install -r -t app/build/outputs/apk/debug/app-debug.apk || exit 4
       adb -s "$serial" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 5
     fi
+    if ! timeout 90s bash scripts/prepare_offline_capture.sh "$serial" "$out/backend" > "$out/backend-setup.log" 2>&1; then
+      printf "UNADJUDICATED: device-wide capture backend unavailable\n" >> "$out/capture-index.txt"
+      exit 7
+    fi
     adb -s "$serial" shell pm revoke br.com.mundomagia.app android.permission.RECORD_AUDIO || exit 6
     for case in 'OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated' 'OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort' 'Phase02PrivacyMaterialTest#deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture'; do
       name="${case##*#}"
       rc=0
-      timeout 120s bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" > "$out/$name.log" 2>&1 || rc=$?
+      timeout 120s bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" "$out/backend/command.txt" > "$out/$name.log" 2>&1 || rc=$?
       printf '%s exit=%s\n' "$case" "$rc" >> "$out/capture-index.txt"
     done
+    adb -s "$serial" shell rm -rf /data/local/tmp/mmb-capture-tool || true
   ) || printf 'UNADJUDICATED: setup failed (exit=%s)\n' "$?" >> "$out/capture-index.txt"
   test -s "$out/capture-index.txt" || printf 'UNADJUDICATED: no capture receipt\n' > "$out/capture-index.txt"
 fi
