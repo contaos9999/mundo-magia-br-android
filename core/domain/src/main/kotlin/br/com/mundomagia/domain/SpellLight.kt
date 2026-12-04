@@ -39,6 +39,7 @@ object LightDispatch {
         if(!adapter.set(target,op==LightOperation.ON))return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         val observed=adapter.read(target)
+        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
         return HomeObservation(if(observed==(op==LightOperation.ON))HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,observed?.let{if(it)"on" else "off"})
     }
 }

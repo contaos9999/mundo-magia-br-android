@@ -19,13 +19,13 @@ object MatterRegistry {
     }
     fun verify(target:LightTarget,token:CharArray,active:()->Boolean):Boolean=
         verifyBound(target.base,target.resource,"matter",token,active,null)
-    internal fun verify(target:LightTarget,token:CharArray,active:()->Boolean,gate:HomeRequestGate):Boolean=
+    internal fun verify(target:LightTarget,token:CharArray,active:()->Boolean,gate:RequestGate):Boolean=
         verifyBound(target.base,target.resource,"matter",token,active,gate)
     fun verifyEntity(base:String,entity:String,platform:String,token:CharArray,active:()->Boolean):Boolean=
         verifyBound(base,entity,platform,token,active,null)
-    internal fun verifyEntity(base:String,entity:String,platform:String,token:CharArray,active:()->Boolean,gate:HomeRequestGate):Boolean=
+    internal fun verifyEntity(base:String,entity:String,platform:String,token:CharArray,active:()->Boolean,gate:RequestGate):Boolean=
         verifyBound(base,entity,platform,token,active,gate)
-    private fun verifyBound(base:String,entity:String,platform:String,token:CharArray,active:()->Boolean,gate:HomeRequestGate?):Boolean{
+    private fun verifyBound(base:String,entity:String,platform:String,token:CharArray,active:()->Boolean,gate:RequestGate?):Boolean{
         fun permitted()=active()&&(gate?.allowed()?:true)
         fun dispatch(send:()->Boolean)=if(gate!=null)gate.dispatch{permitted()&&send()} else permitted()&&send()
         if(!permitted()||platform !in setOf("matter","samsungtv","webostv","androidtv_remote")||

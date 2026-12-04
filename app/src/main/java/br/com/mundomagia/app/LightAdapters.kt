@@ -17,14 +17,14 @@ import java.security.SecureRandom
 
 class HaLightAdapter private constructor(private val transport:HomeAssistantTransport):LightAdapter {
     constructor(token:CharArray,active:()->Boolean):this(HomeAssistantTransport(token,active))
-    internal constructor(token:CharArray,active:()->Boolean,gate:HomeRequestGate):this(HomeAssistantTransport(token,active,gate))
+    internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(HomeAssistantTransport(token,active,gate))
     private fun ep(t:LightTarget)=HomeEndpoint.parse(t.base,t.resource)!!
     override fun read(target:LightTarget):Boolean?=when(transport.read(ep(target))){"on"->true;"off"->false;else->null}
     override fun set(target:LightTarget,on:Boolean)=transport.power(ep(target),on)
 }
 /** Direct CLIP v2. Trust restricted to an independently verified exact leaf certificate, on the configured private IP. No TOFU. */
 class HueLightAdapter internal constructor(private val key:CharArray,private val fingerprint:String,
-    private val active:()->Boolean,private val gate:HomeRequestGate?):LightAdapter {
+    private val active:()->Boolean,private val gate:RequestGate?):LightAdapter {
     constructor(key:CharArray,fingerprint:String,active:()->Boolean):this(key,fingerprint,active,null)
     private fun permitted()=active()&&(gate?.allowed()?:true)
     private fun matches(cert:X509Certificate):Boolean{

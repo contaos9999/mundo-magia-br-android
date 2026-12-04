@@ -38,6 +38,18 @@ class SpellLightTest {
         attempts.forEach{assertNull(it.get(5,java.util.concurrent.TimeUnit.SECONDS))}
     } finally {pool.shutdownNow()}
  }
+ @Test fun revocationDuringReadbackCannotConfirm(){
+    var authorized=true
+    var writes=0
+    val adapter=object:LightAdapter{
+        override fun set(target:LightTarget,on:Boolean):Boolean{writes++;return true}
+        override fun read(target:LightTarget):Boolean{authorized=false;return true}
+    }
+    val result=LightDispatch.execute(target,LightOperation.ON,adapter){authorized}
+    assertEquals(HomeResult.REQUESTED_UNCONFIRMED,result.result)
+    assertNull(result.state)
+    assertEquals(1,writes)
+ }
  @Test fun transportOneWriteAndReadback(){
     var writes=0;var read=false
     val a=object:LightAdapter{override fun set(target:LightTarget,on:Boolean):Boolean{writes++;return true};override fun read(target:LightTarget)=read}

@@ -13,29 +13,34 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
+/** Shared boundary for interactive grants and persisted, individually claimed schedules. */
+internal interface RequestGate {
+    fun allowed():Boolean
+    fun dispatch(enqueue:()->Boolean):Boolean
+    fun watch(cancel:()->Unit):AutoCloseable?
+}
+
 /** A grant-bound cancellation/dispatch adapter for interactive HA requests. */
 internal class HomeRequestGate(
     private val authority:ProtectedSessionAuthority,
     private val grant:ProtectedSessionAuthority.Grant,
     private val scope:ProtectedScope,
     private val target:String,
-){
-    fun allowed()=authority.allows(grant,scope,target)
-    fun dispatch(enqueue:()->Boolean)=authority.dispatch(grant,scope,target,enqueue)
-    fun watch(cancel:()->Unit)=authority.watchRevocation(grant,scope,target,cancel)
+):RequestGate{
+    override fun allowed()=authority.allows(grant,scope,target)
+    override fun dispatch(enqueue:()->Boolean)=authority.dispatch(grant,scope,target,enqueue)
+    override fun watch(cancel:()->Unit)=authority.watchRevocation(grant,scope,target,cancel)
 }
 
-/** Standard TLS and hostname verification. Interactive requests carry a central gate;
- * the legacy scheduled-light path retains its own active predicate pending migration.
- */
+/** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
 class HomeAssistantTransport internal constructor(
     private val token: CharArray,
     private val active: () -> Boolean,
     private val fixtureTls: HandshakeCertificates?,
-    private val gate:HomeRequestGate?,
+    private val gate:RequestGate?,
 ) : HomeTransport {
     constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
-    internal constructor(token:CharArray,active:()->Boolean,gate:HomeRequestGate):this(token,active,null,gate)
+    internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
 
     private fun permitted() = active() && (gate?.allowed() ?: true)
 
