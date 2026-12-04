@@ -72,8 +72,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
     }
-    fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
-        {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized)
+    fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenAuthorized(authority.securityContext(),onRecognized)
+    internal fun listenAuthorized(security:SecurityContext?,onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
+        {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized,security=security)
     fun listenWithThreshold(minConfidence:Double,onRecognized:((SpellEntry,Float)->Unit)?=null){
         require(minConfidence in .85..1.0)
         listenMatched({text,score->if(score!=null&&score.toDouble()>=minConfidence)ClosedVocabulary.match(text,score)else null},{it.name},onRecognized)
@@ -92,12 +93,14 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun <T> listenMatched(
         match: (String, Float?) -> T?, name: (T) -> String,
         onRecognized: ((T, Float) -> Unit)?, biasPhrases: List<String> = emptyList(),
+        security:SecurityContext?=authority.securityContext(),
     ) {
         if(closed||speaking||listening)return
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de voz indisponível";return}
         stop()
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
         if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status="Reconhecimento local indisponível. Use o treino de gestos.";return}
-        sessionContext=authority.securityContext()
+        sessionContext=security
         val token=generation
         if(!live(token)){stop();status="Contexto de voz indisponível";return}
         try{
@@ -161,19 +164,21 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                     catch(_:Exception){stop();status="Falha na reprodução offline"}
                 }else if(player===audio&&token==generation){stop();status="Contexto de áudio revogado"}
             }
-            audio.setOnCompletionListener{if(player===audio&&token==generation){cancelTimer();player=null;audio.release();speaking=false;status="Narração encerrada"}}
+            audio.setOnCompletionListener{if(player===audio&&token==generation){val authorized=live(token);stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado"}}
             audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha na reprodução offline"};true}
             speaking=true;status="Preparando áudio offline";audio.prepareAsync();deadline(token,5000);true
         }catch(_:Exception){val failed=player;player=null;runCatching{failed?.release()};speaking=false;false}
     }
-    fun speakText(text:String){
+    fun speakText(text:String)=speakAuthorized(text,authority.securityContext())
+    internal fun speakAuthorized(text:String,security:SecurityContext?){
         if(text.length !in 1..500)return
         if(closed)return
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de áudio indisponível";return}
         stop()
         if(!soundAllowed){status="Narração desativada. Consulte o texto.";return}
         val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
         if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
-        sessionContext=authority.securityContext()
+        sessionContext=security
         val token=generation
         if(!live(token)){stop();status="Contexto de áudio indisponível";return}
         if(playRecorded(text,token,gain))return

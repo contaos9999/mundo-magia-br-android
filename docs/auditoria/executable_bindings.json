@@ -2134,5 +2134,21 @@
     "method": "m10SceneConsumerRejectsAbsentOldInvalidAndWrongContextBeforeAnyProviderCall",
     "scope": "Motor M10 efetivo consome SecurityContext explícito, recusa ausente, inválido, versão anterior/futura e perfil trocado sem acessar porta; versão atual executa três passos com leitura de retorno controlada. Sem prova física.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-039",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "m13RecognitionRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+    "scope": "Consumidor real LocalSpeechLab recusa contexto antigo/futuro, inválido, ausente e revogado antes do provedor; reconhecimento acústico com contexto válido ainda pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-041",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+    "scope": "Consumidor real LocalSpeechLab recusa contexto antigo/futuro, inválido, ausente e revogado antes da inicialização; reprodução real válida deve ser validada no laboratório de narração.",
+    "coverage": "PARTIAL"
   }
 ]

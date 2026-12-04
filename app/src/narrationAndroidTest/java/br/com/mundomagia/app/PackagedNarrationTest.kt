@@ -25,7 +25,11 @@ class PackagedNarrationTest{
                 val speech=LocalSpeechLab(context,authority);lab=speech
                 speech.applyPreferences(LocalPreferences(sound=true))
                 assertTrue(speech.ttsReady)
-                speech.speakText(NarrationContent.texts().values.filter{it.length in 1..500}.maxBy{it.length})
+                val clip=NarrationContent.texts().values.filter{it.length in 1..500}.maxBy{it.length}
+                val security=authority.securityContext()
+                speech.speakAuthorized(clip,security.copy(schemaVersion=0))
+                assertFalse(speech.speaking)
+                speech.speakAuthorized(clip,security)
                 assertTrue(speech.speaking);assertTrue(speech.status.contains("offline"))
             }
             var playing=false

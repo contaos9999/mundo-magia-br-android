@@ -37,7 +37,7 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
     }
 }
 
-@Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
+@Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,onSelectedProfile:(String?)->Unit){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val main=remember{Handler(Looper.getMainLooper())}
@@ -82,11 +82,11 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
         val wifi=LanWifiScope.current(context)?:run{status="Rede Wi-Fi privada única indisponível; use a arena no mesmo aparelho.";return}
         val invite=if(host)null else LanDuelInvite.parse(entered)
         if(!host&&(invite==null||!wifi.peer(InetAddress.getByName(invite.host)))){invite?.secret?.fill(0);status="Convite inválido ou fora da mesma rede.";return}
-        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";busy=true;onStopAll();val expected=authority.generation();session=expected
+        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";busy=true;onStopAll();onSelectedProfile(profile);val expected=authority.generation();session=expected
         scope.launch{
             try{
                 val authorized=withContext(Dispatchers.IO){vault.verify(pass)}
-                if(authorized&&epoch==expected-1)withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it!=expected-1}}
+                if(authorized&&epoch!=expected)withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it==expected}}
                 if(!authorized||session!=expected||epoch!=expected||!wifi.active()){status="Autorização ou rede indisponível.";return@launch}
                 val rank=withContext(Dispatchers.IO){
                     check(LocalDatabase.get(context).dao().profiles().any{it.id==profile})
@@ -95,10 +95,12 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
                 if(session!=expected||epoch!=expected||selected!=profile||!wifi.active()){status="Sessão revogada.";return@launch}
                 val issued=authority.issue(expected,ProtectedScope.LAN_DUEL,profile,authorized,true)
                 if(issued==null){status="Autorização central indisponível.";return@launch}
+                val security=authority.securityContext()
+                if(security.profileId!=profile){authority.revoke(issued);status="Perfil de segurança divergente.";return@launch}
                 grant=issued
                 role=if(host)0 else 1;sentTurn=-1
                 var created:LanDuelLink?=null
-                val next=LanDuelLink(role,{wifi.active()&&authority.allows(issued,ProtectedScope.LAN_DUEL,profile)},{s->main.post{if(link===created){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
+                val next=LanDuelLink(role,{wifi.active()&&authority.decisionForContext(issued,ProtectedScope.LAN_DUEL,profile,security)==PolicyDecision.ALLOW},{s->main.post{if(link===created&&authority.decisionForContext(issued,ProtectedScope.LAN_DUEL,profile,security)==PolicyDecision.ALLOW){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
                     if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){authority.revoke(issued);grant=null;link=null;invitation="";refresh++}}
                 }},rank=rank)
                 created=next;link=next

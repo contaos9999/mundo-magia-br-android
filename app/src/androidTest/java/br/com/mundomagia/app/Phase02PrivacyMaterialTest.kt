@@ -18,6 +18,51 @@ import java.util.UUID
  * Room, the backup cipher and the existing diagnostic export boundary. */
 @RunWith(AndroidJUnit4::class)
 class Phase02PrivacyMaterialTest {
+    @Test fun m13RecognitionRejectsInvalidAbsentOldAndRevokedContextBeforeProvider(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        authority.bindProfile("voice-fixture")
+        val current=authority.securityContext()
+        instrumentation.runOnMainSync{
+            val speech=LocalSpeechLab(ctx,authority)
+            try{
+                for(bad in listOf(null,current.copy(schemaVersion=0),current.copy(schemaVersion=2),current.copy(generation=-1),current.copy(profileId="other"))){
+                    speech.listenAuthorized(bad){_,_->fail("Rejected context recognized")}
+                    assertFalse(speech.listening);assertNull(speech.recognized)
+                    assertEquals("Contexto de voz indisponível",speech.status)
+                }
+                authority.revokeAll()
+                speech.listenAuthorized(current){_,_->fail("Revoked context recognized")}
+                assertFalse(speech.listening);assertNull(speech.recognized)
+                assertEquals("Contexto de voz indisponível",speech.status)
+            }finally{speech.close()}
+        }
+    }
+
+    @Test fun m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        authority.bindProfile("audio-fixture")
+        val current=authority.securityContext()
+        instrumentation.runOnMainSync{
+            val speech=LocalSpeechLab(ctx,authority)
+            try{
+                speech.applyPreferences(LocalPreferences(sound=true))
+                for(bad in listOf(null,current.copy(schemaVersion=0),current.copy(schemaVersion=2),current.copy(generation=-1),current.copy(profileId="other"))){
+                    speech.speakAuthorized("Fixture de narração",bad)
+                    assertFalse(speech.speaking);assertFalse(speech.listening)
+                    assertEquals("Contexto de áudio indisponível",speech.status)
+                }
+                authority.revokeAll()
+                speech.speakAuthorized("Fixture de narração",current)
+                assertFalse(speech.speaking)
+                assertEquals("Contexto de áudio indisponível",speech.status)
+            }finally{speech.close()}
+        }
+    }
+
     @Test fun deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture(){
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
