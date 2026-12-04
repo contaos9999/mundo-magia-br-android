@@ -70,7 +70,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var emergencyStatus by mutableStateOf<String?>(null)
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){r->if(lab.hasPermissions())lab.scan() else result="Permissões Bluetooth negadas"}
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this);speech=LocalSpeechLab(this);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();speech.applyPreferences(preferences);preferencesReady=true;preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent {

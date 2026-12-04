@@ -18,10 +18,11 @@ class PackagedNarrationTest{
         assertEquals(keys,manifest)
         for(key in keys)context.assets.openFd("narration/"+key+".ogg").use{assertTrue(it.length>0)}
         val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
         var lab:LocalSpeechLab?=null
         try{
             instrumentation.runOnMainSync{
-                val speech=LocalSpeechLab(context);lab=speech
+                val speech=LocalSpeechLab(context,authority);lab=speech
                 speech.applyPreferences(LocalPreferences(sound=true))
                 assertTrue(speech.ttsReady)
                 speech.speak(checkNotNull(SpellBook.byId("lumos")))
@@ -34,6 +35,14 @@ class PackagedNarrationTest{
                 if(!playing)Thread.sleep(50)
             }
             assertTrue("Não carregou o MediaPlayer real",playing)
+            instrumentation.runOnMainSync{authority.revokeAll()}
+            var revoked=false
+            val revokedDeadline=android.os.SystemClock.elapsedRealtime()+2000
+            while(!revoked&&android.os.SystemClock.elapsedRealtime()<revokedDeadline){
+                instrumentation.runOnMainSync{revoked=!lab!!.speaking}
+                if(!revoked)Thread.sleep(25)
+            }
+            assertTrue("Reprodução não encerrada após revogação central",revoked)
             instrumentation.runOnMainSync{
                 lab!!.applyPreferences(LocalPreferences(sound=false))
                 assertFalse(lab!!.speaking);assertFalse(lab!!.ttsReady)

@@ -20,7 +20,7 @@ import br.com.mundomagia.domain.*
 import java.util.Locale
 
 /** Explicit one-shot training, on-device provider only, never dispatches effects. */
-class LocalSpeechLab(private val context:Context) {
+class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority) {
     private val main=Handler(Looper.getMainLooper())
     private val parentAudio=ParentPinVault(context)
     private var recognizer:SpeechRecognizer?=null
@@ -36,6 +36,8 @@ class LocalSpeechLab(private val context:Context) {
     private var generation=0L
     private var timer:Runnable?=null
     private var closed=false
+    private var sessionContext:SecurityContext?=null
+    private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY
     var listening by mutableStateOf(false);private set
     var speaking by mutableStateOf(false);private set
     private var localVoiceReady by mutableStateOf(false)
@@ -59,8 +61,15 @@ class LocalSpeechLab(private val context:Context) {
         if(!soundAllowed&&speaking){stop();status="Narração desativada. Consulte o texto."}
     }
     private fun cancelTimer(){timer?.let(main::removeCallbacks);timer=null}
+    private val guard=object:Runnable{
+        override fun run(){
+            if(!listening&&!speaking)return
+            if(!live(generation)){stop();status="Contexto de áudio revogado";return}
+            main.postDelayed(this,50)
+        }
+    }
     fun stop(){
-        generation++;cancelTimer()
+        generation++;sessionContext=null;cancelTimer();main.removeCallbacks(guard)
         val old=recognizer;recognizer=null
         listening=false;speaking=false;recognized=null
         try{old?.cancel()}catch(_:Exception){};try{old?.destroy()}catch(_:Exception){}
@@ -71,7 +80,7 @@ class LocalSpeechLab(private val context:Context) {
     fun close(){closed=true;stop();try{tts?.shutdown()}catch(_:Exception){};tts=null;localVoiceReady=false}
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
-        timer=task;main.postDelayed(task,ms)
+        timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
     }
     fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
         {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized)
@@ -81,7 +90,7 @@ class LocalSpeechLab(private val context:Context) {
     }
     fun listenPersonal(enabled:Boolean,profile:String,spells:List<PersonalSpell>?,onRecognized:(PersonalSpell,Float)->Unit){
         val catalogue = PersonalCatalogue.compose(enabled, profile, "", spells)
-        if (!enabled || !catalogue.available || catalogue.entries.isEmpty()) return
+        if (!enabled || !catalogue.available || catalogue.entries.isEmpty() || authority.securityContext().profileId!=profile) return
         listenMatched(
             { text, confidence -> PersonalModelPort.voice(enabled, profile, catalogue.entries, text, confidence) },
             { it.name },
@@ -98,23 +107,28 @@ class LocalSpeechLab(private val context:Context) {
         stop()
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
         if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status="Reconhecimento local indisponível. Use o treino de gestos.";return}
+        sessionContext=authority.securityContext()
         val token=generation
+        if(!live(token)){stop();status="Contexto de voz indisponível";return}
         try{
             val r=SpeechRecognizer.createOnDeviceSpeechRecognizer(context);recognizer=r
             r.setRecognitionListener(object:RecognitionListener{
-                override fun onReadyForSpeech(params:Bundle?){if(token==generation)status="Fale apenas o nome de um feitiço"}
+                override fun onReadyForSpeech(params:Bundle?){if(live(token))status="Fale apenas o nome de um feitiço"}
                 override fun onBeginningOfSpeech(){}
                 override fun onRmsChanged(rmsdB:Float){}
                 override fun onBufferReceived(buffer:ByteArray?){}
-                override fun onEndOfSpeech(){if(token==generation)status="Analisando localmente"}
+                override fun onEndOfSpeech(){if(live(token))status="Analisando localmente"}
                 override fun onError(error:Int){if(token==generation){stop();status="Reconhecimento local indisponível ou não reconhecido (código $error)."}}
                 override fun onResults(results:Bundle?){
                     if(token!=generation||!listening||speaking)return
+                    if(!live(token)){stop();status="Contexto de voz revogado";return}
                     val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                     val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) ?: floatArrayOf()
                     val hypothesis = ClosedVocabulary.firstUnambiguous(words, scores)
                     val result = hypothesis?.let { (text, score) -> match(text, score) }
+                    val completedContext=sessionContext
                     stop()
+                    if(authority.decisionForLocalContext(completedContext)!=PolicyDecision.LOCAL_ONLY)return
                     recognized = result?.let(name)
                     status = result?.let { "Reconhecido: " + name(it) } ?: "Nome desconhecido, ambíguo ou confiança insuficiente."
                     if (result != null && hypothesis != null) onRecognized?.invoke(result, hypothesis.second)
@@ -133,6 +147,7 @@ class LocalSpeechLab(private val context:Context) {
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(biasPhrases))
                 }
             }
+            if(!live(token)){stop();status="Contexto de voz revogado";return}
             r.startListening(intent);deadline(token,10000)
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
     }
@@ -146,7 +161,7 @@ class LocalSpeechLab(private val context:Context) {
             audio.setVolume(gain,gain)
             context.assets.openFd("narration/"+key+".ogg").use{fd->audio.setDataSource(fd.fileDescriptor,fd.startOffset,fd.length)}
             audio.setOnPreparedListener{
-                if(player===audio&&token==generation&&soundAllowed&&!closed){
+                if(player===audio&&live(token)&&soundAllowed){
                     val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
                     if(currentGain<=0f){stop();status="Áudio bloqueado pelo limite do responsável.";return@setOnPreparedListener}
                     audio.setVolume(currentGain,currentGain)
@@ -154,7 +169,7 @@ class LocalSpeechLab(private val context:Context) {
                     if(duration !in 100..90000){stop();status="Áudio local inválido";return@setOnPreparedListener}
                     try{audio.start();status="Narração pré-gerada offline; pronúncia sintética não revisada";deadline(token,duration.toLong()+2000)}
                     catch(_:Exception){stop();status="Falha na reprodução offline"}
-                }
+                }else if(player===audio&&token==generation){stop();status="Contexto de áudio revogado"}
             }
             audio.setOnCompletionListener{if(player===audio&&token==generation){cancelTimer();player=null;audio.release();speaking=false;status="Narração encerrada"}}
             audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha na reprodução offline"};true}
@@ -168,7 +183,9 @@ class LocalSpeechLab(private val context:Context) {
         if(!soundAllowed){status="Narração desativada. Consulte o texto.";return}
         val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
         if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
+        sessionContext=authority.securityContext()
         val token=generation
+        if(!live(token)){stop();status="Contexto de áudio indisponível";return}
         if(playRecorded(text,token,gain))return
         val engine=tts
         if(!localVoiceReady||engine==null){status="Voz PT-BR local indisponível. Consulte o texto.";return}
@@ -183,6 +200,7 @@ class LocalSpeechLab(private val context:Context) {
             val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
             if(currentGain<=0f){stop();status="Áudio bloqueado pelo limite do responsável.";return}
             val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,currentGain)}
+            if(!live(token)){stop();status="Contexto de áudio revogado";return}
             if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,params,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
         }catch(_:Exception){stop();status="Falha na narração local"}
     }
