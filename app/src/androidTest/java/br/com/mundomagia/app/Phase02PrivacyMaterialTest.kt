@@ -18,6 +18,30 @@ import java.util.UUID
  * Room, the backup cipher and the existing diagnostic export boundary. */
 @RunWith(AndroidJUnit4::class)
 class Phase02PrivacyMaterialTest {
+    @Test fun deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
+        val root=File(ctx.applicationInfo.dataDir)
+        fun audioFiles()=root.walkTopDown().maxDepth(8).filter{it.isFile&&it.extension.lowercase() in setOf("wav","pcm","aac","m4a","ogg","mp3","flac","amr","3gp")}.map{it.relativeTo(root).path to it.length()}.toSet()
+        val before=audioFiles()
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        var lab:LocalSpeechLab?=null
+        try{
+            instrumentation.runOnMainSync{
+                val speech=LocalSpeechLab(ctx,authority);lab=speech
+                speech.listen{_,_->fail("Recognition ran without microphone permission")}
+                assertFalse(speech.listening);assertFalse(speech.speaking)
+                assertNull(speech.recognized)
+                assertEquals("Permissão de microfone necessária",speech.status)
+                authority.revokeAll()
+                speech.stop()
+            }
+            assertEquals(before,audioFiles())
+        }finally{instrumentation.runOnMainSync{lab?.close()}}
+    }
+
     @Test fun persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val ns="privacy-test-"+UUID.randomUUID()

@@ -40,22 +40,11 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY
     var listening by mutableStateOf(false);private set
     var speaking by mutableStateOf(false);private set
-    private var localVoiceReady by mutableStateOf(false)
+    private var fallbackUnavailable by mutableStateOf(false)
     private var soundAllowed by mutableStateOf(false)
-    val ttsReady get()=(localVoiceReady||prerecorded.isNotEmpty())&&soundAllowed
+    val ttsReady get()=soundAllowed&&(prerecorded.isNotEmpty()||!fallbackUnavailable)
     var status by mutableStateOf("Voz local: nenhuma sessão iniciada");private set
     var recognized by mutableStateOf<String?>(null);private set
-    init{
-        try { tts=TextToSpeech(context.applicationContext){code->main.post{
-            if(closed)return@post
-            try{
-                val engine=tts
-                val local=engine?.voices?.filter{it.locale.language=="pt"&&it.locale.country=="BR"&&!it.isNetworkConnectionRequired&&"notInstalled" !in it.features}
-                    ?.sortedByDescending{it.quality}?.firstOrNull()
-                localVoiceReady=code==TextToSpeech.SUCCESS&&engine!=null&&local!=null&&engine.setVoice(local)==TextToSpeech.SUCCESS
-            }catch(_:Exception){localVoiceReady=false}
-        }} }catch(_:Exception){localVoiceReady=false}
-    }
     fun applyPreferences(value:LocalPreferences?){
         soundAllowed=value?.sound==true
         if(!soundAllowed&&speaking){stop();status="Narração desativada. Consulte o texto."}
@@ -73,11 +62,12 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val old=recognizer;recognizer=null
         listening=false;speaking=false;recognized=null
         try{old?.cancel()}catch(_:Exception){};try{old?.destroy()}catch(_:Exception){}
-        try{tts?.stop()}catch(_:Exception){}
+        val oldEngine=tts;tts=null
+        try{oldEngine?.stop()}catch(_:Exception){};try{oldEngine?.shutdown()}catch(_:Exception){}
         val oldPlayer=player;player=null
         runCatching{oldPlayer?.release()}
     }
-    fun close(){closed=true;stop();try{tts?.shutdown()}catch(_:Exception){};tts=null;localVoiceReady=false}
+    fun close(){closed=true;stop()}
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
@@ -116,7 +106,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 override fun onReadyForSpeech(params:Bundle?){if(live(token))status="Fale apenas o nome de um feitiço"}
                 override fun onBeginningOfSpeech(){}
                 override fun onRmsChanged(rmsdB:Float){}
-                override fun onBufferReceived(buffer:ByteArray?){}
+                override fun onBufferReceived(buffer:ByteArray?){buffer?.fill(0)}
                 override fun onEndOfSpeech(){if(live(token))status="Analisando localmente"}
                 override fun onError(error:Int){if(token==generation){stop();status="Reconhecimento local indisponível ou não reconhecido (código $error)."}}
                 override fun onResults(results:Bundle?){
@@ -187,13 +177,30 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val token=generation
         if(!live(token)){stop();status="Contexto de áudio indisponível";return}
         if(playRecorded(text,token,gain))return
-        val engine=tts
-        if(!localVoiceReady||engine==null){status="Voz PT-BR local indisponível. Consulte o texto.";return}
+        if(fallbackUnavailable){stop();status="Voz PT-BR local indisponível. Consulte o texto.";return}
+        // No external TTS service is initialized at app startup. Only an explicit,
+        // live speech request may initialize it; prerecorded clips need no provider.
+        try{
+            speaking=true;status="Preparando voz PT-BR local";deadline(token,5000)
+            tts=TextToSpeech(context.applicationContext){code->main.post{
+                if(!live(token))return@post
+                val engine=tts
+                try{
+                    val local=engine?.voices?.filter{it.locale.language=="pt"&&it.locale.country=="BR"&&!it.isNetworkConnectionRequired&&"notInstalled" !in it.features}
+                        ?.sortedByDescending{it.quality}?.firstOrNull()
+                    if(code!=TextToSpeech.SUCCESS||engine==null||local==null||engine.setVoice(local)!=TextToSpeech.SUCCESS){
+                        fallbackUnavailable=true;stop();status="Voz PT-BR local indisponível. Consulte o texto."
+                    }else if(live(token))speakLocalEngine(engine,text,token,gain)
+                }catch(_:Exception){fallbackUnavailable=true;stop();status="Voz local indisponível. Consulte o texto."}
+            }}
+        }catch(_:Exception){fallbackUnavailable=true;stop();status="Falha ao preparar voz local"}
+    }
+    private fun speakLocalEngine(engine:TextToSpeech,text:String,token:Long,gain:Float){
         val utterance="training-"+token
         try{
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?){}
-                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){cancelTimer();speaking=false;status="Narração encerrada"}}}
+                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração encerrada"}}}
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"

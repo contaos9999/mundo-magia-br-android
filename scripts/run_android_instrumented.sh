@@ -39,3 +39,29 @@ for attempt in $(seq 1 20); do
 done
 kill -0 "$pid"
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon
+# One dedicated capture on the already-running API 35 emulator, not another workflow.
+# The existing Android artifact carries the raw receipts; unresolved privacy evidence
+# is kept separate from XML adjudication and is never converted to a contract PASS.
+if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 35 ]]; then
+  out="$PWD/app/build/outputs/androidTest-results/connected/privacy-capture"
+  mkdir -p "$out"
+  (
+    set -euo pipefail
+    serial="$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2=="device" {print $1}')"
+    [[ "$serial" =~ ^emulator-[0-9]+$ ]]
+    if ! command -v tcpdump >/dev/null; then sudo apt-get install -y --no-install-recommends tcpdump; fi
+    # Connected Gradle may uninstall the test APK; reinstall the already-built artifacts.
+    if ! adb -s "$serial" shell pm list instrumentation | grep -F 'br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner'; then
+      adb -s "$serial" install -r -t app/build/outputs/apk/debug/app-debug.apk
+      adb -s "$serial" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+    fi
+    adb -s "$serial" shell pm revoke br.com.mundomagia.app android.permission.RECORD_AUDIO
+    for case in 'OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated' 'OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort' 'Phase02PrivacyMaterialTest#deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture'; do
+      name="${case##*#}"
+      rc=0
+      bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" > "$out/$name.log" 2>&1 || rc=$?
+      printf '%s exit=%s\n' "$case" "$rc" >> "$out/capture-index.txt"
+    done
+  ) || printf 'UNADJUDICATED: setup failed (exit=%s)\n' "$?" >> "$out/capture-index.txt"
+  test -s "$out/capture-index.txt" || printf 'UNADJUDICATED: no capture receipt\n' > "$out/capture-index.txt"
+fi
