@@ -45,8 +45,24 @@ internal data class LanDuelLimits(
     init{require(inviteMs in 1..120000&&handshakeMs in 1..8000&&gameMs in 1..300000&&turnMs in 1..60000)}
 }
 
+/** Production LAN transport consumes the original versioned context and the exact
+ * session grant. Its independent watchdog closes sockets on invalidation. */
+internal class LanDuelSecurity(
+    private val authority:ProtectedSessionAuthority,
+    private val grant:ProtectedSessionAuthority.Grant?,
+    private val profile:String,
+    private val target:String,
+    private val context:SecurityContext?,
+    private val network:()->Boolean,
+){
+    fun allowed()=context?.profileId==profile&&
+        authority.decisionForContext(grant,ProtectedScope.LAN_DUEL,target,context)==PolicyDecision.ALLOW&&network()
+}
 internal class LanDuelLink(private val role:Int,private val active:()->Boolean,private val onState:(DuelState)->Unit,private val onStatus:(String)->Unit,
     private val limits:LanDuelLimits=LanDuelLimits(),private val rank:LanRankingVault?=null){
+
+    constructor(role:Int,security:LanDuelSecurity,onState:(DuelState)->Unit,onStatus:(String)->Unit,rank:LanRankingVault?=null):
+        this(role,security::allowed,onState,onStatus,rank=rank)
 
     init{require(role in 0..1)}
     private val running=AtomicBoolean(false)

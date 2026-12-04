@@ -442,5 +442,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-072",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M22 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanPolicyControlsRealListenerAndRevokesIt",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-073",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M22 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanSecurityContextControlsTwoActualTlsPeers",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

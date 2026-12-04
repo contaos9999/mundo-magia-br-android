@@ -2150,5 +2150,21 @@
     "method": "m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
     "scope": "Consumidor real LocalSpeechLab recusa contexto antigo/futuro, inválido, ausente e revogado antes da inicialização; reprodução real válida deve ser validada no laboratório de narração.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-072",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanPolicyControlsRealListenerAndRevokesIt",
+    "scope": "Consumidor LAN real recusa autorização ausente, escopo/destino errado, esquema inválido, anterior/futuro e revogado; sessão válida abre listener real TLS e revogação fecha porta.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-073",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanSecurityContextControlsTwoActualTlsPeers",
+    "scope": "Consumidor LAN real recusa contexto inválido, ausente, antigo/futuro e perfil divergente antes de convite, dois pares TLS reais jogam sob contextos válidos, mudança de perfil encerra conexão.",
+    "coverage": "COMPLETE"
   }
 ]

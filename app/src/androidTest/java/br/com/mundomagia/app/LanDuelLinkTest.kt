@@ -35,6 +35,78 @@ class LanDuelLinkTest{
             assertFalse(host.submit(DuelMove.ATTACK));assertFalse(guest.submit(DuelMove.ATTACK))
         }finally{host.stop();guest.stop()}
     }
+    @Test fun m22LanPolicyControlsRealListenerAndRevokesIt(){
+        val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        a.bindProfile("a")
+        val target=protectedActionTarget("lan-duel","a","true","127.0.0.1","","")
+        val wrong=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_POWER,target,true,true))
+        fun rejected(grant:ProtectedSessionAuthority.Grant?,bound:String,ctx:SecurityContext?){
+            val status=LinkedBlockingQueue<String>();val invites=LinkedBlockingQueue<String>()
+            val link=LanDuelLink(0,LanDuelSecurity(a,grant,"a",bound,ctx){true},{fail("Denied state")},{status.offer(it)})
+            try{
+                link.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+                awaitClosed(status)
+                assertNull(invites.poll(100,TimeUnit.MILLISECONDS))
+                assertFalse(link.submit(DuelMove.ATTACK))
+            }finally{link.stop()}
+        }
+        rejected(wrong,target,a.securityContext())
+        rejected(null,target,a.securityContext())
+        a.revoke(wrong)
+        val g=checkNotNull(a.issue(a.generation(),ProtectedScope.LAN_DUEL,target,true,true))
+        val ctx=a.securityContext()
+        rejected(g,"wrong-target",ctx)
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="b")))rejected(g,target,bad)
+        val invites=LinkedBlockingQueue<String>();val status=LinkedBlockingQueue<String>()
+        val live=LanDuelLink(0,LanDuelSecurity(a,g,"a",target,ctx){true},{fail("No guest")},{status.offer(it)})
+        try{
+            live.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            val invite=checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(12,TimeUnit.SECONDS)),true))
+            try{
+                a.revoke(g);awaitClosed(status);assertListenerClosed(invite.port)
+                assertFalse(live.submit(DuelMove.ATTACK))
+            }finally{invite.secret.fill(0)}
+            rejected(g,target,ctx)
+        }finally{live.stop();a.revokeAll()}
+    }
+
+    @Test fun m22LanSecurityContextControlsTwoActualTlsPeers(){
+        val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val b=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        a.bindProfile("a");b.bindProfile("b")
+        val at="host";val bt="guest"
+        val ga=checkNotNull(a.issue(a.generation(),ProtectedScope.LAN_DUEL,at,true,true))
+        val gb=checkNotNull(b.issue(b.generation(),ProtectedScope.LAN_DUEL,bt,true,true))
+        val ac=a.securityContext();val bc=b.securityContext()
+        for(bad in listOf(null,bc.copy(schemaVersion=0),bc.copy(schemaVersion=2),bc.copy(generation=-1),bc.copy(profileId="a"))){
+            val gate=LanDuelSecurity(b,gb,"b",bt,bad){true}
+            assertFalse(gate.allowed())
+            val status=LinkedBlockingQueue<String>()
+            val denied=LanDuelLink(0,gate,{fail("Denied state")},{status.offer(it)})
+            try{
+                denied.host("127.0.0.1",0,{it.isLoopbackAddress},{fail("Denied invite")})
+                awaitClosed(status);assertFalse(denied.submit(DuelMove.ATTACK))
+            }finally{denied.stop()}
+        }
+        val invites=LinkedBlockingQueue<String>();val one=LinkedBlockingQueue<DuelState>();val two=LinkedBlockingQueue<DuelState>()
+        val guestStatus=LinkedBlockingQueue<String>()
+        val host=LanDuelLink(0,LanDuelSecurity(a,ga,"a",at,ac){true},{one.offer(it)},{})
+        val guest=LanDuelLink(1,LanDuelSecurity(b,gb,"b",bt,bc){true},{two.offer(it)},{guestStatus.offer(it)})
+        try{
+            host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            guest.guest(checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(12,TimeUnit.SECONDS)),true))){}
+            assertEquals(checkNotNull(one.poll(12,TimeUnit.SECONDS)),checkNotNull(two.poll(12,TimeUnit.SECONDS)))
+            assertTrue(host.submit(DuelMove.ATTACK))
+            val moved=checkNotNull(one.poll(12,TimeUnit.SECONDS))
+            assertEquals(moved,checkNotNull(two.poll(12,TimeUnit.SECONDS)))
+            assertEquals(1,moved.turn)
+            b.bindProfile("other")
+            awaitClosed(guestStatus)
+            assertFalse(guest.submit(DuelMove.ATTACK))
+            assertFalse(LanDuelSecurity(b,gb,"b",bt,bc){true}.allowed())
+        }finally{host.stop();guest.stop();a.revokeAll();b.revokeAll()}
+    }
+
     @Test fun wrongInvitationNeverReceivesGameState(){
         val invites=LinkedBlockingQueue<String>();val states=LinkedBlockingQueue<DuelState>()
         val host=LanDuelLink(0,{true},{states.offer(it)},{})

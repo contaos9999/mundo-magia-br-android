@@ -93,14 +93,16 @@ private class LanWifiScope(private val manager:ConnectivityManager,val network:N
                     LanRankingVault(context,profile).also{it.publicKey()}
                 }
                 if(session!=expected||epoch!=expected||selected!=profile||!wifi.active()){status="Sessão revogada.";return@launch}
-                val issued=authority.issue(expected,ProtectedScope.LAN_DUEL,profile,authorized,true)
+                val bound=protectedActionTarget("lan-duel",profile,host.toString(),wifi.local,invite?.host.orEmpty(),invite?.port?.toString().orEmpty())
+                val issued=authority.issue(expected,ProtectedScope.LAN_DUEL,bound,authorized,true)
                 if(issued==null){status="Autorização central indisponível.";return@launch}
                 val security=authority.securityContext()
                 if(security.profileId!=profile){authority.revoke(issued);status="Perfil de segurança divergente.";return@launch}
                 grant=issued
                 role=if(host)0 else 1;sentTurn=-1
                 var created:LanDuelLink?=null
-                val next=LanDuelLink(role,{wifi.active()&&authority.decisionForContext(issued,ProtectedScope.LAN_DUEL,profile,security)==PolicyDecision.ALLOW},{s->main.post{if(link===created&&authority.decisionForContext(issued,ProtectedScope.LAN_DUEL,profile,security)==PolicyDecision.ALLOW){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
+                val gate=LanDuelSecurity(authority,issued,profile,bound,security,wifi::active)
+                val next=LanDuelLink(role,gate,{s->main.post{if(link===created&&gate.allowed()){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
                     if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){authority.revoke(issued);grant=null;link=null;invitation="";refresh++}}
                 }},rank=rank)
                 created=next;link=next
