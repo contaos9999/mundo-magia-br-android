@@ -12,20 +12,21 @@ class VirtualDuel(val matchId:String,firstId:String,secondId:String,private val 
     private var stopped=false
     private var boundAuthority:ProtectedSessionAuthority?=null
     private var boundContext:SecurityContext?=null
+    private var localLease:ProtectedSessionAuthority.LocalDuelLease?=null
     companion object {
         /** Local game only; never grants a physical or network capability. */
         fun authorized(matchId:String,firstId:String,secondId:String,startedAt:Long,
             authority:ProtectedSessionAuthority,context:SecurityContext?):VirtualDuel? =
-            if(context?.profileId!=firstId)null else authority.localSimulation(context){
+            if(context?.profileId!=firstId)null else authority.openLocalDuel(context)?.let{lease->
                 VirtualDuel(matchId,firstId,secondId,startedAt).also{
-                    it.boundAuthority=authority;it.boundContext=context
+                    it.boundAuthority=authority;it.boundContext=context;it.localLease=lease
                 }
             }
     }
     fun isAuthorized(authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        authority.localSimulation(context){!stopped&&boundAuthority===authority&&boundContext==context}?:false
+        authority.localDuelSimulation(localLease,context){!stopped&&boundAuthority===authority&&boundContext==context}?:false
     fun playAuthorized(e:DuelEvent,now:Long,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        authority.localSimulation(context){
+        authority.localDuelSimulation(localLease,context){
             boundAuthority===authority&&boundContext==context&&playInternal(e,now)
         }?:false
     fun stop(){stopped=true}

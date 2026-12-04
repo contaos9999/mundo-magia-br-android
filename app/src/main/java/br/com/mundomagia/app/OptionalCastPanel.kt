@@ -51,14 +51,15 @@ class MundoCastOptions:OptionsProvider{
         val observer=androidx.lifecycle.LifecycleEventObserver{_,e->if(e==androidx.lifecycle.Lifecycle.Event.ON_STOP)stop()}
         activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer);stop()}
     }
-    LaunchedEffect(stopEpoch){if(requested)stop()}
+    LaunchedEffect(stopEpoch){if(requested||busy)stop()}
+    LaunchedEffect(state==null){if(state==null&&(requested||busy))stop()}
     if(!requested){
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
         Button(enabled=!busy&&pin.length==6&&state!=null,onClick={
             val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
             scope.launch{try{
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                if(ticket!=attempt)return@launch
+                if(ticket!=attempt||latest==null)return@launch
             val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
                 if(issued==null){message="Autorização central recusada.";return@launch}
                 grant=issued;requested=true
@@ -72,14 +73,14 @@ class MundoCastOptions:OptionsProvider{
             contentDescription="Selecionar receptor Google Cast"
             CastButtonFactory.setUpMediaRouteButton(activity,activity.mainExecutor,this)
         }})
-        LaunchedEffect(cast){while(true){connected=runCatching{cast?.sessionManager?.currentCastSession?.isConnected==true}.getOrDefault(false);if(!connected)armed=false;delay(300)}}
+        LaunchedEffect(cast){while(true){val wasConnected=connected;connected=runCatching{cast?.sessionManager?.currentCastSession?.isConnected==true}.getOrDefault(false);if(wasConnected&&!connected){stop();message="Receptor desconectado; duelo continua no celular.";break};delay(300)}}
         Button(enabled=connected&&!armed&&allowed(),onClick={if(!allowed())return@Button;armed=true;message="Exibição solicitada; verifique o receptor."}){Text("Autorizar exibição do duelo")}
         LaunchedEffect(armed){
             if(!armed)return@LaunchedEffect
             val session=cast?.sessionManager?.currentCastSession?:run{armed=false;return@LaunchedEffect}
             val activeGrant=grant?:run{armed=false;return@LaunchedEffect}
             val id=UUID.randomUUID().toString();var seq=0L;val start=SystemClock.elapsedRealtime()
-            while(armed&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<300000){
+            while(armed&&latest!=null&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<300000){
                 val f=TvFrame.from(latest)
                 val json=JSONObject().put("v",1).put("session",id).put("seq",seq++).put("life1",f.life1).put("life2",f.life2).put("turn",f.turn).put("result",f.result)
                 val sent=authority.dispatch(activeGrant,ProtectedScope.CAST_DISPLAY,target){

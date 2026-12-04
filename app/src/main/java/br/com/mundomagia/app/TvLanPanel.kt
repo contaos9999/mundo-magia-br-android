@@ -18,13 +18,14 @@ import kotlinx.coroutines.*
     var link by remember{mutableStateOf<TvLanSender?>(null)}
     var message by remember{mutableStateOf("Nenhuma transmissão LAN iniciada.")}
     val main=remember{Handler(Looper.getMainLooper())}
+    val latest by rememberUpdatedState(state)
     fun stop(){attempt++;val old=grant;grant=null;link?.stop();link=null;authority.revoke(old);pin=""}
     DisposableEffect(activity){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,e->if(e==androidx.lifecycle.Lifecycle.Event.ON_STOP)stop()}
         activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer);stop()}
     }
     LaunchedEffect(stopEpoch){stop()}
-    LaunchedEffect(state,link){link?.update(TvFrame.from(state))}
+    LaunchedEffect(state,link){if(state==null){if(link!=null||busy)stop()}else link?.update(TvFrame.from(state))}
     Text("Receptor Android TV em rede local",style=MaterialTheme.typography.titleMedium)
     Text("Instale o mesmo APK no Android TV compatível e abra Receptor Mundo Magia. Use o IP privado desta rede e a chave temporária. Sem envio de nomes, sem controle remoto, sem Cast universal.")
     OutlinedButton(onClick={
@@ -38,13 +39,13 @@ import kotlinx.coroutines.*
         val address=ip;val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-            if(ticket!=attempt)return@launch
+            if(ticket!=attempt||latest==null)return@launch
             val issued=authority.issue(expected,ProtectedScope.TV_LAN_DISPLAY,protectedActionTarget("tv-lan-send",address),verified,true)
             if(issued==null){message="Autorização central recusada.";return@launch}
             grant=issued
             var sender:TvLanSender?=null
             val created=TvLanSender(address,authority,issued){m->main.post{if(link===sender){message=m;if(m.startsWith("Sessão")&&!m.startsWith("Sessão autenticada")||m.startsWith("Receptor indisponível"))stop()}}}
-            sender=created;link=created;created.update(TvFrame.from(state));created.start()
+            sender=created;link=created;created.update(TvFrame.from(latest));created.start()
         }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Transmissão indisponível."}finally{pass.fill('\u0000');busy=false}}
     }){Text("Abrir sessão de pareamento")}
     link?.let{Text("Chave de uso único: "+it.code);Text("Expira após uma conexão ou 20 segundos. Não compartilhe fora da rede.")}

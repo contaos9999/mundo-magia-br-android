@@ -54,7 +54,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             try{
                 val authorized=selected=="virtual-bot"||withContext(Dispatchers.IO){pinVault.verify(pass)}
                 // Wait for Compose to observe the central stop generation before starting either mode.
-                if(authorized&&epoch==expected-1)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it!=expected-1}}
+                if(authorized&&epoch!=expected)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it==expected}}
                 if(!authorized||session!=expected||epoch!=expected){session=null;message="Duelo não autorizado.";return@launch}
                 val g=VirtualDuel.authorized(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime(),authority,security)
                     ?:run{session=null;message="Contexto de segurança recusado.";return@launch}
@@ -97,7 +97,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     }
     OutlinedButton(onClick={game?.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}){Text("Encerrar duelo")}
     Text(message)
-    DuelExternalDisplay(state,stopEpoch,activity)
+    DuelExternalDisplay(state,stopEpoch,activity,authority,pinVault)
     TvLanPanel(state,stopEpoch,activity,authority,pinVault)
     OptionalCastPanel(state,stopEpoch,activity,authority,pinVault)
     AccessibleSectionTitle("Ranking familiar local persistente",large=false)

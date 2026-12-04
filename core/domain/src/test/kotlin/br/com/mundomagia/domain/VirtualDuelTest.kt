@@ -40,6 +40,38 @@ class VirtualDuelTest {
    val fresh=assertNotNull(VirtualDuel.authorized("new","a","b",100,a,a.securityContext()))
    a.bindProfile("b");assertFalse(fresh.isAuthorized(a,a.securityContext()))
  }
+ @Test fun displayLossKeepsLocalDuelButNeverRevivesTransportOrEmergencyStoppedSession(){
+   val a=ProtectedSessionAuthority{100L};a.bindProfile("a");val original=a.securityContext()
+   val g=assertNotNull(VirtualDuel.authorized("m","a","b",100,a,original))
+   fun turn(id:String)=DuelEvent(id,"m",g.actor(),g.state.turn,DuelMove.DEFEND,Source.SIMULATED,Context.GAME,100)
+   for(scope in listOf(ProtectedScope.TV_LAN_DISPLAY,ProtectedScope.CAST_DISPLAY,ProtectedScope.TV_EXTERNAL_DISPLAY)){
+       val epoch=a.generation();val grant=assertNotNull(a.issue(epoch,scope,"display",true,true))
+       var cancelled=0
+       val watch=assertNotNull(a.watchRevocation(grant,scope,"display"){cancelled++})
+       val before=g.state;a.revoke(grant);watch.close()
+       assertEquals(1,cancelled)
+       assertFalse(a.allows(grant,scope,"display"))
+       assertFalse(a.dispatch(grant,scope,"display"){fail("revoked display dispatched")})
+       assertNull(a.issue(epoch,scope,"display",true,true))
+       assertNull(VirtualDuel.authorized("old","a","b",100,a,original))
+       assertEquals(PolicyDecision.STALE_CONTEXT,a.decisionForLocalContext(original))
+       assertTrue(g.isAuthorized(a,original))
+       assertFalse(g.isAuthorized(a,a.securityContext()))
+       assertEquals(before,g.state)
+       assertTrue(g.playAuthorized(turn(scope.name),101,a,original))
+   }
+   val other=assertNotNull(a.issue(a.generation(),ProtectedScope.TV_POWER,"target",true,true))
+   a.revoke(other)
+   assertFalse(g.isAuthorized(a,original))
+   val freshContext=a.securityContext()
+   val fresh=assertNotNull(VirtualDuel.authorized("fresh","a","b",100,a,freshContext))
+   val display=assertNotNull(a.issue(a.generation(),ProtectedScope.CAST_DISPLAY,"display",true,true))
+   a.revoke(display);assertTrue(fresh.isAuthorized(a,freshContext))
+   a.revokeAll();assertFalse(fresh.isAuthorized(a,freshContext))
+   val nextContext=a.securityContext()
+   val next=assertNotNull(VirtualDuel.authorized("next","a","b",100,a,nextContext))
+   a.bindProfile("b");assertFalse(next.isAuthorized(a,nextContext))
+ }
  @Test fun deterministicCompletionAndRankingDedup(){
    val g=VirtualDuel("m","a","virtual-bot",100);val ranking=VirtualDuelRanking()
    assertFalse(ranking.record(g))

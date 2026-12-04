@@ -8,6 +8,7 @@ enum class ProtectedScope(val maximumMs:Long) {
     CASTER_LAB(300_000),
     TV_LAN_DISPLAY(300_000),
     CAST_DISPLAY(300_000),
+    TV_EXTERNAL_DISPLAY(300_000),
     RESIDENTIAL_DIAGNOSTIC(30_000),
     REMOTE_ROOM(300_000),
     REMOTE_RANKING(30_000),
@@ -50,6 +51,9 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         internal var onRevoked:(()->Unit)?=null
         internal var started=false
     }
+    /** Opaque marker valid only for the local duel engine, never a transport grant. */
+    internal class LocalDuelLease internal constructor(internal val marker:Any,internal val context:SecurityContext)
+    private var duelMarker=Any()
     private var epoch=0
     private var profileId:String?=null
     private var current:Grant?=null
@@ -57,7 +61,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     @Synchronized fun securityContext()=SecurityContext(epoch,profileId)
     // Called under the authority monitor. A delayed issuance from the old context must fail,
     // even when only its individual grant was revoked rather than all sessions.
-    private fun invalidateLocked():Pair<Int, (()->Unit)?> {
+    private fun invalidateLocked(preserveLocalDuel:Boolean=false):Pair<Int, (()->Unit)?> {
+        if(!preserveLocalDuel)duelMarker=Any()
         val revoked=current
         current=null
         epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
@@ -117,6 +122,14 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     @Synchronized internal fun <T:Any> localSimulation(context:SecurityContext?,block:()->T):T? =
         if(decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY)block() else null
 
+    @Synchronized internal fun openLocalDuel(context:SecurityContext?):LocalDuelLease? =
+        if(decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY)LocalDuelLease(duelMarker,checkNotNull(context)) else null
+
+    /** The original local session can survive only display-grant termination.
+     * New grants still require the current central generation. */
+    @Synchronized internal fun <T:Any> localDuelSimulation(lease:LocalDuelLease?,context:SecurityContext?,block:()->T):T? =
+        if(lease!=null&&lease.marker===duelMarker&&lease.context==context&&context?.profileId==profileId)block() else null
+
     @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean =
         decision(grant,scope,target)==PolicyDecision.ALLOW
     @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
@@ -146,7 +159,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     }
     fun revoke(grant:Grant?){
         val cancel=synchronized(this){
-            if(grant!=null&&grant===current)invalidateLocked().second else null
+            if(grant!=null&&grant===current)invalidateLocked(grant.scope in setOf(ProtectedScope.TV_LAN_DISPLAY,ProtectedScope.CAST_DISPLAY,ProtectedScope.TV_EXTERNAL_DISPLAY)).second else null
         }
         cancel?.invoke()
     }

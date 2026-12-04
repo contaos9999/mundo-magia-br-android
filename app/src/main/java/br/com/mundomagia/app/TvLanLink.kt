@@ -29,7 +29,7 @@ class TvLanSender(private val address:String,private val authority:ProtectedSess
                 if(!permitted())return@Thread
                 onStatus("Aguardando receptor por até 20 segundos.")
                 val socket=listener.accept();peer=socket;listener.close()
-                if(!permitted()||TvWire.privateIp(socket.inetAddress.hostAddress.orEmpty())==null)return@Thread
+                if(!permitted()||TvWire.privateIp(socket.inetAddress.hostAddress.orEmpty())==null){onStatus("Sessão encerrada: receptor recusado.");return@Thread}
                 socket.soTimeout=5000
                 val input=DataInputStream(socket.getInputStream());val out=DataOutputStream(socket.getOutputStream())
                 val challenge=TvWire.randomBytes(16);check(permitted());out.write(challenge);out.flush()
