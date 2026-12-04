@@ -2262,5 +2262,13 @@
     "method": "independentMatterTransportRejectsInvalidContextAndWrongLightBeforeRealTls",
     "scope": "Consumidor Matter independente produtivo usa SecurityContext e destino/ação vinculados, TLS real em fixture isolada. Prova do controlador CHIP Android embarcado, BLE e integração cumulativa Matter ainda pendente.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "vendorProbeConsumesContextWithActualPinnedTlsAndNoUnauthorizedSocket",
+    "scope": "Sonda Samsung produtiva consome contexto explícito, TLS pinado real em fixture, rejeições sem socket; LG/Android TV e demais adaptadores ainda não homologados integralmente.",
+    "coverage": "PARTIAL"
   }
 ]

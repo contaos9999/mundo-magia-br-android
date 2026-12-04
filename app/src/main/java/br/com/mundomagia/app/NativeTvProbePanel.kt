@@ -36,8 +36,8 @@ import java.util.concurrent.atomic.AtomicReference
         try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
             val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
-            val permitted={active.get()&&authority.allows(issued,access,bound)}
-            val result=withContext(Dispatchers.IO){if(permitted())NativeTvProbe.probe(target,trust,permitted) else NativeTvObservation.UNAVAILABLE}
+            val security=authority.securityContext()
+            val result=withContext(Dispatchers.IO){NativeTvProbe.probeAuthorized(target,trust,authority,issued,security){active.get()}}
             if(active.get()&&authority.generation()==generation)status=when(result){NativeTvObservation.ON->"API informa ligado.";NativeTvObservation.OFF->"API informa desligado.";NativeTvObservation.STANDBY->"API informa espera.";NativeTvObservation.TLS_ONLY->"TLS com certificado conferido; sem confirmação de controle.";NativeTvObservation.UNKNOWN->"Resposta sem estado confiável.";NativeTvObservation.UNAVAILABLE->"Consulta indisponível ou não autorizada."}
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');active.set(false);busy=false}}
     }){Text("Consultar diretamente, sem comando")}
@@ -58,10 +58,11 @@ import java.util.concurrent.atomic.AtomicReference
                 try{
                     val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                     val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
-                    val permitted={active.get()&&authority.allows(issued,access,bound)}
+                    val security=authority.securityContext()
+                    val permitted={active.get()&&authority.decisionForContext(issued,access,bound,security)==PolicyDecision.ALLOW}
                     val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,verified,true,permitted,
-                        dispatch={send->authority.dispatch(issued,access,bound,send)},
-                        watchRevocation={cancel->authority.watchRevocation(issued,access,bound,cancel)})}
+                        dispatch={send->authority.dispatchForContext(issued,access,bound,security,send)},
+                        watchRevocation={cancel->authority.watchForContext(issued,access,bound,security,cancel)})}
                     if(active.get()&&authority.generation()==generation)status=when(result){SamsungCommandResult.BLOCKED->"Operação bloqueada.";SamsungCommandResult.NOT_SENT->"Comando não enviado.";SamsungCommandResult.SENT_UNCONFIRMED->"Envio incerto; confira a TV. Sem repetição.";SamsungCommandResult.OFF_REPORTED->"API informa desligado; confira o equipamento."}
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
             }){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})

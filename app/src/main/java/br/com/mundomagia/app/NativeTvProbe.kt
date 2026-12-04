@@ -17,7 +17,14 @@ object NativeTvProbe {
             "on"->NativeTvObservation.ON;"standby"->NativeTvObservation.STANDBY;"off"->NativeTvObservation.OFF;else->NativeTvObservation.UNKNOWN
         }
     }
-    internal fun probe(e:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean):NativeTvObservation=try{
+    internal fun probeAuthorized(e:NativeTvEndpoint,trust:PinnedTvTrust,authority:ProtectedSessionAuthority,
+        grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?,active:()->Boolean):NativeTvObservation{
+        val target=protectedActionTarget(e.brand.name,e.ip,e.fingerprint,"read")
+        if(grant==null||!active()||authority.decisionForContext(grant,ProtectedScope.TV_READ,target,security)!=PolicyDecision.ALLOW)return NativeTvObservation.UNAVAILABLE
+        val gate=HomeRequestGate(authority,grant,ProtectedScope.TV_READ,target,security)
+        return probe(e,trust,{active()&&gate.allowed()},gate)
+    }
+    internal fun probe(e:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean,gate:RequestGate?=null):NativeTvObservation=try{
         check(active()&&pinned(e,trust.certificate))
         val ssl=trust.context()
         if(e.brand==NativeTvBrand.SAMSUNG){
@@ -28,7 +35,11 @@ object NativeTvProbe {
             try{
                 val url=HttpUrl.Builder().scheme("https").host(e.ip).port(e.brand.port).addPathSegments("api/v2/").build()
                 check(active())
-                client.newCall(Request.Builder().url(url).header("Accept","application/json").get().build()).execute().use{response->
+                val request=Request.Builder().url(url).header("Accept","application/json").get().build()
+                if(gate!=null){
+                    val response=GatedJsonCall.execute(client,request,active,gate,65536)
+                    if(!active()||response.code!=200)NativeTvObservation.UNAVAILABLE else samsungState(JSONObject(response.body))
+                }else client.newCall(request).execute().use{response->
                     if(!active()||response.code!=200)NativeTvObservation.UNAVAILABLE else{
                         val source=checkNotNull(response.body).source()
                         require(!source.request(65537))
@@ -38,11 +49,16 @@ object NativeTvProbe {
             }finally{client.dispatcher.executorService.shutdown();client.connectionPool.evictAll()}
         }else{
             Socket(Proxy.NO_PROXY).use{raw->
-                raw.connect(InetSocketAddress(e.ip,e.brand.port),5000);raw.soTimeout=5000
-                (ssl.socketFactory.createSocket(raw,e.ip,e.brand.port,true) as SSLSocket).use{s->
-                    s.soTimeout=5000;check(active());s.startHandshake();check(active()&&trust.exactLeaf(s.session))
-                    NativeTvObservation.TLS_ONLY
-                }
+                val watch=gate?.watch{runCatching{raw.close()}}
+                check(gate==null||watch!=null)
+                try{
+                    check(active());raw.connect(InetSocketAddress(e.ip,e.brand.port),5000);raw.soTimeout=5000
+                    check(active())
+                    (ssl.socketFactory.createSocket(raw,e.ip,e.brand.port,true) as SSLSocket).use{s->
+                        s.soTimeout=5000;check(active());s.startHandshake();check(active()&&trust.exactLeaf(s.session))
+                        NativeTvObservation.TLS_ONLY
+                    }
+                }finally{watch?.close()}
             }
         }
     }catch(_:Exception){NativeTvObservation.UNAVAILABLE}
