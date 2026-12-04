@@ -175,10 +175,10 @@ internal object EmbeddedMatterFabric {
         val manager=context.getSystemService(ConnectivityManager::class.java)?:return PairOutcome.DENIED
         val network=manager.activeNetwork?:return PairOutcome.DENIED
         val alive=AtomicBoolean(true)
-        var link:NativeMatterBleLink?=null
+        val linkRef=AtomicReference<NativeMatterBleLink?>(null)
         fun permitted():Boolean=runCatching{
             val caps=manager.getNetworkCapabilities(network)
-            alive.get()&&authorized()&&(link?.healthy()!=false)&&(credentials==null||NativeMatterBleLink.available(context))&&
+            alive.get()&&authorized()&&(linkRef.get()?.healthy()!=false)&&(credentials==null||NativeMatterBleLink.available(context))&&
                 manager.activeNetwork==network&&caps!=null&&
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         }.getOrDefault(false)
@@ -226,8 +226,10 @@ internal object EmbeddedMatterFabric {
         var started=false
         try{
             if(credentials!=null){
-                link=NativeMatterBleLink.open(context,current.platform.getBLEManager(),payload.getLongDiscriminatorValue(),
+                val opened=NativeMatterBleLink.open(context,current.platform.getBLEManager(),payload.getLongDiscriminatorValue(),
                     vendor,product,::permitted)?:return PairOutcome.DENIED
+                linkRef.set(opened)
+                if(!opened.readyToSubmit())return PairOutcome.DENIED
             }
             controller.setCompletionListener(listener)
             controller.setAttestationTrustStoreDelegate(trust,trust.cdTrustKeys())
@@ -246,12 +248,12 @@ internal object EmbeddedMatterFabric {
             // Persist the exact pending node before any remote operation. It is not a paired node.
             pending=storage.beginPair(node)
             if(!pending)return PairOutcome.DENIED
-            if(!permitted())return PairOutcome.REMOTE_STATE_UNCERTAIN
+            if(!permitted()||(credentials!=null&&linkRef.get()?.readyToSubmit()!=true))return PairOutcome.REMOTE_STATE_UNCERTAIN
             started=true
             if(credentials==null){
                 controller.pairDeviceWithCode(node.id,code,true,true,CommissionParameters.Builder().build())
             }else{
-                val connected=checkNotNull(link)
+                val connected=checkNotNull(linkRef.get())
                 controller.pairDeviceThroughBLE(connected.gatt,connected.connectionId,node.id,payload.setupPinCode,
                     CommissionParameters.Builder().setNetworkCredentials(credentials).build())
             }
@@ -292,7 +294,7 @@ internal object EmbeddedMatterFabric {
                 val reset=runCatching{controller.setAttestationTrustStoreDelegate(AttestationTrustStoreDelegate{null});true}.getOrDefault(false)
                 if(!reset)initializationFailed=true
             }
-            if(link?.close()==false)initializationFailed=true
+            if(linkRef.getAndSet(null)?.close()==false)initializationFailed=true
         }
     }
 

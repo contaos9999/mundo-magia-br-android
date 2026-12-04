@@ -36,6 +36,9 @@ internal class NativeMatterBleLink private constructor(
     private val accepting:AtomicBoolean,private val faulted:AtomicBoolean,
 ){
     fun healthy()=!faulted.get()
+    fun readyToSubmit()=runCatching{
+        healthy()&&accepting.get()&&manager.getConnection(connectionId)===gatt
+    }.getOrDefault(false)
     fun close():Boolean {
         accepting.set(false)
         // Independently attempt every cleanup step, including after a permission loss.

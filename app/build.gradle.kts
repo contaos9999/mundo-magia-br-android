@@ -6,6 +6,14 @@ val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
 val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
 val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
 val narrationDir=providers.gradleProperty("mmbNarrationDir").orNull?.let{file(it)}
+val interopDir=providers.gradleProperty("mmbMatterInteropFixtureDir").orNull?.let{file(it)}
+if(interopDir!=null){
+    require(matterSdkDir!=null)
+    val public=interopDir.resolve("matter-virtual-lab")
+    val expected=setOf("paa.der","pai.der","dac.der","cd-signer.der","paa.crl","pai.crl")
+    require(interopDir.list()?.toSet()==setOf("matter-virtual-lab")&&public.list()?.toSet()==expected)
+    require(expected.all{public.resolve(it).isFile&&public.resolve(it).length() in 1..8192})
+}
 if(narrationDir!=null){
     val rows=narrationDir.resolve("SHA256SUMS").readLines().filter{it.isNotBlank()}.associate{line->
         require(line.matches(Regex("[0-9a-f]{64}  assets/narration/([0-9a-f]{64}\\.ogg|inventory.txt)")))
@@ -57,6 +65,10 @@ android {
         sourceSets.getByName("main").jniLibs.srcDir(matterSdkDir.resolve("jni"))
         sourceSets.getByName("androidTest").java.srcDir("src/matterSdkAndroidTest/java")
         defaultConfig.ndk.abiFilters.addAll(listOf("arm64-v8a","x86_64"))
+    }
+    if(interopDir!=null){
+        sourceSets.getByName("androidTest").java.srcDir("src/matterInteropAndroidTest/java")
+        sourceSets.getByName("androidTest").assets.srcDir(interopDir)
     }
     if(narrationDir!=null){
         sourceSets.getByName("main").assets.srcDir(narrationDir.resolve("assets"))

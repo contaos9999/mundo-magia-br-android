@@ -23,6 +23,12 @@ on:
       - 'scripts/test_matter_cd_snapshot.py'
       - 'integrations/matter/android/cd-reference.json'
       - 'scripts/test_matter_crl_validation.py'
+      - 'scripts/matter_indirect_crl.py'
+      - 'scripts/test_matter_indirect_crl.py'
+      - 'scripts/matter_virtual_fixture.py'
+      - 'scripts/test_matter_virtual_fixture.py'
+      - 'scripts/run_matter_virtual_android.sh'
+      - 'app/src/matterInteropAndroidTest/**'
       - 'scripts/fetch_matter_revocation_points.py'
       - 'scripts/test_fetch_matter_paa_snapshot.py'
       - 'integrations/matter/android/commissioning-ipk.patch'
@@ -69,6 +75,8 @@ jobs:
           /usr/bin/python3 scripts/test_audit_matter_revocation_signers.py
           /usr/bin/python3 scripts/test_review_matter_pai_status.py
           /usr/bin/python3 scripts/test_review_matter_device_revocation.py
+          /usr/bin/python3 scripts/test_matter_indirect_crl.py
+          /usr/bin/python3 scripts/test_matter_virtual_fixture.py
       - name: Collect production DCL evidence without enabling commissioning
         run: /usr/bin/python3 scripts/fetch_matter_paa_snapshot.py "$RUNNER_TEMP/mmb-paa-review"
       - name: Collect production revocation-point records for review

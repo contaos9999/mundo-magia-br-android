@@ -104,7 +104,7 @@ internal fun EmbeddedMatterPanel(
         }
     }){Text("Buscar dispositivos Matter em modo de pareamento")}
     for(row in found)Text("Discriminador "+row.discriminator+" · fabricante "+row.vendor+" · produto "+row.product)
-    OutlinedTextField(qr,{qr=it.take(256)},label={Text("Código QR Matter (MT:...)")},enabled=!busy,
+    OutlinedTextField(qr,{qr=it.take(256);pairConsent=false},label={Text("Código QR Matter (MT:...)")},enabled=!busy,
         singleLine=true,visualTransformation=PasswordVisualTransformation())
     Button(enabled=!busy&&pin.length==6&&qr.startsWith("MT:"),onClick={
         val code=qr
