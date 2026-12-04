@@ -67,7 +67,7 @@ class NativeMatterVirtualInteropTest {
         val root=DirectMatterCrl.certificate(fixture("paa.der"))
         val pai=DirectMatterCrl.certificate(fixture("pai.der"))
         val dac=fixture("dac.der")
-        val cd=fixture("cd-signer.der")
+        val cd=fixture("cd.der")
         val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
         val rootProof=DirectMatterCrl.verify(fixture("paa.crl"),root,wall)
         val paiProof=DirectMatterCrl.verify(fixture("pai.crl"),pai,wall)
@@ -103,7 +103,9 @@ class NativeMatterVirtualInteropTest {
             check(platform.getBLEManager()!=null)
             storage.confirmFabric(controller.compressedFabricId)
             resolver.instance.set(String.format(Locale.ROOT,"%016X-%016X",controller.compressedFabricId,node))
-            controller.setAttestationTrustStoreDelegate(trust,listOf(cd))
+            // Use only the SDK's built-in development CD verifier for this test VID.
+            // Do not register an arbitrary self-signed CD signer or override native attestation.
+            controller.setAttestationTrustStoreDelegate(trust)
             controller.setCompletionListener(object:ChipDeviceController.CompletionListener{
                 override fun onConnectDeviceComplete(){}
                 override fun onStatusUpdate(status:Int){}
@@ -127,7 +129,8 @@ class NativeMatterVirtualInteropTest {
             controller.setDeviceAttestationDelegate(90,DeviceAttestationDelegate{ptr,info,error->
                 val deviceDac=info?.getDAC();val devicePai=info?.getPAI()
                 if(error!=0L||ptr==0L||info==null||info.vendorId!=0xFFF1||info.productId!=0x8000||
-                    deviceDac==null||devicePai==null||!trust.hasCurrentRevocationEvidence(deviceDac,devicePai)||
+                    deviceDac==null||devicePai==null||info.certificationDeclaration?.contentEquals(cd)!=true||
+                    !trust.hasCurrentRevocationEvidence(deviceDac,devicePai)||
                     !attested.compareAndSet(null,Attested(ptr,deviceDac.clone(),devicePai.clone())))failed.set(true)
             })
             controller.pairDeviceWithAddress(node,"10.0.2.2",5540,3840,20202021L,CommissionParameters.Builder().build())

@@ -2,6 +2,7 @@
 """Create an isolated Matter software-light identity; never use production roots or credentials."""
 import argparse
 import datetime as dt
+import hashlib
 import json
 import os
 import subprocess
@@ -53,47 +54,55 @@ def prepare(output, now=None):
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     public = output/'android-test-assets'/'matter-virtual-lab'
     public.mkdir(mode=0o700, parents=True)
-    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(4)]
-    root_key, pai_key, dac_key, cd_key = keys
+    keys = [ec.generate_private_key(ec.SECP256R1()) for _ in range(3)]
+    root_key, pai_key, dac_key = keys
     root_name = subject('MMB isolated lab PAA')
     root = certificate(root_name, root_key, root_name, root_key, now, 1)
     pai = certificate(subject('MMB isolated lab PAI', VID), pai_key, root.subject, root_key, now, 0)
     dac = certificate(subject('MMB isolated lab light', VID, PID), dac_key, pai.subject, pai_key, now)
-    cd_name = subject('MMB isolated lab CD signer')
-    cd = certificate(cd_name, cd_key, cd_name, cd_key, now)
-    for name, data in {'paa.der':der(root),'pai.der':der(pai),'dac.der':der(dac),'cd-signer.der':der(cd),
+    for name, data in {'paa.der':der(root),'pai.der':der(pai),'dac.der':der(dac),
                        'paa.crl':crl(root,root_key,now),'pai.crl':crl(pai,pai_key,now)}.items():
         (public/name).write_bytes(data)
-    key_path = output/'cd-key.pem'
-    key_path.write_bytes(cd_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL,
-                         serialization.NoEncryption()))
-    key_path.chmod(0o600)
     provider = {'dac_cert':der(dac).hex(),'pai_cert':der(pai).hex(),
                 'dac_private_key':dac_key.private_numbers().private_value.to_bytes(32,'big').hex(),
                 'dac_public_key':dac_key.public_key().public_bytes(serialization.Encoding.X962,
                                                                    serialization.PublicFormat.UncompressedPoint).hex(),
                 'basic_info_pid':PID,'is_success_case':'true','description':'isolated virtual lab'}
-    return public, key_path, provider
+    return public, provider
+
+
+def git_blob_id(raw):
+    # Bind both public upstream test credentials to the pinned Git objects.
+    return hashlib.sha1(f'blob {len(raw)}\0'.encode() + raw).hexdigest()
+
+
+def development_signer(chip_cert):
+    directory = chip_cert.parent/'lab-cd-signing'
+    cert, key = directory/'cert.pem', directory/'key.pem'
+    for path, expected in ((cert,'0392cd2b6a5dd6a98b9d06e35fe5a9f07ea761fb'),
+                           (key,'fcf844d3ee0920a872ebea319c276f33e6b5fd5d')):
+        if git_blob_id(path.read_bytes()) != expected:
+            raise ValueError('unexpected upstream development CD signer')
+    return cert, key
 
 
 def generate(output, chip_cert):
-    public, key, provider = prepare(output)
+    cert, key = development_signer(chip_cert)
+    public, provider = prepare(output)
     cd_path = output/'cd.der'
-    try:
-        subprocess.run([str(chip_cert),'gen-cd','--key',str(key),'--cert',str(public/'cd-signer.der'),
-                        '--out',str(cd_path),'--format-version','1','--vendor-id','FFF1','--product-id','8000',
-                        '--device-type-id','0101','--certificate-id','CSA00000SWC00000-00','--security-level','0',
-                        '--security-info','0','--version-number','1','--certification-type','0',
-                        '--authorized-paa-cert',str(public/'paa.der')], check=True, timeout=30)
-        raw = cd_path.read_bytes()
-        if not 1 <= len(raw) <= 8192 or raw[0] != 0x30:
-            raise ValueError('invalid signed CD envelope')
-        provider['certification_declaration'] = raw.hex()
-        target = output/'dac-provider.json'
-        target.write_text(json.dumps(provider,separators=(',',':'))+'\n')
-        target.chmod(0o600)
-    finally:
-        key.unlink(missing_ok=True)
+    subprocess.run([str(chip_cert),'gen-cd','--key',str(key),'--cert',str(cert),
+                    '--out',str(cd_path),'--format-version','1','--vendor-id','FFF1','--product-id','8000',
+                    '--device-type-id','0101','--certificate-id','CSA00000SWC00000-00','--security-level','0',
+                    '--security-info','0','--version-number','1','--certification-type','0',
+                    '--authorized-paa-cert',str(public/'paa.der')], check=True, timeout=30)
+    raw = cd_path.read_bytes()
+    if not 1 <= len(raw) <= 8192 or raw[0] != 0x30:
+        raise ValueError('invalid signed CD envelope')
+    (public/'cd.der').write_bytes(raw)
+    provider['certification_declaration'] = raw.hex()
+    target = output/'dac-provider.json'
+    target.write_text(json.dumps(provider,separators=(',',':'))+'\n')
+    target.chmod(0o600)
     print('Generated isolated virtual-light credentials and public Android test assets.')
 
 

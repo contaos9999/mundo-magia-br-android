@@ -23,4 +23,13 @@ p.write_text(s.replace(old,new))
 PY
 scripts/examples/gn_build_example.sh examples/lighting-app/linux "$out"
 test -x "$out/chip-lighting-app" && test -x "$out/chip-cert"
+# SDK-recognized development CD signer from the pinned source checkout.
+# These publicly documented TEST credentials remain in the private lab directory,
+# never in an application/test APK, repository commit or uploaded artifact.
+cd_dir=credentials/test/certification-declaration
+test "$(git hash-object "$cd_dir/Chip-Test-CD-Signing-Cert.pem")" = 0392cd2b6a5dd6a98b9d06e35fe5a9f07ea761fb
+test "$(git hash-object "$cd_dir/Chip-Test-CD-Signing-Key.pem")" = fcf844d3ee0920a872ebea319c276f33e6b5fd5d
+install -d -m 700 "$out/lab-cd-signing"
+install -m 600 "$cd_dir/Chip-Test-CD-Signing-Cert.pem" "$out/lab-cd-signing/cert.pem"
+install -m 600 "$cd_dir/Chip-Test-CD-Signing-Key.pem" "$out/lab-cd-signing/key.pem"
 sha256sum "$out/chip-lighting-app" "$out/chip-cert" > "$out/lab-binaries.sha256"
