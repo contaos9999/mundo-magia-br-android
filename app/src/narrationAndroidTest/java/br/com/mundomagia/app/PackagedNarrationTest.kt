@@ -25,21 +25,23 @@ class PackagedNarrationTest{
                 val speech=LocalSpeechLab(context,authority);lab=speech
                 speech.applyPreferences(LocalPreferences(sound=true))
                 assertTrue(speech.ttsReady)
-                speech.speak(checkNotNull(SpellBook.byId("lumos")))
+                speech.speakText(NarrationContent.texts().values.filter{it.length in 1..500}.maxBy{it.length})
                 assertTrue(speech.speaking);assertTrue(speech.status.contains("offline"))
             }
             var playing=false
             val deadline=android.os.SystemClock.elapsedRealtime()+5000
             while(!playing&&android.os.SystemClock.elapsedRealtime()<deadline){
-                instrumentation.runOnMainSync{playing=lab!!.status.startsWith("Narração pré-gerada offline")}
+                instrumentation.runOnMainSync{
+                    playing=lab!!.speaking&&lab!!.status.startsWith("Narração pré-gerada offline")
+                    if(playing)authority.revokeAll()
+                }
                 if(!playing)Thread.sleep(50)
             }
             assertTrue("Não carregou o MediaPlayer real",playing)
-            instrumentation.runOnMainSync{authority.revokeAll()}
             var revoked=false
             val revokedDeadline=android.os.SystemClock.elapsedRealtime()+2000
             while(!revoked&&android.os.SystemClock.elapsedRealtime()<revokedDeadline){
-                instrumentation.runOnMainSync{revoked=!lab!!.speaking}
+                instrumentation.runOnMainSync{revoked=!lab!!.speaking&&lab!!.status=="Contexto de áudio revogado"}
                 if(!revoked)Thread.sleep(25)
             }
             assertTrue("Reprodução não encerrada após revogação central",revoked)
