@@ -55,13 +55,15 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var preferenceStatus by mutableStateOf("Carregando configurações...")
     private var exportStatus by mutableStateOf("Nenhum relatório exportado")
     private var pendingReport: String? by mutableStateOf(null)
+    private var pendingReportUri:android.net.Uri? by mutableStateOf(null)
+    private var diagnosticWriting by mutableStateOf(false)
     private var tone: ToneGenerator?=null
     private val exportDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
-        val report=pendingReport;pendingReport=null
-        if(uri==null || report==null){exportStatus="Exportação cancelada";return@registerForActivityResult}
-        lifecycleScope.launch {
-            try { withContext(Dispatchers.IO){contentResolver.openOutputStream(uri,"wt")?.use{DiagnosticEnvelope.write(it,report)}?:error("Destino indisponível")};exportStatus="Relatório sanitizado salvo" }
-            catch(e:CancellationException){throw e} catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
+        if(uri==null||pendingReport==null){
+            pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"
+        }else{
+            pendingReportUri=uri
+            exportStatus="Destino selecionado. Confirme a exportação dentro do aplicativo."
         }
     }
     private var syntheticCalibration:MotionCalibration? by mutableStateOf(null)
@@ -78,6 +80,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
             fun selectProfile(next:String?) {
                 if(protectedSessions.securityContext().profileId!=next){
+                    pendingReport=null;pendingReportUri=null
                     stopAll()
                     stopEpoch=protectedSessions.bindProfile(next)
                 }
@@ -194,8 +197,12 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
                                         Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
-                                        Button(enabled=pendingReport==null,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
-                                        OutlinedButton(enabled=pendingReport==null,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")}
+                                        Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
+                                        OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")}
+                                        if(pendingReportUri!=null){
+                                            Button(enabled=!diagnosticWriting,onClick={confirmDiagnosticExport()}){Text("Confirmar gravação do diagnóstico")}
+                                            OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar diagnóstico")}
+                                        }
                                         Text(exportStatus)
                                     }
                                 }
@@ -231,9 +238,34 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         if(pendingReport!=null)return
         val c=lab.caster
         val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
-        pendingReport=DiagnosticEnvelope.encode(report);exportDocument.launch("mundo-magia-diagnostico.json")
+        val raw=DiagnosticEnvelope.encodeAuthorized(report,protectedSessions,protectedSessions.securityContext())
+        if(raw==null){exportStatus="Contexto de diagnóstico indisponível";return}
+        pendingReport=raw
+        try{exportDocument.launch("mundo-magia-diagnostico.json")}catch(_:Exception){
+            pendingReport=null;pendingReportUri=null;exportStatus="Seletor indisponível"
+        }
+    }
+    private fun confirmDiagnosticExport(){
+        val report=pendingReport?:return
+        val uri=pendingReportUri?:return
+        if(diagnosticWriting)return
+        pendingReport=null;pendingReportUri=null;diagnosticWriting=true
+        val security=protectedSessions.securityContext()
+        lifecycleScope.launch{
+            try{
+                val ok=withContext(Dispatchers.IO){
+                    check(protectedSessions.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)
+                    contentResolver.openOutputStream(uri,"wt")?.use{
+                        DiagnosticEnvelope.writeAuthorized(it,report,protectedSessions,security)
+                    }?:false
+                }
+                exportStatus=if(ok)"Relatório sanitizado salvo" else "Gravação não confirmada; confira o destino."
+            }catch(e:CancellationException){throw e}catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
+            finally{diagnosticWriting=false}
+        }
     }
     private fun emergencyStop() {
+        pendingReport=null;pendingReportUri=null
         stopAll()
         emergencyStatus = runCatching { LightingScheduleVault(this).revoke() }.fold(
             onSuccess = { "Sessões encerradas. Confira se os efeitos físicos cessaram." },

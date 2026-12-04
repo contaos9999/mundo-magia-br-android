@@ -538,5 +538,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-098",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M34 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "m34DiagnosticConsumerRequiresCurrentVersionedContextForRealExport",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

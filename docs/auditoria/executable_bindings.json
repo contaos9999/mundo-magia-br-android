@@ -2214,5 +2214,13 @@
     "method": "m35BackupConsumesVersionedContextBeforeRealEncryptedExportAndRestore",
     "scope": "Backup de produção, Room e cifra reais; contexto atual, ausente, antigo/futuro, inválido, perfil divergente e revogado; recusa sem restauração e restauração válida. Seletor exige confirmação posterior; não valida todos os provedores de documentos.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-098",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "m34DiagnosticConsumerRequiresCurrentVersionedContextForRealExport",
+    "scope": "Consumidor de diagnóstico produtivo valida SecurityContext atual, ausente, inválido, antigo/futuro e perfil revogado na geração e gravação real de relatório sanitizado; seletor externo exige nova confirmação.",
+    "coverage": "COMPLETE"
   }
 ]

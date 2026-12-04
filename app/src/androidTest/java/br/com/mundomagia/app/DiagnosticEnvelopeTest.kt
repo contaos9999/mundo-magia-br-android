@@ -9,6 +9,33 @@ import java.security.MessageDigest
 
 @RunWith(AndroidJUnit4::class)
 class DiagnosticEnvelopeTest{
+    @Test fun m34DiagnosticConsumerRequiresCurrentVersionedContextForRealExport(){
+        val a=ProtectedSessionAuthority{1000L}
+        a.bindProfile("diagnostic-fixture")
+        val live=a.securityContext()
+        val report=DiagnosticReport.create(DiagnosticMode.PHYSICAL_LAB,33,CasterKind.entries.first(),true,82,"token=synthetic",2,133)
+        val raw=checkNotNull(DiagnosticEnvelope.encodeAuthorized(report,a,live))
+        assertTrue(DiagnosticEnvelope.verify(raw))
+        assertFalse(raw.contains("synthetic"))
+        for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+            assertNull(DiagnosticEnvelope.encodeAuthorized(report,a,bad))
+            val output=java.io.ByteArrayOutputStream()
+            assertFalse(DiagnosticEnvelope.writeAuthorized(output,raw,a,bad))
+            assertEquals(0,output.size())
+        }
+        val ctx=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val file=java.io.File.createTempFile("context-diagnostic-",".json",ctx.cacheDir)
+        try{
+            assertTrue(file.outputStream().use{DiagnosticEnvelope.writeAuthorized(it,raw,a,live)})
+            assertEquals(raw,file.readText())
+            a.bindProfile("other")
+            val output=java.io.ByteArrayOutputStream()
+            assertFalse(DiagnosticEnvelope.writeAuthorized(output,raw,a,live))
+            assertEquals(0,output.size())
+            assertNull(DiagnosticEnvelope.encodeAuthorized(report,a,live))
+        }finally{file.delete();a.revokeAll()}
+    }
+
     @Test fun realAndSimulatedExportsCarryHashAndSanitizedProvenance(){
         val poison="token=example-secret; MAC=11:22:33:44:55:66; PIN=123456"
         val report=DiagnosticReport.create(DiagnosticMode.PHYSICAL_LAB,33,CasterKind.entries.first(),true,82,poison,2,133)

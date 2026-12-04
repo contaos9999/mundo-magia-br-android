@@ -1,5 +1,5 @@
 package br.com.mundomagia.app
-import br.com.mundomagia.domain.DiagnosticReport
+import br.com.mundomagia.domain.*
 import org.json.JSONObject
 fun DiagnosticReport.toSanitizedJson():String {
     // Rebuild even a copied in-memory report through the strict sanitization boundary.
@@ -22,6 +22,17 @@ object DiagnosticEnvelope{
             .put("versionName",BuildConfig.VERSION_NAME).put("versionCode",BuildConfig.VERSION_CODE)
             .put("report",JSONObject(report.toSanitizedJson())).toString()
         return JSONObject().put("envelopeVersion",1).put("payloadJson",body).put("payloadSha256",sha(body)).toString(2)
+    }
+    fun encodeAuthorized(report:DiagnosticReport,authority:ProtectedSessionAuthority,security:SecurityContext?):String?{
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY)return null
+        val raw=encode(report)
+        return raw.takeIf{authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY}
+    }
+    fun writeAuthorized(output:java.io.OutputStream,raw:String,authority:ProtectedSessionAuthority,security:SecurityContext?):Boolean{
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||!verify(raw))return false
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY)return false
+        write(output,raw);output.flush()
+        return authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
     }
     fun write(output:java.io.OutputStream,raw:String){
         require(verify(raw)){"Invalid diagnostic envelope"}
