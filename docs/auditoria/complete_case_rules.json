@@ -466,5 +466,29 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-075",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M23 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemotePolicyRejectsWrongScopeAndRoomWithActualServer",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-076",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M23 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemoteSecurityContextRejectsOldMissingInvalidAndRevokedVersionsWithActualServer",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

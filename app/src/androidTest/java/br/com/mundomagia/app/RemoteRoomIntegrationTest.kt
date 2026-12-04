@@ -22,6 +22,58 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class RemoteRoomIntegrationTest{
+    private fun remoteContractFixture(policy:Boolean){
+        val assets=InstrumentationRegistry.getInstrumentation().context.assets
+        val cert=assets.open("mmb-room-fixture.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate}
+        val key=assets.open("mmb-room-fixture-key.txt").bufferedReader().use{it.readText().trim()}
+        val tls=HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
+        val calls=AtomicInteger()
+        val http=OkHttpClient.Builder().sslSocketFactory(tls.sslSocketFactory(),tls.trustManager)
+            .proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
+            .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS)
+            .addInterceptor{chain->calls.incrementAndGet();chain.proceed(chain.request())}.build()
+        val base=checkNotNull(PrivateRoomClient.endpoint("https://10.0.2.2:8443/"))
+        val central=ProtectedSessionAuthority{android.os.SystemClock.elapsedRealtime()}
+        central.bindProfile("remote-fixture")
+        val scope=ProtectedScope.REMOTE_ROOM
+        val bound=protectedActionTarget(base.toString(),"","unranked")
+        fun gate(g:ProtectedSessionAuthority.Grant,c:SecurityContext?)=RemoteRoomGate(central,g,scope,base,null,null,c)
+        try{
+            if(policy){
+                val wrong=checkNotNull(central.issue(central.generation(),ProtectedScope.TV_POWER,bound,true,true))
+                assertTrue(runCatching{PrivateRoomTransport(http,gate(wrong,central.securityContext())).connect(base,key,null){true}}.isFailure)
+                central.revoke(wrong)
+                val wrongTarget=checkNotNull(central.issue(central.generation(),scope,"wrong-target",true,true))
+                assertTrue(runCatching{PrivateRoomTransport(http,gate(wrongTarget,central.securityContext())).connect(base,key,null){true}}.isFailure)
+                central.revoke(wrongTarget)
+            }
+            val g=checkNotNull(central.issue(central.generation(),scope,bound,true,true))
+            val live=central.securityContext()
+            for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+                assertTrue(runCatching{PrivateRoomTransport(http,gate(g,bad)).connect(base,key,null){true}}.isFailure)
+            }
+            assertEquals(0,calls.get())
+            val transport=PrivateRoomTransport(http,gate(g,live))
+            val room=transport.connect(base,key,null){true}
+            assertFalse(transport.state(room,null,null){true}.joined)
+            val before=calls.get()
+            assertEquals(2,before)
+            val forged=PrivateRoom(base,"0".repeat(64),room.token,room.role,null)
+            assertTrue(runCatching{transport.state(forged,null,null){true}}.isFailure)
+            assertTrue(runCatching{transport.connect(base,key,null){true}}.isFailure)
+            assertEquals(before,calls.get())
+            assertTrue(transport.leave(room){true})
+            val after=calls.get()
+            if(policy)central.revoke(g) else central.bindProfile("other")
+            assertTrue(runCatching{transport.state(room,null,null){true}}.isFailure)
+            assertTrue(runCatching{PrivateRoomTransport(http,gate(g,live)).connect(base,key,null){true}}.isFailure)
+            assertEquals(after,calls.get())
+        }finally{central.revokeAll();http.connectionPool.evictAll();http.dispatcher.executorService.shutdown()}
+    }
+
+    @Test fun m23RemotePolicyRejectsWrongScopeAndRoomWithActualServer(){remoteContractFixture(true)}
+    @Test fun m23RemoteSecurityContextRejectsOldMissingInvalidAndRevokedVersionsWithActualServer(){remoteContractFixture(false)}
+
     @Test fun twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay(){
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val assets=InstrumentationRegistry.getInstrumentation().context.assets

@@ -2166,5 +2166,21 @@
     "method": "m22LanSecurityContextControlsTwoActualTlsPeers",
     "scope": "Consumidor LAN real recusa contexto inválido, ausente, antigo/futuro e perfil divergente antes de convite, dois pares TLS reais jogam sob contextos válidos, mudança de perfil encerra conexão.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-075",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemotePolicyRejectsWrongScopeAndRoomWithActualServer",
+    "scope": "Consumidor remoto de produção vincula política central à origem, sala e token; servidor Python/TLS real, recusas sem chamada, criação, consulta e encerramento válidos e revogação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-076",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemoteSecurityContextRejectsOldMissingInvalidAndRevokedVersionsWithActualServer",
+    "scope": "Consumidor remoto de produção rejeita contexto ausente, versão antiga/futura, inválido e perfil divergente antes da rede; servidor Python/TLS real e mudança de perfil revoga.",
+    "coverage": "COMPLETE"
   }
 ]

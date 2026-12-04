@@ -8,6 +8,7 @@ import java.io.IOException
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import java.security.SecureRandom
+import br.com.mundomagia.domain.*
 
 internal class PrivateRoom(
     val endpoint: HttpUrl, val room: String, val token: String, val role: Int,
@@ -36,11 +37,57 @@ internal object PrivateRoomClient{
     }.getOrNull()
     fun validSecret(value:String)=secret.matches(value)
 }
+/** Scope, endpoint, initial invitation, and resulting room are bound separately
+ * from transport TLS. The central context is captured once, never refreshed silently. */
+internal class RemoteRoomGate(
+    authority:ProtectedSessionAuthority,
+    grant:ProtectedSessionAuthority.Grant,
+    private val access:ProtectedScope,
+    private val base:HttpUrl,
+    private val initialRoom:String?,
+    rankingKey:String?,
+    context:SecurityContext?,
+):RequestGate{
+    private val rankingHash=rankingKey?.let{protectedActionTarget(it)}
+    private val bound=if(access==ProtectedScope.REMOTE_RANKING)protectedActionTarget(base.toString(),"ranking")
+        else protectedActionTarget(base.toString(),initialRoom.orEmpty(),if(rankingKey==null)"unranked" else "ranked")
+    private val central=HomeRequestGate(authority,grant,access,bound,context)
+    private var connecting=false
+    private var roomId:String?=null
+    private var tokenHash:String?=null
+    override fun allowed()=central.allowed()
+    override fun dispatch(enqueue:()->Boolean)=central.dispatch(enqueue)
+    override fun watch(cancel:()->Unit)=central.watch(cancel)
+    @Synchronized fun permit(origin:HttpUrl,operation:String,key:String,data:JSONObject):Boolean{
+        if(origin!=base||!allowed())return false
+        if(operation=="ranking")return rankingHash!=null&&protectedActionTarget(key)==rankingHash&&
+            (access==ProtectedScope.REMOTE_RANKING||access==ProtectedScope.REMOTE_ROOM&&roomId!=null)
+        if(access!=ProtectedScope.REMOTE_ROOM)return false
+        if(operation=="create"||operation=="join"){
+            if(connecting||roomId!=null||operation!=(if(initialRoom==null)"create" else "join"))return false
+            if(data.optString("room","")!=initialRoom.orEmpty())return false
+            val supplied=if(data.has("rankingKey"))protectedActionTarget(data.getString("rankingKey")) else null
+            if(supplied!=rankingHash)return false
+            connecting=true
+            return true
+        }
+        return operation in setOf("state","move","leave")&&roomId!=null&&
+            data.optString("room")==roomId&&protectedActionTarget(key)==tokenHash
+    }
+    @Synchronized fun attach(room:PrivateRoom):Boolean{
+        if(!allowed()||!connecting||roomId!=null||room.endpoint!=base||
+            (initialRoom!=null&&room.room!=initialRoom))return false
+        roomId=room.room;tokenHash=protectedActionTarget(room.token)
+        return true
+    }
+}
+
 /** Production uses platform TLS; isolated tests may supply fixture TLS. All requests require a gate. */
 internal class PrivateRoomTransport(private val client:OkHttpClient,private val gate:RequestGate){
     private fun validSecret(value:String)=PrivateRoomClient.validSecret(value)
     private fun request(base:HttpUrl,op:String,key:String,data:JSONObject,active:()->Boolean):JSONObject{
         require(active()&&base.isHttps&&validSecret(key)&&op in setOf("create","join","state","move","leave","ranking"))
+        if(gate is RemoteRoomGate)check(gate.permit(base,op,key,data))
         val url=base.newBuilder().addPathSegments("v1/"+op).build()
         val request=Request.Builder().url(url).header("Authorization","Bearer "+key).header("Connection","close")
             .post(data.toString().toRequestBody("application/json".toMediaType())).build()
@@ -68,7 +115,9 @@ internal class PrivateRoomTransport(private val client:OkHttpClient,private val 
         val id=response.getString("room");val token=response.getString("token");val role=response.getInt("role")
         val invite=if(role==0)response.getString("invite") else null
         require(validSecret(id)&&validSecret(token)&&(invite==null||validSecret(invite))&&role==(if(room==null)0 else 1)&&(room==null||room==id))
-        return PrivateRoom(base, id, token, role, invite, rankingKey)
+        val connected=PrivateRoom(base,id,token,role,invite,rankingKey)
+        if(gate is RemoteRoomGate)check(gate.attach(connected))
+        return connected
     }
     fun state(room:PrivateRoom,turn:Int?,move:String?,active:()->Boolean):PrivateRoomState{
         val body=JSONObject().put("room",room.room)

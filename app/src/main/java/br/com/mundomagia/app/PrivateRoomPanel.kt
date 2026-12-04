@@ -48,7 +48,7 @@ import br.com.mundomagia.domain.*
                 val issued=checkNotNull(authority.issue(expected,access,bound,verified&&active.get(),true))
                 grant=issued
                 check(authority.beginOnce(issued,access,bound))
-                val gate=HomeRequestGate(authority,issued,access,bound)
+                val gate=RemoteRoomGate(authority,issued,access,base,target,ranked,authority.securityContext())
                 requestGate=gate
                 val connected=withContext(Dispatchers.IO){
                     PrivateRoomClient.connect(base,auth,target,ranked,gate){active.get()}
@@ -79,7 +79,7 @@ import br.com.mundomagia.domain.*
                     val issued=checkNotNull(authority.issue(expected,access,bound,verified&&active.get(),true))
                     grant=issued
                     check(authority.beginOnce(issued,access,bound))
-                    val gate=HomeRequestGate(authority,issued,access,bound)
+                    val gate=RemoteRoomGate(authority,issued,access,base,null,credential,authority.securityContext())
                     requestGate=gate
                     val result=withContext(Dispatchers.IO){
                         PrivateRoomClient.standing(base,credential,gate){active.get()}
