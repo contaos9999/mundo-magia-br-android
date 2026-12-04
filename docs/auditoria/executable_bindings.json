@@ -2206,5 +2206,13 @@
     "method": "m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest",
     "scope": "Adaptador HA real de produção por TLS, contexto inválido, ausente, antigo/futuro e perfil errado bloqueiam antes da rede, estado retornado sob contexto válido, troca de perfil invalida novas chamadas. Servidor TLS controlado, sem alegação física.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-100",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "m35BackupConsumesVersionedContextBeforeRealEncryptedExportAndRestore",
+    "scope": "Backup de produção, Room e cifra reais; contexto atual, ausente, antigo/futuro, inválido, perfil divergente e revogado; recusa sem restauração e restauração válida. Seletor exige confirmação posterior; não valida todos os provedores de documentos.",
+    "coverage": "COMPLETE"
   }
 ]

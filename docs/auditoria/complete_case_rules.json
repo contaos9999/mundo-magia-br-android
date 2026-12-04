@@ -526,5 +526,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-100",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M35 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "m35BackupConsumesVersionedContextBeforeRealEncryptedExportAndRestore",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

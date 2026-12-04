@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
+import br.com.mundomagia.domain.ProtectedSessionAuthority
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,6 +12,34 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class LocalBackupTest {
+ @Test fun m35BackupConsumesVersionedContextBeforeRealEncryptedExportAndRestore()=runBlocking{
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val from=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val to=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val id=UUID.randomUUID().toString()
+    val pass="senha longa de teste".toCharArray()
+    val a=ProtectedSessionAuthority{1000L}
+    try{
+        from.dao().createProfile(ProfileRow(id,"Aprendiz","LEFT"))
+        a.bindProfile(id)
+        val current=a.securityContext()
+        val encrypted=checkNotNull(LocalBackup.exportAuthorized(from,pass,a,current))
+        try{
+            for(bad in listOf(null,current.copy(schemaVersion=0),current.copy(schemaVersion=2),current.copy(generation=-1),current.copy(profileId="other"))){
+                assertNull(LocalBackup.exportAuthorized(from,pass,a,bad))
+                assertNull(LocalBackup.restoreAuthorized(to,encrypted,pass,a,bad))
+                assertTrue(to.dao().profiles().isEmpty())
+            }
+            a.revokeAll()
+            assertNull(LocalBackup.exportAuthorized(from,pass,a,current))
+            assertNull(LocalBackup.restoreAuthorized(to,encrypted,pass,a,current))
+            assertTrue(to.dao().profiles().isEmpty())
+            assertEquals(1,LocalBackup.restoreAuthorized(to,encrypted,pass,a,a.securityContext()))
+            assertEquals(from.dao().profiles(),to.dao().profiles())
+        }finally{encrypted.fill(0)}
+    }finally{pass.fill('\u0000');from.close();to.close()}
+    Unit
+ }
  @Test fun roundTripAndRejectConflictAtomically()=runBlocking {
     val ctx=ApplicationProvider.getApplicationContext<Context>()
     val from=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()

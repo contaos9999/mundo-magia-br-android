@@ -9,6 +9,21 @@ import java.util.UUID
 data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>,val school:List<SchoolCreditRow>,val duels:List<DuelResultRow>,val adventures:List<AdventureProgressRow>,val games:List<MiniGameProgressRow>,val spells:List<PersonalSpellRow>,val practicePreferences:List<ProfilePracticeRow>)
 
 object LocalBackup {
+    private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?) =
+        authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
+    /** A fresh local context is required after the external document picker returns. */
+    suspend fun exportAuthorized(db:LocalDatabase,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):ByteArray?{
+        if(!permits(authority,security))return null
+        val encrypted=export(db,password)
+        if(!permits(authority,security)){encrypted.fill(0);return null}
+        return encrypted
+    }
+    suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):Int?{
+        if(!permits(authority,security))return null
+        return try{restoreChecked(db,file,password){permits(authority,security)}}catch(_:RevokedBackup){null}
+    }
+    private class RevokedBackup:IllegalStateException()
+
     private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
     private fun validate(data:BackupData) {
         require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=2800 && data.duels.size<=10000)
@@ -83,10 +98,13 @@ object LocalBackup {
         return try{BackupCipher.encrypt(plain,password)}finally{plain.fill(0)}
     }
     /** Explicit merge: never overwrites a profile or progress. A collision aborts the whole import. */
-    suspend fun restore(db:LocalDatabase,file:ByteArray,password:CharArray):Int {
+    suspend fun restore(db:LocalDatabase,file:ByteArray,password:CharArray):Int = restoreChecked(db,file,password){true}
+    private suspend fun restoreChecked(db:LocalDatabase,file:ByteArray,password:CharArray,authorized:()->Boolean):Int {
+        if(!authorized())throw RevokedBackup()
         val plain=BackupCipher.decrypt(file,password)
         val data=try{decode(plain)}finally{plain.fill(0)}
         db.withTransaction {
+            if(!authorized())throw RevokedBackup()
             val dao=db.dao()
             require(data.profiles.none{row->dao.profiles().any{it.id==row.id}}){"Perfil já existe"}
             data.profiles.forEach{dao.createProfile(it)}
@@ -100,6 +118,7 @@ object LocalBackup {
             // Even a legacy backup gets an explicit default so stale DataStore cannot override imported data.
             val preferences=data.practicePreferences.associateBy{it.profileId}
             data.profiles.forEach{profile->check(dao.importPracticePreferences(preferences[profile.id]?:ProfilePracticeRepository.row(profile.id,ProfilePracticePreferences()))!=-1L)}
+            if(!authorized())throw RevokedBackup()
         }
         return data.profiles.size
     }

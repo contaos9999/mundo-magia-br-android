@@ -146,7 +146,7 @@ import java.util.UUID
     }}
     Text(status)
     HorizontalDivider()
-    LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
+    LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("52 verbetes com guias de treino virtual. Compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
