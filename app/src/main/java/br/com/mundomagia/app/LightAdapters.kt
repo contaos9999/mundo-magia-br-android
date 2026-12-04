@@ -8,8 +8,9 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.*
 import java.security.SecureRandom
 
-class HaLightAdapter(token:CharArray,active:()->Boolean):LightAdapter {
-    private val transport=HomeAssistantTransport(token,active)
+class HaLightAdapter private constructor(private val transport:HomeAssistantTransport):LightAdapter {
+    constructor(token:CharArray,active:()->Boolean):this(HomeAssistantTransport(token,active))
+    internal constructor(token:CharArray,active:()->Boolean,gate:HomeRequestGate):this(HomeAssistantTransport(token,active,gate))
     private fun ep(t:LightTarget)=HomeEndpoint.parse(t.base,t.resource)!!
     override fun read(target:LightTarget):Boolean?=when(transport.read(ep(target))){"on"->true;"off"->false;else->null}
     override fun set(target:LightTarget,on:Boolean)=transport.power(ep(target),on)

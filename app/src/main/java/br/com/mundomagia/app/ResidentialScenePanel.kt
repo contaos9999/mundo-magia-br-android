@@ -98,7 +98,7 @@ internal object ResidentialSceneStorage {
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
                 grant = authorized
-                if (authorized == null || (native&&!authority.beginOnce(authorized,access,boundTarget))) {
+                if (authorized == null || !authority.beginOnce(authorized,access,boundTarget)) {
                     if (authority.generation() == generation) status = "Autorização recusada."
                     return@launch
                 }
@@ -119,7 +119,7 @@ internal object ResidentialSceneStorage {
                 }
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
-                    val ha by lazy{HomeAssistantTransport(secret,permitted)}
+                    val ha by lazy{HomeAssistantTransport(secret,permitted,HomeRequestGate(authority,authorized,access,boundTarget))}
                     val hue by lazy{HueLightAdapter(secret,cert,permitted)}
                     fun nativeTarget(step:ResidentialStep)=checkNotNull(NativeMatterSceneTarget.parse(s.base,step.resource))
                     fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
