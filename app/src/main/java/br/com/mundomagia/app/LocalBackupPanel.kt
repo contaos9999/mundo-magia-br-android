@@ -55,8 +55,7 @@ import java.io.ByteArrayOutputStream
                     if(export){
                         withContext(Dispatchers.IO){
                             check(permitted())
-                            AdventureProgress.migrateLegacy(context,db)
-                            ProfilePracticeRepository(db,ProfilePracticeStore(context)).migrateAll()
+                            check(LocalUpgrade.migrateAuthorized(context,db,ProfilePracticeStore(context),authority,security))
                             val encrypted=checkNotNull(LocalBackup.exportAuthorized(db,pass,authority,security))
                             try{
                                 check(permitted())

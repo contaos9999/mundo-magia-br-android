@@ -562,5 +562,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "T-INT-102",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M37 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "m37LegacyUpgradeConsumesCurrentContextAndPreservesRealDataOnRejection",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

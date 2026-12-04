@@ -2246,5 +2246,13 @@
     "method": "castSelectionCannotAuthorizeFramesAndReceiverReplacementIsDenied",
     "scope": "Gate produtivo Cast exige grant do dispositivo específico e recusa contexto inválido/ausente/antigo/revogado e troca de receptor; envio controlado, SDK Cast físico não comprovado. TV LAN restrita à rede Wi-Fi original.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-102",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "m37LegacyUpgradeConsumesCurrentContextAndPreservesRealDataOnRejection",
+    "scope": "Consumidor de migração de dados reais SharedPreferences/DataStore para Room; contexto ausente, antigo/futuro, inválido e revogado não altera dados; contexto válido migra e preserva valor mais novo. Não substitui E2E de APK histórico.",
+    "coverage": "COMPLETE"
   }
 ]

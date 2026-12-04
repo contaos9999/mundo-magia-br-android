@@ -39,7 +39,8 @@ import java.util.UUID
     val preferenceProfile=active?.id
     LaunchedEffect(preferenceProfile){
         profilePreferences=null
-        if(preferenceProfile!=null)try{profilePreferences=practiceStore.read(preferenceProfile);practiceStatus="Preferências do perfil carregadas."}
+        if(preferenceProfile!=null)try{val security=authority.securityContext()
+            profilePreferences=practiceStore.read(preferenceProfile){security.profileId==preferenceProfile&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};practiceStatus="Preferências do perfil carregadas."}
         catch(e:CancellationException){throw e}catch(_:Exception){practiceStatus="Preferências incompatíveis; treino configurável indisponível."}
     }
     val effectivePreferences=profilePreferences.takeIf{globalPreferences!=null&&!savingPractice}
@@ -98,8 +99,8 @@ import java.util.UUID
             scope.launch{try{check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()),authority,security));refresh(p.id,security);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
         ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
-            if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id
-                scope.launch{try{practiceStore.save(selected,next);if(active?.id==selected){profilePreferences=next;practiceStatus="Preferências salvas."}}
+            if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
+                scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;practiceStatus="Preferências salvas."}}
                 catch(e:CancellationException){throw e}catch(_:Exception){if(active?.id==selected)practiceStatus="Falha ao salvar; configuração anterior mantida."}
                 finally{if(active?.id==selected)savingPractice=false}}
             }
@@ -121,7 +122,7 @@ import java.util.UUID
         HorizontalDivider()
         key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
         HorizontalDivider()
-        AdditionalAdventurePanel(db,p,speech,onProfileChange,stopEpoch,minConfidence,effectivePreferences!=null)
+        AdditionalAdventurePanel(db,p,speech,onProfileChange,stopEpoch,minConfidence,effectivePreferences!=null,authority)
         HorizontalDivider()
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority)
         HorizontalDivider()

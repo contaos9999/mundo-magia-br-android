@@ -15,6 +15,40 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ProfilePracticeBackupTest{
+    @Test fun m37LegacyUpgradeConsumesCurrentContextAndPreservesRealDataOnRejection()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val file=File(ctx.cacheDir,"upgrade-"+UUID.randomUUID()+".preferences_pb")
+        val job=SupervisorJob()
+        val db=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        val id=UUID.randomUUID().toString()
+        val a=ProtectedSessionAuthority{1000L}
+        val adventure=ctx.getSharedPreferences("adventures_"+id,Context.MODE_PRIVATE)
+        try{
+            val legacy=ProfilePracticeStore(PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job),produceFile={file}))
+            val expected=ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.VERY_STRICT)
+            db.dao().createProfile(ProfileRow(id,"Aprendiz","LEFT"))
+            legacy.save(id,expected)
+            val raw=JSONObject().put("story","library").put("version",1).put("node","shelf").put("paused",true).toString()
+            assertTrue(adventure.edit().putString("library",raw).commit())
+            a.bindProfile(id)
+            val live=a.securityContext()
+            for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+                assertFalse(LocalUpgrade.migrateAuthorized(ctx,db,legacy,a,bad))
+                assertNull(db.dao().adventure(id,"library"))
+                assertNull(db.dao().practicePreferences(id))
+            }
+            a.revokeAll()
+            assertFalse(LocalUpgrade.migrateAuthorized(ctx,db,legacy,a,live))
+            assertTrue(LocalUpgrade.migrateProfileAuthorized(ctx,db,legacy,id,a,a.securityContext()))
+            assertEquals("shelf",db.dao().adventure(id,"library")?.node)
+            assertEquals(expected,ProfilePracticeRepository.checked(checkNotNull(db.dao().practicePreferences(id))))
+            legacy.save(id,ProfilePracticePreferences())
+            assertTrue(LocalUpgrade.migrateAuthorized(ctx,db,legacy,a,a.securityContext()))
+            assertEquals(expected,ProfilePracticeRepository.checked(checkNotNull(db.dao().practicePreferences(id))))
+            assertEquals(raw,adventure.getString("library",null))
+        }finally{a.revokeAll();db.close();job.cancelAndJoin();file.delete();ctx.deleteSharedPreferences("adventures_"+id)}
+        Unit
+    }
     @Test fun legacyPreferencesMigrateOnceAndBackupRestoresAtomically()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val file=File(ctx.cacheDir,"legacy-"+UUID.randomUUID()+".preferences_pb")

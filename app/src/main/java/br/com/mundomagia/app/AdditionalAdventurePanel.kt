@@ -5,7 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,voiceEnabled:Boolean){
+@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,voiceEnabled:Boolean,authority:ProtectedSessionAuthority){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
     var story by remember(profile.id){mutableStateOf(AdventureBook.stories.first())}
     var run by remember(profile.id){mutableStateOf<AdventureRun?>(null)}
@@ -16,7 +16,9 @@ import kotlinx.coroutines.*
     var status by remember(profile.id){mutableStateOf("Carregando missão.")}
     LaunchedEffect(profile.id,story.id){
         busy=true;run=null;current=null;persisted=null
-        try{AdventureProgress.migrateLegacy(context,db);val row=dao.adventure(profile.id,story.id)
+        try{val security=authority.securityContext()
+            check(LocalUpgrade.migrateProfileAuthorized(context,db,ProfilePracticeStore(context),profile.id,authority,security))
+            val row=dao.adventure(profile.id,story.id)
             persisted=row?.let(AdventureProgress::checked);val loaded=AdventureRun(story,persisted);run=loaded;current=loaded.node;paused=loaded.paused;status="Missão carregada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso incompatível; dados mantidos."}finally{busy=false}
     }
