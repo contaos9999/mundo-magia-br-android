@@ -52,6 +52,8 @@ jobs:
         run: python3 scripts/test_ci_scope.py
       - name: Verificar decisão de repetição restrita do Gradle
         run: bash scripts/test_run_gradle_checked.sh
+      - name: Verify bounded SDK provisioning recovery
+        run: bash scripts/test_prepare_android_emulator.sh
       - name: Verificar integridade das matrizes originais
         run: sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
       - name: Auditar estrutura das matrizes e gerar inventário de campanha
@@ -189,6 +191,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Provision Android emulator before any instrumentation
+        shell: bash
+        run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -196,6 +201,15 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_android_instrumented.sh
+      - name: Publish instrumented Gradle dependency cache after successful API 35 tests
+        if: ${{ success() && matrix.api == 35 && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
       - name: Vincular evidências instrumentadas a casos originais
         if: always()
         env:

@@ -33,6 +33,7 @@ on:
       - 'scripts/build_matter_virtual_android_sdk.sh'
       - 'scripts/reuse_verified_matter_artifact.py'
       - 'scripts/wait_android_dependency_cache.py'
+      - 'scripts/prepare_android_emulator.sh'
       - 'app/src/matterInteropAndroidTest/**'
       - 'scripts/fetch_matter_revocation_points.py'
       - 'scripts/test_fetch_matter_paa_snapshot.py'
@@ -289,13 +290,13 @@ jobs:
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
-          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
-      - name: Wait only for current Android build to publish exact dependency cache
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+      - name: Wait only for current API 35 instrumentation to publish complete dependency cache
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/wait_android_dependency_cache.py
-      - name: Restore cache produced by the successful Android build
+      - name: Restore complete cache produced by successful API 35 instrumentation
         id: published-deps
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
         uses: actions/cache/restore@v4
@@ -304,7 +305,7 @@ jobs:
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
-          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
           fail-on-cache-miss: true
       - name: Require offline Gradle resolution from exact cache
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
@@ -358,6 +359,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Provision Android emulator before any instrumentation
+        shell: bash
+        run: bash scripts/prepare_android_emulator.sh 35
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

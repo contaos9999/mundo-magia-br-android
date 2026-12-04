@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wait for an existing exact-candidate build, not a dispatch or rerun."""
+"""Wait for existing exact-candidate API 35 instrumentation, including UTP."""
 import json
 import os
 import re
@@ -27,27 +27,26 @@ def matching(run,num,head,base):
 def main():
     require(os.environ.get("GITHUB_REPOSITORY")==REPO,"wrong repository")
     num,head,base=candidate(json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text()))
-    deadline=time.monotonic()+900
+    deadline=time.monotonic()+1800
     while time.monotonic()<deadline:
         runs=api("/actions/workflows/android.yml/runs?event=pull_request&head_sha="+head+"&per_page=20")["workflow_runs"]
         matches=[r for r in runs if matching(r,num,head,base)]
         if matches:
             run=max(matches,key=lambda r:r["id"])
             jobs=api("/actions/runs/"+str(run["id"])+"/jobs?per_page=100")["jobs"]
-            builds=[j for j in jobs if j["name"]=="build"]
+            builds=[j for j in jobs if j["name"]=="android-instrumented (35)"]
             require(len(builds)<=1,"ambiguous dependency producer")
             if builds and builds[0]["status"]=="completed":
                 job=builds[0]
-                require(job["conclusion"]=="success","Android dependency producer failed; not repeating Maven resolution")
-                require(any(s["name"]=="Publish exact Gradle dependency cache from successful build" and s["conclusion"]=="success" for s in job["steps"])
-                        or any(s["name"]=="Restore exact trusted Gradle dependency cache" and s["conclusion"]=="success" for s in job["steps"]),
-                        "dependency cache producer steps absent")
-                print("Existing Android build approved; restore exact dependency cache.")
+                require(job["conclusion"]=="success","API 35 instrumentation dependency producer failed; not repeating Maven resolution")
+                require(any(s["name"]=="Publish instrumented Gradle dependency cache after successful API 35 tests" and s["conclusion"]=="success" for s in job["steps"]),
+                        "complete instrumented cache producer step absent")
+                print("Existing API 35 instrumentation approved; restore complete exact dependency cache.")
                 return
             if run["status"]=="completed":
                 raise ValueError("Android run completed without a successful dependency producer")
         time.sleep(30)
-    raise TimeoutError("Exact dependency producer not ready within 15 minutes; no additional workflow dispatched.")
+    raise TimeoutError("Exact instrumented dependency producer not ready within 30 minutes; no additional workflow dispatched.")
 
 if __name__=="__main__":
     main()

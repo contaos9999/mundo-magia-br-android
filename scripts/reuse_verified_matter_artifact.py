@@ -39,7 +39,9 @@ VOICE_INPUTS={
     "build.gradle.kts":"bede94b7af549d42fb5998971461adf171287754",
     "settings.gradle.kts":"cc520d5540b9543346d379d9421cf8469dab1194",
     "scripts/build_offline_narration.py":"d692ac1ad72740a441078794cd8a159689ea2a3e",
-    ".github/workflows/offline-narration.yml":"3075bcfe1e682dd6dae51c4cf07300918483acc7",
+    # Original producer run/HEAD/archive remain pinned above. This is the
+    # reviewed current workflow input; generation and editorial code unchanged.
+    ".github/workflows/offline-narration.yml":"27207b8ae7ce707bd5b6cad64d01be8157c9d44e",
 }
 VIRTUAL_INPUTS={
     "scripts/build_matter_virtual_android_sdk.sh":"ec1b3d369f6942e1b69de0b6a3157f4a3d0acd7a",
