@@ -66,6 +66,19 @@ if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 35 ]]; then
       timeout 120s bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" "$out/backend/command.txt" > "$out/$name.log" 2>&1 || rc=$?
       printf '%s exit=%s\n' "$case" "$rc" >> "$out/capture-index.txt"
     done
+    # Dedicated positive voice session on the isolated CI emulator only.
+    # No human voice is collected. A missing on-device provider is inconclusive,
+    # never an assertion that audio was protected during recognition.
+    if adb -s "$serial" shell pm grant br.com.mundomagia.app android.permission.RECORD_AUDIO; then
+      case='Phase02PrivacyMaterialTest#authorizedMicrophoneSessionIsLocalAndLeavesNoNewAudioFiles'
+      name="${case##*#}"
+      rc=0
+      timeout 120s bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner "br.com.mundomagia.app.$case" "$out/$name" "$out/backend/command.txt" > "$out/$name.log" 2>&1 || rc=$?
+      printf '%s exit=%s\n' "$case" "$rc" >> "$out/capture-index.txt"
+      adb -s "$serial" shell pm revoke br.com.mundomagia.app android.permission.RECORD_AUDIO || exit 8
+    else
+      printf 'UNADJUDICATED: microphone grant failed\n' >> "$out/capture-index.txt"
+    fi
     adb -s "$serial" shell rm -rf /data/local/tmp/mmb-capture-tool || true
   ) || printf 'UNADJUDICATED: setup failed (exit=%s)\n' "$?" >> "$out/capture-index.txt"
   test -s "$out/capture-index.txt" || printf 'UNADJUDICATED: no capture receipt\n' > "$out/capture-index.txt"

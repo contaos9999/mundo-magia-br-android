@@ -63,6 +63,44 @@ class Phase02PrivacyMaterialTest {
         }
     }
 
+    @Test fun authorizedMicrophoneSessionIsLocalAndLeavesNoNewAudioFiles(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
+        assertTrue("No on-device recognizer: positive voice evidence unavailable",android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx))
+        val roots=listOfNotNull(File(ctx.applicationInfo.dataDir),ctx.getExternalFilesDir(null),ctx.externalCacheDir).distinct()
+        fun inventory()=roots.flatMap{root->root.walkTopDown().maxDepth(16).filter{it.isFile&&it.extension.lowercase() in setOf("wav","pcm","aac","m4a","ogg","mp3","flac","amr","3gp","raw")}.map{it.absolutePath to it.length()}.toList()}.toSet()
+        val before=inventory()
+        val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        var lab:LocalSpeechLab?=null
+        var ready=false
+        try{
+            instrumentation.runOnMainSync{
+                val speech=LocalSpeechLab(ctx,a);lab=speech
+                speech.listenAuthorized(a.securityContext())
+            }
+            val deadline=android.os.SystemClock.elapsedRealtime()+8000
+            while(!ready&&android.os.SystemClock.elapsedRealtime()<deadline){
+                instrumentation.runOnMainSync{ready=lab!!.listening&&lab!!.status=="Fale apenas o nome de um feitiço"}
+                if(!ready)Thread.sleep(25)
+            }
+            assertTrue("On-device provider did not report microphone readiness",ready)
+            Thread.sleep(750)
+            instrumentation.runOnMainSync{a.revokeAll()}
+            var stopped=false
+            val stopDeadline=android.os.SystemClock.elapsedRealtime()+2000
+            while(!stopped&&android.os.SystemClock.elapsedRealtime()<stopDeadline){
+                instrumentation.runOnMainSync{stopped=!lab!!.listening}
+                if(!stopped)Thread.sleep(25)
+            }
+            assertTrue("Microphone session not stopped after revocation",stopped)
+            assertEquals(before,inventory())
+        }finally{instrumentation.runOnMainSync{lab?.close()}}
+        // This verifies one live provider session and known audio file extensions in
+        // app-owned directories, not the private storage of the system recognizer.
+    }
+
     @Test fun deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture(){
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")

@@ -31,7 +31,7 @@ cleanup() {
 trap cleanup EXIT
 start() {
   remote="/data/local/tmp/$nonce-$1.pcap"
-  remote_pid="$(adb -s "$serial" shell "exec 3>&1; ($capture -i any -p -s 0 -U -w $remote > $remote.log 2>&1 </dev/null 3>&- & echo \$! >&3)" | tr -d '\r')"
+  remote_pid="$(adb -s "$serial" shell "exec 3>&1; ($capture --immediate-mode -i any -p -s 0 -U -w $remote > $remote.log 2>&1 </dev/null 3>&- & echo \$! >&3)" | tr -d '\r')"
   [[ "$remote_pid" =~ ^[0-9]+$ ]]
   for i in $(seq 1 20); do
     adb -s "$serial" shell kill -0 "$remote_pid"
@@ -56,13 +56,23 @@ stop() {
 # Positive control: separate window, no contact with external internet.
 # A capture that cannot observe known IP traffic is not usable evidence.
 start control
-adb -s "$serial" shell ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 || true
+adb -s "$serial" shell ping -c 2 -W 2 10.0.2.2 > "$out/control-ping.txt" 2>&1 || true
+# Do not signal the capture while packets are still buffered in the capture ring.
+# -U only flushes the output file; --immediate-mode configures packet delivery.
+for i in $(seq 1 40); do
+  bytes="$(adb -s "$serial" shell stat -c %s "$remote" | tr -d '\r')"
+  if [[ "$bytes" =~ ^[0-9]+$ ]] && (( bytes > 24 )); then break; fi
+  sleep 0.25
+done
+printf 'control_bytes_before_interrupt=%s\n' "$bytes" >> "$out/coverage.txt"
 stop control
 grep -E '10\.0\.2\.2: ICMP echo request' "$out/control-ip.txt" >/dev/null
 grep -Eq '^0 packets? dropped by kernel' "$out/control-capture-stats.txt"
 # Leave the network enabled; disabling it would not prove absence of attempts.
 start offline
 adb -s "$serial" shell am instrument -w -e mmbCapture true -e class "$test" "$runner" | tee "$out/instrumentation.txt"
+# Include a bounded post-operation window; do not stop on a merely queued callback.
+sleep 3
 stop offline
 grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/instrumentation.txt"
 if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$out/instrumentation.txt"; then exit 1; fi
