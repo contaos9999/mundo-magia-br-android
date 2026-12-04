@@ -26,10 +26,11 @@ internal class HomeRequestGate(
     private val grant:ProtectedSessionAuthority.Grant,
     private val scope:ProtectedScope,
     private val target:String,
+    private val context:SecurityContext?=authority.securityContext(),
 ):RequestGate{
-    override fun allowed()=authority.allows(grant,scope,target)
-    override fun dispatch(enqueue:()->Boolean)=authority.dispatch(grant,scope,target,enqueue)
-    override fun watch(cancel:()->Unit)=authority.watchRevocation(grant,scope,target,cancel)
+    override fun allowed()=authority.decisionForContext(grant,scope,target,context)==PolicyDecision.ALLOW
+    override fun dispatch(enqueue:()->Boolean)=authority.dispatchForContext(grant,scope,target,context,enqueue)
+    override fun watch(cancel:()->Unit)=authority.watchForContext(grant,scope,target,context,cancel)
 }
 
 /** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */

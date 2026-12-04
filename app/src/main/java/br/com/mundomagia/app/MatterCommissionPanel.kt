@@ -1,7 +1,6 @@
 package br.com.mundomagia.app
 
 import android.app.Activity
-import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,9 +33,16 @@ import kotlinx.coroutines.*
     }
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch&&!external){cancel();busy=false;consent=false;pin=""}}
     DisposableEffect(owner){
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP&&!external){cancel();consent=false;pin=""}}
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP&&!external){cancel();busy=false;consent=false;pin=""}}
         owner.lifecycle.addObserver(observer)
         onDispose{cancel();owner.lifecycle.removeObserver(observer)}
+    }
+    LaunchedEffect(grant){
+        val issued=grant?:return@LaunchedEffect
+        val access=ProtectedScope.MATTER_PLATFORM_COMMISSION
+        val bound=protectedActionTarget("google-platform","launch-commissioning")
+        while(grant===issued&&!external&&authority.allows(issued,access,bound))delay(100)
+        if(grant===issued&&!external){cancel();busy=false;status="Autorização local expirada ou revogada."}
     }
     AccessibleSectionTitle("Matter — comissionamento Android",large=true)
     Text("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
@@ -74,7 +80,7 @@ import kotlinx.coroutines.*
                     true
                 }
                 if(!started){cancel();busy=false;status="Autorização revogada."}
-            }catch(e:CancellationException){throw e}catch(_:Exception){cancel();busy=false;status="Não foi possível iniciar comissionamento."}finally{pass.fill('\u0000')}
+            }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não foi possível iniciar comissionamento."}}finally{pass.fill('\u0000')}
         }
     }){Text("Abrir configuração Matter")}
     OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}){Text("Revogar autorização local")}

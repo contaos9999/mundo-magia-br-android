@@ -31,8 +31,16 @@ enum class ProtectedScope(val maximumMs:Long) {
     SCHEDULE_INSTALL(30_000),
 }
 /** Runtime context, not a credential or a persisted authorization. Null profile is the local parent context. */
-data class SecurityContext(val generation:Int,val profileId:String?)
-enum class PolicyDecision { ALLOW, NO_GRANT, STALE_CONTEXT, WRONG_SCOPE, WRONG_TARGET, EXPIRED }
+data class SecurityContext(val generation:Int,val profileId:String?,val schemaVersion:Int=VERSION){
+    companion object {
+        const val VERSION=1
+        internal fun validProfile(id:String?)=id==null||(id.isNotBlank()&&id.length<=128&&id.none{it.isISOControl()})
+    }
+}
+enum class PolicyDecision {
+    ALLOW, NO_GRANT, STALE_CONTEXT, WRONG_SCOPE, WRONG_TARGET, EXPIRED,
+    CONTEXT_UNAVAILABLE, INVALID_CONTEXT, UNSUPPORTED_CONTEXT_VERSION
+}
 class ProtectedSessionAuthority(private val monotonic:()->Long){
     class Grant internal constructor(internal val context:SecurityContext,internal val scope:ProtectedScope,
         internal val target:String,internal val issued:Long,internal val expires:Long) {
@@ -60,7 +68,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         return next
     }
     fun bindProfile(nextProfileId:String?):Int{
-        require(nextProfileId==null || (nextProfileId.isNotBlank() && nextProfileId.length<=128 && nextProfileId.none{it.isISOControl()}))
+        require(SecurityContext.validProfile(nextProfileId))
         val (next,cancel)=synchronized(this){
             if(profileId==nextProfileId)return epoch
             profileId=nextProfileId
@@ -78,7 +86,16 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     }
     @Synchronized fun decision(grant:Grant?,scope:ProtectedScope,target:String):PolicyDecision{
         if(grant==null)return PolicyDecision.NO_GRANT
-        if(grant!==current||grant.context!=securityContext())return PolicyDecision.STALE_CONTEXT
+        return decisionForContext(grant,scope,target,grant.context)
+    }
+    /** Context is versioned data, not a bearer credential. Require the very
+     * same live grant; never authorize a caller using a copied ALLOW value. */
+    @Synchronized fun decisionForContext(grant:Grant?,scope:ProtectedScope,target:String,context:SecurityContext?):PolicyDecision{
+        if(context==null)return PolicyDecision.CONTEXT_UNAVAILABLE
+        if(context.schemaVersion!=SecurityContext.VERSION)return PolicyDecision.UNSUPPORTED_CONTEXT_VERSION
+        if(context.generation<0||!SecurityContext.validProfile(context.profileId))return PolicyDecision.INVALID_CONTEXT
+        if(grant==null)return PolicyDecision.NO_GRANT
+        if(grant!==current||grant.context!=context||context!=securityContext())return PolicyDecision.STALE_CONTEXT
         if(grant.scope!=scope)return PolicyDecision.WRONG_SCOPE
         if(grant.target!=target)return PolicyDecision.WRONG_TARGET
         val now=monotonic()
@@ -96,9 +113,15 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     @Synchronized fun dispatch(grant:Grant?,scope:ProtectedScope,target:String,enqueue:()->Boolean):Boolean {
         return allows(grant,scope,target)&&enqueue()
     }
+    @Synchronized fun dispatchForContext(grant:Grant?,scope:ProtectedScope,target:String,context:SecurityContext?,enqueue:()->Boolean):Boolean{
+        return decisionForContext(grant,scope,target,context)==PolicyDecision.ALLOW&&enqueue()
+    }
     /** A revocation callback may run concurrently with operations for a newer grant. */
     @Synchronized fun watchRevocation(grant:Grant?,scope:ProtectedScope,target:String,cancel:()->Unit):AutoCloseable? {
-        if(!allows(grant,scope,target)||grant?.onRevoked!=null)return null
+        return watchForContext(grant,scope,target,grant?.context,cancel)
+    }
+    @Synchronized fun watchForContext(grant:Grant?,scope:ProtectedScope,target:String,context:SecurityContext?,cancel:()->Unit):AutoCloseable?{
+        if(decisionForContext(grant,scope,target,context)!=PolicyDecision.ALLOW||grant?.onRevoked!=null)return null
         checkNotNull(grant).onRevoked=cancel
         return AutoCloseable {
             synchronized(this) {
