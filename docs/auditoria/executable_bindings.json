@@ -2086,5 +2086,21 @@
     "method": "authenticatedLocalSocketTransfersActualFrame",
     "scope": "Transmissor e receptor reais no emulador, frame de partida local, revogação e perda real do socket, jogo continua sem perda; tela/TV física e UI ainda pendentes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-002",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "m01ProfileConsumerUsesPolicyDecisionForRealRoomMutation",
+    "scope": "Consumidor M01 usa decisão central em operações Room reais de perfil, treino simulado e favoritos; contexto válido, inválido, indisponível, versão anterior/futura e revogação, sem alteração indevida.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-003",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "m01ProfileConsumerRejectsAbsentOldInvalidAndWrongProfileSecurityContext",
+    "scope": "Consumidor M01 lê perfil e favoritos reais em Room mediante SecurityContext; versão atual/anterior/futura, inválido, ausente, perfil errado e revogado; sem misturar dados.",
+    "coverage": "COMPLETE"
   }
 ]

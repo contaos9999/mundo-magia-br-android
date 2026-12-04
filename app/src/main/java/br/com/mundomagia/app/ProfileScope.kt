@@ -2,9 +2,38 @@ package br.com.mundomagia.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.room.withTransaction
+import br.com.mundomagia.domain.*
 
 data class ProfileSnapshot(val profiles:List<ProfileRow>,val active:ProfileRow?,val attempts:Int,val successes:Int,val favorites:Set<String>)
 object ProfileSnapshots{
+    private class StaleContext:IllegalStateException()
+    private fun permits(authority:ProtectedSessionAuthority,context:SecurityContext?,profile:String?):Boolean =
+        context?.profileId==profile&&authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
+    /** The production profile consumer checks context before and after a Room read. */
+    suspend fun loadAuthorized(db:LocalDatabase,id:String?,authority:ProtectedSessionAuthority,context:SecurityContext?):ProfileSnapshot?{
+        if(!permits(authority,context,id))return null
+        val next=load(db,id)
+        return next.takeIf{permits(authority,context,id)}
+    }
+    /** A stale context at the final transaction check causes rollback, not a fictitious success. */
+    private suspend fun mutate(db:LocalDatabase,profile:String?,authority:ProtectedSessionAuthority,context:SecurityContext?,block:suspend ()->Unit):Boolean{
+        if(!permits(authority,context,profile))return false
+        return try{db.withTransaction{
+            if(!permits(authority,context,profile))return@withTransaction false
+            block()
+            if(!permits(authority,context,profile))throw StaleContext()
+            true
+        }}catch(_:StaleContext){false}
+    }
+    suspend fun createAuthorized(db:LocalDatabase,row:ProfileRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        mutate(db,context?.profileId,authority,context){db.dao().createProfile(row)}
+    suspend fun updateAuthorized(db:LocalDatabase,row:ProfileRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        mutate(db,row.id,authority,context){check(db.dao().updateProfile(row)==1)}
+    suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        mutate(db,row.profileId,authority,context){require(row.simulated);db.dao().recordAttempt(row)}
+    suspend fun favoriteAuthorized(db:LocalDatabase,row:FavoriteRow,remove:Boolean,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
+        mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
+
     suspend fun load(db:LocalDatabase,id:String?):ProfileSnapshot=db.withTransaction{
         val dao=db.dao()
         val profiles=dao.profiles()

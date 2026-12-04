@@ -15,6 +15,8 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import br.com.mundomagia.domain.ProtectedSessionAuthority
+import br.com.mundomagia.domain.PolicyDecision
 
 @RunWith(AndroidJUnit4::class)
 class ProfileScopeTest{
@@ -42,6 +44,66 @@ class ProfileScopeTest{
         compose.onNodeWithText("Sessão a 0").assertIsDisplayed()
         compose.runOnIdle{assertEquals(listOf("a","b"),disposed)}
     }
+    @Test fun m01ProfileConsumerUsesPolicyDecisionForRealRoomMutation()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val db=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        val authority=ProtectedSessionAuthority{100L}
+        try{
+            val one=ProfileRow("a","Perfil A","LEFT")
+            val two=ProfileRow("b","Perfil B","RIGHT")
+            val parent=authority.securityContext()
+            assertTrue(ProfileSnapshots.createAuthorized(db,one,authority,parent))
+            assertTrue(ProfileSnapshots.createAuthorized(db,two,authority,parent))
+            authority.bindProfile("a");val live=authority.securityContext()
+            val edited=one.copy(nickname="Atualizado")
+            for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="b"))){
+                assertFalse(ProfileSnapshots.updateAuthorized(db,edited,authority,bad))
+                assertFalse(ProfileSnapshots.recordAuthorized(db,PracticeRow("bad","a","lab.line.up",true,true,1),authority,bad))
+                assertFalse(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow("a","lumos"),false,authority,bad))
+            }
+            assertEquals(one,db.dao().profiles().single{it.id=="a"})
+            assertEquals(0,db.dao().attempts("a"));assertTrue(db.dao().favorites("a").isEmpty())
+            assertFalse(ProfileSnapshots.updateAuthorized(db,two.copy(nickname="Invasão"),authority,live))
+            assertEquals(PolicyDecision.LOCAL_ONLY,authority.decisionForLocalContext(live))
+            assertTrue(ProfileSnapshots.updateAuthorized(db,edited,authority,live))
+            assertTrue(ProfileSnapshots.recordAuthorized(db,PracticeRow("good","a","lab.line.up",true,true,1),authority,live))
+            assertTrue(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow("a","lumos"),false,authority,live))
+            assertEquals(edited,db.dao().profiles().single{it.id=="a"})
+            authority.revokeAll()
+            assertFalse(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow("a","lumos"),true,authority,live))
+            assertEquals(listOf("lumos"),db.dao().favorites("a"))
+            assertEquals(1,db.dao().attempts("a"))
+            assertEquals(two,db.dao().profiles().single{it.id=="b"})
+        }finally{db.close()}
+        Unit
+    }
+
+    @Test fun m01ProfileConsumerRejectsAbsentOldInvalidAndWrongProfileSecurityContext()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val db=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        val authority=ProtectedSessionAuthority{100L}
+        try{
+            val one=ProfileRow("a","Perfil A","LEFT")
+            val two=ProfileRow("b","Perfil B","RIGHT")
+            db.dao().createProfile(one);db.dao().createProfile(two)
+            db.dao().addFavorite(FavoriteRow("a","lumos"));db.dao().addFavorite(FavoriteRow("b","nox"))
+            authority.bindProfile("a");val first=authority.securityContext()
+            for(bad in listOf(null,first.copy(schemaVersion=0),first.copy(schemaVersion=2),first.copy(generation=-1),first.copy(profileId="b"))){
+                assertNull(ProfileSnapshots.loadAuthorized(db,"a",authority,bad))
+            }
+            assertNull(ProfileSnapshots.loadAuthorized(db,"b",authority,first))
+            val valid=checkNotNull(ProfileSnapshots.loadAuthorized(db,"a",authority,first))
+            assertEquals(one,valid.active);assertEquals(setOf("lumos"),valid.favorites)
+            authority.bindProfile("b")
+            assertNull(ProfileSnapshots.loadAuthorized(db,"a",authority,first))
+            assertNull(ProfileSnapshots.loadAuthorized(db,"b",authority,first))
+            val second=checkNotNull(ProfileSnapshots.loadAuthorized(db,"b",authority,authority.securityContext()))
+            assertEquals(two,second.active);assertEquals(setOf("nox"),second.favorites)
+            authority.revokeAll();assertNull(ProfileSnapshots.loadAuthorized(db,"b",authority,first))
+        }finally{db.close()}
+        Unit
+    }
+
     @Test fun snapshotNeverMixesProfileProgressAndPreferences()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val db=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()

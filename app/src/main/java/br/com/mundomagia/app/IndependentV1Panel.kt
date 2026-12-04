@@ -44,15 +44,17 @@ import java.util.UUID
     }
     val effectivePreferences=profilePreferences.takeIf{globalPreferences!=null&&!savingPractice}
     val minConfidence=effectivePreferences?.threshold(checkNotNull(globalPreferences),threshold)?:1.0
-    suspend fun refresh(profileId: String?){
-        val next=ProfileSnapshots.load(db,profileId)
+    suspend fun refresh(profileId:String?,security:SecurityContext=authority.securityContext()){
+        val next=checkNotNull(ProfileSnapshots.loadAuthorized(db,profileId,authority,security))
+        check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)
         profiles=next.profiles;attempts=next.attempts;successes=next.successes;favorites=next.favorites
         active=next.active
-        onSelectedProfile(next.active?.id)
+        if(next.active?.id!=profileId)onSelectedProfile(null)
     }
     fun clearActive(){active=null;attempts=0;successes=0;favorites=emptySet();favoritesOnly=false;guideSpell=null}
     LaunchedEffect(dao) {
         try {
+            onSelectedProfile(selectedProfileId)
             refresh(selectedProfileId)
             active?.let {
                 nickname = it.nickname
@@ -73,16 +75,18 @@ import java.util.UUID
     Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
         val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
         val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
-        scope.launch{try{dao.createProfile(row);refresh(row.id);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
+        val security=authority.securityContext()
+        scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
     }){Text("Criar perfil")}
     for(p in profiles)OutlinedButton(enabled=ready&&!busy,onClick={
-        busy=true;onProfileChange();clearActive();scope.launch{try{refresh(p.id);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
+        busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
     active?.let{p->ProfileScopedContent(p.id){
         Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
             val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
             val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT")
-            scope.launch{try{check(dao.updateProfile(edited)==1);refresh(edited.id);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
+            val security=authority.securityContext()
+            scope.launch{try{check(ProfileSnapshots.updateAuthorized(db,edited,authority,security));refresh(edited.id,security);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
         }){Text("Salvar alterações do perfil")}
         Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
         for(g in LabGesture.entries)OutlinedButton(enabled=ready&&!busy,onClick={
@@ -90,7 +94,8 @@ import java.util.UUID
             val now=SystemClock.elapsedRealtime();val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
             val candidate=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,p.id,now),cal,now,0.85)
             val accepted=candidate.spellId==g.id
-            scope.launch{try{dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()));refresh(p.id);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
+            val security=authority.securityContext()
+            scope.launch{try{check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()),authority,security));refresh(p.id,security);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
         ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id
@@ -131,16 +136,17 @@ import java.util.UUID
                 val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                 val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,minConfidence)
                 val expected=target;val feedback=LocalTutor.assess(expected,result,minConfidence,speech.speaking);val accepted=feedback.verdict==TutorVerdict.ACCEPTED
+                val security=authority.securityContext()
                 scope.launch{try{
-                    dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()))
-                    refresh(p.id);status=feedback.text
+                    check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()),authority,security))
+                    refresh(p.id,security);status=feedback.text
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
             }
         })
     }}
     Text(status)
     HorizontalDivider()
-    LocalBackupPanel(db,onRestored={clearActive();scope.launch{try{refresh(null);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
+    LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange)
     HorizontalDivider()
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("52 verbetes com guias de treino virtual. Compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
@@ -160,7 +166,8 @@ import java.util.UUID
         }
         if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
             busy=true
-            scope.launch{try{if(spell.id in favorites)dao.removeFavorite(profile.id,spell.id) else dao.addFavorite(FavoriteRow(profile.id,spell.id));refresh(profile.id)}
+            val security=authority.securityContext();val remove=spell.id in favorites
+            scope.launch{try{check(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow(profile.id,spell.id),remove,authority,security));refresh(profile.id,security)}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
         }){Text(if(spell.id in favorites)"Remover dos favoritos" else "Adicionar aos favoritos")}
     }
