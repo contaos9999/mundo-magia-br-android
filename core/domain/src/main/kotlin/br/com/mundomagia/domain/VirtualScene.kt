@@ -30,29 +30,31 @@ data class PreviewReport(val blockedReason:String?,val results:List<PreviewActio
 }
 class VirtualSceneEngine {
     private var session:PreviewSession?=null
+    private var authorizedContext:SecurityContext?=null
+    private var authorizedAuthority:ProtectedSessionAuthority?=null
     private val ledger=mutableSetOf<String>()
     private val values=VirtualOperation.entries.associateWith{0}.toMutableMap()
     private var prior:Map<VirtualOperation,Int>?=null
     fun open(value:PreviewSession){
         require(value.sessionId.isNotBlank()&&value.profileId.isNotBlank()&&value.startedAt>=0&&value.expiresAt>value.startedAt&&value.expiresAt-value.startedAt<=300000)
-        session=value;ledger.clear();prior=null
+        session=value;ledger.clear();prior=null;authorizedContext=null;authorizedAuthority=null
     }
     /** Real consumer of the central local-only policy. The engine has no physical port. */
     fun openAuthorized(value:PreviewSession,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         authority.localSimulation(context){
-            if(value.profileId!=(context?.profileId?:"local-preview"))false else{open(value);true}
+            if(value.profileId!=(context?.profileId?:"local-preview"))false else{open(value);authorizedContext=context;authorizedAuthority=authority;true}
         }?:false
     fun runAuthorized(scene:VirtualScene,event:PreviewInvocation,now:Long,wallMs:Long,
         authority:ProtectedSessionAuthority,context:SecurityContext?,fault:VirtualDevice?=null):PreviewReport =
         authority.localSimulation(context){
-            if(event.profileId!=(context?.profileId?:"local-preview"))PreviewReport("Perfil virtual inválido",emptyList())
+            if(authorizedAuthority!==authority||authorizedContext!=context||event.profileId!=(context?.profileId?:"local-preview"))PreviewReport("Perfil virtual inválido",emptyList())
             else run(scene,event,now,wallMs,fault)
         }?:PreviewReport("Contexto local indisponível, inválido ou revogado",emptyList())
     fun restoreAuthorized(now:Long,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         authority.localSimulation(context){
-            session?.profileId==(context?.profileId?:"local-preview")&&restore(now)
+            authorizedAuthority===authority&&authorizedContext==context&&session?.profileId==(context?.profileId?:"local-preview")&&restore(now)
         }?:false
-    fun stop(){session=null;ledger.clear();prior=null}
+    fun stop(){session=null;ledger.clear();prior=null;authorizedContext=null;authorizedAuthority=null}
     fun snapshot():Map<VirtualOperation,Int> = values.toMap()
     fun preview(scene:VirtualScene):List<VirtualAction> = if(scene.valid())scene.actions.toList() else emptyList()
     fun run(scene:VirtualScene,event:PreviewInvocation,now:Long,wallMs:Long,fault:VirtualDevice?=null):PreviewReport {

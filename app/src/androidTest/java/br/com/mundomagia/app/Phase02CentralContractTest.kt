@@ -67,6 +67,15 @@ class Phase02CentralContractTest {
         assertEquals(PolicyDecision.LOCAL_ONLY,a.decisionForLocalContext(ctx))
         assertFalse(a.allows(null,ProtectedScope.TV_POWER,"fixture"))
         assertTrue(engine.openAuthorized(session,a,ctx))
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="other"))){
+            assertTrue(engine.runAuthorized(scene,event("running-bad"),101,0,a,bad).results.isEmpty())
+            assertFalse(engine.restoreAuthorized(101,a,bad))
+            assertEquals(initial,engine.snapshot())
+        }
+        val foreign=ProtectedSessionAuthority{100L}
+        foreign.bindProfile("child-fixture")
+        assertEquals(ctx,foreign.securityContext())
+        assertTrue(engine.runAuthorized(scene,event("foreign"),101,0,foreign,foreign.securityContext()).results.isEmpty())
         assertTrue(engine.runAuthorized(scene,event("real",Source.REAL),101,0,a,ctx).results.isEmpty())
         assertEquals(initial,engine.snapshot())
         assertEquals(PreviewOutcome.SIMULATED_APPLIED,
@@ -76,6 +85,9 @@ class Phase02CentralContractTest {
         a.revokeAll()
         assertTrue(engine.runAuthorized(scene,event("after"),101,0,a,ctx).results.isEmpty())
         assertFalse(engine.restoreAuthorized(101,a,ctx))
+        val refreshed=a.securityContext()
+        assertTrue(engine.runAuthorized(scene,event("refreshed"),101,0,a,refreshed).results.isEmpty())
+        assertFalse(engine.restoreAuthorized(101,a,refreshed))
         assertEquals(changed,engine.snapshot())
     }
 }

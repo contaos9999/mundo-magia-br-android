@@ -29,7 +29,7 @@ import java.util.UUID
     var custom by remember{mutableStateOf("")}
     var customNames by remember{mutableStateOf<List<String>>(emptyList())}
     DisposableEffect(engine){onDispose{engine.stop()}}
-    LaunchedEffect(stopEpoch){if(sessionContext?.generation!=stopEpoch){engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}}
+    LaunchedEffect(stopEpoch){if(session!=null&&sessionContext?.generation!=stopEpoch){engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}}
     Text("V2.0 — Casa Encantada virtual",style=MaterialTheme.typography.titleLarge)
     Text("Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
     OutlinedTextField(value=name,onValueChange={name=it.take(40)},label={Text("Nome da cena")},singleLine=true)
