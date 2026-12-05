@@ -2534,5 +2534,29 @@
     "method": "virtualAndroidTvPairsReportsStateAndAcceptsOnlyAuthorizedPower",
     "scope": "Android TV virtual com TLS mútuo e chave Android Keystore: pareamento, estado, comando Remote v2 validado pelo receptor, revogação e ausência de conexão posterior. As outras interfaces e o critério cumulativo mantêm suas próprias provas.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "androidCastEmitsOnlyAuthorizedFramesForWebReceiver",
+    "scope": "Serializador e autorização produtivos emitiram dois quadros com sequência e destino. Recibo cruzado do receptor Web executado em fixture Cast, com verificação de origem, replay e encerramento.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "optionalAdventureSceneExecutesOnlyAfterValidPin",
+    "scope": "Navegação a partir de aventura concluída, PIN inválido não aciona Home Assistant, PIN válido executa a cena virtual e retorno preserva o progresso Room. Requer a fixture TLS e o opt-in da aventura.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture",
+    "scope": "Calibração e gesto simulados, LED virtual e diagnóstico de versão do mesmo MainActivity. A prova externa de captura tem recibo próprio; somente o resultado do Android não prova silêncio de rede.",
+    "coverage": "PARTIAL"
   }
 ]
