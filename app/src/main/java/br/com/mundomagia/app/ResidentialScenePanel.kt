@@ -115,7 +115,7 @@ internal object ResidentialSceneStorage {
                 val stillAuthorized = { authority.decisionForContext(authorized,access,boundTarget,securityContext)==PolicyDecision.ALLOW }
                 if(voice){
                     val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
-                    speech.listenWithThreshold(.95){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
+                    speech.listenWithThresholdAuthorized(.95,securityContext){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
                     status="Diga "+SpellBook.byId(s.spellId!!)?.name+"; sessão única."
                     val listeningSince=SystemClock.elapsedRealtime()
                     while(stillAuthorized()&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)

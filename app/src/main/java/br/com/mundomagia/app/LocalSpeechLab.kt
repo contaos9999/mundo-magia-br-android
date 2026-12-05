@@ -38,6 +38,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private var closed=false
     private var sessionContext:SecurityContext?=null
     private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY
+    private fun microphoneAllowed()=context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
+    private fun recognitionLive(token:Long)=live(token)&&listening&&!speaking&&microphoneAllowed()
     var listening by mutableStateOf(false);private set
     var speaking by mutableStateOf(false);private set
     private var fallbackUnavailable by mutableStateOf(false)
@@ -54,6 +56,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         override fun run(){
             if(!listening&&!speaking)return
             if(!live(generation)){stop();status="Contexto de áudio revogado";return}
+            if(listening&&!microphoneAllowed()){stop();status="Permissão de microfone revogada";return}
             main.postDelayed(this,50)
         }
     }
@@ -75,18 +78,22 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     fun listen(onRecognized:((SpellEntry,Float)->Unit)?=null)=listenAuthorized(authority.securityContext(),onRecognized)
     internal fun listenAuthorized(security:SecurityContext?,onRecognized:((SpellEntry,Float)->Unit)?=null)=listenMatched(
         {text,confidence->ClosedVocabulary.match(text,confidence)}, {it.name}, onRecognized,security=security)
-    fun listenWithThreshold(minConfidence:Double,onRecognized:((SpellEntry,Float)->Unit)?=null){
+    fun listenWithThreshold(minConfidence:Double,onRecognized:((SpellEntry,Float)->Unit)?=null)=
+        listenWithThresholdAuthorized(minConfidence,authority.securityContext(),onRecognized)
+    internal fun listenWithThresholdAuthorized(minConfidence:Double,security:SecurityContext?,onRecognized:((SpellEntry,Float)->Unit)?=null){
         require(minConfidence in .85..1.0)
-        listenMatched({text,score->if(score!=null&&score.toDouble()>=minConfidence)ClosedVocabulary.match(text,score)else null},{it.name},onRecognized)
+        listenMatched({text,score->if(score!=null&&score.toDouble()>=minConfidence)ClosedVocabulary.match(text,score)else null},{it.name},onRecognized,security=security)
     }
     fun listenPersonal(enabled:Boolean,profile:String,spells:List<PersonalSpell>?,onRecognized:(PersonalSpell,Float)->Unit){
+        val security=authority.securityContext()
         val catalogue = PersonalCatalogue.compose(enabled, profile, "", spells)
-        if (!enabled || !catalogue.available || catalogue.entries.isEmpty() || authority.securityContext().profileId!=profile) return
+        if (!enabled || !catalogue.available || catalogue.entries.isEmpty() || security.profileId!=profile || authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY) return
         listenMatched(
             { text, confidence -> PersonalModelPort.voice(enabled, profile, catalogue.entries, text, confidence) },
             { it.name },
             onRecognized,
             catalogue.entries.map { it.name },
+            security=security,
         )
     }
 
@@ -98,7 +105,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(closed||speaking||listening)return
         if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de voz indisponível";return}
         stop()
-        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){status="Permissão de microfone necessária";return}
+        if(!microphoneAllowed()){status="Permissão de microfone necessária";return}
         if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status="Reconhecimento local indisponível. Use o treino de gestos.";return}
         sessionContext=security
         val token=generation
@@ -106,22 +113,22 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         try{
             val r=SpeechRecognizer.createOnDeviceSpeechRecognizer(context);recognizer=r
             r.setRecognitionListener(object:RecognitionListener{
-                override fun onReadyForSpeech(params:Bundle?){if(live(token))status="Fale apenas o nome de um feitiço"}
+                override fun onReadyForSpeech(params:Bundle?){if(recognitionLive(token))status="Fale apenas o nome de um feitiço"}
                 override fun onBeginningOfSpeech(){}
                 override fun onRmsChanged(rmsdB:Float){}
                 override fun onBufferReceived(buffer:ByteArray?){buffer?.fill(0)}
-                override fun onEndOfSpeech(){if(live(token))status="Analisando localmente"}
-                override fun onError(error:Int){if(token==generation){stop();status="Reconhecimento local indisponível ou não reconhecido (código $error)."}}
+                override fun onEndOfSpeech(){if(recognitionLive(token))status="Analisando localmente"}
+                override fun onError(error:Int){if(token==generation){val authorized=recognitionLive(token);stop();status=if(authorized)"Reconhecimento local indisponível ou não reconhecido (código $error)." else "Contexto de voz revogado"}}
                 override fun onResults(results:Bundle?){
                     if(token!=generation||!listening||speaking)return
-                    if(!live(token)){stop();status="Contexto de voz revogado";return}
+                    if(!recognitionLive(token)){stop();status="Contexto de voz revogado";return}
                     val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                     val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES) ?: floatArrayOf()
                     val hypothesis = ClosedVocabulary.firstUnambiguous(words, scores)
                     val result = hypothesis?.let { (text, score) -> match(text, score) }
                     val completedContext=sessionContext
                     stop()
-                    if(authority.decisionForLocalContext(completedContext)!=PolicyDecision.LOCAL_ONLY)return
+                    if(!microphoneAllowed()||authority.decisionForLocalContext(completedContext)!=PolicyDecision.LOCAL_ONLY)return
                     recognized = result?.let(name)
                     status = result?.let { "Reconhecido: " + name(it) } ?: "Nome desconhecido, ambíguo ou confiança insuficiente."
                     if (result != null && hypothesis != null) onRecognized?.invoke(result, hypothesis.second)
@@ -140,7 +147,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(biasPhrases))
                 }
             }
-            if(!live(token)){stop();status="Contexto de voz revogado";return}
+            if(!recognitionLive(token)){stop();status="Contexto de voz revogado";return}
             r.startListening(intent);deadline(token,10000)
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
     }
@@ -205,7 +212,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         try{
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?){}
-                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração encerrada"}}}
+                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){val authorized=live(token)&&soundAllowed;stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado"}}}
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"

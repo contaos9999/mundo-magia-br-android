@@ -31,6 +31,9 @@ class Phase02PrivacyMaterialTest {
                     speech.listenAuthorized(bad){_,_->fail("Rejected context recognized")}
                     assertFalse(speech.listening);assertNull(speech.recognized)
                     assertEquals("Contexto de voz indisponível",speech.status)
+                    speech.listenWithThresholdAuthorized(.95,bad){_,_->fail("Rejected context recognized")}
+                    assertFalse(speech.listening);assertNull(speech.recognized)
+                    assertEquals("Contexto de voz indisponível",speech.status)
                 }
                 authority.revokeAll()
                 speech.listenAuthorized(current){_,_->fail("Revoked context recognized")}
@@ -89,9 +92,11 @@ class Phase02PrivacyMaterialTest {
         val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
         var lab:LocalSpeechLab?=null
         var ready=false
+        val scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
         try{
-            instrumentation.runOnMainSync{
-                val speech=LocalSpeechLab(ctx,a);lab=speech
+            scenario.onActivity{activity->
+                assertTrue("Microphone capture requires foreground Activity",activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+                val speech=LocalSpeechLab(activity,a);lab=speech
                 speech.listenAuthorized(a.securityContext())
             }
             val deadline=android.os.SystemClock.elapsedRealtime()+8000
@@ -112,7 +117,9 @@ class Phase02PrivacyMaterialTest {
             }
             assertTrue("Microphone session not stopped after revocation",stopped)
             assertEquals(before,inventory())
-        }finally{instrumentation.runOnMainSync{lab?.close()}}
+        }finally{
+            try{instrumentation.runOnMainSync{lab?.close()}}finally{scenario.close()}
+        }
         // This verifies one live provider session and known audio file extensions in
         // app-owned directories, not the private storage of the system recognizer.
     }
