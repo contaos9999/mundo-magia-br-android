@@ -159,7 +159,44 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 }
             }
             if(!recognitionLive(token)){stop();status="Contexto de voz revogado";return}
-            r.startListening(intent);deadline(token,10000)
+            if(Build.VERSION.SDK_INT>=33){
+                status="Verificando modelo PT-BR instalado"
+                deadline(token,5000)
+                r.checkRecognitionSupport(intent,context.mainExecutor,object:android.speech.RecognitionSupportCallback{
+                    private var answered=false
+                    override fun onSupportResult(support:android.speech.RecognitionSupport){
+                        if(answered)return
+                        answered=true
+                        if(!recognitionLive(token)||recognizer!==r)return
+                        val readiness=VoiceModelReadiness.classify(support.installedOnDeviceLanguages,
+                            support.pendingOnDeviceLanguages,support.supportedOnDeviceLanguages)
+                        if(readiness!=VoiceModelState.INSTALLED){
+                            stop()
+                            status=when(readiness){
+                                VoiceModelState.PENDING->"Modelo PT-BR aguardando instalação; use gestos."
+                                VoiceModelState.AVAILABLE->"Modelo PT-BR não instalado; use gestos."
+                                else->"Modelo PT-BR local não confirmado; use gestos."
+                            }
+                            return
+                        }
+                        try{
+                            status="Iniciando reconhecimento local"
+                            r.startListening(intent);deadline(token,10000)
+                        }catch(_:Exception){stop();status="Falha ao iniciar voz local"}
+                    }
+                    override fun onError(error:Int){
+                        if(answered)return
+                        answered=true
+                        if(recognitionLive(token)&&recognizer===r){
+                            stop();status="Não foi possível confirmar modelo PT-BR local (código $error)."
+                        }
+                    }
+                })
+            }else{
+                // API 31/32 have no model inventory API; retain the explicit
+                // on-device provider and fail on its error, never use cloud.
+                r.startListening(intent);deadline(token,10000)
+            }
         }catch(_:Exception){stop();status="Falha ao iniciar voz local; nenhum serviço de nuvem utilizado pelo app"}
     }
     fun speak(spell:SpellEntry)=speakText(NarrationContent.spell(spell))

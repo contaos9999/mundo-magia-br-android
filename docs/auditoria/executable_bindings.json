@@ -2430,5 +2430,13 @@
     "method": "grantedMicrophoneWithoutForegroundCannotStartLocalRecognition",
     "scope": "Fixture de permissão concedida em laboratório dedicado: consumidor real recusa iniciar reconhecimento sem Activity RESUMED. Não comprova sessão acústica positiva; teste condicionado a mmbCapture.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-039",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VoiceModelReadinessTest",
+    "method": "exactInstalledBrazilianPortugueseIsRequired",
+    "scope": "Classificador utilizado na pré-verificação de produção API33+: modelo instalado, pendente, disponível para instalação e não confirmado; exige tag pt-BR. Não instala modelo nem comprova reconhecimento acústico.",
+    "coverage": "PARTIAL"
   }
 ]
