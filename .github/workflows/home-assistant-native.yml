@@ -1,0 +1,59 @@
+name: Android to Home Assistant laboratory
+on:
+  push:
+    branches: ['ci/full/**']
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'integrations/homeassistant/**'
+      - 'integrations/alexa/**'
+      - 'app/src/main/java/br/com/mundomagia/app/Home*'
+      - 'app/src/androidTest/java/br/com/mundomagia/app/HomeAssistantIntegrationTest.kt'
+      - 'core/domain/src/main/kotlin/br/com/mundomagia/domain/HomeEndpoint.kt'
+      - 'scripts/run_homeassistant_lab.sh'
+      - '.github/workflows/home-assistant-native.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+permissions:
+  contents: read
+jobs:
+  home-assistant:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_homeassistant_lab.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-assistant-android-evidence
+          path: |
+            homeassistant-provenance.txt
+            alexa-ha-evidence.txt
+            app/build/outputs/androidTest-results/connected/**/*.xml
+          if-no-files-found: warn

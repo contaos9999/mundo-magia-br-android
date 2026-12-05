@@ -1,0 +1,172 @@
+package br.com.mundomagia.app
+
+import br.com.mundomagia.domain.*
+import org.json.JSONObject
+import java.net.Proxy
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.tls.HandshakeCertificates
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+/** Shared boundary for interactive grants and persisted, individually claimed schedules. */
+internal interface RequestGate {
+    fun allowed():Boolean
+    fun dispatch(enqueue:()->Boolean):Boolean
+    fun watch(cancel:()->Unit):AutoCloseable?
+}
+
+/** A grant-bound cancellation/dispatch adapter for interactive HA requests. */
+internal class HomeRequestGate(
+    private val authority:ProtectedSessionAuthority,
+    private val grant:ProtectedSessionAuthority.Grant,
+    private val scope:ProtectedScope,
+    private val target:String,
+    private val context:SecurityContext?=authority.securityContext(),
+):RequestGate{
+    override fun allowed()=authority.decisionForContext(grant,scope,target,context)==PolicyDecision.ALLOW
+    override fun dispatch(enqueue:()->Boolean)=authority.dispatchForContext(grant,scope,target,context,enqueue)
+    override fun watch(cancel:()->Unit)=authority.watchForContext(grant,scope,target,context,cancel)
+}
+
+/** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
+class HomeAssistantTransport internal constructor(
+    private val token: CharArray,
+    private val active: () -> Boolean,
+    private val fixtureTls: HandshakeCertificates?,
+    private val gate:RequestGate?,
+) : HomeTransport {
+    constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
+    internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
+
+    private fun permitted() = active() && (gate?.allowed() ?: true)
+
+    // A single native Call per request. Register cancellation before atomically
+    // enqueuing it with the central grant. No TLS handshake or blocking I/O under
+    // the authority monitor. A request already accepted by the OS may take effect.
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .connectionPool(ConnectionPool(0,1,TimeUnit.SECONDS))
+            .addNetworkInterceptor { chain ->
+                // Even a server-requested HTTP follow-up (e.g. 503 Retry-After: 0)
+                // must never repeat a physical action.
+                val once=chain.request().tag(AtomicBoolean::class.java)
+                if(!permitted() || once?.compareAndSet(false,true)!=true)throw IOException("Request not authorized")
+                chain.proceed(chain.request())
+            }
+            .apply { fixtureTls?.let { sslSocketFactory(it.sslSocketFactory(),it.trustManager) } }
+            .build()
+    }
+
+    private fun request(endpoint:HomeEndpoint,path:String,body:String?):Pair<Int,String>{
+        check(permitted())
+        val request=Request.Builder().url(endpoint.base+path)
+            .header("Authorization","Bearer "+String(token))
+            .header("Accept","application/json")
+            .header("Cache-Control","no-store")
+            .tag(AtomicBoolean::class.java,AtomicBoolean(false))
+            .apply { if(body!=null)post(body.toRequestBody("application/json".toMediaType())) }
+            .build()
+        val call=client.newCall(request)
+        val done=CountDownLatch(1)
+        val result=AtomicReference<Pair<Int,String>?>(null)
+        val watcher=gate?.watch { call.cancel();done.countDown() }
+        if(gate!=null&&watcher==null){call.cancel();error("Grant revoked")}
+        try {
+            val callback=object:Callback{
+                override fun onFailure(call:Call,e:IOException){done.countDown()}
+                override fun onResponse(call:Call,response:Response){
+                    try{
+                        response.use { r ->
+                            if(!permitted())return
+                            val value=if(!r.isSuccessful||body!=null)"" else {
+                                checkNotNull(r.body).byteStream().use { input ->
+                                    val buffer=ByteArray(4096);val out=java.io.ByteArrayOutputStream()
+                                    while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=65536);out.write(buffer,0,n)}
+                                    out.toString("UTF-8")
+                                }
+                            }
+                            if(permitted())result.set(r.code to value)
+                        }
+                    }catch(_:Exception){/* No confirmation on invalid or cancelled response. */}
+                    finally{done.countDown()}
+                }
+            }
+            val enqueue={if(!permitted())false else {call.enqueue(callback);true}}
+            check(if(gate!=null)gate.dispatch(enqueue) else enqueue())
+            while(permitted()&&!done.await(100,TimeUnit.MILLISECONDS)){}
+            check(permitted())
+            return checkNotNull(result.get())
+        }catch(e:InterruptedException){Thread.currentThread().interrupt();throw e}
+        finally{call.cancel();watcher?.close();client.connectionPool.evictAll()}
+    }
+    private fun statePayload(endpoint: HomeEndpoint): JSONObject? {
+        val (code, body) = request(endpoint, endpoint.statePath, null)
+        if (code !in 200..299 || !permitted()) return null
+        return JSONObject(body).takeIf { it.get("entity_id") == endpoint.entity }
+    }
+
+    override fun read(endpoint: HomeEndpoint): String? = try {
+        statePayload(endpoint)?.get("state") as? String
+    } catch (_: Exception) { null }
+
+    fun readAllowlist(base: String, ids: Set<String>): Map<String, String> {
+        require(ids.size in 1..32)
+        val endpoints = ids.map { checkNotNull(HomeEndpoint.parse(base, it)) }
+        return buildMap {
+            for (endpoint in endpoints) {
+                check(permitted())
+                val state = read(endpoint)
+                if (state != null && state !in setOf("unknown", "unavailable")) put(endpoint.entity, state)
+            }
+            check(permitted())
+        }
+    }
+
+    private fun tvSupport(row: JSONObject?, on: Boolean): TvPowerSupport {
+        val attrs = row?.optJSONObject("attributes")
+        val deviceClass = attrs?.opt("device_class") as? String
+        val flags = when (val raw = attrs?.opt("supported_features")) {
+            is Int -> raw.toLong()
+            is Long -> raw
+            else -> -1L
+        }
+        val support = TvPowerCapabilities.support(deviceClass, flags, on)
+        val knownState = TvPowerCapabilities.powerState(row?.optString("state").orEmpty()) != null
+        return if (support == TvPowerSupport.SUPPORTED && !knownState) TvPowerSupport.UNAVAILABLE else support
+    }
+
+    override fun tvPowerSupport(endpoint: HomeEndpoint, on: Boolean): TvPowerSupport = try {
+        tvSupport(statePayload(endpoint), on)
+    } catch (_: Exception) { TvPowerSupport.UNAVAILABLE }
+
+    fun readPowerForScene(endpoint: HomeEndpoint, on: Boolean): Boolean? = try {
+        val row = statePayload(endpoint)
+        val state = row?.get("state") as? String
+        if (endpoint.domain == "media_player") {
+            if (tvSupport(row, on) == TvPowerSupport.SUPPORTED) TvPowerCapabilities.powerState(state.orEmpty())
+            else null
+        } else when (state) {
+            "on" -> true
+            "off" -> false
+            else -> null
+        }
+    } catch (_: Exception) { null }
+
+    override fun power(endpoint: HomeEndpoint, on: Boolean): Boolean = try {
+        if (endpoint.domain == "media_player" && tvPowerSupport(endpoint, on) != TvPowerSupport.SUPPORTED) false
+        else request(endpoint, endpoint.powerPath(on), JSONObject().put("entity_id", endpoint.entity).toString()).first in 200..299
+    } catch (_: Exception) { false }
+}

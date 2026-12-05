@@ -1,0 +1,164 @@
+package br.com.mundomagia.app
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.*
+import android.bluetooth.le.*
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.*
+import br.com.mundomagia.domain.*
+
+// Read-only GATT laboratory: no unverified vendor UUIDs, writes or firmware changes.
+@SuppressLint("MissingPermission")
+class BleLab(private val context: Context,private val authority:ProtectedSessionAuthority) {
+    val caster = CasterLab(authority,{contextLive()&&allowed()}) { disconnect() }
+    private var linkContext:SecurityContext?=null
+    private fun contextLive()=authority.decisionForLocalContext(linkContext)==PolicyDecision.LOCAL_ONLY
+    private val guard=object:Runnable{
+        override fun run(){
+            if(!contextLive()||!allowed()){disconnect();state="Contexto Bluetooth revogado";return}
+            if(scanning||gatt!=null||retryTask!=null)main.postDelayed(this,100)
+        }
+    }
+    private fun watch(){main.removeCallbacks(guard);main.postDelayed(guard,100)}
+    data class Peripheral(val label: String, val device: BluetoothDevice)
+    private val main = Handler(Looper.getMainLooper())
+    private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
+    private var scanner: BluetoothLeScanner? = null
+    private var gatt: BluetoothGatt? = null
+    private var timeout: Runnable? = null
+    private var scanTimeout: Runnable? = null
+    private val seen = mutableSetOf<String>()
+    val devices = mutableStateListOf<Peripheral>()
+    var state by mutableStateOf("Desconectado"); private set
+    var inventory by mutableStateOf<List<String>>(emptyList()); private set
+    private fun allowed() = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    private var activeCallback: ScanCallback? = null
+    private var retryTask: Runnable? = null
+    private val scanGuard = br.com.mundomagia.domain.ScanGuard()
+    var scanning by mutableStateOf(false); private set
+    private var previous:Peripheral?=null
+    var canReconnect by mutableStateOf(false); private set
+    var connecting by mutableStateOf(false); private set
+    fun reconnect(){val p=previous?:return;if(canReconnect && !connecting)connect(p)}
+    var lastScanError: Int? by mutableStateOf(null); private set
+    var lastGattStatus: Int? by mutableStateOf(null); private set
+    fun hasPermissions() = allowed()
+    private fun failScan(callback: ScanCallback, errorCode: Int) {
+        if(activeCallback !== callback||!contextLive()||!allowed()) return
+        lastScanError=errorCode
+        val retry = scanGuard.shouldRetry(errorCode)
+        stopScan()
+        if(retry && contextLive() && allowed() && adapter?.isEnabled == true) {
+            scanning=true
+            state="Android não registrou a busca (2). Nova tentativa única em 5 segundos."
+            val task=Runnable { retryTask=null; scanning=false; beginScan() }
+            retryTask=task; main.postDelayed(task,5000)
+        } else {
+            state=br.com.mundomagia.domain.ScanGuard.message(errorCode)
+        }
+    }
+    fun scan() {
+        if(scanning)return
+        disconnect()
+        scanAuthorized(authority.securityContext())
+    }
+    internal fun scanAuthorized(security:SecurityContext?) {
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth indisponível";return}
+        if(scanning) return
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(!scanGuard.begin(now)){state="Aguarde alguns segundos antes de buscar novamente.";return}
+        disconnect(); devices.clear(); seen.clear(); inventory=emptyList();lastScanError=null;lastGattStatus=null
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth revogado";return}
+        linkContext=security;beginScan();watch()
+    }
+    private fun beginScan() {
+        if(!contextLive()){state="Contexto Bluetooth revogado";return}
+        if(!allowed()){state="Permita Dispositivos próximos nas configurações do aplicativo.";return}
+        try {
+            if(adapter?.isEnabled != true){state="Bluetooth desligado ou indisponível";return}
+            val s=adapter?.bluetoothLeScanner
+            if(s==null){state="Scanner BLE indisponível; desligue e reative o Bluetooth.";return}
+            val callback=object: ScanCallback(){
+                override fun onScanResult(callbackType:Int,result:ScanResult){main.post{
+                    if(activeCallback!==this || !allowed() || !contextLive())return@post
+                    try {
+                        if(seen.add(result.device.address)){
+                            val label=result.scanRecord?.deviceName ?: "Dispositivo BLE ${devices.size+1}"
+                            devices.add(Peripheral(label.take(80),result.device))
+                        }
+                    } catch(_:SecurityException){stopScan();state="Permissão Bluetooth revogada"}
+                }}
+                override fun onScanFailed(errorCode:Int){main.post{failScan(this,errorCode)}}
+            }
+            scanner=s;activeCallback=callback;scanning=true
+            state="Buscando dispositivos por 12 segundos"
+            val settings=ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
+            if(!contextLive()||!allowed()){stopScan();state="Contexto Bluetooth revogado";return}
+            s.startScan(null,settings,callback)
+            val task=Runnable{if(activeCallback===callback){stopScan();state=if(devices.isEmpty())"Nenhum dispositivo encontrado. Confira carga e modo de descoberta da varinha." else "Busca concluída: selecione seu dispositivo."}}
+            scanTimeout=task;main.postDelayed(task,12000)
+        } catch(_:SecurityException){stopScan();state="Permissão Bluetooth revogada"}
+          catch(_:IllegalStateException){stopScan();state="Bluetooth indisponível; desligue e reative."}
+    }
+    private fun stopScan(){
+        retryTask?.let(main::removeCallbacks);retryTask=null
+        scanTimeout?.let(main::removeCallbacks);scanTimeout=null
+        val old=scanner; val callback=activeCallback
+        scanner=null;activeCallback=null;scanning=false
+        if(old!=null && callback!=null)try{old.stopScan(callback)}catch(_:SecurityException){}catch(_:IllegalStateException){}
+    }
+    private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
+    private fun closeGatt(){connecting=false;caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+    // The selected device belongs to the original scan/connection context.
+    // Cleanup may revoke a Caster grant and advance the central generation.
+    internal fun resetLinkForConnection(selectedContext:SecurityContext?):Boolean{
+        disconnect()
+        if(authority.decisionForLocalContext(selectedContext)!=PolicyDecision.LOCAL_ONLY){
+            state="Seleção Bluetooth expirada; busque novamente.";return false
+        }
+        linkContext=selectedContext
+        return true
+    }
+    fun connect(peripheral: Peripheral){
+        if(connecting)return
+        val selectedContext=linkContext
+        if(!contextLive()||!allowed()||(peripheral !in devices&&peripheral!==previous)){state="Seleção Bluetooth expirada; busque novamente.";return}
+        if(!resetLinkForConnection(selectedContext))return
+        if(!contextLive()||!allowed()){disconnect();state="Permissão revogada";return}
+        previous=peripheral;connecting=true;canReconnect=false
+        state="Conectando ao dispositivo selecionado"
+        try {
+            val connection=peripheral.device.connectGatt(context,false,object:BluetoothGattCallback(){
+                override fun onConnectionStateChange(g:BluetoothGatt,status:Int,newState:Int){main.post{
+                    if(gatt!==g)return@post
+                    if(!contextLive()||!allowed()){disconnect();return@post}
+                    lastGattStatus=status
+                    if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){closeGatt();canReconnect=previous!=null;state="Conexão encerrada (status $status); reconexão manual sem repetir comandos";return@post}
+                    if(newState==BluetoothProfile.STATE_CONNECTED){state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
+                }}
+                override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
+                override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
+                override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,status:Int){val p=value.copyOf();main.post{caster.onRead(g,c,p,status)}}
+                @Suppress("DEPRECATION") override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onRead(g,c,p,status)}}}
+                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray){val p=value.copyOf();main.post{caster.onNotification(g,c,p)}}
+                @Suppress("DEPRECATION") override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onNotification(g,c,p)}}}
+                override fun onServicesDiscovered(g:BluetoothGatt,status:Int){main.post{
+                    if(gatt!==g)return@post
+                    if(!contextLive()||!allowed()){disconnect();return@post}
+                    cancelTimeout();connecting=false
+                    if(status!=BluetoothGatt.GATT_SUCCESS){closeGatt();canReconnect=previous!=null;state="Falha na descoberta ($status)";return@post}
+                    inventory=g.services.flatMap{s->listOf("Serviço ${s.uuid}")+s.characteristics.map{c->"  Característica ${c.uuid} | propriedades ${c.properties}"}}
+                    state="GATT descoberto · compatibilidade física pendente";caster.attach(g,linkContext)
+                }}
+            },BluetoothDevice.TRANSPORT_LE)
+            gatt=connection;watch()
+            if(connection==null){connecting=false;canReconnect=previous!=null;state="Não foi possível conectar";return}
+            timeout=Runnable{closeGatt();canReconnect=previous!=null;state="Tempo de conexão/descoberta excedido"};main.postDelayed(timeout!!,15000)
+        }catch(_:SecurityException){closeGatt();state="Permissão revogada"}
+    }
+    fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();state="Desconectado"}
+}

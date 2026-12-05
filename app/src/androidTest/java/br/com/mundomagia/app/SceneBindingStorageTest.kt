@@ -1,0 +1,79 @@
+package br.com.mundomagia.app
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import br.com.mundomagia.domain.*
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+@RunWith(AndroidJUnit4::class)
+class SceneBindingStorageTest {
+    @Test fun versionedBindingRoundTripAndLegacy(){
+        val scene=ResidentialScene("Luz",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"America/Bahia"),"lumos")
+        assertEquals(scene,ResidentialSceneStorage.decode(ResidentialSceneStorage.encode(scene)))
+        val j=JSONObject(ResidentialSceneStorage.encode(scene));j.remove("spell");j.put("version",1)
+        assertEquals(scene.copy(spellId=null),ResidentialSceneStorage.decode(j.toString()))
+        j.put("version",2);j.put("spell","nox")
+        assertTrue(runCatching{ResidentialSceneStorage.decode(j.toString())}.isFailure)
+    }
+    @Test fun revokedGenerationCannotBeReinstalled(){
+        val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(ctx)
+        try{
+            vault.revoke()
+            val g=vault.generation()
+            vault.revoke()
+            val scene=ResidentialScene("Luz",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"America/Bahia"))
+            val plan=LightingSchedule(scene,600,setOf(1),System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+            val token="token-test".toCharArray()
+            try{assertFalse(vault.install(plan,token,"",g){true})}finally{token.fill('\u0000')}
+            assertFalse(vault.configured())
+        }finally{vault.revoke()}
+    }
+    @Test fun realScheduleConsumerAcceptsLegacyAndRejectsMissingCorruptOrChangedScene(){
+        val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(ctx)
+        val prefs=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val before=prefs.getStringSet("definitions",null)?.toSet()
+        val scene=ResidentialScene("Luz contrato",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"UTC"))
+        val current=ResidentialSceneStorage.encode(scene)
+        val legacy=JSONObject(current).apply{remove("spell");put("version",1)}.toString()
+        val future=JSONObject(current).put("version",3).toString()
+        val now=System.currentTimeMillis()
+        val day=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1).dayOfWeek.value
+        val plan=LightingSchedule(scene,600,setOf(day),now,android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+        val token="synthetic-contract-token".toCharArray()
+        try{
+            vault.revoke()
+            for(raw in listOf(emptySet<String>(),setOf(future),setOf(current,legacy),setOf("{broken"))){
+                assertTrue(prefs.edit().putStringSet("definitions",raw).commit())
+                assertFalse(vault.install(plan,token,"",vault.generation()){true})
+                assertFalse(vault.configured())
+            }
+            assertTrue(prefs.edit().putStringSet("definitions",setOf(legacy)).commit())
+            assertTrue(vault.install(plan,token,"",vault.generation()){true})
+            val records=ctx.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+            val id=checkNotNull(records.getString("id",null))
+            val reopened=checkNotNull(LightingScheduleVault(ctx).read(id))
+            try{assertEquals(plan,reopened.plan)}finally{reopened.secret.fill('\u0000')}
+            assertNull(vault.claim(id,plan.copy(minute=601)))
+            assertTrue(vault.active(id))
+            // Simulate out-of-band corruption of the producer, not the normal UI edit path.
+            assertTrue(prefs.edit().putStringSet("definitions",setOf(future)).commit())
+            assertNull(vault.read(id))
+            assertFalse(vault.active(id))
+            assertNull(vault.claim(id,plan))
+            assertTrue(prefs.edit().putStringSet("definitions",setOf(current)).commit())
+            assertTrue(vault.install(plan,token,"",vault.generation()){true})
+            val id2=checkNotNull(records.getString("id",null))
+            assertTrue(vault.replaceSceneDefinitions(listOf(scene),listOf(scene.copy(name="Alterada"))))
+            assertFalse(vault.active(id2))
+            assertNull(vault.claim(id2,plan))
+        }finally{
+            token.fill('\u0000')
+            vault.revoke()
+            val edit=prefs.edit()
+            if(before==null)edit.remove("definitions")else edit.putStringSet("definitions",before)
+            edit.commit()
+        }
+    }
+}

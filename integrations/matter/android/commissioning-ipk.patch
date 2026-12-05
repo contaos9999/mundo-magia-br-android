@@ -1,0 +1,492 @@
+diff --git a/src/controller/java/AndroidDeviceControllerWrapper.cpp b/src/controller/java/AndroidDeviceControllerWrapper.cpp
+--- a/src/controller/java/AndroidDeviceControllerWrapper.cpp
++++ b/src/controller/java/AndroidDeviceControllerWrapper.cpp
+@@ -240,7 +240,6 @@
+ #ifdef JAVA_MATTER_CONTROLLER_TEST
+     err = opCredsIssuer->Initialize(wrapper->mExampleStorage);
+ #else
+-    // TODO: Init IPK Epoch Key in opcreds issuer, so that commissionees get the right IPK
+     err = opCredsIssuer->Initialize(*wrapper.get(), &wrapper->mAutoCommissioner, wrapper.get()->mJavaObjectRef.ObjectRef());
+ #endif
+     if (err != CHIP_NO_ERROR)
+@@ -380,6 +379,21 @@
+     *errInfoOnFailure = chip::Credentials::SetSingleIpkEpochKey(
+         &wrapper->mGroupDataProvider, wrapper->Controller()->GetFabricIndex(), ipkSpan, compressedFabricIdSpan);
+
++#ifndef JAVA_MATTER_CONTROLLER_TEST
++    if (ipkEpochKey != nullptr && *errInfoOnFailure == CHIP_NO_ERROR)
++    {
++        *errInfoOnFailure = opCredsIssuer->SetIdentityProtectionKey(ipkSpan);
++    }
++#endif
++    if (!ipkBuffer.empty())
++    {
++        Crypto::ClearSecretData(ipkBuffer.data(), ipkBuffer.size());
++    }
++    if (*errInfoOnFailure != CHIP_NO_ERROR)
++    {
++        return nullptr;
++    }
++
+     TEMPORARY_RETURN_IGNORED getICDClientStorage()->UpdateFabricList(wrapper->Controller()->GetFabricIndex());
+
+     auto engine       = chip::app::InteractionModelEngine::GetInstance();
+@@ -387,8 +401,6 @@
+     *errInfoOnFailure = wrapper->mCheckInHandler.Init(DeviceControllerFactory::GetInstance().GetSystemState()->ExchangeMgr(),
+                                                       getICDClientStorage(), &wrapper->mCheckInDelegate, engine);
+
+-    memset(ipkBuffer.data(), 0, ipkBuffer.size());
+-
+     if (*errInfoOnFailure != CHIP_NO_ERROR)
+     {
+         return nullptr;
+@@ -632,73 +644,51 @@
+     return CHIP_NO_ERROR;
+ }
+
+-CHIP_ERROR AndroidDeviceControllerWrapper::UpdateAttestationTrustStoreBridge(jobject attestationTrustStoreDelegate,
+-                                                                             jobject cdTrustKeys)
+-{
+-    CHIP_ERROR err = CHIP_NO_ERROR;
+-
+-    DeviceAttestationVerifier * deviceAttestationVerifier = nullptr;
+-    chip::JniGlobalReference attestationTrustStoreDelegateRef;
+-    ReturnErrorOnFailure(attestationTrustStoreDelegateRef.Init(attestationTrustStoreDelegate));
+-    AttestationTrustStoreBridge * attestationTrustStoreBridge =
+-        new AttestationTrustStoreBridge(std::move(attestationTrustStoreDelegateRef));
+-    VerifyOrExit(attestationTrustStoreBridge != nullptr, err = CHIP_ERROR_NO_MEMORY);
+-
+-    deviceAttestationVerifier = new Credentials::DefaultDACVerifier(attestationTrustStoreBridge);
+-    VerifyOrExit(deviceAttestationVerifier != nullptr, err = CHIP_ERROR_NO_MEMORY);
+-    deviceAttestationVerifier->EnableVerboseLogs(true);
+-
+-    if (mAttestationTrustStoreBridge != nullptr)
+-    {
+-        delete mAttestationTrustStoreBridge;
+-    }
+-    mAttestationTrustStoreBridge = attestationTrustStoreBridge;
+-    attestationTrustStoreBridge  = nullptr;
+-
+-    if (mDeviceAttestationVerifier != nullptr)
+-    {
+-        delete mDeviceAttestationVerifier;
+-    }
+-    mDeviceAttestationVerifier = deviceAttestationVerifier;
+-    deviceAttestationVerifier  = nullptr;
+-
+-    if (cdTrustKeys != nullptr)
+-    {
+-        WellKnownKeysTrustStore * cdTrustStore = mDeviceAttestationVerifier->GetCertificationDeclarationTrustStore();
+-        VerifyOrExit(cdTrustStore != nullptr, err = CHIP_ERROR_INCORRECT_STATE);
+-
+-        jint size;
+-        err = JniReferences::GetInstance().GetListSize(cdTrustKeys, size);
+-        VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INVALID_ARGUMENT);
+-
+-        for (jint i = 0; i < size; i++)
+-        {
+-            jobject jTrustKey = nullptr;
+-            err               = JniReferences::GetInstance().GetListItem(cdTrustKeys, i, jTrustKey);
+-
+-            VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INVALID_ARGUMENT);
+-
+-            JNIEnv * env = JniReferences::GetInstance().GetEnvForCurrentThread();
+-            JniByteArray jniTrustKey(env, static_cast<jbyteArray>(jTrustKey));
+-            err = cdTrustStore->AddTrustedKey(jniTrustKey.byteSpan());
+-            VerifyOrExit(err == CHIP_NO_ERROR, err = CHIP_ERROR_INVALID_ARGUMENT);
+-        }
+-    }
+-
+-    mController->SetDeviceAttestationVerifier(mDeviceAttestationVerifier);
+-
+-exit:
+-    if (err != CHIP_NO_ERROR)
+-    {
+-        if (attestationTrustStoreBridge != nullptr)
+-        {
+-            delete attestationTrustStoreBridge;
+-            attestationTrustStoreBridge = nullptr;
+-        }
+-    }
+-
+-    return err;
+-}
++CHIP_ERROR AndroidDeviceControllerWrapper::UpdateAttestationTrustStoreBridge(jobject attestationTrustStoreDelegate,
++                                                                             jobject cdTrustKeys)
++{
++    chip::JniGlobalReference attestationTrustStoreDelegateRef;
++    ReturnErrorOnFailure(attestationTrustStoreDelegateRef.Init(attestationTrustStoreDelegate));
++    std::unique_ptr<AttestationTrustStoreBridge> bridge(
++        new AttestationTrustStoreBridge(std::move(attestationTrustStoreDelegateRef)));
++    VerifyOrReturnError(bridge != nullptr, CHIP_ERROR_NO_MEMORY);
++    std::unique_ptr<Credentials::DefaultDACVerifier> verifier(new Credentials::DefaultDACVerifier(bridge.get()));
++    VerifyOrReturnError(verifier != nullptr, CHIP_ERROR_NO_MEMORY);
++    verifier->EnableVerboseLogs(false);
++    verifier->EnableCdTestKeySupport(false);
++    ReturnErrorOnFailure(verifier->SetRevocationDelegate(bridge.get()));
++    auto * cdTrustStore = verifier->GetCertificationDeclarationTrustStore();
++    VerifyOrReturnError(cdTrustStore != nullptr, CHIP_ERROR_INCORRECT_STATE);
++    cdTrustStore->SetAllowBuiltInKeys(false);
++
++    // Construct and validate everything before replacing the live controller pointers.
++    if (cdTrustKeys != nullptr)
++    {
++        JNIEnv * env = JniReferences::GetInstance().GetEnvForCurrentThread();
++        VerifyOrReturnError(env != nullptr, CHIP_ERROR_INCORRECT_STATE);
++        jint size = 0;
++        ReturnErrorOnFailure(JniReferences::GetInstance().GetListSize(cdTrustKeys, size));
++        VerifyOrReturnError(size >= 0 && size <= CHIP_CONFIG_NUM_CD_KEY_SLOTS, CHIP_ERROR_INVALID_ARGUMENT);
++        for (jint i = 0; i < size; i++)
++        {
++            JniLocalReferenceScope scope(env);
++            jobject jTrustKey = nullptr;
++            ReturnErrorOnFailure(JniReferences::GetInstance().GetListItem(cdTrustKeys, i, jTrustKey));
++            VerifyOrReturnError(jTrustKey != nullptr, CHIP_ERROR_INVALID_ARGUMENT);
++            JniByteArray jniTrustKey(env, static_cast<jbyteArray>(jTrustKey));
++            ReturnErrorOnFailure(cdTrustStore->AddTrustedKey(jniTrustKey.byteSpan()));
++        }
++    }
++
++    auto * oldVerifier = mDeviceAttestationVerifier;
++    auto * oldBridge = mAttestationTrustStoreBridge;
++    mController->SetDeviceAttestationVerifier(verifier.get());
++    mDeviceAttestationVerifier = verifier.release();
++    mAttestationTrustStoreBridge = bridge.release();
++    delete oldVerifier;
++    delete oldBridge;
++    return CHIP_NO_ERROR;
++}
+
+ CHIP_ERROR AndroidDeviceControllerWrapper::StartOTAProvider(jobject otaProviderDelegate)
+ {
+diff --git a/src/controller/java/AndroidOperationalCredentialsIssuer.cpp b/src/controller/java/AndroidOperationalCredentialsIssuer.cpp
+index cd7c78ee..d147a4c7 100644
+--- a/src/controller/java/AndroidOperationalCredentialsIssuer.cpp
++++ b/src/controller/java/AndroidOperationalCredentialsIssuer.cpp
+@@ -307,6 +307,14 @@ CHIP_ERROR AndroidOperationalCredentialsIssuer::NOCChainGenerated(CHIP_ERROR sta
+     return CHIP_NO_ERROR;
+ }
+
++CHIP_ERROR AndroidOperationalCredentialsIssuer::SetIdentityProtectionKey(const ByteSpan & key)
++{
++    VerifyOrReturnError(key.size() == sizeof(mIdentityProtectionKey), CHIP_ERROR_INVALID_ARGUMENT);
++    memcpy(mIdentityProtectionKey, key.data(), key.size());
++    mHasIdentityProtectionKey = true;
++    return CHIP_NO_ERROR;
++}
++
+ CHIP_ERROR AndroidOperationalCredentialsIssuer::LocalGenerateNOCChain(const ByteSpan & csrElements, const ByteSpan & csrNonce,
+                                                                       const ByteSpan & attestationSignature,
+                                                                       const ByteSpan & attestationChallenge, const ByteSpan & DAC,
+@@ -371,24 +379,18 @@ CHIP_ERROR AndroidOperationalCredentialsIssuer::LocalGenerateNOCChain(const Byte
+     ReturnErrorOnFailure(
+         GenerateNOCChainAfterValidation(assignedId, mNextFabricId, chip::kUndefinedCATs, pubkey, rcacSpan, icacSpan, nocSpan));
+
+-    // TODO: Force callers to set IPK if used before GenerateNOCChain will succeed.
+-    ByteSpan defaultIpkSpan = chip::GroupTesting::DefaultIpkValue::GetDefaultIpk();
+-
+-    // The below static assert validates a key assumption in types used (needed for public API conformance)
++    ByteSpan selectedIpk = mHasIdentityProtectionKey ? ByteSpan(mIdentityProtectionKey)
++                                                    : chip::GroupTesting::DefaultIpkValue::GetDefaultIpk();
+     static_assert(CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES == kAES_CCM128_Key_Length, "IPK span sizing must match");
+-
+-    // Prepare IPK to be sent back. A more fully-fledged operational credentials delegate
+-    // would obtain a suitable key per fabric.
+     uint8_t ipkValue[CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES];
+     Crypto::IdentityProtectionKeySpan ipkSpan(ipkValue);
+
+-    VerifyOrReturnError(defaultIpkSpan.size() == sizeof(ipkValue), CHIP_ERROR_INTERNAL);
++    VerifyOrReturnError(selectedIpk.size() == sizeof(ipkValue), CHIP_ERROR_INTERNAL);
++    memcpy(ipkValue, selectedIpk.data(), selectedIpk.size());
+
+-    memcpy(&ipkValue[0], defaultIpkSpan.data(), defaultIpkSpan.size());
+-
+-    // Call-back into commissioner with the generated data.
+     onCompletion->mCall(onCompletion->mContext, CHIP_NO_ERROR, nocSpan, ByteSpan(), rcacSpan, MakeOptional(ipkSpan),
+                         Optional<NodeId>());
++    ClearSecretData(ipkValue);
+
+     jbyteArray javaCsr;
+     JniReferences::GetInstance().GetEnvForCurrentThread()->ExceptionClear();
+diff --git a/src/controller/java/AndroidOperationalCredentialsIssuer.h b/src/controller/java/AndroidOperationalCredentialsIssuer.h
+index f297a0bf..239828b5 100644
+--- a/src/controller/java/AndroidOperationalCredentialsIssuer.h
++++ b/src/controller/java/AndroidOperationalCredentialsIssuer.h
+@@ -46,7 +46,9 @@ namespace Controller {
+ class DLL_EXPORT AndroidOperationalCredentialsIssuer : public OperationalCredentialsDelegate
+ {
+ public:
+-    virtual ~AndroidOperationalCredentialsIssuer() {}
++    ~AndroidOperationalCredentialsIssuer() override { Crypto::ClearSecretData(mIdentityProtectionKey); }
++
++    CHIP_ERROR SetIdentityProtectionKey(const ByteSpan & key);
+
+     CHIP_ERROR GenerateNOCChain(const ByteSpan & csrElements, const ByteSpan & csrNonce, const ByteSpan & attestationSignature,
+                                 const ByteSpan & attestationChallenge, const ByteSpan & DAC, const ByteSpan & PAI,
+@@ -139,6 +141,8 @@ private:
+                                      Callback::Callback<OnNOCChainGeneration> * onCompletion);
+
+     Crypto::P256Keypair mIssuer;
++    uint8_t mIdentityProtectionKey[Crypto::CHIP_CRYPTO_SYMMETRIC_KEY_LENGTH_BYTES] = {};
++    bool mHasIdentityProtectionKey                                      = false;
+     bool mInitialized  = false;
+     uint32_t mIssuerId = 0;
+     uint32_t mNow      = 0;
+diff --git a/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java b/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
+--- a/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
++++ b/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
+@@ -893,6 +893,11 @@
+     discoverCommissionableNodes(deviceControllerPtr);
+   }
+
++  /** Stops a previously started commissionable discovery. */
++  public void stopCommissionableDiscovery() {
++    stopCommissionableDiscovery(deviceControllerPtr);
++  }
++
+   public DiscoveredDevice getDiscoveredDevice(int idx) {
+     return getDiscoveredDevice(deviceControllerPtr, idx);
+   }
+@@ -1772,6 +1777,8 @@
+
+   private native void discoverCommissionableNodes(long deviceControllerPtr);
+
++  private native void stopCommissionableDiscovery(long deviceControllerPtr);
++
+   private native DiscoveredDevice getDiscoveredDevice(long deviceControllerPtr, int idx);
+
+   private native boolean openPairingWindow(long deviceControllerPtr, long devicePtr, int duration);
+diff --git a/src/controller/java/CHIPDeviceController-JNI.cpp b/src/controller/java/CHIPDeviceController-JNI.cpp
+--- a/src/controller/java/CHIPDeviceController-JNI.cpp
++++ b/src/controller/java/CHIPDeviceController-JNI.cpp
+@@ -969,7 +969,12 @@
+ (JNIEnv * env, jobject self, jlong handle, jlong devicePtr, jboolean ignoreAttestationFailure)
+ {
+     chip::DeviceLayer::StackLock lock;
+-    ChipLogProgress(Controller, "continueCommissioning() called.");
++    ChipLogProgress(Controller, "continueCommissioning() called.");
++    if (ignoreAttestationFailure)
++    {
++        JniReferences::GetInstance().ThrowError(env, sChipDeviceControllerExceptionCls, CHIP_ERROR_INVALID_ARGUMENT);
++        return;
++    }
+     CHIP_ERROR err                                                    = CHIP_NO_ERROR;
+     AndroidDeviceControllerWrapper * wrapper                          = AndroidDeviceControllerWrapper::FromJNIHandle(handle);
+     DeviceAttestationDelegateBridge * deviceAttestationDelegateBridge = wrapper->GetDeviceAttestationDelegateBridge();
+@@ -977,7 +982,7 @@
+                                                                  : chip::Credentials::AttestationVerificationResult::kSuccess;
+     chip::DeviceProxy * deviceProxy = reinterpret_cast<chip::DeviceProxy *>(devicePtr);
+     err                             = wrapper->Controller()->ContinueCommissioningAfterDeviceAttestation(
+-        deviceProxy, ignoreAttestationFailure ? chip::Credentials::AttestationVerificationResult::kSuccess : lastAttestationResult);
++        deviceProxy, lastAttestationResult);
+
+     if (err != CHIP_NO_ERROR)
+     {
+@@ -1980,6 +1985,17 @@
+     }
+ }
+
++JNI_METHOD(void, stopCommissionableDiscovery)(JNIEnv * env, jobject self, jlong handle)
++{
++    chip::DeviceLayer::StackLock lock;
++    AndroidDeviceControllerWrapper * wrapper = AndroidDeviceControllerWrapper::FromJNIHandle(handle);
++    CHIP_ERROR err = wrapper->Controller()->StopCommissionableDiscovery();
++    if (err != CHIP_NO_ERROR)
++    {
++        JniReferences::GetInstance().ThrowError(env, sChipDeviceControllerExceptionCls, err);
++    }
++}
++
+ JNI_METHOD(jobject, getDiscoveredDevice)(JNIEnv * env, jobject self, jlong handle, jint idx)
+ {
+     chip::DeviceLayer::StackLock lock;
+diff --git a/src/controller/java/AttestationTrustStoreBridge.h b/src/controller/java/AttestationTrustStoreBridge.h
+--- a/src/controller/java/AttestationTrustStoreBridge.h
++++ b/src/controller/java/AttestationTrustStoreBridge.h
+@@ -18,18 +18,23 @@
+ #include <lib/support/JniReferences.h>
+ #include <lib/support/Span.h>
+
+-class AttestationTrustStoreBridge : public chip::Credentials::AttestationTrustStore
++class AttestationTrustStoreBridge : public chip::Credentials::AttestationTrustStore,
++                                    public chip::Credentials::DeviceAttestationRevocationDelegate
+ {
+ public:
+     AttestationTrustStoreBridge(chip::JniGlobalReference && attestationTrustStoreDelegate) :
+         mAttestationTrustStoreDelegate(std::move(attestationTrustStoreDelegate))
+     {}
+
+-    CHIP_ERROR GetProductAttestationAuthorityCert(const chip::ByteSpan & skid,
+-                                                  chip::MutableByteSpan & outPaaDerBuffer) const override;
++    CHIP_ERROR GetProductAttestationAuthorityCert(const chip::ByteSpan & skid,
++                                                  chip::MutableByteSpan & outPaaDerBuffer) const override;
++
++    void CheckForRevokedDACChain(const chip::Credentials::DeviceAttestationVerifier::AttestationInfo & info,
++        chip::Callback::Callback<chip::Credentials::DeviceAttestationVerifier::OnAttestationInformationVerification> * onCompletion) override;
+
+ protected:
+-    chip::JniGlobalReference mAttestationTrustStoreDelegate;
++    chip::JniGlobalReference mAttestationTrustStoreDelegate;
++    bool HasCurrentRevocationEvidence(const chip::ByteSpan & dac, const chip::ByteSpan & pai) const;
+
+     CHIP_ERROR GetPaaCertFromJava(const chip::ByteSpan & skid, chip::MutableByteSpan & outPaaDerBuffer) const;
+ };
+diff --git a/src/controller/java/AttestationTrustStoreBridge.cpp b/src/controller/java/AttestationTrustStoreBridge.cpp
+--- a/src/controller/java/AttestationTrustStoreBridge.cpp
++++ b/src/controller/java/AttestationTrustStoreBridge.cpp
+@@ -78,10 +78,64 @@
+
+     jbyteArray javaPaaCert = (jbyteArray) env->CallObjectMethod(mAttestationTrustStoreDelegate.ObjectRef(),
+                                                                 getProductAttestationAuthorityCertMethod, javaSkid);
+-    VerifyOrReturnError(javaPaaCert != nullptr, CHIP_ERROR_CA_CERT_NOT_FOUND);
++    if (env->ExceptionCheck())
++    {
++        env->ExceptionClear();
++        return CHIP_ERROR_CA_CERT_NOT_FOUND;
++    }
++    VerifyOrReturnError(javaPaaCert != nullptr, CHIP_ERROR_CA_CERT_NOT_FOUND);
+
+     JniByteArray paaCertBytes(env, javaPaaCert);
+-    TEMPORARY_RETURN_IGNORED CopySpanToMutableSpan(paaCertBytes.byteSpan(), outPaaDerBuffer);
+-
+-    return CHIP_NO_ERROR;
+-}
++    return CopySpanToMutableSpan(paaCertBytes.byteSpan(), outPaaDerBuffer);
++}
++
++bool AttestationTrustStoreBridge::HasCurrentRevocationEvidence(const ByteSpan & dac, const ByteSpan & pai) const
++{
++    // This callback is synchronous under the SDK stack lock. It must only inspect
++    // already authenticated, bounded, local evidence; never perform network I/O.
++    VerifyOrReturnValue(!dac.empty() && !pai.empty() && dac.size() <= Credentials::kMaxDERCertLength &&
++                        pai.size() <= Credentials::kMaxDERCertLength, false);
++    JNIEnv * env = JniReferences::GetInstance().GetEnvForCurrentThread();
++    VerifyOrReturnValue(env != nullptr, false);
++    JniLocalReferenceScope scope(env);
++    VerifyOrReturnValue(mAttestationTrustStoreDelegate.HasValidObjectRef(), false);
++    jmethodID method = nullptr;
++    CHIP_ERROR err = JniReferences::GetInstance().FindMethod(
++        env, mAttestationTrustStoreDelegate.ObjectRef(), "hasCurrentRevocationEvidence", "([B[B)Z", &method);
++    if (env->ExceptionCheck())
++    {
++        env->ExceptionClear();
++        return false;
++    }
++    VerifyOrReturnValue(err == CHIP_NO_ERROR && method != nullptr, false);
++    jbyteArray javaDac = nullptr;
++    jbyteArray javaPai = nullptr;
++    err = JniReferences::GetInstance().N2J_ByteArray(env, dac.data(), static_cast<jsize>(dac.size()), javaDac);
++    if (err == CHIP_NO_ERROR && !env->ExceptionCheck())
++    {
++        err = JniReferences::GetInstance().N2J_ByteArray(env, pai.data(), static_cast<jsize>(pai.size()), javaPai);
++    }
++    if (env->ExceptionCheck())
++    {
++        env->ExceptionClear();
++        return false;
++    }
++    VerifyOrReturnValue(err == CHIP_NO_ERROR && javaDac != nullptr && javaPai != nullptr, false);
++    const jboolean approved = env->CallBooleanMethod(mAttestationTrustStoreDelegate.ObjectRef(), method, javaDac, javaPai);
++    if (env->ExceptionCheck())
++    {
++        env->ExceptionClear();
++        return false;
++    }
++    return approved == JNI_TRUE;
++}
++
++void AttestationTrustStoreBridge::CheckForRevokedDACChain(
++    const Credentials::DeviceAttestationVerifier::AttestationInfo & info,
++    Callback::Callback<Credentials::DeviceAttestationVerifier::OnAttestationInformationVerification> * onCompletion)
++{
++    const auto result = HasCurrentRevocationEvidence(info.dacDerBuffer, info.paiDerBuffer)
++        ? Credentials::AttestationVerificationResult::kSuccess
++        : Credentials::AttestationVerificationResult::kInternalError;
++    onCompletion->mCall(onCompletion->mContext, info, result);
++}
+diff --git a/src/controller/java/src/chip/devicecontroller/AttestationTrustStoreDelegate.java b/src/controller/java/src/chip/devicecontroller/AttestationTrustStoreDelegate.java
+--- a/src/controller/java/src/chip/devicecontroller/AttestationTrustStoreDelegate.java
++++ b/src/controller/java/src/chip/devicecontroller/AttestationTrustStoreDelegate.java
+@@ -21,5 +21,14 @@
+    * @return If found, the result should return paa cert in x.509 format, if not found, return null.
+    */
+   @Nullable
+-  byte[] getProductAttestationAuthorityCert(byte[] skid);
+-}
++  byte[] getProductAttestationAuthorityCert(byte[] skid);
++
++  /**
++   * Check current, authenticated revocation evidence for this exact DAC and PAI.
++   * Must be local, bounded and synchronous. Missing, stale or unsupported evidence is false.
++   * This is not a replacement for native chain, signature, nonce and CD verification.
++   */
++  default boolean hasCurrentRevocationEvidence(byte[] dac, byte[] pai) {
++    return false;
++  }
++}
+diff --git a/src/controller/java/DeviceAttestationDelegateBridge.cpp b/src/controller/java/DeviceAttestationDelegateBridge.cpp
+--- a/src/controller/java/DeviceAttestationDelegateBridge.cpp
++++ b/src/controller/java/DeviceAttestationDelegateBridge.cpp
+@@ -102,7 +102,7 @@
+             }
+
+             env->CallVoidMethod(mDeviceAttestationDelegate.ObjectRef(), onDeviceAttestationCompletedMethod,
+-                                reinterpret_cast<jlong>(device), javaAttestationInfo, static_cast<jint>(attestationResult));
++                                reinterpret_cast<jlong>(device), javaAttestationInfo, static_cast<jlong>(attestationResult));
+         }
+     }
+ }
+diff --git a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h
+--- a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h
++++ b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.h
+@@ -36,7 +36,8 @@
+     CHIP_ERROR AddTrustedKey(const ByteSpan & kid, const Crypto::P256PublicKey & pubKey) override;
+     CHIP_ERROR AddTrustedKey(const ByteSpan & derCertBytes) override;
+     CHIP_ERROR LookupVerifyingKey(const ByteSpan & kid, Crypto::P256PublicKey & outPubKey) const override;
+-    bool IsCdTestKey(const ByteSpan & kid) const override;
++    bool IsCdTestKey(const ByteSpan & kid) const override;
++    void SetAllowBuiltInKeys(bool enabled) { mAllowBuiltInKeys = enabled; }
+
+ protected:
+     struct SingleKeyEntry
+@@ -51,7 +52,8 @@
+
+     static constexpr size_t kMaxNumTrustedKeys = CHIP_CONFIG_NUM_CD_KEY_SLOTS;
+     std::array<SingleKeyEntry, kMaxNumTrustedKeys> mTrustedKeys;
+-    size_t mNumTrustedKeys = 0;
++    size_t mNumTrustedKeys = 0;
++    bool mAllowBuiltInKeys = true;
+ };
+
+ class DefaultDACVerifier : public DeviceAttestationVerifier
+diff --git a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
+--- a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
++++ b/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp
+@@ -860,15 +860,18 @@
+
+ CHIP_ERROR CsaCdKeysTrustStore::LookupVerifyingKey(const ByteSpan & kid, Crypto::P256PublicKey & outPubKey) const
+ {
+-    // First, search for the well known keys
+-    for (auto & cdSigningKey : gCdSigningKeys)
+-    {
+-        if (kid.data_equal(cdSigningKey.mKid))
+-        {
+-            outPubKey = cdSigningKey.mPubkey;
+-            return CHIP_NO_ERROR;
+-        }
+-    }
++    // Android production trust must use only currently approved explicit keys.
++    if (mAllowBuiltInKeys)
++    {
++        for (auto & cdSigningKey : gCdSigningKeys)
++        {
++            if (kid.data_equal(cdSigningKey.mKid))
++            {
++                outPubKey = cdSigningKey.mPubkey;
++                return CHIP_NO_ERROR;
++            }
++        }
++    }
+
+     // Seconds, search externally added keys
+     for (size_t keyIdx = 0; keyIdx < mNumTrustedKeys; keyIdx++)

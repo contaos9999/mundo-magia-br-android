@@ -1,0 +1,15 @@
+﻿ID;Risco;Severidade;Mitigação;Gate;Status
+R01;BLE/firmware desconhecido;Alta;Capturas reais, driver por capacidade, sem modificar firmware;V0.1;Aberto
+R02;Ausência de licença OpenCaster/mídias;Alta;Implementação própria e licenças por arquivo;F00;Aberto
+R03;Voz infantil e sotaques;Alta;"Corpus consentido e validação por falante; fallback gesto";V1.0;Aberto
+R04;Falso acionamento de casa;Crítica;Contexto explícito, autorização, TTL, dedup, parada;V2.0;Aberto
+R05;TV sem wake/estado;Alta;"Matriz por modelo/firmware; não declarar sucesso sem confirmação";V2.0;Aberto
+R06;SDK Matter/hub e Thread;Alta;"Spike e adaptadores independentes; não prometer universalidade";V2.0;Aberto
+R07;Fragmentação Android e BLE concorrente;Alta;"Matriz de dispositivos; validar duas varinhas antes de escalar";V4.0;Aberto
+R08;Mídia/nomes protegidos;Alta;Ativos originais e revisão jurídica antes de distribuição;F00;Aberto
+R09;Dados infantis e multiplayer remoto;Crítica;"Sem chat aberto, consentimento e minimização; gate próprio";V5.0;Aberto
+R10;Migração perde progresso;Alta;Fixtures, transações, backup e regressões acumuladas;Todas;Aberto
+R11;Falta de hardware;Alta;"Simulação para CI; NO-GO material explícito";V0.1;Aberto
+R12;Segredos de automação;Crítica;Keystore, TLS, escopo mínimo e revisão de logs;V2.0;Aberto
+R13;Reconhecimento adaptativo degrada;Alta;Corpus reservado, versão e rollback;V3.0;Aberto
+R14;Custo e dependência de backend remoto;Média;"Backend isolado e aprovação prévia; núcleo local preservado";V5.0;Aberto

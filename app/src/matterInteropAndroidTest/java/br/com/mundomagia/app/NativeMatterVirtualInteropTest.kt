@@ -1,0 +1,183 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import android.os.Build
+import android.os.SystemClock
+import android.os.Handler
+import android.os.Looper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import br.com.mundomagia.domain.DirectMatterCrl
+import br.com.mundomagia.domain.MatterChainEvidence
+import chip.devicecontroller.AttestationTrustStoreDelegate
+import chip.devicecontroller.ChipDeviceController
+import chip.devicecontroller.CommissionParameters
+import chip.devicecontroller.ControllerParams
+import chip.devicecontroller.DeviceAttestationDelegate
+import chip.devicecontroller.ICDDeviceInfo
+import chip.devicecontroller.UnpairDeviceCallback
+import chip.platform.AndroidBleManager
+import chip.platform.AndroidChipPlatform
+import chip.platform.AndroidNfcCommissioningManager
+import chip.platform.ChipMdnsCallbackImpl
+import chip.platform.DiagnosticDataProviderImpl
+import chip.platform.NsdManagerServiceBrowser
+import chip.platform.ServiceResolver
+import chip.platform.ChipMdnsCallback
+import chip.platform.PreferencesConfigurationManager
+import java.util.UUID
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Test-only interop, included only with the explicit Gradle fixture property.
+ * A real native software light must be running on the isolated emulator host.
+ * No production trust injection and no bypass of native attestation.
+ */
+@RunWith(AndroidJUnit4::class)
+class NativeMatterVirtualInteropTest {
+    private data class Attested(val pointer:Long,val dac:ByteArray,val pai:ByteArray)
+    /** Emulator NAT cannot reliably carry multicast between guest and host.
+     * Resolve only the exact fixture operational instance to the emulator host.
+     * Native PASE/CASE, attestation, clusters and remote RemoveFabric remain real.
+     * This is not a test of production mDNS or Bluetooth radio discovery.
+     */
+    private class LabResolver:ServiceResolver{
+        val instance=AtomicReference<String?>(null)
+        override fun resolve(name:String,type:String,callbackHandle:Long,contextHandle:Long,callback:ChipMdnsCallback){
+            Handler(Looper.getMainLooper()).post{
+                val expected=instance.get()
+                val match=expected!=null&&name.equals(expected,ignoreCase=true)&&type.trimEnd('.')=="_matter._tcp"
+                callback.handleServiceResolve(name,type,if(match)"mmb-fixture.local" else null,
+                    if(match)"10.0.2.2" else null,if(match)5540 else 0,if(match)emptyMap() else null,callbackHandle,contextHandle)
+            }
+        }
+        override fun publish(name:String,host:String,type:String,port:Int,keys:Array<String>,values:Array<ByteArray>,subtypes:Array<String>){}
+        override fun removeServices(){}
+    }
+    @Test fun commissionReadControlAndRemoveActualSoftwareLight(){
+        val inst=InstrumentationRegistry.getInstrumentation()
+        require(InstrumentationRegistry.getArguments().getString("mmbVirtualHost")=="10.0.2.2")
+        require(Build.HARDWARE in setOf("ranchu","goldfish"))
+        val context=inst.targetContext.applicationContext
+        require(BuildConfig.MATTER_VIRTUAL_LAB&&context.packageName=="br.com.mundomagia.app.matterlab")
+        fun fixture(name:String)=inst.context.assets.open("matter-virtual-lab/"+name).use{it.readBytes().also{raw->require(raw.size in 1..8192)}}
+        val root=DirectMatterCrl.certificate(fixture("paa.der"))
+        val pai=DirectMatterCrl.certificate(fixture("pai.der"))
+        val dac=fixture("dac.der")
+        val cd=fixture("cd.der")
+        val signer=fixture("cd-signer.der")
+        val wall=System.currentTimeMillis();val elapsed=SystemClock.elapsedRealtime()
+        val rootProof=DirectMatterCrl.verify(fixture("paa.crl"),root,wall)
+        val paiProof=DirectMatterCrl.verify(fixture("pai.crl"),pai,wall)
+        val chain=MatterChainEvidence.fromReviewedDirectChain(root,pai,rootProof,paiProof,0xFFF1,0x8000,wall,elapsed)
+        val active=AtomicBoolean(true)
+        fun allowed()=active.get()&&SystemClock.elapsedRealtime()-elapsed in 0..240000
+        val trust=object:AttestationTrustStoreDelegate{
+            override fun getProductAttestationAuthorityCert(skid:ByteArray)=
+                chain.rootFor(skid,System.currentTimeMillis(),SystemClock.elapsedRealtime()).takeIf{allowed()}
+            override fun hasCurrentRevocationEvidence(d:ByteArray,p:ByteArray)=
+                allowed()&&d.contentEquals(dac)&&p.contentEquals(pai.encoded)&&chain.checkDevice(d,p,System.currentTimeMillis(),SystemClock.elapsedRealtime())
+        }
+        assertTrue(trust.hasCurrentRevocationEvidence(dac,pai.encoded))
+        assertFalse(trust.hasCurrentRevocationEvidence(dac,root.encoded))
+        EmbeddedMatterSdkProbe.load()
+        val namespace="mmb_virtual_fixture_"+UUID.randomUUID()
+        val storage=MatterFabricStorage(context,namespace)
+        val resolver=LabResolver()
+        val platform=AndroidChipPlatform(AndroidBleManager(context),AndroidNfcCommissioningManager(),storage,
+            PreferencesConfigurationManager(context),resolver,
+            NsdManagerServiceBrowser(context),ChipMdnsCallbackImpl(),DiagnosticDataProviderImpl(context))
+        val identity=storage.fabricIdentity()
+        val controller=try{
+            ChipDeviceController(ControllerParams.newBuilder().setFabricId(identity.id).setIpk(identity.ipk).setControllerVendorId(0xFFF4).build())
+        }finally{identity.ipk.fill(0)}
+        val node=1L
+        val failed=AtomicBoolean(false)
+        val attested=AtomicReference<Attested?>(null)
+        val completed=AtomicReference<Long?>(null)
+        val removed=AtomicReference<Boolean?>(null)
+        var commissioned=false
+        try{
+            check(platform.getBLEManager()!=null)
+            storage.confirmFabric(controller.compressedFabricId)
+            resolver.instance.set(String.format(Locale.ROOT,"%016X-%016X",controller.compressedFabricId,node))
+            // Only the isolated x86_64 lab derivative accepts this explicit pinned
+            // development signer. The production SDK continues to reject it.
+            controller.setAttestationTrustStoreDelegate(trust,listOf(signer))
+            controller.setCompletionListener(object:ChipDeviceController.CompletionListener{
+                override fun onConnectDeviceComplete(){}
+                override fun onStatusUpdate(status:Int){}
+                override fun onPairingComplete(errorCode:Long){if(errorCode!=0L)failed.set(true)}
+                override fun onPairingDeleted(errorCode:Long){}
+                override fun onCommissioningComplete(nodeId:Long,errorCode:Long){
+                    if(nodeId!=node||!completed.compareAndSet(null,errorCode))failed.set(true)
+                }
+                override fun onReadCommissioningInfo(vendorId:Int,productId:Int,wifiEndpointId:Int,threadEndpointId:Int){
+                    if(vendorId!=0xFFF1||productId!=0x8000)failed.set(true)
+                }
+                override fun onCommissioningStatusUpdate(nodeId:Long,stage:String,errorCode:Long){if(nodeId==node&&errorCode!=0L)failed.set(true)}
+                override fun onCommissioningStageStart(nodeId:Long,stage:String){}
+                override fun onNotifyChipConnectionClosed(){}
+                override fun onCloseBleComplete(){}
+                override fun onError(error:Throwable){failed.set(true)}
+                override fun onOpCSRGenerationComplete(csr:ByteArray){}
+                override fun onICDRegistrationInfoRequired(){failed.set(true)}
+                override fun onICDRegistrationComplete(errorCode:Long,icdDeviceInfo:ICDDeviceInfo?){if(errorCode!=0L)failed.set(true)}
+            })
+            controller.setDeviceAttestationDelegate(90,DeviceAttestationDelegate{ptr,info,error->
+                val deviceDac=info?.getDAC();val devicePai=info?.getPAI()
+                if(error!=0L||ptr==0L||info==null||info.vendorId!=0xFFF1||info.productId!=0x8000||
+                    deviceDac==null||devicePai==null||info.certificationDeclaration?.contentEquals(cd)!=true||
+                    !trust.hasCurrentRevocationEvidence(deviceDac,devicePai)||
+                    !attested.compareAndSet(null,Attested(ptr,deviceDac.clone(),devicePai.clone())))failed.set(true)
+            })
+            controller.pairDeviceWithAddress(node,"10.0.2.2",5540,3840,20202021L,CommissionParameters.Builder().build())
+            val deadline=SystemClock.elapsedRealtime()+90_000L
+            var continued=false
+            while(allowed()&&!failed.get()&&completed.get()==null&&SystemClock.elapsedRealtime()<deadline){
+                val p=attested.get()
+                if(p!=null&&!continued){
+                    check(controller.getDeviceBeingCommissionedPointer(node)==p.pointer&&trust.hasCurrentRevocationEvidence(p.dac,p.pai))
+                    continued=true
+                    controller.continueCommissioning(p.pointer,false)
+                }
+                Thread.sleep(50)
+            }
+            assertTrue("native PASE and attestation not confirmed",continued&&!failed.get()&&completed.get()==0L)
+            commissioned=true
+            controller.setAttestationTrustStoreDelegate(AttestationTrustStoreDelegate{null})
+            fun command(action:NativeMatterLight.Action,level:Int?=null)=
+                NativeMatterLight.execute(controller,node,1,action,level,::allowed)
+            assertEquals(NativeMatterLight.State.REPORTED,command(NativeMatterLight.Action.READ).state)
+            val on=command(NativeMatterLight.Action.ON)
+            assertTrue(on.state==NativeMatterLight.State.ACKNOWLEDGED&&on.on==true)
+            val level=command(NativeMatterLight.Action.LEVEL,127)
+            assertTrue(level.state==NativeMatterLight.State.ACKNOWLEDGED&&level.on==true&&level.level==127)
+            val off=command(NativeMatterLight.Action.OFF)
+            assertTrue(off.state==NativeMatterLight.State.ACKNOWLEDGED&&off.on==false)
+            assertEquals(NativeMatterLight.State.DENIED,NativeMatterLight.execute(controller,node,1,NativeMatterLight.Action.ON,null){false}.state)
+            assertTrue(NativeMatterLight.idle())
+            controller.unpairDeviceCallback(node,object:UnpairDeviceCallback{
+                override fun onError(status:Int,remoteDeviceId:Long){if(remoteDeviceId==node)removed.compareAndSet(null,false)}
+                override fun onSuccess(remoteDeviceId:Long){if(remoteDeviceId==node)removed.compareAndSet(null,true)}
+            })
+            val removalDeadline=SystemClock.elapsedRealtime()+30_000L
+            while(allowed()&&removed.get()==null&&SystemClock.elapsedRealtime()<removalDeadline)Thread.sleep(50)
+            assertEquals("native RemoveFabric not confirmed",true,removed.get())
+            commissioned=false
+            val after=command(NativeMatterLight.Action.READ)
+            assertTrue("removed fabric still reported an operational state",after.state in setOf(NativeMatterLight.State.UNAVAILABLE,NativeMatterLight.State.DENIED))
+        }finally{
+            active.set(false)
+            resolver.instance.set(null)
+            if(!commissioned&&completed.get()==null)runCatching{controller.stopDevicePairing(node)}
+            runCatching{controller.close()}
+            context.deleteSharedPreferences(namespace)
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("br.com.mundomagia."+namespace)}
+        }
+    }
+}

@@ -1,0 +1,410 @@
+package br.com.mundomagia.app
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import org.junit.Rule
+import org.junit.Test
+import org.junit.Assert.*
+import br.com.mundomagia.domain.*
+
+class MainNavigationTest {
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test fun spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val ctx=compose.activity.applicationContext
+        val permission=android.Manifest.permission.CAMERA
+        val denied=android.content.pm.PackageManager.PERMISSION_DENIED
+        assertEquals("Clean emulator must not pregrant camera",denied,ctx.checkSelfPermission(permission))
+        compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
+        compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+        compose.waitUntil(10000){compose.onAllNodes(hasText("Iniciar missão espacial")).fetchSemanticsNodes().isNotEmpty()}
+        // PermissionController is a different window/process. Do not change
+        // package permission flags under a running Activity or ask Compose to
+        // find a system dialog. Interact with the real native denial control.
+        val automation=instrumentation.uiAutomation
+        val info=automation.serviceInfo
+        val originalFlags=info.flags
+        info.flags = originalFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+            AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo=info
+        try{
+            compose.onNodeWithText("Iniciar missão espacial").performScrollTo().performClick()
+            tapSystemCameraDenial(automation)
+            val returnDeadline=android.os.SystemClock.elapsedRealtime()+10000
+            var resumed=false
+            while(!resumed&&android.os.SystemClock.elapsedRealtime()<returnDeadline){
+                instrumentation.runOnMainSync{
+                    resumed=compose.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                }
+                if(!resumed)android.os.SystemClock.sleep(100)
+            }
+            assertTrue("MainActivity did not resume after permission denial",resumed)
+            compose.waitUntil(10000){
+                runCatching{compose.onAllNodes(hasText("Câmera recusada; modo 2D permanece disponível.")).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
+            }
+            compose.onNodeWithText("Modo 2D disponível sem câmera.").performScrollTo().assertIsDisplayed()
+            assertEquals(denied,ctx.checkSelfPermission(permission))
+            compose.onNodeWithText("Missão espacial concluída.").assertDoesNotExist()
+            for(symbol in listOf("Luz imaginária","Escudo imaginário","Flores imaginárias")){
+                compose.onNodeWithText(symbol).performScrollTo().performClick()
+            }
+            compose.onNodeWithText("Missão 2D concluída.").performScrollTo().assertIsDisplayed()
+            assertEquals(denied,ctx.checkSelfPermission(permission))
+        }finally{
+            val restored=automation.serviceInfo
+            restored.flags=originalFlags
+            automation.serviceInfo=restored
+        }
+        // The disposable emulator keeps camera denied. No shell permission
+        // mutation or cleanup can kill the Activity or mask the real result.
+    }
+
+    @Suppress("DEPRECATION")
+    private fun tapSystemCameraDenial(automation: UiAutomation) {
+        val controllers = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller")
+        val denyIds = setOf("permission_deny_button", "permission_deny_and_dont_ask_again_button",
+            "permission_deny_dont_ask_again_button")
+        val observedIds = sortedSetOf<String>()
+        val deadline = SystemClock.elapsedRealtime() + 15000
+
+        fun findDenial(node: AccessibilityNodeInfo): Rect? {
+            val id = node.viewIdResourceName
+            if (id != null) observedIds.add(id)
+            if (id?.substringAfterLast('/') in denyIds && node.isVisibleToUser && node.isEnabled && node.isClickable) {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (!bounds.isEmpty) return bounds
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                val bounds = try { findDenial(child) } finally { child.recycle() }
+                if (bounds != null) return bounds
+            }
+            return null
+        }
+
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val windows = automation.windows
+            try {
+                for (window in windows) {
+                    if (!window.isActive && !window.isFocused) continue
+                    val root = window.root ?: continue
+                    val bounds = try {
+                        if (root.packageName?.toString() in controllers) findDenial(root) else null
+                    } finally { root.recycle() }
+                    if (bounds == null) continue
+                    val downTime = SystemClock.uptimeMillis()
+                    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                            bounds.exactCenterX(), bounds.exactCenterY(), 0)
+                        try {
+                            event.source = InputDevice.SOURCE_TOUCHSCREEN
+                            assertTrue("Native camera denial touch was not delivered", automation.injectInputEvent(event, true))
+                        } finally { event.recycle() }
+                    }
+                    return
+                }
+            } finally {
+                windows.forEach { it.recycle() }
+            }
+            SystemClock.sleep(100)
+        }
+        fail("Visible native camera denial control was not found; PermissionController resource IDs: $observedIds")
+    }
+
+    @Test fun completedAdventureOpensOnlySceneReviewAndReturnsToSavedMission() {
+        val db = LocalDatabase.get(compose.activity.applicationContext)
+        val id = java.util.UUID.randomUUID().toString()
+        val nickname = "Aventura " + id.take(8)
+        val story = AdventureBook.stories[1]
+        val completeNode = story.nodes.first { it.complete }
+        val progress = AdventureProgressRow(id, story.id, 1, completeNode.id, false)
+        try {
+            kotlinx.coroutines.runBlocking {
+                db.dao().createProfile(ProfileRow(id, nickname, "RIGHT"))
+                db.dao().saveAdventure(progress)
+            }
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText("Selecionar $nickname")).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText(story.title)).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(story.title).performScrollTo().performClick()
+            val openScenes = "Consultar cena residencial opcional"
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText(openScenes)).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(completeNode.text).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(openScenes).performScrollTo().performClick()
+            compose.onNodeWithText("Cena opcional da aventura").assertIsDisplayed()
+            compose.onNodeWithText("Revisar execução manual").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Nenhuma execução.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Autorizar uma vez").assertDoesNotExist()
+            compose.onNodeWithText("Voltar à aventura").performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText(completeNode.text)).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(completeNode.text).performScrollTo().assertIsDisplayed()
+            assertEquals(progress, kotlinx.coroutines.runBlocking { db.dao().adventure(id, story.id) })
+        } finally {
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(id))
+        }
+    }
+
+    @Test fun optionalAdventureSceneExecutesOnlyAfterValidPin() {
+        val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        org.junit.Assume.assumeTrue("Dedicated Home Assistant adventure fixture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbAdventureCast") == "true")
+        val context = compose.activity.applicationContext
+        val db = LocalDatabase.get(context)
+        val profile = java.util.UUID.randomUUID().toString()
+        val nickname = "Aventura " + profile.take(8)
+        val story = AdventureBook.stories.first()
+        val completed = story.nodes.first { it.complete }
+        val progress = AdventureProgressRow(profile, story.id, 1, completed.id, false)
+        val definitions = context.getSharedPreferences("residential_scene_defs", android.content.Context.MODE_PRIVATE)
+        val original = definitions.getStringSet("definitions", null)?.toSet()
+        val endpoint = checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444", "light.mmb_fixture_light"))
+        val scene = ResidentialScene("Cena de conclusão virtual", SceneProvider.HA, endpoint.base,
+            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"))
+        val assets = inst.context.assets
+        val cert = assets.open("mmb-ha-ci.pem").use {
+            java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it) as java.security.cert.X509Certificate
+        }
+        val credential = assets.open("mmb-ha-ci-token.txt").bufferedReader().use { it.readText().trim().toCharArray() }
+        val tls = okhttp3.tls.HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
+        val transport = HomeAssistantTransport(credential, { true }, tls, null)
+        val pin = "815703".toCharArray()
+        fun waitText(text: String) {
+            compose.waitUntil(12000) {
+                compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        fun enter(label: String, value: String) {
+            compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
+        }
+        fun review(pinText: String) {
+            enter("PIN responsável", pinText)
+            enter("Credencial temporária", String(credential))
+            compose.onNodeWithText("Revisar execução manual").performScrollTo().performClick()
+            compose.onNodeWithText("Autorizar uma vez").performClick()
+        }
+
+        try {
+            val vault = ParentPinVault(context)
+            assertFalse("Fixture must own the parent PIN namespace", vault.enrolled())
+            assertTrue(vault.enroll(pin.copyOf(), pin.copyOf()))
+            assertEquals("off", transport.read(endpoint))
+            assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
+            kotlinx.coroutines.runBlocking {
+                db.dao().createProfile(ProfileRow(profile, nickname, "RIGHT"))
+                db.dao().saveAdventure(progress)
+            }
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            waitText("Selecionar $nickname")
+            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
+            waitText("Consultar cena residencial opcional")
+            compose.onNodeWithText("Consultar cena residencial opcional").performScrollTo().performClick()
+            compose.onNodeWithText(scene.name).performScrollTo().performClick()
+            assertEquals("off", transport.read(endpoint))
+            review("472851")
+            waitText("Autorização recusada.")
+            assertEquals("off", transport.read(endpoint))
+            review(String(pin))
+            waitText("Cena confirmada")
+            assertEquals("on", transport.read(endpoint))
+            compose.onNodeWithText("Voltar à aventura").performClick()
+            waitText(completed.text)
+            assertEquals(progress, kotlinx.coroutines.runBlocking { db.dao().adventure(profile, story.id) })
+        } finally {
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(profile))
+            val restore = definitions.edit()
+            if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
+            restore.commit()
+            credential.fill('\u0000')
+            pin.fill('\u0000')
+        }
+    }
+
+    @Test fun virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture() {
+        org.junit.Assume.assumeTrue("Dedicated packet capture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture") == "true")
+        simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing()
+        val envelope = compose.runOnIdle {
+            checkNotNull(compose.activity.prepareDiagnosticExport(DiagnosticMode.SIMULATOR))
+        }
+        assertTrue(DiagnosticEnvelope.verify(envelope))
+        val body = org.json.JSONObject(org.json.JSONObject(envelope).getString("payloadJson"))
+        assertEquals(BuildConfig.VERSION_CODE, body.getInt("versionCode"))
+        assertEquals(BuildConfig.VERSION_NAME, body.getString("versionName"))
+        val report = body.getJSONObject("report")
+        assertEquals("SIMULATOR", report.getString("mode"))
+        assertFalse(report.getBoolean("physicalVerification"))
+        assertTrue(report.isNull("deviceKind"))
+    }
+
+    @Test fun sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown() {
+        val context = compose.activity.applicationContext
+        val definitions = context.getSharedPreferences("residential_scene_defs", android.content.Context.MODE_PRIVATE)
+        val original = definitions.getStringSet("definitions", null)?.toSet()
+        val fixture = ResidentialScene("Cena virtual de TV", SceneProvider.HA, "https://10.0.2.2:8444",
+            listOf(ResidentialStep("light.mmb_fixture_light", true), ResidentialStep("media_player.mmb_tv", false)),
+            SceneWindow(0, 1439, "UTC"))
+        val review = "Revisar execução manual"
+        val confirm = "Autorizar uma vez"
+        try {
+            assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(fixture))).commit())
+            compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
+            compose.onNodeWithText(fixture.name).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(review).performScrollTo().performClick()
+            compose.onNodeWithText("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.").assertIsDisplayed()
+            compose.onNodeWithText(confirm).assertIsNotEnabled()
+            compose.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
+            compose.onNodeWithText(confirm).assertDoesNotExist()
+            compose.onNodeWithText(review).performScrollTo().performClick()
+            compose.onNodeWithText(confirm).assertIsNotEnabled()
+            compose.onNodeWithText("Cancelar").performClick()
+            compose.onNodeWithText("Carregada; nenhuma ação enviada.").performScrollTo().assertIsDisplayed()
+        } finally {
+            val restore = definitions.edit()
+            if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
+            restore.commit()
+        }
+    }
+
+    @Test fun actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation(){
+        val ctx=compose.activity.applicationContext
+        val vault=LightingScheduleVault(ctx)
+        val defs=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=defs.getStringSet("definitions",null)?.toSet()
+        val prefs=ctx.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val work=androidx.work.WorkManager.getInstance(ctx)
+        val scene=ResidentialScene("Emergency fixture",SceneProvider.HA,"https://192.168.1.8",
+            listOf(ResidentialStep("light.emergency_fixture",true)),SceneWindow(0,1439,"UTC"))
+        val now=System.currentTimeMillis()
+        val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+        val plan=LightingSchedule(scene,720,setOf(tomorrow.dayOfWeek.value),now,android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+        val secret="isolated-emergency-fixture".toCharArray()
+        try{
+            vault.revoke()
+            assertTrue(defs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(scene))).commit())
+            val grant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCHEDULE_INSTALL,scheduleInstallTarget(plan,""),true,true))
+            assertTrue(vault.installAuthorized(plan,secret,"",vault.generation(),authority,grant,authority.securityContext()){true})
+            authority.revokeAll()
+            val id=checkNotNull(prefs.getString("id",null))
+            assertTrue(vault.configured())
+            assertNull(vault.claim(id,plan))
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+            compose.onNodeWithText("Sessão simulada iniciada").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+            compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+            compose.waitUntil(5000){!vault.configured()}
+            assertNull(vault.read(id))
+            assertFalse(vault.occurrenceGate(id,123L){true}.dispatch{fail("Revoked occurrence dispatched");true})
+        }finally{
+            authority.revokeAll();secret.fill('\u0000');vault.revoke()
+            work.cancelUniqueWork("mmb-lighting-schedule").result.get(10,java.util.concurrent.TimeUnit.SECONDS)
+            val edit=defs.edit()
+            if(original==null)edit.remove("definitions")else edit.putStringSet("definitions",original)
+            edit.commit()
+        }
+    }
+
+    @Test fun virtualCameraStreamsInForegroundAndDoesNotResumeAfterPause() {
+        org.junit.Assume.assumeTrue("Dedicated virtual camera fixture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbVirtualCamera") == "true")
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val activity = compose.activity
+        val permission = android.Manifest.permission.CAMERA
+        instrumentation.uiAutomation.grantRuntimePermission(activity.packageName, permission)
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, activity.checkSelfPermission(permission))
+        compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+        val open = "Abrir câmera local"
+        val close = "Fechar câmera"
+        compose.waitUntil(10000) { compose.onAllNodes(hasText(open)).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText(open).performScrollTo().performClick()
+
+        fun findPreview(node: android.view.View): androidx.camera.view.PreviewView? {
+            if (node is androidx.camera.view.PreviewView) return node
+            if (node is android.view.ViewGroup) {
+                for (i in 0 until node.childCount) {
+                    findPreview(node.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+
+        compose.waitUntil(20000) {
+            var streaming = false
+            instrumentation.runOnMainSync {
+                streaming = findPreview(activity.window.decorView)?.previewStreamState?.value ==
+                    androidx.camera.view.PreviewView.StreamState.STREAMING
+            }
+            streaming
+        }
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.onNodeWithText(close).performScrollTo().assertIsNotEnabled()
+        instrumentation.runOnMainSync { assertNull(findPreview(activity.window.decorView)) }
+        // The isolated camera lab owns this emulator instance. Grant revocation is
+        // left to emulator disposal because package revocation can kill this runner.
+    }
+
+    @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
+        compose.onNodeWithText("reconhecido; LED virtual", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Testar toque incompleto").performScrollTo().performClick()
+        compose.onNodeWithText("Gesto desconhecido ou abaixo da sensibilidade").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
+        val school = "Perfis, livro e escola"
+        val stop = "Parar tudo, inclusive programação"
+        fun openSchool() = compose.onNodeWithText(school).performScrollTo().performClick()
+        fun assertHeading(title: String) {
+            val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            compose.onNode(heading.and(hasText(title))).assertIsDisplayed()
+        }
+
+        assertHeading("Mundo Magia BR")
+        openSchool()
+        assertHeading(school)
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Sessão simulada iniciada").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(stop).assertIsDisplayed()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        assertHeading("Mundo Magia BR")
+        openSchool()
+        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText(stop).assertIsDisplayed().performClick()
+        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+    }
+}

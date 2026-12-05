@@ -1,0 +1,125 @@
+package br.com.mundomagia.app
+
+import androidx.room.withTransaction
+import br.com.mundomagia.domain.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>,val school:List<SchoolCreditRow>,val duels:List<DuelResultRow>,val adventures:List<AdventureProgressRow>,val games:List<MiniGameProgressRow>,val spells:List<PersonalSpellRow>,val practicePreferences:List<ProfilePracticeRow>)
+
+object LocalBackup {
+    private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?) =
+        authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
+    /** A fresh local context is required after the external document picker returns. */
+    suspend fun exportAuthorized(db:LocalDatabase,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):ByteArray?{
+        if(!permits(authority,security))return null
+        val encrypted=export(db,password)
+        if(!permits(authority,security)){encrypted.fill(0);return null}
+        return encrypted
+    }
+    suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):Int?{
+        if(!permits(authority,security))return null
+        return try{restoreChecked(db,file,password){permits(authority,security)}}catch(_:RevokedBackup){null}
+    }
+    private class RevokedBackup:IllegalStateException()
+
+    private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
+    private fun validate(data:BackupData) {
+        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=2800 && data.duels.size<=10000)
+        require(data.adventures.size<=400 && data.games.size<=300 && data.spells.size<=3000)
+        val ids=data.profiles.map{it.id}.toSet()
+        require(data.practicePreferences.size<=100&&data.practicePreferences.map{it.profileId}.distinct().size==data.practicePreferences.size)
+        require(data.practicePreferences.all{it.profileId in ids})
+        data.practicePreferences.forEach{ProfilePracticeRepository.checked(it)}
+        require(data.spells.all{it.profileId in ids}&&PersonalSpellStore.validRows(data.spells))
+        require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)})
+        require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
+            validId(it.id)&&it.profileId in ids&&it.simulated&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
+        })
+        require(data.favorites.map{it.profileId to it.spellId}.toSet().size==data.favorites.size&&data.favorites.all{it.profileId in ids&&SpellBook.byId(it.spellId)!=null})
+        require(data.school.map{it.profileId to it.lessonId}.toSet().size==data.school.size&&data.school.all{it.profileId in ids&&it.rulesVersion==SchoolBook.rulesVersion&&it.completedAt>=0})
+        require(data.school.groupBy{it.profileId}.values.all{rows->SchoolBook.valid(rows.map{it.lessonId}.toSet())})
+        require(data.adventures.map{it.profileId to it.story}.distinct().size==data.adventures.size&&data.adventures.all{it.profileId in ids})
+        data.adventures.forEach{AdventureProgress.checked(it)}
+        require(data.games.map{it.profileId to it.kind}.distinct().size==data.games.size)
+        require(data.games.all{it.profileId in ids && it.rounds in 0..3 && MiniGameKind.entries.any{k->k.name==it.kind}})
+        require(data.games.groupBy{it.profileId}.values.all{rows->
+            val progress=rows.associate{MiniGameKind.valueOf(it.kind) to it.rounds}
+            rows.all{MiniGame.unlocked(MiniGameKind.valueOf(it.kind),progress)}
+        })
+        require(data.duels.map{it.matchId}.toSet().size==data.duels.size&&data.duels.all{validId(it.matchId)&&it.firstId in ids&&(it.secondId in ids||it.secondId=="virtual-bot")&&it.firstId!=it.secondId&&it.completedAt>=0&&DuelOutcome.entries.any{o->o.name==it.outcome}})
+    }
+    private fun encode(data:BackupData):ByteArray {
+        validate(data)
+        fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
+        return JSONObject().apply{
+            put("schema",7)
+            put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
+            put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
+            put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
+            put("school",arr(data.school.map{JSONObject().put("profileId",it.profileId).put("lessonId",it.lessonId).put("rulesVersion",it.rulesVersion).put("completedAt",it.completedAt)}))
+            put("adventures",arr(data.adventures.map{JSONObject().put("profileId",it.profileId).put("story",it.story).put("version",it.version).put("node",it.node).put("paused",it.paused)}))
+            put("games",arr(data.games.map{JSONObject().put("profileId",it.profileId).put("kind",it.kind).put("rounds",it.rounds).put("paused",it.paused)}))
+            put("spells",arr(data.spells.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("name",it.name).put("normalizedName",it.normalizedName).put("firstGesture",it.firstGesture).put("secondGesture",it.secondGesture).put("effect",it.effect)}))
+            put("practicePreferences",arr(data.practicePreferences.map{JSONObject().put("profileId",it.profileId).put("version",it.version).put("modality",it.modality).put("sensitivity",it.sensitivity)}))
+            put("duels",arr(data.duels.map{JSONObject().put("matchId",it.matchId).put("firstId",it.firstId).put("secondId",it.secondId).put("outcome",it.outcome).put("completedAt",it.completedAt)}))
+        }.toString().toByteArray(Charsets.UTF_8)
+    }
+    private fun decode(bytes:ByteArray):BackupData {
+        val root=JSONObject(bytes.toString(Charsets.UTF_8))
+        val version=root.getInt("schema");require(version in 1..7)
+        val keys=setOf("schema","profiles","attempts","favorites")+(if(version>=2)setOf("school") else emptySet())+(if(version>=3)setOf("duels") else emptySet())+(if(version>=4)setOf("adventures") else emptySet())+(if(version>=5)setOf("games") else emptySet())+(if(version>=6)setOf("spells") else emptySet())+(if(version>=7)setOf("practicePreferences") else emptySet())
+        require(root.keys().asSequence().toSet()==keys)
+        fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
+            val a=root.getJSONArray(name);require(a.length()<=max)
+            return (0 until a.length()).map{read(a.getJSONObject(it))}
+        }
+        val data=BackupData(
+            list("profiles",100){ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
+            list("attempts",10000){PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
+            list("favorites",5200){FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
+            if(version>=2)list("school",2800){SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
+            if(version>=3)list("duels",10000){DuelResultRow(it.getString("matchId"),it.getString("firstId"),it.getString("secondId"),it.getString("outcome"),it.getLong("completedAt"))} else emptyList(),
+            if(version>=4)list("adventures",400){AdventureProgressRow(it.getString("profileId"),it.getString("story"),it.getInt("version"),it.getString("node"),it.getBoolean("paused"))} else emptyList(),
+            if(version>=5)list("games",300){MiniGameProgressRow(it.getString("profileId"),it.getString("kind"),it.getInt("rounds"),it.getBoolean("paused"))} else emptyList(),
+            if(version>=6)list("spells",3000){PersonalSpellRow(it.getString("id"),it.getString("profileId"),it.getString("name"),it.getString("normalizedName"),it.getString("firstGesture"),it.getString("secondGesture"),it.getString("effect"))} else emptyList(),
+            if(version>=7)list("practicePreferences",100){
+                require(it.keys().asSequence().toSet()==setOf("profileId","version","modality","sensitivity"))
+                require(it.get("version") is Int)
+                ProfilePracticeRow(it.getString("profileId"),it.getInt("version"),it.getString("modality"),it.getString("sensitivity"))
+            }else emptyList()
+        )
+        validate(data);return data
+    }
+    suspend fun export(db:LocalDatabase,password:CharArray):ByteArray {
+        val data=db.withTransaction{val dao=db.dao();BackupData(dao.profiles(),dao.allAttempts(),dao.allFavorites(),dao.allSchoolCredits(),dao.allDuels(),dao.allAdventures(),dao.allMiniGames(),dao.allPersonalSpells(),dao.allPracticePreferences())}
+        val plain=encode(data)
+        return try{BackupCipher.encrypt(plain,password)}finally{plain.fill(0)}
+    }
+    /** Explicit merge: never overwrites a profile or progress. A collision aborts the whole import. */
+    suspend fun restore(db:LocalDatabase,file:ByteArray,password:CharArray):Int = restoreChecked(db,file,password){true}
+    private suspend fun restoreChecked(db:LocalDatabase,file:ByteArray,password:CharArray,authorized:()->Boolean):Int {
+        if(!authorized())throw RevokedBackup()
+        val plain=BackupCipher.decrypt(file,password)
+        val data=try{decode(plain)}finally{plain.fill(0)}
+        db.withTransaction {
+            if(!authorized())throw RevokedBackup()
+            val dao=db.dao()
+            require(data.profiles.none{row->dao.profiles().any{it.id==row.id}}){"Perfil já existe"}
+            data.profiles.forEach{dao.createProfile(it)}
+            data.attempts.forEach{dao.recordAttempt(it)}
+            data.favorites.forEach{check(dao.addFavorite(it)!=-1L)}
+            data.school.forEach{dao.recordSchoolCredit(it)}
+            data.duels.forEach{dao.recordDuel(it)}
+            data.adventures.forEach{check(dao.importLegacyAdventure(it)!=-1L)}
+            data.games.forEach{dao.importMiniGame(it)}
+            data.spells.forEach{dao.insertPersonalSpell(it)}
+            // Even a legacy backup gets an explicit default so stale DataStore cannot override imported data.
+            val preferences=data.practicePreferences.associateBy{it.profileId}
+            data.profiles.forEach{profile->check(dao.importPracticePreferences(preferences[profile.id]?:ProfilePracticeRepository.row(profile.id,ProfilePracticePreferences()))!=-1L)}
+            if(!authorized())throw RevokedBackup()
+        }
+        return data.profiles.size
+    }
+}

@@ -1,0 +1,2482 @@
+[
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalDatabaseTest",
+    "method": "preservesVersionOneProfileAndIsolatesAttempts",
+    "scope": "Isolamento de dados Room; troca real de perfil UI não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "catalogueSearchAndStableIds",
+    "scope": "52 IDs únicos; licenças, gesto e áudio revisado não cobertos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "catalogueSearchAndStableIds",
+    "scope": "Busca e dificuldade; acentos e UI ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalDatabaseTest",
+    "method": "preservesVersionOneProfileAndIsolatesAttempts",
+    "scope": "Favoritos por perfil em Room, não teste UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-08-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualDuelTest",
+    "method": "deterministicCompletionAndRankingDedup",
+    "scope": "Determinismo de uma partida virtual; dois clientes ainda não provados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-08-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualDuelTest",
+    "method": "rejectsWrongTurnReplayAndPhysicalSource",
+    "scope": "Rejeição de replay e origem no domínio; desconexão física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SceneSpellPolicyTest",
+    "method": "limitsBindingsByOperationAndDevice",
+    "scope": "Associações por operação; sem lâmpada real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ResidentialSceneTest",
+    "method": "denialExpiryAndUncertainStop",
+    "scope": "Falha e interrupção em port fixture, não rede real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SceneSpellPolicyTest",
+    "method": "freshRealVoiceOnlyAndOneShot",
+    "scope": "Gate de evento, não microfone real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "dataStorePersistsAndRejectsFutureSchema",
+    "scope": "Persistência DataStore; ciclo de processo/UI não coberto.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "pinKeystorePersistsAndBlocksFiveWrongAttempts",
+    "scope": "PIN e bloqueio; política integral de perfil não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-14-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "fusionRejectsNarrationWrongProfileAndReplay",
+    "scope": "Rejeição de narração no domínio, não áudio real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-15-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MixedTrainingFusionTest",
+    "method": "twoOrdersAndNoReplay",
+    "scope": "Candidatos fixture de voz e toque; sem varinha.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-15-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MixedTrainingFusionTest",
+    "method": "rejectsWrongSourceProfileNarrationAndExpiry",
+    "scope": "Divergência e expiração no domínio; UI/varinha pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolBookTest",
+    "method": "sevenYearsPrerequisitesAndNoDuplicateCredit",
+    "scope": "Percurso completo no domínio; UI não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolBookTest",
+    "method": "legacyCreditsRemainValid",
+    "scope": "Créditos prévios compatíveis; restauração UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Backup Room; não exame repetido na UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdventureBookTest",
+    "method": "allStoriesBothBranchesResumeAndFinish",
+    "scope": "Rotas em domínio.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Persistência de duas histórias no backup; não campanha completa.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-27-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "versionedBindingRoundTripAndLegacy",
+    "scope": "Serialização de cena e vínculo; sem controle real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-27-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ResidentialSceneTest",
+    "method": "invalidAndRevocation",
+    "scope": "Revogação em port fixture; restauração real não coberta.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LightingScheduleTest",
+    "method": "dueOnceNoCatchup",
+    "scope": "Dia, horário, janela e reserva; sem WorkManager real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LightingScheduleTest",
+    "method": "boundsAndClockChanges",
+    "scope": "Rejeição por relógio/boot e expiração no domínio.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "revokedGenerationCannotBeReinstalled",
+    "scope": "Revogação persistente contra autorização atrasada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "restrictedEndpointAndSamsungResponse",
+    "scope": "Parser e endpoint; sem conexão TV real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MiniGameTest",
+    "method": "restoresAndUnlocksMasterOnlyAfterBothChallenges",
+    "scope": "Desbloqueio e retomada no domínio, sem UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Backup cifrado e isolamento dos jogos; sem UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MiniGamePersistenceTest",
+    "method": "resumesAfterDatabaseReopenWithoutDuplicateRounds",
+    "scope": "Pausa, reabertura do banco e deduplicação de progresso; sem UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SamsungRemoteTest",
+    "method": "acceptsOnlyMatchingConnectionAndToken",
+    "scope": "Parser de autorização e comando fixo; sem rede, pareamento, wake ou TV física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CommissioningGateTest",
+    "method": "consentExpiryReplayAndRevocation",
+    "scope": "Consentimento, expiração e revogação antes do fluxo Android; sem SDK em execução, hub ou dispositivo.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-15-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
+    "method": "rejectsReplayMismatchRevokedAndLateVoice",
+    "scope": "Rejeição de combinação diagnóstica física no domínio; voz e captura real pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AccessibleControlsTest",
+    "method": "headingAndStopAtDoubleFontScale",
+    "scope": "Componente isolado, semântica de cabeçalho, botão e fonte 200%; TalkBack e fluxos completos pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LgRemoteTest",
+    "method": "registrationAndPowerStateRequireMatchingResponses",
+    "scope": "Registro e parser de estado LG, sem pareamento físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.WakePacketTest",
+    "method": "packetAndSameSubnetOnly",
+    "scope": "Pacote WOL, MAC válido e restrição de subrede; sem wake físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AtvProtocolTest",
+    "method": "boundedFramesPairingAndNonTogglePower",
+    "scope": "Framing, segredo e teclas não-toggle; pareamento e estado reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "explicitOnceNoUnsupportedLevelAndNoPhysicalClaim",
+    "scope": "Gate de controle e indisponibilidade com port fixture; SDK autorizado e Matter físicos pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-02-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "wandNotifications",
+    "scope": "Codec recusa notificações truncadas; reconexão física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-02-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ScanGuardTest",
+    "method": "retriesRegistrationOnlyOnce",
+    "scope": "Recuperação de erro 2 limitada no domínio; GATT real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "stationaryCalibrationAndRejectsMovingOrIrregularSamples",
+    "scope": "Calibração sintética imóvel; sem varinha física e persistência.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "stationaryCalibrationAndRejectsMovingOrIrregularSamples",
+    "scope": "Recusa movimento e amostragem irregular sintéticos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-04-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "recognizesSixSyntheticTrajectoriesAndRejectsIncompleteStaleAndWrongProfile",
+    "scope": "Seis trajetórias sintéticas; corpus físico independente pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-04-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "rejectsCasualAndAmbiguousMotion",
+    "scope": "Movimento casual e ambíguo fixture; corpus negativo físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-05-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Bytes de LED/vibração; não atuação observada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-05-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Autorização vinculada à conexão; não efeito real após desconectar.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-13-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ClosedVocabularyTest",
+    "method": "recognizesOnlyExactConfidentNames",
+    "scope": "Vocabulário fechado e confiança; sem áudio real ou permissão.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "separateValidationAndUnknownRejection",
+    "scope": "Treino e validação independentes sintéticos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdaptiveThresholdTest",
+    "method": "learnsFromTrainingAndChecksReservedValidation",
+    "scope": "Ajuste de limiar em corpus fixture.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdaptiveThresholdTest",
+    "method": "refusesDegradationOrInsufficientEvidence",
+    "scope": "Rejeição de degradação e amostras insuficientes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-20-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "cameraAndArAreOptional",
+    "scope": "Fallback de política no domínio; sem missão UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-21-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.TvWireTest",
+    "method": "authenticatesAndRejectsReplayTampering",
+    "scope": "Autenticação e frame; não aparelho/latência.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "rankingCalculatesOnlyUniqueMatches",
+    "scope": "Pontuação e ordenação parcial; desempate/campeonato pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "rankingCalculatesOnlyUniqueMatches",
+    "scope": "Recusa duplicidade de duelo; autorização de alteração pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "coachingTargetsWeakGesturesWithoutChangingClassifier",
+    "scope": "Recomendação por dados de treino sintéticos; UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-29-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "allowsOnlyPrivateTlsLiteralAndSafeDomains",
+    "scope": "URL privada HTTPS e domínios permitidos; TLS/token reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-29-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "explicitAuthorizationAndReadback",
+    "scope": "Port fixture recusa não autorizado e estado incerto.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Gate deny-by-default e comandos proibidos; UI infantil pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "expiryRevocationRateLimitAndCapabilities",
+    "scope": "Expiração e revogação no domínio.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.BackupCipherTest",
+    "method": "encryptRoundTripTamperAndWrongPassword",
+    "scope": "Cifra, integridade e senha; logs/armazenamento integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "allowsOnlyPrivateTlsLiteralAndSafeDomains",
+    "scope": "Validação de destino; tráfego adversarial pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-34-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ScanGuardTest",
+    "method": "diagnosticNamesRegistrationFailure",
+    "scope": "Diagnóstico do erro de registro BLE; exportação física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-36-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Bloqueio de Source.SIMULATED no gate de efeitos; falta integração transporte.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-39-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Decodificação de estado da caixa e comandos; hardware pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-39-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Troca de vínculo e autorização; retirada física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-40-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "rejectsUnknownAndAmbiguousServices",
+    "scope": "Registro nega UUID desconhecido e ambiguidade; dispositivo real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "expiryRevocationRateLimitAndCapabilities",
+    "scope": "Revogação e limitação de taxa; fila física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-04",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "rejectsCasualAndAmbiguousMotion",
+    "scope": "Rejeição sintética; corpus real de gestos e áudio pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.BackupCipherTest",
+    "method": "encryptRoundTripTamperAndWrongPassword",
+    "scope": "Recusa truncamento de backup; migração adicional pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-003",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Bloqueio de origem simulada no domínio; transporte integrado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-006",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.IndependentV1Test",
+    "method": "fusionRejectsNarrationWrongProfileAndReplay",
+    "scope": "Fusão rejeita narração e divergência; áudio de TV real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-015",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AdaptiveThresholdTest",
+    "method": "learnsFromTrainingAndChecksReservedValidation",
+    "scope": "Validação reservada em corpus sintético; integração perfil pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-020",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "cameraAndArAreOptional",
+    "scope": "Escolha 2D sem câmera; missão UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-006",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "stationaryCalibrationAndRejectsMovingOrIrregularSamples",
+    "scope": "CalibrationProfile válido/inválido; versão anterior e indisponibilidade pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-029",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "explicitAuthorizationAndReadback",
+    "scope": "Port HA fixture com leitura e autorização; contrato completo pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-042",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.MotionTrainingTest",
+    "method": "recognizesSixSyntheticTrajectoriesAndRejectsIncompleteStaleAndWrongProfile",
+    "scope": "Candidato gesto sintético por perfil; fronteira completa pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-043",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ClosedVocabularyTest",
+    "method": "recognizesOnlyExactConfidentNames",
+    "scope": "Candidato voz e confiança; integração e versões pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-077",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ExpansionTest",
+    "method": "rankingCalculatesOnlyUniqueMatches",
+    "scope": "Ranking de resultados de duelo, duplicidade; contrato versionado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-092",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "allowsOnlyPrivateTlsLiteralAndSafeDomains",
+    "scope": "Validação de destino da HA; contexto TLS real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.WakePacketTest",
+    "method": "packetAndSameSubnetOnly",
+    "scope": "Restrição rede wake; contexto completo pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LabSecurityTest",
+    "method": "denyByDefaultAndBindToConnection",
+    "scope": "Autorização vinculada; contrato versionado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-104",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Codec de transporte caixa; fronteira real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-110",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "explicitOnceNoUnsupportedLevelAndNoPhysicalClaim",
+    "scope": "Política port fixture; flag/SDK real pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-115",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "separateValidationAndUnknownRejection",
+    "scope": "Modelo diagnóstico e rejeição; integração real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-117",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.DriverRegistryTest",
+    "method": "rejectsUnknownAndAmbiguousServices",
+    "scope": "Seleção de driver; flag e provedor material pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-123",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.BackupCipherTest",
+    "method": "encryptRoundTripTamperAndWrongPassword",
+    "scope": "Integridade de envelope; manifesto/versionamento integral pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "encryptedPhysicalModelRoundTripAndRollback",
+    "scope": "Rollback do modelo cifrado; qualidade de corpus físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-21-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "authenticatedLocalSocketTransfersActualFrame",
+    "scope": "Transporte socket autenticado real no emulador; TV e latência pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterRegistryTest",
+    "method": "registryMustProveMatterPlatform",
+    "scope": "Registry HA exige Matter e não desabilitado; hub real pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "pinKeystorePersistsAndBlocksFiveWrongAttempts",
+    "scope": "PIN não aparece em preferences e Keystore; auditoria de todos logs pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Backup cifrado e restauração em banco limpo; instalação/app completa pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-37-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalDatabaseTest",
+    "method": "preservesVersionOneProfileAndIsolatesAttempts",
+    "scope": "Migração Room 1→7 com dados; fixtures completas das versões pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "scope": "Recusa importações incompatíveis; migração N-1 pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-005",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "roundTripAndRejectConflictAtomically",
+    "scope": "Restauração Room em banco limpo; upgrade integrado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-015",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "encryptedPhysicalModelRoundTripAndRollback",
+    "scope": "Rollback persistente do modelo; treinamento integrado físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-028",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "versionedBindingRoundTripAndLegacy",
+    "scope": "SceneDefinition V1/V2 válido e inválido; indisponibilidade material pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-090",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "versionedBindingRoundTripAndLegacy",
+    "scope": "Codec de cena para programação; integração do worker pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-110",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterRegistryTest",
+    "method": "registryMustProveMatterPlatform",
+    "scope": "Prova de plataforma por parser de registry; execução rede pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-123",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "scope": "Compatibilidade futura e falha preservam dados; flags e manifestação integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "scope": "Arquivo cifrado real corrompido/truncado e schema futuro autenticado; comparação de todo backup anterior e posterior em Room.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-37-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "futureAndInvalidRoomFixturesNeverEraseOrForceMigration",
+    "scope": "Fixtures SQLite futura e inválida; abrir Room, falha, confirmar versão, dados e ausência de migração persistida.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-059",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-080",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-081",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-014",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CompanionProgressTest",
+    "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+    "scope": "Progresso Room derivado por perfil, medalhas únicas e restauração cifrada; UI e fluxo integral pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CompanionRewardsTest",
+    "method": "deterministicUniqueMedalsAcrossAllActivities",
+    "scope": "Evolução e regras versionadas; interação material UI pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-119",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-120",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-121",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-011",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "authorizationConflictIsolationAndStableBackupId",
+    "scope": "Registro autorizado por perfil, colisão, restauração e ID estável; treino UI, áudio e associação física não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+    "method": "rejectsConfusableReservedNamesAndGestureCollision",
+    "scope": "Colisão ortográfica aproximada e sequência; não prova fonética real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+    "method": "twoVerifiedSequencesOnlyAndNoPhysicalSource",
+    "scope": "Duas sequências reconhecidas em fixture; sem voz/varinha.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TvCredentialVaultTest",
+    "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
+    "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TvCredentialVaultTest",
+    "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
+    "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TvCredentialVaultTest",
+    "method": "encryptedBoundCredentialsAndRevocationRejectStaleWrite",
+    "scope": "Keystore, vínculo IP/certificado e revogação local com geração; pareamento e revogação na TV reais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-082",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-084",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "neverAcceptsUncertainNarratingOrIncorrectGesture",
+    "scope": "Avaliação local e orientação causal por gesto, baixa confiança, erro e narração; não teste áudio físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalTutorTest",
+    "method": "catalogueSearchIgnoresAccentsWithoutChangingIds",
+    "scope": "Busca sem acentos e IDs estáveis; UI de favorito pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TutorAccessibilityTest",
+    "method": "retryGuidanceDisplayedAtDoubleFontScale",
+    "scope": "Mensagem de tutor a 200%; teste isolado, não TalkBack integral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-37-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Todos os schemas SQLite 1–8 migram via Room para 9, validação efetiva de esquema e dados.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–8, migração para 9, dados preservados e novo feitiço; não instala APK histórico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Banco histórico schema 4 migrado pelo Room real, exportação criptografada e importação em banco limpo, repetição recusada, créditos e medalhas preservados sem duplicação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-023",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "scope": "Fixtures SQLite de cada schema 1–8, migração para 9, dados preservados e novo feitiço; não instala APK histórico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-101",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-123",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-005",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-023",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips",
+    "scope": "Envelopes schema 1–6 cifrados restaurados em Room; não são APKs históricos completos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-119",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalCatalogueTest",
+    "method": "disabledAvailableUnavailableAndCrossProfileFailClosed",
+    "scope": "Flag, ausência, escopo, pesquisa e catálogo original imutável.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-119",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+    "scope": "Produtor real Room, adaptador e consumidor usados na UI: flag on/off, corrupção de provedor, escopo, catálogo original e ID separado. Não reivindica voz/automação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Conclusão real das 28 lições via repositório usado pela UI, Flow Room, evolução de nível/estágio e isolamento. Não reivindica demais RF de conteúdo/áudio.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-25-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Conclusão real de requisito e repetição recusada; medalhas school.first e school.all únicas, persistência Room.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "snapshotNeverMixesProfileProgressAndPreferences",
+    "scope": "Dois perfis criados por Room, alternância A→B→A via snapshot usado na UI e isolamento de progresso/favoritos.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "switchingProfileDisposesOldSessionAndResetsChildState",
+    "scope": "Escopo Compose usado pelo aplicativo, descarta estado do perfil anterior; vínculo físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "snapshotNeverMixesProfileProgressAndPreferences",
+    "scope": "Snapshot transacional e dados por perfil; preferências físicas pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "scope": "Jogos reais, desbloqueio mestre, Room reaberto e progresso persistente.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-09-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "scope": "Pausa real persistida, reabertura, retomada e replay de estado recusado.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "alternateAdventureEndingsPersistAndLocalModeCompletes",
+    "scope": "Quatro histórias, dois caminhos e finais, repositório efetivo e reabertura Room.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-34-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
+    "scope": "Exportação real por writer usado pela Activity em arquivo, proveniência, hash recalculado independentemente, sanitização, adulteração mesmo com hash recomputado, zero bytes em recusa.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "actualCertificateOnlyExactPinAcceptedForEveryTvBrand",
+    "scope": "Certificados X509 reais do Android Keystore, pin exato e rejeição de folha diferente, cadeia vazia e autenticação de cliente. Handshake com TVs físicas pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-121",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-120",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-011",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PersonalRecognitionTest",
+    "method": "isolatedVocabularyAndSingleUseMultimodalVirtualConfirmation",
+    "scope": "Vocabulário pessoal isolado por perfil, nome exato, confiança, gesto+voz e evento virtual único. Reconhecimento acústico, IMU e ação residencial não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+    "scope": "Busca real com e sem acentos, favorito por perfil, reabertura Room e remoção isolada.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Percurso escolar real de 28 lições, pré-requisitos, desbloqueio, bloqueio antecipado e evolução.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "scope": "Exame repetido sem crédito, exportação/restauração cifrada e consistência dos créditos.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-36-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "simulatedGestureThroughRealPolicyAndFakeEffectPort",
+    "scope": "Trajetórias determinísticas dos seis gestos, motor e política efetivos, porta fake, dedup e parada.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "realTlsHandshakeOnlySendsApplicationDataToPinnedLeaf",
+    "scope": "Handshake TLS 1.2 real em loopback com certificado RSA Android Keystore e transporte efetivo NativeTvProbe.tls; nenhuma carga para pin errado. TV física e validação da origem do pin pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "scope": "Fluxo real de enrollment da UI: reconhecimento determinístico de quatro gestos, prova vinculada ao rascunho/perfil/tempo, PIN real Keystore, conflito Lumoz, replay, reabertura via backup e ID estável. Sem atuação física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "scope": "Fluxo real de enrollment da UI: reconhecimento determinístico de quatro gestos, prova vinculada ao rascunho/perfil/tempo, PIN real Keystore, conflito Lumoz, replay, reabertura via backup e ID estável. Sem atuação física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "androidTvMutualTlsUsesNonexportablePerDeviceKeyAndRevokesIt",
+    "scope": "TLS mútua real com chave Android Keystore dedicada, folha conferida e revogação local; TV física e análise de tráfego offline pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-08-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-08-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-23-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-23-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-074",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-075",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-076",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android reais, servidor Python real HTTPS no host CI, PIN Keystore, convite único, comparação de estado a cada turno com motor local, replay/encerramento, TLS não confiável e arena offline. Rede pública, fluxo de UI e versionamento integral ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-021",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "scope": "Dois clientes Android e servidor Python reais em rede isolada. PIN, convite inválido e único, chave de uma sala recusada em outra, queda após jogada e consulta sem replay, classificação a partir do servidor, encerramento e arena local operacional. Dispositivos físicos e rede externa são tratados em casos distintos.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Campeonato determinístico e persistência real Room, consumidor ranking, empate por ID, autorização, duplicação e autor falso. Nenhuma escrita direta de pontuação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Campeonato determinístico e persistência real Room, consumidor ranking, empate por ID, autorização, duplicação e autor falso. Nenhuma escrita direta de pontuação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-077",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-078",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-079",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-021",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "scope": "Motor VirtualDuel, perfil, resultado persistido e consumidor ranking reais; autorização e replay. Versão anterior e integração com conquistas ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-27-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "scope": "Codec de cena real, motor de execução e formatador usado pela UI; falha na segunda ação injetada em port, confirmação parcial e ausência de replay.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "scope": "Motor real com revogação durante primeiro envio, sem despachar ações pendentes; fixture conta chamadas. Não prova cancelamento de comando em trânsito.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-RF-28-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours",
+    "scope": "Política de horário real usada pelo worker, limites, fuso, DST, reboot e desvio monotônico. Não prova entrega pontual de WorkManager.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-028",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "scope": "Codec persistente e consumidor real de cena; falha parcial; falta prova de versão anterior nesse método.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-031",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "scope": "Decisão de política no consumidor real, negativa por PIN e janela e revogação; prova do contrato versionado pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-118",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours",
+    "scope": "Limites de horário e fuso reais; flag, integração worker e provedor pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "scope": "Revogação e janela bloqueiam fila no motor; integração botão de emergência/worker pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-120",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "scope": "Fonte Room efetiva, porta opcional usada pelo painel e pelo reconhecimento local, flag, perfil, modelo, vocabulário fechado, colisão persistida, provedor indisponível, retorno virtual único. Não comprova reconhecimento acústico físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-121",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "scope": "Fonte Room efetiva, porta opcional usada pelo painel e pelo reconhecimento local, flag, perfil, modelo, vocabulário fechado, colisão persistida, provedor indisponível, retorno virtual único. Não comprova reconhecimento acústico físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-011",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "scope": "Colisão canônica corrompida no produtor bloqueia modelo e voz; ID pessoal fora de associação residencial; sem homologação de áudio/automação real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PinnedTvTrustTest",
+    "method": "lgProductionClientSendsDataOnlyToThePinnedIpAndLeaf",
+    "scope": "Cliente OkHttp de produção para LG em TLS local. Confirma dados com folha/IP autorizados e rejeita folha e IP diferentes. Sem TV física ou inspeção de tráfego de outras funções.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-13-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ClosedVocabularyTest",
+    "method": "alternativesWithSimilarConfidenceAndDifferentTextAreRejected",
+    "scope": "Filtro de hipóteses consumido por LocalSpeechLab rejeita alternativas ambíguas e exige confiança válida. Transcrições de teste, sem permissão ou áudio real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-30-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterLightReportTest",
+    "method": "brokerResponseMustMatchLightIdentityAndRequestedState",
+    "scope": "Validação usada no cliente Android rejeita identidade, tipo e confirmação incompatíveis com o comando. Fixtures de resposta; sem prova de transporte do Android à fabric.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-31-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.HomeEndpointTest",
+    "method": "tvWithoutWakeSupportDoesNotSendAPowerRequest",
+    "scope": "Política de comando explícito usada pelo painel HA recusa TURN_ON quando a TV não declara a capacidade, sem envio e sem estado ligado. A verificação do equipamento e do firmware real permanece fora desta execução.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-20-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "scope": "Painel Compose de produção no Android com AR desabilitada, saída visual e textual, três símbolos sem duplicação, conclusão e reinício local. Nenhuma alegação de câmera ou rastreamento espacial físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-020",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "scope": "Painel Compose de produção no Android com AR desabilitada, saída visual e textual, três símbolos sem duplicação, conclusão e reinício local. Nenhuma alegação de câmera ou rastreamento espacial físico. A recusa real da permissão do Android ainda requer execução separada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "returningHomeStopsSimulationAndKeepsEmergencyStopReachable",
+    "scope": "Navegação na atividade real, cabeçalhos acessíveis e parada fixa com encerramento comprovado no simulador. TalkBack, contraste e alvos táteis dos fluxos restantes requerem validação.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-06-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "everyEditorialSpellHasUniqueGuideAndCompletesOnlyInOrder",
+    "scope": "52 guias editoriais versionados, distintos, usados pelo treino virtual; pronúncia revisada/licenciamento/gestos físicos não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-07-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "everyEditorialSpellHasUniqueGuideAndCompletesOnlyInOrder",
+    "scope": "Treino real do domínio em todos 52 verbetes, sequência, tentativas negativas e retry; áudio e gesto físico pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-07-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "staleCancelledAndExpiredGuidesCannotAdvance",
+    "scope": "Treino virtual cancela, expira e rejeita trace anterior; integração física não comprovada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticePreferencesTest",
+    "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
+    "scope": "Preferências por UUID persistidas em DataStore reaberto, modo/sensibilidade separados, alteração não afeta configuração geral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticePreferencesTest",
+    "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
+    "scope": "Modalidade preferida persistente e consumida no perfil; associação física de varinha ainda pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticePreferencesTest",
+    "method": "isolatedProfileModesPersistAndNeverWeakenGlobalThreshold",
+    "scope": "DataStore real, preferências globais e por perfil preservadas, esquema futuro bloqueado; nenhuma autorização física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ParentPinSetupTest",
+    "method": "standaloneSettingsEnrollsWithoutHardwareAndNeverOverwritesExistingPin",
+    "scope": "Tela real de cadastro inicial sem BLE, PIN incorreto recusado, Keystore persistente, sem sobrescrita, cancelamento central solicitado e nenhuma sessão física concedida. Demais autorizações pendentes de prova integral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ParentPinSetupTest",
+    "method": "standaloneSettingsEnrollsWithoutHardwareAndNeverOverwritesExistingPin",
+    "scope": "Tela real de cadastro inicial sem BLE, PIN incorreto recusado, Keystore persistente, sem sobrescrita, cancelamento central solicitado e nenhuma sessão física concedida. Demais autorizações pendentes de prova integral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-38-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+    "method": "accessibleRehearsalIsExplicitAndCannotBeConfusedWithRecognition",
+    "scope": "Alternativa de revisão textual por escolhas explícitas e segregada do reconhecimento, sem evento físico. Fluxos TalkBack completos ainda não comprovados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-35-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-14",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+    "scope": "Room 9 e backup schema 7: migração DataStore idempotente, dois perfis separados, restauração atômica, schema inválido e conflito; sem credenciais.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-01-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.WandBindingVaultTest",
+    "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
+    "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.WandBindingVaultTest",
+    "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
+    "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.WandBindingVaultTest",
+    "method": "localAssociationRequiresAuthorizationRejectsConflictsAndRevokesModelScope",
+    "scope": "HMAC Keystore local, associação exclusiva, revogação, conflito e novo escopo de modelo; PIN real e conexão física no painel, interoperabilidade e autoria física não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualSpellInputTest",
+    "method": "gameAnswersAreBoundToProfileStepAndSingleUse",
+    "scope": "Entrada de voz local em jogo com perfil/etapa e uso único; motor real MiniGame.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualSpellInputTest",
+    "method": "adventureAcceptsExactCanonicalChoiceWithoutChoosingAlternateBranch",
+    "scope": "Escolha canônica da aventura real pelo mesmo catálogo; ramo textual alternativo não executado por voz.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-10-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SceneSpellPolicyTest",
+    "method": "independentMatterPermitsOnlyExplicitLightSpells",
+    "scope": "Associação Lumos/Nox para controlador Matter independente, sem Accio ou simulação; integração física pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-07-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VirtualSpellInputTest",
+    "method": "gameAnswersAreBoundToProfileStepAndSingleUse",
+    "scope": "Sessão de jogo não emite AutomationIntent; não comprova fluxo inteiro em UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LocalDuelHandoffTest",
+    "method": "sharedDeviceRequiresNewHandoffForEachTurnAndRejectsWrongActor",
+    "scope": "Troca explícita e descartável por ator/turno no mesmo celular, motor virtual real e parada. Não comprova rede P2P ou duas varinhas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns",
+    "scope": "Dois sockets TLS reais no emulador, motores VirtuaLDuel independentes reproduzem estados, turno incorreto bloqueado; Wi-Fi físico pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns",
+    "scope": "Autenticação de convite e sincronização real entre dois peers; não prova identidade por varinhas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-23-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "wrongInvitationNeverReceivesGameState",
+    "scope": "Convite divergente não recebe estado nem permite comando; modo LAN independente do servidor remoto.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolStudyContentTest",
+    "method": "completeUniqueGuidancePreservesCredits",
+    "scope": "28 lições com orientação individual e progressão sem crédito duplicado; UI e uso real ainda não integralmente adjudicados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-26-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.SchoolStudyContentTest",
+    "method": "completeUniqueGuidancePreservesCredits",
+    "scope": "Orientações pedagógicas por lição; narração e professor adaptativo precisam prova de execução UI.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "networkLossClosesListenerWithoutAnyUiPolling",
+    "scope": "Perda de autorização de rede fecha listener TLS real sem polling Compose, sem estado nem comando. Não prova duas varinhas nem Wi-Fi físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-22-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "unauthenticatedSocketCannotKeepHandshakeOpenPastDeadline",
+    "scope": "Conexão TCP sem TLS em listener real; encerramento delimitado e ausência de estado. Não prova todos os caminhos de ataque, rede física ou autoria.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts",
+    "scope": "Cadastro concorrente, uma única inscrição vencedora, seis tentativas simultâneas, contagem persistente e bloqueio entre instâncias; não prova autorização de todos módulos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-12-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts",
+    "scope": "Configuração protegida e tentativa concorrente no Keystore/prefs; demais configurações e gates não cobertos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "clippedOrOutOfRangeRawSamplesCannotBecomeNormalizedGestures",
+    "scope": "Rejeita saturação de amostras brutas e captura estacionária antes da normalização; sem avaliação empírica com varinha.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-16-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "physicalCaptureIsConsumedExactlyOnceIncludingRejectedAttempts",
+    "scope": "Captura diagnóstica de uso único, descarte após término inclusive incompleto; sem teste da sessão BLE real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-077",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-078",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen",
+    "scope": "Dois peers TLS, motores reais, comprovante de ambos com Keystore e persistência por perfil, reabertura e duplicata/alteração negadas. Não prova sincronização após queda, torneio LAN, schema de todos contratos nem rede física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.LanMatchProofTest",
+    "method": "derivesOutcomeAndRejectsAlteredTranscriptIdentityAndIncompleteGame",
+    "scope": "Assinaturas ECDSA e replay do motor: recusa transcript alterado, terceiro signatário e partida incompleta/excedente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
+    "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
+    "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-078",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof",
+    "scope": "Histórico assinado recuperado em novo pareamento TLS, desafio fresco de posse, lote atômico, recusa de terceiro e duplicatas; não comprova retomada de jogo interrompido nem campanha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "centralGenerationBindsScopeTargetPinAndMonotonicExpiry",
+    "scope": "Autoridade central volátil, escopo/alvo/geração/expiração, revogação entre threads; ligada aos painéis LAN e Matter Linux, demais módulos e prova UI física pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "backgroundGrantIsRevokedBeforeUiRecomposition",
+    "scope": "Autoridade central volátil, escopo/alvo/geração/expiração, revogação entre threads; ligada aos painéis LAN e Matter Linux, demais módulos e prova UI física pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "revokingCentralGrantStopsRemainingResidentialActions",
+    "scope": "Revogação pela autoridade central durante a primeira ação da cena, sem leitura posterior ou envio ao próximo alvo; prova JVM com porta determinística. Integração no painel Android depende de validação instrumentada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
+    "scope": "Calibração de viés, referência de gravidade e intervalo estimado com pacotes indexados sintéticos; gesto conhecido exercitado no domínio, sem varinha física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "stationaryCalibrationPersistsEncryptedForOnlyItsWandBinding",
+    "scope": "Reabertura de registro cifrado, isolamento por associação e leitura negada para outro vínculo; fixture sem BLE físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-03-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
+    "scope": "Pacotes sintéticos em movimento, fora do intervalo ou com orientação inicial diferente são rejeitados; caminho sem emissão de feitiço.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation",
+    "scope": "Escopo TV, destino/certificado/operação, expiração e geração. Consumidores Samsung/LG/Android TV ligados ao mesmo gate; não prova interoperabilidade física ou revogação de comando em trânsito.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "deniedOrStaleScheduleRegistrationDoesNotChangeDurableAuthorization",
+    "scope": "Cofre real recusa concessão ausente ou geração obsoleta sem modificar estado persistido. Instalação assíncrona e comportamento de WorkManager ainda exigem prova própria.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-28-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker",
+    "scope": "Instalação real no WorkManager, reabertura AES-GCM, ausência de ocorrência devida, bloqueio de estado intermediário e cancelamento persistente. Não prova execução de comando residencial ou suspensão física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-090",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "realScheduleRegistrationReopensEncryptedRecordAndRevokesWorker",
+    "scope": "Instalação real no WorkManager, reabertura AES-GCM, ausência de ocorrência devida, bloqueio de estado intermediário e cancelamento persistente. Não prova execução de comando residencial ou suspensão física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-090",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+    "method": "realScheduleConsumerAcceptsLegacyAndRejectsMissingCorruptOrChangedScene",
+    "scope": "Produtor de cenas versão 1/2 e consumidor real WorkManager/cofre; instalação, schema futuro, duplicado e malformado, ausência, alteração, revogação e substituição de plano. Aguardar XML nas quatro APIs e adjudicação individual.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.AudioSafetyPolicyTest",
+    "method": "everySupportedLimitCapsGainAndNeverRaisesRequestedTone",
+    "scope": "Limite de ganho local e teto do tom; não prova integração áudio/Android nem controle físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "protectedAudioCeilingPersistsAndInvalidValuesFailSilent",
+    "scope": "PIN real e persistência do limite local, recusa de credencial e valores inválidos; não prova amplitude real, todos equipamentos ou requisito integral.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-110",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "centralGrantBindsDeviceCommandLevelAndCannotBeReplayed",
+    "scope": "Autoridade central real e política consumidora; port fixture, sem comprovação SDK físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.NativeLightPolicyTest",
+    "method": "revokeDuringReadOrSendDoesNotClaimSuccessOrSendAnotherRequest",
+    "scope": "Revogação antes/depois de envio no domínio; port fixture, sem prova de cancelamento do SDK em trânsito.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "rotationRequiresCurrentPinAndDurableRevocationAcrossVaultInstances",
+    "scope": "Rotação do PIN com Keystore, PIN atual, persistência entre instâncias, falha de callback de revogação e bloqueio. XMLs anteriores APIs31/33/34/35 autenticados no HEAD 0b315f3; não prova WorkManager real nem todas autorizações.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "individualRevocationInvalidatesDelayedIssuanceAndReportsDecision",
+    "scope": "Revogação individual invalida geração e nega emissão atrasada; XML anterior autenticado no HEAD 0b315f3. Não prova efeito físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "method": "profileChangeRevokesCurrentGrantAndCancelsPendingIssuance",
+    "scope": "Contexto central de perfil e consumidor autoridade, revogação e tentativa atrasada; XML anterior autenticado no HEAD 0b315f3. Contrato completo, persistência e consumidores adicionais pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VersionedSecurityContextTest",
+    "method": "invalidOldMissingAndForeignContextsCannotDispatchOrRegisterCancellation",
+    "scope": "Autoridade real: versão válida, anterior/futura, ausência, contexto inválido, outro perfil/instância, revogação. Não comprova todos consumidores Android.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.GatedJsonCallTest",
+    "method": "versionedContextIsCheckedByActualDiagnosticConsumer",
+    "scope": "Diagnóstico residencial usa gate e contexto versionado; port HTTP fixture. Não prova todas permissões nem tráfego offline.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-32-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.GatedJsonCallTest",
+    "method": "diagnosticAndIndependentMatterCannotDispatchRevokedGrant",
+    "scope": "Recusa PIN incorreto e grant revogado em diagnóstico e Matter independente; não comprova perfil infantil ou todos transportes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-02",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.GatedJsonCallTest",
+    "method": "realDiagnosticHttpsResponseAfterRevocationCannotConfirmOrStartAnotherCall",
+    "scope": "TLS local real, revogação depois de GET, sem confirmação nem conexão seguinte; não prova todos transportes ou comando físico em trânsito.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RF-33-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+    "scope": "Inspeção XML real de cofres, backup descriptografado, allowlist, rejeição de campos injetados, diagnóstico sanitizado. Não comprova captura de áudio bruto padrão nem toda a persistência.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-RNF-01",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+    "scope": "Prova de armazenamento e exportação de dados sintéticos; captura de tráfego offline e áudio real ainda pendentes.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-100",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+    "scope": "Backup real Room/cifra, dados sensíveis fora do schema e recusa transacional de campo inválido. Não comprova contrato SecurityContext completo.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-096",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m32ConsumesVersionedSecurityContextFromM33WithRealPinAndFailClosedDispatch",
+    "scope": "Contrato vivo M33 SecurityContext→M32 autoridade real: contexto válido, inválido, indisponível, versão anterior, futura e revogada; PIN real Keystore, despacho e cancelamento. Não implica homologação de outros consumidores.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-037",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext",
+    "scope": "Contrato M32 PolicyDecision→M11 motor virtual real: LOCAL_ONLY válido, contexto inválido, ausente e antigo; origem real negada, revogação impede novo estado/restauração, nenhuma autorização física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-022",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m08DuelConsumesCentralPolicyWithValidInvalidAbsentAndOldContext",
+    "scope": "M08 motor de duelo local de produção consome decisão M32: contexto atual, versão antiga/futura, inválido, indisponível, revogação e origem física recusada sem mudar estado; não certifica demais contratos nem hardware.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "tvLanTransportsRejectWrongScopeTargetAndRevokedGrantBeforeStarting",
+    "scope": "Porta TV LAN produtiva recusa contexto ausente, inválido, antigo, futuro e grant incorreto/revogado antes de socket; Cast e tela externa ainda requerem prova material.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "authenticatedLocalSocketTransfersActualFrame",
+    "scope": "Socket TCP autenticado real, frame de motor de duelo e revogação central; prova parcial da transmissão, não SDK Cast. Também verifica tentativa de reutilização da autorização central em segunda instância, rejeição e limpeza das chaves, e impossibilidade de reiniciar uma instância encerrada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-018",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+    "method": "authenticatedLocalSocketTransfersActualFrame",
+    "scope": "Transmissor e receptor reais no emulador, frame de partida local, revogação e perda real do socket, jogo continua sem perda; tela/TV física e UI ainda pendentes. Também verifica tentativa de reutilização da autorização central em segunda instância, rejeição e limpeza das chaves, e impossibilidade de reiniciar uma instância encerrada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-002",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "m01ProfileConsumerUsesPolicyDecisionForRealRoomMutation",
+    "scope": "Consumidor M01 usa decisão central em operações Room reais de perfil, treino simulado e favoritos; contexto válido, inválido, indisponível, versão anterior/futura e revogação, sem alteração indevida.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-003",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "m01ProfileConsumerRejectsAbsentOldInvalidAndWrongProfileSecurityContext",
+    "scope": "Consumidor M01 lê perfil e favoritos reais em Room mediante SecurityContext; versão atual/anterior/futura, inválido, ausente, perfil errado e revogado; sem misturar dados.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-026",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MiniGamePersistenceTest",
+    "method": "m09MiniGamePolicyRejectsInvalidAbsentAndOldContextWithoutSavingProgress",
+    "scope": "Jogo real e persistência Room no consumidor M09 com decisão válida, esquema inválido, ausente, anterior/futuro e revogação; recusa preserva progresso e perfil.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-085",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.TutorAccessibilityTest",
+    "method": "m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction",
+    "scope": "Professor virtual produtivo recebe decisão M32 e rejeita contexto ausente, inválido, antigo/futuro e revogado, sem avaliação falsa nem grant físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-031",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m10ScenePolicyRefusesWrongGrantAndRevokesPendingWrites",
+    "scope": "Motor de cenas M10 efetivo recusa PolicyDecision por escopo, destino, versão inválida/anterior/futura, contexto ausente e revogado; interrompe fila após primeiro envio. Porta controlada, sem declarar atuação física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-032",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m10SceneConsumerRejectsAbsentOldInvalidAndWrongContextBeforeAnyProviderCall",
+    "scope": "Motor M10 efetivo consome SecurityContext explícito, recusa ausente, inválido, versão anterior/futura e perfil trocado sem acessar porta; versão atual executa três passos com leitura de retorno controlada. Sem prova física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-039",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "m13RecognitionRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+    "scope": "Consumidor real LocalSpeechLab recusa contexto antigo/futuro, inválido, ausente e revogado antes do provedor; reconhecimento acústico com contexto válido ainda pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-041",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+    "scope": "Consumidor real LocalSpeechLab recusa contexto antigo/futuro, inválido, ausente e revogado antes da inicialização; reprodução real válida deve ser validada no laboratório de narração.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-072",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanPolicyControlsRealListenerAndRevokesIt",
+    "scope": "Consumidor LAN real recusa autorização ausente, escopo/destino errado, esquema inválido, anterior/futuro e revogado; sessão válida abre listener real TLS e revogação fecha porta.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-073",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanSecurityContextControlsTwoActualTlsPeers",
+    "scope": "Consumidor LAN real recusa contexto inválido, ausente, antigo/futuro e perfil divergente antes de convite, dois pares TLS reais jogam sob contextos válidos, mudança de perfil encerra conexão.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-075",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemotePolicyRejectsWrongScopeAndRoomWithActualServer",
+    "scope": "Consumidor remoto de produção vincula política central à origem, sala e token; servidor Python/TLS real, recusas sem chamada, criação, consulta e encerramento válidos e revogação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-076",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemoteSecurityContextRejectsOldMissingInvalidAndRevokedVersionsWithActualServer",
+    "scope": "Consumidor remoto de produção rejeita contexto ausente, versão antiga/futura, inválido e perfil divergente antes da rede; servidor Python/TLS real e mudança de perfil revoga.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-089",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m27SceneEditorConsumesCentralPolicyBeforeChangingRealDefinitions",
+    "scope": "Editor produtivo consome decisão M32, valida grant/destino e contexto atual, ausente, inválido, anterior/futuro, revogado; persistência real SharedPreferences, recusa sem alteração.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-091",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m28ScheduleRegistrationUsesCentralPolicyAndRejectsStaleContext",
+    "scope": "Registro real cifrado e WorkManager, política central e contexto atual, ausente, inválido, anterior/futuro, revogado; nenhuma ocorrência antecipada, revogação explícita.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-092",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest",
+    "scope": "Adaptador HA real de produção por TLS, contexto inválido, ausente, antigo/futuro e perfil errado bloqueiam antes da rede, estado retornado sob contexto válido, troca de perfil invalida novas chamadas. Servidor TLS controlado, sem alegação física.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-100",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "m35BackupConsumesVersionedContextBeforeRealEncryptedExportAndRestore",
+    "scope": "Backup de produção, Room e cifra reais; contexto atual, ausente, antigo/futuro, inválido, perfil divergente e revogado; recusa sem restauração e restauração válida. Seletor exige confirmação posterior; não valida todos os provedores de documentos.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-098",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "m34DiagnosticConsumerRequiresCurrentVersionedContextForRealExport",
+    "scope": "Consumidor de diagnóstico produtivo valida SecurityContext atual, ausente, inválido, antigo/futuro e perfil revogado na geração e gravação real de relatório sanitizado; seletor externo exige nova confirmação.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-095",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "m32ConsumesVersionedAppSettingsFromRealDataStoreWithoutPhysicalPermission",
+    "scope": "M32 avalia contrato atual M12 em DataStore real, configurações ausentes, versão inválida/futura/anterior negam áudio e movimento; armazenamento legado decodificado pelo provedor; configurações não concedem transporte. MainActivity usa decisão em áudio e câmera.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-063",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "scope": "Fallback 2D existente preservado; câmera e AR agora exigem contexto local e política de movimento, AR reinício explícito após onPause. Falta teste positivo do consumidor de câmera e validação material da permissão real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "castSelectionCannotAuthorizeFramesAndReceiverReplacementIsDenied",
+    "scope": "Gate produtivo Cast exige grant do dispositivo específico e recusa contexto inválido/ausente/antigo/revogado e troca de receptor; envio controlado, SDK Cast físico não comprovado. TV LAN restrita à rede Wi-Fi original.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-102",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "m37LegacyUpgradeConsumesCurrentContextAndPreservesRealDataOnRejection",
+    "scope": "Consumidor de migração de dados reais SharedPreferences/DataStore para Room; contexto ausente, antigo/futuro, inválido e revogado não altera dados; contexto válido migra e preserva valor mais novo. Não substitui E2E de APK histórico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-093",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MatterLightReportTest",
+    "method": "independentMatterTransportRejectsInvalidContextAndWrongLightBeforeRealTls",
+    "scope": "Consumidor Matter independente produtivo usa SecurityContext e destino/ação vinculados, TLS real em fixture isolada. Prova do controlador CHIP Android embarcado, BLE e integração cumulativa Matter ainda pendente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "vendorProbeConsumesContextWithActualPinnedTlsAndNoUnauthorizedSocket",
+    "scope": "Sonda Samsung produtiva consome contexto explícito, TLS pinado real em fixture, rejeições sem socket; LG/Android TV e demais adaptadores ainda não homologados integralmente.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "emergencyStopCoordinatesLiveSceneQueueAndRealPersistedScheduleEvenOnLocalFailure",
+    "scope": "Coordenador usado pelo botão de emergência, fila real ResidentialGrant com porta controlada, programação cifrada e WorkManager reais fora do horário; revoga contexto e registro mesmo em falha de cleanup, recusa novas operações. Falta prova UI e ocorrência ativa via transporte real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-003",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
+    "scope": "Fronteira produtiva ArmedLightSession.executeAuthorized impede transporte antes da criação do adaptador para eventos simulados, grants ausentes/incorretos e contextos inválidos. TLS real em fixture e uma escrita com leitura de retorno mediante evento callback injetado. Reconhecimento acústico, Caster BLE e fluxo UI integral ainda não provados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-013",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
+    "scope": "Fronteira produtiva ArmedLightSession.executeAuthorized impede transporte antes da criação do adaptador para eventos simulados, grants ausentes/incorretos e contextos inválidos. TLS real em fixture e uma escrita com leitura de retorno mediante evento callback injetado. Reconhecimento acústico, Caster BLE e fluxo UI integral ainda não provados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation",
+    "scope": "Botão real do MainActivity, sessão de simulação real, programação cifrada real fora da janela da ocorrência e revogação persistente; bloqueio após parada. Complementa coordenador e fila; ocorrência de rede ativa ainda não provada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-005",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials",
+    "scope": "Fixture SQLite v4 de dois perfis, migração Room e DataStore real com contexto, backup cifrado/decifrado, credenciais reais sintéticas em Keystore/vault excluídas, restauração e isolamento, revogação e recusa de conflito. Não representa instalação de APK histórico (E2E-023).",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-020",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback",
+    "scope": "MainActivity real solicita permissão de câmera antes de abrir AR. Aciona botão de recusa do PermissionController nativo por ID de recurso, confirma retorno da Activity e callback real de RequestPermission, três símbolos 2D concluídos e permissão permanece negada. Sem mutação de flags do pacote e sem alegação de ARCore físico.",
+    "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "externalPresentationConsumesOriginalContextAndSingleUseGrant",
+    "scope": "Gate de produção da tela externa Android: contexto original, versões inválidas/ausentes, outro display, display inválido, consumo único, quadro válido e revogação. Abertura/renderização usam callbacks contados, não uma tela física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "alternateAdventureEndingsPersistAndLocalModeCompletes",
+    "scope": "Quatro aventuras locais, caminhos alternativos e persistência real Room com reabertura; não exercita cena residencial opcional.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress",
+    "scope": "Porta produtiva de persistência da aventura valida perfil/contexto, rejeita versão/ausência/revogação, permite retomada e conclusão local sem grant residencial. Cena opcional e execução UI ainda não comprovadas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "atvOperationRejectsWrongContextScopeTargetAndReplayBeforeConsumer",
+    "scope": "Porta de autorização usada por AtvNativePanel antes de pareamento/leitura/energia/revogação; captura contexto original, escopo/destino, ausência, versões, uso único e revogação. Não exercita socket Remote v2 nem prova estado físico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-019",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "sceneCannotShutdownTvWithoutExplicitConfirmationEvenAfterDisplayGrantEnds",
+    "scope": "Motor produtivo de cena e grant de transmissão: recusa desligamento sem confirmação específica mesmo após revogação da exibição; autorização explícita, resultado e ausência de replay em port fixture. Não comprova TV/SDK físico nem interação real do diálogo.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-009",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "scope": "Teste existente: codec, motor de cena e resumo real de UI, luz/TV, falha parcial visível e sem replay em port fixture. Sem transporte ou dispositivos físicos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-008",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
+    "scope": "Teste existente em TLS local com fronteira produtiva, escrita única e readback de iluminação; evento sintético e servidor fixture não equivalem ao reconhecimento acústico ou lâmpada HA real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
+    "scope": "Calibração e gesto com amostras IMU sintéticas no domínio produtivo; não comprova varinha real, rádio, efeito ou tráfego.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Codec produtivo e bytes dos comandos de efeito; não comprova envio/efeito observado.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
+    "scope": "Exportação real registra versão do aplicativo, integridade e proveniência; physicalVerification=false por design, sem prova de hardware.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-006",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
+    "method": "rejectsReplayMismatchRevokedAndLateVoice",
+    "scope": "Rejeita divergência, narração própria, replay, revogação e candidato simulado na fusão produtiva; estímulo de TV acústico não exercitado.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-063",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VersionedSecurityContextTest",
+    "method": "cameraPolicyRequiresCurrentContextMotionPermissionAndForeground",
+    "scope": "Gate central de câmera/AR usado por CameraEffectsPanel e SpatialArActivity: contexto atual, antigo, inválido, ausente, perfil, política de movimento, permissão e foreground; sem sensor real.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-039",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VoiceModelReadinessTest",
+    "method": "exactInstalledBrazilianPortugueseIsRequired",
+    "scope": "Classificador utilizado na pré-verificação de produção API33+: modelo instalado, pendente, disponível para instalação e não confirmado; exige tag pt-BR. Não instala modelo nem comprova reconhecimento acústico.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "completedAdventureOpensOnlySceneReviewAndReturnsToSavedMission",
+    "scope": "MainActivity abre a área de cenas a partir de missão já concluída em Room, sem solicitar execução ou autorização, e retorna ao progresso local. Execução física e validação de PIN remanescem em testes próprios.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-019",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown",
+    "scope": "Interface real de revisão de cena exige confirmação específica antes de autorizar desligamento de TV virtual.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown",
+    "scope": "Prova complementar do controle na interface de cenas compartilhada com a aventura; o retorno ao progresso local tem teste separado.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing",
+    "scope": "MainActivity com varinha simulada: calibração, gesto básico, efeito em LED virtual e recusa de toque incompleto. Diagnóstico e rede têm evidência separada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "virtualAndroidTvPairsReportsStateAndAcceptsOnlyAuthorizedPower",
+    "scope": "Android TV virtual com TLS mútuo e chave Android Keystore: pareamento, estado, comando Remote v2 validado pelo receptor, revogação e ausência de conexão posterior. As outras interfaces e o critério cumulativo mantêm suas próprias provas.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "androidCastEmitsOnlyAuthorizedFramesForWebReceiver",
+    "scope": "Serializador e autorização produtivos emitiram dois quadros com sequência e destino. Recibo cruzado do receptor Web executado em fixture Cast, com verificação de origem, replay e encerramento.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LgRemoteTest",
+    "method": "lgConsumerRejectsInvalidContextBeforeWebSocketAndNeverRebinds",
+    "scope": "Consumidor LG com gate produtivo de contexto original: ausente, versão anterior/futura, inválido, perfil, grant/escopo/alvo incorretos, inatividade, uso único, revogação e nenhum socket TLS indevido. API35 seletiva PASS; prova positiva do transporte LG em recibos anteriores. Não comprova TV física.",
+    "coverage": "PARTIAL"
+  }
+]

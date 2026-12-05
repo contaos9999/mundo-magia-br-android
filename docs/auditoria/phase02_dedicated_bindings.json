@@ -1,0 +1,288 @@
+{
+  "schema": 1,
+  "scope": "Fase 02 — laboratórios dedicados, não executados pelo runner Android comum",
+  "technicalCandidate": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
+  "sourceBindingBlob": "87cda2f64a0a7097bc450417aa8f44b29e3ab76d",
+  "routineCount": 310,
+  "dedicatedCount": 12,
+  "originalTotal": 320,
+  "rule": "Provas dedicadas obrigatórias no gate virtual, preservando origem e critério; PARTIAL nunca atribui PASS MATERIAL. Ausência, falha ou equivalência inconclusiva permanece pendente; não converter skip da suíte comum em prova. Recibos históricos não constituem adjudicação cumulativa.",
+  "bindings": [
+    {
+      "caseId": "E2E-008",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "realHomeAssistantRestrictsDiscoveryAndVerifiesAuthenticatedLightReadback",
+      "scope": "Teste existente condicionado à fixture HA, liga/desliga com leitura de retorno e isolamento de outra entidade; não há prova de execução nessa campanha nem gesto/voz física.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant",
+        "run": 47415755414,
+        "artifact": 15885147734,
+        "sha256": "b12c6c4a8d0dcbbad332901a951674adf4e160bb1155608742e7457819cd85cf",
+        "checkout": "ab04b676ce8fc5b43d49ce8dfc481279431bf296",
+        "api": 35,
+        "limit": "XML PASS de serviço HA anterior; revisão de equivalência com candidato ainda necessária."
+      }
+    },
+    {
+      "caseId": "T-INT-039",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+      "method": "grantedMicrophoneWithoutForegroundCannotStartLocalRecognition",
+      "scope": "Fixture de permissão concedida em laboratório dedicado: consumidor real recusa iniciar reconhecimento sem Activity RESUMED. Não comprova sessão acústica positiva; teste condicionado a mmbCapture.",
+      "coverage": "PARTIAL",
+      "executionRoute": "offline-microphone",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "offline-microphone",
+        "run": 47577355945,
+        "attempt": 1,
+        "api": 35,
+        "artifact": 15957186110,
+        "sha256": "d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630",
+        "producer": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
+        "checkout": "ab676384c284c9a8fc71268ff397d41073dadd77",
+        "format": "instrumentation-text",
+        "path": "phase02-evidence/microphone-instrumentation.txt",
+        "result": "Exact class/method start 1, finish 0, OK (1 test), instrumentation code -1, no skip/failure.",
+        "limit": "Permissão concedida no emulador isolado; recusa real antes do provedor sem Activity em primeiro plano. Não prova reconhecimento positivo, modelo instalado, captura ou proteção integral de áudio."
+      }
+    },
+    {
+      "caseId": "E2E-008",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
+      "scope": "Lumos e Nox após callback controlado atravessam autoridade e TLS produtivos, um comando por feitiço contado pelo servidor Home Assistant e estado confirmado. A entidade de iluminação é virtual e a origem física do gesto ou áudio não foi submetida.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-armed",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant-armed",
+        "run": 47557872177,
+        "artifact": 15948573843,
+        "sha256": "8c5ea31507aa97dc29aa3486193629deeb7009133a54644536ed79a43f70d393",
+        "producer": "04e636910bb346ac7a50378a46be31fd17a60aae",
+        "checkout": "5fbbb37a349593bc1648be244c5bdd70132070a0",
+        "api": 35,
+        "limit": "Evento decodificado injetado; entidade virtual, não prova acústica ou física."
+      }
+    },
+    {
+      "caseId": "E2E-003",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
+      "scope": "Evento simulado sob grant válido e contexto ausente recusam envio para serviço Home Assistant real; contador do servidor permanece zero nessas tentativas. Origem física e integração de interfaces permanecem fora dessa prova.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-armed",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant-armed",
+        "run": 47557872177,
+        "artifact": 15948573843,
+        "sha256": "8c5ea31507aa97dc29aa3486193629deeb7009133a54644536ed79a43f70d393",
+        "producer": "04e636910bb346ac7a50378a46be31fd17a60aae",
+        "checkout": "5fbbb37a349593bc1648be244c5bdd70132070a0",
+        "api": 35,
+        "limit": "Evento decodificado injetado; entidade virtual, não prova acústica ou física."
+      }
+    },
+    {
+      "caseId": "E2E-013",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
+      "scope": "A sessão de casa autorizada permite exatamente uma chamada ao Home Assistant por ação aprovada. Simulação, replay e revogação não enviam comandos adicionais. A entidade é virtual e não há sessão de reconhecimento acústico.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-armed",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant-armed",
+        "run": 47557872177,
+        "artifact": 15948573843,
+        "sha256": "8c5ea31507aa97dc29aa3486193629deeb7009133a54644536ed79a43f70d393",
+        "producer": "04e636910bb346ac7a50378a46be31fd17a60aae",
+        "checkout": "5fbbb37a349593bc1648be244c5bdd70132070a0",
+        "api": 35,
+        "limit": "Evento decodificado injetado; entidade virtual, não prova acústica ou física."
+      }
+    },
+    {
+      "caseId": "E2E-010",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches",
+      "scope": "WorkManager real chega ao Home Assistant pela ocorrência autorizada. Parada revoga e cancela o trabalho ativo; ID revogado e janela fechada não geram novo pedido. CA efêmera restrita ao host de laboratório no APK debug.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-schedule",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant-schedule",
+        "run": 47560506021,
+        "artifact": 15948909408,
+        "sha256": "13ce4dd27731be8714d1c5a822c12e535b4972c764e6b7ea87e4baad0b750568",
+        "producer": "0466e135148db46ffea4acf10f296aa0639ae0a9",
+        "checkout": "4d97a148daf11fc93efcced769e6a4e594186d27",
+        "api": 35,
+        "limit": "WorkManager/HA virtual; não afirma reversão do comando aceito pelo servidor."
+      }
+    },
+    {
+      "caseId": "E2E-009",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "virtualMixedSceneReportsTvFailureAndNeverSendsTheRemainingAction",
+      "scope": "Motor autorizado e adaptador HTTPS produtivos: luz confirmada, rejeição explícita da TV virtual, sumário de falha parcial e ausência de envio seguinte ou repetição.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-mixed",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant-mixed",
+        "run": 47560273788,
+        "artifact": 15949587835,
+        "sha256": "11f49df667c7c56c76d97bb79fbda625f3745a53f07bae85818f39c2a046293d",
+        "producer": "943962a7a5eb90df53ac000a7693d1eb1415e7c7",
+        "checkout": "cb3f7b30a6b3ac420daf5a97855ff3792f010608",
+        "api": 35,
+        "limit": "Luz e TV virtuais; falha parcial e ausência de reenvio."
+      }
+    },
+    {
+      "caseId": "T-INT-063",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "virtualCameraStreamsInForegroundAndDoesNotResumeAfterPause",
+      "scope": "CameraX real em primeiro plano com câmera virtual, stream ativo observado e sessão encerrada ao pausar, sem retomada automática.",
+      "coverage": "PARTIAL",
+      "executionRoute": "virtual-camera",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "virtual-camera",
+        "run": 47560604649,
+        "artifact": 15949004064,
+        "sha256": "9317e9bf072dfe0bb5525fbfa4cdf05d288f60f24ec823f2e93916400c4ba193",
+        "producer": "66dbcb8f18d82dd6b6d9c8da89cee60a6f03d0a5",
+        "checkout": "23adf7608810d2402629360ca2cf81c0bc22fd54",
+        "api": 35,
+        "limit": "Sensor virtual; opt-in posterior, revisar impacto."
+      }
+    },
+    {
+      "caseId": "T-INT-041",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PackagedNarrationTest",
+      "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
+      "scope": "Consumidor real com MediaPlayer, inventário empacotado, recusa de contexto ausente, anterior, inválido e revogado. Evidência do laboratório de narração nas quatro APIs; depende da variante com clipes.",
+      "coverage": "PARTIAL",
+      "executionRoute": "packaged-narration",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "packaged-narration",
+        "runs": [
+          47552367680,
+          47554594482
+        ],
+        "artifacts": [
+          {
+            "api": 35,
+            "id": 15946247053,
+            "sha256": "05f72ca261f9d344e0cad20a74c34290dd5ab8853e1461201940bb8d1dc6eb91"
+          },
+          {
+            "api": 31,
+            "id": 15947123754,
+            "sha256": "3b8f970092fada392e8bc1895deb88e2ffb8365bf76ae48239899799dc35cfaa"
+          },
+          {
+            "api": 33,
+            "id": 15947184055,
+            "sha256": "36271437671c002b340bbdd042b5bcc001171dfd0837a23d6384a6b95d28a8b1"
+          },
+          {
+            "api": 34,
+            "id": 15948000018,
+            "sha256": "eb4ac92d7bcfaaf01ca29d8e11ba78a1a17f15f8b34b26ae620d3a018707bc0d"
+          }
+        ],
+        "producers": [
+          "8f36a23f0c0e12ae44683fe52216bebc3c240a3d",
+          "5282f9a6578f84cfee4128f39185a1b0b1f9e0b9"
+        ],
+        "checkouts": [
+          "c03431d20e06c857221a17ffbec8b314505b3f01",
+          "a922277aad70a92f80fa3e44462b1aa06650d9f0"
+        ],
+        "limit": "Método PASS nas quatro APIs; run API35 global falhou por E2E-020, não por narração."
+      }
+    },
+    {
+      "caseId": "E2E-016",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "optionalAdventureSceneExecutesOnlyAfterValidPin",
+      "scope": "Navegação a partir de aventura concluída, PIN inválido não aciona Home Assistant, PIN válido executa a cena virtual e retorno preserva o progresso Room. Requer a fixture TLS e o opt-in da aventura.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-adventure",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "home-assistant-adventure",
+        "run": 47567743191,
+        "artifact": 15953146798,
+        "sha256": "d42e72212b0124f47cfddd28ac932ac1f208909db2aed99266e5946293cddfdb",
+        "producer": "43ecc5bc1a65c166dd78ba64b529036b96f5c942",
+        "checkout": "1cde8353ae121d2f7de439bc81ff55b5a2465514",
+        "api": 35,
+        "limit": "XML PASS da aventura; run global FAILURE por captura, não promoção do run inteiro."
+      }
+    },
+    {
+      "caseId": "E2E-001",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture",
+      "scope": "Calibração e gesto simulados, LED virtual e diagnóstico de versão do mesmo MainActivity. A prova externa de captura tem recibo próprio; somente o resultado do Android não prova silêncio de rede.",
+      "coverage": "PARTIAL",
+      "executionRoute": "offline-wand-capture",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "offline-wand-capture",
+        "run": 47568528397,
+        "artifact": 15953322823,
+        "sha256": "82611783425ccfc7e5edd22a3f4612e00d89fcfdcd635600c9930f8de07def25",
+        "producer": "5bda65ca84acc6b37d53d810fffd7d261713df66",
+        "checkout": "0d2792c69959ebf854b9e302d1284ba9eb47958c",
+        "api": 35,
+        "limit": "Instrumentação OK, captura e contadores; rede isolada com fence; não prova áudio bruto nem hardware."
+      }
+    },
+    {
+      "caseId": "T-INT-093",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.EmbeddedMatterSdkTest",
+      "method": "nativeMatterConsumesOriginalContextAndRejectsUnavailableBeforeFabric",
+      "scope": "Variante Matter SDK real no Android: contexto original, versão anterior/futura, indisponível, inválido, perfil/geração divergentes, grant/escopo/alvo, fabric válida, replay e revogação; demais escopos verificados em JVM. Não prova rádio ou equipamento físico.",
+      "coverage": "PARTIAL",
+      "executionRoute": "embedded-matter-context",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "embedded-matter-context",
+        "run": 47577355945,
+        "attempt": 1,
+        "api": 35,
+        "artifact": 15957186110,
+        "sha256": "d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630",
+        "producer": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
+        "checkout": "ab676384c284c9a8fc71268ff397d41073dadd77",
+        "format": "JUnit XML",
+        "xmlSha256": "8acdc8d9b639b3fef99595e818f43bf4d5bebb4f2f073a8dc398ff980e9e0f50",
+        "limit": "SDK binário reutilizado com hashes verificados; app e novo método compilados e executados na API35. Não reexecuta comissionamento anterior nem valida todos os fabricantes."
+      }
+    }
+  ],
+  "addedCount": 2,
+  "currentTotal": 322
+}

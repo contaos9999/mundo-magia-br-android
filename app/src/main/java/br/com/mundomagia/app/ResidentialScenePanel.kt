@@ -1,0 +1,234 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import java.util.UUID
+import android.os.SystemClock
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import br.com.mundomagia.domain.*
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.ZoneId
+
+internal object ResidentialSceneStorage {
+    fun encode(s:ResidentialScene):String {
+        require(s.valid())
+        return JSONObject().put("version",2).put("spell",s.spellId?:JSONObject.NULL).put("name",s.name).put("provider",s.provider.name).put("base",s.base)
+            .put("start",s.window.startMinute).put("end",s.window.endMinute).put("zone",s.window.zone)
+            .put("steps",JSONArray().apply{s.steps.forEach{put(JSONObject().put("resource",it.resource).put("on",it.on))}}).toString()
+    }
+    fun decode(raw:String):ResidentialScene {
+        require(raw.length<=8192)
+        val j=JSONObject(raw);val v=j.getInt("version");require(v in 1..2&&j.keys().asSequence().toSet()==setOf("version","name","provider","base","start","end","zone","steps")+(if(v==2)setOf("spell") else emptySet()))
+        val a=j.getJSONArray("steps");require(a.length() in 1..6)
+        return ResidentialScene(j.getString("name"),SceneProvider.valueOf(j.getString("provider")),j.getString("base"),
+            (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
+            SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v==2&&!j.isNull("spell"))j.getString("spell") else null).also{require(it.valid())}
+    }
+}
+@Composable fun ResidentialScenePanel(vault:ParentPinVault,speech:LocalSpeechLab,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
+    val context=LocalContext.current;val scope=rememberCoroutineScope()
+    val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
+    var saved by remember{mutableStateOf(runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.size<=20&&it.map{v->v.name}.distinct().size==it.size)}}.getOrNull())}
+    var name by remember{mutableStateOf("")};var base by remember{mutableStateOf("")};var resource by remember{mutableStateOf("")}
+    var provider by remember{mutableStateOf(SceneProvider.HA)};var on by remember{mutableStateOf(true)}
+    var steps by remember{mutableStateOf<List<ResidentialStep>>(emptyList())}
+    var from by remember{mutableStateOf("08:00")};var until by remember{mutableStateOf("22:00")};var zone by remember{mutableStateOf(ZoneId.systemDefault().id)}
+    var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
+    var spellId by remember{mutableStateOf<String?>(null)};var voiceMode by remember{mutableStateOf(false)}
+    var tvShutdownConfirmed by remember{mutableStateOf(false)}
+    var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){status=if(it)"Permissão concedida; autorize novamente." else "Microfone recusado."}
+    LaunchedEffect(stopEpoch){pending=null;tvShutdownConfirmed=false;token="";pin=""}
+    fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
+    fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
+    fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId).also{require(it.valid())}}.getOrNull()
+    fun save(rows: List<ResidentialScene>, completion: String) {
+        val original = saved ?: return
+        val pass = pin.toCharArray()
+        pin = ""
+        busy = true
+        onStopAll()
+        val expected=authority.generation()
+        val bound=sceneEditTarget(original,rows)
+        scope.launch {
+            var grant:ProtectedSessionAuthority.Grant?=null
+            try {
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                val issued=authority.issue(expected,ProtectedScope.SCENE_EDIT,bound,verified,true)
+                grant=issued
+                val security=authority.securityContext()
+                val stored = withContext(Dispatchers.IO) {
+                    LightingScheduleVault(context).replaceSceneDefinitionsAuthorized(original,rows,authority,issued,security)
+                }
+                if (stored) {
+                    saved = rows
+                    status = completion
+                } else status = "Alteração recusada. Confira o PIN e a definição atual."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                status = "Alteração não confirmada."
+            } finally {
+                authority.revoke(grant)
+                pass.fill('\u0000')
+                busy = false
+            }
+        }
+    }
+    fun execute(s:ResidentialScene,voice:Boolean){
+        val shutdownApproved=tvShutdownConfirmed
+        if(s.requiresTvShutdownConfirmation()&&!shutdownApproved){status="Desligamento de TV exige confirmação específica do responsável.";return}
+        if(voice&&(s.spellId==null||s !in saved.orEmpty())){status="Salve a associação antes de armar.";return}
+        if(voice&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pending=null;permission.launch(Manifest.permission.RECORD_AUDIO);return}
+        val native=s.provider==SceneProvider.NATIVE_MATTER
+        if(native&&!NativeMatterSceneBridge.available()){
+            status="SDK Matter embarcado indisponível nesta versão; nenhuma ação enviada."
+            return
+        }
+        if (s.provider == SceneProvider.INDEPENDENT_MATTER && !PrivateRoomClient.validSecret(token)) {
+            status = "Confira a chave do controlador Matter e autorize a cena."
+            return
+        }
+        if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||(!native&&(token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}))||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
+        val secret=if(native)CharArray(0) else token.toCharArray();val pass=pin.toCharArray();val cert=if(native)"" else fingerprint;val started=SystemClock.elapsedRealtime()
+        val access = ProtectedScope.RESIDENTIAL_SCENE
+        val boundTarget = residentialExecutionTarget(s,voice,cert)
+        pending=null;tvShutdownConfirmed=false;token="";pin="";busy=true;onStopAll()
+        val generation = authority.generation()
+        scope.launch {
+            var grant: ProtectedSessionAuthority.Grant? = null
+            try {
+                val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
+                val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
+                grant = authorized
+                if (authorized == null) {
+                    if (authority.generation() == generation) status = "Autorização recusada."
+                    return@launch
+                }
+                val securityContext=authority.securityContext()
+                val stillAuthorized = { authority.decisionForContext(authorized,access,boundTarget,securityContext)==PolicyDecision.ALLOW }
+                if(voice){
+                    val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
+                    speech.listenWithThresholdAuthorized(.95,securityContext){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
+                    status="Diga "+SpellBook.byId(s.spellId!!)?.name+"; sessão única."
+                    val listeningSince=SystemClock.elapsedRealtime()
+                    while(stillAuthorized()&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)
+                    val accepted=event?.let{armed.accept(it,SystemClock.elapsedRealtime(),System.currentTimeMillis(),verified,stillAuthorized())}==true
+                    armed.revoke()
+                    if (authority.generation() == generation) speech.stop()
+                    if (!accepted) {
+                        if (authority.generation() == generation) status = "Nenhuma ação autorizada."
+                        return@launch
+                    }
+                }
+                val report=withContext(Dispatchers.IO){
+                    val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
+                    val gate=HomeRequestGate(authority,authorized,access,boundTarget,securityContext)
+                    val ha by lazy{HomeAssistantTransport(secret,permitted,gate)}
+                    val hue by lazy{HueLightAdapter(secret,cert,permitted,gate)}
+                    fun nativeTarget(step:ResidentialStep)=checkNotNull(NativeMatterSceneTarget.parse(s.base,step.resource))
+                    fun endpoint(step:ResidentialStep)=HomeEndpoint.parse(s.base,step.resource)!!
+                    fun light(step:ResidentialStep)=LightTarget.parse(if(s.provider==SceneProvider.HUE)LightProvider.PHILIPS_HUE else LightProvider.MATTER_VIA_HOME_ASSISTANT,s.base,step.resource)!!
+                    fun brand(step:ResidentialStep)=s.provider.platform?.let{MatterRegistry.verifyEntity(s.base,step.resource,it,secret,permitted,gate)}==true
+                    if(s.provider==SceneProvider.INDEPENDENT_MATTER){
+                        val discovered=IndependentMatterClient.discover(s.base,String(secret),permitted,gate).map{it.first}.toSet()
+                        require(s.steps.all{it.resource in discovered}&&permitted())
+                    }
+                    val port=object:ResidentialPort{
+                        override fun read(step:ResidentialStep):Boolean?=when(s.provider){
+                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.read(context,nativeTarget(step),permitted)
+                            SceneProvider.HUE->hue.read(light(step))
+                            SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.read(
+                                s.base, String(secret), step.resource, permitted,gate,
+                            ).on
+                            SceneProvider.MATTER_HA->if(MatterRegistry.verify(light(step),secret,permitted,gate))when(ha.read(endpoint(step))){"on"->true;"off"->false;else->null} else null
+                            SceneProvider.HA->ha.readPowerForScene(endpoint(step),step.on)
+                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->if(brand(step))ha.readPowerForScene(endpoint(step),step.on) else null
+                        }
+                        override fun write(step:ResidentialStep):Boolean=when(s.provider){
+                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.write(context,nativeTarget(step),step.on,permitted)
+                            SceneProvider.HUE->hue.set(light(step),step.on)
+                            SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.dispatch(
+                                s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,gate,
+                            ).confirmed
+                            SceneProvider.HA->permitted()&&ha.power(endpoint(step),step.on)
+                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->brand(step)&&permitted()&&ha.power(endpoint(step),step.on)
+                            SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted,gate)&&ha.power(endpoint(step),step.on)
+                        }
+                    }
+                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,voice,cert,securityContext,shutdownApproved,permitted)
+                }
+                if(stillAuthorized())status=ResidentialSceneSummary.format(report,s.steps.size)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (authority.generation() == generation) status = "Cena não confirmada; confira estados reais."
+            } finally {
+                if (voice && authority.generation() == generation) speech.stop()
+                authority.revoke(grant)
+                secret.fill('\u0000')
+                pass.fill('\u0000')
+                busy = false
+            }
+        }
+    }
+    AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
+    Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
+    for(p in SceneProvider.entries.filter{it!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available()})FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null;base="";resource="";token=""},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.NATIVE_MATTER->"Matter direto no Android";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
+    OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)
+    OutlinedTextField(base,{base=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Referência da fabric local (matter-fabric:...)";SceneProvider.INDEPENDENT_MATTER->"Origem HTTPS do controlador";else->"HTTPS IP privado"})},enabled=!busy)
+    OutlinedTextField(resource,{resource=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Nó/endpoint da luz (ex.: 123/1)";SceneProvider.INDEPENDENT_MATTER->"ID autorizado da luz";else->"Entidade ou UUID da luz"})},enabled=!busy)
+    Row{Checkbox(checked=on,onCheckedChange={on=it},enabled=!busy);Text(if(on)"Ligar" else "Desligar")}
+    OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}){Text("Adicionar ação")}
+    steps.forEach{item->Row{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
+    OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy)
+    OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy)
+    OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy)
+    run {
+        Text("Feitiço associado")
+        FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") })
+        for (id in SceneSpellPolicy.supported.filter{provider !in setOf(SceneProvider.INDEPENDENT_MATTER,SceneProvider.NATIVE_MATTER)||it in setOf("lumos","nox")}.sorted()) {
+            FilterChip(selected = spellId == id, enabled = !busy, onClick = { spellId = id },
+                label = { Text(SpellBook.byId(id)!!.name) })
+        }
+    }
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    Button(enabled = !busy && saved != null && pin.length == 6, onClick = {
+        val scene = definition()
+        if (scene == null) { status = "Definição ou associação inválida."; return@Button }
+        val rows = (saved.orEmpty().filterNot { it.name == scene.name } + scene).sortedBy { it.name }
+        val spells = rows.mapNotNull { it.spellId }
+        if (spells.distinct().size != spells.size) { status = "Feitiço já vinculado a outra cena."; return@Button }
+        save(rows, "Definição salva e programação anterior revogada.")
+    }) { Text("Salvar definição com PIN") }
+    if(saved==null)Text("Definições incompatíveis; dados preservados, edição bloqueada.")
+    for(s in saved.orEmpty())Row{
+        OutlinedButton(enabled=!busy,onClick={onStopAll();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
+        TextButton(enabled = !busy && pin.length == 6, onClick = {
+            save(saved.orEmpty().filterNot { it == s }, "Cena excluída e programação anterior revogada.")
+        }) { Text("Excluir com PIN") }
+    }
+    if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    else Text("Use a referência exibida ao preparar a fabric local e um nó pareado. Sem senha externa, sem agendamento e sem fallback automático.")
+    if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
+    Button(enabled=!busy,onClick={voiceMode=false;tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
+    Button(enabled=!busy,onClick={voiceMode=true;tvShutdownConfirmed=false;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
+    pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text(if(voiceMode)"Autorizar cena por voz" else "Confirmar ação residencial")},text={Column{
+        Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
+        if(s.requiresTvShutdownConfirmation()){
+            Text("A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
+            Row{Checkbox(tvShutdownConfirmed,{tvShutdownConfirmed=it});Text("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")}
+        }
+    }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s,voiceMode)}){Text(if(voiceMode)"Autorizar e ouvir" else "Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
+    OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
+    Text(status)
+}
