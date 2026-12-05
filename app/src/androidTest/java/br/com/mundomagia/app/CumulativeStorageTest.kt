@@ -32,6 +32,91 @@ class CumulativeStorageTest {
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_normalizedName ON personal_spells(profileId,normalizedName)",
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)")
     )
+    @Test fun backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val p=UUID.randomUUID().toString();val q=UUID.randomUUID().toString()
+        val name="e2e-upgrade-"+UUID.randomUUID()+".db"
+        val prefsFile=java.io.File(ctx.cacheDir,"e2e-upgrade-"+UUID.randomUUID()+".preferences_pb")
+        val job=kotlinx.coroutines.SupervisorJob()
+        val legacy=ProfilePracticeStore(androidx.datastore.preferences.core.PreferenceDataStoreFactory.create(
+            scope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO+job),produceFile={prefsFile}))
+        val first=ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT)
+        val second=ProfilePracticePreferences(PracticeModality.TOUCH,Sensitivity.VERY_STRICT)
+        val authority=ProtectedSessionAuthority{1000L}
+        val pass="senha de backup fixture longa".toCharArray()
+        val ns="e2e-backup-"+UUID.randomUUID()
+        val pin="815703"
+        val secret=("synthetic-credential-"+UUID.randomUUID()).toCharArray()
+        val vault=ParentPinVault(ctx,ns)
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.100.27",UUID.randomUUID().toString().replace("-","").repeat(2)))
+        val tv=TvCredentialVault(ctx)
+        val destination=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        try{
+            assertTrue(vault.enroll(pin.toCharArray(),pin.toCharArray()))
+            assertTrue(tv.save(target,secret,true,tv.generation(target)))
+            val stored=checkNotNull(tv.read(target,true))
+            try{assertArrayEquals(secret,stored)}finally{stored.fill('\u0000')}
+            legacy.save(p,first);legacy.save(q,second)
+            ctx.openOrCreateDatabase(name,Context.MODE_PRIVATE,null).use{old->
+                old.execSQL("CREATE TABLE profiles (id TEXT NOT NULL PRIMARY KEY, nickname TEXT NOT NULL, handedness TEXT NOT NULL)")
+                old.execSQL("INSERT INTO profiles VALUES (?, 'Primeiro', 'LEFT')",arrayOf(p))
+                old.execSQL("INSERT INTO profiles VALUES (?, 'Segundo', 'RIGHT')",arrayOf(q))
+                historicalTables.take(3).flatten().forEach{old.execSQL(it)}
+                old.execSQL("INSERT INTO practice_attempts VALUES (?, ?, 'lab.line.up', 1, 1, 10)",arrayOf(UUID.randomUUID().toString(),p))
+                old.execSQL("INSERT INTO favorites VALUES (?, 'lumos')",arrayOf(p))
+                old.execSQL("INSERT INTO favorites VALUES (?, 'nox')",arrayOf(q))
+                old.execSQL("INSERT INTO school_credits VALUES (?, 'year1-light', 1, 10)",arrayOf(p))
+                old.version=4
+            }
+            val upgraded=Room.databaseBuilder(ctx,LocalDatabase::class.java,name).addMigrations(*LocalDatabase.migrations()).build()
+            try{
+                val original=authority.securityContext()
+                authority.revokeAll()
+                assertFalse(LocalUpgrade.migrateAuthorized(ctx,upgraded,legacy,authority,original))
+                assertTrue(LocalUpgrade.migrateAuthorized(ctx,upgraded,legacy,authority,authority.securityContext()))
+                val dao=upgraded.dao()
+                assertEquals(2,dao.profiles().size)
+                assertEquals(1,dao.successes(p));assertEquals(0,dao.successes(q))
+                assertEquals(listOf("lumos"),dao.favorites(p));assertEquals(listOf("nox"),dao.favorites(q))
+                assertEquals(first,ProfilePracticeRepository.checked(checkNotNull(dao.practicePreferences(p))))
+                assertEquals(second,ProfilePracticeRepository.checked(checkNotNull(dao.practicePreferences(q))))
+                val security=authority.securityContext()
+                val archive=checkNotNull(LocalBackup.exportAuthorized(upgraded,pass,authority,security))
+                try{
+                    val plain=BackupCipher.decrypt(archive,pass)
+                    try{
+                        val raw=plain.toString(Charsets.UTF_8)
+                        val json=JSONObject(raw)
+                        assertEquals(setOf("schema","profiles","attempts","favorites","school","duels","adventures","games","spells","practicePreferences"),json.keys().asSequence().toSet())
+                        assertFalse(raw.contains(String(secret)))
+                        assertFalse(raw.contains("\""+pin+"\""))
+                        assertFalse(raw.contains(target.fingerprint))
+                    }finally{plain.fill(0)}
+                    authority.revokeAll()
+                    assertNull(LocalBackup.restoreAuthorized(destination,archive,pass,authority,security))
+                    assertTrue(destination.dao().profiles().isEmpty())
+                    assertEquals(2,LocalBackup.restoreAuthorized(destination,archive,pass,authority,authority.securityContext()))
+                    val restored=destination.dao()
+                    assertEquals(dao.profiles().sortedBy{it.id},restored.profiles().sortedBy{it.id})
+                    assertEquals(dao.allAttempts(),restored.allAttempts())
+                    assertEquals(dao.allFavorites().sortedBy{it.profileId},restored.allFavorites().sortedBy{it.profileId})
+                    assertEquals(dao.allSchoolCredits(),restored.allSchoolCredits())
+                    assertEquals(first,ProfilePracticeRepository.checked(checkNotNull(restored.practicePreferences(p))))
+                    assertEquals(second,ProfilePracticeRepository.checked(checkNotNull(restored.practicePreferences(q))))
+                    assertTrue(runCatching{LocalBackup.restoreAuthorized(destination,archive,pass,authority,authority.securityContext())}.isFailure)
+                    assertEquals(2,restored.profiles().size)
+                }finally{archive.fill(0)}
+            }finally{upgraded.close()}
+        }finally{
+            authority.revokeAll();secret.fill('\u0000');pass.fill('\u0000')
+            destination.close();ctx.deleteDatabase(name)
+            job.cancel();job.join();prefsFile.delete()
+            tv.revoke(target,true);ctx.deleteSharedPreferences(ns)
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}
+        }
+        Unit
+    }
+
     @Test fun everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val p=UUID.randomUUID().toString()

@@ -2302,5 +2302,13 @@
     "method": "actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation",
     "scope": "Botão real do MainActivity, sessão de simulação real, programação cifrada real fora da janela da ocorrência e revogação persistente; bloqueio após parada. Complementa coordenador e fila; ocorrência de rede ativa ainda não provada.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-005",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials",
+    "scope": "Fixture SQLite v4 de dois perfis, migração Room e DataStore real com contexto, backup cifrado/decifrado, credenciais reais sintéticas em Keystore/vault excluídas, restauração e isolamento, revogação e recusa de conflito. Não representa instalação de APK histórico (E2E-023).",
+    "coverage": "COMPLETE"
   }
 ]

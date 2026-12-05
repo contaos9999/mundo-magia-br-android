@@ -23,7 +23,7 @@ capture="$(cat "$commandFile")"
 nonce="mmb-offline-$(date +%s)-$$"
 remote=""
 remote_pid=""
-uidChain="MMBUID$"
+uidChain="MMBUID${BASHPID}"
 uidTools=()
 # Root only on a disposable emulator. These non-terminating rules count
 # packets; no ACCEPT, DROP, REJECT, policy changes, or system rule flushing.
@@ -53,7 +53,7 @@ cleanup() {
 trap cleanup EXIT
 # Enumerate recognition services as candidates, not proof of which component
 # the system actually bound. Preserve the system recognition manager dump.
-adb -s "$serial" shell cmd package list packages -U > "$out/package-uids.txt"
+adb -s "$serial" shell cmd package list packages -U | tr -d '\r' > "$out/package-uids.txt"
 adb -s "$serial" shell cmd package query-services --brief -a android.speech.RecognitionService > "$out/recognition-services.txt" 2>&1 || true
 adb -s "$serial" shell settings get secure voice_recognition_service > "$out/configured-recognizer.txt"
 adb -s "$serial" shell dumpsys speech_recognition > "$out/recognition-manager-before.txt" 2>&1 || true

@@ -574,5 +574,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "E2E-005",
+    "criterion": "Backup e upgrade com perfis → Dados preservados, credenciais não exportadas",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]
