@@ -29,6 +29,15 @@ class ScreenTest(unittest.TestCase):
         self.assertEqual('SCREEN_FAIL', screen({'lumos', 'nox'}, self.cases(), lambda p: '')['status'])
         self.assertEqual('INSUFFICIENT_CORPUS', screen({'lumos', 'nox'}, self.cases()[:1], self.decode)['status'])
 
+    def test_macro_recall_uses_all_spell_classes_and_original_goal(self):
+        def miss_one_sample_of_each_spell(path):
+            return '' if path in {'lumos0', 'nox0'} else self.decode(path)
+        report = screen({'lumos', 'nox'}, self.cases(), miss_one_sample_of_each_spell)
+        self.assertEqual(.9, report['macro_recall_observed_classes'])
+        self.assertEqual('SCREEN_FAIL', report['status'])
+        self.assertEqual({'fixture': 'lumos0', 'category': 'positive', 'expected': 'lumos',
+                          'matched_spell': None, 'decode_ms': report['cases'][0]['decode_ms']}, report['cases'][0])
+
     def test_hashed_fixture_and_duplicate_rejection(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

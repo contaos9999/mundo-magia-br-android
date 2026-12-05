@@ -60,6 +60,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     private var epoch=0
     private var profileId:String?=null
     private var current:Grant?=null
+    private val localRevocationWatches = mutableMapOf<Any, () -> Unit>()
     /** M32 consumes the current M12 contract. Legacy storage must be decoded
      * by PreferencesSchema first; an unknown or absent contract fails closed. */
     fun settingsPolicy(version:Int?,settings:LocalPreferences?):LocalFeaturePolicy =
@@ -76,7 +77,14 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
         val callback=revoked?.onRevoked
         if(revoked!=null)revoked.onRevoked=null
-        return epoch to callback
+        if (localRevocationWatches.isEmpty()) return epoch to callback
+        val localCallbacks = localRevocationWatches.values.toList()
+        localRevocationWatches.clear()
+        return epoch to {
+            // One consumer failing to cancel cannot block another consumer or the transport.
+            localCallbacks.forEach { runCatching(it) }
+            callback?.invoke()
+        }
     }
     fun revokeAll():Int{
         val (next,cancel)=synchronized(this){invalidateLocked()}
@@ -125,6 +133,17 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         if(context.generation<0||!SecurityContext.validProfile(context.profileId))return PolicyDecision.INVALID_CONTEXT
         if(context!=securityContext())return PolicyDecision.STALE_CONTEXT
         return PolicyDecision.LOCAL_ONLY
+    }
+
+    /** Observe invalidation of this exact current context without issuing a grant. */
+    @Synchronized
+    fun watchLocalRevocation(context: SecurityContext?, cancel: () -> Unit): AutoCloseable? {
+        if (decisionForLocalContext(context) != PolicyDecision.LOCAL_ONLY) return null
+        val registration = Any()
+        localRevocationWatches[registration] = cancel
+        return AutoCloseable {
+            synchronized(this) { localRevocationWatches.remove(registration) }
+        }
     }
     /** Camera/AR preview is local only. No permission request, background
      * transition or stale profile can act as authorization to open a sensor. */

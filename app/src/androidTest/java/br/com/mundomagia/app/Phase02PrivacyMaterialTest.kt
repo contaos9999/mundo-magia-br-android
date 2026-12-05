@@ -108,14 +108,11 @@ class Phase02PrivacyMaterialTest {
             instrumentation.runOnMainSync{providerStatus=lab!!.status}
             assertTrue("On-device provider did not report microphone readiness: "+providerStatus,ready)
             Thread.sleep(750)
-            instrumentation.runOnMainSync{a.revokeAll()}
-            var stopped=false
-            val stopDeadline=android.os.SystemClock.elapsedRealtime()+2000
-            while(!stopped&&android.os.SystemClock.elapsedRealtime()<stopDeadline){
-                instrumentation.runOnMainSync{stopped=!lab!!.listening}
-                if(!stopped)Thread.sleep(25)
+            instrumentation.runOnMainSync {
+                a.revokeAll()
+                assertFalse("Revocation on the main thread must stop the microphone session before returning", lab!!.listening)
+                assertNull(lab!!.recognized)
             }
-            assertTrue("Microphone session not stopped after revocation",stopped)
             assertEquals(before,inventory())
         }finally{
             try{instrumentation.runOnMainSync{lab?.close()}}finally{scenario.close()}

@@ -267,4 +267,46 @@ class ProtectedSessionAuthorityTest{
         assertNull(task.get(2,java.util.concurrent.TimeUnit.SECONDS))
     }finally{go.countDown();executor.shutdownNow()}
  }
+
+ @Test fun localRevocationObservesOnlyTheOriginalContext() {
+    val authority = ProtectedSessionAuthority { 100L }
+    authority.bindProfile("first")
+    val first = authority.securityContext()
+    var cancellations = 0
+    assertNull(authority.watchLocalRevocation(null) { fail("Absent context registered") })
+    assertNull(authority.watchLocalRevocation(first.copy(schemaVersion = 0)) { fail("Old schema registered") })
+    var detachedCalls = 0
+    val detached = assertNotNull(authority.watchLocalRevocation(first) { detachedCalls++ })
+    detached.close()
+    val watch = assertNotNull(authority.watchLocalRevocation(first) {
+        assertEquals(PolicyDecision.STALE_CONTEXT, authority.decisionForLocalContext(first))
+        cancellations++
+    })
+    authority.bindProfile("first")
+    assertEquals(0, cancellations)
+    authority.bindProfile("second")
+    assertEquals(1, cancellations)
+    assertEquals(0, detachedCalls)
+    assertNull(authority.watchLocalRevocation(first) { fail("Stale context registered") })
+    val second = authority.securityContext()
+    assertNotNull(authority.watchLocalRevocation(second) { cancellations++ })
+    watch.close()
+    authority.revokeAll()
+    authority.revokeAll()
+    assertEquals(2, cancellations)
+ }
+
+ @Test fun singleGrantRevocationInvalidatesLocalWatchWithoutHoldingAuthorityMonitor() {
+    val authority = ProtectedSessionAuthority { 100L }
+    val scope = ProtectedScope.VOICE_LIGHT
+    val grant = assertNotNull(authority.issue(authority.generation(), scope, "light:a", true, true))
+    val completed = mutableListOf<String>()
+    assertNotNull(authority.watchLocalRevocation(authority.securityContext()) {
+        assertFalse(Thread.holdsLock(authority))
+        completed += "local"
+    })
+    assertNotNull(authority.watchRevocation(grant, scope, "light:a") { completed += "transport" })
+    authority.revoke(grant)
+    assertEquals(listOf("local", "transport"), completed)
+ }
 }

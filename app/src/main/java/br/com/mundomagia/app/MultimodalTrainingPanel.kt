@@ -42,7 +42,7 @@ import java.util.UUID
         security=authority.securityContext()
         if(security?.profileId!=profile.id||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){close();status="Contexto de treino recusado.";return@Button}
         fusion=MixedTrainingFusion(profile.id,sid,now);activeEpoch=authority.generation()
-        speech.listenWithThreshold(minConfidence){spell,score->if(id==sid)offer(RecognitionCandidate(Modality.VOICE,spell.id,profile.id,sid,Source.REAL,score.toDouble(),SystemClock.elapsedRealtime()))}
+        speech.listenWithThresholdAuthorized(minConfidence,security){spell,score->if(id==sid)offer(RecognitionCandidate(Modality.VOICE,spell.id,profile.id,sid,Source.REAL,score.toDouble(),SystemClock.elapsedRealtime()))}
         status="Fale e trace a guia. Nenhum comando físico."
     }){Text("Iniciar treino combinado")}
     TouchTrainingPad(target,activeEpoch==stopEpoch,onStart={},onComplete={points->

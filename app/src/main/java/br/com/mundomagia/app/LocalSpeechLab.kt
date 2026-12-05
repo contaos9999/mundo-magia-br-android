@@ -40,6 +40,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private var timer:Runnable?=null
     private var closed=false
     private var sessionContext:SecurityContext?=null
+    private var recognitionWatch:AutoCloseable?=null
     private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY
     private fun microphoneAllowed()=context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
     private val lifecycleOwner=context as? LifecycleOwner
@@ -72,6 +73,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     }
     fun stop(){
         generation++;sessionContext=null;cancelTimer();main.removeCallbacks(guard)
+        recognitionWatch?.close();recognitionWatch=null
         val old=recognizer;recognizer=null
         listening=false;speaking=false;recognized=null
         try{old?.cancel()}catch(_:Exception){};try{old?.destroy()}catch(_:Exception){}
@@ -120,7 +122,16 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status="Reconhecimento local indisponível. Use o treino de gestos.";return}
         sessionContext=security
         val token=generation
-        if(!live(token)){stop();status="Contexto de voz indisponível";return}
+        recognitionWatch=authority.watchLocalRevocation(security) {
+            val cancel=Runnable {
+                if(token==generation){
+                    stop()
+                    status="Contexto de voz revogado"
+                }
+            }
+            if(Looper.myLooper()==main.looper)cancel.run() else main.postAtFrontOfQueue(cancel)
+        }
+        if(recognitionWatch==null||!live(token)){stop();status="Contexto de voz indisponível";return}
         try{
             val r=SpeechRecognizer.createOnDeviceSpeechRecognizer(context);recognizer=r
             r.setRecognitionListener(object:RecognitionListener{
