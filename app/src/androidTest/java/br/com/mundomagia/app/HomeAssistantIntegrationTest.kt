@@ -86,6 +86,76 @@ class HomeAssistantIntegrationTest {
         }
     }
 
+    @Test fun armedLumosAndNoxEachWriteOnceToRealHomeAssistant() {
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val cert = try {
+            assets.open("mmb-ha-ci.pem").use {
+                CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+            }
+        } catch (_: FileNotFoundException) { null }
+        assumeNotNull(cert)
+        val tls = HandshakeCertificates.Builder().addTrustedCertificate(checkNotNull(cert)).build()
+        val secret = assets.open("mmb-ha-ci-token.txt").bufferedReader().use { it.readText().trim().toCharArray() }
+        val base = "https://10.0.2.2:8444"
+        val endpoint = checkNotNull(HomeEndpoint.parse(base, "light.mmb_fixture_light"))
+        val other = checkNotNull(HomeEndpoint.parse(base, "light.mmb_other_light"))
+        val target = checkNotNull(LightTarget.parse(LightProvider.HOME_ASSISTANT, base, endpoint.entity))
+        val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val readback = HomeAssistantTransport(secret, { true }, tls, null)
+
+        fun commandCount(): Int {
+            val connection = java.net.URL("$base/api/states/counter.mmb_fixture_commands")
+                .openConnection(java.net.Proxy.NO_PROXY) as javax.net.ssl.HttpsURLConnection
+            try {
+                connection.sslSocketFactory = tls.sslSocketFactory()
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.setRequestProperty("Authorization", "Bearer " + String(secret))
+                assertEquals(200, connection.responseCode)
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                return org.json.JSONObject(body).getString("state").toInt()
+            } finally { connection.disconnect() }
+        }
+
+        try {
+            assertEquals("off", readback.read(endpoint))
+            assertEquals("off", readback.read(other))
+            val initialCount = commandCount()
+            for ((index, operation) in listOf(LightOperation.ON, LightOperation.OFF).withIndex()) {
+                val spell = if (operation == LightOperation.ON) "lumos" else "nox"
+                val expected = if (operation == LightOperation.ON) "on" else "off"
+                val scope = ProtectedScope.VOICE_LIGHT
+                val bound = voiceLightTarget(target, operation, "")
+                val start = SystemClock.elapsedRealtime()
+                val session = ArmedLightSession(target, start, operation)
+                val grant = checkNotNull(authority.issue(authority.generation(), scope, bound, true, true))
+                val context = authority.securityContext()
+                val event = VoiceLightEvent("ha-lab-$spell", spell, .99, Source.REAL, start)
+                fun dispatch(candidate: VoiceLightEvent, security: SecurityContext?) =
+                    session.executeAuthorized(candidate, SystemClock.elapsedRealtime(), true, authority, grant, security, "") { active ->
+                        HaLightAdapter(HomeAssistantTransport(secret, active, tls, HomeRequestGate(authority, grant, scope, bound, security)))
+                    }
+                assertEquals(HomeResult.BLOCKED, dispatch(event.copy(source = Source.SIMULATED), context).result)
+                assertEquals(HomeResult.BLOCKED, dispatch(event, null).result)
+                assertEquals(initialCount + index, commandCount())
+                // Inject only the decoded event after recognition. This test exercises the Android
+                // authorization and real HTTPS service without a microphone or speech provider.
+                val fresh = event.copy(issuedAt = SystemClock.elapsedRealtime())
+                assertEquals(HomeObservation(HomeResult.CONFIRMED, expected), dispatch(fresh, context))
+                assertEquals(HomeResult.BLOCKED, dispatch(fresh, context).result)
+                authority.revoke(grant)
+                assertEquals(HomeResult.BLOCKED, dispatch(fresh, context).result)
+                assertEquals(initialCount + index + 1, commandCount())
+                assertEquals(expected, readback.read(endpoint))
+                assertEquals("off", readback.read(other))
+            }
+        } finally {
+            authority.revokeAll()
+            secret.fill('\u0000')
+        }
+    }
+
     @Test fun m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest(){
         val entity="light.mmb_context_fixture"
         val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()

@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+tests=br.com.mundomagia.app.HomeAssistantIntegrationTest
+case "${1:-}" in
+  "") [[ $# == 0 ]] || exit 2 ;;
+  --armed-light-only)
+    [[ $# == 1 ]] || exit 2
+    tests+='#armedLumosAndNoxEachWriteOnceToRealHomeAssistant'
+    ;;
+  *) exit 2 ;;
+esac
 image=ghcr.io/home-assistant/home-assistant:2026.11.3
 fixture="$(mktemp -d -t mmb-ha.XXXXXXXX)"
 assets=app/src/androidTest/assets
@@ -39,7 +48,9 @@ if [ "$ready" != true ]; then
 fi
 cp "$fixture/certificate.pem" "$assets/mmb-ha-ci.pem"
 docker exec "$container" cat /config/mmb_fixture_token > "$assets/mmb-ha-ci-token.txt"
-PYTHONDONTWRITEBYTECODE=1 python3 integrations/alexa/https_lab.py \
-  "$fixture/certificate.pem" "$fixture/key.pem" "$assets/mmb-ha-ci-token.txt" | tee alexa-ha-evidence.txt
+if [[ $# == 0 ]]; then
+  PYTHONDONTWRITEBYTECODE=1 python3 integrations/alexa/https_lab.py \
+    "$fixture/certificate.pem" "$fixture/key.pem" "$assets/mmb-ha-ci-token.txt" | tee alexa-ha-evidence.txt
+fi
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon \
-  -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.HomeAssistantIntegrationTest
+  "-Pandroid.testInstrumentationRunnerArguments.class=$tests"
