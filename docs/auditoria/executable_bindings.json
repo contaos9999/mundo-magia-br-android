@@ -2374,5 +2374,45 @@
     "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
     "scope": "Teste existente em TLS local com fronteira produtiva, escrita única e readback de iluminação; evento sintético e servidor fixture não equivalem ao reconhecimento acústico ou lâmpada HA real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalLearningTest",
+    "method": "stationaryCalibrationMeasuresTimingAndRejectsMotionOrChangedRestingPose",
+    "scope": "Calibração e gesto com amostras IMU sintéticas no domínio produtivo; não comprova varinha real, rádio, efeito ou tráfego.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.CasterProtocolTest",
+    "method": "boxAndEffects",
+    "scope": "Codec produtivo e bytes dos comandos de efeito; não comprova envio/efeito observado.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
+    "scope": "Exportação real registra versão do aplicativo, integridade e proveniência; physicalVerification=false por design, sem prova de hardware.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-008",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "realHomeAssistantRestrictsDiscoveryAndVerifiesAuthenticatedLightReadback",
+    "scope": "Teste existente condicionado à fixture HA, liga/desliga com leitura de retorno e isolamento de outra entidade; não há prova de execução nessa campanha nem gesto/voz física.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-006",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
+    "method": "rejectsReplayMismatchRevokedAndLateVoice",
+    "scope": "Rejeita divergência, narração própria, replay, revogação e candidato simulado na fusão produtiva; estímulo de TV acústico não exercitado.",
+    "coverage": "PARTIAL"
   }
 ]
