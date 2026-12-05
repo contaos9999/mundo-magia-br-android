@@ -41,4 +41,23 @@ class VersionedSecurityContextTest {
         assertEquals(1,sent)
         watch.close()
     }
+    @Test fun cameraPolicyRequiresCurrentContextMotionPermissionAndForeground(){
+        val a=ProtectedSessionAuthority{1000L}
+        a.bindProfile("ar-fixture")
+        val live=a.securityContext()
+        for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),
+            live.copy(generation=-1),live.copy(profileId="other"))){
+            assertFalse(a.cameraAccessAllowed(bad,true,true,true))
+        }
+        assertFalse(a.cameraAccessAllowed(live,false,true,true))
+        assertFalse(a.cameraAccessAllowed(live,true,false,true))
+        assertFalse(a.cameraAccessAllowed(live,true,true,false))
+        assertTrue(a.cameraAccessAllowed(live,true,true,true))
+        a.revokeAll()
+        assertFalse(a.cameraAccessAllowed(live,true,true,true))
+        val refreshed=a.securityContext()
+        assertTrue(a.cameraAccessAllowed(refreshed,true,true,true))
+        a.bindProfile("other")
+        assertFalse(a.cameraAccessAllowed(refreshed,true,true,true))
+    }
 }

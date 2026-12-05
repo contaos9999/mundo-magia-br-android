@@ -2414,5 +2414,13 @@
     "method": "rejectsReplayMismatchRevokedAndLateVoice",
     "scope": "Rejeita divergência, narração própria, replay, revogação e candidato simulado na fusão produtiva; estímulo de TV acústico não exercitado.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-063",
+    "stage": "jvm",
+    "classname": "br.com.mundomagia.domain.VersionedSecurityContextTest",
+    "method": "cameraPolicyRequiresCurrentContextMotionPermissionAndForeground",
+    "scope": "Gate central de câmera/AR usado por CameraEffectsPanel e SpatialArActivity: contexto atual, antigo, inválido, ausente, perfil, política de movimento, permissão e foreground; sem sensor real.",
+    "coverage": "PARTIAL"
   }
 ]

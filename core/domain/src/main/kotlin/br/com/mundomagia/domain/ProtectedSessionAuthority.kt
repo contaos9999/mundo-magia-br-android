@@ -126,6 +126,12 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         if(context!=securityContext())return PolicyDecision.STALE_CONTEXT
         return PolicyDecision.LOCAL_ONLY
     }
+    /** Camera/AR preview is local only. No permission request, background
+     * transition or stale profile can act as authorization to open a sensor. */
+    @Synchronized fun cameraAccessAllowed(context:SecurityContext?,motionAllowed:Boolean,
+        permissionGranted:Boolean,foreground:Boolean):Boolean=
+        motionAllowed&&permissionGranted&&foreground&&decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
+
     // Used only by the domain's pure local simulation engine, with no I/O.
     @Synchronized internal fun <T:Any> localSimulation(context:SecurityContext?,block:()->T):T? =
         if(decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY)block() else null

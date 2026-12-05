@@ -30,6 +30,10 @@ class SpatialArActivity:ComponentActivity(){
     @Volatile private var security:SecurityContext?=null
     @Volatile private var settings:LocalPreferences?=null
     private fun permitted()=authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY&&authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion
+    private fun capturePermitted()=authority.cameraAccessAllowed(security,
+        authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion,
+        checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED,
+        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
     private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok)label.text="Permissão concedida. Toque novamente em Abrir AR." else fallback("Câmera recusada.")}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
@@ -38,18 +42,18 @@ class SpatialArActivity:ComponentActivity(){
             text = "Concluir missão espacial"
             isEnabled = false
             setOnClickListener {
-                if (running && permitted() && renderer.countTrackedAnchors() >= 3) {
+                if (running && capturePermitted() && renderer.countTrackedAnchors() >= 3) {
                     setResult(Activity.RESULT_OK)
                     finish()
                 }
             }
         }
         renderer = SpatialRenderer(
-            { if (running && permitted()) session else null },
+            { if (running && capturePermitted()) session else null },
             { display?.rotation ?: 0 },
             { message -> runOnUiThread { if (!isFinishing) label.text = message } },
             { count -> runOnUiThread {
-                finishMission.isEnabled = running && permitted() && count >= 3 && renderer.countTrackedAnchors() >= 3
+                finishMission.isEnabled = running && capturePermitted() && count >= 3 && renderer.countTrackedAnchors() >= 3
             } },
             { message -> runOnUiThread { fallback(message) } },
         )
@@ -110,7 +114,7 @@ class SpatialArActivity:ComponentActivity(){
                 s.configure(Config(s).apply{planeFindingMode=Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL;cloudAnchorMode=Config.CloudAnchorMode.DISABLED;geospatialMode=Config.GeospatialMode.DISABLED;updateMode=Config.UpdateMode.LATEST_CAMERA_IMAGE})
                 session=s
             }
-            check(permitted());session!!.resume();running=true;renderer.resetTexture();surface.visibility=android.view.View.VISIBLE;surface.onResume()
+            check(capturePermitted());session!!.resume();running=true;renderer.resetTexture();surface.visibility=android.view.View.VISIBLE;surface.onResume()
         }catch(_:Exception){fallback("AR espacial indisponível.")}
     }
     private fun fallback(reason:String){if(isFinishing)return;Toast.makeText(this,reason+" O modo 2D continua disponível.",Toast.LENGTH_LONG).show();finish()}

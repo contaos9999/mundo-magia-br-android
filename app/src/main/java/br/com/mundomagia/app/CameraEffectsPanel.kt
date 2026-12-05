@@ -18,30 +18,34 @@ import androidx.compose.ui.viewinterop.AndroidView
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
 
-@Composable fun CameraEffectsPanel(activity:ComponentActivity,stopEpoch:Int,onStart:()->Unit,authority:ProtectedSessionAuthority){
+@Composable fun CameraEffectsPanel(activity:ComponentActivity,stopEpoch:Int,onStart:()->Unit,authority:ProtectedSessionAuthority,motionAllowed:Boolean){
     var requestedContext by remember{mutableStateOf<SecurityContext?>(null)}
-    val opened=requestedContext!=null&&authority.decisionForLocalContext(requestedContext)==PolicyDecision.LOCAL_ONLY
+    val currentMotion by rememberUpdatedState(motionAllowed)
+    fun allowed(security:SecurityContext?)=authority.cameraAccessAllowed(security,currentMotion,
+        activity.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED,
+        activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
+    val opened=requestedContext!=null&&allowed(requestedContext)
     var message by remember{mutableStateOf("Câmera desligada.")}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->message=if(ok)"Permissão concedida. Toque novamente para abrir a câmera." else "Câmera recusada; modo 2D permanece disponível."}
     DisposableEffect(activity){
-        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)requestedContext=null}
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE)requestedContext=null}
         activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer)}
     }
     LaunchedEffect(stopEpoch,requestedContext){
         val security=requestedContext?:return@LaunchedEffect
         while(requestedContext==security){
-            if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||activity.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestedContext=null;message="Contexto ou câmera indisponível; modo 2D disponível.";break}
+            if(!allowed(security)){requestedContext=null;message="Contexto ou câmera indisponível; modo 2D disponível.";break}
             delay(50)
         }
     }
     Text("Efeitos sobre a câmera — prévia",style=MaterialTheme.typography.titleLarge)
     Text("Sobreposição 2D na imagem ao vivo, sem gravação, foto ou rastreamento espacial. Não caminhe olhando pela tela.")
-    Button(enabled=!opened,onClick={onStart();val security=authority.securityContext();if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){message="Contexto de câmera indisponível.";return@Button};if(activity.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)requestedContext=security else permission.launch(Manifest.permission.CAMERA)}){Text("Abrir câmera local")}
+    Button(enabled=!opened,onClick={onStart();val security=authority.securityContext();if(!currentMotion||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||!activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){message="Contexto de câmera indisponível.";return@Button};if(allowed(security))requestedContext=security else if(activity.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.CAMERA)}){Text("Abrir câmera local")}
     OutlinedButton(enabled=opened,onClick={requestedContext=null;message="Câmera encerrada."}){Text("Fechar câmera")}
     if(opened){
         val controller=remember{LifecycleCameraController(activity).apply{setEnabledUseCases(0)}}
         DisposableEffect(controller){
-            try{check(authority.decisionForLocalContext(requestedContext)==PolicyDecision.LOCAL_ONLY);controller.bindToLifecycle(activity);message="Prévia solicitada; verifique a imagem."}catch(_:Exception){message="Câmera indisponível; utilize o modo 2D."}
+            try{check(allowed(requestedContext));controller.bindToLifecycle(activity);message="Prévia solicitada; verifique a imagem."}catch(_:Exception){requestedContext=null;message="Câmera indisponível; utilize o modo 2D."}
             onDispose{controller.unbind()}
         }
         val color=MaterialTheme.colorScheme.primary

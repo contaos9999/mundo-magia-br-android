@@ -190,7 +190,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         LocalVisualPanel(::stopAll, protectedSessions, arEnabled = featurePolicy().motion)
                                         HorizontalDivider()
                                         if(featurePolicy().motion){
-                                            CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions)
+                                            CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)
                                         }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                                     }
                                     MagicSection.SETTINGS -> {
