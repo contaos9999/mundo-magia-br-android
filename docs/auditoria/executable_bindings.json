@@ -2438,5 +2438,13 @@
     "method": "exactInstalledBrazilianPortugueseIsRequired",
     "scope": "Classificador utilizado na pré-verificação de produção API33+: modelo instalado, pendente, disponível para instalação e não confirmado; exige tag pt-BR. Não instala modelo nem comprova reconhecimento acústico.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "completedAdventureOpensOnlySceneReviewAndReturnsToSavedMission",
+    "scope": "MainActivity abre a área de cenas a partir de missão já concluída em Room, sem solicitar execução ou autorização, e retorna ao progresso local. Execução física e validação de PIN remanescem em testes próprios.",
+    "coverage": "PARTIAL"
   }
 ]

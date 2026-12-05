@@ -99,6 +99,48 @@ class MainNavigationTest {
         // mutation or cleanup can kill the Activity or mask the real result.
     }
 
+    @Test fun completedAdventureOpensOnlySceneReviewAndReturnsToSavedMission() {
+        val db = LocalDatabase.get(compose.activity.applicationContext)
+        val id = java.util.UUID.randomUUID().toString()
+        val nickname = "Aventura " + id.take(8)
+        val story = AdventureBook.stories[1]
+        val completeNode = story.nodes.first { it.complete }
+        val progress = AdventureProgressRow(id, story.id, 1, completeNode.id, false)
+        try {
+            kotlinx.coroutines.runBlocking {
+                db.dao().createProfile(ProfileRow(id, nickname, "RIGHT"))
+                db.dao().saveAdventure(progress)
+            }
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText("Selecionar $nickname")).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText(story.title)).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(story.title).performScrollTo().performClick()
+            val openScenes = "Consultar cena residencial opcional"
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText(openScenes)).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(completeNode.text).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(openScenes).performScrollTo().performClick()
+            compose.onNodeWithText("Cena opcional da aventura").assertIsDisplayed()
+            compose.onNodeWithText("Revisar execução manual").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Nenhuma execução.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Autorizar uma vez").assertDoesNotExist()
+            compose.onNodeWithText("Voltar à aventura").performClick()
+            compose.waitUntil(10000) {
+                compose.onAllNodes(hasText(completeNode.text)).fetchSemanticsNodes().size == 1
+            }
+            compose.onNodeWithText(completeNode.text).performScrollTo().assertIsDisplayed()
+            assertEquals(progress, kotlinx.coroutines.runBlocking { db.dao().adventure(id, story.id) })
+        } finally {
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(id))
+        }
+    }
+
     @Test fun actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation(){
         val ctx=compose.activity.applicationContext
         val vault=LightingScheduleVault(ctx)

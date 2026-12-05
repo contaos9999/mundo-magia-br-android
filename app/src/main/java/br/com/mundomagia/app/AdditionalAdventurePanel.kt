@@ -5,9 +5,11 @@ import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,voiceEnabled:Boolean,authority:ProtectedSessionAuthority){
+@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,voiceEnabled:Boolean,authority:ProtectedSessionAuthority,initialStoryId:String? = null,onOpenScenes:((String)->Unit)? = null){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
-    var story by remember(profile.id){mutableStateOf(AdventureBook.stories.first())}
+    var story by remember(profile.id) {
+        mutableStateOf(AdventureBook.stories.firstOrNull { it.id == initialStoryId } ?: AdventureBook.stories.first())
+    }
     var run by remember(profile.id){mutableStateOf<AdventureRun?>(null)}
     var persisted by remember(profile.id){mutableStateOf<AdventureSave?>(null)}
     var current by remember(profile.id){mutableStateOf<AdventureNode?>(null)}
@@ -44,7 +46,18 @@ import kotlinx.coroutines.*
         val spells=AdventureSpellChoices.options(n)
         VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,voiceEnabled&&!busy&&!paused&&!n.complete,speech,stopEpoch,onStart,minimum){id->spells[id]?.let{i->change{it.choose(i)}}}
         OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}){Text(if(paused)"Retomar" else "Pausar")}
-        if(n.complete)Text("Missão concluída.")
+        if (n.complete) {
+            Text("Missão concluída.")
+            if (onOpenScenes != null) {
+                OutlinedButton(enabled = !busy, onClick = {
+                    val security = authority.securityContext()
+                    if (security.profileId == profile.id &&
+                        authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY) {
+                        onOpenScenes(story.id)
+                    }
+                }) { Text("Consultar cena residencial opcional") }
+            }
+        }
     }
     Text(status)
 }

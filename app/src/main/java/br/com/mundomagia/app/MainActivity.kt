@@ -34,6 +34,7 @@ private enum class MagicSection(val title: String) {
     SCHOOL("Perfis, livro e escola"),
     MULTIPLAYER("Sala privada"),
     HOME("Casa encantada"),
+    ADVENTURE_SCENES("Cena opcional da aventura"),
     TV("Televisões"),
     VISUAL("Efeitos e realidade aumentada"),
     SETTINGS("Configurações e diagnóstico"),
@@ -81,12 +82,14 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         setContent {
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+            var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
             fun selectProfile(next:String?) {
                 if(protectedSessions.securityContext().profileId!=next){
                     pendingReport=null;pendingReportUri=null
                     stopAll()
                     stopEpoch=protectedSessions.bindProfile(next)
                 }
+                if (selectedProfileId != next) adventureStoryId = null
                 selectedProfileId=next
             }
             // Synchronize the restored selection, including activity recreation.
@@ -98,7 +101,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 section = next
             }
 
-            BackHandler(enabled = section != null) { open(null) }
+            fun goBack() = open(if (section == MagicSection.ADVENTURE_SCENES) MagicSection.SCHOOL else null)
+
+            BackHandler(enabled = section != null) { goBack() }
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Color(0xFFE1C17E), surface = Color(0xFF17182C), background = Color(0xFF101322),
             )) {
@@ -110,7 +115,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         }
                         val current = section
                         if (current != null) {
-                            OutlinedButton(onClick = { open(null) }) { Text("Voltar ao início") }
+                            OutlinedButton(onClick = ::goBack) {
+                                Text(if (current == MagicSection.ADVENTURE_SCENES) "Voltar à aventura" else "Voltar ao início")
+                            }
                         }
                         key(current) {
                             Column(
@@ -120,7 +127,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 AccessibleSectionTitle(current?.title ?: "Mundo Magia BR")
                                 when (current) {
                                     null -> {
-                                        for (item in MagicSection.entries) {
+                                        for (item in MagicSection.entries.filterNot { it == MagicSection.ADVENTURE_SCENES }) {
                                             OutlinedButton(
                                                 onClick = { open(item) },
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
@@ -149,6 +156,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
                                             selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
+                                            adventureStoryId = adventureStoryId,
+                                            onOpenAdventureScenes = { storyId ->
+                                                adventureStoryId = storyId
+                                                open(MagicSection.ADVENTURE_SCENES)
+                                            },
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {
@@ -178,6 +190,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                         HorizontalDivider()
                                         SpellLightPanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
+                                    }
+                                    MagicSection.ADVENTURE_SCENES -> {
+                                        ResidentialScenePanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.TV -> {
                                         NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
