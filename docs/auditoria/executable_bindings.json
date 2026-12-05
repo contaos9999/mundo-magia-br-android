@@ -2446,5 +2446,29 @@
     "method": "completedAdventureOpensOnlySceneReviewAndReturnsToSavedMission",
     "scope": "MainActivity abre a área de cenas a partir de missão já concluída em Room, sem solicitar execução ou autorização, e retorna ao progresso local. Execução física e validação de PIN remanescem em testes próprios.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-008",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
+    "scope": "Lumos e Nox após callback controlado atravessam autoridade e TLS produtivos, um comando por feitiço contado pelo servidor Home Assistant e estado confirmado. A entidade de iluminação é virtual e a origem física do gesto ou áudio não foi submetida.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-003",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
+    "scope": "Evento simulado sob grant válido e contexto ausente recusam envio para serviço Home Assistant real; contador do servidor permanece zero nessas tentativas. Origem física e integração de interfaces permanecem fora dessa prova.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-013",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
+    "scope": "A sessão de casa autorizada permite exatamente uma chamada ao Home Assistant por ação aprovada. Simulação, replay e revogação não enviam comandos adicionais. A entidade é virtual e não há sessão de reconhecimento acústico.",
+    "coverage": "PARTIAL"
   }
 ]
