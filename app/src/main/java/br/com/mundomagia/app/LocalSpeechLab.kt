@@ -16,6 +16,9 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import br.com.mundomagia.domain.*
 import java.util.Locale
 
@@ -39,7 +42,13 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private var sessionContext:SecurityContext?=null
     private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY
     private fun microphoneAllowed()=context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
-    private fun recognitionLive(token:Long)=live(token)&&listening&&!speaking&&microphoneAllowed()
+    private val lifecycleOwner=context as? LifecycleOwner
+    private fun foreground()=lifecycleOwner?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED)==true
+    private fun recognitionLive(token:Long)=live(token)&&listening&&!speaking&&microphoneAllowed()&&foreground()
+    private val lifecycleObserver=LifecycleEventObserver{_,event->
+        if(event==Lifecycle.Event.ON_PAUSE&&listening){stop();status="Sessão de voz encerrada ao sair do primeiro plano"}
+    }
+    init{lifecycleOwner?.lifecycle?.addObserver(lifecycleObserver)}
     var listening by mutableStateOf(false);private set
     var speaking by mutableStateOf(false);private set
     private var fallbackUnavailable by mutableStateOf(false)
@@ -57,6 +66,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             if(!listening&&!speaking)return
             if(!live(generation)){stop();status="Contexto de áudio revogado";return}
             if(listening&&!microphoneAllowed()){stop();status="Permissão de microfone revogada";return}
+            if(listening&&!foreground()){stop();status="Sessão de voz encerrada ao sair do primeiro plano";return}
             main.postDelayed(this,50)
         }
     }
@@ -70,7 +80,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val oldPlayer=player;player=null
         runCatching{oldPlayer?.release()}
     }
-    fun close(){closed=true;stop()}
+    fun close(){closed=true;lifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver);stop()}
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
@@ -106,6 +116,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de voz indisponível";return}
         stop()
         if(!microphoneAllowed()){status="Permissão de microfone necessária";return}
+        if(!foreground()){status="Reconhecimento exige tela em primeiro plano";return}
         if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(context)){status="Reconhecimento local indisponível. Use o treino de gestos.";return}
         sessionContext=security
         val token=generation
@@ -128,7 +139,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                     val result = hypothesis?.let { (text, score) -> match(text, score) }
                     val completedContext=sessionContext
                     stop()
-                    if(!microphoneAllowed()||authority.decisionForLocalContext(completedContext)!=PolicyDecision.LOCAL_ONLY)return
+                    if(!microphoneAllowed()||!foreground()||authority.decisionForLocalContext(completedContext)!=PolicyDecision.LOCAL_ONLY)return
                     recognized = result?.let(name)
                     status = result?.let { "Reconhecido: " + name(it) } ?: "Nome desconhecido, ambíguo ou confiança insuficiente."
                     if (result != null && hypothesis != null) onRecognized?.invoke(result, hypothesis.second)

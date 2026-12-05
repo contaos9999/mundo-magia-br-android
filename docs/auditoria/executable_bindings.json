@@ -2422,5 +2422,13 @@
     "method": "cameraPolicyRequiresCurrentContextMotionPermissionAndForeground",
     "scope": "Gate central de câmera/AR usado por CameraEffectsPanel e SpatialArActivity: contexto atual, antigo, inválido, ausente, perfil, política de movimento, permissão e foreground; sem sensor real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-039",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+    "method": "grantedMicrophoneWithoutForegroundCannotStartLocalRecognition",
+    "scope": "Fixture de permissão concedida em laboratório dedicado: consumidor real recusa iniciar reconhecimento sem Activity RESUMED. Não comprova sessão acústica positiva; teste condicionado a mmbCapture.",
+    "coverage": "PARTIAL"
   }
 ]

@@ -124,6 +124,24 @@ class Phase02PrivacyMaterialTest {
         // app-owned directories, not the private storage of the system recognizer.
     }
 
+    @Test fun grantedMicrophoneWithoutForegroundCannotStartLocalRecognition(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        org.junit.Assume.assumeTrue("Dedicated positive-permission fixture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        instrumentation.runOnMainSync{
+            val speech=LocalSpeechLab(ctx,authority)
+            try{
+                speech.listenAuthorized(authority.securityContext()){_,_->fail("Background recognition delivered result")}
+                assertFalse(speech.listening)
+                assertNull(speech.recognized)
+                assertEquals("Reconhecimento exige tela em primeiro plano",speech.status)
+            }finally{speech.close()}
+        }
+    }
+
     @Test fun deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture(){
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
