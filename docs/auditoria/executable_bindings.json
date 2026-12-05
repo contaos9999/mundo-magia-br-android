@@ -2278,5 +2278,21 @@
     "method": "emergencyStopCoordinatesLiveSceneQueueAndRealPersistedScheduleEvenOnLocalFailure",
     "scope": "Coordenador usado pelo botão de emergência, fila real ResidentialGrant com porta controlada, programação cifrada e WorkManager reais fora do horário; revoga contexto e registro mesmo em falha de cleanup, recusa novas operações. Falta prova UI e ocorrência ativa via transporte real.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-003",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
+    "scope": "Fronteira produtiva ArmedLightSession.executeAuthorized impede transporte antes da criação do adaptador para eventos simulados, grants ausentes/incorretos e contextos inválidos. TLS real em fixture e uma escrita com leitura de retorno mediante evento callback injetado. Reconhecimento acústico, Caster BLE e fluxo UI integral ainda não provados.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-013",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
+    "scope": "Fronteira produtiva ArmedLightSession.executeAuthorized impede transporte antes da criação do adaptador para eventos simulados, grants ausentes/incorretos e contextos inválidos. TLS real em fixture e uma escrita com leitura de retorno mediante evento callback injetado. Reconhecimento acústico, Caster BLE e fluxo UI integral ainda não provados.",
+    "coverage": "PARTIAL"
   }
 ]

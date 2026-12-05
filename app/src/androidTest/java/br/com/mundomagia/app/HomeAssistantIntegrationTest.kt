@@ -141,6 +141,84 @@ class HomeAssistantIntegrationTest {
         }finally{a.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
     }
 
+    @Test fun simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite(){
+        val entity="light.mmb_voice_fixture"
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}
+            .filterIsInstance<Inet4Address>().firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})
+        val host=checkNotNull(local.hostAddress)
+        val cert=HeldCertificate.Builder().commonName("voice dispatch fixture").rsa2048().addSubjectAlternativeName(host).build()
+        val serverTls=HandshakeCertificates.Builder().heldCertificate(cert).build().sslContext()
+        val clientTls=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val workers=Executors.newSingleThreadExecutor()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val secret="isolated-voice-fixture".toCharArray()
+        try{
+            (serverTls.serverSocketFactory.createServerSocket(0,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=8000
+                val base="https://"+host+":"+server.localPort
+                val target=checkNotNull(LightTarget.parse(LightProvider.HOME_ASSISTANT,base,entity))
+                val endpoint=checkNotNull(HomeEndpoint.parse(base,entity))
+                val bound=voiceLightTarget(target,LightOperation.ON,"")
+                val scope=ProtectedScope.VOICE_LIGHT
+                val now=SystemClock.elapsedRealtime()
+                val event=VoiceLightEvent("synthetic-event","lumos",.99,Source.SIMULATED,now)
+                var created=0
+                fun attempt(source:VoiceLightEvent,grant:ProtectedSessionAuthority.Grant?,context:SecurityContext?,t:LightTarget=target):HomeObservation=
+                    ArmedLightSession(t,now,LightOperation.ON).executeAuthorized(source,SystemClock.elapsedRealtime(),true,authority,grant,context,""){active->
+                        created++
+                        HaLightAdapter(HomeAssistantTransport(secret,active,clientTls,HomeRequestGate(authority,checkNotNull(grant),scope,bound,context)))
+                    }
+                assertEquals(HomeResult.BLOCKED,attempt(event,null,authority.securityContext()).result)
+                val wrong=checkNotNull(authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,bound,true,true))
+                assertEquals(HomeResult.BLOCKED,attempt(event.copy(source=Source.REAL),wrong,authority.securityContext()).result)
+                authority.revoke(wrong)
+                val g=checkNotNull(authority.issue(authority.generation(),scope,bound,true,true))
+                val live=authority.securityContext()
+                assertEquals(HomeResult.BLOCKED,attempt(event,g,live).result)
+                assertEquals(HomeResult.BLOCKED,attempt(event.copy(source=Source.REAL),g,live.copy(schemaVersion=0)).result)
+                assertEquals(HomeResult.BLOCKED,attempt(event.copy(source=Source.REAL),g,live,checkNotNull(LightTarget.parse(LightProvider.HOME_ASSISTANT,base,"light.other"))).result)
+                assertEquals(0,created)
+                val peer=workers.submit<Boolean>{
+                    for(path in listOf("POST "+endpoint.powerPath(true),"GET "+endpoint.statePath)){
+                        (server.accept() as SSLSocket).use{socket->
+                            socket.soTimeout=5000;socket.startHandshake()
+                            val reader=socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                            check(reader.readLine()?.startsWith(path+" ")==true)
+                            var length=0;var bearer=false
+                            while(true){
+                                val line=reader.readLine()?:error("Incomplete request")
+                                if(line.isEmpty())break
+                                if(line=="Authorization: Bearer "+String(secret))bearer=true
+                                if(line.substringBefore(':').equals("Content-Length",true))length=line.substringAfter(':').trim().toInt()
+                            }
+                            check(bearer)
+                            if(path.startsWith("POST")){
+                                check(length in 1..256)
+                                val raw=CharArray(length);var offset=0
+                                while(offset<raw.size){val n=reader.read(raw,offset,raw.size-offset);check(n>0);offset+=n}
+                                check(org.json.JSONObject(String(raw)).getString("entity_id")==entity)
+                            }
+                            val body=if(path.startsWith("GET"))org.json.JSONObject().put("entity_id",entity).put("state","on").toString().toByteArray()else ByteArray(0)
+                            socket.outputStream.write(("HTTP/1.1 200 OK\r\nContent-Length: "+body.size+"\r\nConnection: close\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                            socket.outputStream.write(body);socket.outputStream.flush()
+                        }
+                    }
+                    server.soTimeout=1200
+                    try{server.accept().use{};false}catch(_:SocketTimeoutException){true}
+                }
+                // Synthetic callback injection tests the downstream authorization boundary,
+                // not physical speech or the acoustic recognizer.
+                val fresh=event.copy(source=Source.REAL,issuedAt=SystemClock.elapsedRealtime())
+                assertEquals(HomeObservation(HomeResult.CONFIRMED,"on"),attempt(fresh,g,live))
+                assertEquals(HomeResult.BLOCKED,attempt(fresh,g,live).result)
+                authority.revoke(g)
+                assertEquals(HomeResult.BLOCKED,attempt(fresh,g,live).result)
+                assertEquals(1,created)
+                assertTrue("Unexpected additional physical transport",peer.get(5,TimeUnit.SECONDS))
+            }
+        }finally{authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
+    }
+
     @Test fun revocationCancelsAlreadyDispatchedRequestWithoutConfirmingOrRepeating() {
         // Real local TLS transport, independent of the external HA fixture.
         // A delivered POST may already affect the device; only confirmation and

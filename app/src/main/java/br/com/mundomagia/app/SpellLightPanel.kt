@@ -28,7 +28,7 @@ import java.util.UUID
         if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){ask=false;permission.launch(Manifest.permission.RECORD_AUDIO);return}
         val secret=token.toCharArray();val pass=pin.toCharArray();val cert=fingerprint;val op=expected
         val access = ProtectedScope.VOICE_LIGHT
-        val boundTarget = protectedActionTarget(target.provider.name, target.base, target.resource, op.name, cert.lowercase())
+        val boundTarget = voiceLightTarget(target,op,cert)
         ask=false;token="";pin="";busy=true;onStopAll()
         val generation = authority.generation()
         scope.launch {
@@ -41,26 +41,24 @@ import java.util.UUID
                     if (authority.generation() == generation) status = "Autorização recusada."
                     return@launch
                 }
-                val permitted = { authority.allows(authorized, access, boundTarget) }
+                val security=authority.securityContext()
+                val permitted = { authority.decisionForContext(authorized,access,boundTarget,security)==PolicyDecision.ALLOW }
                 val armed=ArmedLightSession(target,SystemClock.elapsedRealtime(),op)
                 var event:VoiceLightEvent?=null
-                speech.listen { spell,confidence->event=VoiceLightEvent(UUID.randomUUID().toString(),spell.id,confidence.toDouble(),Source.REAL,SystemClock.elapsedRealtime()) }
+                speech.listenAuthorized(security) { spell,confidence->event=VoiceLightEvent(UUID.randomUUID().toString(),spell.id,confidence.toDouble(),Source.REAL,SystemClock.elapsedRealtime()) }
                 status="Sessão única armada. Diga "+if(op==LightOperation.ON)"Lumos." else "Nox."
                 val start=SystemClock.elapsedRealtime()
                 while(permitted()&&speech.listening&&SystemClock.elapsedRealtime()-start<12000)delay(50)
                 val e=event
-                val accepted=e?.let{armed.consume(it,SystemClock.elapsedRealtime(),verified,permitted())}
-                if (accepted == null || !authority.beginOnce(authorized,access,boundTarget)) {
-                    armed.revoke()
-                    if (authority.generation() == generation) status = "Nenhum comando autorizado."
-                    return@launch
-                }
-                val gate=HomeRequestGate(authority,authorized,access,boundTarget)
-                val adapter=if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,permitted,gate) else HaLightAdapter(secret,permitted,gate)
+                val gate=HomeRequestGate(authority,authorized,access,boundTarget,security)
                 val result=withContext(Dispatchers.IO){
-                    if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,permitted,gate))HomeObservation(HomeResult.BLOCKED,null)
-                    else LightDispatch.execute(target,accepted,adapter,permitted)
+                    armed.executeAuthorized(e,SystemClock.elapsedRealtime(),verified,authority,authorized,security,cert){active->
+                        if(target.provider==LightProvider.MATTER_VIA_HOME_ASSISTANT&&!MatterRegistry.verify(target,secret,active,gate))null
+                        else if(target.provider==LightProvider.PHILIPS_HUE)HueLightAdapter(secret,cert,active,gate)
+                        else HaLightAdapter(secret,active,gate)
+                    }
                 }
+                armed.revoke()
                 if(permitted())status=when(result.result){HomeResult.CONFIRMED->"Estado confirmado: "+result.state;HomeResult.BLOCKED->"Ação bloqueada: autorização ou vínculo Matter não confirmado.";else->"Sem confirmação. Nenhum reenvio."}
             } catch (e: CancellationException) {
                 throw e

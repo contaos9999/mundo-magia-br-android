@@ -17,6 +17,8 @@ data class LightTarget private constructor(val provider:LightProvider,val base:S
     }
 }
 enum class LightOperation { ON, OFF }
+fun voiceLightTarget(target:LightTarget,operation:LightOperation,certificate:String):String =
+    protectedActionTarget(target.provider.name,target.base,target.resource,operation.name,certificate.lowercase())
 data class VoiceLightEvent(val id:String,val spellId:String,val confidence:Double,val source:Source,val issuedAt:Long)
 class ArmedLightSession(private val target:LightTarget,private val armedAt:Long,private val expected:LightOperation){
     private var consumed=false
@@ -26,6 +28,20 @@ class ArmedLightSession(private val target:LightTarget,private val armedAt:Long,
         val op=when(event.spellId){"lumos"->LightOperation.ON;"nox"->LightOperation.OFF;else->null}?:return null
         if(op!=expected)return null
         consumed=true;return op
+    }
+    /** Only this one-shot boundary may accept a voice event and construct the
+     * interactive transport. Simulation events cannot enter it, even with a live PIN grant. */
+    fun executeAuthorized(event:VoiceLightEvent?,now:Long,pinVerified:Boolean,
+        authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?,
+        certificate:String,createAdapter:(()->Boolean)->LightAdapter?):HomeObservation{
+        val bound=voiceLightTarget(target,expected,certificate)
+        val scope=ProtectedScope.VOICE_LIGHT
+        val active={authority.decisionForContext(grant,scope,bound,security)==PolicyDecision.ALLOW}
+        val op=event?.let{consume(it,now,pinVerified,active())}
+            ?:return HomeObservation(HomeResult.BLOCKED,null)
+        if(!authority.beginOnceForContext(grant,scope,bound,security)||!active())return HomeObservation(HomeResult.BLOCKED,null)
+        val adapter=createAdapter(active)?:return HomeObservation(HomeResult.BLOCKED,null)
+        return LightDispatch.execute(target,op,adapter,active)
     }
     fun target()=target
 }
