@@ -63,6 +63,20 @@ class Phase02PrivacyMaterialTest {
         }
     }
 
+    @Test fun uidAttributionPositiveControl(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        org.junit.Assume.assumeTrue("Isolated attribution fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(ctx.applicationInfo.uid,android.os.Process.myUid())
+        // UDP only to local loopback; no external service or user data.
+        for(host in listOf("127.0.0.1","::1")){
+            val payload=byteArrayOf(0x4d,0x4d,0x42,0x02)
+            java.net.DatagramSocket().use{socket->
+                socket.send(java.net.DatagramPacket(payload,payload.size,java.net.InetAddress.getByName(host),9))
+            }
+        }
+    }
+
     @Test fun authorizedMicrophoneSessionIsLocalAndLeavesNoNewAudioFiles(){
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
@@ -85,7 +99,9 @@ class Phase02PrivacyMaterialTest {
                 instrumentation.runOnMainSync{ready=lab!!.listening&&lab!!.status=="Fale apenas o nome de um feitiço"}
                 if(!ready)Thread.sleep(25)
             }
-            assertTrue("On-device provider did not report microphone readiness",ready)
+            var providerStatus=""
+            instrumentation.runOnMainSync{providerStatus=lab!!.status}
+            assertTrue("On-device provider did not report microphone readiness: "+providerStatus,ready)
             Thread.sleep(750)
             instrumentation.runOnMainSync{a.revokeAll()}
             var stopped=false
