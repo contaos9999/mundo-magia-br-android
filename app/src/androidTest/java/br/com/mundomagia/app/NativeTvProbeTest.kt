@@ -60,6 +60,34 @@ class NativeTvProbeTest{
         }finally{a.revokeAll();workers.shutdownNow()}
     }
 
+    @Test fun atvOperationRejectsWrongContextScopeTargetAndReplayBeforeConsumer(){
+        val a=ProtectedSessionAuthority{1000L}
+        a.bindProfile("atv-fixture")
+        val ctx=a.securityContext()
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV,"192.168.123.17","a".repeat(64)))
+        val bound=protectedActionTarget(target.brand.name,target.ip,target.fingerprint,AtvAction.READ.name)
+        val scope=ProtectedScope.TV_READ
+        val grant=checkNotNull(a.issue(a.generation(),scope,bound,true,true))
+        var active=true
+        fun gate(security:SecurityContext?,g:ProtectedSessionAuthority.Grant?=grant,
+            access:ProtectedScope=scope,destination:String=bound)=AtvOperationGate(a,g,security,access,destination){active}
+        for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),
+            ctx.copy(generation=-1),ctx.copy(profileId="other"))){
+            assertFalse(gate(bad).begin())
+        }
+        assertFalse(gate(ctx,null).begin())
+        assertFalse(gate(ctx,access=ProtectedScope.TV_POWER).begin())
+        assertFalse(gate(ctx,destination="other").begin())
+        active=false;assertFalse(gate(ctx).begin());active=true
+        val valid=gate(ctx)
+        assertFalse(valid.allowed())
+        assertTrue(valid.begin());assertTrue(valid.allowed())
+        assertFalse(valid.begin());assertFalse(gate(ctx).begin())
+        a.revoke(grant)
+        assertFalse(valid.allowed())
+        assertFalse(gate(ctx).begin())
+    }
+
     @Test fun restrictedEndpointAndSamsungResponse(){
         val pin="a".repeat(64)
         assertEquals(8002,NativeTvEndpoint.parse(NativeTvBrand.SAMSUNG,"192.168.1.2",pin)?.brand?.port)

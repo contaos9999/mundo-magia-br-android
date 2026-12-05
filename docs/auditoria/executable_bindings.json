@@ -2342,5 +2342,13 @@
     "method": "localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress",
     "scope": "Porta produtiva de persistência da aventura valida perfil/contexto, rejeita versão/ausência/revogação, permite retomada e conclusão local sem grant residencial. Cena opcional e execução UI ainda não comprovadas.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "atvOperationRejectsWrongContextScopeTargetAndReplayBeforeConsumer",
+    "scope": "Porta de autorização usada por AtvNativePanel antes de pareamento/leitura/energia/revogação; captura contexto original, escopo/destino, ausência, versões, uso único e revogação. Não exercita socket Remote v2 nem prova estado físico.",
+    "coverage": "PARTIAL"
   }
 ]

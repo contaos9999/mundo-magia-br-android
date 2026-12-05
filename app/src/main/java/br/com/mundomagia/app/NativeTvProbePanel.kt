@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicReference
     Button(enabled=!busy,onClick={
         val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
                 val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}
-        val pass=pin.toCharArray();pin="";busy=true;onStopAll();val generation=authority.generation();sessionEpoch=generation;active.set(true)
+        val pass=pin.toCharArray();pin="";busy=true;onStopAll();val security=authority.securityContext();val generation=security.generation;sessionEpoch=generation;active.set(true)
         val access=ProtectedScope.TV_READ
         val bound=protectedActionTarget(target.brand.name,target.ip,target.fingerprint,"read")
         scope.launch{
@@ -36,7 +36,6 @@ import java.util.concurrent.atomic.AtomicReference
         try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
             val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
-            val security=authority.securityContext()
             val result=withContext(Dispatchers.IO){NativeTvProbe.probeAuthorized(target,trust,authority,issued,security){active.get()}}
             if(active.get()&&authority.generation()==generation)status=when(result){NativeTvObservation.ON->"API informa ligado.";NativeTvObservation.OFF->"API informa desligado.";NativeTvObservation.STANDBY->"API informa espera.";NativeTvObservation.TLS_ONLY->"TLS com certificado conferido; sem confirmação de controle.";NativeTvObservation.UNKNOWN->"Resposta sem estado confiável.";NativeTvObservation.UNAVAILABLE->"Consulta indisponível ou não autorizada."}
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');active.set(false);busy=false}}
@@ -50,7 +49,7 @@ import java.util.concurrent.atomic.AtomicReference
                 confirmOff=false
                 val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
                 val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}
-                val pass=pin.toCharArray();val secret=pairingToken.toCharArray();pin="";pairingToken="";busy=true;onStopAll();val generation=authority.generation();sessionEpoch=generation;active.set(true)
+                val pass=pin.toCharArray();val secret=pairingToken.toCharArray();pin="";pairingToken="";busy=true;onStopAll();val security=authority.securityContext();val generation=security.generation;sessionEpoch=generation;active.set(true)
                 val access=ProtectedScope.TV_POWER
                 val bound=protectedActionTarget(target.brand.name,target.ip,target.fingerprint,"off")
                 scope.launch{
@@ -58,7 +57,6 @@ import java.util.concurrent.atomic.AtomicReference
                 try{
                     val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                     val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
-                    val security=authority.securityContext()
                     val permitted={active.get()&&authority.decisionForContext(issued,access,bound,security)==PolicyDecision.ALLOW}
                     val result=withContext(Dispatchers.IO){SamsungRemote.off(target,trust,secret,verified,true,permitted,
                         dispatch={send->authority.dispatchForContext(issued,access,bound,security,send)},
