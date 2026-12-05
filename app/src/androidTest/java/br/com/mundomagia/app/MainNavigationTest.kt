@@ -239,6 +239,8 @@ class MainNavigationTest {
     }
 
     @Test fun virtualCameraStreamsInForegroundAndDoesNotResumeAfterPause() {
+        org.junit.Assume.assumeTrue("Dedicated virtual camera fixture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbVirtualCamera") == "true")
         val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         val activity = compose.activity
         val permission = android.Manifest.permission.CAMERA

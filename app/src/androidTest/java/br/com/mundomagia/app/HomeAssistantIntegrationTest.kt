@@ -157,6 +157,8 @@ class HomeAssistantIntegrationTest {
     }
 
     @Test fun activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches() {
+        org.junit.Assume.assumeTrue("Dedicated active-schedule fixture",
+            InstrumentationRegistry.getArguments().getString("mmbScheduleSafety") == "true")
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val assets = instrumentation.context.assets
         val certificate = assets.open("mmb-ha-ci.pem").use {

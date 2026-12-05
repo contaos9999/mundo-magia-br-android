@@ -2470,5 +2470,61 @@
     "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
     "scope": "A sessão de casa autorizada permite exatamente uma chamada ao Home Assistant por ação aprovada. Simulação, replay e revogação não enviam comandos adicionais. A entidade é virtual e não há sessão de reconhecimento acústico.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches",
+    "scope": "WorkManager real chega ao Home Assistant pela ocorrência autorizada. Parada revoga e cancela o trabalho ativo; ID revogado e janela fechada não geram novo pedido. CA efêmera restrita ao host de laboratório no APK debug.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-019",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown",
+    "scope": "Interface real de revisão de cena exige confirmação específica antes de autorizar desligamento de TV virtual.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown",
+    "scope": "Prova complementar do controle na interface de cenas compartilhada com a aventura; o retorno ao progresso local tem teste separado.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-009",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "virtualMixedSceneReportsTvFailureAndNeverSendsTheRemainingAction",
+    "scope": "Motor autorizado e adaptador HTTPS produtivos: luz confirmada, rejeição explícita da TV virtual, sumário de falha parcial e ausência de envio seguinte ou repetição.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-001",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing",
+    "scope": "MainActivity com varinha simulada: calibração, gesto básico, efeito em LED virtual e recusa de toque incompleto. Diagnóstico e rede têm evidência separada.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-063",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "virtualCameraStreamsInForegroundAndDoesNotResumeAfterPause",
+    "scope": "CameraX real em primeiro plano com câmera virtual, stream ativo observado e sessão encerrada ao pausar, sem retomada automática.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-041",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.PackagedNarrationTest",
+    "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
+    "scope": "Consumidor real com MediaPlayer, inventário empacotado, recusa de contexto ausente, anterior, inválido e revogado. Evidência do laboratório de narração nas quatro APIs; depende da variante com clipes.",
+    "coverage": "PARTIAL"
   }
 ]

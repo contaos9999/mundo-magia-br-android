@@ -3,6 +3,7 @@ set -euo pipefail
 umask 077
 tests=br.com.mundomagia.app.HomeAssistantIntegrationTest
 debug_fixture=false
+runner_args=()
 case "${1:-}" in
   "") [[ $# == 0 ]] || exit 2 ;;
   --armed-light-only)
@@ -13,6 +14,7 @@ case "${1:-}" in
     [[ $# == 1 ]] || exit 2
     tests+='#activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches,br.com.mundomagia.app.MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown'
     debug_fixture=true
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbScheduleSafety=true")
     ;;
   *) exit 2 ;;
 esac
@@ -85,4 +87,4 @@ if [[ $# == 0 ]]; then
     "$fixture/certificate.pem" "$fixture/key.pem" "$assets/mmb-ha-ci-token.txt" | tee alexa-ha-evidence.txt
 fi
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon \
-  "-Pandroid.testInstrumentationRunnerArguments.class=$tests"
+  "-Pandroid.testInstrumentationRunnerArguments.class=$tests" "${runner_args[@]}"

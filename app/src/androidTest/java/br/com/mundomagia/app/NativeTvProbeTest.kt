@@ -88,6 +88,106 @@ class NativeTvProbeTest{
         assertFalse(gate(ctx).begin())
     }
 
+    @Test fun virtualAndroidTvPairsReportsStateAndAcceptsOnlyAuthorizedPower() = kotlinx.coroutines.runBlocking {
+        val local = checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>().firstOrNull { TvWire.privateIp(it.hostAddress.orEmpty()) != null })
+        val host = checkNotNull(local.hostAddress)
+        val serverIdentity = HeldCertificate.Builder().commonName("Virtual Android TV")
+            .rsa2048().addSubjectAlternativeName(host).build()
+        val hash = MessageDigest.getInstance("SHA-256").digest(serverIdentity.certificate.encoded)
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        val target = checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.ANDROID_TV, host, hash))
+        val trust = PinnedTvTrust(target, serverIdentity.certificate)
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val authority = ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val executor = Executors.newSingleThreadExecutor()
+
+        fun gate(access: ProtectedScope, operation: String): Pair<ProtectedSessionAuthority.Grant, AtvOperationGate> {
+            val bound = protectedActionTarget(target.brand.name, target.ip, target.fingerprint, operation)
+            val live = authority.securityContext()
+            val grant = checkNotNull(authority.issue(live.generation, access, bound, true, true))
+            val gate = AtvOperationGate(authority, grant, live, access, bound) { true }
+            assertTrue(gate.begin())
+            return grant to gate
+        }
+
+        try {
+            val identity = AtvNative.key(target, create = true).certificate as java.security.cert.X509Certificate
+            val clientKey = identity.publicKey as java.security.interfaces.RSAPublicKey
+            val serverKey = serverIdentity.certificate.publicKey as java.security.interfaces.RSAPublicKey
+            val digest = MessageDigest.getInstance("SHA-256")
+            for (number in listOf(clientKey.modulus, clientKey.publicExponent, serverKey.modulus, serverKey.publicExponent)) {
+                val bytes = number.toByteArray()
+                digest.update(if (bytes.first() == 0.toByte()) bytes.copyOfRange(1, bytes.size) else bytes)
+            }
+            digest.update(byteArrayOf(0x12, 0x34))
+            val expectedSecret = digest.digest()
+            val fixtureCode = "%02X1234".format(expectedSecret.first().toInt() and 255)
+            val factory = HandshakeCertificates.Builder().heldCertificate(serverIdentity).addTrustedCertificate(identity)
+                .build().sslContext().serverSocketFactory
+            (factory.createServerSocket(target.brand.port, 1, local) as SSLServerSocket).use { pairing ->
+                (factory.createServerSocket(6466, 1, local) as SSLServerSocket).use { remote ->
+                    for (listener in listOf(pairing, remote)) {
+                        listener.needClientAuth = true
+                        listener.soTimeout = 10000
+                    }
+                    val peer = executor.submit<Boolean> {
+                        (pairing.accept() as SSLSocket).use { socket ->
+                            socket.soTimeout = 5000
+                            socket.startHandshake()
+                            check(socket.session.peerCertificates.first().encoded.contentEquals(identity.encoded))
+                            fun respond(clientTag: Int, serverTag: Int, payload: ByteArray = byteArrayOf()) {
+                                AtvProtocol.ack(AtvProtocol.frame(socket.inputStream), clientTag)
+                                AtvProtocol.send(socket.outputStream, AtvProtocol.pairing(serverTag, payload))
+                            }
+                            respond(10, 11)
+                            respond(20, 20, AtvProtocol.bytes(2, AtvProtocol.number(1, 3) + AtvProtocol.number(2, 6)))
+                            respond(30, 31)
+                            val submitted = AtvProtocol.ack(AtvProtocol.frame(socket.inputStream), 40)
+                            check(AtvProtocol.child(AtvProtocol.decode(submitted), 1)?.contentEquals(expectedSecret) == true)
+                            AtvProtocol.send(socket.outputStream, AtvProtocol.pairing(41, byteArrayOf()))
+                        }
+                        (remote.accept() as SSLSocket).use { socket ->
+                            socket.soTimeout = 5000
+                            socket.startHandshake()
+                            check(socket.session.peerCertificates.first().encoded.contentEquals(identity.encoded))
+                            AtvProtocol.send(socket.outputStream, AtvProtocol.bytes(1, AtvProtocol.number(1, 35)))
+                            val configured = AtvProtocol.decode(AtvProtocol.frame(socket.inputStream))
+                            check(AtvProtocol.value(AtvProtocol.decode(checkNotNull(AtvProtocol.child(configured, 1))), 1) == 35L)
+                            AtvProtocol.send(socket.outputStream, AtvProtocol.bytes(2, byteArrayOf()))
+                            val active = AtvProtocol.decode(AtvProtocol.frame(socket.inputStream))
+                            check(AtvProtocol.value(AtvProtocol.decode(checkNotNull(AtvProtocol.child(active, 2))), 1) == 35L)
+                            AtvProtocol.send(socket.outputStream, AtvProtocol.bytes(40, AtvProtocol.number(1, 1)))
+                            val command = AtvProtocol.decode(AtvProtocol.frame(socket.inputStream))
+                            val key = AtvProtocol.decode(checkNotNull(AtvProtocol.child(command, 10)))
+                            check(AtvProtocol.value(key, 1) == 223L && AtvProtocol.value(key, 2) == 3L)
+                            AtvProtocol.send(socket.outputStream, AtvProtocol.bytes(40, byteArrayOf()))
+                            check(socket.inputStream.read() == -1)
+                        }
+                        remote.soTimeout = 1200
+                        try { remote.accept().use {}; false } catch (_: SocketTimeoutException) { true }
+                    }
+                    val (pairGrant, pairGate) = gate(ProtectedScope.TV_PAIR, "pair")
+                    assertTrue(AtvNative.pair(context, target, trust, true, pairGate::allowed) { fixtureCode })
+                    authority.revoke(pairGrant)
+                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.SLEEP, true, pairGate::allowed))
+                    val (powerGrant, powerGate) = gate(ProtectedScope.TV_POWER, AtvAction.SLEEP.name)
+                    assertEquals(AtvResult.STATE_CONFIRMED,
+                        AtvNative.operate(context, target, trust, AtvAction.SLEEP, true, powerGate::allowed))
+                    authority.revoke(powerGrant)
+                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.SLEEP, true, powerGate::allowed))
+                    assertTrue(AtvNative.revoke(context, target, true))
+                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.READ, true) { true })
+                    assertTrue("Unexpected socket after local revocation", peer.get(5, TimeUnit.SECONDS))
+                }
+            }
+        } finally {
+            authority.revokeAll()
+            AtvNative.revoke(context, target, true)
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun restrictedEndpointAndSamsungResponse(){
         val pin="a".repeat(64)
         assertEquals(8002,NativeTvEndpoint.parse(NativeTvBrand.SAMSUNG,"192.168.1.2",pin)?.brand?.port)
