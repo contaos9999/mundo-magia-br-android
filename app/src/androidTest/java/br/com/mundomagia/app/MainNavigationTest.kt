@@ -1,5 +1,12 @@
 package br.com.mundomagia.app
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.UiAutomation
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -32,44 +39,12 @@ class MainNavigationTest {
         val automation=instrumentation.uiAutomation
         val info=automation.serviceInfo
         val originalFlags=info.flags
-        info.flags=originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        info.flags = originalFlags or AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
+            AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         automation.serviceInfo=info
         try{
             compose.onNodeWithText("Iniciar missão espacial").performScrollTo().performClick()
-            val controllers=setOf("com.android.permissioncontroller","com.google.android.permissioncontroller")
-            val denyIds=listOf("permission_deny_button","permission_deny_and_dont_ask_again_button")
-            val deadline=android.os.SystemClock.elapsedRealtime()+15000
-            var clicked=false
-            while(!clicked&&android.os.SystemClock.elapsedRealtime()<deadline){
-                val root=automation.rootInActiveWindow
-                if(root!=null){
-                    try{
-                        val pkg=root.packageName?.toString()
-                        if(pkg in controllers){
-                            for(id in denyIds){
-                                val nodes=root.findAccessibilityNodeInfosByViewId("$pkg:id/$id")
-                                try{
-                                    for(node in nodes){
-                                        if(node.isVisibleToUser&&node.isEnabled&&node.isClickable&&
-                                            node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)){
-                                            clicked=true;break
-                                        }
-                                    }
-                                }finally{
-                                    @Suppress("DEPRECATION")
-                                    nodes.forEach{it.recycle()}
-                                }
-                                if(clicked)break
-                            }
-                        }
-                    }finally{
-                        @Suppress("DEPRECATION")
-                        root.recycle()
-                    }
-                }
-                if(!clicked)android.os.SystemClock.sleep(100)
-            }
-            assertTrue("Native Android camera denial control was not activated",clicked)
+            tapSystemCameraDenial(automation)
             val returnDeadline=android.os.SystemClock.elapsedRealtime()+10000
             var resumed=false
             while(!resumed&&android.os.SystemClock.elapsedRealtime()<returnDeadline){
@@ -97,6 +72,58 @@ class MainNavigationTest {
         }
         // The disposable emulator keeps camera denied. No shell permission
         // mutation or cleanup can kill the Activity or mask the real result.
+    }
+
+    @Suppress("DEPRECATION")
+    private fun tapSystemCameraDenial(automation: UiAutomation) {
+        val controllers = setOf("com.android.permissioncontroller", "com.google.android.permissioncontroller")
+        val denyIds = setOf("permission_deny_button", "permission_deny_and_dont_ask_again_button",
+            "permission_deny_dont_ask_again_button")
+        val observedIds = sortedSetOf<String>()
+        val deadline = SystemClock.elapsedRealtime() + 15000
+
+        fun findDenial(node: AccessibilityNodeInfo): Rect? {
+            val id = node.viewIdResourceName
+            if (id != null) observedIds.add(id)
+            if (id?.substringAfterLast('/') in denyIds && node.isVisibleToUser && node.isEnabled && node.isClickable) {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (!bounds.isEmpty) return bounds
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                val bounds = try { findDenial(child) } finally { child.recycle() }
+                if (bounds != null) return bounds
+            }
+            return null
+        }
+
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val windows = automation.windows
+            try {
+                for (window in windows) {
+                    if (!window.isActive && !window.isFocused) continue
+                    val root = window.root ?: continue
+                    val bounds = try {
+                        if (root.packageName?.toString() in controllers) findDenial(root) else null
+                    } finally { root.recycle() }
+                    if (bounds == null) continue
+                    val downTime = SystemClock.uptimeMillis()
+                    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
+                            bounds.exactCenterX(), bounds.exactCenterY(), 0)
+                        try {
+                            event.source = InputDevice.SOURCE_TOUCHSCREEN
+                            assertTrue("Native camera denial touch was not delivered", automation.injectInputEvent(event, true))
+                        } finally { event.recycle() }
+                    }
+                    return
+                }
+            } finally {
+                windows.forEach { it.recycle() }
+            }
+            SystemClock.sleep(100)
+        }
+        fail("Visible native camera denial control was not found; PermissionController resource IDs: $observedIds")
     }
 
     @Test fun completedAdventureOpensOnlySceneReviewAndReturnsToSavedMission() {
