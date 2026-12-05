@@ -212,7 +212,7 @@ class MainNavigationTest {
         try {
             val vault = ParentPinVault(context)
             assertFalse("Fixture must own the parent PIN namespace", vault.enrolled())
-            assertTrue(vault.enroll(pin, pin.copyOf()))
+            assertTrue(vault.enroll(pin.copyOf(), pin.copyOf()))
             assertEquals("off", transport.read(endpoint))
             assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
             kotlinx.coroutines.runBlocking {
