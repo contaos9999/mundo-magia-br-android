@@ -2316,7 +2316,7 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.MainNavigationTest",
     "method": "spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback",
-    "scope": "MainActivity real solicita permissão de câmera antes de abrir AR. Android real com flags USER_FIXED/USER_SET de recusa em emulador descartável, verifica granted=false, callback real de RequestPermission recusado, três símbolos 2D concluídos e permissão continua negada. Não testa clique manual no diálogo nem ARCore.",
+    "scope": "MainActivity real solicita permissão de câmera antes de abrir AR. Aciona botão de recusa do PermissionController nativo por ID de recurso, confirma retorno da Activity e callback real de RequestPermission, três símbolos 2D concluídos e permissão permanece negada. Sem mutação de flags do pacote e sem alegação de ARCore físico.",
     "coverage": "COMPLETE"
   }
 ]

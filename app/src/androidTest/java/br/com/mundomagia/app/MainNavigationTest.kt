@@ -23,25 +23,65 @@ class MainNavigationTest {
         val permission=android.Manifest.permission.CAMERA
         val denied=android.content.pm.PackageManager.PERMISSION_DENIED
         assertEquals("Clean emulator must not pregrant camera",denied,ctx.checkSelfPermission(permission))
-        // Model a real Android "do not ask again" denial on a clean disposable
-        // emulator. Exercise the platform RequestPermission result, not a
-        // mocked result, UI label matching, or simulated permission.
+        compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
+        compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+        compose.waitUntil(10000){compose.onAllNodes(hasText("Iniciar missão espacial")).fetchSemanticsNodes().isNotEmpty()}
+        // PermissionController is a different window/process. Do not change
+        // package permission flags under a running Activity or ask Compose to
+        // find a system dialog. Interact with the real native denial control.
         val automation=instrumentation.uiAutomation
-        fun shell(command:String):String=android.os.ParcelFileDescriptor.AutoCloseInputStream(
-            automation.executeShellCommand(command)).bufferedReader().use{it.readText()}
-        val pkg=ctx.packageName
-        check(pkg=="br.com.mundomagia.app")
-        fun cameraPermissionLine()=shell("dumpsys package $pkg").lineSequence()
-            .firstOrNull{it.contains("android.permission.CAMERA: granted=")}.orEmpty()
+        val info=automation.serviceInfo
+        val originalFlags=info.flags
+        info.flags=originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        automation.serviceInfo=info
         try{
-            val result=shell("pm set-permission-flags $pkg $permission user-set user-fixed")
-            assertTrue("Permission flags command: "+result,result.isBlank())
-            val flags=cameraPermissionLine()
-            assertTrue("Missing real Android denial flags: "+flags,flags.contains("granted=false")&&flags.contains("USER_FIXED"))
-            compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
-            compose.waitUntil(5000){compose.onAllNodes(hasText("Iniciar missão espacial")).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Iniciar missão espacial").performScrollTo().performClick()
-            compose.waitUntil(10000){compose.onAllNodes(hasText("Câmera recusada; modo 2D permanece disponível.")).fetchSemanticsNodes().isNotEmpty()}
+            val controllers=setOf("com.android.permissioncontroller","com.google.android.permissioncontroller")
+            val denyIds=listOf("permission_deny_button","permission_deny_and_dont_ask_again_button")
+            val deadline=android.os.SystemClock.elapsedRealtime()+15000
+            var clicked=false
+            while(!clicked&&android.os.SystemClock.elapsedRealtime()<deadline){
+                val root=automation.rootInActiveWindow
+                if(root!=null){
+                    try{
+                        val pkg=root.packageName?.toString()
+                        if(pkg in controllers){
+                            for(id in denyIds){
+                                val nodes=root.findAccessibilityNodeInfosByViewId("$pkg:id/$id")
+                                try{
+                                    for(node in nodes){
+                                        if(node.isVisibleToUser&&node.isEnabled&&node.isClickable&&
+                                            node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)){
+                                            clicked=true;break
+                                        }
+                                    }
+                                }finally{
+                                    @Suppress("DEPRECATION")
+                                    nodes.forEach{it.recycle()}
+                                }
+                                if(clicked)break
+                            }
+                        }
+                    }finally{
+                        @Suppress("DEPRECATION")
+                        root.recycle()
+                    }
+                }
+                if(!clicked)android.os.SystemClock.sleep(100)
+            }
+            assertTrue("Native Android camera denial control was not activated",clicked)
+            val returnDeadline=android.os.SystemClock.elapsedRealtime()+10000
+            var resumed=false
+            while(!resumed&&android.os.SystemClock.elapsedRealtime()<returnDeadline){
+                instrumentation.runOnMainSync{
+                    resumed=compose.activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                }
+                if(!resumed)android.os.SystemClock.sleep(100)
+            }
+            assertTrue("MainActivity did not resume after permission denial",resumed)
+            compose.waitUntil(10000){
+                runCatching{compose.onAllNodes(hasText("Câmera recusada; modo 2D permanece disponível.")).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
+            }
             compose.onNodeWithText("Modo 2D disponível sem câmera.").performScrollTo().assertIsDisplayed()
             assertEquals(denied,ctx.checkSelfPermission(permission))
             compose.onNodeWithText("Missão espacial concluída.").assertDoesNotExist()
@@ -51,9 +91,12 @@ class MainNavigationTest {
             compose.onNodeWithText("Missão 2D concluída.").performScrollTo().assertIsDisplayed()
             assertEquals(denied,ctx.checkSelfPermission(permission))
         }finally{
-            val restored=shell("pm clear-permission-flags $pkg $permission user-set user-fixed")
-            assertTrue("Permission flags cleanup: "+restored,restored.isBlank())
+            val restored=automation.serviceInfo
+            restored.flags=originalFlags
+            automation.serviceInfo=restored
         }
+        // The disposable emulator keeps camera denied. No shell permission
+        // mutation or cleanup can kill the Activity or mask the real result.
     }
 
     @Test fun actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation(){
