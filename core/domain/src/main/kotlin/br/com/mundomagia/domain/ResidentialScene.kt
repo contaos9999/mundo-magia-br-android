@@ -40,7 +40,8 @@ interface ResidentialPort {
     fun write(step:ResidentialStep):Boolean
 }
 /** A one-shot in-memory grant. Never serialized, scheduled in background or restored on restart. */
-class ResidentialGrant(private val scene:ResidentialScene,private val start:Long) {
+class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
+    private val scene=scene.copy(steps=scene.steps.toList())
     private var consumed=false
     /** Interactive scene consumer: bind every step and readback to the original
      * grant and versioned context; the scheduled path has a separate durable gate. */

@@ -2294,5 +2294,13 @@
     "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
     "scope": "Fronteira produtiva ArmedLightSession.executeAuthorized impede transporte antes da criação do adaptador para eventos simulados, grants ausentes/incorretos e contextos inválidos. TLS real em fixture e uma escrita com leitura de retorno mediante evento callback injetado. Reconhecimento acústico, Caster BLE e fluxo UI integral ainda não provados.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-010",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation",
+    "scope": "Botão real do MainActivity, sessão de simulação real, programação cifrada real fora da janela da ocorrência e revogação persistente; bloqueio após parada. Complementa coordenador e fila; ocorrência de rede ativa ainda não provada.",
+    "coverage": "PARTIAL"
   }
 ]
