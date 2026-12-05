@@ -134,18 +134,27 @@ done
 # Leave the network enabled; disabling it would not prove absence of attempts.
 uid_reset
 start offline
-adb -s "$serial" shell am instrument -w -e mmbCapture true -e class "$test" "$runner" | tee "$out/instrumentation.txt"
+instrumentation_status=(0 0)
+adb -s "$serial" shell am instrument -w -e mmbCapture true -e class "$test" "$runner" | tee "$out/instrumentation.txt" || instrumentation_status=("${PIPESTATUS[@]}")
 # Include a bounded post-operation window; do not stop on a merely queued callback.
 sleep 3
 stop offline
 uid_snapshot offline
 adb -s "$serial" shell dumpsys speech_recognition > "$out/recognition-manager-after.txt" 2>&1 || true
 sha256sum "$out/control.pcap" "$out/offline.pcap" > "$out/sha256.txt"
-# Keep counters and PCAP even if the test itself failed.
-grep -Eq '^OK \([1-9][0-9]* tests?\)' "$out/instrumentation.txt"
-if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$out/instrumentation.txt"; then exit 1; fi
 count="$(wc -l < "$out/offline-ip.txt")"
-printf 'test=%s\nobserved_device_ip_packets=%s\n' "$test" "$count" > "$out/result.txt"
+printf 'test=%s\nobserved_device_ip_packets=%s\ninstrumentation_adb_exit=%s\ninstrumentation_tee_exit=%s\n' \
+  "$test" "$count" "${instrumentation_status[@]}" > "$out/result.txt"
+for stats in "$out/control-capture-stats.txt" "$out/offline-capture-stats.txt"; do
+  grep -Eq '^0 packets? dropped by kernel' "$stats" || { echo "UNADJUDICATED: packet drop statistics unavailable or nonzero" >> "$out/result.txt"; exit 1; }
+done
+# Verify the instrumentation only after collecting its network evidence.
+if (( instrumentation_status[0] != 0 || instrumentation_status[1] != 0 )) ||
+   ! grep -Eq '^OK \(1 test\)[[:space:]]*$' "$out/instrumentation.txt" ||
+   grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$out/instrumentation.txt"; then
+  echo "UNADJUDICATED: exact instrumentation test did not succeed" >> "$out/result.txt"
+  exit 1
+fi
 # Every selected UID must have one readable, zero-packet rule in both families.
 # No inference about delegated DNS/system services or the provider's private files.
 for tool in "${uidTools[@]}"; do
@@ -162,6 +171,3 @@ if [[ "$count" != 0 ]]; then
   exit 1
 fi
 echo 'ZERO OBSERVED DEVICE IP PACKETS IN THIS CAPTURE WINDOW ONLY.' | tee -a "$out/result.txt"
-for stats in "$out/control-capture-stats.txt" "$out/offline-capture-stats.txt"; do
-  grep -Eq '^0 packets? dropped by kernel' "$stats" || { echo "UNADJUDICATED: packet drop statistics unavailable or nonzero" >> "$out/result.txt"; exit 1; }
-done
