@@ -1,0 +1,92 @@
+name: Phase 02 Android camera denial verification
+on:
+  push:
+    branches: [ci/phase02-camera-5282f9a]
+
+permissions:
+  contents: read
+
+jobs:
+  android-api35:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CANDIDATE: 5282f9a6578f84cfee4128f39185a1b0b1f9e0b9
+      SELECTED_TESTS: 'br.com.mundomagia.app.MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate and record provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$CANDIDATE"
+          test "$(git diff --name-only "$CANDIDATE" HEAD)" = '.github/workflows/phase02-selective-android.yml'
+          mkdir -p phase02-evidence
+          printf 'candidate=%s\ncheckout=%s\nrun=%s\nattempt=%s\napi=35\ntests=%s\n' \
+            "$CANDIDATE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$SELECTED_TESTS" > phase02-evidence/provenance.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Provision Android API 35
+        run: bash scripts/prepare_android_emulator.sh 35
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_gradle_checked.sh "-Pandroid.testInstrumentationRunnerArguments.class=$SELECTED_TESTS" :app:connectedDebugAndroidTest --no-daemon
+      - name: Verify exact test receipts
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from collections import Counter
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          expected = set(os.environ["SELECTED_TESTS"].split(","))
+          observed = Counter()
+          bad = set()
+          results = Path("app/build/outputs/androidTest-results/connected")
+          for path in sorted(results.rglob("TEST-*.xml")):
+              for case in ET.parse(path).iter("testcase"):
+                  key = f"{case.get('classname')}#{case.get('name')}"
+                  observed[key] += 1
+                  if any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                      bad.add(key)
+          lines = []
+          for key in sorted(expected | observed.keys()):
+              status = "UNEXPECTED" if key not in expected else "MISSING" if not observed[key] else "FAIL_OR_SKIP" if key in bad else "DUPLICATE" if observed[key] != 1 else "PASS"
+              lines.append(f"{status} {key}")
+          report = "\n".join(lines) + "\n"
+          Path("phase02-evidence").mkdir(exist_ok=True)
+          Path("phase02-evidence/test-verdicts.txt").write_text(report)
+          print(report, end="")
+          if bad or observed != Counter(expected):
+              raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase02-camera-api35
+          path: |
+            phase02-evidence/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
