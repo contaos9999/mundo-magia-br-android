@@ -1,0 +1,77 @@
+name: Phase 02 isolated wand packet capture
+on:
+  push:
+    branches: [ci/phase02-wand-isolated-5bda65c]
+
+permissions:
+  contents: read
+
+jobs:
+  android-api35:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CANDIDATE: 5bda65ca84acc6b37d53d810fffd7d261713df66
+      SELECTED_TESTS: 'br.com.mundomagia.app.MainNavigationTest#virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify candidate and record provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$CANDIDATE"
+          test "$(git diff --name-only "$CANDIDATE" HEAD)" = '.github/workflows/phase02-selective-android.yml'
+          mkdir -p phase02-evidence
+          printf 'candidate=%s\ncheckout=%s\nrun=%s\nattempt=%s\napi=35\ntests=%s\n' \
+            "$CANDIDATE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$SELECTED_TESTS" > phase02-evidence/provenance.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Prepare packet capture utility
+        run: |
+          if ! command -v tcpdump >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tcpdump
+          fi
+      - name: Enable hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Provision Android API 35
+        run: bash scripts/prepare_android_emulator.sh 35
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_phase02_virtual_joined.sh --wand-only
+      - name: Verify isolated wand receipts
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=phase02-evidence/wand-capture
+          grep -Fx "test=$SELECTED_TESTS" "$dir/result.txt"
+          grep -Fx 'observed_device_ip_packets=0' "$dir/result.txt"
+          grep -Eq '^OK \(1 test\)$' "$dir/instrumentation.txt"
+          grep -Fx 'wand_capture_exit=0' phase02-evidence/joined-status.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase02-wand-isolated-api35
+          path: |
+            phase02-evidence/
+            app/build/outputs/androidTest-results/connected/
+          if-no-files-found: error
