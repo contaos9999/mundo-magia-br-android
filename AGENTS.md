@@ -45,6 +45,8 @@ O desenvolvimento será organizado em missões delimitadas, com objetivos claros
 
 A autonomia não autoriza execução indefinida, consumo improdutivo ou repetição de atividades concluídas.
 
+Por determinação expressa do titular de 05/12/2026, toda a parte autônoma deverá prosseguir sem intervenção humana ordinária, inclusive nas etapas de revisão técnica e certificação virtual de cada fase. Não solicitar parecer humano a cada fase. Impedimentos que exijam autorização exclusiva, acesso indisponível ou cumprimento de proteção técnica obrigatória serão registrados como bloqueados, sem simular autorização; prosseguir nas missões independentes possíveis.
+
 4. PROTOCOLO ANTICICLO
 
 É expressamente proibido:
@@ -123,6 +125,8 @@ Workflow aprovado não equivale a homologação integral.
 
 Mocks, simuladores e evidências sintéticas não substituem validações reais quando estas forem exigidas.
 
+A certificação virtual das fases durante a parte autônoma exige evidência virtual por critério, adjudicação individual, gates cumulativos aplicáveis e revisão técnica assistida por IA, com o SHA examinado, a procedência e os limites de cada prova. Não exige parecer humano independente nesta etapa. A campanha física consolidada, o parecer humano independente e a homologação final ficam para depois da conclusão da parte autônoma. Pendências adiadas, inclusive as acústicas já registradas, permanecem expressas, sem aprovação inferida e sem redução das matrizes originais.
+
 9. INDICADORES DE PRODUTIVIDADE
 
 A eficiência do desenvolvimento será medida prioritariamente por:
@@ -164,9 +168,17 @@ Nenhum agente poderá declarar o checkpoint atualizado sem confirmação efetiva
 
 Preservar as proteções das branches, revisões obrigatórias, credenciais, permissões, auditorias e controles existentes.
 
-Nenhum agente poderá aprovar o próprio trabalho, contornar revisões obrigatórias ou realizar merge mediante redução dos critérios de segurança.
+Nenhum agente poderá aprovar o próprio trabalho como revisão independente, contornar revisões obrigatórias ou realizar merge mediante redução dos critérios de segurança.
 
-Alterações nesta governança dependem de autorização expressa do titular e revisão protegida.
+11.1. REGRA CANÔNICA DE REVISÃO DURANTE A PARTE AUTÔNOMA — determinação do titular de 05/12/2026
+
+Até a conclusão da parte autônoma, os pareceres das fases deverão ser registrados exclusivamente como **revisão técnica assistida por IA**. O agente revisor deve avaliar evidências, alterações, riscos, testes e critérios, registrar o SHA exato, o escopo, as ressalvas, a conclusão favorável ou desfavorável e os impedimentos, preferencialmente em missão de auditoria separada e sem escrita no código examinado. Quando autorizado, o registro pode ser publicado pela conta Edivan5002, explicitando a assistência de IA; a autoria da conta não converte o parecer em revisão humana independente.
+
+A revisão humana independente de Edivan5002 será realizada de forma consolidada somente após a conclusão da parte autônoma, antes da homologação definitiva e da entrega final. Não solicitar intervenção humana ordinária para aprovação intermediária. A evidência técnica favorável pode fundamentar a certificação virtual no seu escopo e o avanço entre fases, sem fingir aprovação humana nem antecipar a certificação final.
+
+Preservar integralmente as regras de proteção de branches, required checks, required reviews e demais permissões efetivas do GitHub. O parecer assistido não substitui aprovação humana exigida por proteção técnica nem autoriza o agente a aprovar o próprio trabalho, dispensar verificações ou criar bypass. Quando a proteção impedir um merge intermediário sem intervenção humana, manter o candidato e seus checkpoints em staging/branch de trabalho, prosseguir no desenvolvimento autônomo quando tecnicamente possível e registrar a integração protegida como pendente. A promoção final deverá respeitar todos os gates efetivos e o parecer independente consolidado.
+
+Alterações nesta governança dependem de autorização expressa do titular e revisão protegida. Este aditamento foi expressamente determinado pelo titular e deve ser preservado na próxima integração protegida, sem modificar regras de proteção para antecipá-la.
 
 12. IMPEDIMENTOS EXTERNOS
 
@@ -178,7 +190,7 @@ Todos os testes físicos deverão ser concentrados, sempre que tecnicamente poss
 
 13. CONCLUSÃO DEFINITIVA
 
-O desenvolvimento somente será considerado concluído após comprovação material dos requisitos originais, homologação cumulativa, revisão técnica, merge protegido e geração do APK definitivo.
+A conclusão da parte autônoma será registrada separadamente da conclusão definitiva do projeto, com evidências virtuais adjudicadas, pareceres técnicos assistidos por IA, gates aplicáveis e pendências de campanha física e revisão humana independente. O desenvolvimento definitivo somente será considerado concluído após comprovação material dos requisitos originais, homologação cumulativa, campanha física consolidada, parecer humano independente, merge protegido e geração do APK definitivo.
 
 14. VINCULAÇÃO UNIVERSAL
 
@@ -193,5 +205,6 @@ Todo agente que delegar atividades deverá transmitir estas regras aos respectiv
 Vigência: Após publicação e integração protegida ao repositório oficial.
 
 Determinação do titular: 01/12/2026.
+Aditamento canônico autorizado em 05/12/2026: revisão técnica assistida por IA durante a parte autônoma; revisão humana independente consolidada somente ao final.
 
 GOVERNANÇA CANÔNICA 2.0 — MUNDO MAGIA BR
