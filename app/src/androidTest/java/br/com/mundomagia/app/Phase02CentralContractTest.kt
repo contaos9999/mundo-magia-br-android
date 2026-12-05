@@ -73,6 +73,33 @@ class Phase02CentralContractTest {
         }
     }
 
+    @Test fun bleConnectionCleanupNeverRebindsASelectionToNewProfileOrGeneration(){
+        val context=ApplicationProvider.getApplicationContext<AndroidContext>()
+        val a=ProtectedSessionAuthority{1000L}
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync{
+            val lab=BleLab(context,a)
+            try{
+                a.bindProfile("first")
+                val selected=a.securityContext()
+                assertTrue(lab.resetLinkForConnection(selected))
+                a.bindProfile("second")
+                assertFalse(lab.resetLinkForConnection(selected))
+                assertEquals("Seleção Bluetooth expirada; busque novamente.",lab.state)
+                assertFalse(lab.connecting)
+                assertFalse(lab.canReconnect)
+                assertFalse(lab.caster.authorized)
+                val current=a.securityContext()
+                assertTrue(lab.resetLinkForConnection(current))
+                a.revokeAll()
+                assertFalse(lab.resetLinkForConnection(current))
+                assertFalse(lab.resetLinkForConnection(null))
+                assertFalse(lab.connecting)
+                assertTrue(lab.devices.isEmpty())
+            }finally{lab.disconnect()}
+        }
+    }
+
     @Test fun castSelectionCannotAuthorizeFramesAndReceiverReplacementIsDenied(){
         val a=ProtectedSessionAuthority{1000L}
         val app="fixture-app"

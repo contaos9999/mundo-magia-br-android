@@ -113,12 +113,22 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     }
     private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
     private fun closeGatt(){connecting=false;caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+    // The selected device belongs to the original scan/connection context.
+    // Cleanup may revoke a Caster grant and advance the central generation.
+    internal fun resetLinkForConnection(selectedContext:SecurityContext?):Boolean{
+        disconnect()
+        if(authority.decisionForLocalContext(selectedContext)!=PolicyDecision.LOCAL_ONLY){
+            state="Seleção Bluetooth expirada; busque novamente.";return false
+        }
+        linkContext=selectedContext
+        return true
+    }
     fun connect(peripheral: Peripheral){
         if(connecting)return
+        val selectedContext=linkContext
         if(!contextLive()||!allowed()||(peripheral !in devices&&peripheral!==previous)){state="Seleção Bluetooth expirada; busque novamente.";return}
-        disconnect(); inventory=emptyList()
-        linkContext=authority.securityContext()
-        if(!contextLive()||!allowed()){state="Permissão revogada";return}
+        if(!resetLinkForConnection(selectedContext))return
+        if(!contextLive()||!allowed()){disconnect();state="Permissão revogada";return}
         previous=peripheral;connecting=true;canReconnect=false
         state="Conectando ao dispositivo selecionado"
         try {
