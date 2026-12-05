@@ -180,9 +180,18 @@ def restore(mode,out):
     require(os.environ.get("GITHUB_REPOSITORY")==REPO,"unexpected repository")
     event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr=event.get("pull_request",{})
-    require(pr.get("number")==20 and pr.get("head",{}).get("ref")=="feat/mmbr-fase-02b-02g"
-            and pr.get("head",{}).get("repo",{}).get("full_name")==REPO
-            and "ci:full" not in {x["name"] for x in pr.get("labels",[])},"not authorized reuse scope")
+    pr_scope = (pr.get("number") == 20 and pr.get("head", {}).get("ref") == "feat/mmbr-fase-02b-02g"
+                and pr.get("head", {}).get("repo", {}).get("full_name") == REPO
+                and "ci:full" not in {x["name"] for x in pr.get("labels", [])})
+    lab_ref = "refs/heads/ci/phase02-context-7f3ce61"
+    lab_scope = (mode in {"sdk-arm", "sdk-x64"}
+                 and os.environ.get("GITHUB_EVENT_NAME") == "push"
+                 and os.environ.get("GITHUB_REF") == lab_ref and event.get("ref") == lab_ref
+                 and event.get("repository", {}).get("full_name") == REPO
+                 and event.get("after") == os.environ.get("GITHUB_SHA")
+                 and subprocess.check_output(["git", "rev-parse", "HEAD^"], text=True).strip()
+                     == "7f3ce61c6e52d17ed0357139becbdab39f1abb4e")
+    require(pr_scope or lab_scope, "not authorized reuse scope")
     inputs(mode)
     run_id,artifact_id,name,digest=ARTIFACTS[mode]
     run=api("/actions/runs/"+str(run_id))
