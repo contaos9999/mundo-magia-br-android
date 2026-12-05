@@ -2,11 +2,17 @@
 set -euo pipefail
 umask 077
 tests=br.com.mundomagia.app.HomeAssistantIntegrationTest
+debug_fixture=false
 case "${1:-}" in
   "") [[ $# == 0 ]] || exit 2 ;;
   --armed-light-only)
     [[ $# == 1 ]] || exit 2
     tests+='#armedLumosAndNoxEachWriteOnceToRealHomeAssistant'
+    ;;
+  --residential-safety-only)
+    [[ $# == 1 ]] || exit 2
+    tests+='#activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches,br.com.mundomagia.app.MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown'
+    debug_fixture=true
     ;;
   *) exit 2 ;;
 esac
@@ -14,10 +20,16 @@ image=ghcr.io/home-assistant/home-assistant:2026.11.3
 fixture="$(mktemp -d -t mmb-ha.XXXXXXXX)"
 assets=app/src/androidTest/assets
 mkdir -p "$assets"
-container="mmb-ha-$RANDOM-$$"
+container="mmb-ha-$RANDOM-$"
+debug_overlay=app/src/debug
+created_debug_overlay=false
 cleanup() {
   docker rm -f "$container" >/dev/null 2>&1 || true
   rm -f "$assets/mmb-ha-ci.pem" "$assets/mmb-ha-ci-token.txt"
+  if [[ "$created_debug_overlay" == true ]]; then
+    rm -f "$debug_overlay/AndroidManifest.xml" "$debug_overlay/res/raw/mmb_ha_ci.pem" "$debug_overlay/res/xml/mmb_ha_lab_network.xml"
+    rmdir "$debug_overlay/res/raw" "$debug_overlay/res/xml" "$debug_overlay/res" "$debug_overlay" || true
+  fi
   # Home Assistant writes private files as container root in this temporary bind mount.
   sudo -n rm -rf -- "$fixture"
 }
@@ -48,6 +60,26 @@ if [ "$ready" != true ]; then
 fi
 cp "$fixture/certificate.pem" "$assets/mmb-ha-ci.pem"
 docker exec "$container" cat /config/mmb_fixture_token > "$assets/mmb-ha-ci-token.txt"
+if [[ "$debug_fixture" == true ]]; then
+  # Only the disposable debug APK trusts the ephemeral test CA for the emulator host.
+  mkdir "$debug_overlay"
+  created_debug_overlay=true
+  mkdir -p "$debug_overlay/res/raw" "$debug_overlay/res/xml"
+  cp "$fixture/certificate.pem" "$debug_overlay/res/raw/mmb_ha_ci.pem"
+  cat > "$debug_overlay/AndroidManifest.xml" <<'LAB_MANIFEST'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/mmb_ha_lab_network" />
+</manifest>
+LAB_MANIFEST
+  cat > "$debug_overlay/res/xml/mmb_ha_lab_network.xml" <<'LAB_NETWORK'
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">10.0.2.2</domain>
+        <trust-anchors><certificates src="@raw/mmb_ha_ci" /></trust-anchors>
+    </domain-config>
+</network-security-config>
+LAB_NETWORK
+fi
 if [[ $# == 0 ]]; then
   PYTHONDONTWRITEBYTECODE=1 python3 integrations/alexa/https_lab.py \
     "$fixture/certificate.pem" "$fixture/key.pem" "$assets/mmb-ha-ci-token.txt" | tee alexa-ha-evidence.txt

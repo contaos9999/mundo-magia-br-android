@@ -156,6 +156,119 @@ class HomeAssistantIntegrationTest {
         }
     }
 
+    @Test fun activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val assets = instrumentation.context.assets
+        val certificate = assets.open("mmb-ha-ci.pem").use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+        }
+        val tls = HandshakeCertificates.Builder().addTrustedCertificate(certificate).build()
+        val token = assets.open("mmb-ha-ci-token.txt").bufferedReader().use { it.readText().trim().toCharArray() }
+        val context = instrumentation.targetContext.applicationContext
+        val appPrefs = context.getSharedPreferences("lighting_schedule_v1", android.content.Context.MODE_PRIVATE)
+        val definitions = context.getSharedPreferences("residential_scene_defs", android.content.Context.MODE_PRIVATE)
+        val prior = definitions.getStringSet("definitions", null)?.toSet()
+        val vault = LightingScheduleVault(context)
+        val work = androidx.work.WorkManager.getInstance(context)
+        val uniqueWork = "mmb-lighting-schedule"
+        val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val base = "https://10.0.2.2:8444"
+        val startedCounter = "counter.mmb_schedule_started"
+        val finishedCounter = "counter.mmb_schedule_finished"
+
+        fun count(entity: String): Int {
+            val conn = java.net.URL("$base/api/states/$entity")
+                .openConnection(java.net.Proxy.NO_PROXY) as javax.net.ssl.HttpsURLConnection
+            try {
+                conn.sslSocketFactory = tls.sslSocketFactory()
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 3000
+                conn.readTimeout = 3000
+                conn.setRequestProperty("Authorization", "Bearer " + String(token))
+                assertEquals(200, conn.responseCode)
+                return org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() }).getString("state").toInt()
+            } finally { conn.disconnect() }
+        }
+
+        fun await(label: String, timeout: Long = 20000, condition: () -> Boolean) {
+            val deadline = SystemClock.elapsedRealtime() + timeout
+            do {
+                if (condition()) return
+                SystemClock.sleep(75)
+            } while (SystemClock.elapsedRealtime() < deadline)
+            fail(label)
+        }
+
+        fun install(windowOpen: Boolean): String {
+            val wall = System.currentTimeMillis()
+            val mono = SystemClock.elapsedRealtime()
+            val due = wall - wall % 60000
+            val at = java.time.Instant.ofEpochMilli(due).atZone(java.time.ZoneOffset.UTC)
+            val minute = at.hour * 60 + at.minute
+            val windowStart = (minute + if (windowOpen) 0 else 720) % 1440
+            val window = SceneWindow(windowStart, (windowStart + 20) % 1440, "UTC")
+            val scene = ResidentialScene("Schedule CI", SceneProvider.HA, base,
+                listOf(ResidentialStep("light.mmb_schedule_light", true)), window)
+            val age = wall - due + 1000
+            assertTrue("Emulator uptime too short to construct a due schedule", mono >= age)
+            val plan = LightingSchedule(scene, minute, setOf(at.dayOfWeek.value), wall - age, mono - age,
+                LightingScheduleVault.boot(context))
+            assertEquals(windowOpen, plan.due(wall, mono, plan.boot, 0) != null)
+            assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
+            val scope = ProtectedScope.SCHEDULE_INSTALL
+            val target = scheduleInstallTarget(plan, "")
+            val grant = checkNotNull(authority.issue(authority.generation(), scope, target, true, true))
+            try {
+                assertTrue(vault.installAuthorized(plan, token, "", vault.generation(),
+                    authority, grant, authority.securityContext()) { true })
+            } finally { authority.revoke(grant) }
+            return checkNotNull(appPrefs.getString("id", null))
+        }
+
+        fun runOnce(id: String) {
+            val request = androidx.work.OneTimeWorkRequestBuilder<LightingScheduleWorker>()
+                .setInputData(androidx.work.workDataOf("id" to id)).build()
+            work.enqueue(request).result.get(10, TimeUnit.SECONDS)
+            await("Scheduled worker did not finish") {
+                work.getWorkInfoById(request.id).get(2, TimeUnit.SECONDS)?.state ==
+                    androidx.work.WorkInfo.State.SUCCEEDED
+            }
+        }
+
+        try {
+            vault.revoke()
+            val before = count(startedCounter)
+            val finished = count(finishedCounter)
+            val active = install(windowOpen = true)
+            await("The real WorkManager occurrence never reached Home Assistant", 30000) {
+                count(startedCounter) > before
+            }
+            assertEquals(before + 1, count(startedCounter))
+            assertEquals("The server fixture finished before revocation", finished, count(finishedCounter))
+            assertEquals(EmergencyStopCoordinator.Result(true, true), EmergencyStopCoordinator.stop(authority, vault) {})
+            await("The active WorkManager occurrence was not cancelled") {
+                work.getWorkInfosForUniqueWork(uniqueWork).get(2, TimeUnit.SECONDS)
+                    .none { !it.state.isFinished }
+            }
+            assertFalse(vault.active(active))
+            assertNull(vault.read(active))
+            runOnce(active)
+            val blocked = install(windowOpen = false)
+            runOnce(blocked)
+            assertTrue(vault.active(blocked))
+            assertEquals(0L, appPrefs.getLong("claim", -1))
+            assertEquals("Revoked or out-of-window work reached Home Assistant", before + 1, count(startedCounter))
+        } finally {
+            authority.revokeAll()
+            vault.revoke()
+            work.cancelUniqueWork(uniqueWork).result.get(10, TimeUnit.SECONDS)
+            val restore = definitions.edit()
+            if (prior == null) restore.remove("definitions") else restore.putStringSet("definitions", prior)
+            restore.commit()
+            token.fill('\u0000')
+        }
+    }
+
     @Test fun m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest(){
         val entity="light.mmb_context_fixture"
         val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()

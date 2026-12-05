@@ -16,7 +16,16 @@ counter:
     initial: 0
     restore: false
 
+  mmb_schedule_started:
+    initial: 0
+    restore: false
+  mmb_schedule_finished:
+    initial: 0
+    restore: false
+
 input_boolean:
+  mmb_schedule_power:
+    name: Scheduled virtual light
   mmb_test_power:
     name: Mundo Magia CI light
   mmb_other_power:
@@ -54,3 +63,22 @@ template:
           - action: input_boolean.turn_off
             target:
               entity_id: input_boolean.mmb_other_power
+      - name: MMB schedule light
+        default_entity_id: light.mmb_schedule_light
+        unique_id: mmb_schedule_light
+        state: "{{ is_state('input_boolean.mmb_schedule_power', 'on') }}"
+        turn_on:
+          - action: counter.increment
+            target:
+              entity_id: counter.mmb_schedule_started
+          - delay: '00:00:04'
+          - action: input_boolean.turn_on
+            target:
+              entity_id: input_boolean.mmb_schedule_power
+          - action: counter.increment
+            target:
+              entity_id: counter.mmb_schedule_finished
+        turn_off:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.mmb_schedule_power

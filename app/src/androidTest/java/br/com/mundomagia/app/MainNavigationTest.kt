@@ -168,6 +168,36 @@ class MainNavigationTest {
         }
     }
 
+    @Test fun sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown() {
+        val context = compose.activity.applicationContext
+        val definitions = context.getSharedPreferences("residential_scene_defs", android.content.Context.MODE_PRIVATE)
+        val original = definitions.getStringSet("definitions", null)?.toSet()
+        val fixture = ResidentialScene("Cena virtual de TV", SceneProvider.HA, "https://10.0.2.2:8444",
+            listOf(ResidentialStep("light.mmb_fixture_light", true), ResidentialStep("media_player.mmb_tv", false)),
+            SceneWindow(0, 1439, "UTC"))
+        val review = "Revisar execução manual"
+        val confirm = "Autorizar uma vez"
+        try {
+            assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(fixture))).commit())
+            compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
+            compose.onNodeWithText(fixture.name).performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(review).performScrollTo().performClick()
+            compose.onNodeWithText("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.").assertIsDisplayed()
+            compose.onNodeWithText(confirm).assertIsNotEnabled()
+            compose.onNodeWithText("Cancelar").assertIsDisplayed().performClick()
+            compose.onNodeWithText(confirm).assertDoesNotExist()
+            compose.onNodeWithText(review).performScrollTo().performClick()
+            compose.onNodeWithText(confirm).assertIsNotEnabled()
+            compose.onNodeWithText("Cancelar").performClick()
+            compose.onNodeWithText("Carregada; nenhuma ação enviada.").performScrollTo().assertIsDisplayed()
+        } finally {
+            val restore = definitions.edit()
+            if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
+            restore.commit()
+        }
+    }
+
     @Test fun actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation(){
         val ctx=compose.activity.applicationContext
         val vault=LightingScheduleVault(ctx)
