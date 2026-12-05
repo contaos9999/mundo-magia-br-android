@@ -55,3 +55,7 @@ Duelo LAN entre dois celulares sem infraestrutura: TLS 1.2/1.3 padrão, certific
 Inventário funcional individual dos 40 módulos: `INVENTARIO_FUNCIONAL.md` e `functional_inventory.json`; IDs e caminhos conferidos na árvore do HEAD, 80 RF vinculados e 16 RNF relacionados. Triagem não é auditoria integral nem certificação. LAN passa a encerrar ao mudar rede, sem estado ativo residual; migração 8→9 testa também preservação de feitiço existente.
 
 RCA CI 46565106319: APIs 31/34 falharam em LocalDatabaseTest por builder de teste ainda limitado a Room 8. Logs jobs 142364806686 e 142364806671. A cadeia de migrações explícitas passou a ter fonte única usada pela produção e pelos três testes de migração; sem fallback destrutivo, sem alterar código histórico. Aguardando nova evidência.
+
+## Roteamento de laboratórios da Fase 02
+
+O manifesto `executable_bindings.json` exige XML PASS na suíte normal. Os 11 vínculos exclusivos dos laboratórios especializados ficam em `phase02_dedicated_bindings.json`, com recibos de origem ou lacuna explícita. A consolidação normal mantém esses vínculos como PENDING e indica adjudicação separada obrigatória; não é certificação virtual. Ver `fase-02-adjudicacao-virtual.md` para as lacunas e o gate. Nenhuma regra COMPLETE foi transferida e nenhuma prova foi dispensada.

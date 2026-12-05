@@ -3,9 +3,9 @@
 import json, os, pathlib, subprocess, sys, tempfile, unittest, xml.etree.ElementTree as ET
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class CollectorTest(unittest.TestCase):
-    def exercise(self,mode):
+    def exercise(self,mode,stage="jvm"):
         bindings=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
-        methods=sorted({(b["classname"],b["method"]) for b in bindings if b["stage"]=="jvm"})
+        methods=sorted({(b["classname"],b["method"]) for b in bindings if b["stage"]==stage})
         self.assertTrue(methods)
         with tempfile.TemporaryDirectory() as tmp:
             folder=pathlib.Path(tmp);suite=ET.Element("testsuite")
@@ -13,10 +13,14 @@ class CollectorTest(unittest.TestCase):
                 if i==0 and mode=="missing": continue
                 t=ET.SubElement(suite,"testcase",classname=cls,name=method)
                 if i==0 and mode in ("failure","skipped"): ET.SubElement(t,mode)
+            if stage=="android":
+                dedicated=json.loads((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_text())
+                for cls,method in sorted({(b["classname"],b["method"]) for b in dedicated["bindings"]}):
+                    ET.SubElement(ET.SubElement(suite,"testcase",classname=cls,name=method),"skipped")
             ET.ElementTree(suite).write(folder/"fixture.xml",encoding="utf-8")
             output=folder/"report.json"
             env={k:v for k,v in os.environ.items() if k not in ("GITHUB_ACTIONS","GITHUB_SHA","MMB_PR_HEAD","MMB_PR_BASE")}
-            result=subprocess.run([sys.executable,str(ROOT/"scripts/collect_case_evidence.py"),"jvm",str(folder),str(output)],env=env,capture_output=True,text=True)
+            result=subprocess.run([sys.executable,str(ROOT/"scripts/collect_case_evidence.py"),stage,str(folder),str(output)],env=env,capture_output=True,text=True)
             self.assertTrue(output.exists(),result.stderr)
             report=json.loads(output.read_text())
             self.assertEqual(257,len(report["cases"]))
@@ -30,4 +34,21 @@ class CollectorTest(unittest.TestCase):
     def test_missing(self): self.exercise("missing")
     def test_failure(self): self.exercise("failure")
     def test_skipped(self): self.exercise("skipped")
+    def test_android_dedicated_skips_do_not_mask_routine_failures(self):
+        for mode in ("pass","missing","failure","skipped"):
+            with self.subTest(mode=mode): self.exercise(mode,"android")
+    def test_dedicated_routes_preserve_partial_scope(self):
+        regular=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
+        dedicated=json.loads((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_text())
+        key=lambda b:(b["caseId"],b["stage"],b["classname"],b["method"])
+        normal={key(b) for b in regular}
+        special={key(b) for b in dedicated["bindings"]}
+        self.assertEqual(len(normal),len(regular))
+        self.assertEqual(len(special),len(dedicated["bindings"]))
+        self.assertFalse(normal & special)
+        self.assertEqual(11,len(special))
+        self.assertTrue(all(b["coverage"]=="PARTIAL" and b["stage"]=="android" and b["executionRoute"] and b["receiptStatus"] in ("OBSERVED_PASS_REVIEW_REQUIRED","PENDING") for b in dedicated["bindings"]))
+        self.assertTrue(all(b["receipt"].get("artifact") or b["receipt"].get("artifacts") or b["receiptStatus"]=="PENDING" for b in dedicated["bindings"]))
+        self.assertFalse({(b["classname"],b["method"]) for b in regular} & {(b["classname"],b["method"]) for b in dedicated["bindings"]})
+        self.assertEqual(dedicated["originalTotal"],dedicated["routineCount"]+dedicated["dedicatedCount"])
 if __name__=="__main__": unittest.main()

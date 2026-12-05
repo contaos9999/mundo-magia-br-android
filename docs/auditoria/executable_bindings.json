@@ -2400,14 +2400,6 @@
     "coverage": "PARTIAL"
   },
   {
-    "caseId": "E2E-008",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
-    "method": "realHomeAssistantRestrictsDiscoveryAndVerifiesAuthenticatedLightReadback",
-    "scope": "Teste existente condicionado à fixture HA, liga/desliga com leitura de retorno e isolamento de outra entidade; não há prova de execução nessa campanha nem gesto/voz física.",
-    "coverage": "PARTIAL"
-  },
-  {
     "caseId": "E2E-006",
     "stage": "jvm",
     "classname": "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
@@ -2421,14 +2413,6 @@
     "classname": "br.com.mundomagia.domain.VersionedSecurityContextTest",
     "method": "cameraPolicyRequiresCurrentContextMotionPermissionAndForeground",
     "scope": "Gate central de câmera/AR usado por CameraEffectsPanel e SpatialArActivity: contexto atual, antigo, inválido, ausente, perfil, política de movimento, permissão e foreground; sem sensor real.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "T-INT-039",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
-    "method": "grantedMicrophoneWithoutForegroundCannotStartLocalRecognition",
-    "scope": "Fixture de permissão concedida em laboratório dedicado: consumidor real recusa iniciar reconhecimento sem Activity RESUMED. Não comprova sessão acústica positiva; teste condicionado a mmbCapture.",
     "coverage": "PARTIAL"
   },
   {
@@ -2448,38 +2432,6 @@
     "coverage": "PARTIAL"
   },
   {
-    "caseId": "E2E-008",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
-    "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
-    "scope": "Lumos e Nox após callback controlado atravessam autoridade e TLS produtivos, um comando por feitiço contado pelo servidor Home Assistant e estado confirmado. A entidade de iluminação é virtual e a origem física do gesto ou áudio não foi submetida.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "E2E-003",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
-    "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
-    "scope": "Evento simulado sob grant válido e contexto ausente recusam envio para serviço Home Assistant real; contador do servidor permanece zero nessas tentativas. Origem física e integração de interfaces permanecem fora dessa prova.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "E2E-013",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
-    "method": "armedLumosAndNoxEachWriteOnceToRealHomeAssistant",
-    "scope": "A sessão de casa autorizada permite exatamente uma chamada ao Home Assistant por ação aprovada. Simulação, replay e revogação não enviam comandos adicionais. A entidade é virtual e não há sessão de reconhecimento acústico.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "E2E-010",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
-    "method": "activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches",
-    "scope": "WorkManager real chega ao Home Assistant pela ocorrência autorizada. Parada revoga e cancela o trabalho ativo; ID revogado e janela fechada não geram novo pedido. CA efêmera restrita ao host de laboratório no APK debug.",
-    "coverage": "PARTIAL"
-  },
-  {
     "caseId": "E2E-019",
     "stage": "android",
     "classname": "br.com.mundomagia.app.MainNavigationTest",
@@ -2496,35 +2448,11 @@
     "coverage": "PARTIAL"
   },
   {
-    "caseId": "E2E-009",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
-    "method": "virtualMixedSceneReportsTvFailureAndNeverSendsTheRemainingAction",
-    "scope": "Motor autorizado e adaptador HTTPS produtivos: luz confirmada, rejeição explícita da TV virtual, sumário de falha parcial e ausência de envio seguinte ou repetição.",
-    "coverage": "PARTIAL"
-  },
-  {
     "caseId": "E2E-001",
     "stage": "android",
     "classname": "br.com.mundomagia.app.MainNavigationTest",
     "method": "simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing",
     "scope": "MainActivity com varinha simulada: calibração, gesto básico, efeito em LED virtual e recusa de toque incompleto. Diagnóstico e rede têm evidência separada.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "T-INT-063",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.MainNavigationTest",
-    "method": "virtualCameraStreamsInForegroundAndDoesNotResumeAfterPause",
-    "scope": "CameraX real em primeiro plano com câmera virtual, stream ativo observado e sessão encerrada ao pausar, sem retomada automática.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "T-INT-041",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.PackagedNarrationTest",
-    "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
-    "scope": "Consumidor real com MediaPlayer, inventário empacotado, recusa de contexto ausente, anterior, inválido e revogado. Evidência do laboratório de narração nas quatro APIs; depende da variante com clipes.",
     "coverage": "PARTIAL"
   },
   {
@@ -2541,22 +2469,6 @@
     "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
     "method": "androidCastEmitsOnlyAuthorizedFramesForWebReceiver",
     "scope": "Serializador e autorização produtivos emitiram dois quadros com sequência e destino. Recibo cruzado do receptor Web executado em fixture Cast, com verificação de origem, replay e encerramento.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "E2E-016",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.MainNavigationTest",
-    "method": "optionalAdventureSceneExecutesOnlyAfterValidPin",
-    "scope": "Navegação a partir de aventura concluída, PIN inválido não aciona Home Assistant, PIN válido executa a cena virtual e retorno preserva o progresso Room. Requer a fixture TLS e o opt-in da aventura.",
-    "coverage": "PARTIAL"
-  },
-  {
-    "caseId": "E2E-001",
-    "stage": "android",
-    "classname": "br.com.mundomagia.app.MainNavigationTest",
-    "method": "virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture",
-    "scope": "Calibração e gesto simulados, LED virtual e diagnóstico de versão do mesmo MainActivity. A prova externa de captura tem recibo próprio; somente o resultado do Android não prova silêncio de rede.",
     "coverage": "PARTIAL"
   }
 ]
