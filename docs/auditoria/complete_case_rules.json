@@ -586,5 +586,17 @@
       "34",
       "35"
     ]
+  },
+  {
+    "caseId": "E2E-020",
+    "criterion": "Missão AR sem câmera → Fallback 2D funcional; permissão recusada respeitada",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
   }
 ]

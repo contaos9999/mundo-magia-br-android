@@ -17,6 +17,57 @@ import br.com.mundomagia.domain.*
 class MainNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val ctx=compose.activity.applicationContext
+        val permission=android.Manifest.permission.CAMERA
+        val denied=android.content.pm.PackageManager.PERMISSION_DENIED
+        assertEquals("Clean emulator must not pregrant camera",denied,ctx.checkSelfPermission(permission))
+        val automation=instrumentation.uiAutomation
+        val info=automation.serviceInfo
+        val originalFlags=info.flags
+        info.flags=originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
+        automation.serviceInfo=info
+        fun clickNative(matches:(android.view.accessibility.AccessibilityNodeInfo)->Boolean){
+            fun find(node:android.view.accessibility.AccessibilityNodeInfo?):android.view.accessibility.AccessibilityNodeInfo?{
+                if(node==null)return null
+                if(matches(node)&&node.isEnabled&&node.isVisibleToUser)return node
+                for(i in 0 until node.childCount)find(node.getChild(i))?.let{return it}
+                return null
+            }
+            val until=android.os.SystemClock.elapsedRealtime()+10000
+            while(android.os.SystemClock.elapsedRealtime()<until){
+                val node=find(automation.rootInActiveWindow)
+                if(node!=null&&node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return
+                Thread.sleep(100)
+            }
+            fail("Expected native Android control unavailable")
+        }
+        try{
+            compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+            compose.waitUntil(5000){compose.onAllNodes(hasText("Iniciar missão espacial")).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Iniciar missão espacial").performScrollTo().performClick()
+            clickNative{it.packageName?.toString()==ctx.packageName&&it.text?.toString()=="Abrir AR local"}
+            clickNative{
+                val pkg=it.packageName?.toString().orEmpty()
+                pkg in setOf("com.android.permissioncontroller","com.google.android.permissioncontroller")&&
+                    it.viewIdResourceName?.substringAfterLast('/')=="permission_deny_button"
+            }
+            compose.waitUntil(10000){compose.onAllNodes(hasText("Modo 2D disponível sem câmera.")).fetchSemanticsNodes().isNotEmpty()}
+            assertEquals(denied,ctx.checkSelfPermission(permission))
+            compose.onNodeWithText("Missão espacial concluída.").assertDoesNotExist()
+            for(symbol in listOf("Luz imaginária","Escudo imaginário","Flores imaginárias")){
+                compose.onNodeWithText(symbol).performScrollTo().performClick()
+            }
+            compose.onNodeWithText("Missão 2D concluída.").performScrollTo().assertIsDisplayed()
+            assertEquals(denied,ctx.checkSelfPermission(permission))
+        }finally{
+            val restored=automation.serviceInfo
+            restored.flags=originalFlags
+            automation.serviceInfo=restored
+        }
+    }
+
     @Test fun actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation(){
         val ctx=compose.activity.applicationContext
         val vault=LightingScheduleVault(ctx)

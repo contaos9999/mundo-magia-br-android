@@ -2310,5 +2310,13 @@
     "method": "backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials",
     "scope": "Fixture SQLite v4 de dois perfis, migração Room e DataStore real com contexto, backup cifrado/decifrado, credenciais reais sintéticas em Keystore/vault excluídas, restauração e isolamento, revogação e recusa de conflito. Não representa instalação de APK histórico (E2E-023).",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "E2E-020",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback",
+    "scope": "MainActivity real abre missão espacial real, recusa na interface nativa PermissionController por ID de recurso, confirma permissão negada e volta à missão 2D, conclui três símbolos sem conclusão espacial. Não depende de ARCore instalado.",
+    "coverage": "COMPLETE"
   }
 ]
