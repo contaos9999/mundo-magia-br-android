@@ -49,6 +49,54 @@ class OfflineProgressMaterialTest{
         }finally{db.close();ctx.deleteDatabase(name)}
         Unit
     }
+    @Test fun localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val p=UUID.randomUUID().toString();val q=UUID.randomUUID().toString()
+        val name="adventure-context-"+UUID.randomUUID()+".db"
+        fun open()=Room.databaseBuilder(ctx,LocalDatabase::class.java,name).build()
+        var db=open()
+        val a=ProtectedSessionAuthority{1000L}
+        try{
+            db.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"))
+            db.dao().createProfile(ProfileRow(q,"Outro","LEFT"))
+            a.bindProfile(p)
+            val original=a.securityContext()
+            val story=AdventureBook.stories.first()
+            var run=AdventureRun(story)
+            var prior:AdventureSave?=null
+            run.choose(0)
+            val first=run.save()
+            for(bad in listOf(null,original.copy(schemaVersion=0),original.copy(schemaVersion=2),
+                original.copy(generation=-1),original.copy(profileId=q))){
+                assertFalse(AdventureProgress.persistAuthorized(db,p,null,first,a,bad))
+                assertNull(db.dao().adventure(p,story.id))
+            }
+            assertFalse(AdventureProgress.persistAuthorized(db,q,null,first,a,original))
+            assertNull(db.dao().adventure(q,story.id))
+            assertEquals(PolicyDecision.LOCAL_ONLY,a.decisionForLocalContext(original))
+            assertFalse(a.allows(null,ProtectedScope.RESIDENTIAL_SCENE,"fixture"))
+            assertTrue(AdventureProgress.persistAuthorized(db,p,null,first,a,original))
+            prior=first
+            a.revokeAll()
+            run.choose(0)
+            val second=run.save()
+            assertFalse(AdventureProgress.persistAuthorized(db,p,prior,second,a,original))
+            assertEquals(prior,AdventureProgress.checked(checkNotNull(db.dao().adventure(p,story.id))))
+            val refreshed=a.securityContext()
+            assertTrue(AdventureProgress.persistAuthorized(db,p,prior,second,a,refreshed))
+            prior=second
+            db.close();db=open()
+            run=AdventureRun(story,AdventureProgress.checked(checkNotNull(db.dao().adventure(p,story.id))))
+            run.choose(0)
+            assertTrue(run.node.complete)
+            val completed=run.save()
+            assertTrue(AdventureProgress.persistAuthorized(db,p,prior,completed,a,refreshed))
+            assertEquals("end",db.dao().adventure(p,story.id)?.node)
+            assertNull(db.dao().adventure(q,story.id))
+            assertFalse(a.allows(null,ProtectedScope.RESIDENTIAL_SCENE,"fixture"))
+        }finally{a.revokeAll();db.close();ctx.deleteDatabase(name)}
+        Unit
+    }
     @Test fun alternateAdventureEndingsPersistAndLocalModeCompletes()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val name="offline-adventures-"+UUID.randomUUID()+".db"

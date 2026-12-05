@@ -24,9 +24,13 @@ import kotlinx.coroutines.*
     }
     fun change(update:(AdventureRun)->String){
         val r=run?:return;if(busy)return
+        val security=authority.securityContext()
+        if(security.profileId!=profile.id||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de missão indisponível.";return}
         val copy=AdventureRun(story,r.save());val feedback=update(copy);val s=copy.save();busy=true
         val prior=persisted
-        scope.launch{try{check(AdventureProgress.persist(db,profile.id,prior,s));persisted=s;run=copy;current=copy.node;paused=copy.paused;status=feedback}
+        scope.launch{try{check(AdventureProgress.persistAuthorized(db,profile.id,prior,s,authority,security))
+            check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)
+            persisted=s;run=copy;current=copy.node;paused=copy.paused;status=feedback}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar; progresso anterior mantido."}finally{busy=false}}
     }
     Text("Aventuras narradas adicionais",style=MaterialTheme.typography.titleMedium)

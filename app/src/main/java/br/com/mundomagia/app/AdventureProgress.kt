@@ -5,7 +5,20 @@ import br.com.mundomagia.domain.*
 import org.json.JSONObject
 
 object AdventureProgress {
-    suspend fun persist(db:LocalDatabase,profileId:String,prior:AdventureSave?,next:AdventureSave):Boolean=db.withTransaction{
+    suspend fun persist(db:LocalDatabase,profileId:String,prior:AdventureSave?,next:AdventureSave):Boolean=
+        persistChecked(db,profileId,prior,next){true}
+
+    /** The UI must not recapture a newer context after a suspended write. */
+    suspend fun persistAuthorized(db:LocalDatabase,profileId:String,prior:AdventureSave?,next:AdventureSave,
+        authority:ProtectedSessionAuthority,security:SecurityContext?):Boolean{
+        val allowed={security?.profileId==profileId&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY}
+        if(!allowed())return false
+        return try{persistChecked(db,profileId,prior,next,allowed)}catch(_:ContextRevoked){false}
+    }
+    private class ContextRevoked:IllegalStateException("Adventure context revoked")
+    private suspend fun persistChecked(db:LocalDatabase,profileId:String,prior:AdventureSave?,next:AdventureSave,
+        allowed:()->Boolean):Boolean=db.withTransaction{
+        if(!allowed())return@withTransaction false
         val dao=db.dao()
         val story=AdventureBook.stories.single{it.id==next.story}
         AdventureRun(story,next)
@@ -14,7 +27,9 @@ object AdventureProgress {
         val previous=AdventureRun(story,prior)
         val possible=next.node==previous.node.id || (!previous.paused&&!previous.node.complete&&previous.node.choices.any{it.next==next.node})
         if(!possible)return@withTransaction false
+        if(!allowed())return@withTransaction false
         dao.saveAdventure(AdventureProgressRow(profileId,next.story,next.version,next.node,next.paused))
+        if(!allowed())throw ContextRevoked()
         true
     }
     fun checked(row:AdventureProgressRow):AdventureSave {

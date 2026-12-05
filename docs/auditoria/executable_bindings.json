@@ -2326,5 +2326,21 @@
     "method": "externalPresentationConsumesOriginalContextAndSingleUseGrant",
     "scope": "Gate de produção da tela externa Android: contexto original, versões inválidas/ausentes, outro display, display inválido, consumo único, quadro válido e revogação. Abertura/renderização usam callbacks contados, não uma tela física.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "alternateAdventureEndingsPersistAndLocalModeCompletes",
+    "scope": "Quatro aventuras locais, caminhos alternativos e persistência real Room com reabertura; não exercita cena residencial opcional.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-016",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress",
+    "scope": "Porta produtiva de persistência da aventura valida perfil/contexto, rejeita versão/ausência/revogação, permite retomada e conclusão local sem grant residencial. Cena opcional e execução UI ainda não comprovadas.",
+    "coverage": "PARTIAL"
   }
 ]
