@@ -19,16 +19,22 @@ class PackagedNarrationTest{
         for(key in keys)context.assets.openFd("narration/"+key+".ogg").use{assertTrue(it.length>0)}
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        authority.bindProfile("narration-contract-fixture")
+        val security=authority.securityContext()
+        val clip=NarrationContent.texts().values.filter{it.length in 1..500}.maxBy{it.length}
         var lab:LocalSpeechLab?=null
         try{
             instrumentation.runOnMainSync{
                 val speech=LocalSpeechLab(context,authority);lab=speech
                 speech.applyPreferences(LocalPreferences(sound=true))
                 assertTrue(speech.ttsReady)
-                val clip=NarrationContent.texts().values.filter{it.length in 1..500}.maxBy{it.length}
-                val security=authority.securityContext()
-                speech.speakAuthorized(clip,security.copy(schemaVersion=0))
-                assertFalse(speech.speaking)
+                for(bad in listOf(null,security.copy(schemaVersion=0),security.copy(schemaVersion=2),
+                    security.copy(generation=-1),security.copy(profileId=""),security.copy(profileId="other"))){
+                    speech.speakAuthorized(clip,bad)
+                    assertFalse(speech.speaking)
+                    assertFalse(speech.listening)
+                    assertEquals("Contexto de áudio indisponível",speech.status)
+                }
                 speech.speakAuthorized(clip,security)
                 assertTrue(speech.speaking);assertTrue(speech.status.contains("offline"))
             }
@@ -50,6 +56,15 @@ class PackagedNarrationTest{
             }
             assertTrue("Reprodução não encerrada após revogação central",revoked)
             instrumentation.runOnMainSync{
+                val speech=checkNotNull(lab)
+                speech.speakAuthorized(clip,security)
+                assertFalse(speech.speaking)
+                assertEquals("Contexto de áudio indisponível",speech.status)
+                val next=authority.securityContext()
+                authority.bindProfile("narration-other-profile")
+                speech.speakAuthorized(clip,next)
+                assertFalse(speech.speaking)
+                assertEquals("Contexto de áudio indisponível",speech.status)
                 lab!!.applyPreferences(LocalPreferences(sound=false))
                 assertFalse(lab!!.speaking);assertFalse(lab!!.ttsReady)
                 lab!!.speak(checkNotNull(SpellBook.byId("nox")))
