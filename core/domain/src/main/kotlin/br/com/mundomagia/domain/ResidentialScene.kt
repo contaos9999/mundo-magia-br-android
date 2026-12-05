@@ -5,6 +5,11 @@ import java.net.URI
 enum class SceneProvider(val platform:String?=null) { HA, MATTER_HA("matter"), HUE, SAMSUNG_HA("samsungtv"), LG_WEBOS_HA("webostv"), ANDROID_TV_HA("androidtv_remote"), INDEPENDENT_MATTER, NATIVE_MATTER }
 data class ResidentialStep(val resource:String,val on:Boolean)
 data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow,val spellId:String?=null) {
+    // An entity may refer to the TV that was displaying the duel even after
+    // navigation closes its display grant. Fail conservatively for every TV
+    // shutdown, rather than infer physical identity from unrelated transports.
+    fun requiresTvShutdownConfirmation():Boolean=steps.any{!it.on&&
+        (it.resource.startsWith("media_player.")||provider in setOf(SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA))}
     fun valid():Boolean {
         if(name.isBlank()||name.length>40||name.any{it.isISOControl()}||steps.size !in 1..6||steps.map{it.resource}.distinct().size!=steps.size)return false
         if(spellId!=null&&!SceneSpellPolicy.allowed(this,spellId))return false
@@ -48,9 +53,9 @@ class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
     @Synchronized fun executeAuthorized(pin:Boolean,confirmed:Boolean,port:ResidentialPort,
         monotonic:()->Long,wall:()->Long,authority:ProtectedSessionAuthority,
         grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
-        active:()->Boolean):SceneExecution {
+        tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution {
         val target=residentialExecutionTarget(scene,voice,certificate)
-        if(consumed||!pin||!confirmed||!scene.valid()||!active()||
+        if(consumed||!pin||!confirmed||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
             !authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context))
             return SceneExecution(emptyList(),scene.steps.size)
         return execute(pin,confirmed,port,monotonic,wall){

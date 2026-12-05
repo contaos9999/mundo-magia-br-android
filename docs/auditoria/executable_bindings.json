@@ -2350,5 +2350,29 @@
     "method": "atvOperationRejectsWrongContextScopeTargetAndReplayBeforeConsumer",
     "scope": "Porta de autorização usada por AtvNativePanel antes de pareamento/leitura/energia/revogação; captura contexto original, escopo/destino, ausência, versões, uso único e revogação. Não exercita socket Remote v2 nem prova estado físico.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-019",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "sceneCannotShutdownTvWithoutExplicitConfirmationEvenAfterDisplayGrantEnds",
+    "scope": "Motor produtivo de cena e grant de transmissão: recusa desligamento sem confirmação específica mesmo após revogação da exibição; autorização explícita, resultado e ausência de replay em port fixture. Não comprova TV/SDK físico nem interação real do diálogo.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-009",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "scope": "Teste existente: codec, motor de cena e resumo real de UI, luz/TV, falha parcial visível e sem replay em port fixture. Sem transporte ou dispositivos físicos.",
+    "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "E2E-008",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "simulatedTrainingNeverCreatesPhysicalTransportAndExplicitHouseGrantSendsOneWrite",
+    "scope": "Teste existente em TLS local com fronteira produtiva, escrita única e readback de iluminação; evento sintético e servidor fixture não equivalem ao reconhecimento acústico ou lâmpada HA real.",
+    "coverage": "PARTIAL"
   }
 ]

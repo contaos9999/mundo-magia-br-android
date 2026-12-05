@@ -41,6 +41,35 @@ class ResidentialSafetyMaterialTest{
         assertEquals(3,grant.execute(true,true,port,{1002},{wall},{true}).remaining)
         assertEquals(2,port.writes.size)
     }
+    @Test fun sceneCannotShutdownTvWithoutExplicitConfirmationEvenAfterDisplayGrantEnds(){
+        val a=ProtectedSessionAuthority{1000L}
+        val screen=checkNotNull(a.issue(a.generation(),ProtectedScope.CAST_DISPLAY,"receiver",true,true))
+        val shutdown=scene.copy(steps=listOf(ResidentialStep("light.a",true),ResidentialStep("media_player.tv",false)))
+        assertTrue(shutdown.valid());assertTrue(shutdown.requiresTvShutdownConfirmation())
+        assertFalse(scene.requiresTvShutdownConfirmation())
+        val target=residentialExecutionTarget(shutdown,false,"")
+        // A live display cannot coexist with a new residential grant.
+        assertNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,target,true,true))
+        assertTrue(a.allows(screen,ProtectedScope.CAST_DISPLAY,"receiver"))
+        a.revoke(screen)
+        val g=checkNotNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,target,true,true))
+        val live=a.securityContext()
+        val port=FixturePort().apply{state["media_player.tv"]=true}
+        fun execute(confirmed:Boolean)=ResidentialGrant(shutdown,1000).executeAuthorized(true,true,port,
+            {1001},{wall},a,g,false,"",live,confirmed){true}
+        assertEquals(2,execute(false).remaining)
+        assertTrue(port.writes.isEmpty())
+        assertEquals(true,port.state["media_player.tv"])
+        val report=execute(true)
+        assertEquals(0,report.remaining)
+        assertEquals(listOf(HomeResult.CONFIRMED,HomeResult.CONFIRMED),report.steps.map{it.result.result})
+        assertEquals(listOf("light.a","media_player.tv"),port.writes)
+        assertEquals(false,port.state["media_player.tv"])
+        assertEquals(2,execute(true).remaining)
+        a.revokeAll()
+        assertEquals(2,execute(true).remaining)
+        assertEquals(2,port.writes.size)
+    }
     @Test fun revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch(){
         var active=true
         val port=FixturePort(onWrite={active=false})
