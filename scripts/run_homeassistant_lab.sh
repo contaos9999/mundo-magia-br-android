@@ -20,7 +20,7 @@ image=ghcr.io/home-assistant/home-assistant:2026.11.3
 fixture="$(mktemp -d -t mmb-ha.XXXXXXXX)"
 assets=app/src/androidTest/assets
 mkdir -p "$assets"
-container="mmb-ha-$RANDOM-$"
+container="mmb-ha-$RANDOM-$$"
 debug_overlay=app/src/debug
 created_debug_overlay=false
 cleanup() {
