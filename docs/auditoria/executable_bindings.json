@@ -2526,5 +2526,13 @@
     "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
     "scope": "Consumidor real com MediaPlayer, inventário empacotado, recusa de contexto ausente, anterior, inválido e revogado. Evidência do laboratório de narração nas quatro APIs; depende da variante com clipes.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.NativeTvProbeTest",
+    "method": "virtualAndroidTvPairsReportsStateAndAcceptsOnlyAuthorizedPower",
+    "scope": "Android TV virtual com TLS mútuo e chave Android Keystore: pareamento, estado, comando Remote v2 validado pelo receptor, revogação e ausência de conexão posterior. As outras interfaces e o critério cumulativo mantêm suas próprias provas.",
+    "coverage": "PARTIAL"
   }
 ]
