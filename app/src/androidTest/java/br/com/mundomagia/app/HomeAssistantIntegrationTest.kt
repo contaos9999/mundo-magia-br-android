@@ -269,6 +269,117 @@ class HomeAssistantIntegrationTest {
         }
     }
 
+    @Test fun virtualMixedSceneReportsTvFailureAndNeverSendsTheRemainingAction() {
+        val local = checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
+            .filterIsInstance<Inet4Address>().firstOrNull {
+                HomeEndpoint.parse("https://" + it.hostAddress, "light.scene_first") != null
+            })
+        val host = checkNotNull(local.hostAddress)
+        val certificate = HeldCertificate.Builder().commonName("Mixed scene fixture").rsa2048()
+            .addSubjectAlternativeName(host).build()
+        val tls = HandshakeCertificates.Builder().addTrustedCertificate(certificate.certificate).build()
+        val serverTls = HandshakeCertificates.Builder().heldCertificate(certificate).build().sslContext()
+        val executor = Executors.newSingleThreadExecutor()
+        val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val secret = "mixed-scene-test".toCharArray()
+        try {
+            (serverTls.serverSocketFactory.createServerSocket(0, 1, local) as SSLServerSocket).use { server ->
+                server.soTimeout = 7000
+                val base = "https://$host:${server.localPort}"
+                val light = checkNotNull(HomeEndpoint.parse(base, "light.scene_first"))
+                val tv = checkNotNull(HomeEndpoint.parse(base, "media_player.scene_tv"))
+                val steps = listOf(ResidentialStep(light.entity, true), ResidentialStep(tv.entity, false),
+                    ResidentialStep("light.scene_last", true))
+                val scene = ResidentialScene("Virtual mixed scene", SceneProvider.HA, base, steps,
+                    SceneWindow(480, 1320, "UTC"))
+                data class Exchange(val request: String, val entity: String? = null,
+                    val code: Int = 200, val payload: String = "")
+                fun state(ep: HomeEndpoint, value: String, television: Boolean = false): String =
+                    org.json.JSONObject().put("entity_id", ep.entity).put("state", value).apply {
+                        if (television) put("attributes", org.json.JSONObject().put("device_class", "tv").put("supported_features", 256))
+                    }.toString()
+                val exchanges = listOf(
+                    Exchange("GET " + light.statePath, payload = state(light, "off")),
+                    Exchange("POST " + light.powerPath(true), light.entity),
+                    Exchange("GET " + light.statePath, payload = state(light, "on")),
+                    Exchange("GET " + tv.statePath, payload = state(tv, "on", true)),
+                    Exchange("GET " + tv.statePath, payload = state(tv, "on", true)),
+                    Exchange("POST " + tv.powerPath(false), tv.entity, code = 503),
+                )
+                val serverResult = executor.submit<Boolean> {
+                    for (exchange in exchanges) {
+                        (server.accept() as SSLSocket).use { socket ->
+                            socket.soTimeout = 5000
+                            socket.startHandshake()
+                            val reader = socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                            check(reader.readLine()?.startsWith(exchange.request + " ") == true)
+                            var contentLength = 0
+                            var bearer = false
+                            while (true) {
+                                val line = reader.readLine() ?: error("Incomplete HTTPS request")
+                                if (line.isEmpty()) break
+                                if (line.substringBefore(':').equals("Authorization", ignoreCase = true)) {
+                                    bearer = line.substringAfter(':').trim() == "Bearer " + String(secret)
+                                }
+                                if (line.substringBefore(':').equals("Content-Length", ignoreCase = true)) {
+                                    contentLength = line.substringAfter(':').trim().toInt()
+                                }
+                            }
+                            check(bearer)
+                            if (exchange.entity != null) {
+                                check(contentLength in 1..256)
+                                val body = CharArray(contentLength)
+                                var offset = 0
+                                while (offset < body.size) {
+                                    val read = reader.read(body, offset, body.size - offset)
+                                    check(read > 0)
+                                    offset += read
+                                }
+                                check(org.json.JSONObject(String(body)).getString("entity_id") == exchange.entity)
+                            } else check(contentLength == 0)
+                            val status = if (exchange.code == 200) "OK" else "Service Unavailable"
+                            val response = exchange.payload.toByteArray(Charsets.UTF_8)
+                            val header = "HTTP/1.1 ${exchange.code} $status\r\nContent-Length: ${response.size}\r\nConnection: close\r\n\r\n"
+                            socket.outputStream.write(header.toByteArray(Charsets.US_ASCII))
+                            socket.outputStream.write(response)
+                            socket.outputStream.flush()
+                        }
+                    }
+                    server.soTimeout = 1500
+                    try { server.accept().use {}; false } catch (_: SocketTimeoutException) { true }
+                }
+                val scope = ProtectedScope.RESIDENTIAL_SCENE
+                val target = residentialExecutionTarget(scene, false, "")
+                val grant = checkNotNull(authority.issue(authority.generation(), scope, target, true, true))
+                val security = authority.securityContext()
+                val active = { authority.decisionForContext(grant, scope, target, security) == PolicyDecision.ALLOW }
+                val ha = HomeAssistantTransport(secret, active, tls, HomeRequestGate(authority, grant, scope, target, security))
+                val port = object : ResidentialPort {
+                    private fun endpoint(step: ResidentialStep) = checkNotNull(HomeEndpoint.parse(base, step.resource))
+                    override fun read(step: ResidentialStep) = ha.readPowerForScene(endpoint(step), step.on)
+                    override fun write(step: ResidentialStep) = ha.power(endpoint(step), step.on)
+                }
+                val wall = java.time.Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()
+                fun run(consent: Boolean) = ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeAuthorized(
+                    true, true, port, SystemClock::elapsedRealtime, { wall }, authority, grant, false, "", security, consent, active)
+                assertEquals(3, run(false).remaining)
+                val report = run(true)
+                assertEquals(listOf(HomeResult.CONFIRMED, HomeResult.REQUESTED_UNCONFIRMED), report.steps.map { it.result.result })
+                assertEquals(1, report.remaining)
+                val message = ResidentialSceneSummary.format(report, steps.size)
+                assertTrue(message.contains("light.scene_first: estado confirmado"))
+                assertTrue(message.contains("media_player.scene_tv: pedido sem confirmação"))
+                assertTrue(message.contains("Não iniciadas: 1"))
+                assertEquals(3, run(true).remaining)
+                assertTrue("Unexpected retry or follow-up command reached the server", serverResult.get(5, TimeUnit.SECONDS))
+            }
+        } finally {
+            authority.revokeAll()
+            secret.fill('\u0000')
+            executor.shutdownNow()
+        }
+    }
+
     @Test fun m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest(){
         val entity="light.mmb_context_fixture"
         val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()

@@ -238,6 +238,17 @@ class MainNavigationTest {
         }
     }
 
+    @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
+        compose.onNodeWithText("reconhecido; LED virtual", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Testar toque incompleto").performScrollTo().performClick()
+        compose.onNodeWithText("Gesto desconhecido ou abaixo da sensibilidade").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
         val school = "Perfis, livro e escola"
         val stop = "Parar tudo, inclusive programação"
