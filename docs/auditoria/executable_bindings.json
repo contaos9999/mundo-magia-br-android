@@ -2318,5 +2318,13 @@
     "method": "spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback",
     "scope": "MainActivity real solicita permissão de câmera antes de abrir AR. Aciona botão de recusa do PermissionController nativo por ID de recurso, confirma retorno da Activity e callback real de RequestPermission, três símbolos 2D concluídos e permissão permanece negada. Sem mutação de flags do pacote e sem alegação de ARCore físico.",
     "coverage": "COMPLETE"
+  },
+  {
+    "caseId": "T-INT-068",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "externalPresentationConsumesOriginalContextAndSingleUseGrant",
+    "scope": "Gate de produção da tela externa Android: contexto original, versões inválidas/ausentes, outro display, display inválido, consumo único, quadro válido e revogação. Abertura/renderização usam callbacks contados, não uma tela física.",
+    "coverage": "PARTIAL"
   }
 ]

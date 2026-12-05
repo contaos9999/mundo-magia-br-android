@@ -123,6 +123,37 @@ class Phase02CentralContractTest {
         assertEquals(1,sends)
     }
 
+    @Test fun externalPresentationConsumesOriginalContextAndSingleUseGrant(){
+        val a=ProtectedSessionAuthority{1000L}
+        a.bindProfile("display-fixture")
+        val live=a.securityContext()
+        val id=17
+        val target=protectedActionTarget("external-display",id.toString())
+        val grant=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_EXTERNAL_DISPLAY,target,true,true))
+        var opens=0
+        var frames=0
+        for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
+            val rejected=ExternalDisplayPolicyGate(a,grant,bad,id)
+            assertFalse(rejected.open(id,true){opens++;true})
+            assertFalse(rejected.update(id,true){frames++;true})
+        }
+        val gate=ExternalDisplayPolicyGate(a,grant,live,id)
+        assertFalse(gate.open(null,true){opens++;true})
+        assertFalse(gate.open(id+1,true){opens++;true})
+        assertFalse(gate.open(id,false){opens++;true})
+        assertFalse(gate.update(id,true){frames++;true})
+        assertTrue(gate.open(id,true){opens++;true})
+        assertFalse(gate.open(id,true){opens++;true})
+        assertFalse(ExternalDisplayPolicyGate(a,grant,live,id).open(id,true){opens++;true})
+        assertTrue(gate.update(id,true){frames++;true})
+        assertFalse(gate.update(id+1,true){frames++;true})
+        assertFalse(gate.update(id,false){frames++;true})
+        a.revoke(grant)
+        assertFalse(gate.update(id,true){frames++;true})
+        assertEquals(1,opens)
+        assertEquals(1,frames)
+    }
+
     @Test fun tvLanTransportsRejectWrongScopeTargetAndRevokedGrantBeforeStarting(){
         val a=ProtectedSessionAuthority{100L}
         val address="192.168.123.17"
