@@ -23,37 +23,26 @@ class MainNavigationTest {
         val permission=android.Manifest.permission.CAMERA
         val denied=android.content.pm.PackageManager.PERMISSION_DENIED
         assertEquals("Clean emulator must not pregrant camera",denied,ctx.checkSelfPermission(permission))
+        // Model a real Android "do not ask again" denial on a clean disposable
+        // emulator. Exercise the platform RequestPermission result, not a
+        // mocked result, UI label matching, or simulated permission.
         val automation=instrumentation.uiAutomation
-        val info=automation.serviceInfo
-        val originalFlags=info.flags
-        info.flags=originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        automation.serviceInfo=info
-        fun clickNative(matches:(android.view.accessibility.AccessibilityNodeInfo)->Boolean){
-            fun find(node:android.view.accessibility.AccessibilityNodeInfo?):android.view.accessibility.AccessibilityNodeInfo?{
-                if(node==null)return null
-                if(matches(node)&&node.isEnabled&&node.isVisibleToUser)return node
-                for(i in 0 until node.childCount)find(node.getChild(i))?.let{return it}
-                return null
-            }
-            val until=android.os.SystemClock.elapsedRealtime()+10000
-            while(android.os.SystemClock.elapsedRealtime()<until){
-                val node=find(automation.rootInActiveWindow)
-                if(node!=null&&node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))return
-                Thread.sleep(100)
-            }
-            fail("Expected native Android control unavailable")
-        }
+        fun shell(command:String):String=android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand(command)).bufferedReader().use{it.readText()}
+        val pkg=ctx.packageName
+        check(pkg=="br.com.mundomagia.app")
+        fun cameraPermissionLine()=shell("dumpsys package $pkg").lineSequence()
+            .firstOrNull{it.contains("android.permission.CAMERA: granted=")}.orEmpty()
         try{
+            val result=shell("pm set-permission-flags $pkg $permission user-set user-fixed")
+            assertTrue("Permission flags command: "+result,result.isBlank())
+            val flags=cameraPermissionLine()
+            assertTrue("Missing real Android denial flags: "+flags,flags.contains("granted=false")&&flags.contains("USER_FIXED"))
             compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
             compose.waitUntil(5000){compose.onAllNodes(hasText("Iniciar missão espacial")).fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Iniciar missão espacial").performScrollTo().performClick()
-            clickNative{it.packageName?.toString()==ctx.packageName&&it.text?.toString()=="Abrir AR local"}
-            clickNative{
-                val pkg=it.packageName?.toString().orEmpty()
-                pkg in setOf("com.android.permissioncontroller","com.google.android.permissioncontroller")&&
-                    it.viewIdResourceName?.substringAfterLast('/')=="permission_deny_button"
-            }
-            compose.waitUntil(10000){compose.onAllNodes(hasText("Modo 2D disponível sem câmera.")).fetchSemanticsNodes().isNotEmpty()}
+            compose.waitUntil(10000){compose.onAllNodes(hasText("Câmera recusada; modo 2D permanece disponível.")).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Modo 2D disponível sem câmera.").performScrollTo().assertIsDisplayed()
             assertEquals(denied,ctx.checkSelfPermission(permission))
             compose.onNodeWithText("Missão espacial concluída.").assertDoesNotExist()
             for(symbol in listOf("Luz imaginária","Escudo imaginário","Flores imaginárias")){
@@ -62,9 +51,8 @@ class MainNavigationTest {
             compose.onNodeWithText("Missão 2D concluída.").performScrollTo().assertIsDisplayed()
             assertEquals(denied,ctx.checkSelfPermission(permission))
         }finally{
-            val restored=automation.serviceInfo
-            restored.flags=originalFlags
-            automation.serviceInfo=restored
+            val restored=shell("pm clear-permission-flags $pkg $permission user-set user-fixed")
+            assertTrue("Permission flags cleanup: "+restored,restored.isBlank())
         }
     }
 

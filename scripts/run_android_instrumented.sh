@@ -38,7 +38,8 @@ for attempt in $(seq 1 20); do
   sleep 1
 done
 kill -0 "$pid"
-bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon
+suite_rc=0
+bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon || suite_rc=$?
 # One dedicated capture on the already-running API 35 emulator, not another workflow.
 # The existing Android artifact carries the raw receipts; unresolved privacy evidence
 # is kept separate from XML adjudication and is never converted to a contract PASS.
@@ -83,3 +84,6 @@ if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 35 ]]; then
   ) || printf 'UNADJUDICATED: setup failed (exit=%s)\n' "$?" >> "$out/capture-index.txt"
   test -s "$out/capture-index.txt" || printf 'UNADJUDICATED: no capture receipt\n' > "$out/capture-index.txt"
 fi
+
+# Preserve the original suite verdict. Privacy evidence is independent and never masks failure.
+exit "$suite_rc"

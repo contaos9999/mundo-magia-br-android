@@ -54,6 +54,7 @@ class SpatialArActivity:ComponentActivity(){
             { message -> runOnUiThread { fallback(message) } },
         )
         surface=GLSurfaceView(this).apply{
+            visibility=android.view.View.GONE
             setEGLContextClientVersion(2);preserveEGLContextOnPause=true;setRenderer(renderer)
             renderMode=GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener{v,e->if(e.action==MotionEvent.ACTION_UP){renderer.tap(e.x,e.y);v.performClick()};true}
@@ -109,13 +110,13 @@ class SpatialArActivity:ComponentActivity(){
                 s.configure(Config(s).apply{planeFindingMode=Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL;cloudAnchorMode=Config.CloudAnchorMode.DISABLED;geospatialMode=Config.GeospatialMode.DISABLED;updateMode=Config.UpdateMode.LATEST_CAMERA_IMAGE})
                 session=s
             }
-            check(permitted());session!!.resume();running=true;renderer.resetTexture();surface.onResume()
+            check(permitted());session!!.resume();running=true;renderer.resetTexture();surface.visibility=android.view.View.VISIBLE;surface.onResume()
         }catch(_:Exception){fallback("AR espacial indisponível.")}
     }
     private fun fallback(reason:String){if(isFinishing)return;Toast.makeText(this,reason+" O modo 2D continua disponível.",Toast.LENGTH_LONG).show();finish()}
     override fun onPause(){
         authority.revokeAll();security=null
-        if(running){running=false;surface.onPause();renderer.releaseAnchors();runCatching{session?.pause()}}
+        if(running){running=false;surface.onPause();surface.visibility=android.view.View.GONE;renderer.releaseAnchors();runCatching{session?.pause()}}
         super.onPause()
     }
     override fun onDestroy(){runCatching{session?.close()};session=null;super.onDestroy()}

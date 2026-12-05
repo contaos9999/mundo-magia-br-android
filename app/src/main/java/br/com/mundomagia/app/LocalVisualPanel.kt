@@ -1,4 +1,6 @@
 package br.com.mundomagia.app
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.Activity
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +28,13 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
     var recorded by rememberSaveable { mutableIntStateOf(0) }
     var spatialComplete by rememberSaveable { mutableStateOf(false) }
     var returnedTo2d by rememberSaveable { mutableStateOf(false) }
+    var permissionMessage by rememberSaveable { mutableStateOf("") }
+    var requesting by remember { mutableStateOf(false) }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ granted->
+        requesting=false
+        if(granted){permissionMessage="Permissão concedida. Toque novamente para iniciar a missão espacial."}
+        else{permissionMessage="Câmera recusada; modo 2D permanece disponível.";returnedTo2d=true}
+    }
     val fullSet = (1 shl LocalVisualEffect.entries.size) - 1
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK) spatialComplete = true
@@ -35,13 +44,22 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
     AccessibleSectionTitle("Missão dos três marcos", large = true)
     Text("Reúna três símbolos no modo 2D ou fixe três objetos no modo espacial.")
     if (arEnabled) {
-        OutlinedButton(onClick = {
+        OutlinedButton(enabled=!requesting,onClick = {
             onStart()
-            if(authority.decisionForLocalContext(authority.securityContext())==PolicyDecision.LOCAL_ONLY){
+            if(authority.decisionForLocalContext(authority.securityContext())!=PolicyDecision.LOCAL_ONLY){
+                returnedTo2d=true;permissionMessage="Contexto AR indisponível."
+            }else if(context.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+                requesting=true
+                try{permission.launch(Manifest.permission.CAMERA)}catch(_:Exception){
+                    requesting=false;returnedTo2d=true;permissionMessage="Permissão de câmera indisponível."
+                }
+            }else{
+                permissionMessage=""
                 launcher.launch(Intent(context, SpatialArActivity::class.java))
-            }else returnedTo2d=true
+            }
         }) { Text("Iniciar missão espacial") }
     }
+    if(permissionMessage.isNotEmpty())Text(permissionMessage)
     if (returnedTo2d || !arEnabled) Text("Modo 2D disponível sem câmera.")
     for (visual in LocalVisualEffect.entries) {
         OutlinedButton(onClick = {
