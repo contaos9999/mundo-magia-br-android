@@ -58,7 +58,8 @@ internal fun EmbeddedMatterPanel(
         pin = ""
         busy = true
         stopAll()
-        val generation = authority.generation()
+        val security = authority.securityContext()
+        val generation = security.generation
         val access = ProtectedScope.MATTER_FABRIC
         val target = "local-fabric"
         scope.launch {
@@ -67,9 +68,9 @@ internal fun EmbeddedMatterPanel(
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val issued = authority.issue(generation, access, target, verified, explicit = true)
                 grant = issued
-                val security=authority.securityContext()
-                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
-                val permitted = { authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW }
+                val gate=VersionedOperationGate(authority,issued,security,access,target)
+                if(!gate.begin()){status="Autorização recusada.";return@launch}
+                val permitted = { gate.allowed() }
                 val reference = withContext(Dispatchers.IO) {
                     if(EmbeddedMatterFabric.prepare(context,permitted))EmbeddedMatterFabric.sceneFabricReference(permitted) else null
                 }
@@ -87,7 +88,7 @@ internal fun EmbeddedMatterPanel(
     Button(enabled=!busy&&pin.length==6,onClick={
         val pass=pin.toCharArray()
         pin="";busy=true;found=emptyList();stopAll()
-        val generation=authority.generation();scanGeneration=generation
+        val security=authority.securityContext();val generation=security.generation;scanGeneration=generation
         val access=ProtectedScope.MATTER_DISCOVER
         val target="local-matter-discovery"
         scope.launch{
@@ -95,9 +96,9 @@ internal fun EmbeddedMatterPanel(
             try{
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 val issued=authority.issue(generation,access,target,verified,true);grant=issued
-                val security=authority.securityContext()
-                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
-                val permitted={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
+                val gate=VersionedOperationGate(authority,issued,security,access,target)
+                if(!gate.begin()){status="Autorização recusada.";return@launch}
+                val permitted={gate.allowed()}
                 val rows=withContext(Dispatchers.IO){EmbeddedMatterFabric.discover(context,permitted)}
                 if(authority.generation()==generation){
                     found=rows.orEmpty()
@@ -114,7 +115,7 @@ internal fun EmbeddedMatterPanel(
         val code=qr
         val pass=pin.toCharArray()
         qr="";pin="";busy=true;stopAll()
-        val generation=authority.generation()
+        val security=authority.securityContext();val generation=security.generation
         val access=ProtectedScope.MATTER_TRUST_REVIEW
         scope.launch{
             var grant:ProtectedSessionAuthority.Grant?=null
@@ -128,9 +129,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                val security=authority.securityContext()
-                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
-                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
+                val gate=VersionedOperationGate(authority,issued,security,access,target)
+                if(!gate.begin()){status="Autorização recusada.";return@launch}
+                val allowed={gate.allowed()}
                 val evidence=withContext(Dispatchers.IO){MatterProductionTrust.load(context,ids.first,ids.second,allowed)}
                 if(allowed())status=if(evidence==null)"Confiança de produção inconclusiva. Nenhum pareamento realizado."
                     else "Cadeias diretas revisadas: "+evidence.chainCount+". Atestação e pareamento nativos ainda não homologados."
@@ -165,7 +166,7 @@ internal fun EmbeddedMatterPanel(
         val dataset=if(mode=="thread"&&datasetHex.length%2==0&&datasetHex.matches(Regex("[0-9a-fA-F]{2,508}")))
             ByteArray(datasetHex.length/2){i->datasetHex.substring(2*i,2*i+2).toInt(16).toByte()} else ByteArray(0)
         qr="";pin="";wifiSsid="";wifiPassword="";datasetHex="";pairConsent=false;busy=true;stopAll()
-        val generation=authority.generation()
+        val security=authority.securityContext();val generation=security.generation
         val access=ProtectedScope.MATTER_PAIR
         val target=protectedActionTarget("matter-pair",code,mode,ssid)
         scope.launch{
@@ -179,9 +180,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                val security=authority.securityContext()
-                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
-                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
+                val gate=VersionedOperationGate(authority,issued,security,access,target)
+                if(!gate.begin()){status="Autorização recusada.";return@launch}
+                val allowed={gate.allowed()}
                 val result=withContext(Dispatchers.IO){
                     when(mode){
                         "wifi"->EmbeddedMatterFabric.pairBleWifi(context,code,ssid,wifi,allowed)
@@ -207,7 +208,7 @@ internal fun EmbeddedMatterPanel(
         val desired=if(action==NativeMatterLight.Action.LEVEL)levelText.toIntOrNull() else null
         if(action!=null&&(node==null||ep==null||(action==NativeMatterLight.Action.LEVEL&&desired !in 1..254)))return
         val pass=pin.toCharArray();pin="";busy=true;stopAll()
-        val generation=authority.generation()
+        val security=authority.securityContext();val generation=security.generation
         val access=if(action==null||action==NativeMatterLight.Action.READ)ProtectedScope.MATTER_READ else ProtectedScope.MATTER_LIGHT
         val target=protectedActionTarget("native-matter",node?.toString().orEmpty(),ep?.toString().orEmpty(),action?.name.orEmpty(),desired?.toString().orEmpty())
         scope.launch{
@@ -216,9 +217,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                val security=authority.securityContext()
-                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
-                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
+                val gate=VersionedOperationGate(authority,issued,security,access,target)
+                if(!gate.begin()){status="Autorização recusada.";return@launch}
+                val allowed={gate.allowed()}
                 if(action==null){
                     val rows=withContext(Dispatchers.IO){EmbeddedMatterFabric.knownNodes(context,allowed)}
                     if(allowed()){listed=rows.orEmpty();status=if(rows==null)"Registro indisponível." else "Dispositivos registrados: "+rows.size}
@@ -253,7 +254,7 @@ internal fun EmbeddedMatterPanel(
         val id=checkNotNull(selectedNode.toLongOrNull())
         val pass=pin.toCharArray()
         pin="";removalConsent=false;busy=true;stopAll()
-        val generation=authority.generation();val access=ProtectedScope.MATTER_REMOVE
+        val security=authority.securityContext();val generation=security.generation;val access=ProtectedScope.MATTER_REMOVE
         val target=protectedActionTarget("matter-remove",id.toString())
         scope.launch{
             var grant:ProtectedSessionAuthority.Grant?=null
@@ -261,9 +262,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                val security=authority.securityContext()
-                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
-                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
+                val gate=VersionedOperationGate(authority,issued,security,access,target)
+                if(!gate.begin()){status="Autorização recusada.";return@launch}
+                val allowed={gate.allowed()}
                 val result=withContext(Dispatchers.IO){EmbeddedMatterFabric.remove(context,id,allowed)}
                 if(allowed())status=when(result){
                     EmbeddedMatterFabric.PairOutcome.DENIED->"Remoção não autorizada ou nó desconhecido."

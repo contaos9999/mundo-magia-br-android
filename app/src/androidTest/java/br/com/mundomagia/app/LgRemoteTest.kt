@@ -22,6 +22,55 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
 class LgRemoteTest {
+    @Test fun lgConsumerRejectsInvalidContextBeforeWebSocketAndNeverRebinds(){
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList()
+            .flatMap{it.inetAddresses.toList()}.filterIsInstance<Inet4Address>()
+            .firstOrNull{it.isSiteLocalAddress&&!it.isLoopbackAddress})
+        val cert=HeldCertificate.Builder().commonName("LG context fixture").rsa2048().build()
+        val hash=MessageDigest.getInstance("SHA-256").digest(cert.certificate.encoded).joinToString(""){"%02x".format(it.toInt() and 255)}
+        val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,checkNotNull(local.hostAddress),hash))
+        val trust=checkNotNull(PinnedTvTrust.parse(target,cert.certificatePem()))
+        val authority=ProtectedSessionAuthority{System.nanoTime()/1_000_000}
+        authority.bindProfile("lg-context-fixture")
+        val live=authority.securityContext()
+        val scope=ProtectedScope.TV_PAIR
+        val bound=br.com.mundomagia.domain.protectedActionTarget("LG_WEBOS",target.ip,target.fingerprint,"","0")
+        val grant=checkNotNull(authority.issue(live.generation,scope,bound,true,true))
+        var active=true
+        fun gate(security:br.com.mundomagia.domain.SecurityContext?,g:ProtectedSessionAuthority.Grant?=grant,
+            access:ProtectedScope=scope,destination:String=bound)=VersionedOperationGate(authority,g,security,access,destination){active}
+        val tls=HandshakeCertificates.Builder().heldCertificate(cert).build().sslContext()
+        try{
+            (tls.serverSocketFactory.createServerSocket(3001,1,local) as SSLServerSocket).use{server->
+                fun denied(operation:VersionedOperationGate){
+                    assertFalse(operation.begin())
+                    assertFalse(operation.allowed())
+                    assertFalse(operation.dispatch{fail("Rejected context dispatched");true})
+                    assertNull(operation.watch{fail("Rejected context installed watcher")})
+                    assertEquals(LgResult.BLOCKED,LgNativeRemote.run(target,trust,CharArray(0),false,true,true,
+                        onRegistered={fail("Rejected context stored credential");false},
+                        active={operation.allowed()},dispatch={send->operation.dispatch(send)},
+                        watchRevocation={cancel->operation.watch(cancel)}))
+                }
+                for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),
+                    live.copy(generation=-1),live.copy(profileId="other"))){denied(gate(bad))}
+                denied(gate(live,null));denied(gate(live,access=ProtectedScope.TV_POWER));denied(gate(live,destination="other"))
+                active=false;denied(gate(live));active=true
+                val valid=gate(live)
+                assertTrue(valid.begin());assertTrue(valid.allowed());assertFalse(gate(live).begin())
+                var cancelled=0
+                val watch=checkNotNull(valid.watch{cancelled++})
+                authority.revokeAll()
+                assertEquals(1,cancelled);assertFalse(valid.allowed())
+                assertFalse(valid.dispatch{fail("Revoked context dispatched");true})
+                denied(gate(live));watch.close()
+                server.soTimeout=500
+                try{server.accept().use{};fail("Rejected LG operation reached socket")}
+                catch(_:java.net.SocketTimeoutException){}
+            }
+        }finally{authority.revokeAll()}
+    }
+
     @Test fun powerRequestCannotUseAPairingGrant(){
         var now=100L
         val authority=ProtectedSessionAuthority{now}

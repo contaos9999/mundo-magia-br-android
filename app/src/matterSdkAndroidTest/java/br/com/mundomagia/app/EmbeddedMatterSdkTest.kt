@@ -14,6 +14,39 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EmbeddedMatterSdkTest {
+    @Test fun nativeMatterConsumesOriginalContextAndRejectsUnavailableBeforeFabric(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val authority=br.com.mundomagia.domain.ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        authority.bindProfile("matter-context-fixture")
+        val live=authority.securityContext()
+        val scope=br.com.mundomagia.domain.ProtectedScope.MATTER_FABRIC
+        val target="local-fabric"
+        val grant=checkNotNull(authority.issue(live.generation,scope,target,true,true))
+        fun gate(security:br.com.mundomagia.domain.SecurityContext?,g:br.com.mundomagia.domain.ProtectedSessionAuthority.Grant?=grant,
+            access:br.com.mundomagia.domain.ProtectedScope=scope,destination:String=target)=VersionedOperationGate(authority,g,security,access,destination)
+        try {
+            val rejected=listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),
+                live.copy(generation=-1),live.copy(profileId="other"),live.copy(generation=live.generation+1))
+            for(bad in rejected){
+                val operation=gate(bad)
+                assertFalse(operation.begin())
+                assertFalse(EmbeddedMatterFabric.prepare(context){operation.allowed()})
+                assertNull(EmbeddedMatterFabric.sceneFabricReference{operation.allowed()})
+            }
+            assertFalse(gate(live,null).begin())
+            assertFalse(gate(live,destination="other").begin())
+            assertFalse(gate(live,access=br.com.mundomagia.domain.ProtectedScope.MATTER_DISCOVER).begin())
+            val valid=gate(live)
+            assertTrue(valid.begin())
+            assertTrue(EmbeddedMatterFabric.prepare(context){valid.allowed()})
+            assertNotNull(EmbeddedMatterFabric.sceneFabricReference{valid.allowed()})
+            assertFalse(gate(live).begin())
+            authority.revokeAll()
+            assertFalse(EmbeddedMatterFabric.prepare(context){valid.allowed()})
+            assertNull(EmbeddedMatterFabric.sceneFabricReference{valid.allowed()})
+        } finally { authority.revokeAll() }
+    }
+
     @Test fun nativeControllerLibraryLoadsInsideMundoMagia(){
         // Throws on missing ABI, broken JNI registration or class dependency.
         EmbeddedMatterSdkProbe.load()

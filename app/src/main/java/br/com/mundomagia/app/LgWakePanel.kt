@@ -24,7 +24,7 @@ import kotlinx.coroutines.*
         if(mode!=2&&target==null){status="Endereço ou certificado inválido.";return}
         val trust=if(mode in 0..1)PinnedTvTrust.parse(checkNotNull(target),certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return} else null
         val pass=pin.toCharArray();val secret=key.toCharArray();val host=ip;val address=mac
-        pin="";key="";consent=false;busy=true;onStopAll();val generation=authority.generation();session=generation;active.set(true)
+        pin="";key="";consent=false;busy=true;onStopAll();val security=authority.securityContext();val generation=security.generation;session=generation;active.set(true)
         val access=when(mode){0,1->LgNativeRemote.scope(mode==1);2->ProtectedScope.TV_POWER;else->ProtectedScope.TV_REVOKE}
         val bound=protectedActionTarget("LG_WEBOS",host,target?.fingerprint.orEmpty(),address,mode.toString())
         scope.launch{
@@ -32,12 +32,14 @@ import kotlinx.coroutines.*
         try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
             val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued;panelGrant.set(issued)
-            val permitted={active.get()&&authority.allows(issued,access,bound)}
+            val gate=VersionedOperationGate(authority,issued,security,access,bound){active.get()}
+            if(!gate.begin()){status="Autorização recusada.";return@launch}
+            val permitted={gate.allowed()}
             val result=withContext(Dispatchers.IO){
                 if(!permitted())return@withContext "Autorização recusada."
                 if(mode==2){
                     if(TvWake.send(context,host,address,verified,true,permitted,
-                        dispatch={send->authority.dispatch(issued,access,bound,send)}))"Pacote wake aceito para envio; ligação NÃO confirmada." else "Wake bloqueado ou indisponível."
+                        dispatch={send->gate.dispatch(send)}))"Pacote wake aceito para envio; ligação NÃO confirmada." else "Wake bloqueado ou indisponível."
                 }else if(mode==3){
                     if(credentials.revoke(checkNotNull(target),verified&&permitted()))"Chave local removida. Remova também a autorização na TV." else "Revogação não confirmada."
                 }else{
@@ -45,10 +47,10 @@ import kotlinx.coroutines.*
                     val saved=if(secret.isEmpty()&&verified)credentials.readWhileAuthorized(device,permitted) else null
                     try{when(LgNativeRemote.run(device,checkNotNull(trust),saved?:secret,mode==1,verified,true,onRegistered={registered->
                         verified&&credentials.saveWithDispatch(device,registered,generation,permitted){
-                            publish->authority.dispatch(issued,access,bound,publish)
+                            publish->gate.dispatch(publish)
                         }
-                    },active=permitted,dispatch={enqueue->authority.dispatch(issued,access,bound,enqueue)},
-                        watchRevocation={cancel->authority.watchRevocation(issued,access,bound,cancel)})){
+                    },active=permitted,dispatch={enqueue->gate.dispatch(enqueue)},
+                        watchRevocation={cancel->gate.watch(cancel)})){
                     LgResult.BLOCKED->"Operação bloqueada."
                     LgResult.NOT_CONFIRMED->"Pareamento, permissão ou estado não confirmado."
                     LgResult.ACTIVE_REPORTED->"TV informa estado ativo."
