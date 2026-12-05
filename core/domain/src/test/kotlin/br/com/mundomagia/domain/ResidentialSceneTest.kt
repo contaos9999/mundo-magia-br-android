@@ -10,6 +10,27 @@ class ResidentialSceneTest {
         override fun read(step:ResidentialStep)=state[step.resource]
         override fun write(step:ResidentialStep):Boolean{writes++;if(fail)return false;state[step.resource]=step.on;return true}
     }
+    @Test fun centralSceneGrantCannotBeReusedByOtherSceneOrNewExecutor(){
+        val a=ProtectedSessionAuthority{100L}
+        val target=residentialExecutionTarget(scene,false,"")
+        val grant=assertNotNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,target,true,true))
+        val live=a.securityContext()
+        val p=Port()
+        fun run(s:ResidentialScene,voice:Boolean=false,cert:String="",context:SecurityContext?=live)=
+            ResidentialGrant(s,100).executeAuthorized(true,true,p,{101},{wall},a,grant,voice,cert,context){true}
+        assertEquals(2,run(scene.copy(steps=scene.steps.reversed())).remaining)
+        assertEquals(2,run(scene.copy(base="https://192.168.1.9")).remaining)
+        assertEquals(2,run(scene.copy(steps=scene.steps.map{it.copy(on=false)})).remaining)
+        assertEquals(2,run(scene,true).remaining)
+        assertEquals(2,run(scene,cert="other").remaining)
+        assertEquals(2,run(scene,context=live.copy(schemaVersion=0)).remaining)
+        assertEquals(0,p.writes)
+        assertEquals(0,run(scene).remaining)
+        assertEquals(2,p.writes)
+        p.state.keys.toList().forEach{p.state[it]=false}
+        assertEquals(2,run(scene).remaining)
+        assertEquals(2,p.writes)
+    }
     @Test fun oneShotAndReadback(){
         val p=Port();val g=ResidentialGrant(scene,100)
         assertTrue(scene.valid());assertEquals(0,g.execute(true,true,p,{101},{wall},{true}).remaining)

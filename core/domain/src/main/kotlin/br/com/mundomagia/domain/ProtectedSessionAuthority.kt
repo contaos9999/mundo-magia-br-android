@@ -140,8 +140,10 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
 
     @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean =
         decision(grant,scope,target)==PolicyDecision.ALLOW
-    @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean{
-        if(!allows(grant,scope,target)||grant?.started!=false)return false
+    @Synchronized fun beginOnce(grant:Grant?,scope:ProtectedScope,target:String):Boolean=
+        beginOnceForContext(grant,scope,target,grant?.context)
+    @Synchronized fun beginOnceForContext(grant:Grant?,scope:ProtectedScope,target:String,context:SecurityContext?):Boolean{
+        if(decisionForContext(grant,scope,target,context)!=PolicyDecision.ALLOW||grant?.started!=false)return false
         grant.started=true
         return true
     }

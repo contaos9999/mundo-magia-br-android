@@ -26,6 +26,13 @@ object IndependentMatterEndpoint {
             uri.port in setOf(-1, 443, 8443) && id.matches(Regex("[a-z0-9_-]{1,32}"))
     }.getOrDefault(false)
 }
+/** Derive the grant from the actual immutable operation, not a caller's opaque target. */
+fun residentialExecutionTarget(scene:ResidentialScene,voice:Boolean,certificate:String):String =
+    protectedActionTarget("residential-execution-v1",scene.name,scene.provider.name,scene.base,
+        scene.window.startMinute.toString(),scene.window.endMinute.toString(),scene.window.zone,
+        scene.spellId.orEmpty(),voice.toString(),certificate.lowercase(),scene.steps.size.toString(),
+        *scene.steps.flatMap{listOf(it.resource,it.on.toString())}.toTypedArray())
+
 data class SceneStepResult(val step:ResidentialStep,val result:HomeObservation)
 data class SceneExecution(val steps:List<SceneStepResult>,val remaining:Int)
 interface ResidentialPort {
@@ -39,11 +46,16 @@ class ResidentialGrant(private val scene:ResidentialScene,private val start:Long
      * grant and versioned context; the scheduled path has a separate durable gate. */
     @Synchronized fun executeAuthorized(pin:Boolean,confirmed:Boolean,port:ResidentialPort,
         monotonic:()->Long,wall:()->Long,authority:ProtectedSessionAuthority,
-        grant:ProtectedSessionAuthority.Grant?,target:String,context:SecurityContext?,
-        active:()->Boolean):SceneExecution =
-        execute(pin,confirmed,port,monotonic,wall){
+        grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
+        active:()->Boolean):SceneExecution {
+        val target=residentialExecutionTarget(scene,voice,certificate)
+        if(consumed||!pin||!confirmed||!scene.valid()||!active()||
+            !authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context))
+            return SceneExecution(emptyList(),scene.steps.size)
+        return execute(pin,confirmed,port,monotonic,wall){
             active()&&authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context)==PolicyDecision.ALLOW
         }
+    }
 
     @Synchronized fun execute(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
         if(consumed)return SceneExecution(emptyList(),scene.steps.size)

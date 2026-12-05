@@ -98,7 +98,7 @@ internal object ResidentialSceneStorage {
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||(!native&&(token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}))||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
         val secret=if(native)CharArray(0) else token.toCharArray();val pass=pin.toCharArray();val cert=if(native)"" else fingerprint;val started=SystemClock.elapsedRealtime()
         val access = ProtectedScope.RESIDENTIAL_SCENE
-        val boundTarget = protectedActionTarget(ResidentialSceneStorage.encode(s), voice.toString(), cert.lowercase())
+        val boundTarget = residentialExecutionTarget(s,voice,cert)
         pending=null;token="";pin="";busy=true;onStopAll()
         val generation = authority.generation()
         scope.launch {
@@ -107,7 +107,7 @@ internal object ResidentialSceneStorage {
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
                 grant = authorized
-                if (authorized == null || !authority.beginOnce(authorized,access,boundTarget)) {
+                if (authorized == null) {
                     if (authority.generation() == generation) status = "Autorização recusada."
                     return@launch
                 }
@@ -162,7 +162,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted,gate)&&ha.power(endpoint(step),step.on)
                         }
                     }
-                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,boundTarget,securityContext,permitted)
+                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,voice,cert,securityContext,permitted)
                 }
                 if(stillAuthorized())status=ResidentialSceneSummary.format(report,s.steps.size)
             } catch (e: CancellationException) {

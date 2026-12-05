@@ -78,7 +78,7 @@ class ResidentialSafetyMaterialTest{
             assertNull(vault.claim(id,plan)) // outside authorized time
             a.revoke(install)
             val scope=ProtectedScope.RESIDENTIAL_SCENE
-            val target=protectedActionTarget(ResidentialSceneStorage.encode(scene),"false","")
+            val target=residentialExecutionTarget(scene,false,"")
             val grant=checkNotNull(a.issue(a.generation(),scope,target,true,true))
             val live=a.securityContext()
             var stopped:EmergencyStopCoordinator.Result?=null
@@ -87,7 +87,7 @@ class ResidentialSafetyMaterialTest{
             })
             val start=android.os.SystemClock.elapsedRealtime()
             val run=ResidentialGrant(scene,start)
-            val report=run.executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,target,live){true}
+            val report=run.executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,false,"",live){true}
             assertEquals(EmergencyStopCoordinator.Result(false,true),stopped)
             assertEquals(listOf("light.a"),port.writes)
             assertEquals(2,report.remaining)
@@ -95,7 +95,7 @@ class ResidentialSafetyMaterialTest{
             assertFalse(a.allows(grant,scope,target))
             assertFalse(vault.configured());assertNull(vault.read(id))
             assertFalse(vault.occurrenceGate(id,123L){true}.dispatch{fail("Revoked schedule dispatched");true})
-            assertEquals(3,ResidentialGrant(scene,start).executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,target,live){true}.remaining)
+            assertEquals(3,ResidentialGrant(scene,start).executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,false,"",live){true}.remaining)
             assertEquals(listOf("light.a"),port.writes)
         }finally{
             a.revokeAll();secret.fill('\u0000');vault.revoke()
@@ -109,7 +109,7 @@ class ResidentialSafetyMaterialTest{
     @Test fun m10SceneConsumerRejectsAbsentOldInvalidAndWrongContextBeforeAnyProviderCall(){
         val a=ProtectedSessionAuthority{1000L}
         a.bindProfile("a")
-        val bound=protectedActionTarget(ResidentialSceneStorage.encode(scene),"false","")
+        val bound=residentialExecutionTarget(scene,false,"")
         val scope=ProtectedScope.RESIDENTIAL_SCENE
         val g=checkNotNull(a.issue(a.generation(),scope,bound,true,true))
         val ctx=a.securityContext()
@@ -119,7 +119,7 @@ class ResidentialSafetyMaterialTest{
             override fun read(step:ResidentialStep):Boolean{calls.add("read");return state[step.resource]?:false}
             override fun write(step:ResidentialStep):Boolean{calls.add("write");state[step.resource]=step.on;return true}
         }
-        fun run(c:SecurityContext?)=ResidentialGrant(scene,1000).executeAuthorized(true,true,port,{1001},{wall},a,g,bound,c){true}
+        fun run(c:SecurityContext?)=ResidentialGrant(scene,1000).executeAuthorized(true,true,port,{1001},{wall},a,g,false,"",c){true}
         for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="b"))){
             assertEquals(scene.steps.size,run(bad).remaining)
         }
@@ -135,29 +135,29 @@ class ResidentialSafetyMaterialTest{
     @Test fun m10ScenePolicyRefusesWrongGrantAndRevokesPendingWrites(){
         val a=ProtectedSessionAuthority{1000L}
         val scope=ProtectedScope.RESIDENTIAL_SCENE
-        val bound=protectedActionTarget(ResidentialSceneStorage.encode(scene),"false","")
+        val bound=residentialExecutionTarget(scene,false,"")
         val wrong=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_POWER,bound,true,true))
         val port=FixturePort()
-        fun run(g:ProtectedSessionAuthority.Grant?,target:String,c:SecurityContext?,p:ResidentialPort=port)=
-            ResidentialGrant(scene,1000).executeAuthorized(true,true,p,{1001},{wall},a,g,target,c){true}
+        fun run(g:ProtectedSessionAuthority.Grant?,cert:String,c:SecurityContext?,p:ResidentialPort=port)=
+            ResidentialGrant(scene,1000).executeAuthorized(true,true,p,{1001},{wall},a,g,false,cert,c){true}
         val wrongContext=a.securityContext()
-        assertEquals(3,run(wrong,bound,wrongContext).remaining)
-        assertEquals(3,run(null,bound,wrongContext).remaining)
+        assertEquals(3,run(wrong,"",wrongContext).remaining)
+        assertEquals(3,run(null,"",wrongContext).remaining)
         assertTrue(port.writes.isEmpty())
         a.revoke(wrong)
         val grant=checkNotNull(a.issue(a.generation(),scope,bound,true,true))
         val live=a.securityContext()
         for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
-            assertEquals(3,run(grant,bound,bad).remaining)
+            assertEquals(3,run(grant,"",bad).remaining)
         }
         assertEquals(3,run(grant,"other",live).remaining)
         assertTrue(port.writes.isEmpty())
         val revoked=FixturePort(onWrite={a.revoke(grant)})
-        val result=run(grant,bound,live,revoked)
+        val result=run(grant,"",live,revoked)
         assertEquals(listOf("light.a"),revoked.writes)
         assertEquals(2,result.remaining)
         assertEquals(HomeResult.REQUESTED_UNCONFIRMED,result.steps.single().result.result)
-        assertEquals(3,run(grant,bound,live).remaining)
+        assertEquals(3,run(grant,"",live).remaining)
         assertTrue(port.writes.isEmpty())
     }
 
