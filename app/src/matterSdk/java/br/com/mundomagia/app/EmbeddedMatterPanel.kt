@@ -67,7 +67,9 @@ internal fun EmbeddedMatterPanel(
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val issued = authority.issue(generation, access, target, verified, explicit = true)
                 grant = issued
-                val permitted = { authority.allows(issued, access, target) }
+                val security=authority.securityContext()
+                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
+                val permitted = { authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW }
                 val reference = withContext(Dispatchers.IO) {
                     if(EmbeddedMatterFabric.prepare(context,permitted))EmbeddedMatterFabric.sceneFabricReference(permitted) else null
                 }
@@ -93,7 +95,9 @@ internal fun EmbeddedMatterPanel(
             try{
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 val issued=authority.issue(generation,access,target,verified,true);grant=issued
-                val permitted={authority.allows(issued,access,target)}
+                val security=authority.securityContext()
+                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
+                val permitted={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
                 val rows=withContext(Dispatchers.IO){EmbeddedMatterFabric.discover(context,permitted)}
                 if(authority.generation()==generation){
                     found=rows.orEmpty()
@@ -124,8 +128,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
-                val allowed={authority.allows(issued,access,target)}
+                val security=authority.securityContext()
+                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
+                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
                 val evidence=withContext(Dispatchers.IO){MatterProductionTrust.load(context,ids.first,ids.second,allowed)}
                 if(allowed())status=if(evidence==null)"Confiança de produção inconclusiva. Nenhum pareamento realizado."
                     else "Cadeias diretas revisadas: "+evidence.chainCount+". Atestação e pareamento nativos ainda não homologados."
@@ -174,8 +179,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
-                val allowed={authority.allows(issued,access,target)}
+                val security=authority.securityContext()
+                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
+                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
                 val result=withContext(Dispatchers.IO){
                     when(mode){
                         "wifi"->EmbeddedMatterFabric.pairBleWifi(context,code,ssid,wifi,allowed)
@@ -210,8 +216,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
-                val allowed={authority.allows(issued,access,target)}
+                val security=authority.securityContext()
+                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
+                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
                 if(action==null){
                     val rows=withContext(Dispatchers.IO){EmbeddedMatterFabric.knownNodes(context,allowed)}
                     if(allowed()){listed=rows.orEmpty();status=if(rows==null)"Registro indisponível." else "Dispositivos registrados: "+rows.size}
@@ -254,8 +261,9 @@ internal fun EmbeddedMatterPanel(
                 val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 grant=authority.issue(generation,access,target,verified,true)
                 val issued=grant
-                if(!authority.beginOnce(issued,access,target)){status="Autorização recusada.";return@launch}
-                val allowed={authority.allows(issued,access,target)}
+                val security=authority.securityContext()
+                if(!authority.beginOnceForContext(issued,access,target,security)){status="Autorização recusada.";return@launch}
+                val allowed={authority.decisionForContext(issued,access,target,security)==br.com.mundomagia.domain.PolicyDecision.ALLOW}
                 val result=withContext(Dispatchers.IO){EmbeddedMatterFabric.remove(context,id,allowed)}
                 if(allowed())status=when(result){
                     EmbeddedMatterFabric.PairOutcome.DENIED->"Remoção não autorizada ou nó desconhecido."

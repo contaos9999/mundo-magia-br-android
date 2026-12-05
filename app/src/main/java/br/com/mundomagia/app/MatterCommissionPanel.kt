@@ -21,10 +21,11 @@ import kotlinx.coroutines.*
     val owner=LocalLifecycleOwner.current
     val scope=rememberCoroutineScope()
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
+    var security by remember{mutableStateOf<SecurityContext?>(null)}
     var pin by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
     var consent by remember{mutableStateOf(false)};var external by remember{mutableStateOf(false)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
-    fun cancel(){authority.revoke(grant);grant=null;sessionEpoch=null}
+    fun cancel(){val old=grant;grant=null;security=null;sessionEpoch=null;authority.revoke(old)}
     var status by remember{mutableStateOf("Nenhum comissionamento iniciado.")}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
         external=false;busy=false;cancel()
@@ -41,7 +42,8 @@ import kotlinx.coroutines.*
         val issued=grant?:return@LaunchedEffect
         val access=ProtectedScope.MATTER_PLATFORM_COMMISSION
         val bound=protectedActionTarget("google-platform","launch-commissioning")
-        while(grant===issued&&!external&&authority.allows(issued,access,bound))delay(100)
+        val captured=security
+        while(grant===issued&&!external&&authority.decisionForContext(issued,access,bound,captured)==PolicyDecision.ALLOW)delay(100)
         if(grant===issued&&!external){cancel();busy=false;status="Autorização local expirada ou revogada."}
     }
     AccessibleSectionTitle("Matter — comissionamento Android",large=true)
@@ -57,18 +59,19 @@ import kotlinx.coroutines.*
                 val access=ProtectedScope.MATTER_PLATFORM_COMMISSION
                 val bound=protectedActionTarget("google-platform","launch-commissioning")
                 val issued=authority.issue(expected,access,bound,verified&&sessionEpoch==expected,true)
-                grant=issued
+                val captured=authority.securityContext()
+                grant=issued;security=captured
                 if(issued==null||!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)||
-                    !authority.beginOnce(issued,access,bound)){
+                    !authority.beginOnceForContext(issued,access,bound,captured)){
                     cancel();busy=false;status="Autorização recusada.";return@launch
                 }
                 status="Solicitando tela de configuração do Android."
-                val started=authority.dispatch(issued,access,bound){
+                val started=authority.dispatchForContext(issued,access,bound,captured){
                     Matter.getCommissioningClient(context).commissionDevice(CommissioningRequest.builder().build())
                         .addOnSuccessListener{sender->
                             if(grant===issued){
                                 try{
-                                    val launched=authority.dispatch(issued,access,bound){
+                                    val launched=authority.dispatchForContext(issued,access,bound,captured){
                                         if(!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))false
                                         else{external=true;launcher.launch(IntentSenderRequest.Builder(sender).build());true}
                                     }

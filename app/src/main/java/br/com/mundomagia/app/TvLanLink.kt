@@ -25,12 +25,18 @@ internal class TvLanSender(private val address:String,private val authority:Prot
     val key=TvWire.randomBytes(16)
     val code=TvWire.keyText(key)
     private val running=AtomicBoolean(false)
+    // A stopped or rejected instance can never restart with a wiped pairing key.
+    private val used=AtomicBoolean(false)
     private val snapshot=AtomicReference(TvFrame(100,100,0,0))
     @Volatile private var server:ServerSocket?=null
     @Volatile private var peer:Socket?=null
     fun update(frame:TvFrame){if(permitted()||!running.get())snapshot.set(frame)}
-    fun start(){
-        if(!running.compareAndSet(false,true))return
+    @Synchronized fun start(){
+        if(!used.compareAndSet(false,true))return
+        if(!authority.beginOnceForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)){
+            stop();onStatus("Sessão encerrada: autorização central recusada.");return
+        }
+        running.set(true)
         val watch=authority.watchForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
         val watchdog=Thread{
@@ -69,16 +75,22 @@ internal class TvLanSender(private val address:String,private val authority:Prot
             finally{session?.fill(0);watch.close();stop();watchdog.interrupt();authority.revoke(grant)}
         }.start()
     }
-    fun stop(){running.set(false);key.fill(0);runCatching{peer?.close()};runCatching{server?.close()}}
+    @Synchronized fun stop(){used.set(true);running.set(false);key.fill(0);runCatching{peer?.close()};runCatching{server?.close()}}
 }
 internal class TvLanReceiver(private val address:String,private val key:ByteArray,private val authority:ProtectedSessionAuthority,
     private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val network:TvNetworkGate,private val onFrame:(TvFrame)->Unit,private val onStatus:(String)->Unit){
     private val target=protectedActionTarget("tv-lan-receive",address)
     private fun permitted()=running.get()&&network.active()&&authority.decisionForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)==PolicyDecision.ALLOW
     private val running=AtomicBoolean(false)
+    // A stopped or rejected instance can never restart with a wiped pairing key.
+    private val used=AtomicBoolean(false)
     @Volatile private var socket:Socket?=null
-    fun start(){
-        if(!running.compareAndSet(false,true))return
+    @Synchronized fun start(){
+        if(!used.compareAndSet(false,true))return
+        if(!authority.beginOnceForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context)){
+            stop();onStatus("Sessão encerrada: autorização central recusada.");return
+        }
+        running.set(true)
         val watch=authority.watchForContext(grant,ProtectedScope.TV_LAN_DISPLAY,target,context){stop();onStatus("Sessão encerrada: autorização central revogada.")}
         if(watch==null){stop();onStatus("Sessão encerrada: autorização central recusada.");return}
         val watchdog=Thread{
@@ -112,5 +124,5 @@ internal class TvLanReceiver(private val address:String,private val key:ByteArra
             finally{session?.fill(0);watch.close();stop();watchdog.interrupt();authority.revoke(grant)}
         }.start()
     }
-    fun stop(){running.set(false);key.fill(0);runCatching{socket?.close()}}
+    @Synchronized fun stop(){used.set(true);running.set(false);key.fill(0);runCatching{socket?.close()}}
 }

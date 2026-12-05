@@ -2076,7 +2076,7 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.AdvancedLocalTest",
     "method": "authenticatedLocalSocketTransfersActualFrame",
-    "scope": "Socket TCP autenticado real, frame de motor de duelo e revogação central; prova parcial da transmissão, não SDK Cast.",
+    "scope": "Socket TCP autenticado real, frame de motor de duelo e revogação central; prova parcial da transmissão, não SDK Cast. Também verifica tentativa de reutilização da autorização central em segunda instância, rejeição e limpeza das chaves, e impossibilidade de reiniciar uma instância encerrada.",
     "coverage": "PARTIAL"
   },
   {
@@ -2084,7 +2084,7 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.AdvancedLocalTest",
     "method": "authenticatedLocalSocketTransfersActualFrame",
-    "scope": "Transmissor e receptor reais no emulador, frame de partida local, revogação e perda real do socket, jogo continua sem perda; tela/TV física e UI ainda pendentes.",
+    "scope": "Transmissor e receptor reais no emulador, frame de partida local, revogação e perda real do socket, jogo continua sem perda; tela/TV física e UI ainda pendentes. Também verifica tentativa de reutilização da autorização central em segunda instância, rejeição e limpeza das chaves, e impossibilidade de reiniciar uma instância encerrada.",
     "coverage": "PARTIAL"
   },
   {
