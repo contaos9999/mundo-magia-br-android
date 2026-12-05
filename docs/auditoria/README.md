@@ -58,4 +58,6 @@ RCA CI 46565106319: APIs 31/34 falharam em LocalDatabaseTest por builder de test
 
 ## Roteamento de laboratórios da Fase 02
 
-O manifesto `executable_bindings.json` exige XML PASS na suíte normal. Os 11 vínculos exclusivos dos laboratórios especializados ficam em `phase02_dedicated_bindings.json`, com recibos de origem ou lacuna explícita. A consolidação normal mantém esses vínculos como PENDING e indica adjudicação separada obrigatória; não é certificação virtual. Ver `fase-02-adjudicacao-virtual.md` para as lacunas e o gate. Nenhuma regra COMPLETE foi transferida e nenhuma prova foi dispensada.
+O manifesto `executable_bindings.json` exige XML PASS na suíte normal. Os 12 vínculos exclusivos dos laboratórios especializados ficam em `phase02_dedicated_bindings.json`, com recibos de origem ou lacuna explícita. A consolidação normal mantém esses vínculos como PENDING e indica adjudicação separada obrigatória; não é certificação virtual. Ver `fase-02-adjudicacao-virtual.md` para as lacunas e o gate. Nenhuma regra COMPLETE foi transferida e nenhuma prova foi dispensada.
+
+A revisão de fechamento (candidato técnico 7f3ce61) acrescentou um vínculo LG de rotina e um vínculo Matter SDK dedicado, preservando os 320 anteriores. Total atual: 322 (310+12); a recusa de microfone sem primeiro plano tem recibo textual real do run 47577355945. Ver `fase-02-adjudicacao-virtual.md`. O veredito cumulativo continua separado do parecer preparatório.

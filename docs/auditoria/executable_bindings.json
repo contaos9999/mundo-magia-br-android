@@ -2470,5 +2470,13 @@
     "method": "androidCastEmitsOnlyAuthorizedFramesForWebReceiver",
     "scope": "Serializador e autorização produtivos emitiram dois quadros com sequência e destino. Recibo cruzado do receptor Web executado em fixture Cast, com verificação de origem, replay e encerramento.",
     "coverage": "PARTIAL"
+  },
+  {
+    "caseId": "T-INT-094",
+    "stage": "android",
+    "classname": "br.com.mundomagia.app.LgRemoteTest",
+    "method": "lgConsumerRejectsInvalidContextBeforeWebSocketAndNeverRebinds",
+    "scope": "Consumidor LG com gate produtivo de contexto original: ausente, versão anterior/futura, inválido, perfil, grant/escopo/alvo incorretos, inatividade, uso único, revogação e nenhum socket TLS indevido. API35 seletiva PASS; prova positiva do transporte LG em recibos anteriores. Não comprova TV física.",
+    "coverage": "PARTIAL"
   }
 ]

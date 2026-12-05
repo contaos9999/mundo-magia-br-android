@@ -46,3 +46,37 @@ O coletor de rotina exige cada vínculo em XML PASS, inclusive os novos vínculo
 3. Revisão técnica assistida por IA do candidato consolidado, sem exigir intervenção humana intermediária. Não transformar as quatro evidências favoráveis do parecer #7445631488 em autorização do conjunto.
 4. Congelar candidato e executar apenas a campanha necessária após os pré-requisitos do gate #7429637725, com as exceções expressas de física, acústica e revisão humana. Formalizar a certificação virtual somente com evidência e gates aplicáveis; as lacunas adiadas ficam expressas.
 5. Última adjudicação material cumulativa preservada: 20/26 contratos, 1/13 E2E, 48/257 casos. FASE 02 AINDA NÃO CERTIFICADA. Não alterar proteção main.
+
+
+## Fechamento preparatório do recorte virtual — 05/12/2026
+
+Candidato de produção e testes examinado: `7f3ce61c6e52d17ed0357139becbdab39f1abb4e`; referência #7446960772. A prova seletiva que estava pendente no momento do checkpoint terminou **SUCCESS**, run 47577355945 tentativa 1, checkout ab676384c284c9a8fc71268ff397d41073dadd77, API35. ZIP 15957186110 SHA256 d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630 conferido. Dois XML PASS únicos (Matter e LG, SHA256 8acdc8d9b639b3fef99595e818f43bf4d5bebb4f2f073a8dc398ff980e9e0f50) e recibo textual de instrumentação PASS do método exato de microfone, start 1/finish 0, OK (1 test), código final -1. Dois pacotes SDK históricos preservados, sem rebuild. Recusa de contexto e de microfone sem foreground concluída virtualmente. 183/183 verificações locais da autoridade, gate e política de câmera (119 Matter, 51 TV, 13 câmera); 10/10 adicionais do classificador de prontidão pt-BR com blob de produção 969e4dc9cb5beed6634cc288e67f6579bffdd3ff. Este último não comprova modelo instalado. Nenhum teste acústico positivo.
+
+Os 19 vínculos novos de rotina anteriores foram conferidos individualmente: 17 têm XML PASS em campanhas/seletivos anteriores, 2 (política câmera e prontidão de modelo) têm execução local correspondente e serão coletados no próximo gate normal. Incluídos os dois novos métodos LG e Matter, 310 rotina + 12 dedicados = 322, todos os 320 vínculos históricos, 50 regras COMPLETE e 257 IDs preservados. Os 12 vínculos dedicados agora possuem referência positiva; permanecem PARTIAL e sujeitos à adjudicação separada, não atribuem PASS MATERIAL automaticamente.
+
+### Parecer técnico assistido por IA — prontidão do gate cumulativo
+Este parecer avalia a **suficiência preparatória virtual**, não constitui certificação, aprovação humana nem promoção de um resultado histórico para o SHA atual. Provas físicas posteriores e exceções acústicas expressas em #7442530721, #7443900204 e #7445833278. Componentes ainda não submetidos devem continuar classificados como tais.
+
+| Critério residual | Parecer preparatório | Composição e limites |
+|---|---|---|
+| INT-039 | Negativas comprovadas; positivo acústico ADIADO | m13 quatro APIs, recusa real em API35 15957186110, prontidão local 10/10. Sem reconhecimento válido e proteção integral do áudio. |
+| INT-041 | Favorável virtual | Contexto inválido/ausente/anterior/revogado 4/4; MediaPlayer e clipes de variante 4/4 (15946247053,15947123754,15947184055,15948000018). |
+| INT-063 | Favorável virtual composicional | Gate câmera 13/13 local; CameraX STREAMING e pausa API35 15949004064; recusa PermissionController e fallback 4/4 15946148707/15947123754/15947184055/15948000018. Mesmos blobs de consumidores e método de recusa; método de câmera apenas ganhou opt-in. Não injeta todas as versões diretamente na Activity. |
+| INT-068 | Favorável virtual | Socket TCP real e política Cast/TV LAN 4/4 no run 47572429617 e seletivos, apresentação externa 4/4, frames Android e receptor JS PASS 15952806529. CAF físico posterior. |
+| INT-093 | Favorável virtual | TLS Matter independente 4/4, SDK cinco métodos 15948114816, lâmpada virtual 15889111707, contexto native 15957186110; 119 verificações de sete escopos. BLE/Thread físico, mDNS e cobertura DCL universal não inferidos. |
+| INT-094 | Favorável virtual | LG TLS/WebSocket e Samsung 4/4 run 47572429617; contexto LG 15957186110; Android TV mTLS e Remote v2 15950137092 e gate ATV 4/4 seletivo; 51 verificações locais do gate LG. Hardware posterior. |
+| E2E-001 | Favorável no recorte virtual isolado | Calibração IMU sintética, efeito e diagnóstico SIMULATOR, 15949587835/15953322823. Zero IP observado em janela com fence, não independência de rede em toda situação nem varinha física. |
+| E2E-003 | Favorável virtual | Simulação recusada antes de envio; serviço HA 15948573843 contador sem escrita indevida, controle BLE e seleção nas quatro APIs. |
+| E2E-005 | Favorável, regra COMPLETE preservada | Backup/upgrade 4/4 no run 47572429617; o run global falhou por E2E-020 antigo. Não alterar veredito formal sem gate novo. |
+| E2E-006 | Negativas da fusão comprovadas; acústica ADIADA | Fusão rejeita narração, divergência, replay e contexto revogado; voz real de TV e reconhecimento adiado. |
+| E2E-008 | Favorável virtual após fronteira acústica | Evento decodificado Lumos/Nox, HTTPS HA virtual, um comando e estado confirmado 15948573843. O recibo anterior 15885147734 é histórico; não depender de sua equivalência integral. |
+| E2E-009 | Favorável virtual | Luz/TV virtual e falha parcial/sem reenvio 15949587835; sumário de UI e motor 4/4. |
+| E2E-010 | Favorável virtual | WorkManager e cancelamento ocorrência ativa, janela fechada 15948909408; motor/coordenação 4/4. Comando já aceito não é reversível. |
+| E2E-011 | Favorável virtual no critério de conflito | PersonalSpellStorageTest, PersonalCatalogueIntegrationTest e PersonalRecognitionTest: colisão, isolamento e ausência de associação residencial do feitiço pessoal. Sem reconhecimento acústico positivo. |
+| E2E-013 | Favorável virtual | Serviço HA 15948573843, sessão Casa autorizada envia uma vez, simulação/replay/revogação bloqueados. |
+| E2E-016 | Favorável virtual | Room, retorno local e navegação 4/4 seletiva, PIN inválido/válido, cena virtual 15953146798. Produtor correto 43ecc5bc1a65c166dd78ba64b529036b96f5c942. |
+| E2E-019 | Favorável virtual | Motor e diálogo de consentimento específico 15948909408, quatro APIs seletivas. |
+| E2E-020 | Favorável, regra COMPLETE preservada | 4/4 recusa do PermissionController e missão 2D concluída; método corrigido e helper idênticos. Não reexecutar HEAD antigo isoladamente. |
+| E2E-021 | Preservar adjudicação anterior | Não regressão na campanha final. |
+
+Conclusão preparatória: cinco contratos residuais favoráveis no escopo virtual e um com acústica adiada; onze fluxos novos favoráveis no recorte virtual e um com acústica adiada; E2E-021 anteriormente adjudicado. As novas classificações são parecer de preparação, não os totais materiais oficiais. Preservam-se os critérios originais; nenhuma exceção adicional foi criada. O próximo gate normal cumulativo (Android, Segurança) deve ser executado uma vez no candidato congelado pela sincronização da PR10, sem ci:full nem dispatch adicional; as rotas especializadas da PR10 têm dispensa de rotina já existente, suas evidências permanecem vinculadas. Se algum método/recibo falhar, manter o gate bloqueado, corrigir exclusivamente a causa raiz. Não mesclar main. A certificação virtual dependerá dos resultados e da adjudicação cumulativa final.

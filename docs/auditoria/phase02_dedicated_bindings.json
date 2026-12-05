@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "scope": "Fase 02 — laboratórios dedicados, não executados pelo runner Android comum",
-  "technicalCandidate": "f8be745bef8a828f0028f02c08cdbb12834bf7de",
+  "technicalCandidate": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
   "sourceBindingBlob": "87cda2f64a0a7097bc450417aa8f44b29e3ab76d",
-  "routineCount": 309,
-  "dedicatedCount": 11,
+  "routineCount": 310,
+  "dedicatedCount": 12,
   "originalTotal": 320,
   "rule": "Provas dedicadas obrigatórias no gate virtual, preservando origem e critério; PARTIAL nunca atribui PASS MATERIAL. Ausência, falha ou equivalência inconclusiva permanece pendente; não converter skip da suíte comum em prova. Recibos históricos não constituem adjudicação cumulativa.",
   "bindings": [
@@ -35,10 +35,20 @@
       "scope": "Fixture de permissão concedida em laboratório dedicado: consumidor real recusa iniciar reconhecimento sem Activity RESUMED. Não comprova sessão acústica positiva; teste condicionado a mmbCapture.",
       "coverage": "PARTIAL",
       "executionRoute": "offline-microphone",
-      "receiptStatus": "PENDING",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
       "receipt": {
         "route": "offline-microphone",
-        "limit": "Sem recibo positivo localizado para o método exato; permanece PENDENTE. Não confundir com recusa de contexto ou adiamento do reconhecimento positivo."
+        "run": 47577355945,
+        "attempt": 1,
+        "api": 35,
+        "artifact": 15957186110,
+        "sha256": "d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630",
+        "producer": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
+        "checkout": "ab676384c284c9a8fc71268ff397d41073dadd77",
+        "format": "instrumentation-text",
+        "path": "phase02-evidence/microphone-instrumentation.txt",
+        "result": "Exact class/method start 1, finish 0, OK (1 test), instrumentation code -1, no skip/failure.",
+        "limit": "Permissão concedida no emulador isolado; recusa real antes do provedor sem Activity em primeiro plano. Não prova reconhecimento positivo, modelo instalado, captura ou proteção integral de áudio."
       }
     },
     {
@@ -248,6 +258,31 @@
         "api": 35,
         "limit": "Instrumentação OK, captura e contadores; rede isolada com fence; não prova áudio bruto nem hardware."
       }
+    },
+    {
+      "caseId": "T-INT-093",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.EmbeddedMatterSdkTest",
+      "method": "nativeMatterConsumesOriginalContextAndRejectsUnavailableBeforeFabric",
+      "scope": "Variante Matter SDK real no Android: contexto original, versão anterior/futura, indisponível, inválido, perfil/geração divergentes, grant/escopo/alvo, fabric válida, replay e revogação; demais escopos verificados em JVM. Não prova rádio ou equipamento físico.",
+      "coverage": "PARTIAL",
+      "executionRoute": "embedded-matter-context",
+      "receiptStatus": "OBSERVED_PASS_REVIEW_REQUIRED",
+      "receipt": {
+        "route": "embedded-matter-context",
+        "run": 47577355945,
+        "attempt": 1,
+        "api": 35,
+        "artifact": 15957186110,
+        "sha256": "d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630",
+        "producer": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
+        "checkout": "ab676384c284c9a8fc71268ff397d41073dadd77",
+        "format": "JUnit XML",
+        "xmlSha256": "8acdc8d9b639b3fef99595e818f43bf4d5bebb4f2f073a8dc398ff980e9e0f50",
+        "limit": "SDK binário reutilizado com hashes verificados; app e novo método compilados e executados na API35. Não reexecuta comissionamento anterior nem valida todos os fabricantes."
+      }
     }
-  ]
+  ],
+  "addedCount": 2,
+  "currentTotal": 322
 }
