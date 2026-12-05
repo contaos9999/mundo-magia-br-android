@@ -22,6 +22,12 @@ internal class CastDisplayGate(private val authority:ProtectedSessionAuthority,p
         authority.decisionForContext(grant,ProtectedScope.CAST_DISPLAY,castDeviceTarget(appId,deviceId),context)==PolicyDecision.ALLOW
     fun dispatch(currentDevice:String?,send:()->Boolean)=currentDevice==deviceId&&
         authority.dispatchForContext(grant,ProtectedScope.CAST_DISPLAY,castDeviceTarget(appId,deviceId),context,send)
+
+    fun dispatchFrame(currentDevice: String?, session: String, sequence: Long, frame: TvFrame, send: (String) -> Boolean): Boolean =
+        dispatch(currentDevice) {
+            send(JSONObject().put("v", 1).put("session", session).put("seq", sequence)
+                .put("life1", frame.life1).put("life2", frame.life2).put("turn", frame.turn).put("result", frame.result).toString())
+        }
 }
 class MundoCastOptions:OptionsProvider{
     override fun getCastOptions(context:Context):CastOptions=CastOptions.Builder()
@@ -116,10 +122,9 @@ class MundoCastOptions:OptionsProvider{
             val id=UUID.randomUUID().toString();var seq=0L;val start=SystemClock.elapsedRealtime()
             while(armed&&latest!=null&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<300000){
                 val f=TvFrame.from(latest)
-                val json=JSONObject().put("v",1).put("session",id).put("seq",seq++).put("life1",f.life1).put("life2",f.life2).put("turn",f.turn).put("result",f.result)
-                val sent=gate.dispatch(deviceId()){
+                val sent=gate.dispatchFrame(deviceId(), id, seq++, f) { payload ->
                     if(!session.isConnected||cast?.sessionManager?.currentCastSession!==session)false else{
-                        session.sendMessage(NAMESPACE,json.toString()).setResultCallback{r->if(!r.isSuccess&&armed&&grant===activeGrant){stop();message="Falha de envio; jogo local preservado."}};true
+                        session.sendMessage(NAMESPACE,payload).setResultCallback{r->if(!r.isSuccess&&armed&&grant===activeGrant){stop();message="Falha de envio; jogo local preservado."}};true
                     }
                 }
                 if(!sent){stop();message="Autorização central recusada.";break}

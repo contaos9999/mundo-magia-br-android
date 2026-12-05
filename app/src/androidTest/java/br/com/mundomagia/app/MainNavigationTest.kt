@@ -12,6 +12,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -166,6 +168,98 @@ class MainNavigationTest {
         } finally {
             db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(id))
         }
+    }
+
+    @Test fun optionalAdventureSceneExecutesOnlyAfterValidPin() {
+        val inst = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        org.junit.Assume.assumeTrue("Dedicated Home Assistant adventure fixture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbAdventureCast") == "true")
+        val context = compose.activity.applicationContext
+        val db = LocalDatabase.get(context)
+        val profile = java.util.UUID.randomUUID().toString()
+        val nickname = "Aventura " + profile.take(8)
+        val story = AdventureBook.stories.first()
+        val completed = story.nodes.first { it.complete }
+        val progress = AdventureProgressRow(profile, story.id, 1, completed.id, false)
+        val definitions = context.getSharedPreferences("residential_scene_defs", android.content.Context.MODE_PRIVATE)
+        val original = definitions.getStringSet("definitions", null)?.toSet()
+        val endpoint = checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444", "light.mmb_fixture_light"))
+        val scene = ResidentialScene("Cena de conclusão virtual", SceneProvider.HA, endpoint.base,
+            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"))
+        val assets = inst.context.assets
+        val cert = assets.open("mmb-ha-ci.pem").use {
+            java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it) as java.security.cert.X509Certificate
+        }
+        val credential = assets.open("mmb-ha-ci-token.txt").bufferedReader().use { it.readText().trim().toCharArray() }
+        val tls = okhttp3.tls.HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
+        val transport = HomeAssistantTransport(credential, { true }, tls, null)
+        val pin = "815703".toCharArray()
+        fun waitText(text: String) {
+            compose.waitUntil(12000) {
+                compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        fun enter(label: String, value: String) {
+            compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
+        }
+        fun review(pinText: String) {
+            enter("PIN responsável", pinText)
+            enter("Credencial temporária", String(credential))
+            compose.onNodeWithText("Revisar execução manual").performScrollTo().performClick()
+            compose.onNodeWithText("Autorizar uma vez").performClick()
+        }
+
+        try {
+            val vault = ParentPinVault(context)
+            assertFalse("Fixture must own the parent PIN namespace", vault.enrolled())
+            assertTrue(vault.enroll(pin, pin.copyOf()))
+            assertEquals("off", transport.read(endpoint))
+            assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
+            kotlinx.coroutines.runBlocking {
+                db.dao().createProfile(ProfileRow(profile, nickname, "RIGHT"))
+                db.dao().saveAdventure(progress)
+            }
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            waitText("Selecionar $nickname")
+            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
+            waitText("Consultar cena residencial opcional")
+            compose.onNodeWithText("Consultar cena residencial opcional").performScrollTo().performClick()
+            compose.onNodeWithText(scene.name).performScrollTo().performClick()
+            assertEquals("off", transport.read(endpoint))
+            review("472851")
+            waitText("Autorização recusada.")
+            assertEquals("off", transport.read(endpoint))
+            review(String(pin))
+            waitText("Cena confirmada")
+            assertEquals("on", transport.read(endpoint))
+            compose.onNodeWithText("Voltar à aventura").performClick()
+            waitText(completed.text)
+            assertEquals(progress, kotlinx.coroutines.runBlocking { db.dao().adventure(profile, story.id) })
+        } finally {
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(profile))
+            val restore = definitions.edit()
+            if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
+            restore.commit()
+            credential.fill('\u0000')
+            pin.fill('\u0000')
+        }
+    }
+
+    @Test fun virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture() {
+        org.junit.Assume.assumeTrue("Dedicated packet capture",
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture") == "true")
+        simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing()
+        val envelope = compose.runOnIdle {
+            checkNotNull(compose.activity.prepareDiagnosticExport(DiagnosticMode.SIMULATOR))
+        }
+        assertTrue(DiagnosticEnvelope.verify(envelope))
+        val body = org.json.JSONObject(org.json.JSONObject(envelope).getString("payloadJson"))
+        assertEquals(BuildConfig.VERSION_CODE, body.getInt("versionCode"))
+        assertEquals(BuildConfig.VERSION_NAME, body.getString("versionName"))
+        val report = body.getJSONObject("report")
+        assertEquals("SIMULATOR", report.getString("mode"))
+        assertFalse(report.getBoolean("physicalVerification"))
+        assertTrue(report.isNull("deviceKind"))
     }
 
     @Test fun sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown() {

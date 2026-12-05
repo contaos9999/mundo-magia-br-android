@@ -123,6 +123,33 @@ class Phase02CentralContractTest {
         assertEquals(1,sends)
     }
 
+    @Test fun androidCastEmitsOnlyAuthorizedFramesForWebReceiver() {
+        val authority = ProtectedSessionAuthority { 1000L }
+        val app = "virtual-cast-app"
+        val device = "virtual-cast-receiver"
+        val session = "33dd77a0-24ba-4119-9fc1-3994bf9d916c"
+        val scope = ProtectedScope.CAST_DISPLAY
+        val target = castDeviceTarget(app, device)
+        val live = authority.securityContext()
+        val grant = checkNotNull(authority.issue(live.generation, scope, target, true, true))
+        val gate = CastDisplayGate(authority, grant, live, app, device)
+        val payloads = mutableListOf<String>()
+        val send: (String) -> Boolean = { payload -> payloads.add(payload); true }
+        val opening = TvFrame(100, 100, 0, 0)
+        val update = TvFrame(70, 0, 2, 1)
+        try {
+            assertFalse(gate.dispatchFrame("other", session, 0, opening, send))
+            assertTrue(gate.dispatchFrame(device, session, 0, opening, send))
+            assertTrue(gate.dispatchFrame(device, session, 1, update, send))
+            authority.revoke(grant)
+            assertFalse(gate.dispatchFrame(device, session, 2, update, send))
+            assertEquals(2, payloads.size)
+            for (payload in payloads) android.util.Log.i("MMBCastProof", payload)
+        } finally {
+            authority.revokeAll()
+        }
+    }
+
     @Test fun externalPresentationConsumesOriginalContextAndSingleUseGrant(){
         val a=ProtectedSessionAuthority{1000L}
         a.bindProfile("display-fixture")

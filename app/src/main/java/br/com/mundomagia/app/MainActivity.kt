@@ -252,11 +252,16 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound))stopAll()
         lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;speech.applyPreferences(next.takeIf{featurePolicy().audio});preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
     }
+    internal fun prepareDiagnosticExport(mode: DiagnosticMode): String? {
+        val c = lab.caster
+        val report = DiagnosticReport.create(mode, Build.VERSION.SDK_INT, c.kind, c.subscribed, c.batteryPercent,
+            c.firmware, lab.lastScanError, lab.lastGattStatus)
+        return DiagnosticEnvelope.encodeAuthorized(report, protectedSessions, protectedSessions.securityContext())
+    }
+
     private fun exportReport(mode:DiagnosticMode){
         if(pendingReport!=null)return
-        val c=lab.caster
-        val report=DiagnosticReport.create(mode,Build.VERSION.SDK_INT,c.kind,c.subscribed,c.batteryPercent,c.firmware,lab.lastScanError,lab.lastGattStatus)
-        val raw=DiagnosticEnvelope.encodeAuthorized(report,protectedSessions,protectedSessions.securityContext())
+        val raw=prepareDiagnosticExport(mode)
         if(raw==null){exportStatus="Contexto de diagnóstico indisponível";return}
         pendingReport=raw
         try{exportDocument.launch("mundo-magia-diagnostico.json")}catch(_:Exception){

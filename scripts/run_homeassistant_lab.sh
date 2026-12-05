@@ -16,6 +16,12 @@ case "${1:-}" in
     debug_fixture=true
     runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbScheduleSafety=true")
     ;;
+  --adventure-cast-only)
+    [[ $# == 1 ]] || exit 2
+    tests='br.com.mundomagia.app.MainNavigationTest#optionalAdventureSceneExecutesOnlyAfterValidPin,br.com.mundomagia.app.Phase02CentralContractTest#androidCastEmitsOnlyAuthorizedFramesForWebReceiver'
+    debug_fixture=true
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbAdventureCast=true")
+    ;;
   *) exit 2 ;;
 esac
 image=ghcr.io/home-assistant/home-assistant:2026.11.3
