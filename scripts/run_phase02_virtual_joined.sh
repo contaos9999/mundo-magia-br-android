@@ -3,11 +3,17 @@ set -euo pipefail
 
 out="$PWD/phase02-evidence"
 mkdir -p "$out"
-[[ $# == 0 || ( $# == 1 && "$1" == "--adventure-and-offline-only" ) ]]
-mode=--adventure-cast-only
-if [[ $# == 1 ]]; then mode=--adventure-only; fi
+[[ $# -le 1 ]]
+case "${1:-}" in
+  "") mode=--adventure-cast-only ;;
+  --adventure-and-offline-only) mode=--adventure-only ;;
+  --wand-only) mode=wand-only ;;
+  *) exit 2 ;;
+esac
 suite_rc=0
-bash scripts/run_homeassistant_lab.sh "$mode" || suite_rc=$?
+if [[ "$mode" != wand-only ]]; then
+  bash scripts/run_homeassistant_lab.sh "$mode" || suite_rc=$?
+fi
 
 cast_rc=0
 if [[ "$mode" == --adventure-cast-only ]]; then
@@ -36,8 +42,6 @@ printf 'android_suite_exit=%s\ncast_web_exit=%s\n' "$suite_rc" "$cast_rc" > "$ou
 serial="$(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2=="device" {print $1}')"
 [[ "$serial" =~ ^emulator-[0-9]+$ ]]
 runner=br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner
-adb -s "$serial" install -r -t app/build/outputs/apk/debug/app-debug.apk
-adb -s "$serial" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 bash scripts/prepare_offline_capture.sh "$serial" "$out/capture-backend"
 # The emulator is disposable. This fence leaves the local capture control
 # reachable while keeping Internet and multicast outside the wand test.
@@ -61,6 +65,12 @@ for tools in iptables ip6tables; do
   adb -s "$serial" shell "$tools -w 5 -S $fence" > "$out/fence-$tools.txt"
 done
 adb -s "$serial" shell am force-stop com.google.android.inputmethod.latin
+if [[ "$mode" == wand-only ]]; then
+  # Let any connection from Android boot drain while the host builds the APKs.
+  bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+fi
+adb -s "$serial" install -r -t app/build/outputs/apk/debug/app-debug.apk
+adb -s "$serial" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 wand_rc=0
 timeout 120s bash scripts/capture_offline_case.sh "$serial" "$runner" \
   'br.com.mundomagia.app.MainNavigationTest#virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture' "$out/wand-capture" "$out/capture-backend/command.txt" || wand_rc=$?
