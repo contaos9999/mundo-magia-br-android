@@ -238,6 +238,44 @@ class MainNavigationTest {
         }
     }
 
+    @Test fun virtualCameraStreamsInForegroundAndDoesNotResumeAfterPause() {
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val activity = compose.activity
+        val permission = android.Manifest.permission.CAMERA
+        instrumentation.uiAutomation.grantRuntimePermission(activity.packageName, permission)
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, activity.checkSelfPermission(permission))
+        compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+        val open = "Abrir câmera local"
+        val close = "Fechar câmera"
+        compose.waitUntil(10000) { compose.onAllNodes(hasText(open)).fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithText(open).performScrollTo().performClick()
+
+        fun findPreview(node: android.view.View): androidx.camera.view.PreviewView? {
+            if (node is androidx.camera.view.PreviewView) return node
+            if (node is android.view.ViewGroup) {
+                for (i in 0 until node.childCount) {
+                    findPreview(node.getChildAt(i))?.let { return it }
+                }
+            }
+            return null
+        }
+
+        compose.waitUntil(20000) {
+            var streaming = false
+            instrumentation.runOnMainSync {
+                streaming = findPreview(activity.window.decorView)?.previewStreamState?.value ==
+                    androidx.camera.view.PreviewView.StreamState.STREAMING
+            }
+            streaming
+        }
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.onNodeWithText(close).performScrollTo().assertIsNotEnabled()
+        instrumentation.runOnMainSync { assertNull(findPreview(activity.window.decorView)) }
+        // The isolated camera lab owns this emulator instance. Grant revocation is
+        // left to emulator disposal because package revocation can kill this runner.
+    }
+
     @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
         compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
