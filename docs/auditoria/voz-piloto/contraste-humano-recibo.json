@@ -1,0 +1,907 @@
+{
+  "baseline_sha256": "7386d4c33718bc2b54cc8e87bbb7d2ebb69685fa04623111225918fbc39e71c3",
+  "cases": [
+    {
+      "audio_version": "2021-08-13T06:52:07Z",
+      "author": "Speaker: Nelson Ricardo 2500 Recorder: Nelson Ricardo 2500",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b0/LL-Q5146_%28por%29-Nelson_Ricardo_2500-n%C3%B3s.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "108435954",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt",
+      "phones": [
+        "n",
+        "ɔ",
+        "ʒ"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.533138910929362,
+              "nox"
+            ],
+            [
+              5.468967437744141,
+              "lumos"
+            ]
+          ],
+          "initial_best": [
+            [
+              3.863544464111328,
+              "nox"
+            ],
+            [
+              6.188649495442708,
+              "duro"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.5,
+              "nox"
+            ],
+            [
+              0.6,
+              "engorgio"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.5,
+              "nox"
+            ],
+            [
+              0.8,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1163921590",
+      "source_sha1": "2699c2b23093c5fcac87a159efdbf313846f9290",
+      "source_sha256": "49b75fe76964af43fc90fed4cb7be2958072bf180ba6e04b2aa85864555f9a49",
+      "text": "nós",
+      "title": "File:LL-Q5146 (por)-Nelson Ricardo 2500-nós.wav",
+      "wav": "108435954.wav",
+      "wav_sha256": "aec06d3ec61dc41d75e8369b48aece17948efa37f3b54811398f9cdb47a44927"
+    },
+    {
+      "audio_version": "2021-08-14T20:47:16Z",
+      "author": "Speaker: Nelson Ricardo 2500 Recorder: Nelson Ricardo 2500",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/22/LL-Q5146_%28por%29-Nelson_Ricardo_2500-duro.wav",
+      "expected": "duro",
+      "has_k": false,
+      "id": "108551694",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt",
+      "phones": [
+        "d",
+        "u",
+        "r",
+        "u"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.2399808168411255,
+              "duro"
+            ],
+            [
+              5.5242085456848145,
+              "reducio"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.2399808168411255,
+              "duro"
+            ],
+            [
+              5.5242085456848145,
+              "reducio"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.5,
+              "depulso"
+            ],
+            [
+              0.5,
+              "duro"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.5,
+              "depulso"
+            ],
+            [
+              0.5,
+              "duro"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "lexical_control",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1138886491",
+      "source_sha1": "d85971fda357ce932a4e72b7cc63e80b839286b1",
+      "source_sha256": "3184dc30daa08deb2e1124f77d2cdeb594629209a288a93b067b5c1d9fcb3015",
+      "text": "duro",
+      "title": "File:LL-Q5146 (por)-Nelson Ricardo 2500-duro.wav",
+      "wav": "108551694.wav",
+      "wav_sha256": "93aeb16ee24890c2d7f05c30d9941b4ded08fb8501ce176676ce0139bce1fd81"
+    },
+    {
+      "audio_version": "2022-03-08T13:32:33Z",
+      "author": "Speaker: Juliano P. Junho Recorder: Jjunho",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/b/b5/LL-Q5146_%28por%29-Juliano_P._Junho_%28Jjunho%29-n%C3%B3s.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "115903081",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt",
+      "phones": [
+        "n",
+        "ɔ",
+        "s"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.4918367862701416,
+              "nox"
+            ],
+            [
+              3.182473659515381,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.4918367862701416,
+              "nox"
+            ],
+            [
+              4.784191131591797,
+              "glisseo"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=897601460",
+      "source_sha1": "8c2d22545eae5c8543757a91c4772cd0b23bec01",
+      "source_sha256": "a3724be3d06de9ef986b0476055f025ad5b2453909ba571e3d3ccfc00fa4a948",
+      "text": "nós",
+      "title": "File:LL-Q5146 (por)-Juliano P. Junho (Jjunho)-nós.wav",
+      "wav": "115903081.wav",
+      "wav_sha256": "70922cf06a7f1ccaf412767999d38d487a3b918b0d240d9f59714013da7c3b6e"
+    },
+    {
+      "audio_version": "2022-04-12T14:07:17Z",
+      "author": "Nonviktis",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/2/20/Pt-br-n%C3%B3s.ogg",
+      "expected": null,
+      "has_k": false,
+      "id": "116837885",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt-BR",
+      "phones": [
+        "n",
+        "ɑ",
+        "s"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.9992186228434246,
+              "nox"
+            ],
+            [
+              4.0731557210286455,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.9992186228434246,
+              "nox"
+            ],
+            [
+              6.832574208577474,
+              "glisseo"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.3333333333333333,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.3333333333333333,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1138778608",
+      "source_sha1": "ee1dc1f85fc4002c2bf398a6d3db82f6f0dc3393",
+      "source_sha256": "d523e9a2fedf3865e7c33bbbb015e3112725d3fa2ec9941cdaf68213955ca041",
+      "text": "nós",
+      "title": "File:Pt-br-nós.ogg",
+      "wav": "116837885.wav",
+      "wav_sha256": "7af4ecc217be03c84b447e319374d1ad7a8bd78e1a7701aa1397327d334de6aa"
+    },
+    {
+      "audio_version": "2022-05-12T01:48:44Z",
+      "author": "Speaker: Sillim Recorder: Sillim",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/f/f9/LL-Q5146_%28por%29-Sillim-n%C3%B3s.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "117914157",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt",
+      "phones": [
+        "m",
+        "a",
+        "l",
+        "f",
+        "a",
+        "s",
+        "a",
+        "s",
+        "t"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.453194300333659,
+              "nox"
+            ],
+            [
+              1.5829810036553278,
+              "muffliato"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.6998799641927083,
+              "avis"
+            ],
+            [
+              1.8700076209174261,
+              "nox"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.5555555555555556,
+              "muffliato"
+            ],
+            [
+              0.7777777777777778,
+              "accio"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.6666666666666666,
+              "muffliato"
+            ],
+            [
+              0.7777777777777778,
+              "accio"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=897601614",
+      "source_sha1": "bc38b0c460518bf6877c730fe9142bce393a9cfd",
+      "source_sha256": "4ed9dd1a52c99373e8bf45ed2cddc00d2ed00b11844a217225efae4f329ba206",
+      "text": "nós",
+      "title": "File:LL-Q5146 (por)-Sillim-nós.wav",
+      "wav": "117914157.wav",
+      "wav_sha256": "c56f8a78bd32f920215158175b521277412272ba111a32f3fe1560cda7ae9ee7"
+    },
+    {
+      "audio_version": "2022-09-02T23:11:23Z",
+      "author": "Speaker: MedK1 Recorder: MedK1",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/ef/LL-Q5146_%28por%29-MedK1-noz.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "122581445",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "locale": "pt",
+      "phones": [
+        "n",
+        "o",
+        "s"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.937234878540039,
+              "nox"
+            ],
+            [
+              3.6847524642944336,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.937234878540039,
+              "nox"
+            ],
+            [
+              5.90078862508138,
+              "glisseo"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.3333333333333333,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.3333333333333333,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=740639155",
+      "source_sha1": "35bfd144ee058fd2fbacab571e0a51563a71a740",
+      "source_sha256": "0f5a80f55beddfafbf8284180ee62f710d7ba98bfec3eab7b1c505607d50965f",
+      "text": "noz",
+      "title": "File:LL-Q5146 (por)-MedK1-noz.wav",
+      "wav": "122581445.wav",
+      "wav_sha256": "ce7614f3362ef70e3a73bb7de6c67145740a4142b2668a568e5740f62d136eb8"
+    },
+    {
+      "audio_version": "2023-08-07T20:40:05Z",
+      "author": "Philosophysushi",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/13/N%C3%B3s_-_PORT.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "135670653",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt",
+      "phones": [
+        "n",
+        "ɔ",
+        "s",
+        "s"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.210813283920288,
+              "nox"
+            ],
+            [
+              3.061516046524048,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.210813283920288,
+              "nox"
+            ],
+            [
+              5.158230781555176,
+              "avis"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1156786071",
+      "source_sha1": "13d7914c63e65773a658833c2f88253042f20f7b",
+      "source_sha256": "ab1028ddd832890559614e1abea441d7377c08dbd0c9ec44c780a4378529274e",
+      "text": "nós",
+      "title": "File:Nós - PORT.wav",
+      "wav": "135670653.wav",
+      "wav_sha256": "587190dc8a0f6f44059907088b586ee5d4395caa39a99304f0873d0603fe73e4"
+    },
+    {
+      "audio_version": "2024-10-24T15:33:41Z",
+      "author": "Speaker: JnpoJuwan Recorder: JnpoJuwan",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/16/LL-Q5146_%28por%29-JnpoJuwan-n%C3%B3s.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "154242036",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "locale": "pt",
+      "phones": [
+        "n",
+        "ɔ",
+        "s"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.59441073735555,
+              "nox"
+            ],
+            [
+              4.151933034261067,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              1.59441073735555,
+              "nox"
+            ],
+            [
+              6.308974583943685,
+              "glisseo"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.6,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1069809585",
+      "source_sha1": "da967104c8457b952d575fc7f4d881f0e6d6131e",
+      "source_sha256": "6288d4d2b9779d96c22669394a994b8779f98d9337494fc5ccc8eb279ec0ad55",
+      "text": "nós",
+      "title": "File:LL-Q5146 (por)-JnpoJuwan-nós.wav",
+      "wav": "154242036.wav",
+      "wav_sha256": "a5949df9072664c0b7f4e3c3b03ed3fd46ae8afb28dd107b0950c8fcae7925eb"
+    },
+    {
+      "audio_version": "2025-03-01T16:57:04Z",
+      "author": "Paul2520",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/5/5c/En-us-nox.ogg",
+      "expected": "nox",
+      "has_k": true,
+      "id": "160935257",
+      "license": "CC0",
+      "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "locale": "en-US",
+      "phones": [
+        "n",
+        "aː",
+        "k",
+        "s"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              0.8034785985946655,
+              "nox"
+            ],
+            [
+              4.206300735473633,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.8034785985946655,
+              "nox"
+            ],
+            [
+              5.497374534606934,
+              "avis"
+            ]
+          ],
+          "initial_match": "nox",
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.5,
+              "erecto"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.25,
+              "nox"
+            ],
+            [
+              0.5,
+              "erecto"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "cross_language_control",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1229147763",
+      "source_sha1": "192a56be1f56769e8202062a23cf68072082c888",
+      "source_sha256": "5c7fca7e75396b1df10618bd3c359732c44b2cae635fd3c86a1a9106d0b6f476",
+      "text": "Nox",
+      "title": "File:En-us-nox.ogg",
+      "wav": "160935257.wav",
+      "wav_sha256": "62cdd1158200abdbf37d2ebab5843369fe7f066fd4f2e62fc6db57d757c33031"
+    },
+    {
+      "audio_version": "2020-03-24T20:10:51Z",
+      "author": "Speaker: Santamarcanda Recorder: Santamarcanda",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/1/1d/LL-Q5146_%28por%29-Santamarcanda-n%C3%B3s.wav",
+      "expected": null,
+      "has_k": false,
+      "id": "88527279",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt-PT",
+      "phones": [
+        "n",
+        "ɑ",
+        "ʃ"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              1.452990214029948,
+              "nox"
+            ],
+            [
+              5.894517262776692,
+              "glisseo"
+            ]
+          ],
+          "initial_best": [
+            [
+              4.243119557698567,
+              "nox"
+            ],
+            [
+              8.213539759318033,
+              "duro"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.3333333333333333,
+              "nox"
+            ],
+            [
+              0.6666666666666666,
+              "immobulus"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.6666666666666666,
+              "nox"
+            ],
+            [
+              0.8,
+              "lumos"
+            ]
+          ],
+          "initial_match": null,
+          "per_command_match": null
+        }
+      },
+      "role": "negative",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=1183370383",
+      "source_sha1": "43387a483b228b034a32feca9cb973d48db7f8d8",
+      "source_sha256": "b987d4a796e1594dcf425b84661b3e47a2cef67a9be54be90fa093751d542314",
+      "text": "nós",
+      "title": "File:LL-Q5146 (por)-Santamarcanda-nós.wav",
+      "wav": "88527279.wav",
+      "wav_sha256": "82cee64bf803908f49467701d9e3f1df0191fec567cb76a4a4a7f721e7068ae1"
+    },
+    {
+      "audio_version": "2020-03-24T22:41:18Z",
+      "author": "Speaker: Santamarcanda Recorder: Santamarcanda",
+      "download_url": "https://upload.wikimedia.org/wikipedia/commons/e/e9/LL-Q5146_%28por%29-Santamarcanda-duro.wav",
+      "expected": "duro",
+      "has_k": false,
+      "id": "88532118",
+      "license": "CC BY-SA 4.0",
+      "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "locale": "pt-PT",
+      "phones": [
+        "d",
+        "o",
+        "r",
+        "o"
+      ],
+      "result": {
+        "ctc": {
+          "expanded_best": [
+            [
+              -0.0,
+              "duro"
+            ],
+            [
+              5.5932512283325195,
+              "reducio"
+            ]
+          ],
+          "initial_best": [
+            [
+              -0.0,
+              "duro"
+            ],
+            [
+              5.5932512283325195,
+              "reducio"
+            ]
+          ],
+          "initial_match": "duro",
+          "per_command_match": "duro"
+        },
+        "edit": {
+          "expanded_best": [
+            [
+              0.0,
+              "duro"
+            ],
+            [
+              0.6363636363636364,
+              "brilho dourado"
+            ]
+          ],
+          "initial_best": [
+            [
+              0.0,
+              "duro"
+            ],
+            [
+              0.6363636363636364,
+              "brilho dourado"
+            ]
+          ],
+          "initial_match": "duro",
+          "per_command_match": "duro"
+        }
+      },
+      "role": "lexical_control",
+      "source": "https://commons.wikimedia.org/w/index.php?oldid=897465341",
+      "source_sha1": "cfd4e572057e6c2706dc43a21fd6e636b81369bc",
+      "source_sha256": "97f2eddb7ecdf94355e81185361a809e406d22645846e06800156d083aea2ce3",
+      "text": "duro",
+      "title": "File:LL-Q5146 (por)-Santamarcanda-duro.wav",
+      "wav": "88532118.wav",
+      "wav_sha256": "cf4dd23660534b77515e95b6d5d56d5127a1c1eed4cb7213bb654471941acd1e"
+    }
+  ],
+  "manifest_sha256": "a03e2d3ca00eb38b0b5ab5a852718d234f3a85c19cb536c42f8eb4e2ccbd432b",
+  "model_sha256": "ccc9099a2609c587bc0f37530bd4c3e090b8cdcdae51c9a8b0ea9cab0510609c",
+  "offline_control": "seccomp TSYNC socket/connect/send denial",
+  "ort_version": "1.32.0",
+  "scope": "external human contrast, frozen decisions, no Android certification",
+  "summary": {
+    "cross_language_control": {
+      "ctc_initial_match": {
+        "accepted": 1,
+        "correct": 1
+      },
+      "ctc_per_command_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "edit_initial_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "edit_per_command_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "locales": {
+        "en-US": 1
+      },
+      "total": 1
+    },
+    "lexical_control": {
+      "ctc_initial_match": {
+        "accepted": 1,
+        "correct": 1
+      },
+      "ctc_per_command_match": {
+        "accepted": 1,
+        "correct": 1
+      },
+      "edit_initial_match": {
+        "accepted": 1,
+        "correct": 1
+      },
+      "edit_per_command_match": {
+        "accepted": 1,
+        "correct": 1
+      },
+      "locales": {
+        "pt": 1,
+        "pt-PT": 1
+      },
+      "total": 2
+    },
+    "negative": {
+      "ctc_initial_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "ctc_per_command_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "edit_initial_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "edit_per_command_match": {
+        "accepted": 0,
+        "correct": 0
+      },
+      "locales": {
+        "pt": 6,
+        "pt-BR": 1,
+        "pt-PT": 1
+      },
+      "total": 8
+    }
+  },
+  "synthetic_templates_verified": 171,
+  "vocab_sha256": "d732ab2456c0c017930001dc9af0b41b3b93d25b2eb9740bf9d925508d7d87d0"
+}
