@@ -309,4 +309,19 @@ class ProtectedSessionAuthorityTest{
     authority.revoke(grant)
     assertEquals(listOf("local", "transport"), completed)
  }
+
+ @Test fun acousticUpdateRequiresAnAttachedWatchFromTheSameAuthority() {
+    val authority = ProtectedSessionAuthority { 100L }
+    val other = ProtectedSessionAuthority { 100L }
+    val context = authority.securityContext()
+    var cancelled = 0
+    val watch = assertNotNull(authority.watchAcousticRevocation(context) { cancelled++ })
+    assertEquals("committed", authority.localAcousticUpdate(context, watch) { "committed" })
+    assertNull(other.localAcousticUpdate(context, watch) { fail("Foreign watch admitted") })
+    watch.close()
+    watch.close()
+    assertNull(authority.localAcousticUpdate(context, watch) { fail("Closed watch admitted") })
+    authority.revokeAll()
+    assertEquals(0, cancelled)
+ }
 }

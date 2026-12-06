@@ -1,6 +1,7 @@
 package br.com.mundomagia.domain
 
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicReference
 
 /** Volatile authorization. No persisted, simulated or transferable grant. */
 enum class ProtectedScope(val maximumMs:Long) {
@@ -60,7 +61,15 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     private var epoch=0
     private var profileId:String?=null
     private var current:Grant?=null
-    private val localRevocationWatches = mutableMapOf<Any, () -> Unit>()
+    private val localRevocationWatches = mutableMapOf<LocalRevocationWatch, () -> Unit>()
+    private val acousticResourceOwner = AtomicReference<Any?>()
+
+    // Resource exclusion only. Revocation does not release ownership before quiescence.
+    internal fun reserveAcousticResources(owner: Any): Boolean = acousticResourceOwner.compareAndSet(null, owner)
+
+    internal fun releaseAcousticResources(owner: Any) {
+        check(acousticResourceOwner.compareAndSet(owner, null))
+    }
     /** M32 consumes the current M12 contract. Legacy storage must be decoded
      * by PreferencesSchema first; an unknown or absent contract fails closed. */
     fun settingsPolicy(version:Int?,settings:LocalPreferences?):LocalFeaturePolicy =
@@ -78,7 +87,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         val callback=revoked?.onRevoked
         if(revoked!=null)revoked.onRevoked=null
         if (localRevocationWatches.isEmpty()) return epoch to callback
-        val localCallbacks = localRevocationWatches.values.toList()
+        val (acoustic, other) = localRevocationWatches.entries.partition { it.key.acoustic }
+        val localCallbacks = (acoustic + other).map { it.value }
         localRevocationWatches.clear()
         return epoch to {
             // One consumer failing to cancel cannot block another consumer or the transport.
@@ -137,13 +147,54 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
 
     /** Observe invalidation of this exact current context without issuing a grant. */
     @Synchronized
-    fun watchLocalRevocation(context: SecurityContext?, cancel: () -> Unit): AutoCloseable? {
-        if (decisionForLocalContext(context) != PolicyDecision.LOCAL_ONLY) return null
-        val registration = Any()
-        localRevocationWatches[registration] = cancel
-        return AutoCloseable {
-            synchronized(this) { localRevocationWatches.remove(registration) }
+    fun watchLocalRevocation(context: SecurityContext?, cancel: () -> Unit): AutoCloseable? =
+        registerLocalRevocationWatch(context, false, cancel)
+
+    internal class LocalRevocationWatch internal constructor(
+        private val authority: ProtectedSessionAuthority,
+        internal val context: SecurityContext,
+        internal val acoustic: Boolean,
+    ) : AutoCloseable {
+        override fun close() {
+            synchronized(authority) { authority.localRevocationWatches.remove(this) }
         }
+    }
+
+    @Synchronized
+    internal fun watchAcousticRevocation(
+        context: SecurityContext,
+        cancel: () -> Unit,
+    ): LocalRevocationWatch? = registerLocalRevocationWatch(context, true, cancel)
+
+    private fun registerLocalRevocationWatch(
+        context: SecurityContext?,
+        acoustic: Boolean,
+        cancel: () -> Unit,
+    ): LocalRevocationWatch? {
+        if (decisionForLocalContext(context) != PolicyDecision.LOCAL_ONLY) return null
+        val registration = LocalRevocationWatch(this, checkNotNull(context), acoustic)
+        localRevocationWatches[registration] = cancel
+        return registration
+    }
+
+    /**
+     * Commit a bounded acoustic state update against the same monitor as revocation.
+     * Only the initial slot reservation can omit the watch. A watched update also
+     * requires current membership, even if a cancellation callback has yet to run.
+     * The update may take the coordinator lock and must not call clients, the engine,
+     * a scheduler, or I/O. The coordinator never takes this monitor under its lock.
+     */
+    @Synchronized
+    internal fun <T : Any> localAcousticUpdate(
+        context: SecurityContext,
+        watch: LocalRevocationWatch?,
+        update: () -> T?,
+    ): T? {
+        if (decisionForLocalContext(context) != PolicyDecision.LOCAL_ONLY) return null
+        if (watch != null && (!watch.acoustic || watch.context != context || watch !in localRevocationWatches)) {
+            return null
+        }
+        return update()
     }
     /** Camera/AR preview is local only. No permission request, background
      * transition or stale profile can act as authorization to open a sensor. */
