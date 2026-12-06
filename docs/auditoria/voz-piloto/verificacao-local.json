@@ -1,0 +1,87 @@
+{
+  "android_runtime": {
+    "api": 35,
+    "backend": "software TCG",
+    "boot_timeout_seconds": 360,
+    "connected_device": "sdk_gphone64_x86_64",
+    "receipt_sha256": "477c00b1cef0cce8047caa2bb8cab376fad0cb18541d36accff7525039284dad",
+    "status": "BLOCKED_BEFORE_APP_INSTALL",
+    "system_image": "google_apis;x86_64"
+  },
+  "audio_manifest_sha256": "c6a5fb8c710fe1a8f86c81694841463f37d0ef72e7f26bd44dc7b84959ef9705",
+  "base": "ffd6b8f02f508ef644442574bd957fffa11e60e4",
+  "candidate_blobs": {
+    "app/src/androidTest/java/br/com/mundomagia/app/Phase02PrivacyMaterialTest.kt": "1f663635b47149960b98bdbb40ff8ef46cd0368b",
+    "app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt": "7fea4aca773e9b441bf0fa68c562fdb10846b665",
+    "app/src/main/java/br/com/mundomagia/app/MultimodalTrainingPanel.kt": "cfa34bc84844c5ebd1c4a698e5455e7da4e9cb16",
+    "core/domain/src/main/kotlin/br/com/mundomagia/domain/ProtectedSessionAuthority.kt": "e1374da907aded8c0fb30262982ecd21c3f9de71",
+    "core/domain/src/test/kotlin/br/com/mundomagia/domain/ProtectedSessionAuthorityTest.kt": "c3567f0d2fa7659e6b75d78f4fe1a1072aa70f83",
+    "scripts/evaluate_embedded_voice.py": "4b25900c4eb771b2e784a16b9d5220015a207d0d",
+    "scripts/prepare_voice_screening_corpus.py": "7632e2e6f4c6578ca4f549093c201c11dce2974a",
+    "scripts/test_evaluate_embedded_voice.py": "88ecf6d5b084eec1c13f34e020bcf3cf0c1ee80f"
+  },
+  "commands": [
+    "gradle :core:domain:test --tests '*ProtectedSessionAuthorityTest' :app:assembleDebugAndroidTest :core:domain:exportNarration",
+    "gradle --offline :app:assembleDebug",
+    "python3 -m unittest discover -s scripts -p test_evaluate_embedded_voice.py"
+  ],
+  "debug_apk_sha256": "33bf9e7f202d653d390e515de2df0857dab511810b789b17b48c96c3725ba419",
+  "environment": {
+    "android_compile_sdk": 35,
+    "cpu_available": 9,
+    "gradle": "8.9",
+    "host": "Linux x86_64",
+    "jdk": "17",
+    "min_sdk": 31,
+    "target_sdk": 35
+  },
+  "jvm_suite": {
+    "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+    "errors": 0,
+    "failures": 0,
+    "names": [
+      "profileChangeRevokesCurrentGrantAndCancelsPendingIssuance",
+      "onlyOneConcurrentOperationCanBeginForAGrant",
+      "cancellationCannotHoldTheAuthorityLock",
+      "singleGrantRevocationInvalidatesLocalWatchWithoutHoldingAuthorityMonitor",
+      "localRevocationObservesOnlyTheOriginalContext",
+      "centralGenerationBindsScopeTargetPinAndMonotonicExpiry",
+      "tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation",
+      "dispatchRejectsWrongTargetAndExpiredOrRevokedGrant",
+      "revokeWaitsForEnqueueAndDeniesSubsequentDispatch",
+      "individualRevocationInvalidatesDelayedIssuanceAndReportsDecision",
+      "socketInstallationAndRevocationAreOrdered",
+      "revocationCancelsOnlyTheWatchedGrantAndCanBeDetached",
+      "backgroundGrantIsRevokedBeforeUiRecomposition",
+      "revokingCentralGrantStopsRemainingResidentialActions"
+    ],
+    "skipped": 0,
+    "tests": 14,
+    "xml_sha256": "70f4d3a661749ba23f9a22ee4bbffc8e221b0e0c2eb7e951239b5666cf7130f7"
+  },
+  "prior_android_artifacts": {
+    "15906734335": {
+      "android_api": 35,
+      "job": 145480423131,
+      "result": "ERROR_LANGUAGE_UNAVAILABLE=13 durante a sessão positiva",
+      "run": 47458187860,
+      "sha256": "442d833ab30563f8fa7fc583405970222a8b51500155eb451833829b77adf5f9"
+    },
+    "15957186110": {
+      "android_api": 35,
+      "job": 145853620596,
+      "result": "Recusa com microfone concedido e sem primeiro plano",
+      "run": 47577355945,
+      "sha256": "d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630"
+    },
+    "15958730651": {
+      "job": 145863464161,
+      "result": "50 PASS MATERIAL e 207 pendentes no candidato cumulativo anterior",
+      "run": 47578794710,
+      "sha256": "ebae14b3c1559d54e82d4ba1ce3bdbdb7edd92d4bf5dede92b4195d8c9f8dbbf"
+    }
+  },
+  "source_commit": "00f7f7c9071ca75cace96c3971d4b262f99d3ebe",
+  "source_tree": "c0df02892579142ecb8be00607caa2f9767d5264",
+  "test_apk_sha256": "0a6d174e6bc18cf3b79e4693bbbbc6bab443ba5f33f319191fd67900b479c015"
+}

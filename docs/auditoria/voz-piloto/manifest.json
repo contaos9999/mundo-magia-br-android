@@ -1,0 +1,1029 @@
+{
+  "scope": "development pilot",
+  "vocabulary": [
+    "Lumos",
+    "Nox",
+    "Accio",
+    "Alohomora",
+    "Wingardium Leviosa",
+    "Expecto Patronum",
+    "Aguamenti",
+    "Ascendio",
+    "Avis",
+    "Aparecium",
+    "Arresto Momentum",
+    "Bombarda",
+    "Brackium Emendo",
+    "Cistem Aperio",
+    "Colloportus",
+    "Confundo",
+    "Confringo",
+    "Defodio",
+    "Deletrius",
+    "Densaugeo",
+    "Depulso",
+    "Descendo",
+    "Diffindo",
+    "Dissendium",
+    "Duro",
+    "Engorgio",
+    "Episkey",
+    "Erecto",
+    "Evanesco",
+    "Expelliarmus",
+    "Expulso",
+    "Ferula",
+    "Finite Incantatem",
+    "Flagrate",
+    "Furnunculus",
+    "Geminio",
+    "Glisseo",
+    "Homenum Revelio",
+    "Immobulus",
+    "Impedimenta",
+    "Impervius",
+    "Incendio",
+    "Locomotor",
+    "Muffliato",
+    "Obliviate",
+    "Obscuro",
+    "Oppugno",
+    "Orchideous",
+    "Petrificus Totalus",
+    "Protego",
+    "Reducio",
+    "Reparo",
+    "Brilho Dourado",
+    "Nebulíria",
+    "Vórtice Sereno",
+    "Pétala Boreal",
+    "Guardaluz"
+  ],
+  "cases": [
+    {
+      "wav": "official-lumos.wav",
+      "category": "positive",
+      "expected": "Lumos",
+      "sha256": "696a9525ef0ca1e898e7617144862df8b7973cb343d5792e7853536014c5283d",
+      "transcription": "Lumos",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-nox.wav",
+      "category": "positive",
+      "expected": "Nox",
+      "sha256": "3991a6a2efe1579dd89fd17b5c15e852d112f19e31632d8f26ee08c9a7564cb8",
+      "transcription": "Nox",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-accio.wav",
+      "category": "positive",
+      "expected": "Accio",
+      "sha256": "ea8ac1ce7b2b6530214c224ecca33849dde8c89bef89031fa8c33ac69b5ad0f2",
+      "transcription": "Accio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-alohomora.wav",
+      "category": "positive",
+      "expected": "Alohomora",
+      "sha256": "02bba1d4157f0d67af9205a6d06818654b8c6983c327b23fdcd5803c050398e0",
+      "transcription": "Alohomora",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-wingardium_leviosa.wav",
+      "category": "positive",
+      "expected": "Wingardium Leviosa",
+      "sha256": "bc679f6eea03d12cf9af136dcdfd8f8b62a6e96335196c512f0ab19b87980414",
+      "transcription": "Wingardium Leviosa",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-expecto_patronum.wav",
+      "category": "positive",
+      "expected": "Expecto Patronum",
+      "sha256": "ce068bb5659d3835d2c32842773997f4eaa9f568a86f7eb0007448fdcad7833f",
+      "transcription": "Expecto Patronum",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-aguamenti.wav",
+      "category": "positive",
+      "expected": "Aguamenti",
+      "sha256": "4bd1089f71beda5a7e9743681d04087bbba74eea93bbb01a4c8a2b0ffb6f9d64",
+      "transcription": "Aguamenti",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-ascendio.wav",
+      "category": "positive",
+      "expected": "Ascendio",
+      "sha256": "ce16e635637e4d05563e85af624aed0d7bccc6277ce281066d66dd79d9d20879",
+      "transcription": "Ascendio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-avis.wav",
+      "category": "positive",
+      "expected": "Avis",
+      "sha256": "19ea8aefb51b8330d1e61bf8df91211cc0eaad3aba3c4cae3471b4230603a607",
+      "transcription": "Avis",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-aparecium.wav",
+      "category": "positive",
+      "expected": "Aparecium",
+      "sha256": "e0555a5483bff46e9b32ea2afcd9eada7f49eab7250980fcce2304f8dc528bd9",
+      "transcription": "Aparecium",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-arresto_momentum.wav",
+      "category": "positive",
+      "expected": "Arresto Momentum",
+      "sha256": "b2e59bcacc16402fc30a944ae805cc4ea07861462db35819dd6b9b5be4fe8ab0",
+      "transcription": "Arresto Momentum",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-bombarda.wav",
+      "category": "positive",
+      "expected": "Bombarda",
+      "sha256": "1eef80b0ca2b80a884ab04ba30f72613d0a0cf37e5192c9bfcaea3026baa7b92",
+      "transcription": "Bombarda",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-brackium_emendo.wav",
+      "category": "positive",
+      "expected": "Brackium Emendo",
+      "sha256": "9cefc8d8f6cd4d42e9f106097add92d9ba1fbe0818ca59a99ed9dd6307007d96",
+      "transcription": "Brackium Emendo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-cistem_aperio.wav",
+      "category": "positive",
+      "expected": "Cistem Aperio",
+      "sha256": "04335c16fdf9bd4c072967af9ad9cd9cf24874d708c018cf29203b7f8187e983",
+      "transcription": "Cistem Aperio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-colloportus.wav",
+      "category": "positive",
+      "expected": "Colloportus",
+      "sha256": "e496b0b2153aed71ab6c3d39d48cfcffeb9cc7e5614aeafc893666ea4650245d",
+      "transcription": "Colloportus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-confundo.wav",
+      "category": "positive",
+      "expected": "Confundo",
+      "sha256": "058235f12fc2408c27193000c7e367d6f4e5395b9a723d90e2d1fe923cc98bcc",
+      "transcription": "Confundo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-confringo.wav",
+      "category": "positive",
+      "expected": "Confringo",
+      "sha256": "c508a01da2e3dbe8a77e38ec3feee6d25b8af49c4b93f21b88999c48bf0fd01b",
+      "transcription": "Confringo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-defodio.wav",
+      "category": "positive",
+      "expected": "Defodio",
+      "sha256": "2116741af6c17a03d936f6e14cd4cbbbe467bce9fbd81b8c4390fa7701a38d61",
+      "transcription": "Defodio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-deletrius.wav",
+      "category": "positive",
+      "expected": "Deletrius",
+      "sha256": "924752d4586e6331c623c4f6eb91031f638fe813cb01d2706d4d96720eb3db92",
+      "transcription": "Deletrius",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-densaugeo.wav",
+      "category": "positive",
+      "expected": "Densaugeo",
+      "sha256": "4aaa94cf0b36570de720bf7c376f1190d9889c1937dab1cc28ea935d9df8fc0b",
+      "transcription": "Densaugeo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-depulso.wav",
+      "category": "positive",
+      "expected": "Depulso",
+      "sha256": "bf0f8f5decc75aff1d520e982dab6aaec07191fbd5640829681d29dd34e44251",
+      "transcription": "Depulso",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-descendo.wav",
+      "category": "positive",
+      "expected": "Descendo",
+      "sha256": "943a741edefe0ea1215435c660e8bbe1abd7a52bbc8dd8a6c92953a8b53915b7",
+      "transcription": "Descendo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-diffindo.wav",
+      "category": "positive",
+      "expected": "Diffindo",
+      "sha256": "8469009ef53f3a7629efcd6031504aebaf5b0298baa9d351160ac5d229210227",
+      "transcription": "Diffindo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-dissendium.wav",
+      "category": "positive",
+      "expected": "Dissendium",
+      "sha256": "e7ffeaa4f2a19ff16c9c329f26a1fc529f010eb3ed93eff2e42d8ccf67866020",
+      "transcription": "Dissendium",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-duro.wav",
+      "category": "positive",
+      "expected": "Duro",
+      "sha256": "2be2cfc799b3f77e2bbed5072d93a1d1da3f944aeff9aee0bdce01b4fa83a879",
+      "transcription": "Duro",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-engorgio.wav",
+      "category": "positive",
+      "expected": "Engorgio",
+      "sha256": "3511306c9eb4c7685abd4d10da18e188c20a5dbec4387c1428464af75d4466ea",
+      "transcription": "Engorgio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-episkey.wav",
+      "category": "positive",
+      "expected": "Episkey",
+      "sha256": "29c4e4c99c8a5240fb74619769be82269883f8256ded73b06b22f737175358ab",
+      "transcription": "Episkey",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-erecto.wav",
+      "category": "positive",
+      "expected": "Erecto",
+      "sha256": "f61d0c433e60d242f0dd33f98781148a31302025d507adb435ff0b736050d83e",
+      "transcription": "Erecto",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-evanesco.wav",
+      "category": "positive",
+      "expected": "Evanesco",
+      "sha256": "c671bb0a944072a3a34a138f89e4edf961bfb73b63b30db5faec49978695b677",
+      "transcription": "Evanesco",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-expelliarmus.wav",
+      "category": "positive",
+      "expected": "Expelliarmus",
+      "sha256": "be4cfafa0fac56877c363276b361f8d06aaaffb6406d7468b8d34e3f62f3dfd1",
+      "transcription": "Expelliarmus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-expulso.wav",
+      "category": "positive",
+      "expected": "Expulso",
+      "sha256": "d08849c489797a1d85604e520ed759413ef466576139ea1fd182bb670fa37ed1",
+      "transcription": "Expulso",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-ferula.wav",
+      "category": "positive",
+      "expected": "Ferula",
+      "sha256": "a329bd3b885d4a035b8831ba9782fed3f476787451163fb9a843ede3dc4ff6a4",
+      "transcription": "Ferula",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-finite_incantatem.wav",
+      "category": "positive",
+      "expected": "Finite Incantatem",
+      "sha256": "8cd8f637388e40d7fa628c3f85dd1b00c7f7b743b961a2a6ddf1dc19ee85ecee",
+      "transcription": "Finite Incantatem",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-flagrate.wav",
+      "category": "positive",
+      "expected": "Flagrate",
+      "sha256": "1de9df5c6cda4addab258290b4f142a57f9389c2b9ccff47b004ca80115b4d5a",
+      "transcription": "Flagrate",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-furnunculus.wav",
+      "category": "positive",
+      "expected": "Furnunculus",
+      "sha256": "c6ea839fabe0fa3737f32a1f2657e3658c384f5da7da295cebba53f7485c5cc8",
+      "transcription": "Furnunculus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-geminio.wav",
+      "category": "positive",
+      "expected": "Geminio",
+      "sha256": "ca232bc80a311675e60a18ff6dd845be20a18b6b43fa4e9baab94e244e251a50",
+      "transcription": "Geminio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-glisseo.wav",
+      "category": "positive",
+      "expected": "Glisseo",
+      "sha256": "a51e3e4d9bfcac79862c25af2c87317535c468c17df09b49f36e99ab00df0389",
+      "transcription": "Glisseo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-homenum_revelio.wav",
+      "category": "positive",
+      "expected": "Homenum Revelio",
+      "sha256": "e8ce691ad8120ad23899087f39cbe6aedf1baf2f150666fd9150b1570fe19f24",
+      "transcription": "Homenum Revelio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-immobulus.wav",
+      "category": "positive",
+      "expected": "Immobulus",
+      "sha256": "968134c1233611ac5382d735ef6f768f25b7d31159b874ca7bbec62b0cdaec63",
+      "transcription": "Immobulus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-impedimenta.wav",
+      "category": "positive",
+      "expected": "Impedimenta",
+      "sha256": "061fd42364a3abb29e2aadb65c676aadbeb3de7244fe85dfcdedcdb9148c1fea",
+      "transcription": "Impedimenta",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-impervius.wav",
+      "category": "positive",
+      "expected": "Impervius",
+      "sha256": "0edfe3ab8f1cbe3962d81d9b232f173f3276bf371bbbd82bd6f1330ee2166253",
+      "transcription": "Impervius",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-incendio.wav",
+      "category": "positive",
+      "expected": "Incendio",
+      "sha256": "ba4acf764280c78c92015bf4161272bcd53039438fda2a926d85e5a294964e28",
+      "transcription": "Incendio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-locomotor.wav",
+      "category": "positive",
+      "expected": "Locomotor",
+      "sha256": "096bb29524ead9e9ae500cb8990c28f9ce9d2a1af3865cbea4ed5778aa8c0c76",
+      "transcription": "Locomotor",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-muffliato.wav",
+      "category": "positive",
+      "expected": "Muffliato",
+      "sha256": "dfe0d4b43c338cf336115d569413dc2069706d17725708a3ae1090a398c538fe",
+      "transcription": "Muffliato",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-obliviate.wav",
+      "category": "positive",
+      "expected": "Obliviate",
+      "sha256": "1e5846edf5d5817f72963e749fbf2f51777a84e8b2cce664fbed6b8920de8273",
+      "transcription": "Obliviate",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-obscuro.wav",
+      "category": "positive",
+      "expected": "Obscuro",
+      "sha256": "a7b92d5573f7e52f1170028ea2c6afb8f55c3ce5c14d03439ad62a754d7f0a9d",
+      "transcription": "Obscuro",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-oppugno.wav",
+      "category": "positive",
+      "expected": "Oppugno",
+      "sha256": "766bffc600822bb4cc5e2f1751527466a69b46841911d34a6486d6c477cf6c14",
+      "transcription": "Oppugno",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-orchideous.wav",
+      "category": "positive",
+      "expected": "Orchideous",
+      "sha256": "87001129d9da3de14f43057eb0e1ba1260a149d7630f009b1f9df8563f932a70",
+      "transcription": "Orchideous",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-petrificus_totalus.wav",
+      "category": "positive",
+      "expected": "Petrificus Totalus",
+      "sha256": "f5470551cb77bca39dc6d1a976964d446df03820ec8f4d53c8b5bde1c2c0576f",
+      "transcription": "Petrificus Totalus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-protego.wav",
+      "category": "positive",
+      "expected": "Protego",
+      "sha256": "5cc0bdbbd7a4b6a165fa4061ad0a8d9c17537dfd458c45b5216da96295bc792d",
+      "transcription": "Protego",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-reducio.wav",
+      "category": "positive",
+      "expected": "Reducio",
+      "sha256": "79a0a2d81c7222c5acbdc991fbebb9bf466c83d75358d765f61fa8fefc84d934",
+      "transcription": "Reducio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "official-reparo.wav",
+      "category": "positive",
+      "expected": "Reparo",
+      "sha256": "3c4ae230271e4f4fa6ba4b85d14af136f0e8b655f7ff47654d2a2f830f9e665a",
+      "transcription": "Reparo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "fast-lumos.wav",
+      "category": "positive",
+      "expected": "Lumos",
+      "sha256": "6f3b4a654c47a2b91650ea4a908f682552b3915acbaa632c007e9a60072218e8",
+      "transcription": "Lumos",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        175,
+        43,
+        90
+      ]
+    },
+    {
+      "wav": "quiet-lumos.wav",
+      "category": "positive",
+      "expected": "Lumos",
+      "sha256": "7d8df1ab8ac3bfe0194a4972bc2cce4224c158498a897fd90b468ae638304330",
+      "transcription": "Lumos",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        125,
+        57,
+        55
+      ]
+    },
+    {
+      "wav": "narration-lumos.wav",
+      "category": "narration",
+      "expected": null,
+      "sha256": "1fd12714ee9580414a16be44688d4a3298674897f3551b9a438a49552f413d63",
+      "transcription": "Lumos. Produz luz na ponta da varinha.",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "fast-nox.wav",
+      "category": "positive",
+      "expected": "Nox",
+      "sha256": "dcae59c99a36ac697590b07a966255fe5bb8b469001c9361b7695b82bc862331",
+      "transcription": "Nox",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        175,
+        43,
+        90
+      ]
+    },
+    {
+      "wav": "quiet-nox.wav",
+      "category": "positive",
+      "expected": "Nox",
+      "sha256": "4af73fe60fc9ba7744413aa09575a368c1d611d4670c762be05c74cdd1d99581",
+      "transcription": "Nox",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        125,
+        57,
+        55
+      ]
+    },
+    {
+      "wav": "narration-nox.wav",
+      "category": "narration",
+      "expected": null,
+      "sha256": "d9572dd840bd176edd6510bba82b37ed569c6527573920607cbd7eec57524a87",
+      "transcription": "Nox. Apaga a luz da varinha.",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "fast-expelliarmus.wav",
+      "category": "positive",
+      "expected": "Expelliarmus",
+      "sha256": "7c12a8602be86e75d388f1ca37e49877a5d6dd628651b61bc61a9fbe4aff47c3",
+      "transcription": "Expelliarmus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        175,
+        43,
+        90
+      ]
+    },
+    {
+      "wav": "quiet-expelliarmus.wav",
+      "category": "positive",
+      "expected": "Expelliarmus",
+      "sha256": "14518a58032e9d8425ae80b878d720644cb60efe77e204073babfeffcd4444fa",
+      "transcription": "Expelliarmus",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        125,
+        57,
+        55
+      ]
+    },
+    {
+      "wav": "narration-expelliarmus.wav",
+      "category": "narration",
+      "expected": null,
+      "sha256": "8eb15f5e2f2e8cee92412dc5ace57eb59350163311a2b53190cd440347951033",
+      "transcription": "Expelliarmus. Desarma o oponente no universo fictício.",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "fast-protego.wav",
+      "category": "positive",
+      "expected": "Protego",
+      "sha256": "4da9bed8cdb937137fc658b38d545b9bf876fe8f5b82279af9b4205553f7f172",
+      "transcription": "Protego",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        175,
+        43,
+        90
+      ]
+    },
+    {
+      "wav": "quiet-protego.wav",
+      "category": "positive",
+      "expected": "Protego",
+      "sha256": "0d088f77da86c393c29a2a350056009d69639f05fe70d097d36e3f97dd83f0d3",
+      "transcription": "Protego",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        125,
+        57,
+        55
+      ]
+    },
+    {
+      "wav": "narration-protego.wav",
+      "category": "narration",
+      "expected": null,
+      "sha256": "5e2863542ca91d0cf7e6d12c00f0a135675a14cecd1fc9d857037c07f19f7a6a",
+      "transcription": "Protego. Cria um escudo protetor fictício.",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "fast-reparo.wav",
+      "category": "positive",
+      "expected": "Reparo",
+      "sha256": "0cf903c6f2ff5da0c757886817c37fbbb4f3d81001076256f63e1ab19ac42d5a",
+      "transcription": "Reparo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        175,
+        43,
+        90
+      ]
+    },
+    {
+      "wav": "quiet-reparo.wav",
+      "category": "positive",
+      "expected": "Reparo",
+      "sha256": "3cf51be6fe72f344623cea5bbaa97859fe3dc32851dace4dac9bb8eb0dd52691",
+      "transcription": "Reparo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        125,
+        57,
+        55
+      ]
+    },
+    {
+      "wav": "narration-reparo.wav",
+      "category": "narration",
+      "expected": null,
+      "sha256": "f67e154dae6f151e03917d8a03f0c24ece6061c75ffe418daf251ca065c48d21",
+      "transcription": "Reparo. Restaura objetos quebrados.",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "fast-wingardium_leviosa.wav",
+      "category": "positive",
+      "expected": "Wingardium Leviosa",
+      "sha256": "f350e81a3fbdb08799481674f00399a2364e3de67b3aeeb5dde47d85cf9a4df6",
+      "transcription": "Wingardium Leviosa",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        175,
+        43,
+        90
+      ]
+    },
+    {
+      "wav": "quiet-wingardium_leviosa.wav",
+      "category": "positive",
+      "expected": "Wingardium Leviosa",
+      "sha256": "2d7f8c062d90c81c9aa4770229ae1c2d81597ad20aa845b1977757570dbc79eb",
+      "transcription": "Wingardium Leviosa",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto",
+      "voice_parameters": [
+        125,
+        57,
+        55
+      ]
+    },
+    {
+      "wav": "narration-wingardium_leviosa.wav",
+      "category": "narration",
+      "expected": null,
+      "sha256": "7171016ac9e7bcf2e2bee13d1a0826de12d0aaeabc34b655e76b3e291cdf8ec2",
+      "transcription": "Wingardium Leviosa. Faz objetos levitarem na ficção.",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "Texto do catálogo do projeto"
+    },
+    {
+      "wav": "custom-0.wav",
+      "category": "positive",
+      "expected": "Brilho Dourado",
+      "sha256": "86936cd6e1ee5dd2b5de8e5fc6c6fbed527c61354305c78ab01a6baa55a25b56",
+      "transcription": "Brilho Dourado",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (nomes inventados para este teste)"
+    },
+    {
+      "wav": "custom-1.wav",
+      "category": "positive",
+      "expected": "Nebulíria",
+      "sha256": "54d3fee668c6707666daa2fab56b72ad1afc3bda91eb7b00b4471e70722d700f",
+      "transcription": "Nebulíria",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (nomes inventados para este teste)"
+    },
+    {
+      "wav": "custom-2.wav",
+      "category": "positive",
+      "expected": "Vórtice Sereno",
+      "sha256": "a531487af7a2661517f4b8f1634d338ee96a015731091f931f355551825b5514",
+      "transcription": "Vórtice Sereno",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (nomes inventados para este teste)"
+    },
+    {
+      "wav": "custom-3.wav",
+      "category": "positive",
+      "expected": "Pétala Boreal",
+      "sha256": "e6bf48ce285f015f4511ca94c01bb884070766b6cc44c81f74a450612de74990",
+      "transcription": "Pétala Boreal",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (nomes inventados para este teste)"
+    },
+    {
+      "wav": "custom-4.wav",
+      "category": "positive",
+      "expected": "Guardaluz",
+      "sha256": "cd093628d07d636a83f7efe58e553569b1be69da9147385b1f43a7c81b482fe5",
+      "transcription": "Guardaluz",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (nomes inventados para este teste)"
+    },
+    {
+      "wav": "confusable-0.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "3fa79848ad0368dc814cdce4877b5e3b321ec07f97f833c0eedceb2bd68fd86a",
+      "transcription": "luzes",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-1.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "7689b0f94992575a7e949b8ae481815c8fb51806bd0a50c92725c8502ef0a852",
+      "transcription": "nós",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-2.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "274621bf6ca7e6e86bc6dfff46e6679af0c93dc544cbdb11eb1037b6ac321ae2",
+      "transcription": "massa de reparo",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-3.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "bfc23bb1705d2082565111155f412f826a4e437b0f42acc45ed17bba2cf88aa6",
+      "transcription": "lua nova",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-4.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "f625bdb455ef46f5a345922db682600498f5db1e6f4526379cab82cd8bbf59bd",
+      "transcription": "expele",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-5.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "ee17d851b89753df9592e4a21f6520e8c374925786d95f2474d7778c828248c4",
+      "transcription": "proteger",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-6.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "252cfe1f065a458e4dfdbdd0659ba9fe931c2b6bf65ab745d2923b7b4286966f",
+      "transcription": "vingar",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-7.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "6318ff493b43f9e4eaa0d08819bd70f60ea81a8c3fdf62abf3ad60edfdbafe38",
+      "transcription": "Lumos Lumos",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "confusable-8.wav",
+      "category": "confusable",
+      "expected": null,
+      "sha256": "a683791c25f87673501236f17d86108e420493f2e9f7923577fc2671d0d52de3",
+      "transcription": "Lumos Nox",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)"
+    },
+    {
+      "wav": "tv-0.wav",
+      "category": "tv",
+      "expected": null,
+      "sha256": "e48a83b46f322ebcee4bc02ede1cb3f3662d4edd0451d01c905eb0aeec8f3122",
+      "transcription": "Ao vivo, voltamos com as notícias",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)",
+      "filter": "highpass=f=280,lowpass=f=3100,acrusher=bits=8:mode=lin"
+    },
+    {
+      "wav": "tv-1.wav",
+      "category": "tv",
+      "expected": null,
+      "sha256": "8e21a9f9070cf1bad3b7067084987b13305cade88f268a75b1a187b354d6a420",
+      "transcription": "O jogador cruzou a linha",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)",
+      "filter": "highpass=f=280,lowpass=f=3100,acrusher=bits=8:mode=lin"
+    },
+    {
+      "wav": "tv-2.wav",
+      "category": "tv",
+      "expected": null,
+      "sha256": "db831e10d8048fa3c4fb1356c552776c6044a5abdc640dca24d8f1c984a30f9e",
+      "transcription": "Preciso de luz no estúdio",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)",
+      "filter": "highpass=f=280,lowpass=f=3100,acrusher=bits=8:mode=lin"
+    },
+    {
+      "wav": "tv-3.wav",
+      "category": "tv",
+      "expected": null,
+      "sha256": "6eb2f990e842d9d37153b48a71855a7bbacc6cde57c4a5fd5bf41698e82d71d1",
+      "transcription": "O episódio termina agora",
+      "source": "eSpeak NG 1.52.0+dfsg-5+b2, voice pt-br; synthetic screening only",
+      "license": "CC0-1.0 (frases de teste)",
+      "filter": "highpass=f=280,lowpass=f=3100,acrusher=bits=8:mode=lin"
+    },
+    {
+      "wav": "silence.wav",
+      "category": "silence",
+      "expected": null,
+      "sha256": "6b454e58dda23568eb196d6b02ae2c360112fa817da431e1c633979ecd166bb3",
+      "transcription": "",
+      "source": "FFmpeg anullsrc",
+      "license": "CC0-1.0 (silêncio sintético)"
+    },
+    {
+      "wav": "fleurs-10083615766068544069.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "dc857e1d4b9ae9ca4bc2b2860b210298ce5477bb70a4be49975b6e96f3c51cdd",
+      "transcription": "Giancarlo Fisichella perdeu o controle do carro e acabou a corrida logo após a largada.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "41624139a1ca1213a461a97ed4e2641e5fb27a3a4e1a783fd834f0197ab1beae"
+    },
+    {
+      "wav": "fleurs-101298017130488094.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "8fd00e019508ccd0d0df78bde6c6bb5b6cfb036bb0f144b93c70e4f4d05e7efc",
+      "transcription": "O acidente ocorreu em grande altitude no terreno montanhoso, e acredita-se que tenha sido causado por fogo inimigo.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "db729c64e6d8edccb87656edbab2e8c9cb7be1feb2e05e40f3243341c6e8e732"
+    },
+    {
+      "wav": "fleurs-10447088554932977161.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "7c4e16edf8f5552b7ff935c3ca969ca33d7122b82f2df1ebe66cda8a392e2a94",
+      "transcription": "As pessoas não imaginam que paciência e compreensão também são fundamentais para os viajantes que estão voltando para casa.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "c34351ed076fbc8a791b12a9c97511575aba2366553a358bc42d66302b2d954d"
+    },
+    {
+      "wav": "fleurs-10556936069191551163.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "0ba4e8ff66300c818ce9e16283c3abeeef744b2a0f63218a15edaaddb49310ca",
+      "transcription": "Nos arquipélagos e lagos, você não precisa necessariamente de um iate.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "d558b2d847db6387f3aa5e3cd321ee33f726063dc5dc43216adab93def8346ea"
+    },
+    {
+      "wav": "fleurs-10605163429114699143.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "b4a42ffdf835fc1d2a8094d5e37cd178aafee8776b3eb0834bc8754b2fedddcc",
+      "transcription": "Ele não definiu um valor para os cortes, falando que eles serão feitos de acordo com a produção econômica da China.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "b48926046c9dc08e21936e2b3a11b1263e6f9294309854db5ce2fa3551614223"
+    },
+    {
+      "wav": "fleurs-10614876579633561143.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "72c9bda7e58adf948ed801c64e4f6cb77d5c33df925670dc26b80ef7d31d18a1",
+      "transcription": "Repousando no topo de uma das montanhas ao norte de Meca, a caverna está completamente isolada do resto do mundo.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "547104735eb1f5dc9a076110e6540919475b31dcec14830865411681e64ee72c"
+    },
+    {
+      "wav": "fleurs-10664866445887618820.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "8853a72574d679dcfec3da86bbf3e1d961917da21ea5f19f1524917453e290e5",
+      "transcription": "A umidade das mãos reage com as camadas externas, o que causa uma sensação estranha e forma um tipo de concha.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "858be6b5aedb80b561037c6b648e54938829a18bf923dddf2bf901a54d138b68"
+    },
+    {
+      "wav": "fleurs-10694746730400256309.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "82bb939b19b46eaf215e9296521d365e9af3ac912e0092c09be8bda849968ae3",
+      "transcription": "Há taxas para entrada e conservação do parque, assim como acontece com todos os parques nacionais da África do Sul.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "d1564714c049caca4b063629c35a4718dafdcd22f3ad5614d2408acacd4009d6"
+    },
+    {
+      "wav": "fleurs-10719125899539802314.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "fc456646e76829953b959b4551a8c1e748c573a35b0e69789ced6517b13c1de1",
+      "transcription": "A zona Schengen, no entanto, funciona como um país nesse aspecto.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "640226e393121b8a5565153b2533ea6994223b13f9c0e172cba8207bfca9a895"
+    },
+    {
+      "wav": "fleurs-10812260470371252788.wav",
+      "category": "conversation",
+      "expected": null,
+      "sha256": "30425e4b7a2c08b5b2b2e1f9a84bd002be60014a65d8ce625a2fe7f6e168efbe",
+      "transcription": "Muitas pessoas não pensam neles como dinossauros porque têm penas e podem voar.",
+      "source": "Google FLEURS pt_br/test, 70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+      "license": "CC-BY-4.0",
+      "source_sha256": "a976484ac84d555800fb88aeb056982924d02b9e506726266a15c944de7fc7fb"
+    }
+  ]
+}

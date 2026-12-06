@@ -1,0 +1,11 @@
+* daemon not running; starting now at tcp:5037
+* daemon started successfully
+List of devices attached
+emulator-5556          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:1
+
+Android API 35 never reported boot_completed over ADB
+TCG doesn't support requested feature: CPUID.01H:ECX.avx [bit 28]
+TCG doesn't support requested feature: CPUID.01H:ECX.f16c [bit 29]
+TCG doesn't support requested feature: CPUID.01H:ECX.avx [bit 28]
+TCG doesn't support requested feature: CPUID.01H:ECX.f16c [bit 29]
+USER_INFO    | Emulator is performing a full startup. This may take upto two minutes, or more.

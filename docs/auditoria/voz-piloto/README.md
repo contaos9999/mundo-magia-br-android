@@ -1,0 +1,56 @@
+# Fase 02 | Piloto acústico de desenvolvimento
+
+Base oficial `ffd6b8f02f508ef644442574bd957fffa11e60e4`. A certificação do recorte autônomo, registrada na [Issue #2](https://github.com/contaos9999/mundo-magia-br-android/issues/2#issuecomment-7447560489), mantém ressalvas acústicas. Os resultados desta rodada são de triagem local. Os casos e as matrizes canônicas permanecem íntegros.
+
+## Causas comprovadas
+
+O aplicativo usa `SpeechRecognizer.createOnDeviceSpeechRecognizer`. No Android 13+, `LocalSpeechLab` exige que o próprio provedor reporte pt-BR instalado. Nas APIs 31–32 a chamada de inventário ainda não existe. O APK e os laboratórios versionados não distribuem ou fixam um modelo do provedor. O workflow lexical anterior exercita somente o filtro de transcrições e não fornece PCM ao reconhecedor. O ensaio de privacidade existente espera o provedor ficar pronto e faz inventário por extensões no diretório do app, sem prova de reconhecimento positivo, origem do áudio ou armazenamento do provedor.
+
+A leitura do [artefato 15906734335](https://github.com/contaos9999/mundo-magia-br-android/actions/runs/47458187860/artifacts/15906734335) confirmou `ERROR_LANGUAGE_UNAVAILABLE (13)` antes de o provedor declarar prontidão. O ZIP tem SHA-256 `442d833ab30563f8fa7fc583405970222a8b51500155eb451833829b77adf5f9`. Os controles de captura e atribuição existentes permanecem disponíveis. O PCAP dessa janela não cobre reconhecimento positivo.
+
+O modelo Vosk em português devolveu ausência no léxico para 50 tokens do piloto em sua forma normalizada, incluindo `lumos`, `nox` e `expelliarmus`. A gramática dinâmica desse modelo não aprende a pronunciar termos que não estão no léxico. O Whisper Tiny consegue emitir alguns termos, como `Nox.`, mas a pontuação e os erros de transcrição das demais amostras impedem aceitação fiel sob a normalização vigente. O teste não pressupõe que a falta de modelo reproduzível do Android seja a única dificuldade de reconhecimento.
+
+## Prova de áudio em Linux x86_64
+
+| Motor e modelo | Positivos exatos | Negativas aceitas | P95 de decodificação | Pico RSS do processo |
+| --- | ---: | ---: | ---: | ---: |
+| Vosk 0.3.45, small-pt-0.3, Apache-2.0 | 0/69 | 0/30 | 1.861 ms | 212 MiB |
+| sherpa-onnx 1.12.40, Whisper Tiny multilíngue INT8, pesos Whisper MIT | 0/69 | 0/30 | 535 ms | 322 MiB |
+
+O [manifesto](manifest.json) liga 99 WAV mono a 16 kHz, SHA-256, texto esperado, procedência e licença. Contém 52 nomes oficiais diferentes, cinco nomes personalizados de desenvolvimento, variantes de velocidade, intensidade e altura de voz, seis falas do catálogo de narração, quatro simulações de áudio de televisão, nove casos confundíveis ou repetidos, silêncio e dez leituras públicas de PT-BR. O FLEURS foi usado apenas para negativos. As dez leituras não representam conversa espontânea nem cobertura de sotaques e idades dos positivos. O relatório usa a correspondência exata do filtro do projeto. Os modelos não emitiram uma confiança de comando calibrada. O 0/30 nas negativas não demonstra robustez contra falsos positivos diante da baixa aceitação dos positivos. Nenhum modelo embarcado foi congelado.
+
+O [Whisper Small Q5_1 com consulta ao vocabulário](whisper-small-consulta.json) acertou 11/15 comandos, com 0/19 aceitações negativas e P95 de 8.026 ms na amostra dirigida. Usa pesos originais MIT, `pywhispercpp` 1.5.0, língua pt, três threads CPU e saída comparada após remoção apenas da pontuação terminal. O modelo tem SHA-256 `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb`. A lista de dicas consta do recibo. As variantes com síntese neural pt-BR e sockets bloqueados por seccomp reconheceram [5/7 comandos com contexto padrão](whisper-small-offline.json), P95 de 4.656 ms, e [4/7 com contexto 256](whisper-small-offline-contexto-curto.json), P95 de 914 ms. Cada variante rejeitou as três negativas selecionadas. O controle de criação de socket AF_INET recebeu EPERM. O experimento demonstra inferência offline no Linux e o efeito da redução de contexto, sem validar tráfego em rede aberta ou desempenho no Android. A voz Piper Cadu deriva de gravações CC0, com a revisão e os hashes do modelo e da configuração nos recibos.
+
+Foi examinado também o FastConformer brasileiro da NVIDIA exportado para Sherpa. Seu ensaio de dicas dinâmicas foi interrompido porque o decodificador não aceitou a segmentação fornecida sem o tokenizador correspondente. Não há resultado acústico válido dessa tentativa. A ficha do modelo declara CC-BY-NC-4.0 para os pesos, uma restrição adicional para eventual distribuição.
+
+## Reprodução dos insumos
+
+- Fala pública de Google FLEURS, teste pt_br, CC-BY-4.0, [revisão 70bb2e84](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/pt_br). Os nomes originais e hashes das dez gravações constam do manifesto. Extrair apenas esses arquivos do arquivo oficial `audio/test.tar.gz`.
+- Gerar os WAV com `scripts/prepare_voice_screening_corpus.py MANIFESTO DIRETÓRIO_NOVO --fleurs-dir DIRETÓRIO_ORIGINAIS`. Versões do piloto eSpeak NG 1.52.0+dfsg-5+b2, voz pt-br, e FFmpeg 7.1.5-0+deb13u1. O script verifica o SHA de cada origem FLEURS e de todos os WAV resultantes. Os áudios são insumos de laboratório locais.
+- Vosk [small-pt-0.3](https://alphacephei.com/vosk/models), ZIP SHA-256 `6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7`. Árvore SHA-256 `37836dcf6545a9ab9ccadf6113644fe0fd026fcbcfe09ac9de004411c3c5ac6d`.
+- Whisper Tiny INT8, [revisão 65176e2d](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/tree/65176e2deb88badc814a94058666cadccc29b61c). Usar `tiny-encoder.int8.onnx`, `tiny-decoder.int8.onnx` e `tiny-tokens.txt`; árvore SHA-256 `efef44601adadaaac630406e7887cc17840ed544463e601a74fbdcfaf0fbf940`.
+- Executar `scripts/evaluate_embedded_voice.py --engine vosk|sherpa-whisper-tiny --model DIRETÓRIO --model-tree-sha256 HASH --manifest MANIFESTO --manifest-sha256 c6a5fb8c710fe1a8f86c81694841463f37d0ef72e7f26bd44dc7b84959ef9705`, escolhendo um motor por execução. Distribuições com menos de dez positivos por classe ou vinte negativos por categoria ficam com `INSUFFICIENT_CORPUS`. O relatório identifica cada classificação sem guardar transcrição livre do decodificador. Recibos de [Vosk](vosk.json) e [Whisper Tiny](sherpa-whisper-tiny.json).
+
+## Alterações e auditoria de privacidade do aplicativo
+
+A escuta do treino combinado recebe o `SecurityContext` original. O observador da autoridade cancela a sessão ativa ao invalidar aquele contexto e é descartado quando a escuta termina. Na thread principal, `stop()` invalida a geração e limpa o resultado antes de cancelar e destruir o provedor. Em outra thread, o encerramento é enfileirado prioritariamente na thread principal; a autoridade já recusa o contexto invalidado. Os callbacks verificam geração, permissão e primeiro plano. O guarda de 50 ms continua verificando permissão e estado da tela. A narração continua mutuamente exclusiva com a escuta. Nenhum motor, modelo ou contato de rede foi acrescentado ao APK.
+
+A análise estática do app não encontrou rota do PCM para banco, exportação de diagnóstico, backup, arquivos de cache ou logs. `onBufferReceived` limpa o buffer que o provedor entrega. A análise cobre o aplicativo, sem visibilidade sobre armazenamento ou tráfego do processo do provedor. A prova anterior de perda de primeiro plano com permissão de microfone foi relida no [artefato 15957186110](https://github.com/contaos9999/mundo-magia-br-android/actions/runs/47577355945/artifacts/15957186110), ZIP SHA-256 `d8d56df2d1a8a2c95d59373f3fba4bf3b5d7e92650c56dea98e25ee0abdab630`. O método retorna antes da criação do reconhecedor e antes do novo observador. A prova de revogação ativa depende de execução com provedor pronto. A captura PCAP positiva continua pendente.
+
+O SDK 35 e o ADB foram instalados e a imagem Google APIs x86_64 foi preparada com o roteiro existente. O volume padrão do emulador exigia 7.373 MB livres. A preparação do volume esparso permitiu iniciar pela emulação de software TCG, pois o ambiente não expõe KVM. ADB identificou `sdk_gphone64_x86_64`, mas o Android não reportou `sys.boot_completed=1` no prazo de 360 segundos. O ensaio dirigido de microfone terminou antes da instalação dos APKs. A última tentativa no runner preexistente registrou o código 13. O laboratório versionado carece de provisionamento reproduzível de um modelo pt-BR compatível. Nenhum workflow foi acionado nesta rodada.
+
+| Critério | Adjudicação |
+| --- | --- |
+| INT-039 / T-INT-039 | Parcial. Recusas preservadas. Limite do piloto demonstrado. Pendente reconhecimento PCM positivo do consumidor Android, revogação com captura ativa e privacidade dinâmica. |
+| E2E-006 | Parcial. Fusão e contexto continuam no caminho do aplicativo; provas negativas sobre eventos pré-existentes não se estendem ao PCM. Pendente jornada acústica com gesto, interferência, narração, troca de sessão e despacho autorizado único. |
+| RF-13-01 / RF-13-02 / RF-14-02 / RF-15-01 / RF-15-02 / RNF-01 / RNF-03–05 | Preservados. Os resultados de host não substituem a execução no Android nem o corpus de avaliação representativo. |
+
+O [ZIP cumulativo 15958730651](https://github.com/contaos9999/mundo-magia-br-android/actions/runs/47578794710/artifacts/15958730651), SHA-256 `ebae14b3c1559d54e82d4ba1ce3bdbdb7edd92d4bf5dede92b4195d8c9f8dbbf`, foi recuperado e relido. Os runs `47578794710` (7 jobs) e `47578794688` (5 jobs) pertencem ao SHA cumulativo anterior. O manifesto de evidências mantém 50/257 casos com PASS MATERIAL. As contagens não são transferidas ao candidato acústico.
+
+## Verificação do candidato e revisão técnica assistida por IA
+
+Código avaliado em `00f7f7c9071ca75cace96c3971d4b262f99d3ebe`, árvore `c0df02892579142ecb8be00607caa2f9767d5264`. O [recibo local](verificacao-local.json) registra hashes dos arquivos e APKs, versões e comandos. Compilação debug e AndroidTest com SDK 35 aprovadas. A autoridade central passou em 14/14 testes de JVM e a triagem acústica passou em 6/6 testes Python. Os 99 arquivos PCM foram regenerados com igualdade de bytes. Conferência dos 52 nomes contra o catálogo Kotlin compilado e integridade das sete matrizes aprovadas.
+
+Parecer favorável ao avanço em staging. A alteração preserva a decisão central, registra o observador sob o mesmo monitor que verifica o contexto e executa o cancelamento fora desse monitor. O token de geração impede que a notificação antiga encerre a nova escuta. A revisão contempla concorrência, ciclo Android e dados, sem equiparar compilação a execução. O parecer de certificação acústica permanece pendente por precisão, contexto acústico positivo, avaliação representativa, privacidade dinâmica e compatibilidade de execução.
+
+A próxima etapa é testar um caminho fonético capaz de aceitar vocabulário personalizado e rejeitar fala fora dele, em amostra reservada com vozes PT-BR distintas. A seleção exige a meta original de macro recall de pelo menos 95% e rejeição dos negativos críticos. Com o modelo aprovado e fixado por hash, o primeiro gate Android deve executar somente a sessão PCM e a fusão na API 35 com revogação e captura atribuída ao UID. As outras APIs e os gates cumulativos seguem a ordem da missão.

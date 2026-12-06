@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-05T23:49:40" hostname="771f4c9b3a59" time="0.124">
+  <properties/>
+  <testcase name="profileChangeRevokesCurrentGrantAndCancelsPendingIssuance" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.039"/>
+  <testcase name="onlyOneConcurrentOperationCanBeginForAGrant" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.036"/>
+  <testcase name="cancellationCannotHoldTheAuthorityLock" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.003"/>
+  <testcase name="singleGrantRevocationInvalidatesLocalWatchWithoutHoldingAuthorityMonitor" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.002"/>
+  <testcase name="localRevocationObservesOnlyTheOriginalContext" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.002"/>
+  <testcase name="centralGenerationBindsScopeTargetPinAndMonotonicExpiry" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.001"/>
+  <testcase name="tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.004"/>
+  <testcase name="dispatchRejectsWrongTargetAndExpiredOrRevokedGrant" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.001"/>
+  <testcase name="revokeWaitsForEnqueueAndDeniesSubsequentDispatch" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.003"/>
+  <testcase name="individualRevocationInvalidatesDelayedIssuanceAndReportsDecision" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.002"/>
+  <testcase name="socketInstallationAndRevocationAreOrdered" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.003"/>
+  <testcase name="revocationCancelsOnlyTheWatchedGrantAndCanBeDetached" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.001"/>
+  <testcase name="backgroundGrantIsRevokedBeforeUiRecomposition" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.001"/>
+  <testcase name="revokingCentralGrantStopsRemainingResidentialActions" classname="br.com.mundomagia.domain.ProtectedSessionAuthorityTest" time="0.022"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
