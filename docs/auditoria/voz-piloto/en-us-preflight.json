@@ -1,0 +1,141 @@
+{
+  "scope": "Gate A/B screening only",
+  "source_head": "19cfc85e3b6cf734b3187ff2300e9ac5a829a163",
+  "language": "en-US",
+  "material_certification": false,
+  "corpus": {
+    "type": "synthetic development screening",
+    "tool": "eSpeak NG 1.52.0, FFmpeg 7.1.5",
+    "voice": "en-us",
+    "format": "PCM16 mono 16 kHz",
+    "positive_cases": 6,
+    "negative_cases": 0,
+    "reserved_human_cases": 0,
+    "limitations": [
+      "One synthetic positive per critical phrase is insufficient for recall or rejection claims.",
+      "The pronunciation of Brilho Dourado was an English phonetic screening alias, not a certified reference pronunciation.",
+      "No pronunciation was promoted as reference audio.",
+      "No PCM is evidence of human generalization, Android execution or hardware compatibility."
+    ],
+    "fixtures": [
+      {
+        "expected": "Brilho Dourado",
+        "spoken_text": "Bree-lee-oh Door-ah-doh",
+        "sha256": "91b567d5c09f5d002c16e9c1a314845ff92332a4fe4c2d2b049bfb152ca27d3b"
+      },
+      {
+        "expected": "Expecto Patronum",
+        "spoken_text": "Expecto Patronum",
+        "sha256": "807d02df1a720fcb9ee842a8d6ef08dfafed123142b9fe6cd17e04af6580a0a9"
+      },
+      {
+        "expected": "Expelliarmus",
+        "spoken_text": "Expelliarmus",
+        "sha256": "f5754e2d62545abbbece9ec83a0e54527377d2f1e5ad6fdd0865603144d238a3"
+      },
+      {
+        "expected": "Lumos",
+        "spoken_text": "Lumos",
+        "sha256": "08ca94af3ec6b287bb86d395d689a96b59251ee3f5b8000fd0d9c2dc5a3d56ab"
+      },
+      {
+        "expected": "Nox",
+        "spoken_text": "Nox",
+        "sha256": "d2679d11eb490ffb09e56a6ce80f3f3612e18d40fa014f68a4bd414b6f6b1da9"
+      },
+      {
+        "expected": "Wingardium Leviosa",
+        "spoken_text": "Wingardium Leviosa",
+        "sha256": "023fb75f29ab1930487dacf19915d0fbd17ba84d9c68330f8414df51e935d310"
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "id": "vosk-small-en-us-0.15",
+      "runtime": "vosk 0.3.45",
+      "archive_sha256": "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
+      "model_tree_sha256": "7135df8b02129ae4f474da8140c4c52048991100d210bd258a23fa57eda29cb7",
+      "license": "Apache-2.0 declared by the public distribution; complete license text was not present in the unpacked model",
+      "result": "REJECT_GATE_A",
+      "lexical": {
+        "entries": 57,
+        "unique_tokens": 68,
+        "present_tokens": 9,
+        "missing_tokens": 59,
+        "critical_missing": [
+          "lumos",
+          "nox",
+          "expelliarmus",
+          "alohomora",
+          "wingardium",
+          "leviosa"
+        ]
+      },
+      "reason": "Dynamic grammar cannot add acoustic/fonetic pronunciations for tokens absent from the packaged model."
+    },
+    {
+      "id": "sherpa-onnx-streaming-zipformer-en-20M-2023-02-17-mobile",
+      "runtime": "sherpa-onnx 1.12.40",
+      "archive_sha256": "753a5362538539212442efbfb8dd5748db82e35e7deaec5330f49c56e81e40fd",
+      "model_tree_sha256": "9902a1704bf22cddacf2332d5c27922bfbc83e2583f4ae0d3a4e54b785bed9a8",
+      "license": "Apache-2.0",
+      "result": "REJECT_GATE_B",
+      "exact_matches": 0,
+      "critical_results": {
+        "Brilho Dourado": "ULAR NO",
+        "Expecto Patronum": "'S RUN",
+        "Expelliarmus": "",
+        "Lumos": "",
+        "Nox": "",
+        "Wingardium Leviosa": ""
+      },
+      "reason": "The package did not include the BPE vocabulary needed for supported dynamic hotword encoding; the critical PCM produced no usable spell recognition in the bounded test."
+    },
+    {
+      "id": "sherpa-onnx-moonshine-tiny-en-quantized-2026-02-27",
+      "runtime": "sherpa-onnx 1.12.40",
+      "archive_sha256": "9ec31b342d8fa3240c3b81b8f82e1cf7e3ac467c93ca5a999b741d5887164f8d",
+      "model_tree_sha256": "c789a1cfbc7912bf0160bc33be5456eb34e293534ce9a469d371cdba0de6011f",
+      "license": "MIT for English models",
+      "result": "REJECT_GATE_B",
+      "exact_matches": 0,
+      "critical_results": {
+        "Brilho Dourado": "Brilliard or rotten?",
+        "Expecto Patronum": "I can spare a cato part on him.",
+        "Expelliarmus": "And expand thyrimis.",
+        "Lumos": "Louis.",
+        "Nox": "The arcs.",
+        "Wingardium Leviosa": "We guard the amlaviosa."
+      },
+      "reason": "No exact critical recognition; open transcription would require uncalibrated phonetic guessing."
+    },
+    {
+      "id": "sherpa-onnx-moonshine-base-en-quantized-2026-02-27",
+      "runtime": "sherpa-onnx 1.12.40",
+      "archive_sha256": "43232c1d13013d37317163baec3135bd771a186a4356f28c889bab453bb0e891",
+      "model_tree_sha256": "8c894d134c6d7bfcef7ed4c119756bc81e3164e129e9b96fa95291494afa6b37",
+      "license": "MIT for English models",
+      "result": "REJECT_GATE_B",
+      "exact_matches": 1,
+      "critical_results": {
+        "Brilho Dourado": "",
+        "Expecto Patronum": "",
+        "Expelliarmus": "And can stand like a miss",
+        "Lumos": "Lumos",
+        "Nox": "",
+        "Wingardium Leviosa": "We gotta deal with it, Ryasa"
+      },
+      "reason": "One exact match out of six critical synthetic positives is not technically viable for the mandated corpus."
+    }
+  ],
+  "adjudication": {
+    "selected_engine": null,
+    "android_integration": "NOT_STARTED",
+    "pronunciation_teaching": "PENDING_SELECTED_ENGINE",
+    "int_039": "PARTIAL",
+    "e2e_006": "PARTIAL",
+    "acoustic_virtual_certification": "PENDING",
+    "promotion": "REJECTED"
+  }
+}
