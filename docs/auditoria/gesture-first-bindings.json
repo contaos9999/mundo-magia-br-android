@@ -133,6 +133,198 @@
       "method": "packagedAndIndependentPlaybackCannotAdvanceOrReviveQuizWithoutGesture",
       "scope": "Jornada contínua virtual do quiz com reprodução real, estímulo de fala sintética por player independente, revogação, nova tentativa e progresso Room único. Não comprova TV externa nem efeito físico.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "oneGrantTransferBindsExactSceneAndTransportWatcher",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "failedConfirmationConsumesIntentAndNeverReusesIt",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "expirationProfileRevocationAndDiscardCannotBeRebound",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "touchAndUnboundDiagnosticCannotMintPhysicalIntent",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "lossBeforeFenceBindingCannotInstallLateAuthorization",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "lossConcurrentWithHandoffNeverLeavesAUsableSceneGrant",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "delayedLossOfOldConnectionDoesNotRevokeNewGrant",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "oneGrantTransferBindsExactSceneAndTransportWatcher",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "failedConfirmationConsumesIntentAndNeverReusesIt",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "expirationProfileRevocationAndDiscardCannotBeRebound",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "touchAndUnboundDiagnosticCannotMintPhysicalIntent",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "lossBeforeFenceBindingCannotInstallLateAuthorization",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "lossConcurrentWithHandoffNeverLeavesAUsableSceneGrant",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "delayedLossOfOldConnectionDoesNotRevokeNewGrant",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "oneGrantTransferBindsExactSceneAndTransportWatcher",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "failedConfirmationConsumesIntentAndNeverReusesIt",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "expirationProfileRevocationAndDiscardCannotBeRebound",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "touchAndUnboundDiagnosticCannotMintPhysicalIntent",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "lossBeforeFenceBindingCannotInstallLateAuthorization",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "lossConcurrentWithHandoffNeverLeavesAUsableSceneGrant",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "delayedLossOfOldConnectionDoesNotRevokeNewGrant",
+      "scope": "Protocolo JVM de intenção IMU por fixture, vínculo, autorização única e perda de conexão. Sem comprovação física ou atuação real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PhysicalSceneHandoffMaterialTest",
+      "method": "imuFixtureHandoffDispatchesOneExactTlsEffectAndDisconnectBlocksReplay",
+      "scope": "Captura IMU por pacotes sintéticos, transferência e despacho HTTPS local observado, destino único e recusa após desconexão/replay. Não prova GATT físico, PIN real nesta fixture ou lâmpada real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PhysicalSceneHandoffMaterialTest",
+      "method": "imuFixtureHandoffDispatchesOneExactTlsEffectAndDisconnectBlocksReplay",
+      "scope": "Captura IMU por pacotes sintéticos, transferência e despacho HTTPS local observado, destino único e recusa após desconexão/replay. Não prova GATT físico, PIN real nesta fixture ou lâmpada real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PhysicalSceneHandoffMaterialTest",
+      "method": "imuFixtureHandoffDispatchesOneExactTlsEffectAndDisconnectBlocksReplay",
+      "scope": "Captura IMU por pacotes sintéticos, transferência e despacho HTTPS local observado, destino único e recusa após desconexão/replay. Não prova GATT físico, PIN real nesta fixture ou lâmpada real.",
+      "coverage": "PARTIAL"
     }
   ]
 }

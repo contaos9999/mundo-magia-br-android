@@ -34,6 +34,7 @@ import kotlinx.coroutines.*
     fun change(revoke:Boolean){
         val profile=selected?:return
         val raw=address?:return
+        lab.cancelSceneHandoff()
         val pass=pin.toCharArray();pin="";busy=true;val started=epoch
         scope.launch{
             try{

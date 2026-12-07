@@ -9,7 +9,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.Locale
 
-@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab){
+@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab,pinVault:ParentPinVault){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     val selected=profiles.singleOrNull{it.id==binding.profileId}
@@ -83,7 +83,7 @@ import java.util.Locale
         }
     }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
-    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos para diagnóstico local. Efeitos residenciais permanecem sob confirmação própria.")
+    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial, sem execução automática; o responsável confirma o destino e o PIN.")
     selected?.let{Text("Perfil vinculado: "+it.nickname)}
     if(selected==null){Text("Crie um perfil no aplicativo e retorne ao laboratório.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")})
@@ -154,13 +154,13 @@ import java.util.Locale
     OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}){Text("Descartar exemplo")}
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))
     Button(enabled=ready&&!lab.capturing&&training.size>=18&&validation.size>=18,onClick={
-        busy=true;val tr=training;val va=validation;val old=model;training=emptyList();validation=emptyList()
+        lab.discardSceneIntent();busy=true;val tr=training;val va=validation;val old=model;training=emptyList();validation=emptyList()
         scope.launch{try{
             val next=withContext(Dispatchers.IO){PhysicalTemplateLearning.propose(old,tr,va)?.takeIf{vault.save(it)}}
             if(next!=null){model=next;message="Modelo diagnóstico salvo; validação reservada aprovada localmente. Sem homologação física."}else message="Modelo recusado: evidência insuficiente ou degradação."
         }catch(e:CancellationException){throw e}catch(_:Exception){message="Falha de armazenamento seguro."}finally{busy=false}}
     }){Text("Treinar, validar e salvar modelo")}
-    OutlinedButton(enabled=!busy&&!lab.capturing&&sequence==null,onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){check(vault.rollback())};model=withContext(Dispatchers.IO){vault.read()};message="Modelo revertido."}catch(e:CancellationException){throw e}catch(_:Exception){message="Reversão indisponível."}finally{busy=false}}}){Text("Reverter modelo físico")}
+    OutlinedButton(enabled=!busy&&!lab.capturing&&sequence==null,onClick={lab.discardSceneIntent();busy=true;scope.launch{try{withContext(Dispatchers.IO){check(vault.rollback())};model=withContext(Dispatchers.IO){vault.read()};message="Modelo revertido."}catch(e:CancellationException){throw e}catch(_:Exception){message="Reversão indisponível."}finally{busy=false}}}){Text("Reverter modelo físico")}
     HorizontalDivider()
     AccessibleSectionTitle("Reconhecimento gestual da varinha")
     Text("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
@@ -172,7 +172,7 @@ import java.util.Locale
         (!personalMode || !personalSpells.isNullOrEmpty()), onClick = {
         val rows = if (personalMode) personalSpells ?: return@Button else null
         val currentModel = model ?: return@Button
-        sequence = lab.openGestureSession(profileId, currentModel, rows)
+        sequence = lab.openGestureSession(binding, currentModel, rows)
         parts = 0
         message = if (sequence != null) "Sessão iniciada. Capture o primeiro movimento." else "Sessão recusada."
     }) { Text("Iniciar feitiço por gesto") }
@@ -202,7 +202,10 @@ import java.util.Locale
         }) { Text("Finalizar movimento") }
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
             val original = lab.gestureLinkContext(profileId, connection)
-            val id = original?.let { attempt.finish(SystemClock.elapsedRealtime()) }
+            val id = original?.let {
+                if(personalMode)attempt.finish(SystemClock.elapsedRealtime())
+                else model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version) }
+            }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)
             val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name
             closeGesture()
@@ -214,4 +217,5 @@ import java.util.Locale
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
     Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)
 }

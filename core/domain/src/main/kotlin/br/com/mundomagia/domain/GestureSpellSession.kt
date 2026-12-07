@@ -12,6 +12,7 @@ class GestureSpellSession private constructor(
     private val minimum: Double,
     private val modelVersion: Int?,
     entries: Map<String, List<LabGesture>>,
+    private val physicalOrigin: PhysicalGestureOrigin? = null,
 ) {
     private val entries = entries.mapValues { (_, steps) -> steps.toList() }
     private val steps = mutableListOf<LabGesture>()
@@ -47,7 +48,8 @@ class GestureSpellSession private constructor(
         authority.localSimulation(context) {
             synchronized(this) {
                 val previous = previousEnd
-                if (closed || !(now inSession startedAt) || gesture == null || source != origin ||
+                if (closed || physicalOrigin?.let { !authority.physicalGestureLive(it) } == true ||
+                    !(now inSession startedAt) || gesture == null || source != origin ||
                     start == null || end == null || start < startedAt || end <= start || end > now ||
                     now - end > MAX_GAP_MS ||
                     (previous != null && (start <= previous || start - previous > MAX_GAP_MS))
@@ -68,12 +70,20 @@ class GestureSpellSession private constructor(
         val result = authority.localSimulation(context) {
             synchronized(this) {
                 val end = previousEnd
-                val accepted = !closed && now inSession startedAt && end != null && now - end in 0..MAX_GAP_MS
+                val accepted = !closed && physicalOrigin?.let { authority.physicalGestureLive(it) } != false &&
+                    now inSession startedAt && end != null && now - end in 0..MAX_GAP_MS
                 closed = true
                 if (accepted) entries.entries.singleOrNull { it.value == steps }?.key ?: "" else ""
             }
         }
         return result?.takeIf(String::isNotEmpty)
+    }
+
+    /** Only the official IMU path opened with a live Caster grant may create an intent. */
+    fun finishPhysical(now:Long):PhysicalGestureIntent? = synchronized(authority) {
+        val origin=physicalOrigin ?: run { cancel(); return@synchronized null }
+        val id=finish(now) ?: return@synchronized null
+        authority.completePhysicalGesture(origin,id,now)
     }
 
     companion object {
@@ -94,6 +104,15 @@ class GestureSpellSession private constructor(
             val entries = CatalogueGuides.entries.filterKeys { it in options }
             if (entries.size != options.size) return null
             return open(authority, context, source, startedAt, minimum, modelVersion, entries)
+        }
+
+        fun physicalOfficial(authority:ProtectedSessionAuthority,context:SecurityContext,startedAt:Long,
+            minimum:Double,grant:ProtectedSessionAuthority.Grant?,target:String,connection:Long,
+            modelScope:String,modelVersion:Int):GestureSpellSession? = synchronized(authority) {
+            if(startedAt<0||minimum !in .85..1.0)return@synchronized null
+            val origin=authority.openPhysicalGesture(grant,target,context,connection,modelScope,modelVersion,startedAt)
+                ?:return@synchronized null
+            GestureSpellSession(authority,context,Source.REAL,startedAt,minimum,modelVersion,CatalogueGuides.entries,origin)
         }
 
         fun personal(

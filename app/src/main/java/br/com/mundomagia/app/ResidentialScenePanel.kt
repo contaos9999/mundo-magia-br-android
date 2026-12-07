@@ -29,10 +29,12 @@ internal object ResidentialSceneStorage {
             SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v==2&&!j.isNull("spell"))j.getString("spell") else null).also{require(it.valid())}
     }
 }
-@Composable fun ResidentialScenePanel(vault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
+@Composable internal fun ResidentialScenePanel(vault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit,
+    physicalLab:CasterLab?=null,physicalBinding:WandBinding?=null){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
-    var saved by remember{mutableStateOf(runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.size<=20&&it.map{v->v.name}.distinct().size==it.size)}}.getOrNull())}
+    fun loadSaved()=runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{rows->require(rows.size<=20&&rows.map{v->v.name}.distinct().size==rows.size&&rows.mapNotNull{it.spellId}.let{it.distinct().size==it.size})}}.getOrNull()
+    var saved by remember{mutableStateOf(loadSaved())}
     var name by remember{mutableStateOf("")};var base by remember{mutableStateOf("")};var resource by remember{mutableStateOf("")}
     var provider by remember{mutableStateOf(SceneProvider.HA)};var on by remember{mutableStateOf(true)}
     var steps by remember{mutableStateOf<List<ResidentialStep>>(emptyList())}
@@ -40,8 +42,9 @@ internal object ResidentialSceneStorage {
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
     var spellId by remember{mutableStateOf<String?>(null)}
     var tvShutdownConfirmed by remember{mutableStateOf(false)}
+    var pendingOrigin by remember{mutableStateOf<PhysicalGestureIntent?>(null)}
     var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
-    LaunchedEffect(stopEpoch){pending=null;tvShutdownConfirmed=false;token="";pin=""}
+    LaunchedEffect(stopEpoch){pending=null;pendingOrigin=null;tvShutdownConfirmed=false;token="";pin=""}
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
     fun definition()=runCatching{ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId).also{require(it.valid())}}.getOrNull()
@@ -78,7 +81,9 @@ internal object ResidentialSceneStorage {
             }
         }
     }
-    fun execute(s:ResidentialScene){
+    fun execute(s:ResidentialScene,intent:PhysicalGestureIntent?=null){
+        if((physicalLab==null)!=(intent==null))return
+        if(intent!=null&&(physicalBinding==null||s.spellId!=intent.spellId||s.provider==SceneProvider.NATIVE_MATTER))return
         val shutdownApproved=tvShutdownConfirmed
         if(s.requiresTvShutdownConfirmation()&&!shutdownApproved){status="Desligamento de TV exige confirmação específica do responsável.";return}
         val native=s.provider==SceneProvider.NATIVE_MATTER
@@ -94,19 +99,29 @@ internal object ResidentialSceneStorage {
         val secret=if(native)CharArray(0) else token.toCharArray();val pass=pin.toCharArray();val cert=if(native)"" else fingerprint;val started=SystemClock.elapsedRealtime()
         val access = ProtectedScope.RESIDENTIAL_SCENE
         val boundTarget = residentialExecutionTarget(s,false,cert)
-        pending=null;tvShutdownConfirmed=false;token="";pin="";busy=true;onStopAll()
+        pending=null;pendingOrigin=null;tvShutdownConfirmed=false;token="";pin="";busy=true;if(intent==null)onStopAll()
         val generation = authority.generation()
         scope.launch {
             var grant: ProtectedSessionAuthority.Grant? = null
             try {
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
-                val authorized = authority.issue(generation, access, boundTarget, verified, explicit = true)
+                val authorized = if(intent==null)authority.issue(generation,access,boundTarget,verified,explicit=true)
+                else {
+                    val lab=checkNotNull(physicalLab)
+                    val binding=checkNotNull(physicalBinding)
+                    val address=lab.wandAddress()
+                    // Re-read both durable associations after PIN verification.
+                    val bindingStillCurrent=address!=null&&runCatching{WandBindingVault(context).read(address)==binding}.getOrDefault(false)
+                    val sceneStillCurrent=loadSaved()?.singleOrNull{it.spellId==intent.spellId}==s
+                    if(bindingStillCurrent&&sceneStillCurrent)lab.authorizeScene(intent,binding,s,cert,verified)
+                    else {lab.discardSceneIntent(intent);null}
+                }
                 grant = authorized
                 if (authorized == null) {
                     if (authority.generation() == generation) status = "Autorização recusada."
                     return@launch
                 }
-                val securityContext=authority.securityContext()
+                val securityContext=intent?.context?:authority.securityContext()
                 val stillAuthorized = { authority.decisionForContext(authorized,access,boundTarget,securityContext)==PolicyDecision.ALLOW }
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
@@ -151,12 +166,48 @@ internal object ResidentialSceneStorage {
             } catch (_: Exception) {
                 if (authority.generation() == generation) status = "Cena não confirmada; confira estados reais."
             } finally {
-                authority.revoke(grant)
+                if(intent!=null){
+                    physicalLab?.discardSceneIntent(intent)
+                    grant?.let{physicalLab?.finishScene(it)}
+                }else authority.revoke(grant)
                 secret.fill('\u0000')
                 pass.fill('\u0000')
                 busy = false
             }
         }
+    }
+    if(physicalLab!=null){
+        val intent=physicalLab.pendingSceneIntent
+        LaunchedEffect(intent){
+            pending=null;pendingOrigin=null;token="";pin="";fingerprint=""
+            if(intent!=null){
+                delay((PhysicalGestureIntent.CONFIRM_MS-(SystemClock.elapsedRealtime()-intent.issuedAt)).coerceAtLeast(0))
+                physicalLab.discardSceneIntent(intent)
+            }
+        }
+        DisposableEffect(physicalLab){onDispose{physicalLab.cancelSceneHandoff()}}
+        AccessibleSectionTitle("Cena residencial por gesto — experimental")
+        Text("Somente cena previamente salva, gesto físico identificado, PIN e confirmação do destino em até 15 segundos. Reconhecimento físico experimental; nenhuma ação automática.")
+        if(intent!=null&&!busy){
+            val scene=loadSaved()?.singleOrNull{it.spellId==intent.spellId}
+            if(scene==null||scene.provider==SceneProvider.NATIVE_MATTER){
+                Text("Não há cena elegível para este feitiço. Matter nativo permanece na execução manual.")
+            }else{
+                Text(scene.name+" · "+scene.base)
+                scene.steps.forEach{Text(it.resource+" — "+if(it.on)"ligar" else "desligar")}
+                OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation())
+                if(scene.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")})
+                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation())
+                Button(enabled=pin.length==6&&token.isNotBlank(),onClick={pending=scene;pendingOrigin=intent}){Text("Revisar destino do gesto")}
+                pending?.takeIf{pendingOrigin===intent}?.let{s->AlertDialog(onDismissRequest={pending=null;pendingOrigin=null;physicalLab.discardSceneIntent(intent)},title={Text("Confirmar cena uma vez")},
+                    text={Column{Text(s.name+" · "+s.base);Text(s.steps.joinToString("\\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"});Text("Ação real; confirme os dispositivos próprios.")}},
+                    confirmButton={Button(enabled=pendingOrigin===intent,onClick={execute(s,intent)}){Text("Autorizar uma vez")}},
+                    dismissButton={TextButton(onClick={pending=null;pendingOrigin=null;physicalLab.discardSceneIntent(intent)}){Text("Cancelar")}})}
+            }
+        }
+        if(intent!=null||busy)OutlinedButton(onClick={physicalLab.cancelSceneHandoff();status="Cancelado; confira efeitos em trânsito."}){Text("Cancelar intenção gestual")}
+        Text(status)
+        return
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
     Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
