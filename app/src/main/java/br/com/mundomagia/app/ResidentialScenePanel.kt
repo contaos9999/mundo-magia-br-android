@@ -83,7 +83,7 @@ internal object ResidentialSceneStorage {
     }
     fun execute(s:ResidentialScene,intent:PhysicalGestureIntent?=null){
         if((physicalLab==null)!=(intent==null))return
-        if(intent!=null&&(physicalBinding==null||s.spellId!=intent.spellId||s.provider==SceneProvider.NATIVE_MATTER))return
+        if(intent!=null&&(physicalBinding==null||s.spellId!=intent.spellId))return
         val shutdownApproved=tvShutdownConfirmed
         if(s.requiresTvShutdownConfirmation()&&!shutdownApproved){status="Desligamento de TV exige confirmação específica do responsável.";return}
         val native=s.provider==SceneProvider.NATIVE_MATTER
@@ -126,6 +126,7 @@ internal object ResidentialSceneStorage {
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
                     val gate=HomeRequestGate(authority,authorized,access,boundTarget,securityContext)
+                    val nativeGate by lazy{NativeMatterSceneAdmission(authority,authorized,securityContext,s,System::currentTimeMillis)}
                     val ha by lazy{HomeAssistantTransport(secret,permitted,gate)}
                     val hue by lazy{HueLightAdapter(secret,cert,permitted,gate)}
                     fun nativeTarget(step:ResidentialStep)=checkNotNull(NativeMatterSceneTarget.parse(s.base,step.resource))
@@ -138,7 +139,7 @@ internal object ResidentialSceneStorage {
                     }
                     val port=object:ResidentialPort{
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
-                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.read(context,nativeTarget(step),permitted)
+                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.read(context,nativeTarget(step),nativeGate,permitted)
                             SceneProvider.HUE->hue.read(light(step))
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.read(
                                 s.base, String(secret), step.resource, permitted,gate,
@@ -148,7 +149,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->if(brand(step))ha.readPowerForScene(endpoint(step),step.on) else null
                         }
                         override fun write(step:ResidentialStep):Boolean=when(s.provider){
-                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.write(context,nativeTarget(step),step.on,permitted)
+                            SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.write(context,nativeTarget(step),step.on,nativeGate,permitted)
                             SceneProvider.HUE->hue.set(light(step),step.on)
                             SceneProvider.INDEPENDENT_MATTER -> IndependentMatterClient.dispatch(
                                 s.base, String(secret), step.resource, if (step.on) "on" else "off", null, permitted,gate,
@@ -190,15 +191,16 @@ internal object ResidentialSceneStorage {
         Text("Somente cena previamente salva, gesto físico identificado, PIN e confirmação do destino em até 15 segundos. Reconhecimento físico experimental; nenhuma ação automática.")
         if(intent!=null&&!busy){
             val scene=loadSaved()?.singleOrNull{it.spellId==intent.spellId}
-            if(scene==null||scene.provider==SceneProvider.NATIVE_MATTER){
-                Text("Não há cena elegível para este feitiço. Matter nativo permanece na execução manual.")
+            if(scene==null||(scene.provider==SceneProvider.NATIVE_MATTER&&!NativeMatterSceneBridge.available())){
+                Text("Não há cena elegível ou o SDK Matter não está disponível neste APK.")
             }else{
                 Text(scene.name+" · "+scene.base)
                 scene.steps.forEach{Text(it.resource+" — "+if(it.on)"ligar" else "desligar")}
-                OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation())
+                if(scene.provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation())
+                else Text("Fabric e nó pareado; nenhuma credencial externa ou fallback.")
                 if(scene.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")})
                 OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation())
-                Button(enabled=pin.length==6&&token.isNotBlank(),onClick={pending=scene;pendingOrigin=intent}){Text("Revisar destino do gesto")}
+                Button(enabled=pin.length==6&&(scene.provider==SceneProvider.NATIVE_MATTER||token.isNotBlank()),onClick={pending=scene;pendingOrigin=intent}){Text("Revisar destino do gesto")}
                 pending?.takeIf{pendingOrigin===intent}?.let{s->AlertDialog(onDismissRequest={pending=null;pendingOrigin=null;physicalLab.discardSceneIntent(intent)},title={Text("Confirmar cena uma vez")},
                     text={Column{Text(s.name+" · "+s.base);Text(s.steps.joinToString("\\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"});Text("Ação real; confirme os dispositivos próprios.")}},
                     confirmButton={Button(enabled=pendingOrigin===intent,onClick={execute(s,intent)}){Text("Autorizar uma vez")}},

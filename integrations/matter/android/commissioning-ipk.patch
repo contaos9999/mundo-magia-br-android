@@ -490,3 +490,218 @@ diff --git a/src/credentials/attestation_verifier/DefaultDeviceAttestationVerifi
 
      // Seconds, search externally added keys
      for (size_t keyIdx = 0; keyIdx < mNumTrustedKeys; keyIdx++)
+diff --git a/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java b/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
+--- a/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
++++ b/src/controller/java/src/chip/devicecontroller/ChipDeviceController.java
+@@ -667,7 +667,40 @@
+    * <p>TODO(#8443): This method could benefit from a ChipDevice abstraction to hide the pointer
+    * passing.
+    */
+-  public void getConnectedDevicePointer(long nodeId, GetConnectedDeviceCallback callback) {
++  // Scoped to the synchronous JNI submission thread, never to an SDK callback.
++  private static final ThreadLocal<Object[]> mmbSceneAdmission = new ThreadLocal<>();
++
++  private static native int mmbSceneAdmissionVersion();
++
++  public static Object[] currentMmbSceneAdmission() {
++    return mmbSceneAdmission.get();
++  }
++
++  /** Requires the patched native library BEFORE the operation can run. */
++  public static boolean withMmbSceneAdmission(
++      Object authority, java.util.function.BooleanSupplier authorize, Runnable operation) {
++    if (mmbSceneAdmissionVersion() != 1 || authority == null || authorize == null
++        || operation == null || mmbSceneAdmission.get() != null) {
++      return false;
++    }
++    final boolean[] seen = {false};
++    final boolean[] admitted = {false};
++    java.util.function.BooleanSupplier check = () -> {
++      if (seen[0] || !Thread.holdsLock(authority)) return false;
++      seen[0] = true;
++      admitted[0] = authorize.getAsBoolean();
++      return admitted[0];
++    };
++    mmbSceneAdmission.set(new Object[] {authority, check});
++    try {
++      operation.run();
++      return admitted[0];
++    } finally {
++      mmbSceneAdmission.remove();
++    }
++  }
++
++  public void getConnectedDevicePointer(long nodeId, GetConnectedDeviceCallback callback) {
+     GetConnectedDeviceCallbackJni jniCallback = new GetConnectedDeviceCallbackJni(callback);
+     getConnectedDevicePointer(deviceControllerPtr, nodeId, jniCallback.getCallbackHandle());
+   }
+diff --git a/src/controller/java/CHIPDeviceController-JNI.cpp b/src/controller/java/CHIPDeviceController-JNI.cpp
+--- a/src/controller/java/CHIPDeviceController-JNI.cpp
++++ b/src/controller/java/CHIPDeviceController-JNI.cpp
+@@ -24,7 +24,8 @@
+ #include "AndroidCallbacks.h"
+ #include "AndroidCommissioningWindowOpener.h"
+ #include "AndroidCurrentFabricRemover.h"
+-#include "AndroidDeviceControllerWrapper.h"
++#include "AndroidDeviceControllerWrapper.h"
++#include "MmbSceneAdmission.h"
+ #include "AndroidInteractionClient.h"
+ #include "AndroidLogDownloadFromNode.h"
+ #include <controller/java/ControllerConfig.h>
+@@ -1485,16 +1486,25 @@
+     return reinterpret_cast<jlong>(commissioneeDevice);
+ }
+ 
+-JNI_METHOD(void, getConnectedDevicePointer)(JNIEnv * env, jobject self, jlong handle, jlong nodeId, jlong callbackHandle)
+-{
+-    chip::DeviceLayer::StackLock lock;
+-    CHIP_ERROR err                           = CHIP_NO_ERROR;
+-    AndroidDeviceControllerWrapper * wrapper = AndroidDeviceControllerWrapper::FromJNIHandle(handle);
+-
+-    GetConnectedDeviceCallback * connectedDeviceCallback = reinterpret_cast<GetConnectedDeviceCallback *>(callbackHandle);
+-    VerifyOrExit(connectedDeviceCallback != nullptr, err = CHIP_ERROR_INVALID_ARGUMENT);
+-    err = wrapper->Controller()->GetConnectedDevice(static_cast<chip::NodeId>(nodeId), &connectedDeviceCallback->mOnSuccess,
+-                                                    &connectedDeviceCallback->mOnFailure);
++JNI_METHOD(jint, mmbSceneAdmissionVersion)(JNIEnv *, jclass)
++{
++    return 1;
++}
++
++JNI_METHOD(void, getConnectedDevicePointer)(JNIEnv * env, jobject self, jlong handle, jlong nodeId, jlong callbackHandle)
++{
++    chip::DeviceLayer::StackLock lock;
++    CHIP_ERROR err                           = CHIP_NO_ERROR;
++    AndroidDeviceControllerWrapper * wrapper = AndroidDeviceControllerWrapper::FromJNIHandle(handle);
++
++    GetConnectedDeviceCallback * connectedDeviceCallback = reinterpret_cast<GetConnectedDeviceCallback *>(callbackHandle);
++    VerifyOrExit(connectedDeviceCallback != nullptr, err = CHIP_ERROR_INVALID_ARGUMENT);
++    {
++        MmbSceneAdmission admission(env);
++        VerifyOrExit(admission.Allowed(), err = CHIP_ERROR_INCORRECT_STATE);
++        err = wrapper->Controller()->GetConnectedDevice(static_cast<chip::NodeId>(nodeId), &connectedDeviceCallback->mOnSuccess,
++                                                        &connectedDeviceCallback->mOnFailure);
++    }
+ exit:
+     if (err != CHIP_NO_ERROR)
+     {
+diff --git a/src/controller/java/AndroidInteractionClient.cpp b/src/controller/java/AndroidInteractionClient.cpp
+--- a/src/controller/java/AndroidInteractionClient.cpp
++++ b/src/controller/java/AndroidInteractionClient.cpp
+@@ -21,7 +21,8 @@
+  *      Implementation of Interaction Client API for Android Platform
+  *
+  */
+-#include "AndroidInteractionClient.h"
++#include "AndroidInteractionClient.h"
++#include "MmbSceneAdmission.h"
+ 
+ #include "AndroidCallbacks.h"
+ 
+@@ -236,8 +237,12 @@
+                                                 callback->mClusterCacheAdapter.GetBufferedCallback(),
+                                                 app::ReadClient::InteractionType::Read);
+ 
+-    SuccessOrExit(err = readClient->SendRequest(params));
+-    callback->mReadClient = readClient;
++    {
++        MmbSceneAdmission admission(env);
++        VerifyOrExit(admission.Allowed(), err = CHIP_ERROR_INCORRECT_STATE);
++        SuccessOrExit(err = readClient->SendRequest(params));
++        callback->mReadClient = readClient;
++    }
+ exit:
+     if (err != CHIP_NO_ERROR)
+     {
+@@ -773,18 +778,22 @@
+             SuccessOrExit(err = PutPreencodedInvokeRequest(*commandSender, path, tlvEncodingLocal));
+         }
+     }
+-    SuccessOrExit(err = commandSender->FinishCommand(convertedTimedRequestTimeoutMs != 0
+-                                                         ? Optional<uint16_t>(convertedTimedRequestTimeoutMs)
+-                                                         : Optional<uint16_t>::Missing()));
+-
+-    SuccessOrExit(err = device->GetSecureSession().Value()->IsGroupSession()
+-                      ? commandSender->SendGroupCommandRequest(device->GetSecureSession().Value())
+-                      : commandSender->SendCommandRequest(device->GetSecureSession().Value(),
+-                                                          imTimeoutMs != 0
+-                                                              ? MakeOptional(System::Clock::Milliseconds32(imTimeoutMs))
+-                                                              : Optional<System::Clock::Timeout>::Missing()));
+-
+-    callback->mCommandSender = commandSender;
++    SuccessOrExit(err = commandSender->FinishCommand(convertedTimedRequestTimeoutMs != 0
++                                                         ? Optional<uint16_t>(convertedTimedRequestTimeoutMs)
++                                                         : Optional<uint16_t>::Missing()));
++
++    {
++        MmbSceneAdmission admission(env);
++        VerifyOrExit(admission.Allowed(), err = CHIP_ERROR_INCORRECT_STATE);
++        SuccessOrExit(err = device->GetSecureSession().Value()->IsGroupSession()
++                          ? commandSender->SendGroupCommandRequest(device->GetSecureSession().Value())
++                          : commandSender->SendCommandRequest(device->GetSecureSession().Value(),
++                                                              imTimeoutMs != 0
++                                                                  ? MakeOptional(System::Clock::Milliseconds32(imTimeoutMs))
++                                                                  : Optional<System::Clock::Timeout>::Missing()));
++    }
++
++    callback->mCommandSender = commandSender;
+ exit:
+     if (err != CHIP_NO_ERROR)
+     {
+diff --git a/src/controller/java/MmbSceneAdmission.h b/src/controller/java/MmbSceneAdmission.h
+new file mode 100644
+--- /dev/null
++++ b/src/controller/java/MmbSceneAdmission.h
+@@ -0,0 +1,53 @@
++// MMBR: opt-in submission gate. The caller already owns CHIP StackLock.
++// Lock order: CHIP -> Java authority, never Java authority -> CHIP.
++// Hold the monitor only across asynchronous submission, not callback waits.
++#pragma once
++#include <jni.h>
++
++class MmbSceneAdmission
++{
++public:
++    explicit MmbSceneAdmission(JNIEnv * env) : mEnv(env)
++    {
++        jclass controller = env->FindClass("chip/devicecontroller/ChipDeviceController");
++        if (Failed() || controller == nullptr) return;
++        jmethodID current = env->GetStaticMethodID(controller, "currentMmbSceneAdmission", "()[Ljava/lang/Object;");
++        if (Failed() || current == nullptr) return;
++        auto scope = static_cast<jobjectArray>(env->CallStaticObjectMethod(controller, current));
++        if (Failed()) return;
++        // Unscoped legacy controller operations retain their original policy.
++        if (scope == nullptr) { mAllowed = true; return; }
++        if (env->GetArrayLength(scope) != 2 || Failed()) return;
++        mMonitor = env->GetObjectArrayElement(scope, 0);
++        jobject check = env->GetObjectArrayElement(scope, 1);
++        if (Failed() || mMonitor == nullptr || check == nullptr) return;
++        if (env->MonitorEnter(mMonitor) != JNI_OK) { Failed(); return; }
++        mLocked = true;
++        jclass supplier = env->FindClass("java/util/function/BooleanSupplier");
++        if (Failed() || supplier == nullptr) return;
++        jmethodID method = env->GetMethodID(supplier, "getAsBoolean", "()Z");
++        if (Failed() || method == nullptr) return;
++        jboolean allowed = env->CallBooleanMethod(check, method);
++        if (!Failed()) mAllowed = allowed == JNI_TRUE;
++    }
++
++    ~MmbSceneAdmission()
++    {
++        if (mLocked) mEnv->MonitorExit(mMonitor);
++    }
++    MmbSceneAdmission(const MmbSceneAdmission &) = delete;
++    MmbSceneAdmission & operator=(const MmbSceneAdmission &) = delete;
++    bool Allowed() const { return mAllowed; }
++
++private:
++    bool Failed()
++    {
++        if (!mEnv->ExceptionCheck()) return false;
++        mEnv->ExceptionClear();
++        return true;
++    }
++    JNIEnv * mEnv;
++    jobject mMonitor = nullptr;
++    bool mLocked = false;
++    bool mAllowed = false;
++};

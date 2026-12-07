@@ -325,6 +325,78 @@
       "method": "imuFixtureHandoffDispatchesOneExactTlsEffectAndDisconnectBlocksReplay",
       "scope": "Captura IMU por pacotes sintéticos, transferência e despacho HTTPS local observado, destino único e recusa após desconexão/replay. Não prova GATT físico, PIN real nesta fixture ou lâmpada real.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeHandoffAdmitsOnlyStartedExactFabricDirectionOnce",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeFinalAdmissionRechecksAfterPreflightAndOrdersLoss",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-027",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeAdmissionAndLinkLossShareTheAuthorityMonitor",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeHandoffAdmitsOnlyStartedExactFabricDirectionOnce",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeFinalAdmissionRechecksAfterPreflightAndOrdersLoss",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-10-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeAdmissionAndLinkLossShareTheAuthorityMonitor",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeHandoffAdmitsOnlyStartedExactFabricDirectionOnce",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeFinalAdmissionRechecksAfterPreflightAndOrdersLoss",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "nativeAdmissionAndLinkLossShareTheAuthorityMonitor",
+      "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
+      "coverage": "PARTIAL"
     }
   ]
 }

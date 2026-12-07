@@ -7,8 +7,12 @@ import android.os.Handler
 import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import br.com.mundomagia.domain.DirectMatterCrl
-import br.com.mundomagia.domain.MatterChainEvidence
+import br.com.mundomagia.domain.*
+import chip.devicecontroller.GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback
+import chip.devicecontroller.InvokeCallback
+import chip.devicecontroller.model.InvokeElement
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import chip.devicecontroller.AttestationTrustStoreDelegate
 import chip.devicecontroller.ChipDeviceController
 import chip.devicecontroller.CommissionParameters
@@ -161,6 +165,97 @@ class NativeMatterVirtualInteropTest {
             assertTrue(off.state==NativeMatterLight.State.ACKNOWLEDGED&&off.on==false)
             assertEquals(NativeMatterLight.State.DENIED,NativeMatterLight.execute(controller,node,1,NativeMatterLight.Action.ON,null){false}.state)
             assertTrue(NativeMatterLight.idle())
+            // Actual native CASE light; synthetic IMU packets and PIN verdict.
+            val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+            authority.bindProfile("native-gesture-fixture")
+            val security=authority.securityContext()
+            val casterTarget="native-caster-fixture"
+            val caster=checkNotNull(authority.issue(security.generation,ProtectedScope.CASTER_LAB,casterTarget,true,true))
+            val fence=PhysicalLinkFence(authority).also{check(it.bind(caster))}
+            val watch=checkNotNull(authority.watchForContext(caster,ProtectedScope.CASTER_LAB,casterTarget,security){})
+            val start=SystemClock.elapsedRealtime()
+            val session=checkNotNull(GestureSpellSession.physicalOfficial(authority,security,start,.85,caster,casterTarget,1,"native-binding",1))
+            val raw=List(36){i->ImuSample((i-4).coerceAtLeast(0)*100,0,0,0,0,1000)}
+            val capture=IndexedImuCapture()
+            raw.chunked(12).forEachIndexed{index,packet->capture.append(CasterReport.Imu(index*12,packet),true,start+50+index*120)}
+            val calibration=PhysicalImuCalibration(listOf(0.0,0.0,0.0),listOf(0.0,0.0,1000.0),10.0)
+            val feature=checkNotNull(capture.finishTimed(calibration))
+            val model=PhysicalTemplateModel(1,LabGesture.entries.associateWith{
+                if(it==LabGesture.UP)feature.feature else ImuFeature(List(96){-.9})
+            })
+            // Fixture timestamps represent acquisition; finish only after the last timestamp.
+            while(SystemClock.elapsedRealtime()<feature.lastPacketAt)Thread.sleep(10)
+            assertEquals(LabGesture.UP,session.imu(feature,model,SystemClock.elapsedRealtime()))
+            val intent=checkNotNull(session.finishPhysical(SystemClock.elapsedRealtime()))
+            assertEquals("lumos",intent.spellId)
+            val nativeFabric=NativeMatterSceneTarget.fabricReference(controller.compressedFabricId)
+            val target=checkNotNull(NativeMatterSceneTarget.parse(nativeFabric,"1/1"))
+            val scene=ResidentialScene("Virtual native scene",SceneProvider.NATIVE_MATTER,nativeFabric,
+                listOf(ResidentialStep("1/1",true)),SceneWindow(0,1439,"UTC"),"lumos")
+            val sceneWall=java.time.Instant.parse("2026-12-07T15:00:00Z").toEpochMilli()
+            val grant=checkNotNull(authority.handoffPhysicalScene(intent,scene,"",1,"native-binding",1,true,true,sceneWall))
+            watch.close()
+            val bound=residentialExecutionTarget(scene,false,"")
+            val gate=NativeMatterSceneAdmission(authority,grant,security,scene){sceneWall}
+            val permitted={allowed()&&authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,bound,security)==PolicyDecision.ALLOW}
+            val port=object:ResidentialPort{
+                override fun read(step:ResidentialStep)=NativeMatterLight.executeScene(controller,target,NativeMatterLight.Action.READ,gate,permitted).let{r->
+                    r.on.takeIf{r.state==NativeMatterLight.State.REPORTED}
+                }
+                override fun write(step:ResidentialStep)=NativeMatterLight.executeScene(controller,target,NativeMatterLight.Action.ON,gate,permitted).let{
+                    it.state==NativeMatterLight.State.ACKNOWLEDGED&&it.on==true
+                }
+            }
+            fun executeScene()=ResidentialGrant(scene,SystemClock.elapsedRealtime()).executeAuthorized(true,true,port,
+                SystemClock::elapsedRealtime,{sceneWall},authority,grant,false,"",security,false,permitted)
+            val sceneReport=executeScene()
+            assertEquals(HomeResult.CONFIRMED,sceneReport.steps.single().result.result)
+            assertEquals(0,sceneReport.remaining)
+            assertEquals(1,executeScene().remaining)
+            assertNull(authority.handoffPhysicalScene(intent,scene,"",1,"native-binding",1,true,true,sceneWall))
+            assertEquals(true,command(NativeMatterLight.Action.READ).on)
+            fence.lose()
+            assertEquals(1,executeScene().remaining)
+            assertFalse(gate.allowed(target))
+
+            // Isolate revocation from wrong direction/replay: a NEW OFF grant
+            // is valid and unconsumed at preflight, then revoked before JNI.
+            val offScene=scene.copy(name="Negative boundary",steps=listOf(ResidentialStep("1/1",false)),spellId="nox")
+            val offContext=authority.securityContext()
+            val offBound=residentialExecutionTarget(offScene,false,"")
+            val offGrant=checkNotNull(authority.issue(offContext.generation,ProtectedScope.RESIDENTIAL_SCENE,offBound,true,true))
+            assertTrue(authority.beginOnceForContext(offGrant,ProtectedScope.RESIDENTIAL_SCENE,offBound,offContext))
+            val offGate=NativeMatterSceneAdmission(authority,offGrant,offContext,offScene){sceneWall}
+            assertTrue(offGate.allowed(target))
+            val pointerFuture=CompletableFuture<Long>()
+            controller.getConnectedDevicePointer(node,object:GetConnectedDeviceCallback{
+                override fun onDeviceConnected(devicePointer:Long){pointerFuture.complete(devicePointer)}
+                override fun onConnectionFailure(nodeId:Long,error:Exception){pointerFuture.completeExceptionally(error)}
+            })
+            val pointer=pointerFuture.get(8,TimeUnit.SECONDS)
+            assertTrue(pointer!=0L)
+            try{
+                authority.revoke(offGrant)
+                var checks=0
+                val unexpected=AtomicBoolean(false)
+                val rejected=ChipDeviceController.withMmbSceneAdmission(offGate.monitor,{
+                    checks++
+                    check(Thread.holdsLock(offGate.monitor))
+                    offGate.admit(target,NativeMatterSceneAdmission.Operation.OFF)
+                },Runnable{
+                    controller.invoke(object:InvokeCallback{
+                        override fun onError(e:Exception){}
+                        override fun onResponse(element:InvokeElement,successCode:Long){unexpected.set(true)}
+                        override fun onDone(){}
+                    },pointer,InvokeElement.newInstance(1,6,0,byteArrayOf(0x15,0x18),null),0,5000)
+                })
+                assertFalse(rejected)
+                assertEquals(1,checks)
+                assertFalse(unexpected.get())
+            }finally{controller.releaseConnectedDevicePointer(pointer)}
+            assertEquals(true,command(NativeMatterLight.Action.READ).on)
+            assertTrue(NativeMatterLight.idle())
+            assertEquals(NativeMatterLight.State.ACKNOWLEDGED,command(NativeMatterLight.Action.OFF).state)
             controller.unpairDeviceCallback(node,object:UnpairDeviceCallback{
                 override fun onError(status:Int,remoteDeviceId:Long){if(remoteDeviceId==node)removed.compareAndSet(null,false)}
                 override fun onSuccess(remoteDeviceId:Long){if(remoteDeviceId==node)removed.compareAndSet(null,true)}

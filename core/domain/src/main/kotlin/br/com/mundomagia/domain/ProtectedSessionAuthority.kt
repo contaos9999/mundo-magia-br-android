@@ -57,6 +57,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         internal var physicalIntent:PhysicalGestureIntent?=null
         internal var physicalOrigin:Grant?=null
         internal var physicalLink:PhysicalLinkFence?=null
+        internal val nativeSceneWrites=mutableSetOf<String>()
     }
     /** Opaque marker valid only for the local duel engine, never a transport grant. */
     internal class LocalDuelLease internal constructor(internal val marker:Any,internal val context:SecurityContext)
@@ -158,7 +159,6 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
             now<intent.issuedAt||now-intent.issuedAt>=PhysicalGestureIntent.CONFIRM_MS||
             !scene.valid()||scene.spellId!=intent.spellId||!SceneSpellPolicy.allowed(scene,intent.spellId)||
             scene.requiresTvShutdownConfirmation()||!scene.window.permits(wall)||
-            scene.provider==SceneProvider.NATIVE_MATTER||
             (scene.provider==SceneProvider.HUE&&!certificate.matches(Regex("[0-9a-fA-F]{64}"))))return null
         val target=residentialExecutionTarget(scene,false,certificate)
         val duration=minOf(old.expires-now,ProtectedScope.RESIDENTIAL_SCENE.maximumMs)
@@ -180,6 +180,17 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
             val active=current
             if(origin!=null&&origin.scope==ProtectedScope.CASTER_LAB&&
                 (active===origin||active?.physicalOrigin===origin))invalidateLocked().second else null
+        }
+        cancel?.invoke()
+    }
+
+    /** Loss and the native send share the same monitor and linearization order.
+     * No cancellation callback executes under this monitor. */
+    internal fun losePhysicalLink(fence:PhysicalLinkFence){
+        val cancel=synchronized(this){
+            fence.markLost()
+            val active=current
+            if(active?.physicalLink===fence)invalidateLocked().second else null
         }
         cancel?.invoke()
     }

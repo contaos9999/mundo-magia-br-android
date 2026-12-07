@@ -21,8 +21,7 @@ class PhysicalLinkFence(private val authority:ProtectedSessionAuthority){
         return true
     }
 
-    fun lose(){
-        lost.set(true)
-        authority.revokePhysicalOrigin(origin.get())
-    }
+    internal fun markLost(){check(Thread.holdsLock(authority));lost.set(true)}
+
+    fun lose(){authority.losePhysicalLink(this)}
 }

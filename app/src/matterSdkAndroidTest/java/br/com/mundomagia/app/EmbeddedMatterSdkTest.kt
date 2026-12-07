@@ -2,8 +2,7 @@ package br.com.mundomagia.app
 
 import android.content.Context
 import chip.devicecontroller.AttestationTrustStoreDelegate
-import br.com.mundomagia.domain.MatterPairingRegistry
-import br.com.mundomagia.domain.NativeMatterSceneTarget
+import br.com.mundomagia.domain.*
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.security.KeyStore
@@ -78,13 +77,26 @@ class EmbeddedMatterSdkTest {
         assertTrue(EmbeddedMatterFabric.prepare(context){true})
         val reference=checkNotNull(EmbeddedMatterFabric.sceneFabricReference{true})
         val target=checkNotNull(NativeMatterSceneTarget.parse(reference,"1/1"))
-        assertNull(NativeMatterSceneBridge.read(context,target){false})
-        assertFalse(NativeMatterSceneBridge.write(context,target,true){false})
-        // Different fabric and a node not in this fabric cannot dispatch.
-        val other=if(reference=="matter-fabric:1")"matter-fabric:2" else "matter-fabric:1"
-        val wrong=checkNotNull(NativeMatterSceneTarget.parse(other,"1/1"))
-        assertFalse(NativeMatterSceneBridge.write(context,wrong,true){true})
-        assertNull(NativeMatterSceneBridge.read(context,target){true})
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val scene=ResidentialScene("Native fixture",SceneProvider.NATIVE_MATTER,reference,
+            listOf(ResidentialStep("1/1",true)),SceneWindow(0,1439,"UTC"))
+        val security=authority.securityContext()
+        val bound=residentialExecutionTarget(scene,false,"")
+        val grant=checkNotNull(authority.issue(security.generation,ProtectedScope.RESIDENTIAL_SCENE,bound,true,true))
+        val wall=java.time.Instant.parse("2026-12-07T15:00:00Z").toEpochMilli()
+        val gate=NativeMatterSceneAdmission(authority,grant,security,scene){wall}
+        try{
+            assertNull(NativeMatterSceneBridge.read(context,target,gate){true})
+            assertTrue(authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,bound,security))
+            assertNull(NativeMatterSceneBridge.read(context,target,gate){false})
+            assertFalse(NativeMatterSceneBridge.write(context,target,true,gate){false})
+            val other=if(reference=="matter-fabric:1")"matter-fabric:2" else "matter-fabric:1"
+            val wrong=checkNotNull(NativeMatterSceneTarget.parse(other,"1/1"))
+            assertFalse(NativeMatterSceneBridge.write(context,wrong,true,gate){true})
+            assertNull(NativeMatterSceneBridge.read(context,target,gate){true})
+            authority.revokeAll()
+            assertFalse(NativeMatterSceneBridge.write(context,target,true,gate){true})
+        }finally{authority.revoke(grant)}
     }
 
     @Test fun trustStoreWithoutExplicitRevocationEvidenceDeniesByDefault() {

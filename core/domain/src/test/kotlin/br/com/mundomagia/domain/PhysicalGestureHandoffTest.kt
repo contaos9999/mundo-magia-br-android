@@ -150,4 +150,81 @@ class PhysicalGestureHandoffTest {
         f.fence.lose()
         assertTrue(f.authority.allows(newer,ProtectedScope.CASTER_LAB,"new"))
     }
+
+    @Test fun nativeHandoffAdmitsOnlyStartedExactFabricDirectionOnce(){
+        val f=Fixture()
+        val native=f.scene.copy(provider=SceneProvider.NATIVE_MATTER,base="matter-fabric:a",steps=listOf(ResidentialStep("42/1",true)))
+        val grant=assertNotNull(f.handoff(f.recognize(),scene=native))
+        val target=assertNotNull(NativeMatterSceneTarget.parse(native.base,"42/1"))
+        val otherNode=assertNotNull(NativeMatterSceneTarget.parse(native.base,"43/1"))
+        val otherEndpoint=assertNotNull(NativeMatterSceneTarget.parse(native.base,"42/2"))
+        val otherFabric=assertNotNull(NativeMatterSceneTarget.parse("matter-fabric:b","42/1"))
+        val gate=NativeMatterSceneAdmission(f.authority,grant,f.context,native){f.wall}
+        val op=NativeMatterSceneAdmission.Operation.ON
+        assertFalse(gate.allowed(target))
+        assertTrue(f.authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,residentialExecutionTarget(native,false,""),f.context))
+        assertTrue(gate.allowed(target))
+        assertFalse(gate.admit(target,op))
+        synchronized(gate.monitor){
+            for(wrong in listOf(otherNode,otherEndpoint,otherFabric))assertFalse(gate.admit(wrong,op))
+            assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.OFF))
+            assertTrue(gate.admit(target,NativeMatterSceneAdmission.Operation.CONNECT))
+            assertTrue(gate.admit(target,NativeMatterSceneAdmission.Operation.DESCRIPTOR))
+            assertTrue(gate.admit(target,NativeMatterSceneAdmission.Operation.STATE))
+            assertTrue(gate.admit(target,op))
+            assertFalse(gate.admit(target,op))
+            assertFalse(NativeMatterSceneAdmission(f.authority,grant,f.context,native){f.wall}.admit(target,op))
+            assertFalse(NativeMatterSceneAdmission(f.authority,grant,f.context,native.copy(name="Outra")){f.wall}.admit(target,op))
+            assertFalse(NativeMatterSceneAdmission(f.authority,grant,f.context.copy(schemaVersion=2),native){f.wall}.admit(target,NativeMatterSceneAdmission.Operation.STATE))
+        }
+        f.fence.lose()
+        synchronized(gate.monitor){assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.STATE))}
+    }
+
+    @Test fun nativeFinalAdmissionRechecksAfterPreflightAndOrdersLoss(){
+        val f=Fixture()
+        val native=f.scene.copy(provider=SceneProvider.NATIVE_MATTER,base="matter-fabric:a",steps=listOf(ResidentialStep("42/1",true)))
+        val grant=assertNotNull(f.handoff(f.recognize(),scene=native))
+        val target=assertNotNull(NativeMatterSceneTarget.parse(native.base,"42/1"))
+        assertTrue(f.authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,residentialExecutionTarget(native,false,""),f.context))
+        val gate=NativeMatterSceneAdmission(f.authority,grant,f.context,native){f.wall}
+        val preflight=CountDownLatch(1);val continueSend=CountDownLatch(1)
+        val pool=Executors.newSingleThreadExecutor()
+        try{
+            val attempt=pool.submit<Boolean>{
+                check(gate.allowed(target));preflight.countDown();continueSend.await()
+                synchronized(gate.monitor){gate.admit(target,NativeMatterSceneAdmission.Operation.ON)}
+            }
+            assertTrue(preflight.await(5,TimeUnit.SECONDS))
+            f.fence.lose();continueSend.countDown()
+            assertFalse(attempt.get(5,TimeUnit.SECONDS))
+        }finally{continueSend.countDown();pool.shutdownNow()}
+    }
+
+    @Test fun nativeAdmissionAndLinkLossShareTheAuthorityMonitor(){
+        val f=Fixture()
+        val native=f.scene.copy(provider=SceneProvider.NATIVE_MATTER,base="matter-fabric:a",steps=listOf(ResidentialStep("42/1",true)))
+        val grant=assertNotNull(f.handoff(f.recognize(),scene=native))
+        val target=assertNotNull(NativeMatterSceneTarget.parse(native.base,"42/1"))
+        assertTrue(f.authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,residentialExecutionTarget(native,false,""),f.context))
+        val gate=NativeMatterSceneAdmission(f.authority,grant,f.context,native){f.wall}
+        val entered=CountDownLatch(1);val releaseSend=CountDownLatch(1);val lossStarted=CountDownLatch(1)
+        val pool=Executors.newFixedThreadPool(2)
+        try{
+            val submission=pool.submit<Boolean>{
+                synchronized(gate.monitor){
+                    val admitted=gate.admit(target,NativeMatterSceneAdmission.Operation.ON)
+                    entered.countDown();releaseSend.await()
+                    admitted&&f.fence.live()
+                }
+            }
+            assertTrue(entered.await(5,TimeUnit.SECONDS))
+            val loss=pool.submit<Unit>{lossStarted.countDown();f.fence.lose()}
+            assertTrue(lossStarted.await(5,TimeUnit.SECONDS))
+            releaseSend.countDown()
+            assertTrue(submission.get(5,TimeUnit.SECONDS))
+            loss.get(5,TimeUnit.SECONDS)
+            synchronized(gate.monitor){assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.STATE))}
+        }finally{releaseSend.countDown();pool.shutdownNow()}
+    }
 }
