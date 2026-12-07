@@ -36,7 +36,13 @@ class ScopeTests(unittest.TestCase):
         instrumented = workflow.split("  android-instrumented:\n", 1)[1].split("  case-audit:\n", 1)[0]
         self.assertIn("needs: build", instrumented)
         self.assertIn("!cancelled() && needs.build.result == 'success'", instrumented)
-        self.assertIn("api: [31, 33, 34, 35]", instrumented)
+        self.assertIn("api: ${{ fromJSON(github.event.pull_request.head.ref == "
+                      "'feat/mmbr-gesture-first' && '[35,31,33,34]' || '[31,33,34,35]') }}",
+                      instrumented)
+        self.assertIn("max-parallel: ${{ github.event.pull_request.head.ref == "
+                      "'feat/mmbr-gesture-first' && 1 || 4 }}", instrumented)
+        self.assertIn("fail-fast: ${{ github.event.pull_request.head.ref == "
+                      "'feat/mmbr-gesture-first' }}", instrumented)
         audit = workflow.split("  case-audit:\n", 1)[1]
         self.assertIn("needs: [ci-scope, build, android-instrumented]", audit)
         self.assertIn("needs.ci-scope.outputs.run_android == 'false'", audit)

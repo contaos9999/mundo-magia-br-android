@@ -1,5 +1,7 @@
 # F02 — protocolo BLE experimental
 
+> A revisão Gesture First de 06/12/2026 está em [Gesture First](GESTURE_FIRST.md). Este documento preserva os critérios e registros da baseline 1.2.
+
 Escopo: conexão Android direta ao serviço específico do dispositivo, identificação separada de varinha e caixa, telemetria de bateria, firmware, toque, feitiço nativo, amostras IMU e estados de tampa/presença/USB. Decoder com limites e rejeição de pacotes inválidos. Comandos de laboratório limitados, explícitos, sem automação doméstica, sem alteração de firmware, pareamento proprietário, calibração persistente ou desbloqueio de fábrica. Uma leitura de feitiço nativo não comprova reconhecimento do catálogo completo.
 
 Referências de fatos de protocolo (MIT, copyright 2025 eigger):

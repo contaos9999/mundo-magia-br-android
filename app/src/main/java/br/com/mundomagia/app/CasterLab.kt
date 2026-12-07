@@ -19,6 +19,17 @@ class CasterLab(private val authority:ProtectedSessionAuthority,private val tran
     private var connectionContext:SecurityContext?=null
     private var centralContext:SecurityContext?=null
     fun authorizationContext()=authority.securityContext()
+    internal fun gestureLinkActive(profile: String, connection: Long): Boolean =
+        kind == CasterKind.WAND && connectionToken == connection && subscribed && authorized &&
+            centralContext?.profileId == profile && centralActive() && security.active(now())
+
+    internal fun openGestureSession(profile: String, model: PhysicalTemplateModel, spells: List<PersonalSpell>?): GestureSpellSession? {
+        if (!gestureLinkActive(profile, connectionToken)) return null
+        val context = centralContext ?: return null
+        return if (spells == null) GestureSpellSession.official(authority, context, Source.REAL, now(), .85, modelVersion = model.version)
+        else GestureSpellSession.personal(authority, context, Source.REAL, now(), .85, spells, model.version)
+    }
+
     private fun centralActive()=transportLive()&&centralTarget?.let{authority.decisionForContext(centralGrant,ProtectedScope.CASTER_LAB,it,centralContext)==PolicyDecision.ALLOW}==true
     private fun clearCentral(){
         val grant=centralGrant;centralGrant=null;centralTarget=null;centralContext=null
@@ -50,6 +61,9 @@ class CasterLab(private val authority:ProtectedSessionAuthority,private val tran
     }
     fun finishExample(calibration: PhysicalImuCalibration): ImuFeature? =
         finishCapture { it.finish(calibration) }
+
+    internal fun finishGesture(calibration: PhysicalImuCalibration): TimedImuFeature? =
+        finishCapture { it.finishTimed(calibration) }
 
     fun finishCalibration(): PhysicalImuCalibration? = finishCapture(IndexedImuCapture::finishStationary)
 

@@ -1,5 +1,7 @@
 # Voz local experimental
 
+> A revisão Gesture First de 06/12/2026 está em [Gesture First](GESTURE_FIRST.md). Este documento preserva os critérios e registros da baseline 1.2.
+
 Usa exclusivamente SpeechRecognizer.createOnDeviceSpeechRecognizer, sem fallback para reconhecimento remoto, com vocabulário fechado (52 entradas) e recusa de confiança ausente/baixa. A função não grava áudio nem transcrições. O aplicativo declara INTERNET para as integrações opcionais. Hipóteses com textos diferentes e confiança próxima são recusadas antes da confirmação do vocabulário. O modelo depende do provedor local instalado; português brasileiro e funcionamento em modo avião precisam ser testados. TTS escolhe voz pt-BR que declara não requerer rede; texto e pronúncia sintetizados ainda não revisados. Microfone acionado explicitamente, limite 10s, encerramento no onStop, narração mutuamente exclusiva e callbacks obsoletos descartados. Sem vinculação a efeito físico. APIs: https://developer.android.com/reference/android/speech/SpeechRecognizer e https://developer.android.com/reference/android/speech/tts/TextToSpeech.Engine . Corpus consentido, voz por sotaque e métricas RNF-03/04/05 ainda pendentes.
 
 No Android 13 ou posterior a sessão pessoal sugere ao reconhecedor local apenas os nomes válidos do perfil ativo. O provedor pode ignorar a sugestão. A confirmação exige a correspondência exata e mantém a rejeição de hipóteses concorrentes, baixa confiança e mistura de perfis. O viés é usado no treino virtual.

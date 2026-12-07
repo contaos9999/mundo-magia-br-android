@@ -208,3 +208,11 @@ Determinação do titular: 01/12/2026.
 Aditamento canônico autorizado em 05/12/2026: revisão técnica assistida por IA durante a parte autônoma; revisão humana independente consolidada somente ao final.
 
 GOVERNANÇA CANÔNICA 2.0 — MUNDO MAGIA BR
+
+ADITAMENTO DO TITULAR DE 06/12/2026. REVISÃO GESTURE FIRST
+
+O movimento identifica o feitiço. Falar o encantamento é opcional. Pronúncia didática, narração e feedback em português brasileiro integram a experiência sonora, independente do fluxo gestual. O APK principal deve funcionar sem microfone e sem motor de reconhecimento vocal.
+
+Uma identificação gestual é uma intenção. Execução real continua sujeita à autoridade central, ao perfil e à sessão, à origem física vinculada, à revogação, à prevenção de replay e às confirmações aplicáveis. Uma simulação permanece local. Gestos desconhecidos, incompletos, ambíguos ou fora do contexto devem ser recusados.
+
+Preserve os sete arquivos originais da baseline 1.2 e o histórico acústico com seus resultados. Use a revisão versionada em `matrizes/gesture-first-1/`. Adjudique INT-039 e E2E-006 conforme os critérios revisados, vinculando os resultados a código e amostras efetivamente observados. As exigências de segurança, merge protegido, campanha física consolidada e APK cumulativo continuam aplicáveis. Consulte `docs/GESTURE_FIRST.md`.

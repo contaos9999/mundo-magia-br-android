@@ -1,5 +1,7 @@
 # PLANO DIRETOR DE DESENVOLVIMENTO — MUNDO MAGIA BR
 
+> A revisão Gesture First de 06/12/2026 está em [Gesture First](GESTURE_FIRST.md). Este documento preserva os critérios e registros da baseline 1.2.
+
 **Baseline documental 1.2 | 29 de novembro de 2026 | Proposta consolidada para aprovação e implementação**
 
 **Histórico da revisão:** 1.2 sucede a documentação 1.1 exclusivamente para consolidar a nova denominação e a continuidade do projeto; as sete matrizes técnicas permanecem inalteradas.

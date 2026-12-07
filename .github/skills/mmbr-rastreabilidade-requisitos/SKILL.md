@@ -12,5 +12,8 @@ Leia matrizes originais de 40 módulos, 96 requisitos, 123 integrações, 257 te
 ## Critério de aceite
 Mapa de prova por ID e saldo de lacunas; nenhuma edição unilateral da baseline.
 
+## Revisão Gesture First
+Mantenha os sete CSV originais com os hashes da baseline 1.2. Use a revisão Gesture First para cruzar IDs, critérios e evidências específicas, inclusive as versões de INT-039 e E2E-006.
+
 ## Saída
 Informe objetivo, SHA, arquivos/IDs afetados, comandos, resultados, lacunas e próxima ação. Sem dados sensíveis.

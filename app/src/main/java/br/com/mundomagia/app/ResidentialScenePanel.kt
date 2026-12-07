@@ -1,11 +1,6 @@
 package br.com.mundomagia.app
 
 import android.content.Context
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import java.util.UUID
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -34,7 +29,7 @@ internal object ResidentialSceneStorage {
             SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v==2&&!j.isNull("spell"))j.getString("spell") else null).also{require(it.valid())}
     }
 }
-@Composable fun ResidentialScenePanel(vault:ParentPinVault,speech:LocalSpeechLab,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
+@Composable fun ResidentialScenePanel(vault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
     var saved by remember{mutableStateOf(runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.size<=20&&it.map{v->v.name}.distinct().size==it.size)}}.getOrNull())}
@@ -43,10 +38,9 @@ internal object ResidentialSceneStorage {
     var steps by remember{mutableStateOf<List<ResidentialStep>>(emptyList())}
     var from by remember{mutableStateOf("08:00")};var until by remember{mutableStateOf("22:00")};var zone by remember{mutableStateOf(ZoneId.systemDefault().id)}
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
-    var spellId by remember{mutableStateOf<String?>(null)};var voiceMode by remember{mutableStateOf(false)}
+    var spellId by remember{mutableStateOf<String?>(null)}
     var tvShutdownConfirmed by remember{mutableStateOf(false)}
     var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){status=if(it)"Permissão concedida; autorize novamente." else "Microfone recusado."}
     LaunchedEffect(stopEpoch){pending=null;tvShutdownConfirmed=false;token="";pin=""}
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
@@ -84,11 +78,9 @@ internal object ResidentialSceneStorage {
             }
         }
     }
-    fun execute(s:ResidentialScene,voice:Boolean){
+    fun execute(s:ResidentialScene){
         val shutdownApproved=tvShutdownConfirmed
         if(s.requiresTvShutdownConfirmation()&&!shutdownApproved){status="Desligamento de TV exige confirmação específica do responsável.";return}
-        if(voice&&(s.spellId==null||s !in saved.orEmpty())){status="Salve a associação antes de armar.";return}
-        if(voice&&context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){pending=null;permission.launch(Manifest.permission.RECORD_AUDIO);return}
         val native=s.provider==SceneProvider.NATIVE_MATTER
         if(native&&!NativeMatterSceneBridge.available()){
             status="SDK Matter embarcado indisponível nesta versão; nenhuma ação enviada."
@@ -101,7 +93,7 @@ internal object ResidentialSceneStorage {
         if(!vault.enrolled()||!PinRules.valid(pin.toCharArray())||(!native&&(token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}))||(s.provider==SceneProvider.HUE&&!fingerprint.matches(Regex("[0-9a-fA-F]{64}")))){status="PIN, credencial ou certificado inválido.";return}
         val secret=if(native)CharArray(0) else token.toCharArray();val pass=pin.toCharArray();val cert=if(native)"" else fingerprint;val started=SystemClock.elapsedRealtime()
         val access = ProtectedScope.RESIDENTIAL_SCENE
-        val boundTarget = residentialExecutionTarget(s,voice,cert)
+        val boundTarget = residentialExecutionTarget(s,false,cert)
         pending=null;tvShutdownConfirmed=false;token="";pin="";busy=true;onStopAll()
         val generation = authority.generation()
         scope.launch {
@@ -116,20 +108,6 @@ internal object ResidentialSceneStorage {
                 }
                 val securityContext=authority.securityContext()
                 val stillAuthorized = { authority.decisionForContext(authorized,access,boundTarget,securityContext)==PolicyDecision.ALLOW }
-                if(voice){
-                    val armed=ArmedSceneSpell(s,SystemClock.elapsedRealtime());var event:VoiceLightEvent?=null
-                    speech.listenWithThresholdAuthorized(.95,securityContext){word,score->event=VoiceLightEvent(UUID.randomUUID().toString(),word.id,score.toDouble(),Source.REAL,SystemClock.elapsedRealtime())}
-                    status="Diga "+SpellBook.byId(s.spellId!!)?.name+"; sessão única."
-                    val listeningSince=SystemClock.elapsedRealtime()
-                    while(stillAuthorized()&&speech.listening&&SystemClock.elapsedRealtime()-listeningSince<12000)delay(50)
-                    val accepted=event?.let{armed.accept(it,SystemClock.elapsedRealtime(),System.currentTimeMillis(),verified,stillAuthorized())}==true
-                    armed.revoke()
-                    if (authority.generation() == generation) speech.stop()
-                    if (!accepted) {
-                        if (authority.generation() == generation) status = "Nenhuma ação autorizada."
-                        return@launch
-                    }
-                }
                 val report=withContext(Dispatchers.IO){
                     val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
                     val gate=HomeRequestGate(authority,authorized,access,boundTarget,securityContext)
@@ -165,7 +143,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted,gate)&&ha.power(endpoint(step),step.on)
                         }
                     }
-                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,voice,cert,securityContext,shutdownApproved,permitted)
+                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,false,cert,securityContext,shutdownApproved,permitted)
                 }
                 if(stillAuthorized())status=ResidentialSceneSummary.format(report,s.steps.size)
             } catch (e: CancellationException) {
@@ -173,7 +151,6 @@ internal object ResidentialSceneStorage {
             } catch (_: Exception) {
                 if (authority.generation() == generation) status = "Cena não confirmada; confira estados reais."
             } finally {
-                if (voice && authority.generation() == generation) speech.stop()
                 authority.revoke(grant)
                 secret.fill('\u0000')
                 pass.fill('\u0000')
@@ -220,15 +197,14 @@ internal object ResidentialSceneStorage {
     if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     else Text("Use a referência exibida ao preparar a fabric local e um nó pareado. Sem senha externa, sem agendamento e sem fallback automático.")
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
-    Button(enabled=!busy,onClick={voiceMode=false;tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
-    Button(enabled=!busy,onClick={voiceMode=true;tvShutdownConfirmed=false;pending=definition()?.takeIf{it.spellId!=null&&it in saved.orEmpty()};if(pending==null)status="Carregue uma associação salva."}){Text("Armar cena por feitiço")}
-    pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text(if(voiceMode)"Autorizar cena por voz" else "Confirmar ação residencial")},text={Column{
+    Button(enabled=!busy,onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
+    pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Column{
         Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
         if(s.requiresTvShutdownConfirmation()){
             Text("A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
             Row{Checkbox(tvShutdownConfirmed,{tvShutdownConfirmed=it});Text("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")}
         }
-    }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s,voiceMode)}){Text(if(voiceMode)"Autorizar e ouvir" else "Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
+    }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s)}){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
     OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
     Text(status)
 }

@@ -2,18 +2,14 @@ package br.com.mundomagia.app
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.SystemClock
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.Locale
 
-@Composable internal fun PhysicalLearningPanel(lab:CasterLab,speech:LocalSpeechLab,stopEpoch:Int,binding:WandBinding){
+@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     val selected=profiles.singleOrNull{it.id==binding.profileId}
@@ -26,9 +22,25 @@ import java.util.Locale
     var priorCalibration by remember { mutableStateOf<PhysicalImuCalibration?>(null) }
     var batchCalibration by remember(lab.connectionToken) { mutableStateOf<PhysicalImuCalibration?>(null) }
     var calibrating by remember(lab.connectionToken) { mutableStateOf(false) }
-    var diagnostic by remember(selected?.id,lab.connectionToken){mutableStateOf<PhysicalDiagnosticFusion?>(null)}
-    var diagnosticCapture by remember(selected?.id,lab.connectionToken){mutableStateOf(false)}
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){}
+    val connection = lab.connectionToken
+    var sequence by remember(connection, selected?.id) { mutableStateOf<GestureSpellSession?>(null) }
+    var takingPart by remember(connection) { mutableStateOf(false) }
+    var parts by remember(connection) { mutableIntStateOf(0) }
+    var personalMode by remember(selected?.id) { mutableStateOf(false) }
+    var personalSpells by remember(selected?.id) { mutableStateOf<List<PersonalSpell>?>(null) }
+    fun closeGesture() {
+        sequence?.cancel()
+        sequence = null
+        parts = 0
+        if (takingPart && lab.connectionToken == connection) lab.discardExample()
+        takingPart = false
+    }
+    LaunchedEffect(selected?.id) {
+        PersonalCatalogueSource.observe(LocalDatabase.get(context), selected?.id, true).collect { rows ->
+            if (personalMode && sequence != null && rows != personalSpells) closeGesture()
+            personalSpells = rows
+        }
+    }
     val currentEpoch by rememberUpdatedState(stopEpoch)
     var busy by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("Modelo físico experimental, somente diagnóstico.")}
@@ -45,29 +57,39 @@ import java.util.Locale
             message = "Armazenamento de aprendizado protegido indisponível."
         }
     }
-    DisposableEffect(lab.connectionToken){onDispose{diagnostic?.close();if(diagnosticCapture||diagnostic!=null)speech.stop();if(lab.capturing)lab.discardExample()}}
-    LaunchedEffect(stopEpoch, lab.authorized, selected?.id) {
+    DisposableEffect(connection) { onDispose { closeGesture(); if(lab.connectionToken == connection) lab.discardExample() } }
+    LaunchedEffect(stopEpoch, lab.authorized, lab.subscribed, selected?.id, connection) {
+        closeGesture()
         calibration = null
         calibrating = false
         batchCalibration = null
         training = emptyList()
         validation = emptyList()
-        if (!lab.authorized || diagnostic != null) {
-            diagnostic?.close()
-            diagnostic = null
-            diagnosticCapture = false
+    }
+    LaunchedEffect(lab.capturing) {
+        if (!lab.capturing) {
+            calibrating = false
+            if (takingPart) {
+                closeGesture()
+                message = "Captura interrompida. Inicie outra sequência."
+            }
         }
     }
-    LaunchedEffect(lab.capturing) { if (!lab.capturing) calibrating = false }
-    LaunchedEffect(diagnostic){val pending=diagnostic;if(pending!=null){delay(3000);if(diagnostic===pending){pending.close();diagnostic=null;speech.stop();message="Tempo da combinação diagnóstica encerrado."}}}
+    LaunchedEffect(sequence) {
+        if (sequence != null) {
+            delay(GestureSpellSession.SESSION_MS)
+            closeGesture()
+            message = "Tempo da sequência encerrado."
+        }
+    }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
-    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. Nenhum modelo habilita feitiços ou efeitos físicos.")
+    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos para diagnóstico local. Efeitos residenciais permanecem sob confirmação própria.")
     selected?.let{Text("Perfil vinculado: "+it.nickname)}
     if(selected==null){Text("Crie um perfil no aplicativo e retorne ao laboratório.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")})
     for(g in LabGesture.entries)FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())})
     FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Movimento negativo")})
-    val canCapture = lab.authorized && lab.subscribed && !lab.busy && !busy && diagnostic == null
+    val canCapture = lab.authorized && lab.subscribed && !lab.busy && !busy && sequence == null
     Text("Mantenha a varinha imóvel na posição inicial e segure os quatro contatos durante a calibração.")
     val storedInterval = priorCalibration?.intervalMs
     if (storedInterval != null) {
@@ -118,9 +140,9 @@ import java.util.Locale
         }
     }) { Text("Registrar posição de repouso") }
     val ready = canCapture && calibration != null && !calibrating
-    Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={diagnosticCapture=false;message=if(lab.beginExample())"Capture em até 10 segundos; mantenha os quatro contatos." else "Captura recusada."}){Text("Capturar exemplo físico")}
+    Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={message=if(lab.beginExample())"Capture em até 10 segundos; mantenha os quatro contatos." else "Captura recusada."}){Text("Capturar exemplo físico")}
     Text("Amostras IMU: "+lab.capturedCount)
-    Button(enabled=ready&&lab.capturing&&!diagnosticCapture,onClick={
+    Button(enabled=ready&&lab.capturing,onClick={
         val reference = calibration ?: return@Button
         val f = lab.finishExample(reference)
         if (f == null) {
@@ -129,7 +151,7 @@ import java.util.Locale
         }
         else {val e=PhysicalExample(label,f);if(reserve)validation=validation+e else training=training+e;message="Exemplo registrado em memória. Classificação atual: "+(model?.let{PhysicalTemplateLearning.classify(it,f)?.ptName()}?:"desconhecida")}
     }){Text("Concluir exemplo")}
-    OutlinedButton(enabled=lab.capturing,onClick={lab.discardExample();calibrating=false;diagnosticCapture=false;message="Captura descartada."}){Text("Descartar exemplo")}
+    OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}){Text("Descartar exemplo")}
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))
     Button(enabled=ready&&!lab.capturing&&training.size>=18&&validation.size>=18,onClick={
         busy=true;val tr=training;val va=validation;val old=model;training=emptyList();validation=emptyList()
@@ -138,40 +160,53 @@ import java.util.Locale
             if(next!=null){model=next;message="Modelo diagnóstico salvo; validação reservada aprovada localmente. Sem homologação física."}else message="Modelo recusado: evidência insuficiente ou degradação."
         }catch(e:CancellationException){throw e}catch(_:Exception){message="Falha de armazenamento seguro."}finally{busy=false}}
     }){Text("Treinar, validar e salvar modelo")}
-    OutlinedButton(enabled=!busy&&!lab.capturing&&diagnostic==null,onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){check(vault.rollback())};model=withContext(Dispatchers.IO){vault.read()};message="Modelo revertido."}catch(e:CancellationException){throw e}catch(_:Exception){message="Reversão indisponível."}finally{busy=false}}}){Text("Reverter modelo físico")}
+    OutlinedButton(enabled=!busy&&!lab.capturing&&sequence==null,onClick={busy=true;scope.launch{try{withContext(Dispatchers.IO){check(vault.rollback())};model=withContext(Dispatchers.IO){vault.read()};message="Modelo revertido."}catch(e:CancellationException){throw e}catch(_:Exception){message="Reversão indisponível."}finally{busy=false}}}){Text("Reverter modelo físico")}
     HorizontalDivider()
-    Text("Combinação física e voz — diagnóstico",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-    Text("Usa modelo do perfil, captura IMU real e voz local em até três segundos após a captura. Não é autorização para feitiço, LED, TV ou automação.")
-    Button(enabled=ready&&!lab.capturing&&model!=null&&!speech.listening&&!speech.speaking,onClick={
-        if(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){permission.launch(Manifest.permission.RECORD_AUDIO);return@Button}
-        diagnosticCapture=lab.beginExample()
-        message=if(diagnosticCapture)"Execute movimento com quatro contatos; finalize e fale." else "Captura recusada."
-    }){Text("Capturar movimento para combinar")}
-    Button(enabled=ready&&lab.capturing&&diagnosticCapture,onClick={
-        diagnosticCapture=false
-        val reference = calibration ?: return@Button
-        val feature = lab.finishExample(reference)
-        if (feature == null) {
-            calibration = null
-            message = "Movimento rejeitado. Refaça a calibração."
-            return@Button
-        }
-        val m=model;val profile=selected
-        val gesture=if(m!=null)PhysicalTemplateLearning.classify(m,feature) else null
-        if(gesture==null||m==null||profile==null||speech.listening||speech.speaking){message="Movimento desconhecido ou voz ocupada.";return@Button}
-        val connection=lab.connectionToken;val startEpoch=currentEpoch
-        val gate=PhysicalDiagnosticFusion(profile.id,connection,m.version,gesture,SystemClock.elapsedRealtime())
-        diagnostic=gate
-        speech.listen{spell,score->
-            if(diagnostic!==gate)return@listen
-            val now=SystemClock.elapsedRealtime()
-            val candidate=RecognitionCandidate(Modality.VOICE,spell.id,profile.id,gate.sessionId,Source.REAL,score.toDouble(),now)
-            val matched=gate.confirm(candidate,selected?.id.orEmpty(),lab.connectionToken,model?.version?:0,now,lab.authorized&&lab.subscribed&&startEpoch==currentEpoch,speech.speaking)
-            diagnostic=null
-            message=if(matched!=null)"Combinação diagnóstica reconhecida: "+(SpellBook.byId(matched)?.name?:matched)+". Nenhum efeito." else "Combinação rejeitada. Nenhum efeito."
-        }
-        message="Fale o nome do feitiço editorial agora."
-    }){Text("Finalizar captura e ouvir voz")}
-    OutlinedButton(enabled=diagnosticCapture||diagnostic!=null,onClick={if(diagnosticCapture&&lab.capturing)lab.discardExample();diagnosticCapture=false;diagnostic?.close();diagnostic=null;speech.stop();message="Combinação cancelada."}){Text("Cancelar combinação")}
+    AccessibleSectionTitle("Reconhecimento gestual da varinha")
+    Text("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
+    val profileId = selected.id
+    val linked = lab.gestureLinkActive(profileId, connection)
+    FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
+        label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") })
+    Button(enabled = ready && linked && !lab.capturing && model != null &&
+        (!personalMode || !personalSpells.isNullOrEmpty()), onClick = {
+        val rows = if (personalMode) personalSpells ?: return@Button else null
+        val currentModel = model ?: return@Button
+        sequence = lab.openGestureSession(profileId, currentModel, rows)
+        parts = 0
+        message = if (sequence != null) "Sessão iniciada. Capture o primeiro movimento." else "Sessão recusada."
+    }) { Text("Iniciar feitiço por gesto") }
+    val attempt = sequence
+    if (attempt != null) {
+        OutlinedButton(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts < (if (personalMode) 2 else 3), onClick = {
+            if (lab.beginExample()) takingPart = true
+            else { closeGesture(); message = "Captura recusada." }
+        }) { Text("Capturar movimento") }
+        OutlinedButton(enabled = linked && lab.capturing && !lab.busy && takingPart, onClick = {
+            val reference = calibration ?: return@OutlinedButton
+            val currentModel = model ?: return@OutlinedButton
+            if (!lab.gestureLinkActive(profileId, connection)) { closeGesture(); return@OutlinedButton }
+            takingPart = false
+            val feature = lab.finishGesture(reference)
+            val gesture = if (lab.gestureLinkActive(profileId, connection)) {
+                attempt.imu(feature, currentModel, SystemClock.elapsedRealtime())
+            } else null
+            if (gesture != null) {
+                parts++
+                message = "Movimento reconhecido: " + gesture.ptName() + "."
+            } else {
+                closeGesture()
+                if (feature == null) calibration = null
+                message = "Movimento recusado. Nenhum efeito."
+            }
+        }) { Text("Finalizar movimento") }
+        Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
+            val id = if (lab.gestureLinkActive(profileId, connection)) attempt.finish(SystemClock.elapsedRealtime()) else null
+            val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else id?.let { SpellBook.byId(it)?.name }
+            closeGesture()
+            message = if (name == null) "Sequência incompleta ou desconhecida." else "Identificação local: " + name + "."
+        }) { Text("Finalizar sequência") }
+        TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
+    }
     Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }

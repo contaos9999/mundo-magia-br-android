@@ -67,7 +67,11 @@ class PhysicalLearningTest{
     val knownGesture = List(36) { index ->
         still.copy(gx = still.gx + (index - 4).coerceAtLeast(0) * 100)
     }
-    assertNotNull(stream(knownGesture, 120).finish(calibration))
+    val received = stream(knownGesture, 120)
+    val timed = assertNotNull(received.finishTimed(calibration))
+    assertEquals(1_000L, timed.firstPacketAt)
+    assertEquals(1_240L, timed.lastPacketAt)
+    assertNull(received.finishTimed(calibration))
     assertNull(stream(knownGesture, 300).finish(calibration))
     assertNull(stream(knownGesture.map { it.copy(ax = 1000, az = 0) }, 120).finish(calibration))
     assertNull(stream(knownGesture, 120).finishStationary())

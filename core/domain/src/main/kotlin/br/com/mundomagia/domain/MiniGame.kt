@@ -19,6 +19,9 @@ class MiniGame(private val kind:MiniGameKind,completedRounds:Int=0,paused:Boolea
         MiniGameKind.MASTER_QUIZ->listOf("Qual feitiço apaga a luz da varinha?","Qual feitiço cria proteção?","Qual feitiço conjura flores?").getOrNull(state.round).orEmpty()
         MiniGameKind.MEMORY->"Memorize a sequência."
     }
+    fun submitAuthorized(answer: String, profile: String, authority: ProtectedSessionAuthority, context: SecurityContext): Boolean? =
+        if (context.profileId != profile) null else authority.localSimulation(context) { submit(answer) }
+
     fun submit(answer:String):Boolean{
         if(state.paused||state.finished||SpellBook.byId(answer)==null)return false
         val expected=sequence()

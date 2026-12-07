@@ -35,6 +35,26 @@ expected_tests = {row["Teste"] for row in r.values()} | {"T-"+key for key in i} 
 assert set(t) == expected_tests, (set(t)-expected_tests,expected_tests-set(t))
 print("PASS: inventory counts, unique IDs and structural references only.")
 print("Case types:", dict(Counter(row["Tipo"] for row in t.values())))
+
+# Audit a versioned overlay without replacing the canonical tables or their statuses.
+overlay = ROOT / "matrizes" / "gesture-first-1"
+if overlay.exists():
+    assert {p.stem for p in overlay.glob("*.csv")} == tables.keys()
+    revision_counts = {}
+    for name, original in tables.items():
+        with (overlay / (name + ".csv")).open(encoding="utf-8-sig", newline="") as stream:
+            rows = list(csv.DictReader(stream, delimiter=";"))
+        keys = {row["ID"] for row in rows}
+        assert rows and len(keys) == len(rows) and keys <= original.keys(), name
+        for row in rows:
+            baseline = original[row["ID"]]
+            description = " | ".join(v for k, v in baseline.items() if k not in ("ID", "Status", "Evidência", "Commit"))
+            assert row["Descrição original"] == description, (name, row["ID"])
+            assert all(value and value.strip() for value in row.values()), (name, row["ID"])
+            assert "homologado" not in row["Situação material"].lower(), (name, row["ID"])
+            assert len(row["SHA base"]) == 40 and all(c in "0123456789abcdef" for c in row["SHA base"])
+        revision_counts[name] = len(rows)
+    print("Gesture First overlays validated against original IDs:", revision_counts)
 if len(sys.argv) > 1:
     with pathlib.Path(sys.argv[1]).open("w",encoding="utf-8-sig",newline="") as stream:
         columns=["ID","Rastreio","Versão","Tipo","Procedimento / resultado esperado","Ambiente",

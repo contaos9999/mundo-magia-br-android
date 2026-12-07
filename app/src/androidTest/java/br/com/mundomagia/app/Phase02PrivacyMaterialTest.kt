@@ -18,31 +18,6 @@ import java.util.UUID
  * Room, the backup cipher and the existing diagnostic export boundary. */
 @RunWith(AndroidJUnit4::class)
 class Phase02PrivacyMaterialTest {
-    @Test fun m13RecognitionRejectsInvalidAbsentOldAndRevokedContextBeforeProvider(){
-        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        val ctx=ApplicationProvider.getApplicationContext<Context>()
-        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
-        authority.bindProfile("voice-fixture")
-        val current=authority.securityContext()
-        instrumentation.runOnMainSync{
-            val speech=LocalSpeechLab(ctx,authority)
-            try{
-                for(bad in listOf(null,current.copy(schemaVersion=0),current.copy(schemaVersion=2),current.copy(generation=-1),current.copy(profileId="other"))){
-                    speech.listenAuthorized(bad){_,_->fail("Rejected context recognized")}
-                    assertFalse(speech.listening);assertNull(speech.recognized)
-                    assertEquals("Contexto de voz indisponível",speech.status)
-                    speech.listenWithThresholdAuthorized(.95,bad){_,_->fail("Rejected context recognized")}
-                    assertFalse(speech.listening);assertNull(speech.recognized)
-                    assertEquals("Contexto de voz indisponível",speech.status)
-                }
-                authority.revokeAll()
-                speech.listenAuthorized(current){_,_->fail("Revoked context recognized")}
-                assertFalse(speech.listening);assertNull(speech.recognized)
-                assertEquals("Contexto de voz indisponível",speech.status)
-            }finally{speech.close()}
-        }
-    }
-
     @Test fun m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider(){
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         val ctx=ApplicationProvider.getApplicationContext<Context>()
@@ -55,7 +30,7 @@ class Phase02PrivacyMaterialTest {
                 speech.applyPreferences(LocalPreferences(sound=true))
                 for(bad in listOf(null,current.copy(schemaVersion=0),current.copy(schemaVersion=2),current.copy(generation=-1),current.copy(profileId="other"))){
                     speech.speakAuthorized("Fixture de narração",bad)
-                    assertFalse(speech.speaking);assertFalse(speech.listening)
+                    assertFalse(speech.speaking)
                     assertEquals("Contexto de áudio indisponível",speech.status)
                 }
                 authority.revokeAll()
@@ -80,90 +55,36 @@ class Phase02PrivacyMaterialTest {
         }
     }
 
-    @Test fun authorizedMicrophoneSessionIsLocalAndLeavesNoNewAudioFiles(){
-        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
+    @Test fun gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput(){
         val ctx=ApplicationProvider.getApplicationContext<Context>()
-        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
-        assertTrue("No on-device recognizer: positive voice evidence unavailable",android.speech.SpeechRecognizer.isOnDeviceRecognitionAvailable(ctx))
-        val roots=listOfNotNull(File(ctx.applicationInfo.dataDir),ctx.getExternalFilesDir(null),ctx.externalCacheDir).distinct()
-        fun inventory()=roots.flatMap{root->root.walkTopDown().maxDepth(16).filter{it.isFile&&it.extension.lowercase() in setOf("wav","pcm","aac","m4a","ogg","mp3","flac","amr","3gp","raw")}.map{it.absolutePath to it.length()}.toList()}.toSet()
-        val before=inventory()
-        val a=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
-        var lab:LocalSpeechLab?=null
-        var ready=false
-        val scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity::class.java)
-        try{
-            scenario.onActivity{activity->
-                assertTrue("Microphone capture requires foreground Activity",activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
-                val speech=LocalSpeechLab(activity,a);lab=speech
-                speech.listenAuthorized(a.securityContext())
-            }
-            val deadline=android.os.SystemClock.elapsedRealtime()+8000
-            while(!ready&&android.os.SystemClock.elapsedRealtime()<deadline){
-                instrumentation.runOnMainSync{ready=lab!!.listening&&lab!!.status=="Fale apenas o nome de um feitiço"}
-                if(!ready)Thread.sleep(25)
-            }
-            var providerStatus=""
-            instrumentation.runOnMainSync{providerStatus=lab!!.status}
-            assertTrue("On-device provider did not report microphone readiness: "+providerStatus,ready)
-            Thread.sleep(750)
-            instrumentation.runOnMainSync{a.revokeAll()}
-            var stopped=false
-            val stopDeadline=android.os.SystemClock.elapsedRealtime()+2000
-            while(!stopped&&android.os.SystemClock.elapsedRealtime()<stopDeadline){
-                instrumentation.runOnMainSync{stopped=!lab!!.listening}
-                if(!stopped)Thread.sleep(25)
-            }
-            assertTrue("Microphone session not stopped after revocation",stopped)
-            assertEquals(before,inventory())
-        }finally{
-            try{instrumentation.runOnMainSync{lab?.close()}}finally{scenario.close()}
-        }
-        // This verifies one live provider session and known audio file extensions in
-        // app-owned directories, not the private storage of the system recognizer.
-    }
-
-    @Test fun grantedMicrophoneWithoutForegroundCannotStartLocalRecognition(){
-        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        org.junit.Assume.assumeTrue("Dedicated positive-permission fixture",
-            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
-        val ctx=ApplicationProvider.getApplicationContext<Context>()
-        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
-        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
-        instrumentation.runOnMainSync{
+        val permission=android.Manifest.permission.RECORD_AUDIO
+        val packageInfo=ctx.packageManager.getPackageInfo(ctx.packageName,android.content.pm.PackageManager.GET_PERMISSIONS)
+        assertFalse(packageInfo.requestedPermissions.orEmpty().contains(permission))
+        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(permission))
+        val clock=android.os.SystemClock::elapsedRealtime
+        val authority=ProtectedSessionAuthority(clock)
+        authority.bindProfile("gesture-fixture")
+        val security=authority.securityContext()
+        val started=clock()
+        val main=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        main.runOnMainSync {
             val speech=LocalSpeechLab(ctx,authority)
-            try{
-                speech.listenAuthorized(authority.securityContext()){_,_->fail("Background recognition delivered result")}
-                assertFalse(speech.listening)
-                assertNull(speech.recognized)
-                assertEquals("Reconhecimento exige tela em primeiro plano",speech.status)
-            }finally{speech.close()}
-        }
-    }
-
-    @Test fun deniedMicrophoneDoesNotStartRecognitionOrPersistAudioDuringOfflineCapture(){
-        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-        org.junit.Assume.assumeTrue("Dedicated packet capture fixture",androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("mmbCapture")=="true")
-        val ctx=ApplicationProvider.getApplicationContext<Context>()
-        assertEquals(android.content.pm.PackageManager.PERMISSION_DENIED,ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO))
-        val root=File(ctx.applicationInfo.dataDir)
-        fun audioFiles()=root.walkTopDown().maxDepth(8).filter{it.isFile&&it.extension.lowercase() in setOf("wav","pcm","aac","m4a","ogg","mp3","flac","amr","3gp")}.map{it.relativeTo(root).path to it.length()}.toSet()
-        val before=audioFiles()
-        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
-        var lab:LocalSpeechLab?=null
-        try{
-            instrumentation.runOnMainSync{
-                val speech=LocalSpeechLab(ctx,authority);lab=speech
-                speech.listen{_,_->fail("Recognition ran without microphone permission")}
-                assertFalse(speech.listening);assertFalse(speech.speaking)
-                assertNull(speech.recognized)
-                assertEquals("Permissão de microfone necessária",speech.status)
+            try {
+                speech.applyPreferences(LocalPreferences(sound=true))
+                val empty=checkNotNull(GestureSpellSession.official(authority,security,Source.SIMULATED,started,.85))
+                speech.speak(checkNotNull(SpellBook.byId("lumos")))
+                assertNull(empty.finish(started+50))
+                speech.applyPreferences(LocalPreferences(sound=false))
+                val attempt=checkNotNull(GestureSpellSession.official(authority,security,Source.SIMULATED,started,.85))
+                val now=started+700
+                assertTrue(attempt.trace(TrajectoryRecognizer.fixture(LabGesture.UP,"gesture-fixture",now),now))
+                assertEquals("lumos",attempt.finish(now))
+                val revoked=checkNotNull(GestureSpellSession.official(authority,security,Source.SIMULATED,started,.85))
+                assertTrue(revoked.trace(TrajectoryRecognizer.fixture(LabGesture.UP,"gesture-fixture",now),now))
                 authority.revokeAll()
-                speech.stop()
-            }
-            assertEquals(before,audioFiles())
-        }finally{instrumentation.runOnMainSync{lab?.close()}}
+                assertNull(revoked.finish(now))
+            } finally { speech.close() }
+        }
     }
 
     @Test fun persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields()=runBlocking{

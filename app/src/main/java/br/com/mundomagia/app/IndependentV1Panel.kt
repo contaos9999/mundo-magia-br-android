@@ -105,12 +105,7 @@ import java.util.UUID
                 finally{if(active?.id==selected)savingPractice=false}}
             }
         },practiceStatus)
-        when(effectivePreferences?.modality){
-            PracticeModality.COMBINED->MultimodalTrainingPanel(p,speech,stopEpoch,onProfileChange,minConfidence,authority)
-            PracticeModality.VOICE->LocalSpeechPanel(speech,onProfileChange,minConfidence)
-            PracticeModality.TOUCH->Text("Modalidade preferida: treino por toque abaixo.")
-            null->Text("Treino preferido indisponível até carregar as preferências.")
-        }
+        if (effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority)
         HorizontalDivider()
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
         HorizontalDivider()
@@ -118,7 +113,7 @@ import java.util.UUID
         HorizontalDivider()
         CompanionPanel(db,p,speech,onProfileChange)
         HorizontalDivider()
-        key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech)}
+        key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech,authority)}
         HorizontalDivider()
         key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
         HorizontalDivider()
@@ -136,7 +131,7 @@ import java.util.UUID
                 val now=SystemClock.elapsedRealtime()
                 val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                 val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,minConfidence)
-                val expected=target;val feedback=LocalTutor.assessAuthorized(expected,result,minConfidence,speech.speaking,p.id,authority,authority.securityContext());val accepted=feedback.verdict==TutorVerdict.ACCEPTED
+                val expected=target;val feedback=LocalTutor.assessAuthorized(expected,result,minConfidence,false,p.id,authority,authority.securityContext());val accepted=feedback.verdict==TutorVerdict.ACCEPTED
                 val security=authority.securityContext()
                 scope.launch{try{
                     check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()),authority,security))
@@ -159,7 +154,7 @@ import java.util.UUID
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     for(spell in SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}){
         Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
-        OutlinedButton(enabled=speech.ttsReady&&!speech.listening,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}
+        OutlinedButton(enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}
         val profile=active
         if(profile!=null){
             OutlinedButton(onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}

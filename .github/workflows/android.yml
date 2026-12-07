@@ -161,9 +161,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
-      fail-fast: false
+      # Gesture First uses one campaign, with API 35 as the initial Android gate.
+      fail-fast: ${{ github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' }}
+      max-parallel: ${{ github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && 1 || 4 }}
       matrix:
-        api: [31, 33, 34, 35]
+        api: ${{ fromJSON(github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && '[35,31,33,34]' || '[31,33,34,35]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

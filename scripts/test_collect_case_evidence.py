@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Synthetic collector tests; never produce canonical material PASS."""
 import json, os, pathlib, subprocess, sys, tempfile, unittest, xml.etree.ElementTree as ET
+from case_binding_revision import active_bindings, binding_key, binding_revision
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class CollectorTest(unittest.TestCase):
     def exercise(self,mode,stage="jvm"):
-        bindings=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
+        bindings=active_bindings()
         methods=sorted({(b["classname"],b["method"]) for b in bindings if b["stage"]==stage})
         self.assertTrue(methods)
         with tempfile.TemporaryDirectory() as tmp:
@@ -37,6 +38,13 @@ class CollectorTest(unittest.TestCase):
     def test_android_dedicated_skips_do_not_mask_routine_failures(self):
         for mode in ("pass","missing","failure","skipped"):
             with self.subTest(mode=mode): self.exercise(mode,"android")
+    def test_gesture_first_retires_only_partial_legacy_bindings(self):
+        active = {binding_key(binding): binding for binding in active_bindings()}
+        revision = binding_revision()
+        self.assertFalse({tuple(key) for key in revision["retired"]} & active.keys())
+        self.assertTrue(all(active[binding_key(binding)]["coverage"] == "PARTIAL"
+                            for binding in revision["observations"]))
+
     def test_dedicated_routes_preserve_partial_scope(self):
         regular=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
         dedicated=json.loads((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_text())

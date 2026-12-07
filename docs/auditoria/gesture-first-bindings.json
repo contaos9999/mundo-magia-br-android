@@ -1,0 +1,98 @@
+{
+  "revision": "gesture-first-1",
+  "retired": [
+    [
+      "T-INT-039",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+      "m13RecognitionRejectsInvalidAbsentOldAndRevokedContextBeforeProvider"
+    ],
+    [
+      "T-INT-039",
+      "br.com.mundomagia.domain.VoiceModelReadinessTest",
+      "exactInstalledBrazilianPortugueseIsRequired"
+    ],
+    [
+      "E2E-006",
+      "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
+      "rejectsReplayMismatchRevokedAndLateVoice"
+    ],
+    [
+      "T-RF-15-01",
+      "br.com.mundomagia.domain.MixedTrainingFusionTest",
+      "twoOrdersAndNoReplay"
+    ],
+    [
+      "T-RF-15-02",
+      "br.com.mundomagia.domain.MixedTrainingFusionTest",
+      "rejectsWrongSourceProfileNarrationAndExpiry"
+    ],
+    [
+      "T-RF-15-02",
+      "br.com.mundomagia.domain.PhysicalDiagnosticFusionTest",
+      "rejectsReplayMismatchRevokedAndLateVoice"
+    ],
+    [
+      "T-RF-13-02",
+      "br.com.mundomagia.domain.ClosedVocabularyTest",
+      "recognizesOnlyExactConfidentNames"
+    ],
+    [
+      "T-RF-13-02",
+      "br.com.mundomagia.domain.ClosedVocabularyTest",
+      "alternativesWithSimilarConfidenceAndDifferentTextAreRejected"
+    ]
+  ],
+  "historicalDedicatedRoutes": [
+    "offline-microphone"
+  ],
+  "observations": [
+    {
+      "caseId": "T-INT-039",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.GestureSpellSessionTest",
+      "method": "validatesIdentityVersionRevocationAndExpiration",
+      "scope": "Contexto original, versão, perfil, expiração e revogação no domínio gestual. Revisão Gesture First.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-039",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+      "method": "gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "scope": "Pacote sem permissão de microfone e fluxo de identificação por fixture. Revisão Gesture First.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+      "method": "gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "scope": "Identificação gestual da fixture sem microfone, tentativa vazia e revogação. Não prova estímulo de TV ou captura física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-15-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.GestureSpellSessionTest",
+      "method": "all52SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization",
+      "scope": "Identificação gestual local e recusa por contexto em fixtures. Revisão Gesture First.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-15-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.GestureSpellSessionTest",
+      "method": "validatesIdentityVersionRevocationAndExpiration",
+      "scope": "Identificação gestual local e recusa por contexto em fixtures. Revisão Gesture First.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-13-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+      "method": "gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "scope": "Pacote sem permissão de microfone e fluxo de identificação por fixture. Revisão Gesture First.",
+      "coverage": "PARTIAL"
+    }
+  ]
+}

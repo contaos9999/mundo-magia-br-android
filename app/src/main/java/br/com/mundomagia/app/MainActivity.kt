@@ -142,7 +142,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
                                         lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                                         HorizontalDivider()
-                                        CasterPanel(lab.caster,pinVault,speech,stopEpoch)
+                                        CasterPanel(lab.caster,pinVault,stopEpoch)
                                     }
                                     MagicSection.SCHOOL -> {
                                         AccessibleSectionTitle("Simulador isolado",large=true)
@@ -151,7 +151,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
                                         OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                                         Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-                                        LocalSpeechPanel(speech,::stopAll)
+                                        LocalSpeechPanel(speech)
                                         HorizontalDivider()
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
@@ -175,7 +175,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         HomeIntegrationPanel(pinVault,stopEpoch,protectedSessions,::stopAll)
                                         HorizontalDivider()
-                                        ResidentialScenePanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
+                                        ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                         HorizontalDivider()
                                         ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
@@ -188,11 +188,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions)
                                         HorizontalDivider()
                                         LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
-                                        HorizontalDivider()
-                                        SpellLightPanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.ADVENTURE_SCENES -> {
-                                        ResidentialScenePanel(pinVault,speech,protectedSessions,stopEpoch,::stopAll)
+                                        ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.TV -> {
                                         NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions)

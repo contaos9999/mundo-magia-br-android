@@ -32,7 +32,6 @@ class PackagedNarrationTest{
                     security.copy(generation=-1),security.copy(profileId=""),security.copy(profileId="other"))){
                     speech.speakAuthorized(clip,bad)
                     assertFalse(speech.speaking)
-                    assertFalse(speech.listening)
                     assertEquals("Contexto de áudio indisponível",speech.status)
                 }
                 speech.speakAuthorized(clip,security)
@@ -43,7 +42,16 @@ class PackagedNarrationTest{
             while(!playing&&android.os.SystemClock.elapsedRealtime()<deadline){
                 instrumentation.runOnMainSync{
                     playing=lab!!.speaking&&lab!!.status.startsWith("Narração pré-gerada offline")
-                    if(playing)authority.revokeAll()
+                    if (playing) {
+                        val now=android.os.SystemClock.elapsedRealtime()
+                        val empty=checkNotNull(GestureSpellSession.official(authority,security,Source.SIMULATED,now - 700,.85))
+                        assertNull(empty.finish(now))
+                        val attempt=checkNotNull(GestureSpellSession.official(authority,security,Source.SIMULATED,now - 700,.85))
+                        val trace=TrajectoryRecognizer.fixture(LabGesture.UP,checkNotNull(security.profileId),now)
+                        assertTrue(attempt.trace(trace,now))
+                        assertEquals("lumos",attempt.finish(now))
+                        authority.revokeAll()
+                    }
                 }
                 if(!playing)Thread.sleep(50)
             }
