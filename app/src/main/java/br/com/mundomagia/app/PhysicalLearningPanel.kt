@@ -9,7 +9,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.Locale
 
-@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding){
+@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     val selected=profiles.singleOrNull{it.id==binding.profileId}
@@ -201,10 +201,15 @@ import java.util.Locale
             }
         }) { Text("Finalizar movimento") }
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
-            val id = if (lab.gestureLinkActive(profileId, connection)) attempt.finish(SystemClock.elapsedRealtime()) else null
-            val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else id?.let { SpellBook.byId(it)?.name }
+            val original = lab.gestureLinkContext(profileId, connection)
+            val id = original?.let { attempt.finish(SystemClock.elapsedRealtime()) }
+            val spell = if (personalMode) null else id?.let(SpellBook::byId)
+            val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name
             closeGesture()
             message = if (name == null) "Sequência incompleta ou desconhecida." else "Identificação local: " + name + "."
+            if (name != null && original != null && lab.gestureLinkContext(profileId, connection) == original) {
+                speech.speakAuthorized(spell?.let(NarrationContent::spell) ?: name, original)
+            }
         }) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }

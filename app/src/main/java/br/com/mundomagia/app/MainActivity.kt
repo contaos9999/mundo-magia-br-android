@@ -142,7 +142,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
                                         lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                                         HorizontalDivider()
-                                        CasterPanel(lab.caster,pinVault,stopEpoch)
+                                        CasterPanel(lab.caster,pinVault,stopEpoch,speech)
                                     }
                                     MagicSection.SCHOOL -> {
                                         AccessibleSectionTitle("Simulador isolado",large=true)

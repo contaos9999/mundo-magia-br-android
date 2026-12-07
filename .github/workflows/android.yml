@@ -12,6 +12,7 @@ permissions:
 env:
   MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+  MMB_TRUSTED_ANDROID_CACHE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent') || (github.event.pull_request.number == 22 && github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.ref == 'feat/advanced-independent')) }}
 jobs:
   ci-scope:
     # Always run: a skipped ancestor propagates to downstream jobs.
@@ -83,7 +84,7 @@ jobs:
           java-version: '17'
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -96,7 +97,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+          cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: bash scripts/run_gradle_checked.sh :core:domain:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
@@ -119,7 +120,7 @@ jobs:
             sha256sum "$apk"
           } > unsigned-release-provenance.txt
       - name: Publish exact Gradle dependency cache from successful build
-        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ success() && env.MMB_TRUSTED_ANDROID_CACHE == 'true' && steps.shared-deps.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
         with:
           path: |
@@ -174,18 +175,18 @@ jobs:
           java-version: '17'
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
         uses: actions/cache/restore@v4
         with:
           path: |
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
-          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}${{ github.event.pull_request.number == 22 && matrix.api != 35 && '-utp-v1' || '' }}
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+          cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Enable KVM
@@ -197,21 +198,14 @@ jobs:
         shell: bash
         run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          MMB_GRADLE_OFFLINE: ${{ github.event.pull_request.number == 22 && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_android_instrumented.sh
-      - name: Publish instrumented Gradle dependency cache after successful API 35 tests
-        if: ${{ success() && matrix.api == 35 && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/**/*.lock
-            !~/.gradle/caches/modules-2/**/gc.properties
-          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
       - name: Vincular evidências instrumentadas a casos originais
         if: always()
         env:
@@ -229,6 +223,15 @@ jobs:
           name: android-test-results-${{ matrix.api }}
           path: app/build/outputs/androidTest-results/connected/
           if-no-files-found: warn
+      - name: Publish instrumented Gradle dependency cache after successful API 35 tests
+        if: ${{ success() && matrix.api == 35 && env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
 
   case-audit:
     needs: [ci-scope, build, android-instrumented]

@@ -23,9 +23,11 @@ class CasterLab(private val authority:ProtectedSessionAuthority,private val tran
         kind == CasterKind.WAND && connectionToken == connection && subscribed && authorized &&
             centralContext?.profileId == profile && centralActive() && security.active(now())
 
+    internal fun gestureLinkContext(profile: String, connection: Long): SecurityContext? =
+        centralContext.takeIf { gestureLinkActive(profile, connection) }
+
     internal fun openGestureSession(profile: String, model: PhysicalTemplateModel, spells: List<PersonalSpell>?): GestureSpellSession? {
-        if (!gestureLinkActive(profile, connectionToken)) return null
-        val context = centralContext ?: return null
+        val context = gestureLinkContext(profile, connectionToken) ?: return null
         return if (spells == null) GestureSpellSession.official(authority, context, Source.REAL, now(), .85, modelVersion = model.version)
         else GestureSpellSession.personal(authority, context, Source.REAL, now(), .85, spells, model.version)
     }

@@ -32,16 +32,24 @@ fun LabGesture.ptName()=when(this){
     Canvas(Modifier.fillMaxWidth().height(220.dp).background(colors.surfaceVariant)
         .semantics{contentDescription="Área de treino simulado" + (target?.let { ". Gesto " + it.ptName() } ?: "")}
         .pointerInput(target,enabled){
+            var uptimeToElapsed = 0L
             if(enabled)detectDragGestures(
-                onDragStart={o->start();val scale=min(size.width,size.height).toDouble().coerceAtLeast(1.0)
-                    points=listOf(Point(o.x/scale,-o.y/scale,SystemClock.elapsedRealtime()))},
+                onDragStart={
+                    start()
+                    // Pointer timestamps use uptime. Align them with the session's elapsed clock
+                    // and keep the timing of samples delivered in the same UI frame.
+                    uptimeToElapsed = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+                    points = emptyList()
+                },
                 onDragEnd={val captured=points;points=emptyList();complete(captured)},
                 onDragCancel={points=emptyList()},
                 onDrag={change,_->
                     change.consume()
-                    val now=SystemClock.elapsedRealtime();val scale=min(size.width,size.height).toDouble().coerceAtLeast(1.0)
-                    if(points.isNotEmpty()&&points.size<300&&now-points.last().t>=5)
-                        points=points+Point(change.position.x/scale,-change.position.y/scale,now)
+                    val time = change.uptimeMillis + uptimeToElapsed
+                    val scale = min(size.width,size.height).toDouble().coerceAtLeast(1.0)
+                    if (points.size < 300 && (points.isEmpty() || time - points.last().t >= 5)) {
+                        points = points + Point(change.position.x / scale, -change.position.y / scale, time)
+                    }
                 })
         }){
         if (guide != null) {

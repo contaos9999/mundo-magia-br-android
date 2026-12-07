@@ -71,6 +71,14 @@
       "coverage": "PARTIAL"
     },
     {
+      "caseId": "E2E-006",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.GestureGameJourneyTest",
+      "method": "quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "scope": "Entrada de toque pela interface do quiz, progresso em Room, recusa de gesto curto ou divergente e revogação no caminho local com microfone negado. Sem emissão de estímulo vocal ou atuação residencial.",
+      "coverage": "PARTIAL"
+    },
+    {
       "caseId": "T-RF-15-01",
       "stage": "jvm",
       "classname": "br.com.mundomagia.domain.GestureSpellSessionTest",

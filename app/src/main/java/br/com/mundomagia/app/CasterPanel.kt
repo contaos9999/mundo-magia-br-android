@@ -6,7 +6,7 @@ import androidx.compose.runtime.*
 import br.com.mundomagia.domain.CasterKind
 
 @Composable
-fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int) {
+fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpeechLab) {
     AccessibleSectionTitle("Laboratório da varinha e caixa",large=true)
     Text(lab.status)
     val kind=lab.kind ?: return
@@ -26,7 +26,7 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int) {
         OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
         Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate){Text("Testar um pulso de vibração")}
         val binding=WandBindingPanel(lab,vault,stopEpoch)
-        if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding)}
+        if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech)}
     } else {
         Text("Tampa: "+lab.lid+" · Varinha: "+lab.presence+" · USB: "+lab.usb)
         Button(enabled=commands,onClick={lab.boxQuery(0x10)}){Text("Consultar tampa e presença")}
