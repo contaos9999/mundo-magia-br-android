@@ -1,6 +1,15 @@
+import ssl
 import unittest
+from matter_crl_tls import crl_tls_context
 from review_matter_crl_pilot import destination,select,all_points,reason,select_issuers
 class PilotTest(unittest.TestCase):
+    def test_explicit_minimum_version_and_peer_verification(self):
+        context = crl_tls_context()
+        self.assertEqual(context.minimum_version, ssl.TLSVersion.TLSv1_2)
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.maximum_version, ssl.TLSVersion.MAXIMUM_SUPPORTED)
+
     def test_only_reviewed_public_endpoint_syntax(self):
         self.assertEqual(destination("http://crl.matter.webpki.net/a.crl").hostname,"crl.matter.webpki.net")
         for url in ("file:///etc/passwd","http://127.0.0.1/a","http://crl.matter.webpki.net:22/a",
