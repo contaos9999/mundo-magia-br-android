@@ -39,7 +39,12 @@ for attempt in $(seq 1 20); do
 done
 kill -0 "$pid"
 suite_rc=0
-bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon || suite_rc=$?
+narration_args=()
+if [[ -n "${MMB_NARRATION_DIR:-}" ]]; then
+  test -f "$MMB_NARRATION_DIR/SHA256SUMS"
+  narration_args=(-PmmbNarrationDir="$MMB_NARRATION_DIR")
+fi
+bash scripts/run_gradle_checked.sh "${narration_args[@]}" :app:connectedDebugAndroidTest --no-daemon || suite_rc=$?
 # One dedicated capture on the already-running API 35 emulator, not another workflow.
 # The existing Android artifact carries the raw receipts; unresolved privacy evidence
 # is kept separate from XML adjudication and is never converted to a contract PASS.

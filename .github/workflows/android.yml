@@ -100,20 +100,43 @@ jobs:
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: bash scripts/run_gradle_checked.sh :core:domain:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Validate narration package verifier
+        run: python3 scripts/test_verify_packaged_narration.py
+      - name: Generate canonical offline narration once for this candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y espeak-ng ffmpeg
+          bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration --no-daemon
+          python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
+      - name: Build and verify the app with canonical offline narration
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          python3 scripts/verify_packaged_narration.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mmb-voice"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: canonical-narration-assets
+          path: ${{ runner.temp }}/mmb-voice
+          if-no-files-found: error
       - name: Conferir empacotamento release sem assinatura de distribuição
         shell: bash
         run: |
           set -euo pipefail
-          bash scripts/run_gradle_checked.sh :app:assembleRelease --no-daemon
+          bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:assembleRelease --no-daemon
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
+          python3 scripts/verify_packaged_narration.py "$apk" "$RUNNER_TEMP/mmb-voice"
           sdk="$ANDROID_HOME/build-tools/35.0.0"
           "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > release-manifest.txt
           grep -Eq 'android:allowBackup\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
           grep -Eq 'android:usesCleartextTraffic\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
           ! grep -Eq 'android:debuggable\([^)]*\)=\(type 0x12\)0xffffffff$' release-manifest.txt
           "$sdk/aapt" dump badging "$apk" > release-badging.txt
+          ! grep -Fq 'android.permission.RECORD_AUDIO' release-badging.txt
           {
             printf 'head=%s\nbase=%s\ncheckout=%s\nrun=%s\n' "$MMB_PR_HEAD" "$MMB_PR_BASE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID"
             grep -E "^(package:|sdkVersion:|targetSdkVersion:|uses-permission:)" release-badging.txt
@@ -194,12 +217,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - uses: actions/download-artifact@v4
+        with:
+          name: canonical-narration-assets
+          path: ${{ runner.temp }}/mmb-voice
+      - name: Verify the current build narration artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Provision Android emulator before any instrumentation
         shell: bash
         run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           MMB_GRADLE_OFFLINE: ${{ github.event.pull_request.number == 22 && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}
+          MMB_NARRATION_DIR: ${{ runner.temp }}/mmb-voice
         with:
           api-level: ${{ matrix.api }}
           target: google_apis

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -97,9 +98,17 @@ class GestureGameJourneyTest {
         }
     }
 
-    private fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    private val journey = GestureGameJourneySupport(compose)
+    private fun click(text: String) = journey.click(text)
+    private fun stroke(up: Boolean, short: Boolean = false) = journey.stroke(up, short)
+    private fun progress(db: LocalDatabase, profile: String): Int = journey.progress(db, profile)
+}
 
-    private fun stroke(up: Boolean, short: Boolean = false) {
+/** Shared real touchscreen injection and Room readback for the two quiz journeys. */
+internal class GestureGameJourneySupport(private val compose: ComposeContentTestRule) {
+    fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    fun stroke(up: Boolean, short: Boolean = false) {
         val pad = compose.onNodeWithContentDescription("Área de treino simulado")
             .performScrollTo().fetchSemanticsNode()
         val origin = pad.positionOnScreen
@@ -137,7 +146,7 @@ class GestureGameJourneyTest {
         send(MotionEvent.ACTION_UP, last)
     }
 
-    private fun progress(db: LocalDatabase, profile: String): Int = runBlocking {
+    fun progress(db: LocalDatabase, profile: String): Int = runBlocking {
         db.dao().miniGames(profile).singleOrNull { it.kind == MiniGameKind.SPELL_QUIZ.name }?.rounds ?: 0
     }
 }
