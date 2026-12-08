@@ -6,6 +6,10 @@ debug_fixture=false
 runner_args=()
 case "${1:-}" in
   "") [[ $# == 0 ]] || exit 2 ;;
+  --gesture-first-only)
+    [[ $# == 1 ]] || exit 2
+    tests+='#gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant'
+    ;;
   --armed-light-only)
     [[ $# == 1 ]] || exit 2
     tests+='#armedLumosAndNoxEachWriteOnceToRealHomeAssistant'

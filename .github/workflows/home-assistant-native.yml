@@ -1,7 +1,7 @@
 name: Android to Home Assistant laboratory
 on:
   push:
-    branches: ['ci/full/**']
+    branches: ['ci/full/**', 'staging/f04-ha-proof-058dea4']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -47,7 +47,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/run_homeassistant_lab.sh
+          script: bash scripts/run_homeassistant_lab.sh --gesture-first-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
