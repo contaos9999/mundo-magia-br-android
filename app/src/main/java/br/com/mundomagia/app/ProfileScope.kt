@@ -31,6 +31,24 @@ object ProfileSnapshots{
         mutate(db,row.id,authority,context){check(db.dao().updateProfile(row)==1)}
     suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         mutate(db,row.profileId,authority,context){require(row.simulated);db.dao().recordAttempt(row)}
+    /** A guide records fundamental motions, not a new spell-history schema.
+     * The attempt id is stable and the Room primary keys reject a repeated commit.
+     */
+    internal suspend fun recordGuideAuthorized(db:LocalDatabase,practice:CataloguePractice,attemptId:String,
+        authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean {
+        val profile=context?.profileId?:return false
+        val steps=practice.completedTrace(profile)?:return false
+        if(attemptId!=practice.attemptId)return false
+        return try {
+            mutate(db,profile,authority,context){
+                val time=System.currentTimeMillis()
+                steps.forEachIndexed{index,gesture->
+                    val id=java.util.UUID.nameUUIDFromBytes(("catalogue:"+attemptId+":"+index).toByteArray(Charsets.UTF_8)).toString()
+                    db.dao().recordAttempt(PracticeRow(id,profile,gesture.id,true,true,time))
+                }
+            }
+        }catch(_:android.database.sqlite.SQLiteConstraintException){false}
+    }
     suspend fun favoriteAuthorized(db:LocalDatabase,row:FavoriteRow,remove:Boolean,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
 

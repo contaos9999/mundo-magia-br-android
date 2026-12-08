@@ -56,6 +56,36 @@ class Phase04ImuTest {
         assertFalse(model.copy(calibration=null).compatibleWith(c))
     }
 
+    @Test fun structuredNegativeCapturesAndAmbiguousModelNeverClassify(){
+        val c=calibration()
+        val rows=signal(LabGesture.UP,48,900,1.0,10)
+        val templates=LabGesture.entries.associateWith{g->
+            assertNotNull(capture(signal(g,48,900,1.0,100+g.ordinal)).finish(c))
+        }
+        val model=PhysicalTemplateModel(1,templates,c)
+        val correct=assertNotNull(capture(rows).finish(c))
+        assertEquals(LabGesture.UP,PhysicalTemplateLearning.classify(model,correct))
+        val ambiguous=model.copy(templates=templates+(LabGesture.RIGHT to templates.getValue(LabGesture.UP)))
+        assertNull(PhysicalTemplateLearning.classify(ambiguous,correct))
+        val rejected=listOf(
+            capture(List(48){rest}),
+            capture(rows.take(12)),
+            capture(rows.map{it.copy(ax=1000,az=0)}),
+            capture(rows.mapIndexed{i,s->if(i==17)s.copy(gx=32767)else s}),
+            IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(i*12,p),i!=2,1000+i*120L)}},
+            IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(if(i==2)12 else i*12,p),true,1000+i*120L)}},
+            IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(if(i==2)36 else i*12,p),true,1000+i*120L)}},
+            IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(i*12,p),true,if(i==2)1050L else 1000+i*120L)}},
+            IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(i*12,p),true,1000+i*5000L)}},
+            capture(List(528){rows[it%rows.size]})
+        )
+        assertTrue(rejected.all{it.finish(c)==null})
+        for(frame in listOf(byteArrayOf(0x2c,0,0,1),byteArrayOf(0x2c,0,0,0),byteArrayOf(0x2c,0,0,1,2,3))){
+            assertNull(CasterProtocol.decode(CasterKind.WAND,frame))
+        }
+        println("IMU_STRUCTURED_NEGATIVES captures="+rejected.size+" ambiguous=1 malformed=3 accepted=0")
+    }
+
     @Test fun reservedRawImuCorpusReportsSixClassesAndUnknowns(){
         val c=calibration()
         val train=LabGesture.entries.flatMap { g -> (0..2).map { i ->

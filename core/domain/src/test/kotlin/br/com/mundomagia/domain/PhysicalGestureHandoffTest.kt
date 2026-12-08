@@ -40,6 +40,49 @@ class PhysicalGestureHandoffTest {
             authority.handoffPhysicalScene(intent,scene,"",connection,binding,version,pin,confirmed,wall)
     }
 
+    @Test fun boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution(){
+        val reference=PhysicalImuCalibration(listOf(0.0,0.0,0.0),listOf(0.0,0.0,1000.0),10.0)
+        val other=reference.copy(gravity=listOf(1000.0,0.0,0.0))
+        fun capture(start:Long,cal:PhysicalImuCalibration):TimedImuFeature{
+            val raw=List(36){i->ImuSample((i-4).coerceAtLeast(0)*100,0,0,
+                cal.gravity[0].toInt(),cal.gravity[1].toInt(),cal.gravity[2].toInt())}
+            val input=IndexedImuCapture()
+            raw.chunked(12).forEachIndexed{i,packet->input.append(CasterReport.Imu(i*12,packet),true,start+50+i*120L)}
+            return assertNotNull(input.finishTimed(cal))
+        }
+        val first=capture(10_000L,reference)
+        val model=PhysicalTemplateModel(1,LabGesture.entries.associateWith{g->
+            if(g==LabGesture.UP)first.feature else ImuFeature(List(96){-.9})
+        },reference)
+        fun open(f:Fixture)=assertNotNull(GestureSpellSession.physicalOfficial(f.authority,f.context,f.now,.85,
+            f.caster,f.target,f.connection,f.binding,1,model))
+        for(kind in 0..3){
+            val f=Fixture()
+            val attempt=open(f)
+            val good=capture(f.now,reference)
+            val wrong=when(kind){
+                0->capture(f.now,other)
+                1->TimedImuFeature(good.feature,good.firstPacketAt,good.lastPacketAt)
+                else->good
+            }
+            val supplied=when(kind){
+                2->model.copy(version=2)
+                3->model.copy(templates=model.templates+(LabGesture.DOWN to ImuFeature(List(96){-.8})))
+                else->model
+            }
+            f.now+=500
+            assertNull(attempt.imu(wrong,supplied,f.now))
+            assertNull(attempt.finishPhysical(f.now))
+        }
+        val f=Fixture()
+        val attempt=open(f)
+        val good=capture(f.now,reference)
+        f.now+=500
+        assertEquals(LabGesture.UP,attempt.imu(good,model,f.now))
+        assertEquals("lumos",assertNotNull(attempt.finishPhysical(f.now)).spellId)
+        assertNull(attempt.finishPhysical(f.now))
+    }
+
     @Test fun oneGrantTransferBindsExactSceneAndTransportWatcher(){
         val f=Fixture()
         val intent=f.recognize()

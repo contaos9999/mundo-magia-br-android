@@ -49,9 +49,10 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     internal fun openGestureSession(binding:WandBinding, model:PhysicalTemplateModel, spells:List<PersonalSpell>?):GestureSpellSession?{
         discardSceneIntent()
         val context=gestureLinkContext(binding.profileId,connectionToken)?:return null
+        if(model.calibration==null)return null
         return if(spells==null)GestureSpellSession.physicalOfficial(authority,context,now(),.85,centralGrant,
-            centralTarget?:return null,connectionToken,binding.modelScope,model.version)
-        else GestureSpellSession.personal(authority,context,Source.REAL,now(),.85,spells,model.version)
+            centralTarget?:return null,connectionToken,binding.modelScope,model.version,model)
+        else GestureSpellSession.personal(authority,context,Source.REAL,now(),.85,spells,model.version,model)
     }
 
     internal fun finishOfficialGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int):String?{

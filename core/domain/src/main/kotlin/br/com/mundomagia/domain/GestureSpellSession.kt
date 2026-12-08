@@ -13,6 +13,7 @@ class GestureSpellSession private constructor(
     private val modelVersion: Int?,
     entries: Map<String, List<LabGesture>>,
     private val physicalOrigin: PhysicalGestureOrigin? = null,
+    private val expectedModel:PhysicalTemplateModel?=null,
 ) {
     private val entries = entries.mapValues { (_, steps) -> steps.toList() }
     private val steps = mutableListOf<LabGesture>()
@@ -36,7 +37,9 @@ class GestureSpellSession private constructor(
     }
 
     fun imu(capture: TimedImuFeature?, model: PhysicalTemplateModel, now: Long): LabGesture? {
-        val gesture = capture?.takeIf { model.version == modelVersion }?.let {
+        val gesture = capture?.takeIf { model.version == modelVersion &&
+            (expectedModel == null || model == expectedModel) &&
+            (model.calibration == null || model.compatibleWith(it.calibration)) }?.let {
             PhysicalTemplateLearning.classify(model, it.feature)
         }
         return gesture.takeIf {
@@ -108,11 +111,12 @@ class GestureSpellSession private constructor(
 
         fun physicalOfficial(authority:ProtectedSessionAuthority,context:SecurityContext,startedAt:Long,
             minimum:Double,grant:ProtectedSessionAuthority.Grant?,target:String,connection:Long,
-            modelScope:String,modelVersion:Int):GestureSpellSession? = synchronized(authority) {
-            if(startedAt<0||minimum !in .85..1.0)return@synchronized null
+            modelScope:String,modelVersion:Int,expectedModel:PhysicalTemplateModel?=null):GestureSpellSession? = synchronized(authority) {
+            if(startedAt<0||minimum !in .85..1.0||
+                (expectedModel!=null&&(expectedModel.version!=modelVersion||expectedModel.calibration==null)))return@synchronized null
             val origin=authority.openPhysicalGesture(grant,target,context,connection,modelScope,modelVersion,startedAt)
                 ?:return@synchronized null
-            GestureSpellSession(authority,context,Source.REAL,startedAt,minimum,modelVersion,CatalogueGuides.entries,origin)
+            GestureSpellSession(authority,context,Source.REAL,startedAt,minimum,modelVersion,CatalogueGuides.entries,origin,expectedModel)
         }
 
         fun personal(
@@ -123,13 +127,14 @@ class GestureSpellSession private constructor(
             minimum: Double,
             spells: List<PersonalSpell>,
             modelVersion: Int? = null,
+            expectedModel:PhysicalTemplateModel?=null,
         ): GestureSpellSession? {
             val owned = spells.filter { it.profileId == context.profileId }
             if (owned.map { it.id }.distinct().size != owned.size ||
                 owned.any { !PersonalSpellRules.valid(it, owned) || listOf(it.first, it.second) in CatalogueGuides.entries.values }
             ) return null
             val entries = owned.associate { it.id to listOf(it.first, it.second) }
-            return open(authority, context, source, startedAt, minimum, modelVersion, entries)
+            return open(authority, context, source, startedAt, minimum, modelVersion, entries,expectedModel)
         }
 
         private fun open(
@@ -140,12 +145,14 @@ class GestureSpellSession private constructor(
             minimum: Double,
             modelVersion: Int?,
             entries: Map<String, List<LabGesture>>,
+            expectedModel:PhysicalTemplateModel?=null,
         ): GestureSpellSession? {
             if (context.profileId == null || startedAt < 0 || minimum !in .85..1.0 || entries.isEmpty()) return null
             if ((source == Source.REAL && (modelVersion ?: 0) <= 0) ||
                 (source == Source.SIMULATED && modelVersion != null)) return null
+            if(expectedModel!=null&&(source!=Source.REAL||expectedModel.version!=modelVersion||expectedModel.calibration==null))return null
             return authority.localSimulation(context) {
-                GestureSpellSession(authority, context, source, startedAt, minimum, modelVersion, entries)
+                GestureSpellSession(authority, context, source, startedAt, minimum, modelVersion, entries,expectedModel=expectedModel)
             }
         }
     }

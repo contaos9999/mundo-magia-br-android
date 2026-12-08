@@ -749,6 +749,102 @@
       "method": "modelCalibrationAssociationSurvivesReopenAndRollbackWithoutUpgradingLegacyModel",
       "scope": "Calibração de treino persistida com modelo, nova pose não autoriza modelo incompatível, legado não recebe referência fictícia.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-04-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "structuredNegativeCapturesAndAmbiguousModelNeverClassify",
+      "scope": "Capturas estacionárias, incompletas, orientação divergente, saturação, contato, duplicata, lacuna, ordem temporal, duração, excesso; ambiguidade e decoder truncado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-04",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "structuredNegativeCapturesAndAmbiguousModelNeverClassify",
+      "scope": "Negativos estruturados determinísticos em captura/classificação e decoder; não é corpus casual humano.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-008",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+      "method": "guideConsumesOnlyCompatibleCalibrationAndExposesCompletedTrace",
+      "scope": "Consumidor CataloguePractice do classificador e catálogo Lumos, contexto de perfil/origem e calibração inválida recusados; confirmação única de traço.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-012",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+      "method": "guideConsumesOnlyCompatibleCalibrationAndExposesCompletedTrace",
+      "scope": "Consumidor de calibração sintética, esquema v1 válido, 0/2, ausência, perfil/origem e valores inválidos recusados.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-013",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+      "method": "guideConsumesOnlyCompatibleCalibrationAndExposesCompletedTrace",
+      "scope": "Treinamento só expõe passos completos reconhecidos; escolha explícita não é reconhecimento.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-008",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "scope": "Guia real de Lumos, toque descendente recusado, ascendente reconhecido; consumidor do catálogo e Room.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-012",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "scope": "UI real de guia usa referência sintética do perfil para reconhecer; calibração física não homologada.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-013",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "scope": "Uma tentativa de movimento fundamental registrada em Room, replay e escolha por botões sem novo crédito, outro perfil isolado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-004",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "scope": "Lumos em guia real, gesto e calibração virtual, microfone negado, som opcional desligado, feedback e progresso persistido exatamente uma vez.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-042",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution",
+      "scope": "Sessão IMU oficial com grant fixture, modelo de treino vinculado, feature de captura com referência, recusa pose/ausência, versão e troca de modelo de mesma versão; Lumos somente após finalizar.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution",
+      "scope": "Consumidor gestual recebe feature com referência de calibração e modelo vinculado, rejeita divergência; não é captura física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+      "method": "boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution",
+      "scope": "Sessão IMU vinculada recusa substituição de modelo, referência e versão; intenção única sem autorizar efeito automaticamente.",
+      "coverage": "PARTIAL"
     }
   ]
 }

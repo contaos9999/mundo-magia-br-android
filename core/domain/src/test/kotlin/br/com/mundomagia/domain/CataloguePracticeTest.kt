@@ -22,6 +22,26 @@ class CataloguePracticeTest{
             }
         }
     }
+    @Test fun guideConsumesOnlyCompatibleCalibrationAndExposesCompletedTrace(){
+        val run=CataloguePractice("lumos","p",1000)
+        val now=2000L
+        val trace=TrajectoryRecognizer.fixture(LabGesture.UP,"p",now)
+        val cal=assertNotNull(MotionCalibrator.calibrate("p",Source.SIMULATED,TrajectoryRecognizer.stillFixture(now)))
+        for(invalid in listOf(null,cal.copy(profile="q"),cal.copy(source=Source.REAL),
+            cal.copy(schemaVersion=0),cal.copy(schemaVersion=2),cal.copy(intervalMs=Double.NaN),
+            cal.copy(gravity=Vector3(0.0,0.0,0.0)),cal.copy(bias=Vector3(1.0,0.0,0.0)))){
+            assertEquals(CataloguePracticeResult.RETRY,run.submit(trace,now,.85,invalid))
+            assertEquals(0,run.completedSteps)
+            assertNull(run.completedTrace("p"))
+        }
+        assertEquals(CataloguePracticeResult.COMPLETED,run.submit(trace,now,.85,cal))
+        assertEquals(listOf(LabGesture.UP),run.completedTrace("p"))
+        assertNull(run.completedTrace("q"))
+        assertEquals(CataloguePracticeResult.CLOSED,run.submit(trace,now,.85,cal))
+        val buttons=CataloguePractice("lumos","p",1000,CatalogueInput.STEP_CHOICE)
+        assertEquals(CataloguePracticeResult.COMPLETED,buttons.choose(LabGesture.UP,"p",now))
+        assertNull(buttons.completedTrace("p"))
+    }
     @Test fun staleCancelledAndExpiredGuidesCannotAdvance(){
         val run=CataloguePractice("lumos","p",1000)
         assertEquals(CataloguePracticeResult.RETRY,run.submit(TrajectoryRecognizer.fixture(LabGesture.UP,"p",1200),1200,.85))
