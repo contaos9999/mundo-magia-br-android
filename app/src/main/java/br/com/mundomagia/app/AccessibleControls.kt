@@ -1,10 +1,15 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -15,5 +20,25 @@ import androidx.compose.ui.unit.dp
 @Composable fun AccessibleEmergencyStop(onStop:()->Unit){
     Button(onClick=onStop,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
         Text("Parar tudo, inclusive programação")
+    }
+}
+
+// One labeled target instead of an unlabeled control and a separate text node.
+@Composable fun AccessibleCheckbox(label:String,checked:Boolean,enabled:Boolean,onChange:(Boolean)->Unit,
+    modifier:Modifier=Modifier){
+    Row(modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(
+        value=checked,enabled=enabled,role=Role.Checkbox,onValueChange=onChange),
+        verticalAlignment=Alignment.CenterVertically){
+        Checkbox(checked=checked,onCheckedChange=null,enabled=enabled)
+        Text(label)
+    }
+}
+@Composable fun AccessibleRadio(label:String,selected:Boolean,enabled:Boolean,onSelect:()->Unit,
+    modifier:Modifier=Modifier){
+    Row(modifier.fillMaxWidth().heightIn(min=48.dp).selectable(
+        selected=selected,enabled=enabled,role=Role.RadioButton,onClick=onSelect),
+        verticalAlignment=Alignment.CenterVertically){
+        RadioButton(selected=selected,onClick=null,enabled=enabled)
+        Text(label)
     }
 }

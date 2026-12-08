@@ -1,8 +1,11 @@
 package br.com.mundomagia.app
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -29,5 +32,32 @@ class AccessibleControlsTest {
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading).and(hasText("Configurações locais"))).assertIsDisplayed()
         compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
         compose.runOnIdle{assertEquals(1,calls)}
+    }
+
+    @Test fun settingsLabelsAreSingleInteractiveTargetsAtDoubleFontScale(){
+        val value=mutableStateOf(br.com.mundomagia.domain.LocalPreferences(sound=false))
+        compose.setContent {
+            val density=LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density,2f)){
+                MaterialTheme{
+                    androidx.compose.foundation.layout.Column(
+                        androidx.compose.ui.Modifier.verticalScroll(rememberScrollState())
+                    ){
+                        PreferencesPanel(value.value,true,{value.value=it},"Preferências carregadas")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Som do simulador e narração local").performScrollTo()
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithText("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas")
+            .performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick().assertIsOn()
+        compose.onNodeWithText("Muito rigorosa").performScrollTo()
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick().assertIsSelected()
+        compose.runOnIdle{
+            org.junit.Assert.assertTrue(value.value.sound)
+            org.junit.Assert.assertTrue(value.value.reducedMotion)
+            assertEquals(br.com.mundomagia.domain.Sensitivity.VERY_STRICT,value.value.sensitivity)
+        }
     }
 }

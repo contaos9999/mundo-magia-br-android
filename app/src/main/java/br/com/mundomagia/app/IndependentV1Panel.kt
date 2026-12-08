@@ -72,7 +72,7 @@ import java.util.UUID
     AccessibleSectionTitle("Prévia V1.0 — Magia Essencial",large=true)
     Text("Perfis locais e treino simulado. Nenhum comando físico.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
-    Row { Checkbox(checked=left,onCheckedChange={left=it},enabled=ready&&!busy);Text("Canhoto") }
+    AccessibleCheckbox("Canhoto",left,ready&&!busy,{left=it})
     Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
         val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
         val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
@@ -153,7 +153,7 @@ import java.util.UUID
     FilterChip(selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     for(spell in SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}){
-        Text(spell.name,style=MaterialTheme.typography.titleMedium);Text(spell.meaning)
+        AccessibleSectionTitle(spell.name,large=false);Text(spell.meaning)
         OutlinedButton(enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação")}
         val profile=active
         if(profile!=null){
