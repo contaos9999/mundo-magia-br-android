@@ -1,0 +1,257 @@
+"""Fail-closed incremental lab routing and verified native build reuse.
+
+No skipped lab becomes material PASS. A fresh cumulative campaign is mandatory
+under the canonical governance. Only same-repository intermediate PRs qualify.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlencode
+
+from reuse_verified_matter_artifact import api, checked_zip, safe_entries, verify_virtual
+
+REPO = "contaos9999/mundo-magia-br-android"
+SHA = re.compile(r"^[0-9a-f]{40}$")
+DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+MAX_RUNS = 15
+LABS = {
+    "matter-android-sdk": (
+        ("attestation-evidence", "java-deps", "upstream (arm64, arm64-v8a)",
+         "upstream (x64, x86_64)", "virtual-sdk-x64", "package-and-load"),
+        ("embedded-sdk-evidence", "matter-production-paa-review",
+         "matter-sdk-arm64-v8a", "matter-sdk-x86_64",
+         "matter-virtual-native-emulator-only")),
+    "offline-narration": (("generate-and-verify",), ("offline-narration-evidence",)),
+    "historical-upgrade": (("build-versions",), ("historical-test-apks-not-for-distribution",)),
+}
+# Exact, reviewed paths; no general exclusion of runtime code, unknown paths,
+# manifests, security policy, CI files, dependency locks, matrices or schemas.
+SAFE_DOCS = frozenset({"README.md", "docs/auditoria/AUDITORIA_FASE_01.md"})
+DOMAIN_TEST = "core/domain/src/test/kotlin/br/com/mundomagia/domain/"
+ANDROID_TEST = "app/src/androidTest/java/br/com/mundomagia/app/"
+GESTURE_TESTS = frozenset(
+    DOMAIN_TEST + name for name in (
+        "Phase04ImuTest.kt", "CataloguePracticeTest.kt", "PhysicalGestureHandoffTest.kt"))
+GESTURE_TESTS |= frozenset(
+    ANDROID_TEST + name for name in ("CatalogueLumosJourneyTest.kt", "GestureGameJourneyTest.kt"))
+# These are separate Matter review scripts, not consumed by the default
+# Android/narration build or historical upgrade harness.
+MATTER_REVIEW = frozenset("scripts/" + name for name in (
+    "test_matter_crl_validation.py", "test_review_matter_crl_pilot.py",
+    "test_audit_matter_revocation_signers.py", "test_review_matter_pai_status.py",
+    "test_review_matter_device_revocation.py"))
+NATIVE_INPUTS = (
+    ".github/workflows/matter-android-sdk.yml",
+    "scripts/prepare_matter_android_java_deps.py",
+    "scripts/matter-android-java-deps.sha256",
+    "scripts/build_matter_virtual_android_sdk.sh",
+    "scripts/assemble_matter_android_sdk.py",
+    "integrations/matter/android/commissioning-ipk.patch",
+    "scripts/ci_incremental.py", "scripts/reuse_verified_matter_artifact.py",
+)
+def git(*args):
+    return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
+def is_ancestor(a, b):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+def changes(a, b):
+    raw = git("diff", "--no-renames", "--name-only", "-z", a, b, "--")
+    return {x.decode("utf-8", "strict") for x in raw.split(b"\0") if x}
+def nonimpact(lab, paths):
+    allowed = SAFE_DOCS | GESTURE_TESTS
+    if lab in ("offline-narration", "historical-upgrade"):
+        allowed |= MATTER_REVIEW
+    return lab in LABS and bool(paths) and set(paths) <= allowed
+def repo_name(value):
+    return value.get("full_name") if isinstance(value, dict) else value
+def context():
+    if os.getenv("GITHUB_REPOSITORY") != REPO or os.getenv("GITHUB_EVENT_NAME") != "pull_request":
+        return None
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    pr = event.get("pull_request", {})
+    if event.get("action") not in {"opened", "synchronize", "reopened"}:
+        return None
+    head, base = pr.get("head", {}), pr.get("base", {})
+    if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
+        return None
+    if base.get("ref") == "main" or "ci:full" in {x["name"] for x in pr.get("labels", [])}:
+        return None
+    hs, bs = head.get("sha", ""), base.get("sha", "")
+    if not SHA.fullmatch(hs) or not SHA.fullmatch(bs):
+        return None
+    if not is_ancestor(bs, hs) or git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
+        return None
+    return (pr["number"], head["ref"], base["ref"], hs, bs)
+def prior_identity(run, ctx, lab):
+    number, branch, base_ref, head, base = ctx
+    old = run.get("head_sha", "")
+    if (run.get("event") != "pull_request" or run.get("status") != "completed"
+        or run.get("conclusion") != "success" or run.get("path") != ".github/workflows/"+lab+".yml"
+        or repo_name(run.get("head_repository")) != REPO
+        or run.get("head_branch") != branch or not SHA.fullmatch(old) or old == head):
+        return False
+    return any(
+        p.get("number") == number and p.get("head", {}).get("ref") == branch
+        and p.get("head", {}).get("sha") == old
+        and p.get("base", {}).get("ref") == base_ref
+        and p.get("base", {}).get("sha") == base
+        for p in run.get("pull_requests", []))
+def material_jobs(lab, jobs):
+    required, _ = LABS[lab]
+    by_name = {j["name"]: j for j in jobs}
+    if len(by_name) != len(jobs) or not all(
+        name in by_name and by_name[name].get("conclusion") == "success" for name in required):
+        return False
+    if lab == "historical-upgrade":
+        upgrades = [j for j in jobs if j["name"].startswith("upgrade (")]
+        return bool(upgrades) and all(j.get("conclusion") == "success" for j in upgrades)
+    return True
+def artifacts_valid(lab, artifacts, jobs):
+    _, names = LABS[lab]
+    found = {a["name"]: a for a in artifacts if not a.get("expired", True)
+             and DIGEST.fullmatch(a.get("digest") or "")}
+    if not set(names) <= found.keys():
+        return False
+    if lab == "historical-upgrade":
+        return sum(n.startswith("historical-upgrade-") for n in found) == sum(
+            j["name"].startswith("upgrade (") for j in jobs)
+    return True
+def producers(lab, ctx):
+    query = urlencode({"event":"pull_request", "branch":ctx[1], "status":"success",
+                       "per_page":MAX_RUNS})
+    runs = api("/actions/workflows/"+lab+".yml/runs?"+query)["workflow_runs"]
+    for run in runs[:MAX_RUNS]:
+        if not prior_identity(run, ctx, lab):
+            continue
+        old = run["head_sha"]
+        if not is_ancestor(ctx[4], old) or not is_ancestor(old, ctx[3]):
+            continue
+        rid = run["id"]
+        jobs = api(f"/actions/runs/{rid}/attempts/{run['run_attempt']}/jobs?per_page=100")
+        if jobs["total_count"] != len(jobs["jobs"]) or not material_jobs(lab, jobs["jobs"]):
+            continue
+        artifacts = api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        if artifacts["total_count"] != len(artifacts["artifacts"]) or not artifacts_valid(
+            lab, artifacts["artifacts"], jobs["jobs"]):
+            continue
+        yield run, jobs["jobs"], artifacts["artifacts"]
+def output(key, value):
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
+        f.write(f"{key}={value}\n")
+def summary(message):
+    print(message)
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as f:
+        f.write(message+"\n")
+def route(lab):
+    # Default full on every unknown, error, expired reference or missing history.
+    decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False}
+    try:
+        ctx = context()
+        if ctx:
+            for run, _, artifacts in producers(lab, ctx):
+                paths = changes(run["head_sha"], ctx[3])
+                if nonimpact(lab, paths):
+                    decision.update(mode="NOT_EXECUTED_NO_IMPACT", source_run=run["id"],
+                                    source_head=run["head_sha"], head=ctx[3], base=ctx[4],
+                                    changed_paths=sorted(paths),
+                                    source_artifacts=[{"id":a["id"],"digest":a["digest"]}
+                                        for a in artifacts if not a.get("expired", True)
+                                        and DIGEST.fullmatch(a.get("digest") or "")])
+                    break
+    except Exception as exc:
+        print("Incremental selection unavailable; executing lab:", type(exc).__name__)
+    Path("ci-impact-decision.json").write_text(json.dumps(decision, indent=2)+"\n")
+    output("run_lab", "true" if decision["mode"] == "EXECUTE" else "false")
+    summary("CI impact: "+json.dumps(decision, sort_keys=True))
+def same_native_inputs(old, new):
+    # Compare blob identity, not timestamps or a user-provided assertion.
+    return all(git("rev-parse", old+":"+p) == git("rev-parse", new+":"+p) for p in NATIVE_INPUTS)
+def build_step_passed(jobs, mode):
+    name, step = {
+        "arm64-v8a":("upstream (arm64, arm64-v8a)", "Build native SDK from the same pinned upstream revision"),
+        "x86_64":("upstream (x64, x86_64)", "Build native SDK from the same pinned upstream revision"),
+        "virtual":("virtual-sdk-x64", "Build distinct emulator-only x64 SDK"),
+    }[mode]
+    return any(j["name"] == name and any(s.get("name") == step and s.get("conclusion") == "success"
+               for s in j.get("steps", [])) for j in jobs)
+def sdk_files(z, names, mode):
+    # Only the exact upstream output, with pinned revision and patch plus
+    # a complete per-file SHA256 manifest. No unexpected or executable paths.
+    payload = {"jars/"+x+".jar" for x in ("CHIPController", "CHIPInteractionModel",
+        "OnboardingPayload", "AndroidPlatform", "libMatterJson", "libMatterTlv",
+        "CHIPClusters", "CHIPClusterID")}
+    payload |= {"jni/"+mode+"/"+x for x in ("libCHIPController.so", "libc++_shared.so")}
+    expected = payload | {"LICENSE", "SHA256SUMS", "patch.sha256", "revision.txt"}
+    if {n for n in names if not n.endswith("/")} != expected:
+        raise ValueError("SDK file set")
+    if z.read("revision.txt").decode().strip() != os.environ["CHIP_REV"]:
+        raise ValueError("SDK revision")
+    patch = Path("integrations/matter/android/commissioning-ipk.patch").read_bytes()
+    if z.read("patch.sha256").decode().strip() != hashlib.sha256(patch).hexdigest():
+        raise ValueError("SDK patch")
+    rows = z.read("SHA256SUMS").decode("ascii").splitlines()
+    if len(rows) != len(payload) or not all(re.fullmatch(r"[0-9a-f]{64}  [A-Za-z0-9_./+-]+", x) for x in rows):
+        raise ValueError("SDK manifest")
+    sums = {x[66:]:x[:64] for x in rows}
+    if set(sums) != payload or not all(hashlib.sha256(z.read(p)).hexdigest() == d for p,d in sums.items()):
+        raise ValueError("SDK file hash")
+    if not all(z.read(p).startswith(b"\x7fELF" if p.endswith(".so") else b"PK") for p in payload):
+        raise ValueError("SDK payload format")
+    return {p:z.read(p) for p in expected}
+def restore_native(mode, out):
+    if mode not in {"arm64-v8a","x86_64","virtual"} or out.exists():
+        raise ValueError("invalid native destination")
+    result = None
+    try:
+        ctx = context()
+        if ctx:
+            for run, jobs, artifacts in producers("matter-android-sdk", ctx):
+                if not same_native_inputs(run["head_sha"], ctx[3]) or not build_step_passed(jobs, mode):
+                    continue
+                name = "matter-virtual-native-emulator-only" if mode == "virtual" else "matter-sdk-"+mode
+                artifact = next(a for a in artifacts if a["name"] == name and not a["expired"])
+                # Verify producer identity and digest from official metadata and bytes.
+                meta = api("/actions/artifacts/"+str(artifact["id"]))
+                if (meta["id"] != artifact["id"] or meta["name"] != name or meta["expired"]
+                    or meta["digest"] != artifact["digest"] or meta["workflow_run"]["id"] != run["id"]
+                    or not DIGEST.fullmatch(meta["digest"])):
+                    raise ValueError("artifact provenance mismatch")
+                with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+                    archive = Path(tmp)/"input.zip"
+                    api("/actions/artifacts/"+str(meta["id"])+"/zip", archive)
+                    with checked_zip(archive, meta["digest"][7:]) as z:
+                        names = safe_entries(z)
+                        data = verify_virtual(z, names) if mode == "virtual" else sdk_files(z, names, mode)
+                    target = Path(tmp)/"verified"
+                    target.mkdir()
+                    for p, raw in data.items():
+                        dest = target/p
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(raw)
+                    target.rename(out)
+                result = {"mode":mode,"source_run":run["id"],"source_head":run["head_sha"],
+                          "source_artifact":meta["id"],"sha256":meta["digest"],
+                          "candidate_head":ctx[3],"candidate_application_pass":False}
+                break
+    except Exception as exc:
+        # Never use partially restored or unverified bytes.
+        if out.exists():
+            shutil.rmtree(out)
+        print("Native reuse unavailable; building:", type(exc).__name__)
+    if result:
+        Path("ci-native-reuse.json").write_text(json.dumps(result, indent=2)+"\n")
+        summary("Verified native build reuse only: "+json.dumps(result))
+    output("restored", "true" if result else "false")
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "route" and sys.argv[2] in LABS:
+        route(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "restore-native":
+        restore_native(sys.argv[2], Path(sys.argv[3]))
+    else:
+        raise SystemExit("invalid CI incremental command")

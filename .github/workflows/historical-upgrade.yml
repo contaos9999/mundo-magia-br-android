@@ -15,15 +15,44 @@ on:
       - 'scripts/run_historical_pair.sh'
       - 'scripts/prepare_android_emulator.sh'
       - '.github/workflows/historical-upgrade.yml'
+      - 'scripts/ci_incremental.py'
+      - 'scripts/test_ci_incremental.py'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'core/domain/build.gradle.kts'
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
+  actions: read
 jobs:
+  impact-scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run_lab: ${{ steps.route.outputs.run_lab }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/test_ci_incremental.py
+      - id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_incremental.py route historical-upgrade
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-impact-decision
+          path: ci-impact-decision.json
+          if-no-files-found: error
   build-versions:
-    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    needs: impact-scope
+    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
@@ -94,8 +123,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   upgrade:
-    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
-    needs: build-versions
+    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
+    needs: [impact-scope, build-versions]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:

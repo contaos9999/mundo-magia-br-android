@@ -48,6 +48,13 @@ on:
       - 'app/src/matterSdk/**'
       - 'app/src/noMatterSdk/**'
       - 'app/src/matterSdkAndroidTest/**'
+      - 'scripts/ci_incremental.py'
+      - 'scripts/test_ci_incremental.py'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'core/domain/build.gradle.kts'
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
@@ -59,8 +66,29 @@ env:
   CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
   REUSE_MATTER_EVIDENCE: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 jobs:
+  impact-scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run_lab: ${{ steps.route.outputs.run_lab }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/test_ci_incremental.py
+      - id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_incremental.py route matter-android-sdk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-impact-decision
+          path: ci-impact-decision.json
+          if-no-files-found: error
   attestation-evidence:
-    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    needs: impact-scope
+    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
     concurrency:
       group: matter-production-review-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -125,7 +153,8 @@ jobs:
             ${{ runner.temp }}/mmb-crl-pilot/
           if-no-files-found: error
   java-deps:
-    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && !(github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    needs: impact-scope
+    if: ${{ ((github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && !(github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -146,8 +175,8 @@ jobs:
           path: ${{ runner.temp }}/mmb-matter-java-deps/*.jar
           if-no-files-found: error
   upstream:
-    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && !(github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
-    needs: java-deps
+    if: ${{ ((github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && !(github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
+    needs: [impact-scope, java-deps]
     strategy:
       fail-fast: false
       matrix:
@@ -163,12 +192,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: matter-java-dependencies
           path: ${{ runner.temp }}/mmb-matter-java-deps
+      - name: Restore verified unchanged native inputs
+        id: native-reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_incremental.py restore-native ${{ matrix.abi }} matter-sdk
       - name: Build native SDK from the same pinned upstream revision
+        if: ${{ steps.native-reuse.outputs.restored != 'true' }}
         shell: bash
         env:
           CHIP_CPU: ${{ matrix.cpu }}
@@ -216,9 +252,16 @@ jobs:
           name: matter-sdk-${{ matrix.abi }}
           path: matter-sdk/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.native-reuse.outputs.restored == 'true' }}
+        with:
+          name: ci-native-reuse-${{ matrix.abi }}
+          path: ci-native-reuse.json
+          if-no-files-found: error
+
   virtual-sdk-x64:
-    if: ${{ always() && !cancelled() && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.java-deps.result == 'success' || (needs.java-deps.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
-    needs: java-deps
+    if: ${{ (always() && !cancelled() && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.java-deps.result == 'success' || (needs.java-deps.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
+    needs: [impact-scope, java-deps]
     runs-on: ubuntu-24.04
     container:
       image: ghcr.io/project-chip/chip-build-android@sha256:5cd6396f5426f9a74ab7258f4037c6d63e1b48b3c3c88ccbab20403335ac8f8d
@@ -226,6 +269,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         if: env.REUSE_MATTER_EVIDENCE != 'true'
@@ -237,8 +281,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/reuse_verified_matter_artifact.py virtual matter-virtual-native
-      - name: Build distinct emulator-only x64 SDK
+      - name: Restore verified unchanged native inputs
+        id: native-reuse
         if: env.REUSE_MATTER_EVIDENCE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_incremental.py restore-native virtual matter-virtual-native
+      - name: Build distinct emulator-only x64 SDK
+        if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && steps.native-reuse.outputs.restored != 'true' }}
         shell: bash
         run: bash scripts/build_matter_virtual_android_sdk.sh "$GITHUB_WORKSPACE/matter-virtual-native" "$RUNNER_TEMP/mmb-matter-java-deps"
       - uses: actions/upload-artifact@v4
@@ -246,9 +296,16 @@ jobs:
           name: matter-virtual-native-emulator-only
           path: matter-virtual-native/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.native-reuse.outputs.restored == 'true' }}
+        with:
+          name: ci-native-reuse-virtual
+          path: ci-native-reuse.json
+          if-no-files-found: error
+
   package-and-load:
-    if: ${{ always() && !cancelled() && needs.virtual-sdk-x64.result == 'success' && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.upstream.result == 'success' || (needs.upstream.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
-    needs: [upstream, virtual-sdk-x64]
+    if: ${{ (always() && !cancelled() && needs.virtual-sdk-x64.result == 'success' && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.upstream.result == 'success' || (needs.upstream.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
+    needs: [impact-scope, upstream, virtual-sdk-x64]
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:

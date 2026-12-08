@@ -1,0 +1,17 @@
+name: CI incremental routing validation
+on:
+  push:
+    branches: ['staging/ci-impact-*']
+permissions:
+  contents: read
+jobs:
+  test-routing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test_ci_incremental.py
+      - run: python3 scripts/test_ci_scope.py
+      - run: python3 -m py_compile scripts/ci_incremental.py
