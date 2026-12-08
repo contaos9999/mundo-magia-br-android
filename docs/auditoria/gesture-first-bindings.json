@@ -381,6 +381,126 @@
       "method": "nativeAdmissionAndLinkLossShareTheAuthorityMonitor",
       "scope": "Contrato de admissão do Matter nativo, fixture JVM; teste do SDK e da luz virtual em rota dedicada separado.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-02-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "serialSlotRejectsWrongKindOldLinkAndObsoleteTimeout",
+      "scope": "Slot produtivo de operações GATT, tipo/link/timeout/revogação; Android GATT real e duplicata de mesma característica sem ID não comprovados.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-39-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Driver produtivo: separação de caixa/varinha, comandos e quadros; capacidade física pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-40-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Registro versionado e fixture de driver alternativo do mesmo codec, sem afirmar dispositivo ou codec futuro homologado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-40-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Versão e serviço desconhecidos/ambíguos e comandos incompatíveis recusados.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-007",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Payloads produtivos com seleção de capacidades; não é envio GATT real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-104",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Seleção de serviço, opcode, decode de caixa e recusa de comando de varinha; fixture JVM.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-105",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "LED limitado e veto de vibração/IMU na caixa; efeito físico não observado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-106",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Seleção de driver por serviço e versão; sem descoberta física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-108",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Capacidades e bytes de efeito via driver produtivo; sem hardware.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-109",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Recusa explícita de versão de descritor incompatível; não cobre migração de todos os drivers.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-117",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Fixture alternativa registrada no registry separado; não comprova flag/provedor futuro completo.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-39-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "boxLossDoesNotAuthorizeReplayOrDisableIndependentSimulation",
+      "scope": "Slot limpo, autorização revogada e simulador local independente; sem Android BLE físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-002",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "boxLossDoesNotAuthorizeReplayOrDisableIndependentSimulation",
+      "scope": "Composição JVM de componentes produtivos em fixture de perda da caixa, sem replay e modo local; falta jornada Android.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-36-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "boxLossDoesNotAuthorizeReplayOrDisableIndependentSimulation",
+      "scope": "Simulador continua local, política de transporte recusa Source.SIMULATED; preservar provas Android anteriores.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-022",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03TransportTest",
+      "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
+      "scope": "Fixture de registry alternativo e comandos; não comprova fluxo integrado nem nova varinha física.",
+      "coverage": "PARTIAL"
     }
   ]
 }

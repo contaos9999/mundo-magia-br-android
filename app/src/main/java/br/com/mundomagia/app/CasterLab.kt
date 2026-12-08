@@ -112,6 +112,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private var notify: BluetoothGattCharacteristic?=null
     private var battery: BluetoothGattCharacteristic?=null
     private var pending: Runnable?=null
+    private val operationSlot = GattOperationSlot()
+    private var driver: DriverDescriptor? = null
     private var capture:IndexedImuCapture?=null
     private var captureStart=0L
     private var captureDeadline:Runnable?=null
@@ -169,10 +171,10 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     var lid by mutableStateOf("Desconhecida"); private set
     var presence by mutableStateOf("Desconhecida"); private set
     var usb by mutableStateOf("Desconhecido"); private set
-    private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; busy=false }
+    private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; operationSlot.clear(); busy=false }
     fun reset() {
         clearCentral();connectionContext=null
-        expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); observedLink?.fence?.lose();observedLink=null;gatt=null;imuStream=ImuStream.STOPPED;imuWrite=null; command=null; notify=null; battery=null; kind=null
+        expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); observedLink?.fence?.lose();observedLink=null;gatt=null;imuStream=ImuStream.STOPPED;imuWrite=null; command=null; notify=null; battery=null; kind=null; driver=null
         cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
         lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
@@ -190,7 +192,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             (n.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY)==0||n.getDescriptor(CasterProtocol.cccd)==null){
             status="Características incompatíveis; nenhum comando permitido";return
         }
-        gatt=g;observedLink=ObservedLink(g,PhysicalLinkFence(authority)); kind=k; connectionToken=security.bind(k); command=c; notify=n
+        gatt=g;observedLink=ObservedLink(g,PhysicalLinkFence(authority)); this.driver=driver; kind=k; connectionToken=security.bind(k); command=c; notify=n
         battery=g.getService(CasterProtocol.batteryService)?.getCharacteristic(CasterProtocol.batteryCharacteristic)?.takeIf {
             (it.properties and BluetoothGattCharacteristic.PROPERTY_READ)!=0
         }
@@ -215,14 +217,16 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     fun revoke(){clearCentral();security.revoke();authorized=false;if(gatt!=null)abort()}
     private fun permitted(action:LabAction):Boolean {
         if(!(centralActive()&&security.active(now()))){if(authorized)revoke();return false}
-        return security.allow(action,Source.REAL,now(),subscribed)
+        return driver?.supports(action)==true && security.allow(action,Source.REAL,now(),subscribed)
     }
-    private fun start(message:String, operation:()->Boolean):Boolean {
-        if(busy || gatt==null || !authorized || !centralActive()) return false
+    private fun start(type:GattOperation, message:String, operation:()->Boolean):Boolean {
+        val link=gatt?:return false
+        if(busy || !authorized || !centralActive()) return false
+        val ticket=operationSlot.begin(link,type)?:return false
         busy=true; status=message
         val ok=try { centralTarget?.let{authority.dispatchForContext(centralGrant,ProtectedScope.CASTER_LAB,it,centralContext){transportLive()&&operation()}}==true } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
         if(!ok){clearPending(); abort(); status="Operação recusada; reconecte";return false}
-        pending=Runnable {clearPending();abort();status="Tempo excedido; reconecte sem repetir automaticamente"}
+        pending=Runnable {if(operationSlot.expire(ticket)){clearPending();abort();status="Tempo excedido; reconecte sem repetir automaticamente"}}
         main.postDelayed(pending!!,5000)
         return true
     }
@@ -230,37 +234,38 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     fun subscribe() {
         val g=gatt?:return; val n=notify?:return;val d=n.getDescriptor(CasterProtocol.cccd)?:return
         if(subscribed || !permitted(LabAction.SUBSCRIBE))return
-        start("Habilitando notificações") {
+        start(GattOperation.SUBSCRIBE,"Habilitando notificações") {
             if(!g.setCharacteristicNotification(n,true)) false
             else if(Build.VERSION.SDK_INT>=33) g.writeDescriptor(d,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)==BluetoothStatusCodes.SUCCESS
             else { @Suppress("DEPRECATION") d.value=BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; @Suppress("DEPRECATION") g.writeDescriptor(d) }
         }
     }
     fun onDescriptor(g:BluetoothGatt,d:BluetoothGattDescriptor,code:Int) {
-        if(g!==gatt || !centralActive() || !busy || d.uuid!=CasterProtocol.cccd || d.characteristic!==notify)return
+        if(g!==gatt || !centralActive() || !busy || d.uuid!=CasterProtocol.cccd || d.characteristic!==notify||!operationSlot.complete(g,GattOperation.SUBSCRIBE))return
         subscribed=code==BluetoothGatt.GATT_SUCCESS
         finish(subscribed,"Notificações habilitadas; ainda sem homologação")
     }
     fun readBattery() {
         if(!permitted(LabAction.BATTERY))return
         val g=gatt?:return; val c=battery?:run{status="Serviço padrão de bateria não disponível";return}
-        start("Consultando bateria"){g.readCharacteristic(c)}
+        start(GattOperation.READ_BATTERY,"Consultando bateria"){g.readCharacteristic(c)}
     }
     fun onRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,code:Int) {
-        if(g!==gatt || !centralActive() || !busy || c!==battery)return
+        if(g!==gatt || !centralActive() || !busy || c!==battery||!operationSlot.complete(g,GattOperation.READ_BATTERY))return
         batteryPercent=if(code==BluetoothGatt.GATT_SUCCESS) CasterProtocol.battery(value) else null
         finish(code==BluetoothGatt.GATT_SUCCESS,"Bateria: "+(batteryPercent?.let{"$it%"}?:"formato não reconhecido"))
     }
-    private fun send(action:LabAction,p:ByteArray?):Boolean {
+    private fun send(action:LabAction,boxOpcode:Int?=null):Boolean {
         val g=gatt?:return false;val c=command?:return false
+        val p=driver?.payload(action,boxOpcode)
         if(busy || !subscribed || p==null || !permitted(action))return false
-        return start("Enviando comando de laboratório") {
+        return start(GattOperation.WRITE_COMMAND,"Enviando comando de laboratório") {
             if(Build.VERSION.SDK_INT>=33) g.writeCharacteristic(c,p,BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)==BluetoothStatusCodes.SUCCESS
             else { @Suppress("DEPRECATION") c.writeType=BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE; @Suppress("DEPRECATION") c.value=p; @Suppress("DEPRECATION") g.writeCharacteristic(c) }
         }
     }
     fun onWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,code:Int) {
-        if(g!==gatt || !centralActive() || !busy || c!==command)return
+        if(g!==gatt || !centralActive() || !busy || c!==command||!operationSlot.complete(g,GattOperation.WRITE_COMMAND))return
         val success=code==BluetoothGatt.GATT_SUCCESS
         if(success){
             when(imuWrite){
@@ -272,24 +277,24 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         imuWrite=null
         finish(success,"Envio concluído no Android; efeito físico não confirmado")
     }
-    fun firmwareQuery(){send(LabAction.FIRMWARE,CasterProtocol.firmware())}
+    fun firmwareQuery(){send(LabAction.FIRMWARE)}
     fun startImu(){
         discardSceneIntent()
         if(imuStream!=ImuStream.STOPPED)return
-        if(send(LabAction.IMU_START,kind?.let(CasterProtocol::startImu))){imuStream=ImuStream.STARTING;imuWrite=LabAction.IMU_START}
+        if(send(LabAction.IMU_START)){imuStream=ImuStream.STARTING;imuWrite=LabAction.IMU_START}
     }
     fun stopImu(){
         if(imuStream!=ImuStream.RUNNING)return
-        if(send(LabAction.IMU_STOP,kind?.let(CasterProtocol::stopImu))){imuStream=ImuStream.STOPPING;imuWrite=LabAction.IMU_STOP}
+        if(send(LabAction.IMU_STOP)){imuStream=ImuStream.STOPPING;imuWrite=LabAction.IMU_STOP}
     }
-    fun boxQuery(op:Int){send(LabAction.BOX_STATUS,kind?.let{CasterProtocol.boxRequest(it,op)})}
-    fun ledProbe(){send(LabAction.LED_PROBE,CasterProtocol.ledProbe())}
-    fun clearLed(){send(LabAction.LED_CLEAR,CasterProtocol.clear())}
-    fun vibrate(){send(LabAction.VIBRATION,kind?.let(CasterProtocol::vibrate))}
+    fun boxQuery(op:Int){send(LabAction.BOX_STATUS,op)}
+    fun ledProbe(){send(LabAction.LED_PROBE)}
+    fun clearLed(){send(LabAction.LED_CLEAR)}
+    fun vibrate(){send(LabAction.VIBRATION)}
     fun onNotification(g:BluetoothGatt,c:BluetoothGattCharacteristic,p:ByteArray,receivedAt:Long=now()) {
         if(g!==gatt || c!==notify || !subscribed || !authorized || !(centralActive()&&security.active(now())))return
-        val k=kind?:return
-        when(val report=CasterProtocol.decode(k,p)){
+        val codec=driver?:return
+        when(val report=codec.decode(p)){
             is CasterReport.Firmware -> firmware=report.version
             is CasterReport.Touch -> {contacts=report.all;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0)capture?.invalidate()}
             is CasterReport.NativeSpell -> spell=report.label+" (nativo, somente diagnóstico)"

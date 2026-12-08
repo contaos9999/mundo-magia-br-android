@@ -29,6 +29,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
     private var scanner: BluetoothLeScanner? = null
     private var gatt: BluetoothGatt? = null
+    private var discovering = false
     private var timeout: Runnable? = null
     private var scanTimeout: Runnable? = null
     private val seen = mutableSetOf<String>()
@@ -112,7 +113,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         if(old!=null && callback!=null)try{old.stopScan(callback)}catch(_:SecurityException){}catch(_:IllegalStateException){}
     }
     private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
-    private fun closeGatt(){connecting=false;caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+    private fun closeGatt(){connecting=false;discovering=false;caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
     // The selected device belongs to the original scan/connection context.
     // Cleanup may revoke a Caster grant and advance the central generation.
     internal fun resetLinkForConnection(selectedContext:SecurityContext?):Boolean{
@@ -140,7 +141,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     if(!contextLive()||!allowed()){disconnect();return@post}
                     lastGattStatus=status
                     if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){closeGatt();canReconnect=previous!=null;state="Conexão encerrada (status $status); reconexão manual sem repetir comandos";return@post}
-                    if(newState==BluetoothProfile.STATE_CONNECTED){state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
+                    if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering){discovering=true;state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
                 }}
                 override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
                 override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
@@ -149,9 +150,9 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                 override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray){val received=android.os.SystemClock.elapsedRealtime();val p=value.copyOf();main.post{caster.onNotification(g,c,p,received)}}
                 @Suppress("DEPRECATION") override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){if(android.os.Build.VERSION.SDK_INT<33){val received=android.os.SystemClock.elapsedRealtime();val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onNotification(g,c,p,received)}}}
                 override fun onServicesDiscovered(g:BluetoothGatt,status:Int){main.post{
-                    if(gatt!==g)return@post
+                    if(gatt!==g||!connecting||!discovering)return@post
                     if(!contextLive()||!allowed()){disconnect();return@post}
-                    cancelTimeout();connecting=false
+                    cancelTimeout();connecting=false;discovering=false
                     if(status!=BluetoothGatt.GATT_SUCCESS){closeGatt();canReconnect=previous!=null;state="Falha na descoberta ($status)";return@post}
                     inventory=g.services.flatMap{s->listOf("Serviço ${s.uuid}")+s.characteristics.map{c->"  Característica ${c.uuid} | propriedades ${c.properties}"}}
                     state="GATT descoberto · compatibilidade física pendente";caster.attach(g,linkContext)
@@ -159,7 +160,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             },BluetoothDevice.TRANSPORT_LE)
             gatt=connection;watch()
             if(connection==null){connecting=false;canReconnect=previous!=null;state="Não foi possível conectar";return}
-            timeout=Runnable{closeGatt();canReconnect=previous!=null;state="Tempo de conexão/descoberta excedido"};main.postDelayed(timeout!!,15000)
+            timeout=Runnable{if(gatt===connection&&connecting){closeGatt();canReconnect=previous!=null;state="Tempo de conexão/descoberta excedido"}};main.postDelayed(timeout!!,15000)
         }catch(_:SecurityException){closeGatt();state="Permissão revogada"}
     }
     fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();state="Desconectado"}
