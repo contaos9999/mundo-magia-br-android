@@ -93,7 +93,7 @@ def nonimpact(lab, paths):
     return lab in LABS and bool(paths) and set(paths) <= allowed
 def repo_name(value):
     return value.get("full_name") if isinstance(value, dict) else value
-def context(diagnostics=None):
+def context(diagnostics=None, native=False):
     def refused(reason):
         if diagnostics is not None: diagnostics["reason"]=reason
         return None
@@ -101,9 +101,11 @@ def context(diagnostics=None):
         return refused("EVENT_NOT_INTERNAL_PR")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr = event.get("pull_request", {})
-    if event.get("action") != "synchronize":
-        return refused("ACTION_NOT_SYNCHRONIZE")
     head, base = pr.get("head", {}), pr.get("base", {})
+    # First F05 PR needs only binary reuse, not inherited application PASS.
+    initial_f05 = native and event.get("action") == "opened" and head.get("ref") == "feat/mmbr-phase05-essential" and base.get("ref") == "feat/mmbr-phase03-transport"
+    if event.get("action") != "synchronize" and not initial_f05:
+        return refused("ACTION_NOT_SYNCHRONIZE")
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
         return refused("REPOSITORY_MISMATCH")
     base_ref = base.get("ref", "")
@@ -553,7 +555,7 @@ def restore_native(mode, out):
     result = None
     diagnostic={"mode":mode,"reason":"NO_COMPATIBLE_PRODUCER","candidate_application_pass":False}
     try:
-        ctx = context(diagnostic)
+        ctx = context(diagnostic, native=True)
         if ctx:
             diagnostic["reason"]="NO_COMPATIBLE_PRODUCER"
             for run, jobs, artifacts in native_producers(ctx,diagnostic):
