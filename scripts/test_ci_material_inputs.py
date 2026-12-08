@@ -57,20 +57,26 @@ class Tests(unittest.TestCase):
         source=next(r for r in runs if r["path"]==".github/workflows/android.yml"
                     and r["head_sha"]==ref and r["conclusion"]=="success"
                     and r["head_repository"]["full_name"]==REPO)
-        pr=next(p for p in source["pull_requests"] if p["head"]["sha"]==ref)
+        pr=next(p for p in source["pull_requests"] if p["head"]["ref"]==source["head_branch"])
         head=git("rev-parse","HEAD").decode().strip()
         ctx=(pr["number"],pr["head"]["ref"],pr["base"]["ref"],head,pr["base"]["sha"])
         # Actual GitHub API, jobs, digests and Git ancestry; explicit context
         # only for this staging audit, not a fabricated production PR event.
         with tempfile.TemporaryDirectory() as tmp, patch("ci_incremental.context",return_value=ctx), patch.dict(
                 os.environ,{"GITHUB_OUTPUT":tmp+"/out","GITHUB_STEP_SUMMARY":tmp+"/summary"}):
-            for lab in ("android","security"):
+            for lab in ALL_LABS:
                 route(lab)
                 d=json.loads(Path("ci-impact-decision.json").read_text())
-                self.assertEqual(d["mode"],"NOT_EXECUTED_NO_IMPACT")
-                self.assertEqual(d["source_head"],ref)
+                if lab=="offline-narration":
+                    self.assertIn(d["mode"],{"NOT_EXECUTED_NO_IMPACT","DEFERRED_EXISTING"},d)
+                else:
+                    self.assertEqual(d["mode"],"NOT_EXECUTED_NO_IMPACT",d)
                 self.assertFalse(d["material_pass"])
-                self.assertEqual(len(d["material_sha256"]),64)
+                if d["mode"]=="NOT_EXECUTED_NO_IMPACT":
+                    self.assertEqual(len(d["material_sha256"]),64)
+                    self.assertEqual(len(d["producer_checkout"]),40)
+                else:
+                    self.assertTrue(d["equivalent_active_runs"])
                 Path("ci-impact-"+lab+".json").write_text(json.dumps(d,indent=2)+"\n")
     def test_workflow_topology(self):
         root=Path(__file__).resolve().parents[1]/".github/workflows"

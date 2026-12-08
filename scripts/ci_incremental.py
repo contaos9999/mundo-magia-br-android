@@ -129,10 +129,49 @@ def prior_identity(run, ctx, lab, require_success=True):
         return False
     return any(
         p.get("number") == number and p.get("head", {}).get("ref") == branch
-        and p.get("head", {}).get("sha") == old
         and p.get("base", {}).get("ref") == base_ref
         and p.get("base", {}).get("sha") == base
         for p in run.get("pull_requests", []))
+def checkout_from_log(raw, number):
+    """Require the first actions/checkout of the PR merge ref and full SHA."""
+    if len(raw)>64*1024*1024:
+        raise ValueError("checkout log too large")
+    lines=raw.decode("utf-8","replace").splitlines()
+    # GitHub runner logs timestamp each line. Never parse arbitrary test output
+    # as the checkout: find the first checkout command and its git log result.
+    command="git checkout --progress --force refs/remotes/pull/"+str(number)+"/merge"
+    i=next((i for i,line in enumerate(lines) if "[command]" in line and "git checkout " in line),None)
+    if i is None or command not in lines[i]:
+        return None
+    for k in range(i+1,min(i+80,len(lines)-1)):
+        if "[command]" in lines[k] and "git log -1 --format=%H" in lines[k]:
+            result=lines[k+1].split()[-1] if lines[k+1].split() else ""
+            return result if SHA.fullmatch(result) else None
+    return None
+def checkout_proof(run, jobs, lab, number, base=None):
+    # PR association fields are mutable. The run head_sha and actual checkout
+    # commit are historical. Validate parents and tree against immutable Git data.
+    preferred={"android":"build","security":"dependency-scan",
+               "matter-android-sdk":"package-and-load",
+               "historical-upgrade":"build-versions","offline-narration":"generate-and-verify"}[lab]
+    job=next((j for j in jobs if j["name"]==preferred and j.get("conclusion")=="success"),None)
+    if job is None or not isinstance(job.get("id"),int):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"checkout.log"
+        api("/actions/jobs/"+str(job["id"])+"/logs",path)
+        sha=checkout_from_log(path.read_bytes(),number)
+    if not sha:
+        return None
+    commit=api("/git/commits/"+sha)
+    old=run["head_sha"]
+    parents=[p["sha"] for p in commit["parents"]]
+    if (commit.get("sha")!=sha or len(parents)!=2 or parents[1]!=old
+        or (base is not None and parents[0]!=base) or not is_ancestor(parents[0],old)):
+        return None
+    if commit["tree"]["sha"]!=git("rev-parse",old+"^{tree}").decode().strip():
+        return None
+    return {"checkout":sha,"base":parents[0],"job":job["id"]}
 def material_jobs(lab, jobs):
     required, _ = LABS[lab]
     by_name = {j["name"]: j for j in jobs}
@@ -206,55 +245,72 @@ def explicit_omission(lab, run, ctx, jobs):
             and decision.get("base")==ctx[4] and SHA.fullmatch(decision.get("source_head",""))
             and isinstance(decision.get("source_run"),int)
             and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path])))
-def producers(lab, ctx, block_failures=False):
+def same_material(old,head,lab):
+    allowed=lambda path:nonimpact(lab,[path])
+    return material_signature(old,lab,allowed)==material_signature(head,lab,allowed)
+def producers(lab, ctx, block_failures=False, diagnostics=None):
     query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
     runs = {}
     for path in workflow_sources(lab):
-        # Any unavailable history forces execution rather than silently
-        # overlooking a newer failed attempt in another workflow.
         rows = api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+query)["workflow_runs"]
         for row in rows:
             runs[row["id"]] = row
+    pending=[]
     for run in sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]:
-        if not prior_identity(run, ctx, lab, require_success=False):
+        if not prior_identity(run,ctx,lab,require_success=False):
             continue
-        old = run["head_sha"]
-        if not is_ancestor(ctx[4], old) or not is_ancestor(old, ctx[3]):
+        old=run["head_sha"]
+        if not is_ancestor(ctx[4],old) or not is_ancestor(old,ctx[3]):
             continue
-        rid = run["id"]
-        if run.get("status") != "completed":
+        if not same_material(old,ctx[3],lab):
+            continue
+        rid=run["id"]
+        result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+        if result["total_count"]!=len(result["jobs"]):
             if block_failures:
+                if diagnostics is not None: diagnostics["reason"]="INCOMPLETE_JOB_HISTORY"
                 break
             continue
-        combined = run.get("path") == ".github/workflows/ci-specialized.yml"
-        if not combined and not prior_identity(run, ctx, lab):
+        jobs=lab_jobs(run,lab,result["jobs"])
+        material=[j for j in jobs if is_material_job(lab,j["name"])]
+        bad={"failure","cancelled","timed_out","action_required","startup_failure","stale"}
+        if any(j.get("conclusion") in bad for j in material):
             if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="MATERIAL_FAILURE",blocking_run=rid)
                 break
             continue
-        # Latest execution of each matrix job, including successful jobs not
-        # repeated by a selective retry. Never accept an incomplete matrix.
-        result = api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
-        if result["total_count"] != len(result["jobs"]):
-            if block_failures:
-                break
+        if run.get("status")!="completed":
+            # A duplicate already running on equivalent inputs is not a reason
+            # to discard an older approved execution. If no approved producer
+            # exists, defer rather than launching another duplicate.
+            pending.append(rid)
             continue
-        jobs = lab_jobs(run, lab, result["jobs"])
-        if any(j.get("conclusion") in {"failure","cancelled","timed_out","action_required"} for j in jobs):
-            if block_failures:
-                break
-            continue
-        if not material_jobs(lab, jobs):
+        if not material_jobs(lab,jobs):
             if block_failures and not explicit_omission(lab,run,ctx,jobs):
+                if diagnostics is not None: diagnostics.update(reason="UNPROVEN_COMPLETION",blocking_run=rid)
                 break
             continue
-        if lab == "security" and not dependency_fresh(jobs):
+        if lab=="security" and not dependency_fresh(jobs):
+            if diagnostics is not None: diagnostics["reason"]="DEPENDENCY_EVIDENCE_EXPIRED"
             continue
-        artifacts = api(f"/actions/runs/{rid}/artifacts?per_page=100")
-        if artifacts["total_count"] != len(artifacts["artifacts"]) or not artifacts_valid(lab, artifacts["artifacts"], jobs):
+        artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
             if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
                 break
             continue
-        yield run, jobs, artifacts["artifacts"]
+        proof=checkout_proof(run,jobs,lab,ctx[0],ctx[4])
+        if not proof:
+            if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="CHECKOUT_UNVERIFIED",blocking_run=rid)
+                break
+            continue
+        if diagnostics is not None:
+            diagnostics.update(reason="VERIFIED_MATERIAL_PRODUCER",producer_checkout=proof["checkout"],
+                               producer_checkout_job=proof["job"],equivalent_active_runs=pending)
+        yield run,jobs,artifacts
+    if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
+        diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
 def native_producers(ctx):
     # Binary inputs are independent of PR number. Require a real completed
     # producer from this repository and an ancestor of the current head.
@@ -273,9 +329,9 @@ def native_producers(ctx):
             or not SHA.fullmatch(old) or old==ctx[3] or not is_ancestor(old,ctx[3])):
             continue
         if run.get("event")=="pull_request":
-            if not any(p.get("head",{}).get("sha")==old and
-                       SHA.fullmatch(p.get("base",{}).get("sha","")) and
-                       is_ancestor(p["base"]["sha"],old) for p in run.get("pull_requests",[])):
+            prs=[p for p in run.get("pull_requests",[]) if isinstance(p.get("number"),int)
+                 and p.get("head",{}).get("ref")==run.get("head_branch")]
+            if len(prs)!=1:
                 continue
         elif not (run.get("event")=="push" and run.get("head_branch","").startswith("ci/full/")):
             continue
@@ -285,6 +341,8 @@ def native_producers(ctx):
             continue
         jobs=lab_jobs(run,lab,result["jobs"])
         if not material_jobs(lab,jobs):
+            continue
+        if run.get("event")=="pull_request" and not checkout_proof(run,jobs,lab,prs[0]["number"]):
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
         if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
@@ -299,11 +357,12 @@ def summary(message):
         f.write(message+"\n")
 def route(lab):
     # Default full on every unknown, error, expired reference or missing history.
-    decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False}
+    decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False,"reason":"CONTEXT_INELIGIBLE"}
     try:
         ctx = context()
         if ctx:
-            for run, _, artifacts in producers(lab, ctx, block_failures=True):
+            decision.update(reason="NO_EQUIVALENT_PRODUCER",head=ctx[3],base=ctx[4])
+            for run, _, artifacts in producers(lab, ctx, block_failures=True,diagnostics=decision):
                 paths = changes(run["head_sha"], ctx[3])
                 old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]))
                 new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]))
@@ -316,10 +375,14 @@ def route(lab):
                                         for a in artifacts if not a.get("expired", True)
                                         and DIGEST.fullmatch(a.get("digest") or "")])
                     break
+            if decision["mode"]=="EXECUTE" and decision["reason"]=="EQUIVALENT_EXECUTION_ACTIVE":
+                decision["mode"]="DEFERRED_EXISTING"
     except Exception as exc:
+        decision.update(reason="HISTORY_OR_PROOF_ERROR",error_type=type(exc).__name__)
         print("Incremental selection unavailable; executing lab:", type(exc).__name__)
     Path("ci-impact-decision.json").write_text(json.dumps(decision, indent=2)+"\n")
     output("run_lab", "true" if decision["mode"] == "EXECUTE" else "false")
+    output("deferred", "true" if decision["mode"] == "DEFERRED_EXISTING" else "false")
     summary("CI impact: "+json.dumps(decision, sort_keys=True))
 def same_native_inputs(old, new):
     # Compare blob identity, not timestamps or a user-provided assertion.

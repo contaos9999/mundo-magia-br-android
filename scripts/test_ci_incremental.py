@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
                             material_jobs, artifacts_valid, build_step_passed,
-                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission)
+                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission, checkout_from_log, checkout_proof)
 class ImpactTests(unittest.TestCase):
     def test_allowlist_exact_and_fail_closed(self):
         for lab in LABS:
@@ -36,7 +36,11 @@ class ImpactTests(unittest.TestCase):
              "head_branch":"phase","head_sha":"a"*40,
              "pull_requests":[{"number":24,"head":{"ref":"phase","sha":"a"*40},
                                "base":{"ref":"base","sha":"c"*40}}]}
-        with patch("ci_incremental.api", return_value={"workflow_runs":[run]}), patch("ci_incremental.is_ancestor",return_value=True):
+        def response(path):
+            if "/jobs?" in path:
+                return {"total_count":1,"jobs":[{"name":"generate-and-verify","conclusion":"cancelled"}]}
+            return {"workflow_runs":[run]}
+        with patch("ci_incremental.api", side_effect=response), patch("ci_incremental.is_ancestor",return_value=True), patch("ci_incremental.same_material",return_value=True):
             self.assertEqual(list(producers("offline-narration",ctx,block_failures=True)),[])
     def test_identity(self):
         ctx=(24,"phase","base","b"*40,"c"*40)
@@ -46,10 +50,50 @@ class ImpactTests(unittest.TestCase):
              "pull_requests":[{"number":24,"head":{"ref":"phase","sha":"a"*40},
                                "base":{"ref":"base","sha":"c"*40}}]}
         self.assertTrue(prior_identity(run,ctx,"offline-narration"))
+        # GitHub refreshes the associated PR head after a push. Historical
+        # identity must still use the immutable run head, not that live value.
+        run["pull_requests"][0]["head"]["sha"]="b"*40
+        self.assertTrue(prior_identity(run,ctx,"offline-narration"))
         for key, bad in (("conclusion","cancelled"),("head_repository",{"full_name":"other/repo"}),
                          ("head_sha","b"*40),("pull_requests",[])):
             self.assertFalse(prior_identity(dict(run,**{key:bad}),ctx,"offline-narration"))
         self.assertFalse(prior_identity(run,(24,"phase","base","b"*40,"d"*40),"offline-narration"))
+    def test_checkout_proof_immutable_parents_and_tree(self):
+        old,base,merge,tree="a"*40,"c"*40,"d"*40,"e"*40
+        raw=("2026-12-08T19:00:00Z [command]/usr/bin/git checkout --progress --force refs/remotes/pull/24/merge\n"
+             "2026-12-08T19:00:01Z [command]/usr/bin/git log -1 --format=%H\n"
+             "2026-12-08T19:00:01Z "+merge+"\n").encode()
+        self.assertEqual(checkout_from_log(raw,24),merge)
+        self.assertIsNone(checkout_from_log(raw,25))
+        run={"head_sha":old}
+        jobs=[{"name":"generate-and-verify","id":10,"conclusion":"success"}]
+        commit={"sha":merge,"parents":[{"sha":base},{"sha":old}],"tree":{"sha":tree}}
+        def response(path,output=None):
+            if output is not None:
+                output.write_bytes(raw)
+                return None
+            return commit
+        with patch("ci_incremental.api",side_effect=response),patch("ci_incremental.is_ancestor",return_value=True),patch("ci_incremental.git",return_value=tree.encode()+b"\n"):
+            self.assertEqual(checkout_proof(run,jobs,"offline-narration",24,base)["checkout"],merge)
+            self.assertIsNone(checkout_proof(run,jobs,"offline-narration",24,"f"*40))
+            commit["parents"][1]["sha"]="b"*40
+            self.assertIsNone(checkout_proof(run,jobs,"offline-narration",24,base))
+    def test_equivalent_active_run_deferred_without_producer(self):
+        ctx=(24,"phase","base","b"*40,"c"*40)
+        run={"id":101,"event":"pull_request","status":"in_progress","conclusion":None,
+             "path":".github/workflows/offline-narration.yml","head_repository":{"full_name":REPO},
+             "head_branch":"phase","head_sha":"a"*40,
+             "pull_requests":[{"number":24,"head":{"ref":"phase","sha":"b"*40},
+                               "base":{"ref":"base","sha":"c"*40}}]}
+        def response(path):
+            if "/jobs?" in path:
+                return {"total_count":1,"jobs":[{"name":"generate-and-verify","conclusion":None}]}
+            return {"workflow_runs":[run]}
+        d={"reason":"NO_EQUIVALENT_PRODUCER"}
+        with patch("ci_incremental.api",side_effect=response),patch("ci_incremental.is_ancestor",return_value=True),patch("ci_incremental.same_material",return_value=True):
+            self.assertEqual(list(producers("offline-narration",ctx,block_failures=True,diagnostics=d)),[])
+        self.assertEqual(d["reason"],"EQUIVALENT_EXECUTION_ACTIVE")
+        self.assertEqual(d["equivalent_active_runs"],[101])
     def test_material_and_expired_artifacts(self):
         jobs=[{"name":"generate-and-verify","conclusion":"success"}]
         self.assertTrue(material_jobs("offline-narration",jobs))

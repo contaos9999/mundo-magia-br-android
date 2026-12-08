@@ -5,8 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read
@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run_android: ${{ steps.select.outputs.run_android }}
+      deferred: ${{ steps.incremental.outputs.deferred }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,6 +67,14 @@ jobs:
           sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
           python3 scripts/audit_baseline.py "$RUNNER_TEMP/campaign-cases.csv"
           python3 scripts/classify_remaining.py "$RUNNER_TEMP/execution-routes.csv"
+  evidence-pending:
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.deferred == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "::error::Equivalent material execution still active; no duplicate build started."
+          exit 1
   build:
     needs: ci-scope
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}

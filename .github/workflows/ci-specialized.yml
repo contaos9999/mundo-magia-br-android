@@ -6,8 +6,8 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: specialized-router-${{ github.event.pull_request.number }}-${{ (github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
-  cancel-in-progress: ${{ github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 jobs:
   scope:
     if: ${{ github.event.action != 'labeled' || github.event.label.name == 'ci:full' }}
@@ -15,8 +15,11 @@ jobs:
     timeout-minutes: 10
     outputs:
       matter-android-sdk: ${{ steps.matter-android-sdk.outputs.run_lab }}
+      matter-android-sdk-deferred: ${{ steps.matter-android-sdk.outputs.deferred }}
       offline-narration: ${{ steps.offline-narration.outputs.run_lab }}
+      offline-narration-deferred: ${{ steps.offline-narration.outputs.deferred }}
       historical-upgrade: ${{ steps.historical-upgrade.outputs.run_lab }}
+      historical-upgrade-deferred: ${{ steps.historical-upgrade.outputs.deferred }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,6 +51,14 @@ jobs:
           name: ci-specialized-decisions
           path: ci-impact/
           if-no-files-found: error
+  evidence-pending:
+    needs: scope
+    if: ${{ needs.scope.outputs.matter-android-sdk-deferred == 'true' || needs.scope.outputs.offline-narration-deferred == 'true' || needs.scope.outputs.historical-upgrade-deferred == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "::error::Equivalent material execution still active; no duplicate laboratory started."
+          exit 1
   matter-android-sdk:
     needs: scope
     if: ${{ needs.scope.result == 'success' && needs.scope.outputs.matter-android-sdk == 'true' }}

@@ -78,7 +78,7 @@ def recipe(source, lab, native=False):
     elif lab == "security":
         required = ("dependency-scan",)
     else:
-        required = tuple(n for n in jobs if n not in {"ci-scope","impact-scope"})
+        required = tuple(n for n in jobs if n not in {"ci-scope","impact-scope","evidence-pending"})
     if not required or not set(required) <= jobs.keys():
         raise ValueError("missing material jobs")
     return "\n".join(header + [part for name in required for part in

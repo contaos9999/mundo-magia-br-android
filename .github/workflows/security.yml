@@ -5,8 +5,8 @@ on:
     branches: [main, 'ci/full/**']
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
   actions: read
@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run_lab: ${{ steps.route.outputs.run_lab }}
+      deferred: ${{ steps.route.outputs.deferred }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,6 +32,14 @@ jobs:
           name: ci-impact-decision
           path: ci-impact-decision.json
           if-no-files-found: error
+  evidence-pending:
+    needs: impact-scope
+    if: ${{ needs.impact-scope.outputs.deferred == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          echo "::error::Equivalent dependency execution still active; no duplicate dependency scan started."
+          exit 1
   secret-scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15

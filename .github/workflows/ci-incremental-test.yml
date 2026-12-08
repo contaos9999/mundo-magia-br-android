@@ -8,7 +8,7 @@ permissions:
 jobs:
   test-routing:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,13 +18,13 @@ jobs:
       - run: python3 scripts/test_ci_scope.py
       - name: Prove material signatures on the real parent and staged candidate
         run: MMB_MATERIAL_REFERENCE=$(git rev-parse HEAD^) python3 scripts/test_ci_material_inputs.py
-      - name: Audit real previously executed Android and security producers
-        if: ${{ github.ref == 'refs/heads/staging/ci-impact-5aba215' }}
+      - name: Audit all real producers after PR head advancement
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: MMB_AUDIT_REFERENCE=$(git rev-parse HEAD~2) python3 scripts/test_ci_material_inputs.py
+        run: MMB_AUDIT_REFERENCE=$(git rev-parse HEAD~3) python3 scripts/test_ci_material_inputs.py
       - uses: actions/upload-artifact@v4
-        if: ${{ github.ref == 'refs/heads/staging/ci-impact-5aba215' }}
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
         with:
           name: ci-real-producer-audit
           path: ci-impact-*.json
