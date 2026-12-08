@@ -30,6 +30,40 @@ class AdvancedLocalTest{
         assertEquals(model(2),vault.read());assertTrue(vault.rollback());assertEquals(model(1),vault.read())
     }finally{ctx.deleteSharedPreferences("physical_model_"+profile)}
  }
+ @Test fun modelCalibrationAssociationSurvivesReopenAndRollbackWithoutUpgradingLegacyModel() {
+    val context=ApplicationProvider.getApplicationContext<Context>()
+    val first=UUID.randomUUID().toString()
+    val second=UUID.randomUUID().toString()
+    val a=PhysicalImuCalibration(listOf(1.0,2.0,3.0),listOf(0.0,0.0,1000.0),10.0)
+    val b=a.copy(gravity=listOf(1000.0,0.0,0.0))
+    val rows=LabGesture.entries.associateWith{g->ImuFeature(List(96){i->if(i%6==g.ordinal).8 else 0.0})}
+    try {
+        val vault=PhysicalModelVault(context,first)
+        val legacy=PhysicalTemplateModel(1,rows)
+        assertTrue(vault.save(legacy))
+        assertEquals(legacy,PhysicalModelVault(context,first).read())
+        assertFalse(checkNotNull(vault.read()).compatibleWith(a))
+        val model=PhysicalTemplateModel(2,rows,a)
+        assertTrue(vault.save(model))
+        assertTrue(vault.saveCalibration(b))
+        val reopened=PhysicalModelVault(context,first)
+        assertEquals(model,reopened.read())
+        assertEquals(b,reopened.readCalibration())
+        assertFalse(checkNotNull(reopened.read()).compatibleWith(b))
+        assertTrue(checkNotNull(reopened.read()).compatibleWith(a))
+        val encrypted=context.getSharedPreferences("physical_model_"+first,Context.MODE_PRIVATE).getString("active",null)
+        assertNotNull(encrypted)
+        assertFalse(encrypted.orEmpty().contains("calibration"))
+        assertTrue(context.getSharedPreferences("physical_model_"+second,Context.MODE_PRIVATE).edit().putString("active",encrypted).commit())
+        assertThrows(javax.crypto.AEADBadTagException::class.java){PhysicalModelVault(context,second).read()}
+        assertTrue(reopened.rollback())
+        assertEquals(legacy,reopened.read())
+        assertFalse(checkNotNull(reopened.read()).compatibleWith(a))
+    } finally {
+        context.deleteSharedPreferences("physical_model_"+first)
+        context.deleteSharedPreferences("physical_model_"+second)
+    }
+ }
  @Test fun stationaryCalibrationPersistsEncryptedForOnlyItsWandBinding() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val first = UUID.randomUUID().toString()

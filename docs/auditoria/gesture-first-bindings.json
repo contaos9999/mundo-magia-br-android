@@ -677,6 +677,78 @@
       "method": "protectedSettingsRejectWrongPinWithoutChangingPolicy",
       "scope": "Sem PIN válido, nenhuma autorização Caster; contexto anterior revogado e política protegida inalterada.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-03-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "rejectsMixedTimingMaskedRestAndLongReceiptStall",
+      "scope": "Rejeita mistura de timestamps, oscilação mascarada na média, lacuna temporal e modelo/calibração incompatíveis; não mede relógio físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-006",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "rejectsMixedTimingMaskedRestAndLongReceiptStall",
+      "scope": "Captura indexada consome referência estacionária, rejeita divergência de orientação e ausência de calibração do modelo.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-04-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "reservedRawImuCorpusReportsSixClassesAndUnknowns",
+      "scope": "Corpus sintético reservado de seis classes em unidades brutas, pipeline real de feature/classificador, matriz de confusão e hash; não é corpus físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-04-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "reservedRawImuCorpusReportsSixClassesAndUnknowns",
+      "scope": "300 sinais negativos gerados com seed, rejeição medida; não comprova movimentos casuais de pessoas reais.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-03",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "reservedRawImuCorpusReportsSixClassesAndUnknowns",
+      "scope": "Macro recall de 120 sinais IMU gerados, 20 por classe; sem dados por jogador/faixa etária.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-04",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "reservedRawImuCorpusReportsSixClassesAndUnknowns",
+      "scope": "Taxa de falso positivo no corpus negativo gerado; não substitui campanha física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-05",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase04ImuTest",
+      "method": "reservedRawImuCorpusReportsSixClassesAndUnknowns",
+      "scope": "p50/p95 do processamento de feature e classificação em JVM; não é latência BLE ou Android de referência.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-03-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+      "method": "modelCalibrationAssociationSurvivesReopenAndRollbackWithoutUpgradingLegacyModel",
+      "scope": "Cofre Android persiste modelo e referência cifrados, recusa transposição de vínculo e preserva legado/rollback; sem varinha física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-006",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+      "method": "modelCalibrationAssociationSurvivesReopenAndRollbackWithoutUpgradingLegacyModel",
+      "scope": "Calibração de treino persistida com modelo, nova pose não autoriza modelo incompatível, legado não recebe referência fictícia.",
+      "coverage": "PARTIAL"
     }
   ]
 }

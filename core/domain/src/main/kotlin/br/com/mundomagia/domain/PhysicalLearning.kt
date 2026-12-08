@@ -20,7 +20,9 @@ data class PhysicalImuCalibration(
 
     fun matchesStart(rest: List<ImuSample>, observedIntervalMs: Double?): Boolean {
         if (rest.size < 4 || observedIntervalMs == null) return false
-        return accepts(averagedAxes(rest, gyro = true), averagedAxes(rest, gyro = false), observedIntervalMs)
+        val bias = averagedAxes(rest, gyro = true)
+        val reference = averagedAxes(rest, gyro = false)
+        return stableRest(rest, bias, reference) && accepts(bias, reference, observedIntervalMs)
     }
 
     fun accepts(other: PhysicalImuCalibration): Boolean = accepts(other.gyroBias, other.gravity, other.intervalMs)
@@ -43,6 +45,14 @@ private fun ImuSample.axes(gyro: Boolean) = if (gyro) listOf(gx, gy, gz) else li
 private fun averagedAxes(samples: List<ImuSample>, gyro: Boolean) =
     (0..2).map { axis -> samples.map { it.axes(gyro)[axis] }.average() }
 
+private fun stableRest(data: List<ImuSample>, bias: List<Double>, reference: List<Double>): Boolean {
+    val magnitude = reference.norm()
+    return magnitude >= 128 && data.all { sample ->
+        sample.axes(true).zip(bias).all { (raw, center) -> abs(raw - center) <= 32 } &&
+            sample.axes(false).zip(reference).map { (raw, center) -> raw - center }.norm() <= magnitude * .08
+    }
+}
+
 class IndexedImuCapture{
     private val samples=mutableListOf<ImuSample>()
     private var next:Int?=null
@@ -52,6 +62,7 @@ class IndexedImuCapture{
     private var lastArrival: Long? = null
     private var firstPacketSize = 0
     private var timedPackets = 0
+    private val receiptGaps = mutableListOf<Pair<Long, Int>>()
     fun invalidate(){invalid=true;samples.clear()}
     private fun unsaturated(s:ImuSample)=listOf(s.gx,s.gy,s.gz,s.ax,s.ay,s.az).all{it in -32767..32766}
     fun append(packet:CasterReport.Imu,allContacts:Boolean,receivedAtMs:Long?=null){
@@ -60,11 +71,23 @@ class IndexedImuCapture{
         // indeterminate; normalizing a clipped value would make it look valid.
         if(!allContacts||packet.firstIndex !in 0..65535||packet.samples.isEmpty()||samples.size+packet.samples.size>512||
             (next!=null&&next!=packet.firstIndex)||packet.samples.any{!unsaturated(it)}){invalidate();return}
+        // A capture is either wholly timed or wholly untimed (diagnostic fixtures).
+        if (samples.isNotEmpty() && (receivedAtMs != null) != (firstArrival != null)) {
+            invalidate()
+            return
+        }
         if (receivedAtMs != null) {
             val previous = lastArrival
             if (receivedAtMs < 0 || (previous != null && receivedAtMs < previous)) {
                 invalidate()
                 return
+            }
+            if (previous != null) {
+                if (receivedAtMs - checkNotNull(firstArrival) > 10_000) {
+                    invalidate()
+                    return
+                }
+                receiptGaps += (receivedAtMs - previous) to packet.samples.size
             }
             if (firstArrival == null) {
                 firstArrival = receivedAtMs
@@ -81,7 +104,10 @@ class IndexedImuCapture{
         val start = firstArrival ?: return null
         val end = lastArrival ?: return null
         if (timedPackets < 3 || end - start < 120 || samples.size <= firstPacketSize) return null
-        return ((end - start).toDouble() / (samples.size - firstPacketSize)).takeIf { it in 1.0..100.0 }
+        val interval = (end - start).toDouble() / (samples.size - firstPacketSize)
+        // Receipt timing is not a hardware sampling clock. Permit batching and
+        // conservative jitter, but reject a long stall hidden by the mean.
+        return interval.takeIf { it in 1.0..100.0 && receiptGaps.all { (gap, size) -> gap <= 100 + 3 * interval * size } }
     }
 
     private fun consume(minimum: Int): List<ImuSample>? {
@@ -98,13 +124,7 @@ class IndexedImuCapture{
         if (interval == null) return null
         val bias = averagedAxes(data, gyro = true)
         val reference = averagedAxes(data, gyro = false)
-        val magnitude = reference.norm()
-        if (magnitude < 128) return null
-        val stable = data.all { sample ->
-            sample.axes(true).zip(bias).all { (raw, center) -> abs(raw - center) <= 32 } &&
-                sample.axes(false).zip(reference).map { (raw, center) -> raw - center }.norm() <= magnitude * .08
-        }
-        return if (stable) PhysicalImuCalibration(bias, reference, interval) else null
+        return if (stableRest(data, bias, reference)) PhysicalImuCalibration(bias, reference, interval) else null
     }
 
     fun finishTimed(calibration: PhysicalImuCalibration): TimedImuFeature? {
@@ -133,8 +153,10 @@ class IndexedImuCapture{
     }
 }
 data class PhysicalExample(val label:LabGesture?,val feature:ImuFeature)
-data class PhysicalTemplateModel(val version:Int,val templates:Map<LabGesture,ImuFeature>){
+data class PhysicalTemplateModel(val version:Int,val templates:Map<LabGesture,ImuFeature>,val calibration:PhysicalImuCalibration?=null){
     init{require(version>0&&templates.keys==LabGesture.entries.toSet())}
+    fun compatibleWith(reference:PhysicalImuCalibration?):Boolean =
+        calibration != null && reference != null && calibration.accepts(reference)
 }
 object PhysicalTemplateLearning{
     private fun distance(a:ImuFeature,b:ImuFeature)=a.values.zip(b.values).map{(x,y)->abs(x-y)}.average()
@@ -142,7 +164,7 @@ object PhysicalTemplateLearning{
         val r=m.templates.map{(g,v)->g to distance(v,f)}.sortedBy{it.second}
         return r.first().first.takeIf{r[0].second<=.12&&r[1].second-r[0].second>=.04}
     }
-    fun propose(previous:PhysicalTemplateModel?,training:List<PhysicalExample>,validation:List<PhysicalExample>):PhysicalTemplateModel?{
+    fun propose(previous:PhysicalTemplateModel?,training:List<PhysicalExample>,validation:List<PhysicalExample>,calibration:PhysicalImuCalibration?=null):PhysicalTemplateModel?{
         fun adequate(s:List<PhysicalExample>)=s.size in 18..120&&s.count{it.label==null}>=6&&LabGesture.entries.all{g->s.count{it.label==g}>=2}
         if(!adequate(training)||!adequate(validation)||previous?.version==Int.MAX_VALUE)return null
         // Reject exact feature reuse across sets, including duplicates within a set.
@@ -152,7 +174,7 @@ object PhysicalTemplateLearning{
             val rows=training.filter{it.label==g}
             ImuFeature((0..95).map{i->rows.map{it.feature.values[i]}.average()})
         }
-        val model=PhysicalTemplateModel((previous?.version?:0)+1,templates)
+        val model=PhysicalTemplateModel((previous?.version?:0)+1,templates,calibration)
         if(validation.any{classify(model,it.feature)!=it.label})return null
         // Acceptance is diagnostic only; no certified physical baseline or production route.
         if(previous!=null&&validation.count{classify(model,it.feature)==it.label}<validation.count{classify(previous,it.feature)==it.label})return null

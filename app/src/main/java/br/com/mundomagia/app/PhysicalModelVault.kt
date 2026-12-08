@@ -50,30 +50,37 @@ class PhysicalModelVault(context:Context,profile:String){
     private fun encode(m: PhysicalTemplateModel): String = seal(
         JSONObject().put("version", m.version).put("templates", JSONObject().apply {
             m.templates.forEach { (gesture, feature) -> put(gesture.name, JSONArray(feature.values)) }
-        }),
+        }).apply { m.calibration?.let { put("calibration", calibrationJson(it)) } },
         id,
     )
     private fun decode(value: String): PhysicalTemplateModel {
         val json = open(value, id)
         val rows = json.getJSONObject("templates")
+        require(json.keys().asSequence().toSet() == if (json.has("calibration")) setOf("version","templates","calibration") else setOf("version","templates"))
+        require(rows.keys().asSequence().toSet() == LabGesture.entries.map { it.name }.toSet())
         return PhysicalTemplateModel(json.getInt("version"), LabGesture.entries.associateWith { gesture ->
             val samples = rows.getJSONArray(gesture.name)
             require(samples.length() == 96)
             ImuFeature((0..95).map(samples::getDouble))
+        }, json.optJSONObject("calibration")?.let(::decodeCalibration).also {
+            require(!json.has("calibration") || it != null)
         })
     }
-    internal fun saveCalibration(calibration: PhysicalImuCalibration): Boolean {
-        val json = JSONObject()
+    private fun calibrationJson(calibration: PhysicalImuCalibration): JSONObject = JSONObject()
             .put("version", 1)
             .put("gyro", JSONArray(calibration.gyroBias))
             .put("gravity", JSONArray(calibration.gravity))
             .put("intervalMs", calibration.intervalMs)
-        return prefs.edit().putString("stationary_calibration", seal(json, "$id/calibration/1")).commit()
-    }
+
+    internal fun saveCalibration(calibration: PhysicalImuCalibration): Boolean =
+        prefs.edit().putString("stationary_calibration", seal(calibrationJson(calibration), "$id/calibration/1")).commit()
+
     internal fun readCalibration(): PhysicalImuCalibration? {
         val stored = prefs.getString("stationary_calibration", null) ?: return null
-        val json = open(stored, "$id/calibration/1")
-        require(json.getInt("version") == 1)
+        return decodeCalibration(open(stored, "$id/calibration/1"))
+    }
+    private fun decodeCalibration(json: JSONObject): PhysicalImuCalibration {
+        require(json.keys().asSequence().toSet() == setOf("version","gyro","gravity","intervalMs") && json.getInt("version") == 1)
         fun axes(name: String): List<Double> {
             val array = json.getJSONArray(name)
             require(array.length() == 3)
