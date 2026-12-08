@@ -8,10 +8,11 @@ case "${1:-}" in
   "") mode=--adventure-cast-only ;;
   --adventure-and-offline-only) mode=--adventure-only ;;
   --wand-only) mode=wand-only ;;
+  --f04-offline-only) mode=f04-offline ;;
   *) exit 2 ;;
 esac
 suite_rc=0
-if [[ "$mode" != wand-only ]]; then
+if [[ "$mode" != wand-only && "$mode" != f04-offline ]]; then
   bash scripts/run_homeassistant_lab.sh "$mode" || suite_rc=$?
 fi
 
@@ -65,7 +66,7 @@ for tools in iptables ip6tables; do
   adb -s "$serial" shell "$tools -w 5 -S $fence" > "$out/fence-$tools.txt"
 done
 adb -s "$serial" shell am force-stop com.google.android.inputmethod.latin
-if [[ "$mode" == wand-only ]]; then
+if [[ "$mode" == wand-only || "$mode" == f04-offline ]]; then
   # Let any connection from Android boot drain while the host builds the APKs.
   bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
 fi
@@ -75,4 +76,21 @@ wand_rc=0
 timeout 120s bash scripts/capture_offline_case.sh "$serial" "$runner" \
   'br.com.mundomagia.app.MainNavigationTest#virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture' "$out/wand-capture" "$out/capture-backend/command.txt" || wand_rc=$?
 printf 'wand_capture_exit=%s\n' "$wand_rc" >> "$out/joined-status.txt"
-(( suite_rc == 0 && cast_rc == 0 && wand_rc == 0 ))
+offline_rc=0
+if [[ "$mode" == f04-offline ]]; then
+  printf 'checkout=%s\nrun=%s\nattempt=%s\n' "$(git rev-parse HEAD)" "${GITHUB_RUN_ID:-local}" "${GITHUB_RUN_ATTEMPT:-local}" > "$out/f04-provenance.txt"
+  sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >> "$out/f04-provenance.txt"
+  # Capture each exact method under the existing dual-stack fence and positive
+  # control. The simulation is intentionally not proof of a physical BLE link.
+  for test in \
+    'br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated' \
+    'br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay' \
+    'br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied'; do
+    method="${test##*#}"
+    code=0
+    timeout 180s bash scripts/capture_offline_case.sh "$serial" "$runner" "$test" "$out/$method" "$out/capture-backend/command.txt" || code=$?
+    printf '%s exit=%s\n' "$test" "$code" >> "$out/f04-offline-index.txt"
+    if (( code != 0 )); then offline_rc=1; fi
+  done
+fi
+(( suite_rc == 0 && cast_rc == 0 && wand_rc == 0 && offline_rc == 0 ))
