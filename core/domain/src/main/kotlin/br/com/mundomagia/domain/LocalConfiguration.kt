@@ -19,9 +19,17 @@ data class DiagnosticReport private constructor(
     val firmware: String?, val scanError: Int?, val gattStatus: Int?,
     val physicalVerification: Boolean = false
 ) {
+    /** Declared codec capabilities, not a hardware attestation. */
+    val driver: DriverDescriptor? get() =
+        kind?.takeIf { mode == DiagnosticMode.PHYSICAL_LAB }?.let {
+            DriverRegistry.builtIn.resolve(setOf(it.uuid(1)))
+        }
     companion object {
+        const val CURRENT_SCHEMA = 2
         fun create(mode: DiagnosticMode, androidApi: Int, kind: CasterKind?, subscribed: Boolean,
-                   battery: Int?, firmware: String?, scanError: Int?, gattStatus: Int?): DiagnosticReport {
+                   battery: Int?, firmware: String?, scanError: Int?, gattStatus: Int?,
+                   schemaVersion: Int = CURRENT_SCHEMA): DiagnosticReport {
+            require(schemaVersion in 1..CURRENT_SCHEMA)
             val real = mode == DiagnosticMode.PHYSICAL_LAB
             val detected = if(real) kind else null
             val stage = when {
@@ -29,7 +37,7 @@ data class DiagnosticReport private constructor(
                 subscribed -> ConnectionStage.NOTIFICATIONS_ENABLED
                 else -> ConnectionStage.GATT_IDENTIFIED
             }
-            return DiagnosticReport(1,mode,androidApi.coerceIn(1,999),stage,detected,
+            return DiagnosticReport(schemaVersion,mode,androidApi.coerceIn(1,999),stage,detected,
                 battery?.takeIf { detected != null && it in 0..100 },
                 firmware?.takeIf { detected != null && it.length <= 32 && it.matches(Regex("[0-9]{1,3}(\\.[0-9]{1,3}){0,7}")) },
                 scanError?.takeIf { real && it in 1..255 },gattStatus?.takeIf { real && it in 0..65535 })

@@ -565,6 +565,86 @@
       "method": "deterministicFaultsAndReconnectNeverReplayOrChangeSource",
       "scope": "Timeout e falha virtual limpam sessão e pendências, sem replay; Android GATT real pendente.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-02-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03DriverJourneyTest",
+      "method": "versionedDriverToRawImuCalibrationClassificationAndLocalEffect",
+      "scope": "Seleção de serviços e inscrição no transporte virtual, rejeição de indisponibilidade/versão; descoberta e conexão BLE Android real permanecem distintas.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-004",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03DriverJourneyTest",
+      "method": "versionedDriverToRawImuCalibrationClassificationAndLocalEffect",
+      "scope": "Bytes do protocolo via driver e transporte virtual → IndexedImuCapture → calibração estacionária, rejeição de duplicata e orientação incompatível.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-005",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03DriverJourneyTest",
+      "method": "versionedDriverToRawImuCalibrationClassificationAndLocalEffect",
+      "scope": "Bytes IMU via driver/decoder → captura/calibração → classificação real, origem simulada preservada.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-107",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03DriverJourneyTest",
+      "method": "versionedDriverToRawImuCalibrationClassificationAndLocalEffect",
+      "scope": "Dois registros de driver do mesmo codec produzem feature e classificação equivalentes; novo hardware e codec futuro não testados.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-117",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03DriverJourneyTest",
+      "method": "versionedDriverToRawImuCalibrationClassificationAndLocalEffect",
+      "scope": "Registro alternativo virtual ausente/presente, indisponibilidade, versão e ambiguidade recusadas; não é seleção de novo driver físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-022",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.Phase03DriverJourneyTest",
+      "method": "versionedDriverToRawImuCalibrationClassificationAndLocalEffect",
+      "scope": "Jornada virtual de dois serviços do mesmo codec, IMU, classificação, efeito local e perda sem replay; nova varinha real e regressão física pendentes.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-34-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+      "method": "versionedDriverDiagnosticsDescribeDeclaredCapabilitiesAndRejectForgedFields",
+      "scope": "Exportação do diagnóstico versão 2 com bateria, firmware, falhas e capacidades declaradas do driver; simulador sem campos físicos e esquema 1 preservado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-097",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+      "method": "versionedDriverDiagnosticsDescribeDeclaredCapabilitiesAndRejectForgedFields",
+      "scope": "Diagnóstico consome identidade tipada do driver, capacidades e telemetria sanitizada de fixture; não prova conexão física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-34-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+      "method": "versionedDriverDiagnosticsDescribeDeclaredCapabilitiesAndRejectForgedFields",
+      "scope": "Rejeita campos de driver forjados mesmo com hash recalculado, zero bytes escritos; versão 1 continua verificável.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-109",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+      "method": "versionedDriverDiagnosticsDescribeDeclaredCapabilitiesAndRejectForgedFields",
+      "scope": "Versão declarada do codec exportada, esquema histórico aceito, versões forjadas recusadas; não prova migração de drivers físicos.",
+      "coverage": "PARTIAL"
     }
   ]
 }

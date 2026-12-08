@@ -6,7 +6,7 @@ enum class VirtualCompletion { COMPLETED, FAILED, TIMEOUT }
 data class VirtualCasterObservation(val connection:Long,val report:CasterReport) {
     val source:Source get() = Source.SIMULATED
 }
-class VirtualCasterTransport : WandTransport {
+class VirtualCasterTransport(private val registry:DriverRegistry=DriverRegistry.builtIn) : WandTransport {
     private data class Pending(val action:LabAction,val start:Long,val due:Long,val fault:VirtualFault)
     private var driver:DriverDescriptor?=null
     private var pending:Pending?=null
@@ -22,10 +22,14 @@ class VirtualCasterTransport : WandTransport {
     val deviceKind get() = driver?.kind
     val source:Source get() = Source.SIMULATED
 
-    fun connect(kind:CasterKind,schemaVersion:Int=1,available:Boolean=true):Boolean {
+    fun connect(kind:CasterKind,schemaVersion:Int=1,available:Boolean=true):Boolean =
+        connectServices(setOf(kind.uuid(1)),schemaVersion,available)
+
+    /** Alternative registries are local fixtures, never installed into the physical lab. */
+    fun connectServices(services:Set<java.util.UUID>,schemaVersion:Int=1,available:Boolean=true):Boolean {
         disconnect()
         if(!available)return false
-        driver=DriverRegistry.builtIn.resolve(setOf(kind.uuid(1)),schemaVersion)
+        driver=registry.resolve(services,schemaVersion)
         return connected
     }
     override fun capabilities():Set<Capability> = when(deviceKind) {

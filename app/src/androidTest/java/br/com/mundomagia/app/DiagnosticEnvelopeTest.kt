@@ -36,6 +36,59 @@ class DiagnosticEnvelopeTest{
         }finally{file.delete();a.revokeAll()}
     }
 
+    @Test fun versionedDriverDiagnosticsDescribeDeclaredCapabilitiesAndRejectForgedFields(){
+        fun report(kind:CasterKind?,mode:DiagnosticMode=DiagnosticMode.PHYSICAL_LAB,version:Int=2)=
+            DiagnosticReport.create(mode,35,kind,true,82,"1.2.3",2,133,version)
+        fun body(raw:String)=JSONObject(JSONObject(raw).getString("payloadJson")).getJSONObject("report")
+        val wand=DiagnosticEnvelope.encode(report(CasterKind.WAND))
+        val box=DiagnosticEnvelope.encode(report(CasterKind.BOX))
+        val simulated=DiagnosticEnvelope.encode(report(CasterKind.WAND,DiagnosticMode.SIMULATOR))
+        val missing=DiagnosticEnvelope.encode(report(null))
+        for(raw in listOf(wand,box,simulated,missing))assertTrue(DiagnosticEnvelope.verify(raw))
+        assertEquals(2,body(wand).getInt("schemaVersion"))
+        assertEquals("caster-wand",body(wand).getString("driverId"))
+        assertEquals(1,body(wand).getInt("protocolSchemaVersion"))
+        assertEquals(82,body(wand).getInt("batteryPercent"))
+        assertEquals("1.2.3",body(wand).getString("firmware"))
+        assertEquals(2,body(wand).getInt("scanError"))
+        assertEquals(133,body(wand).getInt("gattStatus"))
+        fun actions(raw:String):Set<String>{
+            val array=body(raw).getJSONArray("declaredDriverActions")
+            return (0 until array.length()).map{array.getString(it)}.toSet()
+        }
+        assertTrue("IMU_START" in actions(wand))
+        assertTrue("VIBRATION" in actions(wand))
+        assertFalse("BOX_STATUS" in actions(wand))
+        assertTrue("BOX_STATUS" in actions(box))
+        assertFalse("IMU_START" in actions(box))
+        assertFalse("VIBRATION" in actions(box))
+        for(raw in listOf(simulated,missing)){
+            assertTrue(body(raw).isNull("driverId"))
+            assertTrue(body(raw).isNull("protocolSchemaVersion"))
+            assertTrue(actions(raw).isEmpty())
+        }
+        val legacy=DiagnosticEnvelope.encode(report(CasterKind.WAND,version=1))
+        assertTrue(DiagnosticEnvelope.verify(legacy))
+        assertFalse(body(legacy).has("driverId"))
+        fun forge(raw:String,field:String,value:Any):String {
+            val root=JSONObject(raw)
+            val payload=JSONObject(root.getString("payloadJson"))
+            payload.getJSONObject("report").put(field,value)
+            val serialized=payload.toString()
+            val hash=MessageDigest.getInstance("SHA-256").digest(serialized.toByteArray(Charsets.UTF_8))
+                .joinToString(""){"%02x".format(it.toInt() and 255)}
+            return root.put("payloadJson",serialized).put("payloadSha256",hash).toString()
+        }
+        for(bad in listOf(forge(wand,"driverId","device-secret"),forge(wand,"protocolSchemaVersion",99),
+            forge(box,"declaredDriverActions",org.json.JSONArray(listOf("VIBRATION"))),
+            forge(simulated,"driverId","caster-wand"),forge(wand,"schemaVersion",99))){
+            assertFalse(DiagnosticEnvelope.verify(bad))
+            val out=java.io.ByteArrayOutputStream()
+            assertTrue(runCatching{DiagnosticEnvelope.write(out,bad)}.isFailure)
+            assertEquals(0,out.size())
+        }
+    }
+
     @Test fun realAndSimulatedExportsCarryHashAndSanitizedProvenance(){
         val poison="token=example-secret; MAC=11:22:33:44:55:66; PIN=123456"
         val report=DiagnosticReport.create(DiagnosticMode.PHYSICAL_LAB,33,CasterKind.entries.first(),true,82,poison,2,133)

@@ -3,13 +3,19 @@ import br.com.mundomagia.domain.*
 import org.json.JSONObject
 fun DiagnosticReport.toSanitizedJson():String {
     // Rebuild even a copied in-memory report through the strict sanitization boundary.
-    val safe=DiagnosticReport.create(mode,androidApi,kind,connection==br.com.mundomagia.domain.ConnectionStage.NOTIFICATIONS_ENABLED,battery,firmware,scanError,gattStatus)
+    val safe=DiagnosticReport.create(mode,androidApi,kind,connection==br.com.mundomagia.domain.ConnectionStage.NOTIFICATIONS_ENABLED,battery,firmware,scanError,gattStatus,schemaVersion)
     return JSONObject().apply {
     put("schemaVersion",safe.schemaVersion);put("mode",safe.mode.name);put("androidApi",safe.androidApi)
     put("connection",safe.connection.name);put("deviceKind",safe.kind?.name?:JSONObject.NULL)
     put("batteryPercent",safe.battery?:JSONObject.NULL);put("firmware",safe.firmware?:JSONObject.NULL)
     put("scanError",safe.scanError?:JSONObject.NULL);put("gattStatus",safe.gattStatus?:JSONObject.NULL)
     put("physicalVerification",safe.physicalVerification)
+    if(safe.schemaVersion>=2){
+        val driver=safe.driver
+        put("driverId",driver?.id?:JSONObject.NULL)
+        put("protocolSchemaVersion",driver?.schemaVersion?:JSONObject.NULL)
+        put("declaredDriverActions",org.json.JSONArray(LabAction.entries.filter { driver?.supports(it)==true }.map { it.name }))
+    }
 }.toString(2)
 }
 
@@ -56,11 +62,17 @@ object DiagnosticEnvelope{
         val safe=DiagnosticReport.create(
             br.com.mundomagia.domain.DiagnosticMode.valueOf(data.getString("mode")),data.getInt("androidApi"),
             value("deviceKind")?.let{br.com.mundomagia.domain.CasterKind.valueOf(it)},
-            data.getString("connection")=="NOTIFICATIONS_ENABLED",number("batteryPercent"),value("firmware"),number("scanError"),number("gattStatus")
+            data.getString("connection")=="NOTIFICATIONS_ENABLED",number("batteryPercent"),value("firmware"),number("scanError"),number("gattStatus"),
+            number("schemaVersion")?:error("Missing schema")
         )
         val canonical=JSONObject(safe.toSanitizedJson())
         require(data.keys().asSequence().toSet()==canonical.keys().asSequence().toSet())
-        require(data.keys().asSequence().all{data.get(it)==canonical.get(it)})
+        require(data.keys().asSequence().all{
+            val actual=data.get(it)
+            val expectedValue=canonical.get(it)
+            if(expectedValue is org.json.JSONArray)actual is org.json.JSONArray&&actual.toString()==expectedValue.toString()
+            else actual==expectedValue
+        })
         true
     }.getOrDefault(false)
 }
