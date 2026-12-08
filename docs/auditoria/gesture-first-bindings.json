@@ -501,6 +501,70 @@
       "method": "driverRoutesOnlyVersionedCompatibleCommandsAndReports",
       "scope": "Fixture de registry alternativo e comandos; não comprova fluxo integrado nem nova varinha física.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-36-01",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.VirtualCasterTransportTest",
+      "method": "deterministicFaultsAndReconnectNeverReplayOrChangeSource",
+      "scope": "Transporte virtual com conexão, bateria, latência, falha, timeout e origem imutável; não é GATT.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-36-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.VirtualCasterTransportTest",
+      "method": "boxAndWandUseSameCodecButNeverHaveRealCapabilities",
+      "scope": "Codec comum com capacidades e origem simulada, sem porta física; regressão da autoridade separada.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-002",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "virtualProtocolBoxAbsenceAndDisconnectKeepSimulationLocal",
+      "scope": "Jornada real de UI com caixa virtual, ausência/perda, reconexão deliberada, LED local, diagnóstico rotulado e parada; perda BLE física não exercitada.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-39-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "virtualProtocolBoxAbsenceAndDisconnectKeepSimulationLocal",
+      "scope": "Caixa indisponível em transporte virtual não impede simulação de varinha, parada limpa.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-097",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "virtualProtocolBoxAbsenceAndDisconnectKeepSimulationLocal",
+      "scope": "Diagnóstico sanitizado exportável e origem simulada durante jornada de transporte virtual; telemetria física pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-104",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.VirtualCasterTransportTest",
+      "method": "boxAndWandUseSameCodecButNeverHaveRealCapabilities",
+      "scope": "Estados e comandos de caixa passam pelo codec comum; fixture não hardware.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-105",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.VirtualCasterTransportTest",
+      "method": "boxAndWandUseSameCodecButNeverHaveRealCapabilities",
+      "scope": "Efeito local em caixa virtual e veto de ações exclusivas da varinha.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-02-02",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.VirtualCasterTransportTest",
+      "method": "deterministicFaultsAndReconnectNeverReplayOrChangeSource",
+      "scope": "Timeout e falha virtual limpam sessão e pendências, sem replay; Android GATT real pendente.",
+      "coverage": "PARTIAL"
     }
   ]
 }

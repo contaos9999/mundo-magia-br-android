@@ -383,6 +383,36 @@ class MainNavigationTest {
         compose.onNodeWithText("Gesto desconhecido ou abaixo da sensibilidade").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun virtualProtocolBoxAbsenceAndDisconnectKeepSimulationLocal() {
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        fun tap(label:String)=compose.onNodeWithText(label).performScrollTo().performClick()
+        fun shown(label:String)=compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        tap("Laboratório de protocolo simulado")
+        tap("Conectar caixa virtual")
+        shown("Caixa virtual conectada")
+        tap("Testar LED do protocolo virtual")
+        shown("LED do protocolo virtual confirmado")
+        tap("Simular perda da conexão")
+        shown("Protocolo simulado desconectado")
+        compose.onNodeWithText("Testar LED do protocolo virtual").assertIsNotEnabled()
+        tap("Simular caixa ausente")
+        shown("Dispositivo simulado indisponível")
+        tap("Conectar varinha virtual")
+        shown("Varinha virtual conectada")
+        tap("Testar LED do protocolo virtual")
+        shown("LED do protocolo virtual confirmado")
+        val diagnostic=compose.runOnIdle { checkNotNull(compose.activity.prepareDiagnosticExport(DiagnosticMode.SIMULATOR)) }
+        assertTrue(DiagnosticEnvelope.verify(diagnostic))
+        val body=org.json.JSONObject(org.json.JSONObject(diagnostic).getString("payloadJson")).getJSONObject("report")
+        assertEquals("SIMULATOR",body.getString("mode"))
+        assertFalse(body.getBoolean("physicalVerification"))
+        assertTrue(body.isNull("deviceKind"))
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        tap("Laboratório de protocolo simulado")
+        shown("Protocolo simulado desconectado")
+        compose.onNodeWithText("Testar LED do protocolo virtual").assertIsNotEnabled()
+    }
+
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
         val school = "Perfis, livro e escola"
         val stop = "Parar tudo, inclusive programação"

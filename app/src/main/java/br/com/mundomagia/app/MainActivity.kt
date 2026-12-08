@@ -151,6 +151,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
                                         OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                                         Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                                        key(stopEpoch){VirtualCasterPanel()}
                                         LocalSpeechPanel(speech)
                                         HorizontalDivider()
                                         IndependentV1Panel(
