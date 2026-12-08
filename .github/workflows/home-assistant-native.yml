@@ -1,7 +1,7 @@
 name: Android to Home Assistant laboratory
 on:
   push:
-    branches: ['ci/full/**']
+    branches: ['ci/full/**', 'evidence/rnf13-process-death-83a0845']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,9 +48,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/run_homeassistant_lab.sh
+          script: bash -c 'if [[ "$GITHUB_REF" == "refs/heads/evidence/rnf13-process-death-83a0845" ]]; then bash scripts/run_rnf13_process_death_lab.sh; else bash scripts/run_homeassistant_lab.sh; fi'
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.ref != 'refs/heads/evidence/rnf13-process-death-83a0845'
         with:
           name: home-assistant-android-evidence
           path: |
@@ -57,3 +58,10 @@ jobs:
             alexa-ha-evidence.txt
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/evidence/rnf13-process-death-83a0845'
+        with:
+          name: rnf13-process-death-evidence
+          path: rnf13-results/
+          if-no-files-found: error
