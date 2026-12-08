@@ -9,6 +9,11 @@ class ScopeTests(unittest.TestCase):
     def test_documentation_only(self):
         self.assertTrue(documentation_only("feat/advanced-independent", ["AGENTS.md", "docs/auditoria/AUDITORIA_FASE_01.md"]))
 
+    def test_intermediate_phase_documentation_only(self):
+        self.assertTrue(documentation_only("feat/mmbr-phase03-transport", ["README.md"]))
+        self.assertTrue(documentation_only("feat/mmbr-phase04-gesture", ["README.md"]))
+        self.assertFalse(documentation_only("feat/mmbr-phase04-gesture", ["README.md", "app/src/main/A.kt"]))
+
     def test_required_main_never_skips(self):
         self.assertFalse(documentation_only("main", ["README.md"]))
         self.assertFalse(documentation_only("unknown", ["README.md"]))
@@ -60,7 +65,14 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 header = (workflows / (name + ".yml")).read_text().split("\nconcurrency:", 1)[0]
                 self.assertNotIn("ready_for_review", header)
-                self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
+                if name in ("historical-upgrade","matter-android-sdk","offline-narration"):
+                    self.assertNotIn("pull_request:", header)
+                    self.assertIn("workflow_call:", header)
+                    router=(workflows/"ci-specialized.yml").read_text()
+                    self.assertIn("types: [opened, synchronize, reopened, labeled]",router)
+                    self.assertIn("uses: ./.github/workflows/"+name+".yml",router)
+                else:
+                    self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
                 self.assertIn("workflow_dispatch:", header)
                 self.assertIn("'ci/full/**'", header)
         for name in ("android", "security"):

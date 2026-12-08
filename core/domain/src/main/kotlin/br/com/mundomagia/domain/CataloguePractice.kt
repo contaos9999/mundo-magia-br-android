@@ -66,7 +66,12 @@ object CatalogueGuides {
 }
 enum class CatalogueInput { TRACE, STEP_CHOICE }
 enum class CataloguePracticeResult { STEP_ACCEPTED, COMPLETED, RETRY, CLOSED }
-class CataloguePractice(val spellId:String, private val profileId:String, private val started:Long,val input:CatalogueInput=CatalogueInput.TRACE){
+class CataloguePractice internal constructor(val spellId:String, private val profileId:String,
+    private val started:Long,val input:CatalogueInput,
+    private val recognize:(GestureTrace,MotionCalibration?,Long,Double)->Candidate?){
+    constructor(spellId:String,profileId:String,started:Long,input:CatalogueInput=CatalogueInput.TRACE):
+        this(spellId,profileId,started,input,TrajectoryRecognizer::recognize)
+    val attemptId=java.util.UUID.randomUUID().toString()
     val steps=CatalogueGuides.entries.getValue(spellId)
     init{require(profileId.isNotBlank()&&started>=0)}
     var completedSteps=0;private set
@@ -85,13 +90,22 @@ class CataloguePractice(val spellId:String, private val profileId:String, privat
         if(input!=CatalogueInput.STEP_CHOICE||profile!=profileId||gesture!=expected||lastAcceptedAt?.let{now<=it}==true)return CataloguePracticeResult.RETRY
         return advance(now)
     }
-    fun submit(trace:GestureTrace,now:Long,confidence:Double):CataloguePracticeResult{
+    /** Only a fully recognized trace sequence may contribute gesture practice rows. */
+    fun completedTrace(profile:String):List<LabGesture>? =
+        steps.toList().takeIf { closed && input==CatalogueInput.TRACE && profile==profileId && completedSteps==steps.size }
+
+    fun submit(trace:GestureTrace,now:Long,confidence:Double,
+        calibration:MotionCalibration?=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))):CataloguePracticeResult{
         if(closed||now<started||now-started>=60000){cancel();return CataloguePracticeResult.CLOSED}
         if(input!=CatalogueInput.TRACE||trace.profile!=profileId||trace.source!=Source.SIMULATED||trace.points.isEmpty()||
             trace.points.first().t<started||lastAcceptedAt?.let{trace.points.first().t<=it}==true)return CataloguePracticeResult.RETRY
-        val cal=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
-        val candidate=TrajectoryRecognizer.recognize(trace,cal,now,confidence)
-        if(candidate.spellId!=expected?.id)return CataloguePracticeResult.RETRY
+        // The producer and consumer both validate the calibration. The
+        // internal seam permits adversarial contract tests, never public injection.
+        if(calibration==null||!calibration.valid()||calibration.profile!=trace.profile||
+            calibration.source!=trace.source)return CataloguePracticeResult.RETRY
+        val target=expected?:return CataloguePracticeResult.RETRY
+        val candidate=recognize(trace,calibration,now,confidence)
+        if(candidate?.matches(target,confidence)!=true)return CataloguePracticeResult.RETRY
         return advance(now)
     }
 }

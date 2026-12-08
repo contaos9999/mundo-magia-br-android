@@ -8,7 +8,10 @@ data class Vector3(val x:Double,val y:Double,val z:Double) {
     operator fun minus(other:Vector3)=Vector3(x-other.x,y-other.y,z-other.z)
 }
 data class MotionSample(val t:Long,val gyro:Vector3,val accel:Vector3)
-data class MotionCalibration(val profile:String,val source:Source,val gravity:Vector3,val bias:Vector3,val intervalMs:Double)
+data class MotionCalibration(val profile:String,val source:Source,val gravity:Vector3,val bias:Vector3,val intervalMs:Double,val schemaVersion:Int=1){
+    fun valid()=schemaVersion==1 && profile.isNotBlank() && gravity.finite() && bias.finite() &&
+        gravity.norm() in .8..1.2 && bias.norm()<=.15 && intervalMs in 5.0..100.0
+}
 object MotionCalibrator {
     fun calibrate(profile:String,source:Source,samples:List<MotionSample>):MotionCalibration? {
         if(profile.isBlank() || samples.size !in 20..500 || samples.any{it.t<0||!it.gyro.finite()||!it.accel.finite()})return null
@@ -53,7 +56,7 @@ object TrajectoryRecognizer {
     fun recognize(trace:GestureTrace,calibration:MotionCalibration?,now:Long,minConfidence:Double):Candidate {
         fun unknown(reason:String)=Candidate(null,0.0,reason)
         // Real sensor timestamps/orientation must be validated before enabling physical classification.
-        if(trace.source!=Source.SIMULATED || calibration==null || calibration.source!=trace.source || calibration.profile!=trace.profile)return unknown("Calibração ou origem não validada")
+        if(trace.source!=Source.SIMULATED || calibration==null || !calibration.valid() || calibration.source!=trace.source || calibration.profile!=trace.profile)return unknown("Calibração ou origem não validada")
         val p=trace.points
         if(!trace.allContacts || p.size !in 5..300 || p.any{it.t<0||!it.x.isFinite()||!it.y.isFinite()} ||
             p.zipWithNext().any{(a,b)->b.t-a.t !in 5..200})return unknown("Toque ou amostras inválidos")

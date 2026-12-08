@@ -1,0 +1,612 @@
+"""Fail-closed incremental lab routing and verified native build reuse.
+
+No skipped lab becomes material PASS. A fresh cumulative campaign is mandatory
+under the canonical governance. Only same-repository intermediate PRs qualify.
+"""
+from datetime import datetime, timezone, timedelta
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from urllib.parse import urlencode
+
+from reuse_verified_matter_artifact import api, checked_zip, safe_entries, verify_virtual
+from ci_material_inputs import material_signature, native_signature, SPECIALIZED, git_command
+
+REPO = "contaos9999/mundo-magia-br-android"
+SHA = re.compile(r"^[0-9a-f]{40}$")
+DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
+MAX_RUNS = 15
+LABS = {
+    "android": (("build", "android-instrumented (31)", "android-instrumented (33)",
+                 "android-instrumented (34)", "android-instrumented (35)", "case-audit"),
+                ("consolidated-case-evidence", "case-evidence-jvm",
+                 "android-test-results-31", "android-test-results-33",
+                 "android-test-results-34", "android-test-results-35")),
+    "security": (("dependency-scan",), ("security-dependency-report",)),
+    "matter-android-sdk": (
+        ("attestation-evidence", "java-deps", "upstream (arm64, arm64-v8a)",
+         "upstream (x64, x86_64)", "virtual-sdk-x64", "package-and-load"),
+        ("embedded-sdk-evidence", "matter-production-paa-review",
+         "matter-sdk-arm64-v8a", "matter-sdk-x86_64",
+         "matter-virtual-native-emulator-only")),
+    "offline-narration": (("generate-and-verify",), ("offline-narration-evidence",)),
+    "historical-upgrade": (("build-versions",), ("historical-test-apks-not-for-distribution",)),
+}
+# Exact, reviewed paths; no general exclusion of runtime code, unknown paths,
+# manifests, security policy, CI files, dependency locks, matrices or schemas.
+SAFE_DOCS = frozenset({"README.md", "docs/auditoria/AUDITORIA_FASE_01.md"})
+DOMAIN_TEST = "core/domain/src/test/kotlin/br/com/mundomagia/domain/"
+ANDROID_TEST = "app/src/androidTest/java/br/com/mundomagia/app/"
+GESTURE_TESTS = frozenset(
+    DOMAIN_TEST + name for name in (
+        "Phase04ImuTest.kt", "CataloguePracticeTest.kt", "PhysicalGestureHandoffTest.kt"))
+GESTURE_TESTS |= frozenset(
+    ANDROID_TEST + name for name in ("CatalogueLumosJourneyTest.kt", "GestureGameJourneyTest.kt"))
+# These are separate Matter review scripts, not consumed by the default
+# Android/narration build or historical upgrade harness.
+MATTER_REVIEW = frozenset("scripts/" + name for name in (
+    "test_matter_crl_validation.py", "test_review_matter_crl_pilot.py",
+    "test_audit_matter_revocation_signers.py", "test_review_matter_pai_status.py",
+    "test_review_matter_device_revocation.py"))
+# Reviewed Kotlin changes do not alter the static Maven coordinates declared
+# in the Gradle configuration. CodeQL and secret scanning still execute.
+DOMAIN_MAIN = "core/domain/src/main/kotlin/br/com/mundomagia/domain/"
+APP_MAIN = "app/src/main/java/br/com/mundomagia/app/"
+DEPENDENCY_NEUTRAL = frozenset(DOMAIN_MAIN + n for n in (
+    "MotionTraining.kt", "CataloguePractice.kt", "GestureSpellSession.kt", "PhysicalLearning.kt"
+)) | frozenset(APP_MAIN + n for n in (
+    "CasterLab.kt", "CataloguePracticePanel.kt", "IndependentV1Panel.kt", "ProfileScope.kt"
+))
+NATIVE_INPUTS = (
+    "scripts/prepare_matter_android_java_deps.py",
+    "scripts/matter-android-java-deps.sha256",
+    "scripts/build_matter_virtual_android_sdk.sh",
+    "scripts/assemble_matter_android_sdk.py",
+    "integrations/matter/android/commissioning-ipk.patch",
+    "scripts/reuse_verified_matter_artifact.py",
+)
+def git(*args):
+    return subprocess.check_output(git_command(*args), stderr=subprocess.PIPE)
+def is_ancestor(a, b):
+    result=subprocess.run(git_command("merge-base", "--is-ancestor", a, b),
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    if result.returncode not in (0,1):
+        raise ValueError("git ancestry check failed")
+    return result.returncode == 0
+def changes(a, b):
+    raw = git("diff", "--no-renames", "--name-only", "-z", a, b, "--")
+    return {x.decode("utf-8", "strict") for x in raw.split(b"\0") if x}
+def nonimpact(lab, paths):
+    allowed = SAFE_DOCS | GESTURE_TESTS
+    if lab == "android":
+        allowed = SAFE_DOCS
+    if lab == "security":
+        allowed |= DEPENDENCY_NEUTRAL
+    if lab in ("offline-narration", "historical-upgrade"):
+        allowed |= MATTER_REVIEW
+    return lab in LABS and bool(paths) and set(paths) <= allowed
+def repo_name(value):
+    return value.get("full_name") if isinstance(value, dict) else value
+def context(diagnostics=None):
+    def refused(reason):
+        if diagnostics is not None: diagnostics["reason"]=reason
+        return None
+    if os.getenv("GITHUB_REPOSITORY") != REPO or os.getenv("GITHUB_EVENT_NAME") != "pull_request":
+        return refused("EVENT_NOT_INTERNAL_PR")
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    pr = event.get("pull_request", {})
+    if event.get("action") != "synchronize":
+        return refused("ACTION_NOT_SYNCHRONIZE")
+    head, base = pr.get("head", {}), pr.get("base", {})
+    if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
+        return refused("REPOSITORY_MISMATCH")
+    base_ref = base.get("ref", "")
+    if (not (base_ref == "feat/advanced-independent" or re.fullmatch(r"feat/mmbr-[a-z0-9][a-z0-9-]*", base_ref))
+            or "ci:full" in {x["name"] for x in pr.get("labels", [])}):
+        return refused("BASE_OR_FULL_CAMPAIGN")
+    hs, bs = head.get("sha", ""), base.get("sha", "")
+    if not SHA.fullmatch(hs) or not SHA.fullmatch(bs):
+        return refused("INVALID_EVENT_SHA")
+    if not is_ancestor(bs, hs):
+        return refused("BASE_NOT_ANCESTOR")
+    if git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
+        return refused("CHECKOUT_TREE_MISMATCH")
+    if diagnostics is not None: diagnostics["reason"]="CONTEXT_VERIFIED"
+    return (pr["number"], head["ref"], base["ref"], hs, bs)
+def workflow_sources(lab):
+    direct = ".github/workflows/"+lab+".yml"
+    return (direct, ".github/workflows/ci-specialized.yml") if lab in SPECIALIZED else (direct,)
+def lab_jobs(run, lab, jobs):
+    if run.get("path") != ".github/workflows/ci-specialized.yml":
+        return jobs
+    prefix = lab+" / "
+    return [dict(j, name=j["name"][len(prefix):]) for j in jobs if j["name"].startswith(prefix)]
+def prior_identity(run, ctx, lab, require_success=True):
+    number, branch, base_ref, head, base = ctx
+    old = run.get("head_sha", "")
+    if (run.get("event") != "pull_request" or (require_success and (
+        run.get("status") != "completed" or run.get("conclusion") != "success"))
+        or run.get("path") not in workflow_sources(lab)
+        or repo_name(run.get("head_repository")) != REPO
+        or run.get("head_branch") != branch or not SHA.fullmatch(old) or old == head):
+        return False
+    return any(
+        p.get("number") == number and p.get("head", {}).get("ref") == branch
+        and p.get("base", {}).get("ref") == base_ref
+        and p.get("base", {}).get("sha") == base
+        for p in run.get("pull_requests", []))
+def checkout_from_log(raw, number):
+    """Require the first actions/checkout of the PR merge ref and full SHA."""
+    if len(raw)>64*1024*1024:
+        raise ValueError("checkout log too large")
+    lines=raw.decode("utf-8","replace").splitlines()
+    # GitHub runner logs timestamp each line. Never parse arbitrary test output
+    # as the checkout: find the first checkout command and its git log result.
+    command="git checkout --progress --force refs/remotes/pull/"+str(number)+"/merge"
+    i=next((i for i,line in enumerate(lines) if "[command]" in line and "git checkout " in line),None)
+    if i is None or command not in lines[i]:
+        return None
+    for k in range(i+1,min(i+80,len(lines)-1)):
+        if "[command]" in lines[k] and "git log -1 --format=%H" in lines[k]:
+            result=lines[k+1].split()[-1] if lines[k+1].split() else ""
+            return result if SHA.fullmatch(result) else None
+    return None
+def checkout_proof(run, jobs, lab, number, base=None):
+    # PR association fields are mutable. The run head_sha and actual checkout
+    # commit are historical. Validate parents and tree against immutable Git data.
+    preferred={"android":"build","security":"dependency-scan",
+               "matter-android-sdk":"package-and-load",
+               "historical-upgrade":"build-versions","offline-narration":"generate-and-verify"}[lab]
+    job=next((j for j in jobs if j["name"]==preferred and j.get("conclusion")=="success"),None)
+    if job is None or not isinstance(job.get("id"),int):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"checkout.log"
+        api("/actions/jobs/"+str(job["id"])+"/logs",path)
+        sha=checkout_from_log(path.read_bytes(),number)
+    if not sha:
+        return None
+    commit=api("/git/commits/"+sha)
+    old=run["head_sha"]
+    parents=[p["sha"] for p in commit["parents"]]
+    if (commit.get("sha")!=sha or len(parents)!=2 or parents[1]!=old
+        or (base is not None and parents[0]!=base) or not is_ancestor(parents[0],old)):
+        return None
+    if commit["tree"]["sha"]!=git("rev-parse",old+"^{tree}").decode().strip():
+        return None
+    return {"checkout":sha,"base":parents[0],"job":job["id"]}
+def material_jobs(lab, jobs):
+    required, _ = LABS[lab]
+    by_name = {j["name"]: j for j in jobs}
+    if len(by_name) != len(jobs) or not all(
+        name in by_name and by_name[name].get("conclusion") == "success" for name in required):
+        return False
+    if lab == "historical-upgrade":
+        pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
+        expected={"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")" for p in pairs}
+        upgrades = {j["name"] for j in jobs if j["name"].startswith("upgrade (") and j.get("conclusion") == "success"}
+        return bool(expected) and upgrades == expected
+    return True
+def dependency_fresh(jobs, now=None):
+    now = now or datetime.now(timezone.utc)
+    try:
+        job = next(j for j in jobs if j["name"] == "dependency-scan")
+        completed = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
+        return job["conclusion"] == "success" and timedelta(0) <= now-completed <= timedelta(hours=24)
+    except (StopIteration, KeyError, TypeError, ValueError):
+        return False
+def artifacts_valid(lab, artifacts, jobs):
+    _, names = LABS[lab]
+    valid = [a for a in artifacts if not a.get("expired", True) and DIGEST.fullmatch(a.get("digest") or "")]
+    found = {a["name"]: a for a in valid}
+    required = set(names)
+    if lab == "historical-upgrade":
+        required |= {"historical-upgrade-"+p["id"] for p in json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]}
+    if not required <= found.keys() or any(sum(a["name"] == n for a in valid) != 1 for n in required):
+        return False
+    if lab == "historical-upgrade":
+        return sum(n.startswith("historical-upgrade-") for n in found) == sum(
+            j["name"].startswith("upgrade (") for j in jobs)
+    return True
+def android_retry_artifacts(run,jobs,inventory,proof):
+    """Recover only the artifacts selected by the successful cumulative auditor.
+    Duplicate names after a selective retry are legitimate, never pick newest ID.
+    The authoritative audit already checked raw archive bytes; bind its manifest
+    to actual producer history, uploads, checkout, attempt and archive digest.
+    """
+    from fetch_case_evidence import select_producers, artifact_ids, time, PRODUCERS
+    attempt=run.get("run_attempt",0)
+    if not isinstance(attempt,int) or not 2<=attempt<=20:
+        raise ValueError("invalid Android retry attempt")
+    rid=run["id"]
+    head=run["head_sha"]
+    def log(job):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"job.log"
+            api("/actions/jobs/"+str(job["id"])+"/logs",dest)
+            return dest.read_text(errors="replace")
+    history=[]
+    for n in range(1,attempt+1):
+        page=api(f"/actions/runs/{rid}/attempts/{n}/jobs?per_page=100")
+        if page["total_count"]!=len(page["jobs"]):
+            raise ValueError("incomplete retry history")
+        history.append(page["jobs"])
+    selected=select_producers(history,str(rid),head)
+    audit=[j for j in jobs if j["name"]=="case-audit" and j.get("conclusion")=="success"]
+    if len(audit)!=1:
+        raise ValueError("missing unique successful case audit")
+    audit=audit[0]
+    # Exact upload from the successful case-audit, not a name-based guess.
+    pattern=re.compile(r"(\S+) Artifact consolidated-case-evidence has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
+    hits=[match for line in log(audit).splitlines() if (match:=pattern.fullmatch(line))]
+    if len(hits)!=1:
+        raise ValueError("missing unique audit upload")
+    stamp,size,identifier=hits[0].groups()
+    size,identifier=int(size),int(identifier)
+    if not any(step.get("name")=="Run actions/upload-artifact@v4" and step.get("conclusion")=="success"
+               and time(step["started_at"])<=time(stamp)<time(step["completed_at"])+timedelta(seconds=1)
+               for step in audit["steps"]):
+        raise ValueError("audit upload outside successful step")
+    by_id={a["id"]:a for a in inventory}
+    if len(by_id)!=len(inventory):
+        raise ValueError("duplicate artifact IDs")
+    a=by_id[identifier]
+    def check(a,name,job,size):
+        origin=a.get("workflow_run",{})
+        if (a.get("name")!=name or a.get("expired",True) or not DIGEST.fullmatch(a.get("digest") or "")
+            or a.get("size_in_bytes")!=size or not 0<size<=64*1024*1024
+            or origin.get("id")!=rid or origin.get("head_sha")!=head
+            or origin.get("repository_id")!=run["repository"]["id"]
+            or not time(job["started_at"])<=time(a["created_at"])<=time(job["completed_at"])+timedelta(seconds=1)):
+            raise ValueError("artifact identity or time mismatch")
+    check(a,"consolidated-case-evidence",audit,size)
+    meta=api("/actions/artifacts/"+str(identifier))
+    if any(meta.get(key)!=a.get(key) for key in ("id","name","digest","size_in_bytes","expired","workflow_run")):
+        raise ValueError("audit metadata mismatch")
+    with tempfile.TemporaryDirectory() as tmp:
+        archive=Path(tmp)/"audit.zip"
+        api("/actions/artifacts/"+str(identifier)+"/zip",archive)
+        if archive.stat().st_size!=size:
+            raise ValueError("audit size mismatch")
+        with checked_zip(archive,a["digest"][7:]) as z:
+            if "evidence/producer-provenance.json" not in safe_entries(z):
+                raise ValueError("audit provenance absent")
+            manifest=json.loads(z.read("evidence/producer-provenance.json"))
+            adjudication=json.loads(z.read("material-adjudication.json"))
+    expected={"head":head,"base":proof["base"],"testedCheckout":proof["checkout"],
+              "eventSha":proof["checkout"],"run":str(rid),"attempt":str(attempt)}
+    if any(manifest.get(k)!=v for k,v in expected.items()) or adjudication.get("producerProvenance")!=manifest:
+        raise ValueError("audit provenance identity mismatch")
+    records=manifest["artifacts"]
+    if set(records)!={n for names in PRODUCERS.values() for n in names}:
+        raise ValueError("audit provenance incomplete")
+    recovered=[a]
+    used={identifier}
+    for job in selected.values():
+        for name,(aid,nbytes) in artifact_ids(job,log(job)).items():
+            if aid in used:
+                raise ValueError("duplicate producer artifact")
+            row=by_id[aid]
+            check(row,name,job,nbytes)
+            expected_record={"job":job["name"],"jobId":job["id"],"attempt":str(job["run_attempt"]),
+                             "artifactId":aid,"digest":row["digest"]}
+            if records[name]!=expected_record:
+                raise ValueError("audit and producer upload disagree")
+            used.add(aid)
+            recovered.append(row)
+    if not artifacts_valid("android",recovered,jobs):
+        raise ValueError("recovered Android inventory invalid")
+    return recovered
+
+def is_material_job(lab, name):
+    return name in LABS[lab][0] or (lab=="historical-upgrade" and name.startswith("upgrade ("))
+def explicit_omission(lab, run, ctx, jobs):
+    if run.get("conclusion") != "success":
+        return False
+    material = [j for j in jobs if is_material_job(lab,j["name"])]
+    if any(j.get("conclusion") != "skipped" for j in material):
+        return False
+    combined=run.get("path")==".github/workflows/ci-specialized.yml"
+    # A successful lightweight gate alone is not material evidence.
+    # Confirm its original decision artifact before traversing to an older
+    # executed producer, never use the omitted run itself as a producer.
+    name="ci-specialized-decisions" if combined else ("ci-impact-android" if lab=="android" else "ci-impact-decision")
+    filename=lab+".json" if combined else "ci-impact-decision.json"
+    rid=run["id"]
+    result=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+    if result["total_count"] != len(result["artifacts"]):
+        return False
+    matches=[a for a in result["artifacts"] if a["name"]==name and not a.get("expired",True)
+             and DIGEST.fullmatch(a.get("digest") or "")]
+    if len(matches)!=1:
+        return False
+    a=matches[0]
+    meta=api("/actions/artifacts/"+str(a["id"]))
+    if (meta["id"]!=a["id"] or meta["name"]!=name or meta["expired"]
+        or meta["digest"]!=a["digest"] or meta["workflow_run"]["id"]!=rid):
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        archive=Path(tmp)/"decision.zip"
+        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+        with checked_zip(archive,a["digest"][7:]) as z:
+            names=safe_entries(z)
+            if filename not in names or z.getinfo(filename).file_size>65536:
+                return False
+            decision=json.loads(z.read(filename))
+    return (decision.get("mode")=="NOT_EXECUTED_NO_IMPACT" and decision.get("lab")==lab
+            and decision.get("material_pass") is False and decision.get("head")==run["head_sha"]
+            and decision.get("base")==ctx[4] and SHA.fullmatch(decision.get("source_head",""))
+            and isinstance(decision.get("source_run"),int)
+            and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path])))
+def same_material(old,head,lab):
+    allowed=lambda path:nonimpact(lab,[path])
+    return material_signature(old,lab,allowed)==material_signature(head,lab,allowed)
+def producers(lab, ctx, block_failures=False, diagnostics=None):
+    query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
+    runs = {}
+    for path in workflow_sources(lab):
+        rows = api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+query)["workflow_runs"]
+        for row in rows:
+            runs[row["id"]] = row
+    pending=[]
+    for run in sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]:
+        if not prior_identity(run,ctx,lab,require_success=False):
+            continue
+        old=run["head_sha"]
+        if not is_ancestor(ctx[4],old) or not is_ancestor(old,ctx[3]):
+            continue
+        if not same_material(old,ctx[3],lab):
+            continue
+        rid=run["id"]
+        result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+        if result["total_count"]!=len(result["jobs"]):
+            if block_failures:
+                if diagnostics is not None: diagnostics["reason"]="INCOMPLETE_JOB_HISTORY"
+                break
+            continue
+        jobs=lab_jobs(run,lab,result["jobs"])
+        material=[j for j in jobs if is_material_job(lab,j["name"])]
+        bad={"failure","cancelled","timed_out","action_required","startup_failure","stale"}
+        if any(j.get("conclusion") in bad for j in material):
+            if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="MATERIAL_FAILURE",blocking_run=rid)
+                break
+            continue
+        if run.get("status")!="completed":
+            # A duplicate already running on equivalent inputs is not a reason
+            # to discard an older approved execution. If no approved producer
+            # exists, defer rather than launching another duplicate.
+            pending.append(rid)
+            continue
+        if not material_jobs(lab,jobs):
+            if block_failures and not explicit_omission(lab,run,ctx,jobs):
+                if diagnostics is not None: diagnostics.update(reason="UNPROVEN_COMPLETION",blocking_run=rid)
+                break
+            continue
+        if lab=="security" and not dependency_fresh(jobs):
+            if diagnostics is not None: diagnostics["reason"]="DEPENDENCY_EVIDENCE_EXPIRED"
+            continue
+        artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        proof=checkout_proof(run,jobs,lab,ctx[0],ctx[4])
+        if not proof:
+            if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="CHECKOUT_UNVERIFIED",blocking_run=rid)
+                break
+            continue
+        rows=artifacts["artifacts"]
+        if artifacts["total_count"]==len(rows) and lab=="android" and not artifacts_valid(lab,rows,jobs):
+            # A successful audit on a retry can prove the exact historical
+            # artifact IDs. Any ambiguity or verification failure stays closed.
+            try:
+                rows=android_retry_artifacts(run,jobs,rows,proof)
+                if diagnostics is not None:
+                    diagnostics["android_retry_provenance_verified"]=True
+            except (ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError) as exc:
+                if diagnostics is not None:
+                    diagnostics["retry_provenance_error"]=type(exc).__name__
+        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,rows,jobs):
+            if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
+                break
+            continue
+        if diagnostics is not None:
+            diagnostics.update(reason="VERIFIED_MATERIAL_PRODUCER",producer_checkout=proof["checkout"],
+                               producer_checkout_job=proof["job"],equivalent_active_runs=pending)
+        yield run,jobs,rows
+    if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
+        diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
+def native_producers(ctx, diagnostics=None):
+    # Binary inputs are independent of PR number. Require a real completed
+    # producer from this repository and an ancestor of the current head.
+    # Full application evidence still uses the stricter same-PR/base rules.
+    lab="matter-android-sdk"
+    runs={}
+    for path in workflow_sources(lab):
+        for filters in ({"status":"success","branch":ctx[1],"per_page":MAX_RUNS},
+                        {"status":"success","per_page":MAX_RUNS}):
+            rows=api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+
+                     urlencode(filters))["workflow_runs"]
+            for run in rows:
+                runs[run["id"]]=run
+    if diagnostics is not None: diagnostics["history_runs"]=len(runs)
+    for run in sorted(runs.values(),key=lambda x:(x.get("head_branch")==ctx[1],x["id"]),reverse=True):
+        old=run.get("head_sha","")
+        if (run.get("path") not in workflow_sources(lab) or run.get("status")!="completed"
+            or run.get("conclusion")!="success" or repo_name(run.get("head_repository"))!=REPO
+            or not SHA.fullmatch(old) or old==ctx[3] or not is_ancestor(old,ctx[3])):
+            continue
+        if run.get("event")=="pull_request":
+            prs=[p for p in run.get("pull_requests",[]) if isinstance(p.get("number"),int)
+                 and p.get("head",{}).get("ref")==run.get("head_branch")]
+            if len(prs)!=1:
+                continue
+        elif not (run.get("event")=="push" and run.get("head_branch","").startswith("ci/full/")):
+            continue
+        rid=run["id"]
+        result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+        if result["total_count"]!=len(result["jobs"]):
+            continue
+        jobs=lab_jobs(run,lab,result["jobs"])
+        if not material_jobs(lab,jobs):
+            continue
+        if run.get("event")=="pull_request" and not checkout_proof(run,jobs,lab,prs[0]["number"]):
+            continue
+        artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
+            continue
+        if diagnostics is not None: diagnostics.setdefault("approved_producers",[]).append(rid)
+        yield run,jobs,artifacts["artifacts"]
+def output(key, value):
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
+        f.write(f"{key}={value}\n")
+def summary(message):
+    print(message)
+    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as f:
+        f.write(message+"\n")
+def retry_material_failure(lab):
+    # On a rerun, do not convert a failed material test on this exact head
+    # into an omission. A rerun of only a deferred gate may re-evaluate.
+    if int(os.getenv("GITHUB_RUN_ATTEMPT","1"))<=1:
+        return False
+    run=api("/actions/runs/"+os.environ["GITHUB_RUN_ID"])
+    result=api("/actions/runs/"+os.environ["GITHUB_RUN_ID"]+"/jobs?filter=latest&per_page=100")
+    if result["total_count"]!=len(result["jobs"]):
+        return True
+    jobs=lab_jobs(run,lab,result["jobs"])
+    return any(is_material_job(lab,j["name"]) and j.get("conclusion") in
+               {"failure","cancelled","timed_out","action_required","startup_failure","stale"} for j in jobs)
+def route(lab):
+    # Default full on every unknown, error, expired reference or missing history.
+    decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False,"reason":"CONTEXT_INELIGIBLE"}
+    try:
+        ctx = context()
+        if ctx and retry_material_failure(lab):
+            decision.update(reason="MATERIAL_RETRY_REQUIRED",head=ctx[3],base=ctx[4])
+        elif ctx:
+            decision.update(reason="NO_EQUIVALENT_PRODUCER",head=ctx[3],base=ctx[4])
+            for run, _, artifacts in producers(lab, ctx, block_failures=True,diagnostics=decision):
+                paths = changes(run["head_sha"], ctx[3])
+                old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]))
+                new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]))
+                if old_sig == new_sig:
+                    decision.update(mode="NOT_EXECUTED_NO_IMPACT", source_run=run["id"],
+                                    material_sha256=new_sig,
+                                    source_head=run["head_sha"], head=ctx[3], base=ctx[4],
+                                    changed_paths=sorted(paths),
+                                    source_artifacts=[{"id":a["id"],"digest":a["digest"]}
+                                        for a in artifacts if not a.get("expired", True)
+                                        and DIGEST.fullmatch(a.get("digest") or "")])
+                    break
+            if decision["mode"]=="EXECUTE" and decision["reason"]=="EQUIVALENT_EXECUTION_ACTIVE":
+                decision["mode"]="DEFERRED_EXISTING"
+    except Exception as exc:
+        decision.update(reason="HISTORY_OR_PROOF_ERROR",error_type=type(exc).__name__)
+        print("Incremental selection unavailable; executing lab:", type(exc).__name__)
+    Path("ci-impact-decision.json").write_text(json.dumps(decision, indent=2)+"\n")
+    output("run_lab", "true" if decision["mode"] == "EXECUTE" else "false")
+    output("deferred", "true" if decision["mode"] == "DEFERRED_EXISTING" else "false")
+    summary("CI impact: "+json.dumps(decision, sort_keys=True))
+def same_native_inputs(old, new):
+    # Compare blob identity, not timestamps or a user-provided assertion.
+    return native_signature(old, NATIVE_INPUTS) == native_signature(new, NATIVE_INPUTS)
+def build_step_passed(jobs, mode):
+    name, step = {
+        "arm64-v8a":("upstream (arm64, arm64-v8a)", "Build native SDK from the same pinned upstream revision"),
+        "x86_64":("upstream (x64, x86_64)", "Build native SDK from the same pinned upstream revision"),
+        "virtual":("virtual-sdk-x64", "Build distinct emulator-only x64 SDK"),
+    }[mode]
+    return any(j["name"] == name and any(s.get("name") == step and s.get("conclusion") == "success"
+               for s in j.get("steps", [])) for j in jobs)
+def sdk_files(z, names, mode):
+    # Only the exact upstream output, with pinned revision and patch plus
+    # a complete per-file SHA256 manifest. No unexpected or executable paths.
+    payload = {"jars/"+x+".jar" for x in ("CHIPController", "CHIPInteractionModel",
+        "OnboardingPayload", "AndroidPlatform", "libMatterJson", "libMatterTlv",
+        "CHIPClusters", "CHIPClusterID")}
+    payload |= {"jni/"+mode+"/"+x for x in ("libCHIPController.so", "libc++_shared.so")}
+    expected = payload | {"LICENSE", "SHA256SUMS", "patch.sha256", "revision.txt"}
+    if {n for n in names if not n.endswith("/")} != expected:
+        raise ValueError("SDK file set")
+    if z.read("revision.txt").decode().strip() != os.environ["CHIP_REV"]:
+        raise ValueError("SDK revision")
+    patch = Path("integrations/matter/android/commissioning-ipk.patch").read_bytes()
+    if z.read("patch.sha256").decode().strip() != hashlib.sha256(patch).hexdigest():
+        raise ValueError("SDK patch")
+    rows = z.read("SHA256SUMS").decode("ascii").splitlines()
+    if len(rows) != len(payload) or not all(re.fullmatch(r"[0-9a-f]{64}  [A-Za-z0-9_./+-]+", x) for x in rows):
+        raise ValueError("SDK manifest")
+    sums = {x[66:]:x[:64] for x in rows}
+    if set(sums) != payload or not all(hashlib.sha256(z.read(p)).hexdigest() == d for p,d in sums.items()):
+        raise ValueError("SDK file hash")
+    if not all(z.read(p).startswith(b"\x7fELF" if p.endswith(".so") else b"PK") for p in payload):
+        raise ValueError("SDK payload format")
+    return {p:z.read(p) for p in expected}
+def restore_native(mode, out):
+    if mode not in {"arm64-v8a","x86_64","virtual"} or out.exists():
+        raise ValueError("invalid native destination")
+    result = None
+    diagnostic={"mode":mode,"reason":"NO_COMPATIBLE_PRODUCER","candidate_application_pass":False}
+    try:
+        ctx = context(diagnostic)
+        if ctx:
+            diagnostic["reason"]="NO_COMPATIBLE_PRODUCER"
+            for run, jobs, artifacts in native_producers(ctx,diagnostic):
+                if not same_native_inputs(run["head_sha"], ctx[3]):
+                    diagnostic.setdefault("incompatible_recipe",[]).append(run["id"])
+                    continue
+                if not build_step_passed(jobs, mode):
+                    diagnostic.setdefault("not_original_build",[]).append(run["id"])
+                    continue
+                diagnostic.update(reason="VERIFYING_ARTIFACT",source_run=run["id"])
+                name = "matter-virtual-native-emulator-only" if mode == "virtual" else "matter-sdk-"+mode
+                artifact = next(a for a in artifacts if a["name"] == name and not a["expired"])
+                # Verify producer identity and digest from official metadata and bytes.
+                meta = api("/actions/artifacts/"+str(artifact["id"]))
+                if (meta["id"] != artifact["id"] or meta["name"] != name or meta["expired"]
+                    or meta["digest"] != artifact["digest"] or meta["workflow_run"]["id"] != run["id"]
+                    or not DIGEST.fullmatch(meta["digest"])):
+                    raise ValueError("artifact provenance mismatch")
+                with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+                    archive = Path(tmp)/"input.zip"
+                    api("/actions/artifacts/"+str(meta["id"])+"/zip", archive)
+                    with checked_zip(archive, meta["digest"][7:]) as z:
+                        names = safe_entries(z)
+                        data = verify_virtual(z, names) if mode == "virtual" else sdk_files(z, names, mode)
+                    target = Path(tmp)/"verified"
+                    target.mkdir()
+                    for p, raw in data.items():
+                        dest = target/p
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(raw)
+                    target.rename(out)
+                result = {"mode":mode,"source_run":run["id"],"source_head":run["head_sha"],
+                          "source_artifact":meta["id"],"sha256":meta["digest"],
+                          "candidate_head":ctx[3],"candidate_application_pass":False}
+                break
+    except Exception as exc:
+        # Never use partially restored or unverified bytes.
+        if out.exists():
+            shutil.rmtree(out)
+        diagnostic.update(reason="VERIFICATION_ERROR",error_type=type(exc).__name__)
+        print("Native reuse unavailable; building:", type(exc).__name__)
+    if result:
+        diagnostic.update(reason="VERIFIED_NATIVE_BYTES",source_run=result["source_run"],
+                          source_artifact=result["source_artifact"],sha256=result["sha256"])
+        Path("ci-native-reuse.json").write_text(json.dumps(result, indent=2)+"\n")
+        summary("Verified native build reuse only: "+json.dumps(result))
+    Path("ci-native-decision.json").write_text(json.dumps(diagnostic,indent=2)+"\n")
+    summary("Native reuse decision: "+json.dumps(diagnostic,sort_keys=True))
+    output("restored", "true" if result else "false")
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "route" and sys.argv[2] in LABS:
+        route(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "restore-native":
+        restore_native(sys.argv[2], Path(sys.argv[3]))
+    else:
+        raise SystemExit("invalid CI incremental command")

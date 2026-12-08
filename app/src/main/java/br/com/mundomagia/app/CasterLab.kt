@@ -49,9 +49,10 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     internal fun openGestureSession(binding:WandBinding, model:PhysicalTemplateModel, spells:List<PersonalSpell>?):GestureSpellSession?{
         discardSceneIntent()
         val context=gestureLinkContext(binding.profileId,connectionToken)?:return null
+        if(model.calibration==null)return null
         return if(spells==null)GestureSpellSession.physicalOfficial(authority,context,now(),.85,centralGrant,
-            centralTarget?:return null,connectionToken,binding.modelScope,model.version)
-        else GestureSpellSession.personal(authority,context,Source.REAL,now(),.85,spells,model.version)
+            centralTarget?:return null,connectionToken,binding.modelScope,model.version,model)
+        else GestureSpellSession.personal(authority,context,Source.REAL,now(),.85,spells,model.version,model)
     }
 
     internal fun finishOfficialGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int):String?{
@@ -300,7 +301,10 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             is CasterReport.NativeSpell -> spell=report.label+" (nativo, somente diagnóstico)"
             is CasterReport.Imu -> {imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last();capture?.let{if(receivedAt<captureStart||imuStream!=ImuStream.RUNNING)return@let;if(receivedAt>now()||receivedAt-captureStart>10000){it.invalidate()}else if(contacts||capturedCount>0){it.append(report,contacts,receivedAt)};capturedCount=it.count()}}
             is CasterReport.BoxStatus -> {report.lidRemoved?.let{lid=if(it)"Aberta" else "Fechada"};report.wandPresent?.let{presence=if(it)"Presente" else "Ausente"};report.usbConnected?.let{usb=if(it)"Conectado" else "Desconectado"}}
-            null -> Unit
+            null -> if (p.firstOrNull()?.toInt() == 0x2c && capturing && receivedAt >= captureStart) {
+                capture?.invalidate()
+                capturedCount=0
+            } else Unit
         }
     }
 }

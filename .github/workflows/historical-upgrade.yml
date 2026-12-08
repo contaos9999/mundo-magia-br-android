@@ -2,25 +2,14 @@ name: Historical APK upgrade laboratory
 on:
   push:
     branches: ['ci/full/**']
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'app/src/main/**'
-      - 'app/build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'scripts/historical-ksp-resolution.init.gradle'
-      - 'core/domain/src/main/**'
-      - 'docs/auditoria/historical_versions.json'
-      - 'scripts/historical_upgrade.py'
-      - 'scripts/run_historical_pair.sh'
-      - 'scripts/prepare_android_emulator.sh'
-      - '.github/workflows/historical-upgrade.yml'
+  workflow_call:
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  group: historical-upgrade-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
+  actions: read
 jobs:
   build-versions:
     if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}

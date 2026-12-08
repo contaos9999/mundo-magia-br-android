@@ -21,7 +21,7 @@ object LocalTutor{
     /** Only gives a local text evaluation, never a SpellConfirmed, EffectIntent or command. */
     fun assess(target:LabGesture,candidate:Candidate?,threshold:Double,narrating:Boolean):TutorFeedback{
         if(narrating)return TutorFeedback(TutorVerdict.RETRY,"Aguarde o fim da explicação e tente novamente. "+guidance(target))
-        if(candidate==null||!threshold.isFinite()||threshold !in .85..1.0||candidate.confidence !in threshold..1.0||
+        if(candidate==null||!candidate.hasSupportedSchema()||!threshold.isFinite()||threshold !in .85..1.0||candidate.confidence !in threshold..1.0||
             LabGesture.entries.none{it.id==candidate.spellId})return TutorFeedback(TutorVerdict.RETRY,"Traçado não avaliado com confiança suficiente. "+guidance(target))
         if(candidate.spellId!=target.id)return TutorFeedback(TutorVerdict.INCORRECT,"O traçado reconhecido não corresponde à guia escolhida. "+guidance(target))
         return TutorFeedback(TutorVerdict.ACCEPTED,"Traçado de treino reconhecido. "+guidance(target))
