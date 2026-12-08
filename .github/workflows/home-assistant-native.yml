@@ -1,7 +1,7 @@
 name: Android to Home Assistant laboratory
 on:
   push:
-    branches: ['ci/full/**']
+    branches: ['staging/f04-gesture-contract-proof-v2']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -26,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -36,6 +37,8 @@ jobs:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Prove checkout lineage and run directed JVM tests before emulator
+        run: bash scripts/run_f04_contract_proof.sh --jvm
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -47,13 +50,11 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/run_homeassistant_lab.sh
+          script: bash scripts/run_f04_contract_proof.sh --android
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: home-assistant-android-evidence
+          name: f04-contract-evidence
           path: |
-            homeassistant-provenance.txt
-            alexa-ha-evidence.txt
-            app/build/outputs/androidTest-results/connected/**/*.xml
-          if-no-files-found: warn
+            f04-contract-evidence/
+          if-no-files-found: error
