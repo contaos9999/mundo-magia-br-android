@@ -42,6 +42,33 @@ class CataloguePracticeTest{
         assertEquals(CataloguePracticeResult.COMPLETED,buttons.choose(LabGesture.UP,"p",now))
         assertNull(buttons.completedTrace("p"))
     }
+    @Test fun versionedGestureCandidateCannotAdvanceGuideOrCreateCompletedTraceWhenUnsupported(){
+        val now=2000L
+        val trace=TrajectoryRecognizer.fixture(LabGesture.UP,"p",now)
+        val calibration=assertNotNull(MotionCalibrator.calibrate("p",Source.SIMULATED,TrajectoryRecognizer.stillFixture(now)))
+        val current=TrajectoryRecognizer.recognize(trace,calibration,now,.85)
+        assertEquals(Candidate.SCHEMA_VERSION,current.schemaVersion)
+        var delivered:Candidate?=null
+        val run=CataloguePractice("lumos","p",1000,CatalogueInput.TRACE){_,_,_,_->delivered}
+        for(bad in listOf(null,current.copy(schemaVersion=0),current.copy(schemaVersion=-1),
+            current.copy(schemaVersion=Candidate.SCHEMA_VERSION+1),current.copy(spellId=null),
+            current.copy(spellId=LabGesture.DOWN.id),current.copy(confidence=Double.NaN),
+            current.copy(confidence=.84),current.copy(confidence=1.01))){
+            delivered=bad
+            assertEquals(CataloguePracticeResult.RETRY,run.submit(trace,now,.85,calibration))
+            assertEquals(0,run.completedSteps)
+            assertNull(run.completedTrace("p"))
+        }
+        delivered=current
+        assertEquals(CataloguePracticeResult.RETRY,run.submit(trace,now,.85,null))
+        assertEquals(CataloguePracticeResult.RETRY,run.submit(trace,now,.85,calibration.copy(schemaVersion=0)))
+        assertEquals(CataloguePracticeResult.COMPLETED,run.submit(trace,now,.85,calibration))
+        assertEquals(listOf(LabGesture.UP),run.completedTrace("p"))
+        assertNull(run.completedTrace("other"))
+        assertEquals(CataloguePracticeResult.CLOSED,run.submit(trace,now,.85,calibration))
+        val realProducer=CataloguePractice("lumos","p",1000)
+        assertEquals(CataloguePracticeResult.COMPLETED,realProducer.submit(trace,now,.85,calibration))
+    }
     @Test fun staleCancelledAndExpiredGuidesCannotAdvance(){
         val run=CataloguePractice("lumos","p",1000)
         assertEquals(CataloguePracticeResult.RETRY,run.submit(TrajectoryRecognizer.fixture(LabGesture.UP,"p",1200),1200,.85))

@@ -845,6 +845,38 @@
       "method": "boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution",
       "scope": "Sessão IMU vinculada recusa substituição de modelo, referência e versão; intenção única sem autorizar efeito automaticamente.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-008",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.LocalTutorTest",
+      "method": "versionedGestureCandidateIsRejectedByAuthorizedTutorWhenUnsupportedOrUnavailable",
+      "scope": "Produtor TrajectoryRecognizer e consumidor LocalTutor autorizado: esquema atual, anterior/futuro/inválido, indisponibilidade, confiança e revogação; sem efeito físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-008",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+      "method": "versionedGestureCandidateCannotAdvanceGuideOrCreateCompletedTraceWhenUnsupported",
+      "scope": "Consumidor CataloguePractice real: rejeição de candidato ausente, esquema 0/negativo/futuro, gesto incorreto e confiança inválida, sem avanço ou traço completado; produtor atual aceito uma única vez.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-013",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.LocalTutorTest",
+      "method": "versionedGestureCandidateIsRejectedByAuthorizedTutorWhenUnsupportedOrUnavailable",
+      "scope": "Produtor TrajectoryRecognizer e consumidor LocalTutor autorizado: esquema atual, anterior/futuro/inválido, indisponibilidade, confiança e revogação; sem efeito físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-013",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.CataloguePracticeTest",
+      "method": "versionedGestureCandidateCannotAdvanceGuideOrCreateCompletedTraceWhenUnsupported",
+      "scope": "Consumidor CataloguePractice real: rejeição de candidato ausente, esquema 0/negativo/futuro, gesto incorreto e confiança inválida, sem avanço ou traço completado; produtor atual aceito uma única vez.",
+      "coverage": "PARTIAL"
     }
   ]
 }
