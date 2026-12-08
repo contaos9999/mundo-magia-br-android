@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
                             material_jobs, artifacts_valid, build_step_passed,
-                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission, checkout_from_log, checkout_proof)
+                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission, checkout_from_log, checkout_proof, retry_material_failure)
 class ImpactTests(unittest.TestCase):
     def test_allowlist_exact_and_fail_closed(self):
         for lab in LABS:
@@ -94,6 +94,26 @@ class ImpactTests(unittest.TestCase):
             self.assertEqual(list(producers("offline-narration",ctx,block_failures=True,diagnostics=d)),[])
         self.assertEqual(d["reason"],"EQUIVALENT_EXECUTION_ACTIVE")
         self.assertEqual(d["equivalent_active_runs"],[101])
+    def test_producer_yields_artifact_rows_not_response_object(self):
+        ctx=(24,"phase","base","b"*40,"c"*40)
+        run={"id":100,"event":"pull_request","status":"completed","conclusion":"success",
+             "path":".github/workflows/offline-narration.yml","head_repository":{"full_name":REPO},
+             "head_branch":"phase","head_sha":"a"*40,
+             "pull_requests":[{"number":24,"head":{"ref":"phase","sha":"b"*40},
+                               "base":{"ref":"base","sha":"c"*40}}]}
+        job={"name":"generate-and-verify","id":11,"conclusion":"success"}
+        artifact={"id":12,"name":"offline-narration-evidence","expired":False,"digest":"sha256:"+"0"*64}
+        def response(path):
+            if "/jobs?" in path:return {"total_count":1,"jobs":[job]}
+            if "/artifacts?" in path:return {"total_count":1,"artifacts":[artifact]}
+            return {"workflow_runs":[run]}
+        with patch("ci_incremental.api",side_effect=response),patch("ci_incremental.is_ancestor",return_value=True),patch("ci_incremental.same_material",return_value=True),patch("ci_incremental.checkout_proof",return_value={"checkout":"d"*40,"job":11}):
+            self.assertEqual(list(producers("offline-narration",ctx,block_failures=True)),[(run,[job],[artifact])])
+    def test_material_retry_is_not_omitted(self):
+        with patch.dict("os.environ",{"GITHUB_RUN_ATTEMPT":"2","GITHUB_RUN_ID":"100"}):
+            for result,expected in (("failure",True),("skipped",False)):
+                with patch("ci_incremental.api",side_effect=[{"path":".github/workflows/offline-narration.yml"},{"total_count":1,"jobs":[{"name":"generate-and-verify","conclusion":result}]}]):
+                    self.assertEqual(retry_material_failure("offline-narration"),expected)
     def test_material_and_expired_artifacts(self):
         jobs=[{"name":"generate-and-verify","conclusion":"success"}]
         self.assertTrue(material_jobs("offline-narration",jobs))

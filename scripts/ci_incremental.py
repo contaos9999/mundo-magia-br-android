@@ -95,7 +95,7 @@ def context():
         return None
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr = event.get("pull_request", {})
-    if event.get("action") != "synchronize" or os.getenv("GITHUB_RUN_ATTEMPT", "1") != "1":
+    if event.get("action") != "synchronize":
         return None
     head, base = pr.get("head", {}), pr.get("base", {})
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
@@ -308,7 +308,7 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
         if diagnostics is not None:
             diagnostics.update(reason="VERIFIED_MATERIAL_PRODUCER",producer_checkout=proof["checkout"],
                                producer_checkout_job=proof["job"],equivalent_active_runs=pending)
-        yield run,jobs,artifacts
+        yield run,jobs,artifacts["artifacts"]
     if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
         diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
 def native_producers(ctx):
@@ -355,12 +355,26 @@ def summary(message):
     print(message)
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as f:
         f.write(message+"\n")
+def retry_material_failure(lab):
+    # On a rerun, do not convert a failed material test on this exact head
+    # into an omission. A rerun of only a deferred gate may re-evaluate.
+    if int(os.getenv("GITHUB_RUN_ATTEMPT","1"))<=1:
+        return False
+    run=api("/actions/runs/"+os.environ["GITHUB_RUN_ID"])
+    result=api("/actions/runs/"+os.environ["GITHUB_RUN_ID"]+"/jobs?filter=latest&per_page=100")
+    if result["total_count"]!=len(result["jobs"]):
+        return True
+    jobs=lab_jobs(run,lab,result["jobs"])
+    return any(is_material_job(lab,j["name"]) and j.get("conclusion") in
+               {"failure","cancelled","timed_out","action_required","startup_failure","stale"} for j in jobs)
 def route(lab):
     # Default full on every unknown, error, expired reference or missing history.
     decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False,"reason":"CONTEXT_INELIGIBLE"}
     try:
         ctx = context()
-        if ctx:
+        if ctx and retry_material_failure(lab):
+            decision.update(reason="MATERIAL_RETRY_REQUIRED",head=ctx[3],base=ctx[4])
+        elif ctx:
             decision.update(reason="NO_EQUIVALENT_PRODUCER",head=ctx[3],base=ctx[4])
             for run, _, artifacts in producers(lab, ctx, block_failures=True,diagnostics=decision):
                 paths = changes(run["head_sha"], ctx[3])

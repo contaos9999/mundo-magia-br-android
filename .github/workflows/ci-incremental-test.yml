@@ -22,7 +22,7 @@ jobs:
         if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: MMB_AUDIT_REFERENCE=$(git rev-parse HEAD~3) python3 scripts/test_ci_material_inputs.py
+        run: MMB_AUDIT_REFERENCE=0e42a58ba648486639a2dae444240c55a8016718 python3 scripts/test_ci_material_inputs.py
       - uses: actions/upload-artifact@v4
         if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
         with:
