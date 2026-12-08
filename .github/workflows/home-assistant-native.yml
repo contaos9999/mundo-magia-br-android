@@ -1,7 +1,7 @@
 name: Android to Home Assistant laboratory
 on:
   push:
-    branches: ['ci/full/**']
+    branches: ['staging/f04-gesture-contract-proof']
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths:
@@ -47,13 +47,11 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/run_homeassistant_lab.sh
+          script: bash scripts/run_f04_contract_proof.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: home-assistant-android-evidence
+          name: f04-contract-evidence
           path: |
-            homeassistant-provenance.txt
-            alexa-ha-evidence.txt
-            app/build/outputs/androidTest-results/connected/**/*.xml
-          if-no-files-found: warn
+            f04-contract-evidence/
+          if-no-files-found: error
