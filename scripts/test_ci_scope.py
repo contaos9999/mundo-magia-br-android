@@ -41,11 +41,15 @@ class ScopeTests(unittest.TestCase):
         instrumented = workflow.split("  android-instrumented:\n", 1)[1].split("  case-audit:\n", 1)[0]
         self.assertIn("needs: build", instrumented)
         self.assertIn("!cancelled() && needs.build.result == 'success'", instrumented)
-        self.assertIn("api: ${{ fromJSON(github.event.pull_request.head.ref == "
-                      "'feat/mmbr-gesture-first' && '[35,31,33,34]' || '[31,33,34,35]') }}",
-                      instrumented)
-        self.assertIn("max-parallel: ${{ github.event.pull_request.head.ref == "
-                      "'feat/mmbr-gesture-first' && 1 || 4 }}", instrumented)
+        phase05 = ("github.event.pull_request.head.repo.full_name == github.repository && "
+                   "github.event.pull_request.base.repo.full_name == github.repository && "
+                   "github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && "
+                   "github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport'")
+        ordered = "(github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (" + phase05 + "))"
+        self.assertIn("api: ${{ fromJSON(" + ordered + " && '[35,31,33,34]' || '[31,33,34,35]') }}", instrumented)
+        self.assertIn("max-parallel: ${{ " + ordered + " && 1 || 4 }}", instrumented)
+        self.assertIn("(github.event.pull_request.number == 22 || (" + phase05 + ")) && matrix.api != 35", instrumented)
+        self.assertIn("steps.shared-deps.outputs.cache-hit == 'true'", instrumented)
         self.assertIn("fail-fast: ${{ github.event.pull_request.head.ref == "
                       "'feat/mmbr-gesture-first' }}", instrumented)
         audit = workflow.split("  case-audit:\n", 1)[1]
