@@ -1,0 +1,62 @@
+name: Specialized labs by impact
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: specialized-router-${{ github.event.pull_request.number }}-${{ (github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+jobs:
+  scope:
+    if: ${{ github.event.action != 'labeled' || github.event.label.name == 'ci:full' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matter-android-sdk: ${{ steps.matter-android-sdk.outputs.run_lab }}
+      offline-narration: ${{ steps.offline-narration.outputs.run_lab }}
+      historical-upgrade: ${{ steps.historical-upgrade.outputs.run_lab }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/test_ci_incremental.py
+      - run: python3 scripts/test_ci_material_inputs.py
+      - run: mkdir -p ci-impact
+      - id: matter-android-sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_incremental.py route matter-android-sdk
+          mv ci-impact-decision.json ci-impact/matter-android-sdk.json
+      - id: offline-narration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_incremental.py route offline-narration
+          mv ci-impact-decision.json ci-impact/offline-narration.json
+      - id: historical-upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/ci_incremental.py route historical-upgrade
+          mv ci-impact-decision.json ci-impact/historical-upgrade.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-specialized-decisions
+          path: ci-impact/
+          if-no-files-found: error
+  matter-android-sdk:
+    needs: scope
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.matter-android-sdk == 'true' }}
+    uses: ./.github/workflows/matter-android-sdk.yml
+  offline-narration:
+    needs: scope
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.offline-narration == 'true' }}
+    uses: ./.github/workflows/offline-narration.yml
+  historical-upgrade:
+    needs: scope
+    if: ${{ needs.scope.result == 'success' && needs.scope.outputs.historical-upgrade == 'true' }}
+    uses: ./.github/workflows/historical-upgrade.yml

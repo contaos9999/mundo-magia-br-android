@@ -11,9 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: python3 scripts/test_ci_incremental.py
       - run: python3 scripts/test_ci_scope.py
+      - name: Prove material signatures on the real parent and staged candidate
+        run: MMB_MATERIAL_REFERENCE=$(git rev-parse HEAD^) python3 scripts/test_ci_material_inputs.py
       - run: python3 -m py_compile scripts/ci_incremental.py
       - name: Parse workflow YAML syntax
         run: ruby -e 'require "yaml"; ARGV.each { |f| YAML.parse_file(f) }' .github/workflows/*.yml

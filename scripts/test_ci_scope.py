@@ -65,7 +65,14 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 header = (workflows / (name + ".yml")).read_text().split("\nconcurrency:", 1)[0]
                 self.assertNotIn("ready_for_review", header)
-                self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
+                if name in ("historical-upgrade","matter-android-sdk","offline-narration"):
+                    self.assertNotIn("pull_request:", header)
+                    self.assertIn("workflow_call:", header)
+                    router=(workflows/"ci-specialized.yml").read_text()
+                    self.assertIn("types: [opened, synchronize, reopened, labeled]",router)
+                    self.assertIn("uses: ./.github/workflows/"+name+".yml",router)
+                else:
+                    self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
                 self.assertIn("workflow_dispatch:", header)
                 self.assertIn("'ci/full/**'", header)
         for name in ("android", "security"):

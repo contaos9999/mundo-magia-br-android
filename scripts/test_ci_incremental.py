@@ -7,7 +7,8 @@ from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
 class ImpactTests(unittest.TestCase):
     def test_allowlist_exact_and_fail_closed(self):
         for lab in LABS:
-            self.assertTrue(nonimpact(lab, ["README.md", DOMAIN_TEST+"Phase04ImuTest.kt"]))
+            self.assertTrue(nonimpact(lab, ["README.md"]))
+            self.assertEqual(nonimpact(lab, [DOMAIN_TEST+"Phase04ImuTest.kt"]), lab != "android")
             for paths in ([], ["README.md","app/src/main/X.kt"], ["gradle/libs.versions.toml"],
                           ["scripts/ci_incremental.py"], ["docs/ci/CI_ECO.md"],
                           [DOMAIN_TEST+"UnknownTest.kt"], ["core/domain/src/main/X.kt"]):
@@ -63,9 +64,9 @@ class ImpactTests(unittest.TestCase):
         self.assertTrue(build_step_passed([j],"virtual"))
         j["steps"][0]["conclusion"]="skipped"
         self.assertFalse(build_step_passed([j],"virtual"))
-        with patch("ci_incremental.git",return_value=b"same"):
+        with patch("ci_incremental.native_signature",return_value="same"):
             self.assertTrue(same_native_inputs("a","b"))
-        with patch("ci_incremental.git",side_effect=[b"a",b"b"]):
+        with patch("ci_incremental.native_signature",side_effect=["a","b"]):
             self.assertFalse(same_native_inputs("a","b"))
 if __name__ == "__main__":
     unittest.main()

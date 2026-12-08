@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
+  actions: read
 env:
   MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -19,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      run_android: ${{ steps.scope.outputs.run_android }}
+      run_android: ${{ steps.select.outputs.run_android }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,8 +38,30 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/ci_scope.py "$BASE_REF" "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+      - id: incremental
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/test_ci_incremental.py
+          python3 scripts/test_ci_material_inputs.py
+          python3 scripts/ci_incremental.py route android
+      - id: select
+        env:
+          DOCUMENT_ROUTE: ${{ steps.scope.outputs.run_android }}
+          INCREMENTAL_ROUTE: ${{ steps.incremental.outputs.run_lab }}
+        run: |
+          if [ "$DOCUMENT_ROUTE" = false ] || [ "$INCREMENTAL_ROUTE" = false ]; then
+            echo "run_android=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_android=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-impact-android
+          path: ci-impact-decision.json
+          if-no-files-found: error
       - name: Validate baseline for documentation-only changes
-        if: ${{ steps.scope.outputs.run_android == 'false' }}
+        if: ${{ steps.select.outputs.run_android == 'false' }}
         run: |
           sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
           python3 scripts/audit_baseline.py "$RUNNER_TEMP/campaign-cases.csv"

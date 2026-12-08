@@ -16,12 +16,18 @@ import tempfile
 from urllib.parse import urlencode
 
 from reuse_verified_matter_artifact import api, checked_zip, safe_entries, verify_virtual
+from ci_material_inputs import material_signature, native_signature, SPECIALIZED
 
 REPO = "contaos9999/mundo-magia-br-android"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 MAX_RUNS = 15
 LABS = {
+    "android": (("build", "android-instrumented (31)", "android-instrumented (33)",
+                 "android-instrumented (34)", "android-instrumented (35)", "case-audit"),
+                ("consolidated-case-evidence", "case-evidence-jvm",
+                 "android-test-results-31", "android-test-results-33",
+                 "android-test-results-34", "android-test-results-35")),
     "security": (("dependency-scan",), ("security-dependency-report",)),
     "matter-android-sdk": (
         ("attestation-evidence", "java-deps", "upstream (arm64, arm64-v8a)",
@@ -58,13 +64,12 @@ DEPENDENCY_NEUTRAL = frozenset(DOMAIN_MAIN + n for n in (
     "CasterLab.kt", "CataloguePracticePanel.kt", "IndependentV1Panel.kt", "ProfileScope.kt"
 ))
 NATIVE_INPUTS = (
-    ".github/workflows/matter-android-sdk.yml",
     "scripts/prepare_matter_android_java_deps.py",
     "scripts/matter-android-java-deps.sha256",
     "scripts/build_matter_virtual_android_sdk.sh",
     "scripts/assemble_matter_android_sdk.py",
     "integrations/matter/android/commissioning-ipk.patch",
-    "scripts/ci_incremental.py", "scripts/reuse_verified_matter_artifact.py",
+    "scripts/reuse_verified_matter_artifact.py",
 )
 def git(*args):
     return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
@@ -76,6 +81,8 @@ def changes(a, b):
     return {x.decode("utf-8", "strict") for x in raw.split(b"\0") if x}
 def nonimpact(lab, paths):
     allowed = SAFE_DOCS | GESTURE_TESTS
+    if lab == "android":
+        allowed = SAFE_DOCS
     if lab == "security":
         allowed |= DEPENDENCY_NEUTRAL
     if lab in ("offline-narration", "historical-upgrade"):
@@ -93,7 +100,9 @@ def context():
     head, base = pr.get("head", {}), pr.get("base", {})
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
         return None
-    if base.get("ref") == "main" or "ci:full" in {x["name"] for x in pr.get("labels", [])}:
+    base_ref = base.get("ref", "")
+    if (not (base_ref == "feat/advanced-independent" or re.fullmatch(r"feat/mmbr-[a-z0-9][a-z0-9-]*", base_ref))
+            or "ci:full" in {x["name"] for x in pr.get("labels", [])}):
         return None
     hs, bs = head.get("sha", ""), base.get("sha", "")
     if not SHA.fullmatch(hs) or not SHA.fullmatch(bs):
@@ -101,12 +110,20 @@ def context():
     if not is_ancestor(bs, hs) or git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
         return None
     return (pr["number"], head["ref"], base["ref"], hs, bs)
+def workflow_sources(lab):
+    direct = ".github/workflows/"+lab+".yml"
+    return (direct, ".github/workflows/ci-specialized.yml") if lab in SPECIALIZED else (direct,)
+def lab_jobs(run, lab, jobs):
+    if run.get("path") != ".github/workflows/ci-specialized.yml":
+        return jobs
+    prefix = lab+" / "
+    return [dict(j, name=j["name"][len(prefix):]) for j in jobs if j["name"].startswith(prefix)]
 def prior_identity(run, ctx, lab, require_success=True):
     number, branch, base_ref, head, base = ctx
     old = run.get("head_sha", "")
     if (run.get("event") != "pull_request" or (require_success and (
         run.get("status") != "completed" or run.get("conclusion") != "success"))
-        or run.get("path") != ".github/workflows/"+lab+".yml"
+        or run.get("path") not in workflow_sources(lab)
         or repo_name(run.get("head_repository")) != REPO
         or run.get("head_branch") != branch or not SHA.fullmatch(old) or old == head):
         return False
@@ -123,8 +140,10 @@ def material_jobs(lab, jobs):
         name in by_name and by_name[name].get("conclusion") == "success" for name in required):
         return False
     if lab == "historical-upgrade":
-        upgrades = [j for j in jobs if j["name"].startswith("upgrade (")]
-        return bool(upgrades) and all(j.get("conclusion") == "success" for j in upgrades)
+        pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
+        expected={"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")" for p in pairs}
+        upgrades = {j["name"] for j in jobs if j["name"].startswith("upgrade (") and j.get("conclusion") == "success"}
+        return bool(expected) and upgrades == expected
     return True
 def dependency_fresh(jobs, now=None):
     now = now or datetime.now(timezone.utc)
@@ -136,9 +155,12 @@ def dependency_fresh(jobs, now=None):
         return False
 def artifacts_valid(lab, artifacts, jobs):
     _, names = LABS[lab]
-    found = {a["name"]: a for a in artifacts if not a.get("expired", True)
-             and DIGEST.fullmatch(a.get("digest") or "")}
-    if not set(names) <= found.keys():
+    valid = [a for a in artifacts if not a.get("expired", True) and DIGEST.fullmatch(a.get("digest") or "")]
+    found = {a["name"]: a for a in valid}
+    required = set(names)
+    if lab == "historical-upgrade":
+        required |= {"historical-upgrade-"+p["id"] for p in json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]}
+    if not required <= found.keys() or any(sum(a["name"] == n for a in valid) != 1 for n in required):
         return False
     if lab == "historical-upgrade":
         return sum(n.startswith("historical-upgrade-") for n in found) == sum(
@@ -146,29 +168,64 @@ def artifacts_valid(lab, artifacts, jobs):
     return True
 def producers(lab, ctx, block_failures=False):
     query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
-    runs = api("/actions/workflows/"+lab+".yml/runs?"+query)["workflow_runs"]
-    for run in runs[:MAX_RUNS]:
+    runs = {}
+    for path in workflow_sources(lab):
+        try:
+            rows = api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+query)["workflow_runs"]
+        except Exception:
+            # A workflow not yet registered cannot be an evidence producer.
+            # Fail closed if the current direct workflow is unavailable.
+            if len(workflow_sources(lab)) == 1:
+                raise
+            continue
+        for row in rows:
+            runs[row["id"]] = row
+    for run in sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]:
         if not prior_identity(run, ctx, lab, require_success=False):
             continue
         old = run["head_sha"]
         if not is_ancestor(ctx[4], old) or not is_ancestor(old, ctx[3]):
             continue
-        if not prior_identity(run, ctx, lab):
-            # Do not omit a lab after a newer failed, pending or cancelled run.
+        rid = run["id"]
+        if run.get("status") != "completed":
             if block_failures:
                 break
             continue
-        rid = run["id"]
-        jobs = api(f"/actions/runs/{rid}/attempts/{run['run_attempt']}/jobs?per_page=100")
-        if jobs["total_count"] != len(jobs["jobs"]) or not material_jobs(lab, jobs["jobs"]):
+        combined = run.get("path") == ".github/workflows/ci-specialized.yml"
+        if not combined and not prior_identity(run, ctx, lab):
+            if block_failures:
+                break
             continue
-        if lab == "security" and not dependency_fresh(jobs["jobs"]):
+        # Latest execution of each matrix job, including successful jobs not
+        # repeated by a selective retry. Never accept an incomplete matrix.
+        result = api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+        if result["total_count"] != len(result["jobs"]):
+            if block_failures:
+                break
+            continue
+        jobs = lab_jobs(run, lab, result["jobs"])
+        if combined and not jobs:
+            # A successful central selector may omit this laboratory. This is
+            # not a material producer; continue to the original executed run.
+            if block_failures and run.get("conclusion") != "success":
+                break
+            continue
+        if any(j.get("conclusion") in {"failure","cancelled","timed_out","action_required"} for j in jobs):
+            if block_failures:
+                break
+            continue
+        if not material_jobs(lab, jobs):
+            if block_failures and any(j.get("conclusion") != "skipped" for j in jobs):
+                break
+            continue
+        if lab == "security" and not dependency_fresh(jobs):
             continue
         artifacts = api(f"/actions/runs/{rid}/artifacts?per_page=100")
-        if artifacts["total_count"] != len(artifacts["artifacts"]) or not artifacts_valid(
-            lab, artifacts["artifacts"], jobs["jobs"]):
+        if artifacts["total_count"] != len(artifacts["artifacts"]) or not artifacts_valid(lab, artifacts["artifacts"], jobs):
+            if block_failures:
+                break
             continue
-        yield run, jobs["jobs"], artifacts["artifacts"]
+        yield run, jobs, artifacts["artifacts"]
 def output(key, value):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
         f.write(f"{key}={value}\n")
@@ -184,8 +241,11 @@ def route(lab):
         if ctx:
             for run, _, artifacts in producers(lab, ctx, block_failures=True):
                 paths = changes(run["head_sha"], ctx[3])
-                if nonimpact(lab, paths):
+                old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]))
+                new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]))
+                if old_sig == new_sig:
                     decision.update(mode="NOT_EXECUTED_NO_IMPACT", source_run=run["id"],
+                                    material_sha256=new_sig,
                                     source_head=run["head_sha"], head=ctx[3], base=ctx[4],
                                     changed_paths=sorted(paths),
                                     source_artifacts=[{"id":a["id"],"digest":a["digest"]}
@@ -199,7 +259,7 @@ def route(lab):
     summary("CI impact: "+json.dumps(decision, sort_keys=True))
 def same_native_inputs(old, new):
     # Compare blob identity, not timestamps or a user-provided assertion.
-    return all(git("rev-parse", old+":"+p) == git("rev-parse", new+":"+p) for p in NATIVE_INPUTS)
+    return native_signature(old, NATIVE_INPUTS) == native_signature(new, NATIVE_INPUTS)
 def build_step_passed(jobs, mode):
     name, step = {
         "arm64-v8a":("upstream (arm64, arm64-v8a)", "Build native SDK from the same pinned upstream revision"),

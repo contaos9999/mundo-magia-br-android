@@ -2,57 +2,17 @@ name: Offline Brazilian Portuguese narration laboratory
 on:
   push:
     branches: ['ci/full/**']
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'scripts/run_gradle_checked.sh'
-      - 'scripts/maven_retry.py'
-      - '.github/workflows/offline-narration.yml'
-      - 'scripts/build_offline_narration.py'
-      - 'scripts/wait_android_dependency_cache.py'
-      - 'scripts/prepare_android_emulator.sh'
-      - 'core/domain/**'
-      - 'app/build.gradle.kts'
-      - 'app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt'
-      - 'app/src/narrationAndroidTest/**'
-      - 'scripts/ci_incremental.py'
-      - 'scripts/test_ci_incremental.py'
-      - 'gradle/**'
-      - 'gradle.properties'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'core/domain/build.gradle.kts'
+  workflow_call:
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  group: offline-narration-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
   actions: read
 jobs:
-  impact-scope:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      run_lab: ${{ steps.route.outputs.run_lab }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - run: python3 scripts/test_ci_incremental.py
-      - id: route
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/ci_incremental.py route offline-narration
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ci-impact-decision
-          path: ci-impact-decision.json
-          if-no-files-found: error
   generate-and-verify:
-    needs: impact-scope
-    if: ${{ (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
