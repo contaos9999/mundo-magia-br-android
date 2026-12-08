@@ -113,6 +113,12 @@ class ImpactTests(unittest.TestCase):
             return {"workflow_runs":[run]}
         with patch("ci_incremental.api",side_effect=response),patch("ci_incremental.is_ancestor",return_value=True),patch("ci_incremental.same_material",return_value=True),patch("ci_incremental.checkout_proof",return_value={"checkout":"d"*40,"job":11}):
             self.assertEqual(list(producers("offline-narration",ctx,block_failures=True)),[(run,[job],[artifact])])
+    def test_android_retry_requires_actual_successful_audit_and_exact_provenance(self):
+        from ci_incremental import android_retry_artifacts
+        with self.assertRaises(ValueError):
+            android_retry_artifacts({"run_attempt":1},[],[],{})
+        with patch("ci_incremental.api",return_value={"total_count":2,"jobs":[]}),self.assertRaises(ValueError):
+            android_retry_artifacts({"run_attempt":2,"id":1,"head_sha":"a"*40},[],[],{})
     def test_material_retry_is_not_omitted(self):
         with patch.dict("os.environ",{"GITHUB_RUN_ATTEMPT":"2","GITHUB_RUN_ID":"100"}):
             for result,expected in (("failure",True),("skipped",False)):

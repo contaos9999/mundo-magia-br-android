@@ -32,6 +32,17 @@ jobs:
           name: ci-real-producer-audit
           path: ci-impact-*.json
           if-no-files-found: error
+      - name: Verify exact actual producer IDs after selective Android retry
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-android-retry-proof' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/test_android_retry_live.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-android-retry-proof' }}
+        with:
+          name: android-retry-proof
+          path: android-retry-proof.json
+          if-no-files-found: error
       - run: python3 -m py_compile scripts/ci_incremental.py
       - name: Parse workflow YAML syntax
         run: ruby -e 'require "yaml"; ARGV.each { |f| YAML.parse_file(f) }' .github/workflows/*.yml

@@ -22,3 +22,6 @@ A transição e4dbbbf (sete blobs exatos revisados em F04_CONTRACT_EQUIVALENCE) 
 
 ## Reuso nativo: contexto Git em contêiner e diagnóstico
 Operações Git usam safe.directory somente para o workspace exato do runner, sem configuração global ou wildcard. Erro de ancestralidade não é ausência de ancestralidade. Diagnósticos explícitos distinguem contexto, histórico, receita e download. Busca limitada por branch e histórico de produtores ancestrais aprovados. Staging usa a imagem idêntica do Matter, metadados reais da PR e checkout do HEAD oficial; envelope synchronize exclusivo da auditoria. Restaura três ZIPs reais e verifica manifesto, sem ninja/clone/build. Campanhas integrais e prova do aplicativo intactas.
+
+## Android: evidência após recuperação seletiva
+Duplicidade de nome após retry não significa corrupção. Se a lista Android não é unívoca, exigir auditoria cumulativa bem-sucedida, log da publicação do consolidado, ZIP/digest/identidade do mesmo run/checkout/base/tentativa, histórico completo das tentativas e IDs/digests exatos do manifesto confrontados com os logs de upload dos produtores reais mais recentes. Não escolher por nome, timestamp ou ID mais alto. Qualquer falha permanece fail-closed. Prova em staging contra run48163898437 attempt2 e rejeição do ZIP reprovado da API35 e de metadados adulterados. Nenhum teste material ou proteção removido.

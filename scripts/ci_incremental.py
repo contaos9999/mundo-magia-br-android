@@ -214,6 +214,96 @@ def artifacts_valid(lab, artifacts, jobs):
         return sum(n.startswith("historical-upgrade-") for n in found) == sum(
             j["name"].startswith("upgrade (") for j in jobs)
     return True
+def android_retry_artifacts(run,jobs,inventory,proof):
+    """Recover only the artifacts selected by the successful cumulative auditor.
+    Duplicate names after a selective retry are legitimate, never pick newest ID.
+    The authoritative audit already checked raw archive bytes; bind its manifest
+    to actual producer history, uploads, checkout, attempt and archive digest.
+    """
+    from fetch_case_evidence import select_producers, artifact_ids, time, PRODUCERS
+    attempt=run.get("run_attempt",0)
+    if not isinstance(attempt,int) or not 2<=attempt<=20:
+        raise ValueError("invalid Android retry attempt")
+    rid=run["id"]
+    head=run["head_sha"]
+    def log(job):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest=Path(tmp)/"job.log"
+            api("/actions/jobs/"+str(job["id"])+"/logs",dest)
+            return dest.read_text(errors="replace")
+    history=[]
+    for n in range(1,attempt+1):
+        page=api(f"/actions/runs/{rid}/attempts/{n}/jobs?per_page=100")
+        if page["total_count"]!=len(page["jobs"]):
+            raise ValueError("incomplete retry history")
+        history.append(page["jobs"])
+    selected=select_producers(history,str(rid),head)
+    audit=[j for j in jobs if j["name"]=="case-audit" and j.get("conclusion")=="success"]
+    if len(audit)!=1:
+        raise ValueError("missing unique successful case audit")
+    audit=audit[0]
+    # Exact upload from the successful case-audit, not a name-based guess.
+    pattern=re.compile(r"(\S+) Artifact consolidated-case-evidence has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
+    hits=[match for line in log(audit).splitlines() if (match:=pattern.fullmatch(line))]
+    if len(hits)!=1:
+        raise ValueError("missing unique audit upload")
+    stamp,size,identifier=hits[0].groups()
+    size,identifier=int(size),int(identifier)
+    if not any(step.get("name")=="Run actions/upload-artifact@v4" and step.get("conclusion")=="success"
+               and time(step["started_at"])<=time(stamp)<time(step["completed_at"])+timedelta(seconds=1)
+               for step in audit["steps"]):
+        raise ValueError("audit upload outside successful step")
+    by_id={a["id"]:a for a in inventory}
+    if len(by_id)!=len(inventory):
+        raise ValueError("duplicate artifact IDs")
+    a=by_id[identifier]
+    def check(a,name,job,size):
+        origin=a.get("workflow_run",{})
+        if (a.get("name")!=name or a.get("expired",True) or not DIGEST.fullmatch(a.get("digest") or "")
+            or a.get("size_in_bytes")!=size or not 0<size<=64*1024*1024
+            or origin.get("id")!=rid or origin.get("head_sha")!=head
+            or origin.get("repository_id")!=run["repository"]["id"]
+            or not time(job["started_at"])<=time(a["created_at"])<=time(job["completed_at"])+timedelta(seconds=1)):
+            raise ValueError("artifact identity or time mismatch")
+    check(a,"consolidated-case-evidence",audit,size)
+    meta=api("/actions/artifacts/"+str(identifier))
+    if any(meta.get(key)!=a.get(key) for key in ("id","name","digest","size_in_bytes","expired","workflow_run")):
+        raise ValueError("audit metadata mismatch")
+    with tempfile.TemporaryDirectory() as tmp:
+        archive=Path(tmp)/"audit.zip"
+        api("/actions/artifacts/"+str(identifier)+"/zip",archive)
+        if archive.stat().st_size!=size:
+            raise ValueError("audit size mismatch")
+        with checked_zip(archive,a["digest"][7:]) as z:
+            if "evidence/producer-provenance.json" not in safe_entries(z):
+                raise ValueError("audit provenance absent")
+            manifest=json.loads(z.read("evidence/producer-provenance.json"))
+            adjudication=json.loads(z.read("material-adjudication.json"))
+    expected={"head":head,"base":proof["base"],"testedCheckout":proof["checkout"],
+              "eventSha":proof["checkout"],"run":str(rid),"attempt":str(attempt)}
+    if any(manifest.get(k)!=v for k,v in expected.items()) or adjudication.get("producerProvenance")!=manifest:
+        raise ValueError("audit provenance identity mismatch")
+    records=manifest["artifacts"]
+    if set(records)!={n for names in PRODUCERS.values() for n in names}:
+        raise ValueError("audit provenance incomplete")
+    recovered=[a]
+    used={identifier}
+    for job in selected.values():
+        for name,(aid,nbytes) in artifact_ids(job,log(job)).items():
+            if aid in used:
+                raise ValueError("duplicate producer artifact")
+            row=by_id[aid]
+            check(row,name,job,nbytes)
+            expected_record={"job":job["name"],"jobId":job["id"],"attempt":str(job["run_attempt"]),
+                             "artifactId":aid,"digest":row["digest"]}
+            if records[name]!=expected_record:
+                raise ValueError("audit and producer upload disagree")
+            used.add(aid)
+            recovered.append(row)
+    if not artifacts_valid("android",recovered,jobs):
+        raise ValueError("recovered Android inventory invalid")
+    return recovered
+
 def is_material_job(lab, name):
     return name in LABS[lab][0] or (lab=="historical-upgrade" and name.startswith("upgrade ("))
 def explicit_omission(lab, run, ctx, jobs):
@@ -303,21 +393,32 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             if diagnostics is not None: diagnostics["reason"]="DEPENDENCY_EVIDENCE_EXPIRED"
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
-        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
-            if block_failures:
-                if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
-                break
-            continue
         proof=checkout_proof(run,jobs,lab,ctx[0],ctx[4])
         if not proof:
             if block_failures:
                 if diagnostics is not None: diagnostics.update(reason="CHECKOUT_UNVERIFIED",blocking_run=rid)
                 break
             continue
+        rows=artifacts["artifacts"]
+        if artifacts["total_count"]==len(rows) and lab=="android" and not artifacts_valid(lab,rows,jobs):
+            # A successful audit on a retry can prove the exact historical
+            # artifact IDs. Any ambiguity or verification failure stays closed.
+            try:
+                rows=android_retry_artifacts(run,jobs,rows,proof)
+                if diagnostics is not None:
+                    diagnostics["android_retry_provenance_verified"]=True
+            except (ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError) as exc:
+                if diagnostics is not None:
+                    diagnostics["retry_provenance_error"]=type(exc).__name__
+        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,rows,jobs):
+            if block_failures:
+                if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
+                break
+            continue
         if diagnostics is not None:
             diagnostics.update(reason="VERIFIED_MATERIAL_PRODUCER",producer_checkout=proof["checkout"],
                                producer_checkout_job=proof["job"],equivalent_active_runs=pending)
-        yield run,jobs,artifacts["artifacts"]
+        yield run,jobs,rows
     if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
         diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
 def native_producers(ctx, diagnostics=None):

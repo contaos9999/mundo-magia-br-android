@@ -16,7 +16,7 @@ ROUTING = frozenset({
     "scripts/ci_incremental.py", "scripts/test_ci_incremental.py",
     "scripts/ci_material_inputs.py", "scripts/test_ci_material_inputs.py",
     "scripts/ci_scope.py", "scripts/test_ci_scope.py",
-    "scripts/test_native_restore_live.py",
+    "scripts/test_native_restore_live.py", "scripts/test_android_retry_live.py",
     ".github/workflows/ci-specialized.yml",
     ".github/workflows/ci-incremental-test.yml",
     "docs/ci/CI_INCREMENTAL.md", "docs/ci/CI_ECO.md",
