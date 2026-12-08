@@ -33,7 +33,7 @@ jobs:
           python3 scripts/test_evidence_http_retry.py
       - id: scope
         env:
-          BASE_REF: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && github.event.pull_request.base.ref || '' }}
+          BASE_REF: ${{ (github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && github.event.pull_request.base.ref || '' }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/ci_scope.py "$BASE_REF" "$BASE_SHA" "$HEAD_SHA" "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
@@ -45,7 +45,7 @@ jobs:
           python3 scripts/classify_remaining.py "$RUNNER_TEMP/execution-routes.csv"
   build:
     needs: ci-scope
-    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}
+    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -268,7 +268,7 @@ jobs:
 
   case-audit:
     needs: [ci-scope, build, android-instrumented]
-    if: ${{ always() && !((github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'feat/advanced-independent' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') && needs.build.result == 'skipped' && needs.android-instrumented.result == 'skipped') }}
+    if: ${{ always() && !((github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') && needs.build.result == 'skipped' && needs.android-instrumented.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

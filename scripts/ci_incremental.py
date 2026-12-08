@@ -3,6 +3,7 @@
 No skipped lab becomes material PASS. A fresh cumulative campaign is mandatory
 under the canonical governance. Only same-repository intermediate PRs qualify.
 """
+from datetime import datetime, timezone, timedelta
 import hashlib
 import json
 import os
@@ -21,6 +22,7 @@ SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^sha256:[0-9a-f]{64}$")
 MAX_RUNS = 15
 LABS = {
+    "security": (("dependency-scan",), ("security-dependency-report",)),
     "matter-android-sdk": (
         ("attestation-evidence", "java-deps", "upstream (arm64, arm64-v8a)",
          "upstream (x64, x86_64)", "virtual-sdk-x64", "package-and-load"),
@@ -46,6 +48,15 @@ MATTER_REVIEW = frozenset("scripts/" + name for name in (
     "test_matter_crl_validation.py", "test_review_matter_crl_pilot.py",
     "test_audit_matter_revocation_signers.py", "test_review_matter_pai_status.py",
     "test_review_matter_device_revocation.py"))
+# Reviewed Kotlin changes do not alter the static Maven coordinates declared
+# in the Gradle configuration. CodeQL and secret scanning still execute.
+DOMAIN_MAIN = "core/domain/src/main/kotlin/br/com/mundomagia/domain/"
+APP_MAIN = "app/src/main/java/br/com/mundomagia/app/"
+DEPENDENCY_NEUTRAL = frozenset(DOMAIN_MAIN + n for n in (
+    "MotionTraining.kt", "CataloguePractice.kt", "GestureSpellSession.kt", "PhysicalLearning.kt"
+)) | frozenset(APP_MAIN + n for n in (
+    "CasterLab.kt", "CataloguePracticePanel.kt", "IndependentV1Panel.kt", "ProfileScope.kt"
+))
 NATIVE_INPUTS = (
     ".github/workflows/matter-android-sdk.yml",
     "scripts/prepare_matter_android_java_deps.py",
@@ -65,6 +76,8 @@ def changes(a, b):
     return {x.decode("utf-8", "strict") for x in raw.split(b"\0") if x}
 def nonimpact(lab, paths):
     allowed = SAFE_DOCS | GESTURE_TESTS
+    if lab == "security":
+        allowed |= DEPENDENCY_NEUTRAL
     if lab in ("offline-narration", "historical-upgrade"):
         allowed |= MATTER_REVIEW
     return lab in LABS and bool(paths) and set(paths) <= allowed
@@ -75,7 +88,7 @@ def context():
         return None
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr = event.get("pull_request", {})
-    if event.get("action") not in {"opened", "synchronize", "reopened"}:
+    if event.get("action") != "synchronize" or os.getenv("GITHUB_RUN_ATTEMPT", "1") != "1":
         return None
     head, base = pr.get("head", {}), pr.get("base", {})
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
@@ -88,11 +101,12 @@ def context():
     if not is_ancestor(bs, hs) or git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
         return None
     return (pr["number"], head["ref"], base["ref"], hs, bs)
-def prior_identity(run, ctx, lab):
+def prior_identity(run, ctx, lab, require_success=True):
     number, branch, base_ref, head, base = ctx
     old = run.get("head_sha", "")
-    if (run.get("event") != "pull_request" or run.get("status") != "completed"
-        or run.get("conclusion") != "success" or run.get("path") != ".github/workflows/"+lab+".yml"
+    if (run.get("event") != "pull_request" or (require_success and (
+        run.get("status") != "completed" or run.get("conclusion") != "success"))
+        or run.get("path") != ".github/workflows/"+lab+".yml"
         or repo_name(run.get("head_repository")) != REPO
         or run.get("head_branch") != branch or not SHA.fullmatch(old) or old == head):
         return False
@@ -112,6 +126,14 @@ def material_jobs(lab, jobs):
         upgrades = [j for j in jobs if j["name"].startswith("upgrade (")]
         return bool(upgrades) and all(j.get("conclusion") == "success" for j in upgrades)
     return True
+def dependency_fresh(jobs, now=None):
+    now = now or datetime.now(timezone.utc)
+    try:
+        job = next(j for j in jobs if j["name"] == "dependency-scan")
+        completed = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
+        return job["conclusion"] == "success" and timedelta(0) <= now-completed <= timedelta(hours=24)
+    except (StopIteration, KeyError, TypeError, ValueError):
+        return False
 def artifacts_valid(lab, artifacts, jobs):
     _, names = LABS[lab]
     found = {a["name"]: a for a in artifacts if not a.get("expired", True)
@@ -122,19 +144,25 @@ def artifacts_valid(lab, artifacts, jobs):
         return sum(n.startswith("historical-upgrade-") for n in found) == sum(
             j["name"].startswith("upgrade (") for j in jobs)
     return True
-def producers(lab, ctx):
-    query = urlencode({"event":"pull_request", "branch":ctx[1], "status":"success",
-                       "per_page":MAX_RUNS})
+def producers(lab, ctx, block_failures=False):
+    query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
     runs = api("/actions/workflows/"+lab+".yml/runs?"+query)["workflow_runs"]
     for run in runs[:MAX_RUNS]:
-        if not prior_identity(run, ctx, lab):
+        if not prior_identity(run, ctx, lab, require_success=False):
             continue
         old = run["head_sha"]
         if not is_ancestor(ctx[4], old) or not is_ancestor(old, ctx[3]):
             continue
+        if not prior_identity(run, ctx, lab):
+            # Do not omit a lab after a newer failed, pending or cancelled run.
+            if block_failures:
+                break
+            continue
         rid = run["id"]
         jobs = api(f"/actions/runs/{rid}/attempts/{run['run_attempt']}/jobs?per_page=100")
         if jobs["total_count"] != len(jobs["jobs"]) or not material_jobs(lab, jobs["jobs"]):
+            continue
+        if lab == "security" and not dependency_fresh(jobs["jobs"]):
             continue
         artifacts = api(f"/actions/runs/{rid}/artifacts?per_page=100")
         if artifacts["total_count"] != len(artifacts["artifacts"]) or not artifacts_valid(
@@ -154,7 +182,7 @@ def route(lab):
     try:
         ctx = context()
         if ctx:
-            for run, _, artifacts in producers(lab, ctx):
+            for run, _, artifacts in producers(lab, ctx, block_failures=True):
                 paths = changes(run["head_sha"], ctx[3])
                 if nonimpact(lab, paths):
                     decision.update(mode="NOT_EXECUTED_NO_IMPACT", source_run=run["id"],

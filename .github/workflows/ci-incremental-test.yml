@@ -15,3 +15,5 @@ jobs:
       - run: python3 scripts/test_ci_incremental.py
       - run: python3 scripts/test_ci_scope.py
       - run: python3 -m py_compile scripts/ci_incremental.py
+      - name: Parse workflow YAML syntax
+        run: ruby -e 'require "yaml"; ARGV.each { |f| YAML.parse_file(f) }' .github/workflows/*.yml

@@ -1,8 +1,9 @@
 import unittest
+from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
                             material_jobs, artifacts_valid, build_step_passed,
-                            same_native_inputs, DOMAIN_TEST)
+                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers)
 class ImpactTests(unittest.TestCase):
     def test_allowlist_exact_and_fail_closed(self):
         for lab in LABS:
@@ -14,6 +15,28 @@ class ImpactTests(unittest.TestCase):
         p = "scripts/test_matter_crl_validation.py"
         self.assertFalse(nonimpact("matter-android-sdk",[p]))
         self.assertTrue(nonimpact("offline-narration",[p]))
+    def test_security_dependency_route_and_freshness(self):
+        path = DOMAIN_MAIN+"MotionTraining.kt"
+        self.assertTrue(nonimpact("security",[path]))
+        self.assertFalse(nonimpact("offline-narration",[path]))
+        for path in ("app/build.gradle.kts","scripts/security_osv.py","gradle.properties",
+                     "settings.gradle.kts","gradle/libs.versions.toml"):
+            self.assertFalse(nonimpact("security",[path]))
+        now = datetime(2026,12,8,12,tzinfo=timezone.utc)
+        job={"name":"dependency-scan","conclusion":"success","completed_at":(now-timedelta(hours=23)).isoformat()}
+        self.assertTrue(dependency_fresh([job],now))
+        for dt in (now-timedelta(hours=25),now+timedelta(seconds=1)):
+            self.assertFalse(dependency_fresh([dict(job,completed_at=dt.isoformat())],now))
+        self.assertFalse(dependency_fresh([dict(job,conclusion="skipped")],now))
+    def test_failed_newer_producer_blocks_lab_omission(self):
+        ctx=(24,"phase","base","b"*40,"c"*40)
+        run={"id":100,"event":"pull_request","status":"completed","conclusion":"cancelled",
+             "path":".github/workflows/offline-narration.yml","head_repository":{"full_name":REPO},
+             "head_branch":"phase","head_sha":"a"*40,
+             "pull_requests":[{"number":24,"head":{"ref":"phase","sha":"a"*40},
+                               "base":{"ref":"base","sha":"c"*40}}]}
+        with patch("ci_incremental.api", return_value={"workflow_runs":[run]}), patch("ci_incremental.is_ancestor",return_value=True):
+            self.assertEqual(list(producers("offline-narration",ctx,block_failures=True)),[])
     def test_identity(self):
         ctx=(24,"phase","base","b"*40,"c"*40)
         run={"event":"pull_request","status":"completed","conclusion":"success",

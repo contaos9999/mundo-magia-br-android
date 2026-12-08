@@ -1,5 +1,7 @@
 # MMBR-P0-CI-ECO — operação do CI
 
+Adendo vigente no candidato de infraestrutura: [CI_INCREMENTAL.md](CI_INCREMENTAL.md) amplia a seleção rotineira conservadora. As regras de campanhas cumulativas, main, revisão, autoridade e adjudicação deste documento permanecem obrigatórias. O histórico abaixo descreve a política anterior onde houver divergência de seleção rotineira.
+
 A Governança Canônica 2.0 e o ruleset da main permanecem inalterados. O objetivo é evitar processamento redundante, não reduzir testes nem atribuir PASS a execução omitida.
 
 ## Rotas
