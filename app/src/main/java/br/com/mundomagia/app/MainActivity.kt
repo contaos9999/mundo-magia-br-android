@@ -52,6 +52,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private lateinit var preferenceStore: LocalPreferencesStore
     private var preferences by mutableStateOf(LocalPreferences())
     private var preferencesReady by mutableStateOf(false)
+    private var audioProfileId:String?=null
+    private var audioProfilePreferences:ProfilePracticePreferences?=null
+    private var audioProfileJob:kotlinx.coroutines.Job?=null
     private fun featurePolicy()=protectedSessions.settingsPolicy(if(preferencesReady)PreferencesSchema.VERSION else null,preferences.takeIf{preferencesReady})
     private var saving by mutableStateOf(false)
     private var preferenceStatus by mutableStateOf("Carregando configurações...")
@@ -78,17 +81,19 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
-        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;speech.applyPreferences(preferences.takeIf{featurePolicy().audio});preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
+        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         setContent {
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
             var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
             fun selectProfile(next:String?) {
-                if(protectedSessions.securityContext().profileId!=next){
+                val changed=protectedSessions.securityContext().profileId!=next
+                if(changed){
                     pendingReport=null;pendingReportUri=null
                     stopAll()
                     stopEpoch=protectedSessions.bindProfile(next)
                 }
+                if(changed||audioProfileId!=next||(next!=null&&audioProfilePreferences==null&&audioProfileJob?.isActive!=true))loadProfileAudio(next)
                 if (selectedProfileId != next) adventureStoryId = null
                 selectedProfileId=next
             }
@@ -157,6 +162,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
                                             selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
+                                            onProfilePreferences=::acceptProfileAudio,
                                             adventureStoryId = adventureStoryId,
                                             onOpenAdventureScenes = { storyId ->
                                                 adventureStoryId = storyId
@@ -231,6 +237,31 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         }
     }
 
+    private fun effectiveAudioAllowed()=ProfileAudioPolicy.allows(featurePolicy().audio,
+        protectedSessions.securityContext().profileId,audioProfileId,audioProfilePreferences)
+    private fun refreshAudioPolicy(){speech.applyPreferences(preferences.takeIf{effectiveAudioAllowed()})}
+    private fun loadProfileAudio(id:String?){
+        audioProfileJob?.cancel()
+        audioProfileId=id;audioProfilePreferences=null
+        refreshAudioPolicy() // A new or unavailable profile remains silent until its data is validated.
+        if(id==null)return
+        val original=protectedSessions.securityContext()
+        audioProfileJob=lifecycleScope.launch{
+            try{
+                val repo=ProfilePracticeRepository(LocalDatabase.get(this@MainActivity),ProfilePracticeStore(this@MainActivity))
+                val value=repo.read(id){original.profileId==id&&protectedSessions.decisionForLocalContext(original)==PolicyDecision.LOCAL_ONLY}
+                if(audioProfileId==id&&original.profileId==id&&protectedSessions.decisionForLocalContext(original)==PolicyDecision.LOCAL_ONLY){
+                    audioProfilePreferences=value;refreshAudioPolicy()
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){/* Keep the selected profile silent. */}
+        }
+    }
+    private fun acceptProfileAudio(id:String,value:ProfilePracticePreferences,original:SecurityContext){
+        if(audioProfileId!=id||original.profileId!=id||protectedSessions.decisionForLocalContext(original)!=PolicyDecision.LOCAL_ONLY)return
+        audioProfileJob?.cancel()
+        audioProfilePreferences=value;refreshAudioPolicy()
+    }
+
     private fun simulate(gesture:LabGesture,contacts:Boolean=true){
         speech.stop()
         val id=session?:return
@@ -239,7 +270,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
         val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
         result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
-        if(fake.lastEffect!=null && featurePolicy().audio){
+        if(fake.lastEffect!=null && effectiveAudioAllowed()){
             val volume=AudioSafetyPolicy.allowedPercent(pinVault.audioCeiling(),20)
             if(volume>0)try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,volume);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}
         }
@@ -249,7 +280,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         if(!preferencesReady || saving)return
         saving=true
         if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound))stopAll()
-        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;speech.applyPreferences(next.takeIf{featurePolicy().audio});preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
+        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;refreshAudioPolicy();preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
     }
     internal fun prepareDiagnosticExport(mode: DiagnosticMode): String? {
         val c = lab.caster

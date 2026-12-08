@@ -54,7 +54,7 @@ object LocalBackup {
         validate(data)
         fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
         return JSONObject().apply{
-            put("schema",7)
+            put("schema",8)
             put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
             put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
             put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
@@ -62,7 +62,7 @@ object LocalBackup {
             put("adventures",arr(data.adventures.map{JSONObject().put("profileId",it.profileId).put("story",it.story).put("version",it.version).put("node",it.node).put("paused",it.paused)}))
             put("games",arr(data.games.map{JSONObject().put("profileId",it.profileId).put("kind",it.kind).put("rounds",it.rounds).put("paused",it.paused)}))
             put("spells",arr(data.spells.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("name",it.name).put("normalizedName",it.normalizedName).put("firstGesture",it.firstGesture).put("secondGesture",it.secondGesture).put("effect",it.effect)}))
-            put("practicePreferences",arr(data.practicePreferences.map{JSONObject().put("profileId",it.profileId).put("version",it.version).put("modality",it.modality).put("sensitivity",it.sensitivity)}))
+            put("practicePreferences",arr(data.practicePreferences.map{JSONObject().put("profileId",it.profileId).put("version",ProfilePracticeSchema.VERSION).put("modality",it.modality).put("sensitivity",it.sensitivity).put("sound",it.sound)}))
             put("duels",arr(data.duels.map{JSONObject().put("matchId",it.matchId).put("firstId",it.firstId).put("secondId",it.secondId).put("outcome",it.outcome).put("completedAt",it.completedAt)}))
         }.toString().toByteArray(Charsets.UTF_8)
     }
@@ -79,7 +79,7 @@ object LocalBackup {
         val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
         val root=JSONObject(text)
         require(root.get("schema") is Int)
-        val version=root.getInt("schema");require(version in 1..7)
+        val version=root.getInt("schema");require(version in 1..8)
         val keys=setOf("schema","profiles","attempts","favorites")+(if(version>=2)setOf("school") else emptySet())+(if(version>=3)setOf("duels") else emptySet())+(if(version>=4)setOf("adventures") else emptySet())+(if(version>=5)setOf("games") else emptySet())+(if(version>=6)setOf("spells") else emptySet())+(if(version>=7)setOf("practicePreferences") else emptySet())
         require(root.keys().asSequence().toSet()==keys)
         fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
@@ -96,8 +96,11 @@ object LocalBackup {
             if(version>=5)list("games",300){fields(it,setOf("profileId","kind"),ints=setOf("rounds"),booleans=setOf("paused"));MiniGameProgressRow(it.getString("profileId"),it.getString("kind"),it.getInt("rounds"),it.getBoolean("paused"))} else emptyList(),
             if(version>=6)list("spells",3000){fields(it,setOf("id","profileId","name","normalizedName","firstGesture","secondGesture","effect"));PersonalSpellRow(it.getString("id"),it.getString("profileId"),it.getString("name"),it.getString("normalizedName"),it.getString("firstGesture"),it.getString("secondGesture"),it.getString("effect"))} else emptyList(),
             if(version>=7)list("practicePreferences",100){
-                fields(it,setOf("profileId","modality","sensitivity"),ints=setOf("version"))
-                ProfilePracticeRow(it.getString("profileId"),it.getInt("version"),it.getString("modality"),it.getString("sensitivity"))
+                val legacy=version==7
+                fields(it,setOf("profileId","modality","sensitivity"),ints=setOf("version"),
+                    booleans=if(legacy)emptySet() else setOf("sound"))
+                require(it.getInt("version")==if(legacy)1 else ProfilePracticeSchema.VERSION)
+                ProfilePracticeRow(it.getString("profileId"),it.getInt("version"),it.getString("modality"),it.getString("sensitivity"),if(legacy)true else it.getBoolean("sound"))
             }else emptyList()
         )
         validate(data);return data

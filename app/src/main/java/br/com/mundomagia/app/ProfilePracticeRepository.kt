@@ -32,8 +32,8 @@ internal class ProfilePracticeRepository(private val db:LocalDatabase,private va
     companion object{
         fun checked(row:ProfilePracticeRow):ProfilePracticePreferences{
             require(UUID.fromString(row.profileId).toString()==row.profileId)
-            return ProfilePracticeSchema.decode(row.version,row.modality,row.sensitivity)
+            return ProfilePracticeSchema.decode(row.version,row.modality,row.sensitivity,row.sound)
         }
-        fun row(id:String,value:ProfilePracticePreferences)=ProfilePracticeRow(id,ProfilePracticeSchema.VERSION,value.modality.name,value.sensitivity.name).also{checked(it)}
+        fun row(id:String,value:ProfilePracticePreferences)=ProfilePracticeRow(id,ProfilePracticeSchema.VERSION,value.modality.name,value.sensitivity.name,value.sound).also{checked(it)}
     }
 }

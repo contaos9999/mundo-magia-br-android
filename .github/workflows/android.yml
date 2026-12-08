@@ -13,7 +13,7 @@ permissions:
 env:
   MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
-  MMB_TRUSTED_ANDROID_CACHE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent') || (github.event.pull_request.number == 22 && github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.ref == 'feat/advanced-independent')) }}
+  MMB_TRUSTED_ANDROID_CACHE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent') || (github.event.pull_request.number == 22 && github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.ref == 'feat/advanced-independent') || (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.repo.full_name == github.repository)) }}
 jobs:
   ci-scope:
     # Always run: a skipped ancestor propagates to downstream jobs.

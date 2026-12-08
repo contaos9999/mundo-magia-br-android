@@ -30,7 +30,8 @@ class CumulativeStorageTest {
             listOf("CREATE TABLE personal_spells (id TEXT NOT NULL PRIMARY KEY, profileId TEXT NOT NULL, name TEXT NOT NULL, normalizedName TEXT NOT NULL, firstGesture TEXT NOT NULL, secondGesture TEXT NOT NULL, effect TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)",
                 "CREATE INDEX index_personal_spells_profileId ON personal_spells(profileId)",
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_normalizedName ON personal_spells(profileId,normalizedName)",
-                "CREATE UNIQUE INDEX index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)")
+                "CREATE UNIQUE INDEX index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)"),
+            listOf("CREATE TABLE profile_practice_preferences (profileId TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, modality TEXT NOT NULL, sensitivity TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
     )
     @Test fun backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
@@ -121,7 +122,7 @@ class CumulativeStorageTest {
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val p=UUID.randomUUID().toString()
         val a=UUID.randomUUID().toString();val m=UUID.randomUUID().toString()
-        for(version in 1..8){
+        for(version in 1..9){
             val name="history-"+UUID.randomUUID()+".db"
             try{
                 ctx.openOrCreateDatabase(name,Context.MODE_PRIVATE,null).use{old->
@@ -135,6 +136,7 @@ class CumulativeStorageTest {
                     if(version>=6)old.execSQL("INSERT INTO adventure_progress VALUES (?, 'library', 1, 'end', 0)",arrayOf(p))
                     if(version>=7)old.execSQL("INSERT INTO mini_game_progress VALUES (?, 'MEMORY', 3, 0)",arrayOf(p))
                     if(version>=8)old.execSQL("INSERT INTO personal_spells VALUES (?, ?, 'Brilho Antigo', 'brilho antigo', 'DOWN', 'LEFT', 'STAR')",arrayOf("00000000-0000-4000-8000-000000000096",p))
+                    if(version>=9)old.execSQL("INSERT INTO profile_practice_preferences VALUES (?, 1, 'VOICE', 'STRICT')",arrayOf(p))
                     old.version=version
                 }
                 val db=Room.databaseBuilder(ctx,LocalDatabase::class.java,name)
@@ -150,7 +152,11 @@ class CumulativeStorageTest {
                     assertEquals(if(version>=7)1 else 0,dao.miniGames(p).size)
                     assertEquals(if(version>=8)1 else 0,dao.personalSpells(p).size)
                     if(version>=8)assertEquals("Brilho Antigo",PersonalSpellStore.checked(dao.personalSpells(p).single()).name)
-                    assertNull(dao.practicePreferences(p))
+                    if(version>=9){
+                        val legacy=checkNotNull(dao.practicePreferences(p))
+                        assertEquals(ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT),ProfilePracticeRepository.checked(legacy))
+                        assertTrue(legacy.sound)
+                    }else assertNull(dao.practicePreferences(p))
                     val facts=checkNotNull(dao.companionFacts(p).first())
                     assertEquals(if(version>=2)1 else 0,facts.acceptedPractices)
                     assertEquals(if(version>=6)1 else 0,facts.completedAdventures)
@@ -197,13 +203,14 @@ class CumulativeStorageTest {
                 dao.saveAdventure(AdventureProgressRow(p,"library",1,"end",false))
                 dao.saveMiniGame(MiniGameProgressRow(p,"MEMORY",3,false))
                 assertTrue(PersonalSpellStore.save(src,PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR),true,true))
-                dao.savePracticePreferences(ProfilePracticeRepository.row(p,ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT)))
+                dao.savePracticePreferences(ProfilePracticeRepository.row(p,ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT,sound=false)))
                 val plain=BackupCipher.decrypt(LocalBackup.export(src,pass),pass)
                 try{
-                    for(version in 1..7){
+                    for(version in 1..8){
                         val fixture=JSONObject(plain.toString(Charsets.UTF_8)).put("schema",version)
                         val fields=listOf("school","duels","adventures","games","spells","practicePreferences")
                         fields.forEachIndexed{i,key->if(version<i+2)fixture.remove(key)}
+                        if(version==7)fixture.getJSONArray("practicePreferences").getJSONObject(0).apply{put("version",1);remove("sound")}
                         val file=BackupCipher.encrypt(fixture.toString().toByteArray(),pass)
                         val dest=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
                         val copy=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
@@ -217,10 +224,12 @@ class CumulativeStorageTest {
                             assertEquals(if(version>=4)1 else 0,d.allAdventures().size)
                             assertEquals(if(version>=5)1 else 0,d.allMiniGames().size)
                             assertEquals(if(version>=6)1 else 0,d.allPersonalSpells().size)
-                            assertEquals(if(version>=7)ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT) else ProfilePracticePreferences(),ProfilePracticeRepository.checked(checkNotNull(d.practicePreferences(p))))
+                            assertEquals(if(version>=7)ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT,sound=version==7) else ProfilePracticePreferences(),ProfilePracticeRepository.checked(checkNotNull(d.practicePreferences(p))))
                             assertEquals(1,LocalBackup.restore(copy,LocalBackup.export(dest,pass),pass))
                             assertEquals(d.companionFacts(p).first(),copy.dao().companionFacts(p).first())
                             assertEquals(d.allPersonalSpells(),copy.dao().allPersonalSpells())
+                            assertEquals(ProfilePracticeRepository.checked(checkNotNull(d.practicePreferences(p))),
+                                ProfilePracticeRepository.checked(checkNotNull(copy.dao().practicePreferences(p))))
                         }finally{dest.close();copy.close()}
                     }
                 }finally{plain.fill(0)}

@@ -22,7 +22,7 @@ data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:I
 @Entity(tableName="personal_spells",foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId"),Index(value=["profileId","normalizedName"],unique=true),Index(value=["profileId","firstGesture","secondGesture"],unique=true)])
 data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val name:String,val normalizedName:String,val firstGesture:String,val secondGesture:String,val effect:String)
 @Entity(tableName="profile_practice_preferences",foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)])
-data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,val modality:String,val sensitivity:String)
+data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,val modality:String,val sensitivity:String,@ColumnInfo(defaultValue="1") val sound:Boolean=true)
 @Dao interface LocalDao {
     @Query("SELECT * FROM profile_practice_preferences WHERE profileId=:id") suspend fun practicePreferences(id:String):ProfilePracticeRow?
     @Query("SELECT * FROM profile_practice_preferences ORDER BY profileId") suspend fun allPracticePreferences():List<ProfilePracticeRow>
@@ -72,7 +72,7 @@ data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,v
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1") suspend fun attempts(profileId:String):Int
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1") suspend fun successes(profileId:String):Int
 }
-@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=9,exportSchema=true)
+@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=10,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
     abstract fun dao():LocalDao
     companion object {
@@ -124,8 +124,13 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("CREATE TABLE IF NOT EXISTS profile_practice_preferences (profileId TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, modality TEXT NOT NULL, sensitivity TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
             }
         }
+        val MIGRATION_9_10=object:Migration(9,10){
+            override fun migrate(db:SupportSQLiteDatabase){
+                db.execSQL("ALTER TABLE profile_practice_preferences ADD COLUMN sound INTEGER NOT NULL DEFAULT 1")
+            }
+        }
         /** The complete non-destructive migration chain; production and tests use the same registry. */
-        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9)
+        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9,MIGRATION_9_10)
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")

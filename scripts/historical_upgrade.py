@@ -55,6 +55,10 @@ def emit(version,output):
             assertEquals(dao.allPracticePreferences(), currentClean.dao().allPracticePreferences())
         } finally { currentClean.close() }
     ''' if schema >= 9 else ""
+    if schema >= 10:
+        practice_verify = practice_verify.replace(
+            "ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT)",
+            "ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT, sound=false)")
     backup_seed = '''
         val backup = LocalBackup.export(db, "backup-upgrade-fixture".toCharArray())
         context.openFileOutput("historical-upgrade.mmb", 0).use { it.write(backup) }

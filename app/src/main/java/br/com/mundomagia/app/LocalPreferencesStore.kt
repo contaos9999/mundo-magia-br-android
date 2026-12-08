@@ -37,7 +37,7 @@ class ProfilePracticeStore internal constructor(private val store:DataStore<Pref
     }
     private fun decode(p:Preferences,id:String):ProfilePracticePreferences{
         val key=prefix(id)
-        return ProfilePracticeSchema.decode(p[intPreferencesKey(key+"schema")],p[stringPreferencesKey(key+"mode")],p[stringPreferencesKey(key+"sensitivity")])
+        return ProfilePracticeSchema.decode(p[intPreferencesKey(key+"schema")],p[stringPreferencesKey(key+"mode")],p[stringPreferencesKey(key+"sensitivity")],p[booleanPreferencesKey(key+"sound")])
     }
     suspend fun read(id:String)=decode(store.data.first(),id)
     suspend fun save(id:String,value:ProfilePracticePreferences){
@@ -47,6 +47,7 @@ class ProfilePracticeStore internal constructor(private val store:DataStore<Pref
             p[intPreferencesKey(key+"schema")]=ProfilePracticeSchema.VERSION
             p[stringPreferencesKey(key+"mode")]=value.modality.name
             p[stringPreferencesKey(key+"sensitivity")]=value.sensitivity.name
+            p[booleanPreferencesKey(key+"sound")]=value.sound
         }
     }
 }

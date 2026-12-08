@@ -471,6 +471,61 @@ class MainNavigationTest {
         }finally{runBlocking{store.save(initial)}}
     }
 
+    @Test fun profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute(){
+        val ctx=compose.activity.applicationContext
+        val store=LocalPreferencesStore(ctx)
+        val db=LocalDatabase.get(ctx)
+        val first=java.util.UUID.randomUUID().toString();val second=java.util.UUID.randomUUID().toString()
+        val firstName="Silencioso "+first.take(8);val secondName="Sonoro "+second.take(8)
+        val initial=runBlocking{store.read()}
+        val soundLabel="Ouvir exemplo de Lumos"
+        fun choose(name:String){
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
+            compose.onNodeWithText("Selecionar "+name).performScrollTo().performClick()
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Ativo: "+name)).fetchSemanticsNodes().size==1 &&
+                compose.onAllNodes(hasText("Preferências do perfil carregadas.")).fetchSemanticsNodes().isNotEmpty()}
+        }
+        fun audible(enabled:Boolean){
+            compose.waitUntil(15000){
+                compose.onAllNodes(hasText(soundLabel) and isEnabled()).fetchSemanticsNodes().isNotEmpty()==enabled
+            }
+            if(enabled)compose.onNodeWithText(soundLabel).performScrollTo().assertIsDisplayed()
+            else compose.onNodeWithText(soundLabel).performScrollTo().assertIsNotEnabled()
+        }
+        try{
+            runBlocking{
+                store.save(initial.copy(sound=true))
+                db.dao().createProfile(ProfileRow(first,firstName,"LEFT"))
+                db.dao().createProfile(ProfileRow(second,secondName,"RIGHT"))
+                db.dao().savePracticePreferences(ProfilePracticeRepository.row(first,ProfilePracticePreferences(sound=false)))
+                db.dao().savePracticePreferences(ProfilePracticeRepository.row(second,ProfilePracticePreferences(sound=true)))
+            }
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            choose(firstName);audible(false)
+            choose(secondName);audible(true)
+            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==false}}
+            audible(false)
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Ativo: "+secondName)).fetchSemanticsNodes().isNotEmpty()}
+            audible(false)
+            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOff().performClick()
+            compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==true}}
+            audible(true)
+            compose.onNodeWithText("Voltar ao início").performClick()
+            compose.onNodeWithText("Configurações e diagnóstico").performScrollTo().performClick()
+            compose.onNodeWithTag("localPreferenceSound").performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(15000){runBlocking{!store.read().sound}}
+            compose.onNodeWithText("Voltar ao início").performClick()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            audible(false)
+        }finally{
+            runBlocking{store.save(initial)}
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id IN (?,?)",arrayOf(first,second))
+        }
+    }
+
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
         val school = "Perfis, livro e escola"
         val stop = "Parar tudo, inclusive programação"

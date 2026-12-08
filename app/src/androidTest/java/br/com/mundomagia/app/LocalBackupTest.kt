@@ -84,7 +84,7 @@ class LocalBackupTest {
         val archive=LocalBackup.export(from,pass)
         val plain=br.com.mundomagia.domain.BackupCipher.decrypt(archive,pass)
         try{
-            fun unchanged()=runBlocking{
+            suspend fun unchanged(){
                 assertEquals(listOf(existing),to.dao().profiles())
                 assertEquals(listOf(collision),to.dao().allAttempts())
                 assertEquals(listOf(FavoriteRow(q,"nox")),to.dao().allFavorites())
@@ -97,7 +97,8 @@ class LocalBackupTest {
                 {it.getJSONArray("attempts").getJSONObject(0).put("accepted","true");Unit},
                 {it.getJSONArray("attempts").getJSONObject(0).put("createdAt",1.5);Unit},
                 {it.getJSONArray("favorites").getJSONObject(0).put("spellId",org.json.JSONObject.NULL);Unit},
-                {it.getJSONArray("practicePreferences").getJSONObject(0).put("version","1");Unit}
+                {it.getJSONArray("practicePreferences").getJSONObject(0).put("version","2");Unit},
+                {it.getJSONArray("practicePreferences").getJSONObject(0).put("sound","false");Unit}
             )
             // Reject malformed authenticated payloads in an empty database too, so
             // a later primary-key collision cannot mask schema-validation defects.
