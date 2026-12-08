@@ -645,6 +645,38 @@
       "method": "versionedDriverDiagnosticsDescribeDeclaredCapabilitiesAndRejectForgedFields",
       "scope": "Versão declarada do codec exportada, esquema histórico aceito, versões forjadas recusadas; não prova migração de drivers físicos.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-12-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "settingsPersistThroughActivityRecreationAndSimulationNeverRestoresSession",
+      "scope": "Interface real altera som, sensibilidade e movimento, DataStore persiste, recriação da Activity verifica valores e idioma. Não equivale a morte forçada de processo.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-13",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "settingsPersistThroughActivityRecreationAndSimulationNeverRestoresSession",
+      "scope": "Recriação real da Activity restaura preferências sem restaurar sessão/calibração simulada. Não prova morte de processo durante cena física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-12-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.ParentPinSetupTest",
+      "method": "protectedSettingsRejectWrongPinWithoutChangingPolicy",
+      "scope": "UI real de configuração protegida com PIN inválido: rotação e alteração do limite recusadas, Keystore e política preservados, contexto de perfil fixture revogado. Não representa autenticação biométrica de identidade infantil.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.ParentPinSetupTest",
+      "method": "protectedSettingsRejectWrongPinWithoutChangingPolicy",
+      "scope": "Sem PIN válido, nenhuma autorização Caster; contexto anterior revogado e política protegida inalterada.",
+      "coverage": "PARTIAL"
     }
   ]
 }

@@ -16,6 +16,13 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
+import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
@@ -411,6 +418,57 @@ class MainNavigationTest {
         tap("Laboratório de protocolo simulado")
         shown("Protocolo simulado desconectado")
         compose.onNodeWithText("Testar LED do protocolo virtual").assertIsNotEnabled()
+    }
+
+    @Test fun settingsPersistThroughActivityRecreationAndSimulationNeverRestoresSession() {
+        val store=LocalPreferencesStore(compose.activity.applicationContext)
+        val initial=runBlocking{store.read()}
+        val target=initial.copy(sound=!initial.sound,reducedMotion=!initial.reducedMotion,
+            sensitivity=Sensitivity.entries.first{it!=initial.sensitivity})
+        fun openSettings()=compose.onNodeWithText("Configurações e diagnóstico").performScrollTo().performClick()
+        fun ready(label:String) {
+            compose.waitUntil(15000){compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()}
+        }
+        fun saved(value:LocalPreferences){
+            compose.waitUntil(15000){
+                runBlocking{store.read()}==value &&
+                    compose.onAllNodes(hasTestTag("localPreferenceSound") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        fun checkControls(value:LocalPreferences){
+            val sound=compose.onNodeWithTag("localPreferenceSound").performScrollTo()
+            if(value.sound)sound.assertIsOn() else sound.assertIsOff()
+            val motion=compose.onNodeWithTag("localPreferenceReducedMotion").performScrollTo()
+            if(value.reducedMotion)motion.assertIsOn() else motion.assertIsOff()
+            compose.onNodeWithTag("localPreferenceSensitivity-"+value.sensitivity.name).performScrollTo().assertIsSelected()
+            compose.onNodeWithText("Idioma: Português (Brasil)").performScrollTo().assertIsDisplayed()
+        }
+        try{
+            openSettings()
+            ready("Preferências carregadas")
+            checkControls(initial)
+            compose.onNodeWithTag("localPreferenceSound").performScrollTo().performClick()
+            saved(initial.copy(sound=target.sound))
+            compose.onNodeWithTag("localPreferenceReducedMotion").performScrollTo().performClick()
+            saved(initial.copy(sound=target.sound,reducedMotion=target.reducedMotion))
+            compose.onNodeWithTag("localPreferenceSensitivity-"+target.sensitivity.name).performScrollTo().performClick()
+            saved(target)
+            compose.activityRule.scenario.recreate()
+            ready("Preferências carregadas")
+            checkControls(target)
+            compose.onNodeWithText("Voltar ao início").performClick()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+            compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+            compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithText("Calibrar simulador").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText("Simular cima").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText("Voltar ao início").performClick()
+            openSettings()
+            ready("Preferências carregadas")
+            checkControls(target)
+        }finally{runBlocking{store.save(initial)}}
     }
 
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
