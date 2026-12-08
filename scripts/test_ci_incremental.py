@@ -3,7 +3,7 @@ from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
 from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
                             material_jobs, artifacts_valid, build_step_passed,
-                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers)
+                            same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission)
 class ImpactTests(unittest.TestCase):
     def test_allowlist_exact_and_fail_closed(self):
         for lab in LABS:
@@ -59,6 +59,18 @@ class ImpactTests(unittest.TestCase):
         self.assertFalse(artifacts_valid("offline-narration",[dict(a,expired=True)],jobs))
         self.assertFalse(artifacts_valid("offline-narration",[dict(a,digest="")],jobs))
         self.assertFalse(material_jobs("historical-upgrade",[{"name":"build-versions","conclusion":"success"}]))
+    def test_omitted_gate_is_not_a_producer_or_a_failure(self):
+        self.assertFalse(is_material_job("android","ci-scope"))
+        self.assertTrue(is_material_job("android","android-instrumented (35)"))
+        self.assertFalse(is_material_job("security","codeql (python, none)"))
+        self.assertTrue(is_material_job("security","dependency-scan"))
+        ctx=(24,"phase","base","b"*40,"c"*40)
+        run={"id":100,"conclusion":"success","path":".github/workflows/security.yml","head_sha":"a"*40}
+        with patch("ci_incremental.api",return_value={"total_count":0,"artifacts":[]}):
+            self.assertFalse(explicit_omission("security",run,ctx,[{"name":"dependency-scan","conclusion":"skipped"}]))
+        with patch("ci_incremental.api") as call:
+            self.assertFalse(explicit_omission("security",run,ctx,[{"name":"dependency-scan","conclusion":"success"}]))
+            call.assert_not_called()
     def test_native_no_reuse_chain_or_input_change(self):
         j={"name":"virtual-sdk-x64","steps":[{"name":"Build distinct emulator-only x64 SDK","conclusion":"success"}]}
         self.assertTrue(build_step_passed([j],"virtual"))

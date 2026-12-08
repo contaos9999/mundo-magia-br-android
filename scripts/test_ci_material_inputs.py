@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 import unittest
+import json
+import tempfile
 from unittest.mock import patch
 from ci_material_inputs import recipe, material_signature, native_signature, ALL_LABS
 from ci_incremental import nonimpact, lab_jobs, material_jobs, workflow_sources
@@ -46,6 +48,30 @@ class Tests(unittest.TestCase):
         self.assertFalse(material_jobs("matter-android-sdk",lab_jobs(run,"matter-android-sdk",jobs)))
         self.assertIn(run["path"],workflow_sources("offline-narration"))
         self.assertNotIn(run["path"],workflow_sources("android"))
+    def test_real_producer_route_on_staging(self):
+        ref=os.getenv("MMB_AUDIT_REFERENCE")
+        if not ref:
+            self.skipTest("official read-only staging audit only")
+        from ci_incremental import api, route, git, REPO
+        runs=api("/actions/runs?head_sha="+ref+"&event=pull_request&per_page=100")["workflow_runs"]
+        source=next(r for r in runs if r["path"]==".github/workflows/android.yml"
+                    and r["head_sha"]==ref and r["conclusion"]=="success"
+                    and r["head_repository"]["full_name"]==REPO)
+        pr=next(p for p in source["pull_requests"] if p["head"]["sha"]==ref)
+        head=git("rev-parse","HEAD").decode().strip()
+        ctx=(pr["number"],pr["head"]["ref"],pr["base"]["ref"],head,pr["base"]["sha"])
+        # Actual GitHub API, jobs, digests and Git ancestry; explicit context
+        # only for this staging audit, not a fabricated production PR event.
+        with tempfile.TemporaryDirectory() as tmp, patch("ci_incremental.context",return_value=ctx), patch.dict(
+                os.environ,{"GITHUB_OUTPUT":tmp+"/out","GITHUB_STEP_SUMMARY":tmp+"/summary"}):
+            for lab in ("android","security"):
+                route(lab)
+                d=json.loads(Path("ci-impact-decision.json").read_text())
+                self.assertEqual(d["mode"],"NOT_EXECUTED_NO_IMPACT")
+                self.assertEqual(d["source_head"],ref)
+                self.assertFalse(d["material_pass"])
+                self.assertEqual(len(d["material_sha256"]),64)
+                Path("ci-impact-"+lab+".json").write_text(json.dumps(d,indent=2)+"\n")
     def test_workflow_topology(self):
         root=Path(__file__).resolve().parents[1]/".github/workflows"
         router=(root/"ci-specialized.yml").read_text()

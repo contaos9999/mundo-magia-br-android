@@ -166,18 +166,53 @@ def artifacts_valid(lab, artifacts, jobs):
         return sum(n.startswith("historical-upgrade-") for n in found) == sum(
             j["name"].startswith("upgrade (") for j in jobs)
     return True
+def is_material_job(lab, name):
+    return name in LABS[lab][0] or (lab=="historical-upgrade" and name.startswith("upgrade ("))
+def explicit_omission(lab, run, ctx, jobs):
+    if run.get("conclusion") != "success":
+        return False
+    material = [j for j in jobs if is_material_job(lab,j["name"])]
+    if any(j.get("conclusion") != "skipped" for j in material):
+        return False
+    combined=run.get("path")==".github/workflows/ci-specialized.yml"
+    # A successful lightweight gate alone is not material evidence.
+    # Confirm its original decision artifact before traversing to an older
+    # executed producer, never use the omitted run itself as a producer.
+    name="ci-specialized-decisions" if combined else ("ci-impact-android" if lab=="android" else "ci-impact-decision")
+    filename=lab+".json" if combined else "ci-impact-decision.json"
+    rid=run["id"]
+    result=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+    if result["total_count"] != len(result["artifacts"]):
+        return False
+    matches=[a for a in result["artifacts"] if a["name"]==name and not a.get("expired",True)
+             and DIGEST.fullmatch(a.get("digest") or "")]
+    if len(matches)!=1:
+        return False
+    a=matches[0]
+    meta=api("/actions/artifacts/"+str(a["id"]))
+    if (meta["id"]!=a["id"] or meta["name"]!=name or meta["expired"]
+        or meta["digest"]!=a["digest"] or meta["workflow_run"]["id"]!=rid):
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        archive=Path(tmp)/"decision.zip"
+        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+        with checked_zip(archive,a["digest"][7:]) as z:
+            names=safe_entries(z)
+            if filename not in names or z.getinfo(filename).file_size>65536:
+                return False
+            decision=json.loads(z.read(filename))
+    return (decision.get("mode")=="NOT_EXECUTED_NO_IMPACT" and decision.get("lab")==lab
+            and decision.get("material_pass") is False and decision.get("head")==run["head_sha"]
+            and decision.get("base")==ctx[4] and SHA.fullmatch(decision.get("source_head",""))
+            and isinstance(decision.get("source_run"),int)
+            and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path])))
 def producers(lab, ctx, block_failures=False):
     query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
     runs = {}
     for path in workflow_sources(lab):
-        try:
-            rows = api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+query)["workflow_runs"]
-        except Exception:
-            # A workflow not yet registered cannot be an evidence producer.
-            # Fail closed if the current direct workflow is unavailable.
-            if len(workflow_sources(lab)) == 1:
-                raise
-            continue
+        # Any unavailable history forces execution rather than silently
+        # overlooking a newer failed attempt in another workflow.
+        rows = api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+query)["workflow_runs"]
         for row in rows:
             runs[row["id"]] = row
     for run in sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]:
@@ -204,18 +239,12 @@ def producers(lab, ctx, block_failures=False):
                 break
             continue
         jobs = lab_jobs(run, lab, result["jobs"])
-        if combined and not jobs:
-            # A successful central selector may omit this laboratory. This is
-            # not a material producer; continue to the original executed run.
-            if block_failures and run.get("conclusion") != "success":
-                break
-            continue
         if any(j.get("conclusion") in {"failure","cancelled","timed_out","action_required"} for j in jobs):
             if block_failures:
                 break
             continue
         if not material_jobs(lab, jobs):
-            if block_failures and any(j.get("conclusion") != "skipped" for j in jobs):
+            if block_failures and not explicit_omission(lab,run,ctx,jobs):
                 break
             continue
         if lab == "security" and not dependency_fresh(jobs):
@@ -226,6 +255,41 @@ def producers(lab, ctx, block_failures=False):
                 break
             continue
         yield run, jobs, artifacts["artifacts"]
+def native_producers(ctx):
+    # Binary inputs are independent of PR number. Require a real completed
+    # producer from this repository and an ancestor of the current head.
+    # Full application evidence still uses the stricter same-PR/base rules.
+    lab="matter-android-sdk"
+    runs={}
+    for path in workflow_sources(lab):
+        rows=api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+
+                 urlencode({"status":"success","per_page":MAX_RUNS}))["workflow_runs"]
+        for run in rows:
+            runs[run["id"]]=run
+    for run in sorted(runs.values(),key=lambda x:x["id"],reverse=True)[:MAX_RUNS]:
+        old=run.get("head_sha","")
+        if (run.get("path") not in workflow_sources(lab) or run.get("status")!="completed"
+            or run.get("conclusion")!="success" or repo_name(run.get("head_repository"))!=REPO
+            or not SHA.fullmatch(old) or old==ctx[3] or not is_ancestor(old,ctx[3])):
+            continue
+        if run.get("event")=="pull_request":
+            if not any(p.get("head",{}).get("sha")==old and
+                       SHA.fullmatch(p.get("base",{}).get("sha","")) and
+                       is_ancestor(p["base"]["sha"],old) for p in run.get("pull_requests",[])):
+                continue
+        elif not (run.get("event")=="push" and run.get("head_branch","").startswith("ci/full/")):
+            continue
+        rid=run["id"]
+        result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+        if result["total_count"]!=len(result["jobs"]):
+            continue
+        jobs=lab_jobs(run,lab,result["jobs"])
+        if not material_jobs(lab,jobs):
+            continue
+        artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
+            continue
+        yield run,jobs,artifacts["artifacts"]
 def output(key, value):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
         f.write(f"{key}={value}\n")
@@ -299,7 +363,7 @@ def restore_native(mode, out):
     try:
         ctx = context()
         if ctx:
-            for run, jobs, artifacts in producers("matter-android-sdk", ctx):
+            for run, jobs, artifacts in native_producers(ctx):
                 if not same_native_inputs(run["head_sha"], ctx[3]) or not build_step_passed(jobs, mode):
                     continue
                 name = "matter-virtual-native-emulator-only" if mode == "virtual" else "matter-sdk-"+mode
