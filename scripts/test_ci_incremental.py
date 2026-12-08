@@ -1,6 +1,10 @@
 import unittest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
+import os
+import tempfile
+from pathlib import Path
+from ci_material_inputs import git_command
 from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
                             material_jobs, artifacts_valid, build_step_passed,
                             same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission, checkout_from_log, checkout_proof, retry_material_failure)
@@ -135,6 +139,20 @@ class ImpactTests(unittest.TestCase):
         with patch("ci_incremental.api") as call:
             self.assertFalse(explicit_omission("security",run,ctx,[{"name":"dependency-scan","conclusion":"success"}]))
             call.assert_not_called()
+    def test_exact_workspace_safe_directory_and_git_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            (root/".git").mkdir()
+            with patch.dict(os.environ,{"GITHUB_ACTIONS":"true","GITHUB_WORKSPACE":str(root)}),patch("ci_material_inputs.Path.cwd",return_value=root):
+                self.assertEqual(git_command("rev-parse","HEAD"),["git","-c","safe.directory="+str(root),"rev-parse","HEAD"])
+                with patch("ci_material_inputs.Path.cwd",return_value=root/"other"):
+                    with self.assertRaises(ValueError): git_command("rev-parse","HEAD")
+            from ci_incremental import is_ancestor
+            with patch("ci_incremental.git_command",return_value=["git"]),patch("ci_incremental.subprocess.run") as run:
+                run.return_value.returncode=128
+                with self.assertRaises(ValueError): is_ancestor("a","b")
+                run.return_value.returncode=1
+                self.assertFalse(is_ancestor("a","b"))
     def test_native_no_reuse_chain_or_input_change(self):
         j={"name":"virtual-sdk-x64","steps":[{"name":"Build distinct emulator-only x64 SDK","conclusion":"success"}]}
         self.assertTrue(build_step_passed([j],"virtual"))

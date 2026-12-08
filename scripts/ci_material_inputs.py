@@ -5,6 +5,8 @@ projection strips only the precisely known impact gate wrapper and its job;
 arbitrary job/step conditions, commands, images, env and versions are retained.
 """
 import hashlib
+import os
+from pathlib import Path
 import re
 import subprocess
 
@@ -14,6 +16,7 @@ ROUTING = frozenset({
     "scripts/ci_incremental.py", "scripts/test_ci_incremental.py",
     "scripts/ci_material_inputs.py", "scripts/test_ci_material_inputs.py",
     "scripts/ci_scope.py", "scripts/test_ci_scope.py",
+    "scripts/test_native_restore_live.py",
     ".github/workflows/ci-specialized.yml",
     ".github/workflows/ci-incremental-test.yml",
     "docs/ci/CI_INCREMENTAL.md", "docs/ci/CI_ECO.md",
@@ -21,8 +24,19 @@ ROUTING = frozenset({
 WORKFLOWS = frozenset(".github/workflows/"+lab+".yml" for lab in ALL_LABS)
 GATE_SUFFIX = " && needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true'"
 JOB = re.compile(r"^  ([a-z0-9-]+):\s*$")
+def git_command(*args):
+    # Trust only the actual runner workspace. The checkout action's temporary
+    # HOME may lose its safe.directory when a host-owned mount enters a container.
+    prefix=["git"]
+    workspace=os.getenv("GITHUB_WORKSPACE")
+    if os.getenv("GITHUB_ACTIONS")=="true" and workspace:
+        root=Path(workspace).resolve(strict=True)
+        if Path.cwd().resolve()!=root or not (root/".git").exists():
+            raise ValueError("unexpected Git workspace")
+        prefix+=["-c","safe.directory="+str(root)]
+    return prefix+list(args)
 def git(*args):
-    return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
+    return subprocess.check_output(git_command(*args), stderr=subprocess.PIPE)
 def workflow_path(lab):
     if lab not in ALL_LABS:
         raise ValueError("unknown lab")

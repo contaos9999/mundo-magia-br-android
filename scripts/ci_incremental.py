@@ -16,7 +16,7 @@ import tempfile
 from urllib.parse import urlencode
 
 from reuse_verified_matter_artifact import api, checked_zip, safe_entries, verify_virtual
-from ci_material_inputs import material_signature, native_signature, SPECIALIZED
+from ci_material_inputs import material_signature, native_signature, SPECIALIZED, git_command
 
 REPO = "contaos9999/mundo-magia-br-android"
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -72,10 +72,13 @@ NATIVE_INPUTS = (
     "scripts/reuse_verified_matter_artifact.py",
 )
 def git(*args):
-    return subprocess.check_output(["git", *args], stderr=subprocess.DEVNULL)
+    return subprocess.check_output(git_command(*args), stderr=subprocess.PIPE)
 def is_ancestor(a, b):
-    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b],
-                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    result=subprocess.run(git_command("merge-base", "--is-ancestor", a, b),
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    if result.returncode not in (0,1):
+        raise ValueError("git ancestry check failed")
+    return result.returncode == 0
 def changes(a, b):
     raw = git("diff", "--no-renames", "--name-only", "-z", a, b, "--")
     return {x.decode("utf-8", "strict") for x in raw.split(b"\0") if x}
@@ -90,25 +93,31 @@ def nonimpact(lab, paths):
     return lab in LABS and bool(paths) and set(paths) <= allowed
 def repo_name(value):
     return value.get("full_name") if isinstance(value, dict) else value
-def context():
-    if os.getenv("GITHUB_REPOSITORY") != REPO or os.getenv("GITHUB_EVENT_NAME") != "pull_request":
+def context(diagnostics=None):
+    def refused(reason):
+        if diagnostics is not None: diagnostics["reason"]=reason
         return None
+    if os.getenv("GITHUB_REPOSITORY") != REPO or os.getenv("GITHUB_EVENT_NAME") != "pull_request":
+        return refused("EVENT_NOT_INTERNAL_PR")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr = event.get("pull_request", {})
     if event.get("action") != "synchronize":
-        return None
+        return refused("ACTION_NOT_SYNCHRONIZE")
     head, base = pr.get("head", {}), pr.get("base", {})
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
-        return None
+        return refused("REPOSITORY_MISMATCH")
     base_ref = base.get("ref", "")
     if (not (base_ref == "feat/advanced-independent" or re.fullmatch(r"feat/mmbr-[a-z0-9][a-z0-9-]*", base_ref))
             or "ci:full" in {x["name"] for x in pr.get("labels", [])}):
-        return None
+        return refused("BASE_OR_FULL_CAMPAIGN")
     hs, bs = head.get("sha", ""), base.get("sha", "")
     if not SHA.fullmatch(hs) or not SHA.fullmatch(bs):
-        return None
-    if not is_ancestor(bs, hs) or git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
-        return None
+        return refused("INVALID_EVENT_SHA")
+    if not is_ancestor(bs, hs):
+        return refused("BASE_NOT_ANCESTOR")
+    if git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
+        return refused("CHECKOUT_TREE_MISMATCH")
+    if diagnostics is not None: diagnostics["reason"]="CONTEXT_VERIFIED"
     return (pr["number"], head["ref"], base["ref"], hs, bs)
 def workflow_sources(lab):
     direct = ".github/workflows/"+lab+".yml"
@@ -311,18 +320,21 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
         yield run,jobs,artifacts["artifacts"]
     if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
         diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
-def native_producers(ctx):
+def native_producers(ctx, diagnostics=None):
     # Binary inputs are independent of PR number. Require a real completed
     # producer from this repository and an ancestor of the current head.
     # Full application evidence still uses the stricter same-PR/base rules.
     lab="matter-android-sdk"
     runs={}
     for path in workflow_sources(lab):
-        rows=api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+
-                 urlencode({"status":"success","per_page":MAX_RUNS}))["workflow_runs"]
-        for run in rows:
-            runs[run["id"]]=run
-    for run in sorted(runs.values(),key=lambda x:x["id"],reverse=True)[:MAX_RUNS]:
+        for filters in ({"status":"success","branch":ctx[1],"per_page":MAX_RUNS},
+                        {"status":"success","per_page":MAX_RUNS}):
+            rows=api("/actions/workflows/"+path.rsplit("/",1)[-1]+"/runs?"+
+                     urlencode(filters))["workflow_runs"]
+            for run in rows:
+                runs[run["id"]]=run
+    if diagnostics is not None: diagnostics["history_runs"]=len(runs)
+    for run in sorted(runs.values(),key=lambda x:(x.get("head_branch")==ctx[1],x["id"]),reverse=True):
         old=run.get("head_sha","")
         if (run.get("path") not in workflow_sources(lab) or run.get("status")!="completed"
             or run.get("conclusion")!="success" or repo_name(run.get("head_repository"))!=REPO
@@ -347,6 +359,7 @@ def native_producers(ctx):
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
         if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
             continue
+        if diagnostics is not None: diagnostics.setdefault("approved_producers",[]).append(rid)
         yield run,jobs,artifacts["artifacts"]
 def output(key, value):
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
@@ -437,12 +450,19 @@ def restore_native(mode, out):
     if mode not in {"arm64-v8a","x86_64","virtual"} or out.exists():
         raise ValueError("invalid native destination")
     result = None
+    diagnostic={"mode":mode,"reason":"NO_COMPATIBLE_PRODUCER","candidate_application_pass":False}
     try:
-        ctx = context()
+        ctx = context(diagnostic)
         if ctx:
-            for run, jobs, artifacts in native_producers(ctx):
-                if not same_native_inputs(run["head_sha"], ctx[3]) or not build_step_passed(jobs, mode):
+            diagnostic["reason"]="NO_COMPATIBLE_PRODUCER"
+            for run, jobs, artifacts in native_producers(ctx,diagnostic):
+                if not same_native_inputs(run["head_sha"], ctx[3]):
+                    diagnostic.setdefault("incompatible_recipe",[]).append(run["id"])
                     continue
+                if not build_step_passed(jobs, mode):
+                    diagnostic.setdefault("not_original_build",[]).append(run["id"])
+                    continue
+                diagnostic.update(reason="VERIFYING_ARTIFACT",source_run=run["id"])
                 name = "matter-virtual-native-emulator-only" if mode == "virtual" else "matter-sdk-"+mode
                 artifact = next(a for a in artifacts if a["name"] == name and not a["expired"])
                 # Verify producer identity and digest from official metadata and bytes.
@@ -472,10 +492,15 @@ def restore_native(mode, out):
         # Never use partially restored or unverified bytes.
         if out.exists():
             shutil.rmtree(out)
+        diagnostic.update(reason="VERIFICATION_ERROR",error_type=type(exc).__name__)
         print("Native reuse unavailable; building:", type(exc).__name__)
     if result:
+        diagnostic.update(reason="VERIFIED_NATIVE_BYTES",source_run=result["source_run"],
+                          source_artifact=result["source_artifact"],sha256=result["sha256"])
         Path("ci-native-reuse.json").write_text(json.dumps(result, indent=2)+"\n")
         summary("Verified native build reuse only: "+json.dumps(result))
+    Path("ci-native-decision.json").write_text(json.dumps(diagnostic,indent=2)+"\n")
+    summary("Native reuse decision: "+json.dumps(diagnostic,sort_keys=True))
     output("restored", "true" if result else "false")
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "route" and sys.argv[2] in LABS:
