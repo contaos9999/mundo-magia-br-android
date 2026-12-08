@@ -306,6 +306,93 @@ def android_retry_artifacts(run,jobs,inventory,proof):
         raise ValueError("recovered Android inventory invalid")
     return recovered
 
+def historical_selective_proof(run, jobs, artifacts, proof, ctx):
+    """F05-only union of 15 verified original CVs and eight new APK paths.
+    Never accept a partial campaign solely because its matrix was smaller.
+    The generic full-lab requirement stays unchanged for all other scopes.
+    """
+    if (ctx[:3] != (25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
+        or run.get("path") != ".github/workflows/ci-specialized.yml"
+        or run.get("status") != "completed" or run.get("run_attempt") != 1):
+        return False
+    from verify_historical_cv_reuse import ARTIFACTS, RUN, SOURCE, read_receipt
+    manifest=json.loads(Path("docs/auditoria/historical_versions.json").read_text())
+    pairs=manifest["pairs"]
+    originals=[p for p in pairs if p["id"] in ARTIFACTS]
+    current=[p for p in pairs if p["to"]=="current"]
+    if (len(originals)!=15 or {p["id"] for p in originals}!=set(ARTIFACTS)
+        or len(current)!=8 or {p["id"] for p in current}!={"HEAD-"+str(i) for i in range(6)}|{"HEAD-ADVANCED","HEAD-PHASE04"}
+        or len(pairs)!=23):
+        return False
+    by_name={j["name"]:j for j in jobs}
+    expected={"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")" for p in current}
+    build=by_name.get("build-versions",{})
+    if (len(by_name)!=len(jobs) or build.get("id")!=proof["job"] or build.get("conclusion")!="success"
+        or not any(s.get("name")=="Verify unchanged original CV-01 through CV-15 material receipts"
+                   and s.get("conclusion")=="success" for s in build.get("steps",[]))
+        or {n for n in by_name if n.startswith("upgrade (")}!=expected
+        or any(by_name[n].get("conclusion")!="success" for n in expected)):
+        return False
+    rid=run["id"]
+    required={"historical-test-apks-not-for-distribution","historical-reused-cv-provenance"}|{"historical-upgrade-"+p["id"] for p in current}
+    valid=[a for a in artifacts if not a.get("expired",True) and DIGEST.fullmatch(a.get("digest") or "")]
+    if ({a["name"] for a in valid if a["name"].startswith("historical-")}!=required
+        or any(sum(a["name"]==n for a in valid)!=1 for n in required)):
+        return False
+    found={a["name"]:a for a in valid}
+    versions={v["key"]:dict(v) for v in manifest["versions"]}
+    if versions["current"]["commit"]!="CHECKOUT":
+        return False
+    versions["current"]["commit"]=proof["checkout"]
+    def load_meta(aid,name,source_run,source_head,digest):
+        meta=api("/actions/artifacts/"+str(aid))
+        if (meta["id"]!=aid or meta["name"]!=name or meta["expired"] or meta["digest"]!=digest
+            or meta["workflow_run"]["id"]!=source_run or meta["workflow_run"]["head_sha"]!=source_head):
+            raise ValueError("historical artifact identity mismatch")
+        return meta
+    old_run=api("/actions/runs/"+str(RUN))
+    if (old_run["head_sha"]!=SOURCE or old_run["head_repository"]["full_name"]!=REPO
+        or old_run["path"]!=".github/workflows/ci-specialized.yml" or old_run["run_attempt"]!=1
+        or old_run["status"]!="completed" or old_run["conclusion"]!="success"):
+        return False
+    with tempfile.TemporaryDirectory() as tmp:
+        archive=Path(tmp)/"evidence.zip"
+        def current_artifact(name):
+            a=found[name]
+            return load_meta(a["id"],name,rid,run["head_sha"],a["digest"])
+        current_artifact("historical-test-apks-not-for-distribution")
+        a=current_artifact("historical-reused-cv-provenance")
+        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+        with checked_zip(archive,a["digest"][7:]) as z:
+            if safe_entries(z)!={"historical-reused-cv.json"}:
+                return False
+            receipt=json.loads(z.read("historical-reused-cv.json"))
+        expected_receipts=[]
+        for p in originals:
+            ident=p["id"];aid,jid,digest=ARTIFACTS[ident]
+            expected_receipts.append({"id":ident,"source_run":RUN,"source_job":jid,"source_artifact":aid,"sha256":digest,
+                "source_head":SOURCE,"origin":versions[p["from"]]["commit"],"destination":versions[p["to"]]["commit"],
+                "disposition":"NOT_EXECUTED_NO_IMPACT","material_pass":False})
+        if (receipt.get("candidate_head")!=run["head_sha"] or receipt.get("candidate_checkout")!=proof["checkout"]
+            or receipt.get("new_pass_count")!=0 or receipt.get("equivalent_historical_pairs")!=expected_receipts):
+            return False
+        for p in originals:
+            ident=p["id"];aid,jid,digest=ARTIFACTS[ident]
+            job=api("/actions/jobs/"+str(jid))
+            name="historical-upgrade / upgrade ("+", ".join((ident,p["from"],p["to"],str(p["schema"])))+")"
+            if (job["run_id"]!=RUN or job["name"]!=name or job["status"]!="completed" or job["conclusion"]!="success"):
+                return False
+            load_meta(aid,"historical-upgrade-"+ident,RUN,SOURCE,"sha256:"+digest)
+            api("/actions/artifacts/"+str(aid)+"/zip",archive)
+            with checked_zip(archive,digest) as z:
+                read_receipt(z,p,versions)
+        for p in current:
+            a=current_artifact("historical-upgrade-"+p["id"])
+            api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+            with checked_zip(archive,a["digest"][7:]) as z:
+                read_receipt(z,p,versions)
+    return True
+
 def is_material_job(lab, name):
     return name in LABS[lab][0] or (lab=="historical-upgrade" and name.startswith("upgrade ("))
 def explicit_omission(lab, run, ctx, jobs):
@@ -386,7 +473,10 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             # exists, defer rather than launching another duplicate.
             pending.append(rid)
             continue
-        if not material_jobs(lab,jobs):
+        selective_historical = (lab=="historical-upgrade" and ctx[:3]==(25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
+                                and not material_jobs(lab,jobs)
+                                and any(j["name"]=="build-versions" and j.get("conclusion")=="success" for j in jobs))
+        if not selective_historical and not material_jobs(lab,jobs):
             if block_failures and not explicit_omission(lab,run,ctx,jobs):
                 if diagnostics is not None: diagnostics.update(reason="UNPROVEN_COMPLETION",blocking_run=rid)
                 break
@@ -412,7 +502,13 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             except (ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError) as exc:
                 if diagnostics is not None:
                     diagnostics["retry_provenance_error"]=type(exc).__name__
-        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,rows,jobs):
+        if selective_historical:
+            valid = artifacts["total_count"]==len(artifacts["artifacts"]) and historical_selective_proof(run,jobs,rows,proof,ctx)
+            if valid and diagnostics is not None:
+                diagnostics["historical_union_verified"]={"reused_original":15,"executed_current":8}
+        else:
+            valid = artifacts_valid(lab,rows,jobs)
+        if artifacts["total_count"]!=len(artifacts["artifacts"]) or not valid:
             if block_failures:
                 if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
                 break

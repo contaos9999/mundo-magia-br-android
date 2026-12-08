@@ -133,6 +133,17 @@ class ImpactTests(unittest.TestCase):
         self.assertFalse(artifacts_valid("offline-narration",[dict(a,expired=True)],jobs))
         self.assertFalse(artifacts_valid("offline-narration",[dict(a,digest="")],jobs))
         self.assertFalse(material_jobs("historical-upgrade",[{"name":"build-versions","conclusion":"success"}]))
+    def test_selective_historical_rejects_wrong_scope_or_incomplete_jobs(self):
+        from ci_incremental import historical_selective_proof
+        ctx=(25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport","b"*40,"c"*40)
+        run={"id":100,"status":"completed","run_attempt":1,"path":".github/workflows/ci-specialized.yml"}
+        proof={"job":10,"checkout":"d"*40}
+        with patch("ci_incremental.api") as call:
+            self.assertFalse(historical_selective_proof(run,[],[],proof,(26,*ctx[1:])))
+            self.assertFalse(historical_selective_proof(dict(run,run_attempt=2),[],[],proof,ctx))
+            self.assertFalse(historical_selective_proof(run,[{"id":10,"name":"build-versions","conclusion":"success"}],[],proof,ctx))
+            call.assert_not_called()
+
     def test_omitted_gate_is_not_a_producer_or_a_failure(self):
         self.assertFalse(is_material_job("android","ci-scope"))
         self.assertTrue(is_material_job("android","android-instrumented (35)"))
