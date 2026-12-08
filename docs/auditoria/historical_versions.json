@@ -57,6 +57,14 @@
       "pr": 10
     },
     {
+      "key": "phase04",
+      "version": "Fase 04 integrada, baseline Fase 05",
+      "commit": "b357f8a1649ea3106687adb712860c37cce0bc75",
+      "schema": 9,
+      "versionCode": 12,
+      "pr": 24
+    },
+    {
       "key": "current",
       "version": "HEAD cumulativo experimental",
       "commit": "CHECKOUT",
@@ -197,6 +205,12 @@
       "from": "advanced",
       "to": "current",
       "schema": 8
+    },
+    {
+      "id": "HEAD-PHASE04",
+      "from": "phase04",
+      "to": "current",
+      "schema": 9
     }
   ]
 }

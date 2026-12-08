@@ -56,13 +56,39 @@ def emit(version,output):
         } finally { currentClean.close() }
     ''' if schema >= 9 else ""
     if schema >= 10:
-        practice_verify = practice_verify.replace(
-            "ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT)",
-            "ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT, sound=false)")
+        practice_verify = '''
+        val repo = ProfilePracticeRepository(db, ProfilePracticeStore(context))
+        if (origin >= 9) {
+            assertEquals(ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.STRICT), repo.read(P))
+            assertEquals(ProfilePracticePreferences(PracticeModality.TOUCH, Sensitivity.VERY_STRICT), repo.read(Q))
+        } else {
+            assertTrue(dao.allPracticePreferences().isEmpty())
+            assertEquals(ProfilePracticePreferences(), repo.read(P))
+            assertEquals(ProfilePracticePreferences(), repo.read(Q))
+        }
+        val second = repo.read(Q)
+        val muted = ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.VERY_STRICT, sound=false)
+        repo.save(P, muted)
+        assertEquals(muted, repo.read(P))
+        assertEquals(second, repo.read(Q))
+        val currentArchive = LocalBackup.export(db, "backup-upgrade-fixture".toCharArray())
+        val currentClean = Room.inMemoryDatabaseBuilder(context, LocalDatabase::class.java).build()
+        try {
+            assertEquals(2, LocalBackup.restore(currentClean, currentArchive, "backup-upgrade-fixture".toCharArray()))
+            assertEquals(muted, ProfilePracticeRepository.checked(checkNotNull(currentClean.dao().practicePreferences(P))))
+            assertEquals(second, ProfilePracticeRepository.checked(checkNotNull(currentClean.dao().practicePreferences(Q))))
+        } finally { currentClean.close() }
+        '''
     backup_seed = '''
         val backup = LocalBackup.export(db, "backup-upgrade-fixture".toCharArray())
         context.openFileOutput("historical-upgrade.mmb", 0).use { it.write(backup) }
     ''' if schema >= 3 else ""
+    if schema >= 9:
+        backup_seed = '''
+        val seedRepo = ProfilePracticeRepository(db, ProfilePracticeStore(context))
+        seedRepo.save(P, ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.STRICT))
+        seedRepo.save(Q, ProfilePracticePreferences(PracticeModality.TOUCH, Sensitivity.VERY_STRICT))
+        ''' + backup_seed
     backup_verify = ""
     if schema >= 3:
         backup_personal = "checkPersonalData(clean, origin)" if schema >= 8 else ""
@@ -86,6 +112,15 @@ def emit(version,output):
             }}
         }}
     '''
+    if schema >= 10:
+        backup_verify = backup_verify.replace(
+            "val restored = clean.dao()", """val restored = clean.dao()
+                if (origin >= 9) {
+                    assertEquals(ProfilePracticePreferences(PracticeModality.VOICE, Sensitivity.STRICT),
+                        ProfilePracticeRepository.checked(checkNotNull(restored.practicePreferences(P))))
+                    assertEquals(ProfilePracticePreferences(PracticeModality.TOUCH, Sensitivity.VERY_STRICT),
+                        ProfilePracticeRepository.checked(checkNotNull(restored.practicePreferences(Q))))
+                }""")
     output.write_text(f"""package br.com.mundomagia.app
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -145,11 +180,15 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("mode",choices=["versions","matrix","emit"])
     parser.add_argument("--key");parser.add_argument("--output",type=pathlib.Path)
+    parser.add_argument("--current-only",action="store_true")
     args=parser.parse_args()
+    pairs=[p for p in manifest["pairs"] if p["to"]=="current"] if args.current_only else manifest["pairs"]
+    needed={p[k] for p in pairs for k in ("from","to")}
     if args.mode=="versions":
-        for row in manifest["versions"]:print(row["key"],row["commit"],row["schema"],row["versionCode"])
+        for row in manifest["versions"]:
+            if row["key"] in needed:print(row["key"],row["commit"],row["schema"],row["versionCode"])
     elif args.mode=="matrix":
-        print(json.dumps({"include":manifest["pairs"]},separators=(",",":")))
+        print(json.dumps({"include":pairs},separators=(",",":")))
     else:
         emit(next(x for x in manifest["versions"] if x["key"]==args.key),args.output)
 if __name__=="__main__":main()
