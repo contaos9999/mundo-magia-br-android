@@ -12,5 +12,8 @@ Examine fronteiras de confiança, credenciais, TLS, permissões, dependências e
 ## Critério de aceite
 Achados com severidade, arquivo, cenário, evidência, correção e pendências.
 
+## Revisão Gesture First
+Verifique que áudio e permissão de microfone ficam fora do fluxo de execução. Propague o contexto de origem até os consumidores e preserve as confirmações e a autoridade de cada efeito.
+
 ## Saída
 Informe objetivo, SHA, arquivos/IDs afetados, comandos, resultados, lacunas e próxima ação. Sem dados sensíveis.

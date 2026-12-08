@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Record exact executed JUnit methods against canonical case IDs. Never certify a case from partial evidence."""
 import csv, hashlib, json, os, pathlib, subprocess, sys, xml.etree.ElementTree as ET
+from case_binding_revision import active_bindings
 root=pathlib.Path(__file__).resolve().parents[1]
 stage, result_dir, output = sys.argv[1:4]
 assert stage in {"jvm","android"}
 with (root/"matrizes/testes.csv").open(encoding="utf-8-sig",newline="") as f:
     cases=list(csv.DictReader(f,delimiter=";"))
 assert len(cases)==257 and len({c["ID"] for c in cases})==257
-bindings=json.loads((root/"docs/auditoria/executable_bindings.json").read_text())
+bindings=active_bindings()
 assert all(b["caseId"] in {c["ID"] for c in cases} and b["coverage"] in {"PARTIAL","COMPLETE"} for b in bindings)
 assert len({(b["caseId"],b["stage"],b["classname"],b["method"]) for b in bindings})==len(bindings)
 tests={}

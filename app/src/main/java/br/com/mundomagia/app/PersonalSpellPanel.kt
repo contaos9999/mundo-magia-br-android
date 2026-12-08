@@ -9,7 +9,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import java.util.UUID
 
-@Composable fun PersonalSpellPanel(db:LocalDatabase,profile:ProfileRow,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,speech:LocalSpeechLab){
+@Composable fun PersonalSpellPanel(db:LocalDatabase,profile:ProfileRow,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,speech:LocalSpeechLab,authority:ProtectedSessionAuthority){
     val scope=rememberCoroutineScope()
     val epoch by rememberUpdatedState(stopEpoch)
     var rows by remember{mutableStateOf<List<PersonalSpell>>(emptyList())}
@@ -30,7 +30,7 @@ import java.util.UUID
     LaunchedEffect(db,profile.id){try{reload();status="Crie um feitiço de treino."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;status="Dados incompatíveis; nenhum dado alterado."}}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)cancel()}
     AccessibleSectionTitle("Feitiços personalizados de treino")
-    Text("Crie nome, sequência de dois gestos e efeito virtual. Demonstre a sequência duas vezes. Após salvar, pratique por toque ou voz local, somente virtual. Não habilita varinha ou automação.")
+    Text("Crie nome, sequência de dois gestos e efeito virtual. Demonstre a sequência duas vezes. Após salvar, pratique os movimentos na tela. O laboratório da varinha pode identificar a sequência no perfil vinculado.")
     OutlinedTextField(name,{name=it.take(40);cancel()},label={Text("Nome do feitiço")},enabled=ready&&!busy&&practice==null)
     Text("Primeiro gesto")
     for(g in LabGesture.entries)FilterChip(selected=first==g,enabled=ready&&!busy&&practice==null,onClick={first=g},label={Text(g.ptName())})
@@ -135,7 +135,7 @@ import java.util.UUID
         )
     }
     if (ready && practice == null && editing == null && removal == null) {
-        SavedPersonalSpellPanel(profile.id, rows, speech, stopEpoch, onStopAll)
+        SavedPersonalSpellPanel(profile.id, rows, speech, stopEpoch, onStopAll, authority)
     }
     Text(status)
 }

@@ -1,6 +1,8 @@
 package br.com.mundomagia.app
 
 import chip.devicecontroller.ChipDeviceController
+import br.com.mundomagia.domain.NativeMatterSceneAdmission
+import br.com.mundomagia.domain.NativeMatterSceneTarget
 import chip.devicecontroller.GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback
 import chip.devicecontroller.InvokeCallback
 import chip.devicecontroller.ReportCallback
@@ -26,8 +28,10 @@ internal object NativeMatterLight {
     enum class Action{READ,ON,OFF,LEVEL}
     enum class State{DENIED,UNAVAILABLE,REPORTED,ACKNOWLEDGED,UNCERTAIN}
     data class Result(val state:State,val on:Boolean?=null,val level:Int?=null)
-    private val busy=AtomicBoolean(false)
-    fun idle()=!busy.get()
+    // A late terminal callback must never clear a newer operation's ownership.
+    private val owner=AtomicReference<Any?>(null)
+    fun idle()=owner.get()==null
+    private fun release(token:Any){owner.compareAndSet(token,null)}
     private val releases=Executors.newSingleThreadExecutor{task->Thread(task,"mmb-matter-release").apply{isDaemon=true}}
     private val lightTypes=setOf(0x0100uL,0x0101uL,0x010CuL,0x010DuL)
 
@@ -60,7 +64,7 @@ internal object NativeMatterLight {
         }
         return null
     }
-    private class Lease(val controller:ChipDeviceController,val pointer:Long){
+    private class Lease(val controller:ChipDeviceController,val pointer:Long,private val token:Any){
         private var pending=0;private var closed=false;private var released=false
         private val releaseResult=CompletableFuture<Boolean>()
         @Synchronized fun start(){check(!closed);pending++}
@@ -77,32 +81,53 @@ internal object NativeMatterLight {
             // JNI callbacks may run under the SDK stack lock; release on another thread.
             releases.execute{
                 val ok=runCatching{controller.releaseConnectedDevicePointer(pointer);true}.getOrDefault(false)
-                if(ok)busy.set(false)
+                if(ok)release(token)
                 releaseResult.complete(ok)
             }
         }
     }
-    private fun connect(controller:ChipDeviceController,node:Long,allowed:()->Boolean):Lease?{
+    private class SceneSubmission(val target:NativeMatterSceneTarget,val gate:NativeMatterSceneAdmission){
+        fun submit(operation:NativeMatterSceneAdmission.Operation,send:()->Unit):Boolean =
+            ChipDeviceController.withMmbSceneAdmission(gate.monitor,{gate.admit(target,operation)},Runnable{send()})
+    }
+    private fun submit(scene:SceneSubmission?,operation:NativeMatterSceneAdmission.Operation,send:()->Unit):Boolean{
+        if(scene==null){send();return true}
+        return scene.submit(operation,send)
+    }
+    private fun connect(controller:ChipDeviceController,node:Long,allowed:()->Boolean,scene:SceneSubmission?,token:Any):Lease?{
         val f=CompletableFuture<Lease?>()
-        try{
+        val admitted=try{
+            submit(scene,NativeMatterSceneAdmission.Operation.CONNECT){
             controller.getConnectedDevicePointer(node,object:GetConnectedDeviceCallback{
                 override fun onDeviceConnected(devicePointer:Long){
-                    if(devicePointer==0L){f.complete(null);busy.set(false);return}
-                    val lease=Lease(controller,devicePointer)
+                    if(devicePointer==0L){if(f.complete(null)||f.getNow(null)==null)release(token);return}
+                    val lease=Lease(controller,devicePointer,token)
                     if(!f.complete(lease))lease.close()
                 }
-                override fun onConnectionFailure(nodeId:Long,error:Exception){f.complete(null);busy.set(false)}
+                override fun onConnectionFailure(nodeId:Long,error:Exception){if(f.complete(null)||f.getNow(null)==null)release(token)}
             })
-        }catch(_:Exception){return null} // Submission state unknown: do not start another operation.
+            }
+        }catch(_:Exception){return null} catch(_:LinkageError){return null} // Unknown submission: remain exclusive.
+        if(!admitted){
+            if(f.complete(null))release(token) else f.getNow(null)?.close()
+            return null
+        }
         val lease=waitFor(f,allowed)
         if(lease==null){if(!f.complete(null))f.getNow(null)?.close()}
         return lease
     }
-    private fun read(lease:Lease,endpoint:Int,cluster:Long,attribute:Long,allowed:()->Boolean):ByteArray?{
+    private fun read(lease:Lease,endpoint:Int,cluster:Long,attribute:Long,allowed:()->Boolean,scene:SceneSubmission?):ByteArray?{
         if(!allowed())return null
         val result=AtomicReference<ByteArray?>(null);val failed=AtomicBoolean(false);val terminal=AtomicBoolean(false)
         val done=CompletableFuture<Boolean>();lease.start()
-        try{
+        val admitted=try{
+            val operation=when{
+                cluster==29L&&attribute==0L->NativeMatterSceneAdmission.Operation.DESCRIPTOR
+                cluster==6L&&attribute==0L->NativeMatterSceneAdmission.Operation.STATE
+                scene==null->NativeMatterSceneAdmission.Operation.STATE
+                else->{lease.done();return null}
+            }
+            submit(scene,operation){
             lease.controller.readPath(object:ReportCallback{
                 override fun onError(attributePath:ChipAttributePath?,eventPath:ChipEventPath?,e:Exception){failed.set(true)}
                 override fun onReport(nodeState:NodeState){
@@ -115,22 +140,34 @@ internal object NativeMatterLight {
                 }
                 override fun onDone(){if(terminal.compareAndSet(false,true)){lease.done();done.complete(!failed.get())}}
             },lease.pointer,listOf(ChipAttributePath.newInstance(endpoint,cluster,attribute)),emptyList(),true,5000)
-        }catch(_:Exception){return null}
+            }
+        }catch(_:Exception){return null} catch(_:LinkageError){return null}
+        if(!admitted){
+            if(terminal.compareAndSet(false,true))lease.done()
+            return null
+        }
         return if(waitFor(done,allowed)==true)result.get() else null
     }
-    private fun onOff(lease:Lease,endpoint:Int,allowed:()->Boolean):Boolean?=runCatching{
-        val r=TlvReader(read(lease,endpoint,6,0,allowed)?:return null)
+    private fun onOff(lease:Lease,endpoint:Int,allowed:()->Boolean,scene:SceneSubmission?):Boolean?=runCatching{
+        val r=TlvReader(read(lease,endpoint,6,0,allowed,scene)?:return null)
         val value=r.getBool(AnonymousTag);require(r.isEndOfTlv());value
     }.getOrNull()
     private fun level(lease:Lease,endpoint:Int,allowed:()->Boolean):Int?=runCatching{
-        val r=TlvReader(read(lease,endpoint,8,0,allowed)?:return null)
+        val r=TlvReader(read(lease,endpoint,8,0,allowed,null)?:return null)
         val value=r.getUByte(AnonymousTag).toInt();require(r.isEndOfTlv()&&value in 0..254);value
     }.getOrNull()
-    private fun invoke(lease:Lease,endpoint:Int,cluster:Long,command:Long,tlv:ByteArray,allowed:()->Boolean):Boolean{
+    private fun invoke(lease:Lease,endpoint:Int,cluster:Long,command:Long,tlv:ByteArray,allowed:()->Boolean,scene:SceneSubmission?):Boolean{
         if(!allowed())return false
         val response=AtomicBoolean(false);val failed=AtomicBoolean(false);val terminal=AtomicBoolean(false)
         val done=CompletableFuture<Boolean>();lease.start()
-        try{
+        val admitted=try{
+            val operation=when{
+                cluster==6L&&command==1L->NativeMatterSceneAdmission.Operation.ON
+                cluster==6L&&command==0L->NativeMatterSceneAdmission.Operation.OFF
+                scene==null->NativeMatterSceneAdmission.Operation.ON
+                else->{lease.done();return false}
+            }
+            submit(scene,operation){
             lease.controller.invoke(object:InvokeCallback{
                 override fun onError(e:Exception){failed.set(true)}
                 override fun onResponse(element:InvokeElement,successCode:Long){
@@ -138,27 +175,45 @@ internal object NativeMatterLight {
                 }
                 override fun onDone(){if(terminal.compareAndSet(false,true)){lease.done();done.complete(response.get()&&!failed.get())}}
             },lease.pointer,InvokeElement.newInstance(endpoint,cluster,command,tlv,null),0,5000)
-        }catch(_:Exception){return false}
+            }
+        }catch(_:Exception){return false} catch(_:LinkageError){return false}
+        if(!admitted){
+            if(terminal.compareAndSet(false,true))lease.done()
+            return false
+        }
         return waitFor(done,allowed)==true
     }
-    fun execute(controller:ChipDeviceController,node:Long,endpoint:Int,action:Action,desired:Int?,allowed:()->Boolean):Result{
-        if(node<=0||endpoint !in 1..65534||(action==Action.LEVEL&&desired !in 1..254)||(action!=Action.LEVEL&&desired!=null)||!allowed()||!busy.compareAndSet(false,true))return Result(State.DENIED)
-        val lease=connect(controller,node,allowed)?:return Result(State.UNAVAILABLE)
+    fun execute(controller:ChipDeviceController,node:Long,endpoint:Int,action:Action,desired:Int?,allowed:()->Boolean):Result =
+        executeBound(controller,node,endpoint,action,desired,allowed,null)
+
+    fun executeScene(controller:ChipDeviceController,target:NativeMatterSceneTarget,action:Action,
+        gate:NativeMatterSceneAdmission,allowed:()->Boolean):Result{
+        if(action !in setOf(Action.READ,Action.ON,Action.OFF)||!gate.allowed(target)||!allowed()||
+            runCatching{NativeMatterSceneTarget.fabricReference(controller.compressedFabricId)}.getOrNull()!=target.fabric)return Result(State.DENIED)
+        return executeBound(controller,target.node,target.endpoint,action,null,{allowed()&&gate.allowed(target)},SceneSubmission(target,gate))
+    }
+
+    private fun executeBound(controller:ChipDeviceController,node:Long,endpoint:Int,action:Action,desired:Int?,
+        allowed:()->Boolean,scene:SceneSubmission?):Result{
+        if(node<=0||endpoint !in 1..65534||(action==Action.LEVEL&&desired !in 1..254)||(action!=Action.LEVEL&&desired!=null)||!allowed())return Result(State.DENIED)
+        val token=Any()
+        if(!owner.compareAndSet(null,token))return Result(State.DENIED)
+        val lease=connect(controller,node,allowed,scene,token)?:return Result(State.UNAVAILABLE)
         try{
-            val descriptor=read(lease,endpoint,29,0,allowed)?:return Result(State.UNAVAILABLE)
+            val descriptor=read(lease,endpoint,29,0,allowed,scene)?:return Result(State.UNAVAILABLE)
             if(!isLight(descriptor)||!allowed())return Result(State.DENIED)
-            val before=onOff(lease,endpoint,allowed)?:return Result(State.UNAVAILABLE)
+            val before=onOff(lease,endpoint,allowed,scene)?:return Result(State.UNAVAILABLE)
             if(action==Action.READ)return if(allowed())Result(State.REPORTED,before) else Result(State.DENIED)
             if(action==Action.LEVEL&&level(lease,endpoint,allowed)==null)return Result(State.UNAVAILABLE)
             if(!allowed())return Result(State.DENIED)
             val sent=when(action){
-                Action.ON->invoke(lease,endpoint,6,1,byteArrayOf(0x15,0x18),allowed)
-                Action.OFF->invoke(lease,endpoint,6,0,byteArrayOf(0x15,0x18),allowed)
-                Action.LEVEL->invoke(lease,endpoint,8,4,levelPayload(checkNotNull(desired)),allowed)
+                Action.ON->invoke(lease,endpoint,6,1,byteArrayOf(0x15,0x18),allowed,scene)
+                Action.OFF->invoke(lease,endpoint,6,0,byteArrayOf(0x15,0x18),allowed,scene)
+                Action.LEVEL->invoke(lease,endpoint,8,4,levelPayload(checkNotNull(desired)),allowed,null)
                 Action.READ->false
             }
             if(!sent||!allowed())return Result(State.UNCERTAIN)
-            val after=onOff(lease,endpoint,allowed)?:return Result(State.UNCERTAIN)
+            val after=onOff(lease,endpoint,allowed,scene)?:return Result(State.UNCERTAIN)
             val actual=if(action==Action.LEVEL)level(lease,endpoint,allowed) else null
             val matches=if(action==Action.LEVEL)after&&actual==desired else after==(action==Action.ON)
             return if(matches&&allowed())Result(State.ACKNOWLEDGED,after,actual) else Result(State.UNCERTAIN)

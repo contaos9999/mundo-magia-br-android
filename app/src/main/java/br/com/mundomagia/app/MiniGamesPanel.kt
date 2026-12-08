@@ -11,7 +11,7 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-@Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStart:()->Unit,minimum:Double,voiceEnabled:Boolean,authority:ProtectedSessionAuthority){
+@Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStart:()->Unit,minimum:Double,gestureEnabled:Boolean,authority:ProtectedSessionAuthority){
     fun allowed(context:SecurityContext?)=context?.profileId==profile.id&&authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
     val scope=rememberCoroutineScope()
     var kind by remember{mutableStateOf(MiniGameKind.MEMORY)}
@@ -38,14 +38,15 @@ import kotlinx.coroutines.launch
         ready=true
     }
     LaunchedEffect(profile.id){try{load();feedback="Progresso local carregado."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;feedback="Não foi possível carregar o progresso; dados preservados."}}
-    fun persist(message:String){
+    fun persist(message:String, security:SecurityContext = authority.securityContext()){
         val row=MiniGameProgressRow(profile.id,kind.name,game.state.round,game.state.paused)
         val prior=records[kind];val next=game.state;val selected=kind
-        val security=authority.securityContext();if(!allowed(security)){ready=false;feedback="Contexto de jogo recusado; progresso salvo preservado.";return}
+        if(!allowed(security)){ready=false;feedback="Contexto de jogo recusado; progresso salvo preservado.";return}
         busy=true
         scope.launch{
             try{
                 check(MiniGameProgressRepository.persistAuthorized(db,profile.id,selected,prior,next,authority,security))
+                check(allowed(security))
                 records=records+(kind to row)
                 state=game.state
                 feedback=message
@@ -68,20 +69,20 @@ import kotlinx.coroutines.launch
             if(reveal){
                 val prompt="Memorize: "+game.sequence().mapNotNull{SpellBook.byId(it)?.name}.joinToString(" · ")
                 Text(prompt)
-                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt)}){Text("Ouvir sequência")}
+                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(prompt)}){Text("Ouvir sequência")}
             }
             OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
-        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={onStart();speech.speakText(game.question())}){Text("Ouvir pergunta")}}
+        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(game.question())}){Text("Ouvir pergunta")}}
         val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","orchideous") else game.sequence().sorted()
-        fun submit(id:String){
-            if(!allowed(authority.securityContext())||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
+        fun submit(id:String,security:SecurityContext){
+            if(!allowed(security)||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
             val old=state.round
-            val ok=game.submit(id)
+            val ok=game.submitAuthorized(id,profile.id,authority,security) ?: return
             val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
-            if(game.state.round!=old){reveal=true;persist(message)}else feedback=message
+            if(game.state.round!=old){reveal=true;persist(message,security)}else feedback=message
         }
-        for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id)}){Text(SpellBook.byId(id)?.name?:id)}
-        VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),voiceEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),speech,stopEpoch,onStart,minimum,::submit)
+        for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id,authority.securityContext())}){Text(SpellBook.byId(id)?.name?:id)}
+        VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,::submit)
         OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
     }else Text("Desafio completo! Progresso salvo.")
     Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})

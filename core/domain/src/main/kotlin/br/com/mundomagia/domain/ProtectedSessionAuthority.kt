@@ -53,6 +53,11 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         internal val target:String,internal val issued:Long,internal val expires:Long) {
         internal var onRevoked:(()->Unit)?=null
         internal var started=false
+        internal var physicalMarker:Any?=null
+        internal var physicalIntent:PhysicalGestureIntent?=null
+        internal var physicalOrigin:Grant?=null
+        internal var physicalLink:PhysicalLinkFence?=null
+        internal val nativeSceneWrites=mutableSetOf<String>()
     }
     /** Opaque marker valid only for the local duel engine, never a transport grant. */
     internal class LocalDuelLease internal constructor(internal val marker:Any,internal val context:SecurityContext)
@@ -75,7 +80,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         current=null
         epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
         val callback=revoked?.onRevoked
-        if(revoked!=null)revoked.onRevoked=null
+        if(revoked!=null){revoked.onRevoked=null;revoked.physicalMarker=null;revoked.physicalIntent=null}
         return epoch to callback
     }
     fun revokeAll():Int{
@@ -100,6 +105,96 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
             target.any{it.isISOControl()}||durationMs !in 1..scope.maximumMs||now<0||now>Long.MAX_VALUE-durationMs)return null
         return Grant(securityContext(),scope,target,now,now+durationMs).also{current=it}
     }
+    @Synchronized internal fun bindPhysicalLink(grant:Grant,fence:PhysicalLinkFence):Boolean{
+        if(grant.physicalLink!=null||!fence.live()||
+            decisionForContext(grant,ProtectedScope.CASTER_LAB,grant.target,grant.context)!=PolicyDecision.ALLOW)return false
+        grant.physicalLink=fence
+        return true
+    }
+
+    // Physical gesture provenance is bound to the actual current Caster grant.
+    @Synchronized internal fun openPhysicalGesture(grant:Grant?,target:String,context:SecurityContext,
+        connection:Long,modelScope:String,modelVersion:Int,startedAt:Long):PhysicalGestureOrigin?{
+        val now=monotonic()
+        if(startedAt<0||startedAt>now||now-startedAt>1000||grant?.physicalLink?.live()!=true||context.profileId==null||connection<=0||modelScope.isBlank()||modelScope.length>128||
+            modelVersion<=0||decisionForContext(grant,ProtectedScope.CASTER_LAB,target,context)!=PolicyDecision.ALLOW)return null
+        val origin=checkNotNull(grant)
+        val marker=Any()
+        origin.physicalMarker=marker
+        origin.physicalIntent=null
+        return PhysicalGestureOrigin(origin,target,context,connection,modelScope,modelVersion,marker)
+    }
+
+    @Synchronized internal fun physicalGestureLive(origin:PhysicalGestureOrigin):Boolean =
+        origin.grant.physicalMarker===origin.marker&&
+            decisionForContext(origin.grant,ProtectedScope.CASTER_LAB,origin.target,origin.context)==PolicyDecision.ALLOW
+
+    @Synchronized internal fun completePhysicalGesture(origin:PhysicalGestureOrigin,id:String,finishedAt:Long):PhysicalGestureIntent?{
+        val now=monotonic()
+        if(!physicalGestureLive(origin)||finishedAt<0||finishedAt>now||now-finishedAt>1000||SpellBook.byId(id)==null)return null
+        origin.grant.physicalMarker=null
+        return PhysicalGestureIntent(origin,id,now).also{origin.grant.physicalIntent=it}
+    }
+
+    @Synchronized fun discardPhysicalGesture(intent:PhysicalGestureIntent){
+        if(intent.origin.grant.physicalIntent===intent)intent.origin.grant.physicalIntent=null
+    }
+
+    /** Atomic single-grant replacement, not a second authorization.
+     * The Caster caller has stopped acquisition, and its old watcher is detached
+     * here without invoking it. Physical link loss revokes either grant by origin.
+     * The new grant's normal watcher slot remains available to the HTTP transport.
+     */
+    @Synchronized fun handoffPhysicalScene(intent:PhysicalGestureIntent,scene:ResidentialScene,certificate:String,
+        connection:Long,modelScope:String,modelVersion:Int,pinVerified:Boolean,explicit:Boolean,wall:Long):Grant?{
+        val origin=intent.origin
+        val old=origin.grant
+        if(old!==current||old.physicalIntent!==intent)return null
+        // Consume even an unsuccessful confirmation; a retry needs a new gesture.
+        old.physicalIntent=null
+        val now=monotonic()
+        if(!pinVerified||!explicit||old.onRevoked==null||
+            decisionForContext(old,ProtectedScope.CASTER_LAB,origin.target,origin.context)!=PolicyDecision.ALLOW||
+            !intent.matchesLink(origin.context,connection,modelScope,modelVersion)||
+            now<intent.issuedAt||now-intent.issuedAt>=PhysicalGestureIntent.CONFIRM_MS||
+            !scene.valid()||scene.spellId!=intent.spellId||!SceneSpellPolicy.allowed(scene,intent.spellId)||
+            scene.requiresTvShutdownConfirmation()||!scene.window.permits(wall)||
+            (scene.provider==SceneProvider.HUE&&!certificate.matches(Regex("[0-9a-fA-F]{64}"))))return null
+        val target=residentialExecutionTarget(scene,false,certificate)
+        val duration=minOf(old.expires-now,ProtectedScope.RESIDENTIAL_SCENE.maximumMs)
+        if(duration<=0||now>Long.MAX_VALUE-duration)return null
+        val next=Grant(origin.context,ProtectedScope.RESIDENTIAL_SCENE,target,now,now+duration)
+        next.physicalOrigin=old
+        next.physicalLink=old.physicalLink
+        old.physicalMarker=null
+        old.onRevoked=null
+        current=next
+        return next
+    }
+
+    /** Link loss can race the handoff; it invalidates whichever grant currently
+     * owns that exact origin, never an unrelated or subsequently connected grant.
+     */
+    fun revokePhysicalOrigin(origin:Grant?){
+        val cancel=synchronized(this){
+            val active=current
+            if(origin!=null&&origin.scope==ProtectedScope.CASTER_LAB&&
+                (active===origin||active?.physicalOrigin===origin))invalidateLocked().second else null
+        }
+        cancel?.invoke()
+    }
+
+    /** Loss and the native send share the same monitor and linearization order.
+     * No cancellation callback executes under this monitor. */
+    internal fun losePhysicalLink(fence:PhysicalLinkFence){
+        val cancel=synchronized(this){
+            fence.markLost()
+            val active=current
+            if(active?.physicalLink===fence)invalidateLocked().second else null
+        }
+        cancel?.invoke()
+    }
+
     @Synchronized fun decision(grant:Grant?,scope:ProtectedScope,target:String):PolicyDecision{
         if(grant==null)return PolicyDecision.NO_GRANT
         return decisionForContext(grant,scope,target,grant.context)
@@ -110,7 +205,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         val local=decisionForLocalContext(context)
         if(local!=PolicyDecision.LOCAL_ONLY)return local
         if(grant==null)return PolicyDecision.NO_GRANT
-        if(grant!==current||grant.context!=context)return PolicyDecision.STALE_CONTEXT
+        if(grant!==current||grant.context!=context||grant.physicalLink?.live()==false)return PolicyDecision.STALE_CONTEXT
         if(grant.scope!=scope)return PolicyDecision.WRONG_SCOPE
         if(grant.target!=target)return PolicyDecision.WRONG_TARGET
         val now=monotonic()

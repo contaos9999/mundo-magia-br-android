@@ -4,6 +4,9 @@ import kotlin.math.*
 data class ImuFeature(val values:List<Double>){
     init{require(values.size==96&&values.all{it.isFinite()&&it in -1.0..1.0})}
 }
+/** Times record Android receipt of the first and last validated GATT packets. */
+class TimedImuFeature internal constructor(val feature: ImuFeature, val firstPacketAt: Long, val lastPacketAt: Long)
+
 data class PhysicalImuCalibration(
     val gyroBias: List<Double>,
     val gravity: List<Double>,
@@ -102,6 +105,14 @@ class IndexedImuCapture{
                 sample.axes(false).zip(reference).map { (raw, center) -> raw - center }.norm() <= magnitude * .08
         }
         return if (stable) PhysicalImuCalibration(bias, reference, interval) else null
+    }
+
+    fun finishTimed(calibration: PhysicalImuCalibration): TimedImuFeature? {
+        val start = firstArrival
+        val end = lastArrival
+        val feature = finish(calibration) ?: return null
+        if (start == null || end == null || end <= start) return null
+        return TimedImuFeature(feature, start, end)
     }
 
     fun finish(calibration: PhysicalImuCalibration? = null): ImuFeature? {

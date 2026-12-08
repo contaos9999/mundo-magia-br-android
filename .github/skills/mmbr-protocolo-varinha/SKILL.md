@@ -12,5 +12,8 @@ Preserve protocolo existente, GATT/CCCD, bateria, IMU, efeitos e segurança; tes
 ## Critério de aceite
 Testes de bytes e estado, limites da fixture, roteiro físico consolidado.
 
+## Revisão Gesture First
+No reconhecimento Gesture First, mantenha a tentativa deliberada, valide o vínculo BLE e a calibração a cada segmento e na finalização. Registre o limite entre protocolo exercitado virtualmente e desempenho físico.
+
 ## Saída
 Informe objetivo, SHA, arquivos/IDs afetados, comandos, resultados, lacunas e próxima ação. Sem dados sensíveis.

@@ -133,7 +133,9 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         state="Conectando ao dispositivo selecionado"
         try {
             val connection=peripheral.device.connectGatt(context,false,object:BluetoothGattCallback(){
-                override fun onConnectionStateChange(g:BluetoothGatt,status:Int,newState:Int){main.post{
+                override fun onConnectionStateChange(g:BluetoothGatt,status:Int,newState:Int){
+                    if(status!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED)caster.onTransportLost(g)
+                    main.post{
                     if(gatt!==g)return@post
                     if(!contextLive()||!allowed()){disconnect();return@post}
                     lastGattStatus=status
@@ -144,8 +146,8 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                 override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
                 override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,status:Int){val p=value.copyOf();main.post{caster.onRead(g,c,p,status)}}
                 @Suppress("DEPRECATION") override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onRead(g,c,p,status)}}}
-                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray){val p=value.copyOf();main.post{caster.onNotification(g,c,p)}}
-                @Suppress("DEPRECATION") override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onNotification(g,c,p)}}}
+                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray){val received=android.os.SystemClock.elapsedRealtime();val p=value.copyOf();main.post{caster.onNotification(g,c,p,received)}}
+                @Suppress("DEPRECATION") override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){if(android.os.Build.VERSION.SDK_INT<33){val received=android.os.SystemClock.elapsedRealtime();val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onNotification(g,c,p,received)}}}
                 override fun onServicesDiscovered(g:BluetoothGatt,status:Int){main.post{
                     if(gatt!==g)return@post
                     if(!contextLive()||!allowed()){disconnect();return@post}

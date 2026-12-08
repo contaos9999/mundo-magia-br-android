@@ -12,5 +12,8 @@ Separe treino virtual, voz PT-BR e IMU física; valide limiares, falsos positivo
 ## Critério de aceite
 Métricas e corpus identificados, testes de rejeição; gesto físico pendente quando necessário.
 
+## Revisão Gesture First
+Em Gesture First, use o movimento para identificar e trate áudio como saída. Meça o caminho de toque separadamente das amostras IMU. Finalização, revogação, ambiguidade, desconhecido, origens e efeitos locais/residenciais exigem evidências próprias.
+
 ## Saída
 Informe objetivo, SHA, arquivos/IDs afetados, comandos, resultados, lacunas e próxima ação. Sem dados sensíveis.

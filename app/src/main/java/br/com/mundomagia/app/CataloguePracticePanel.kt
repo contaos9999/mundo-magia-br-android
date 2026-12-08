@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
     Text("Etapas: "+progress+"/"+guide.size)
     FilterChip(selected=input==CatalogueInput.TRACE,enabled=practice==null,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
     FilterChip(selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
-    OutlinedButton(enabled=practice==null&&speech.ttsReady,onClick={onStopAll();speech.speakText(NarrationContent.guide(spell))}){Text("Ouvir instruções do guia")}
+    OutlinedButton(enabled=practice==null&&speech.ttsReady,onClick={speech.speakText(NarrationContent.guide(spell))}){Text("Ouvir instruções do Aprendiz")}
     Button(enabled=practice==null,onClick={
         onStopAll();session=stopEpoch+1;progress=0
         practice=CataloguePractice(spell.id,profileId,SystemClock.elapsedRealtime(),input)
@@ -33,7 +33,7 @@ import kotlinx.coroutines.delay
     if(active!=null&&session==currentEpoch){
         val expected=active.expected
         if(expected!=null&&active.input==CatalogueInput.TRACE)key(progress){
-            TouchTrainingPad(expected,!speech.speaking&&!speech.listening,onStart={},onComplete={points->
+            TouchTrainingPad(expected,true,onStart={},onComplete={points->
                 if(practice===active&&session==currentEpoch){
                     val result=active.submit(GestureTrace(profileId,Source.SIMULATED,points,true),SystemClock.elapsedRealtime(),threshold)
                     progress=active.completedSteps

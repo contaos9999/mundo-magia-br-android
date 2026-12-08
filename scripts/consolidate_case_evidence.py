@@ -2,6 +2,7 @@
 """Consolidate genuine JUnit receipts from verified producers of the same candidate/run. Partial observations never certify material cases."""
 import collections, csv, hashlib, json, os, pathlib, subprocess, sys, xml.etree.ElementTree as ET
 from fetch_case_evidence import receipt_attempt
+from case_binding_revision import active_bindings, binding_revision
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 source=pathlib.Path(sys.argv[1])
 output=pathlib.Path(sys.argv[2])
@@ -13,7 +14,8 @@ triage=read_csv(ROOT/"docs/auditoria/testes.csv")
 canonical={c["ID"]:c for c in cases}
 review={c["ID"]:c for c in triage}
 assert len(cases)==len(canonical)==len(triage)==len(review)==257 and canonical.keys()==review.keys()
-bindings=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
+original_bindings=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
+bindings=active_bindings()
 key=lambda b:(b["caseId"],b["stage"],b["classname"],b["method"])
 by_key={key(b):b for b in bindings}
 assert len(by_key)==len(bindings)
@@ -22,8 +24,8 @@ assert all(b["coverage"] in {"PARTIAL","COMPLETE"} for b in bindings)
 # Preserve their separate mandatory certification gate; never turn references into observations.
 dedicated=json.loads((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_text())
 special=dedicated["bindings"]
-assert dedicated["schema"]==1 and len(special)==dedicated["dedicatedCount"]==12
-assert dedicated["routineCount"]==len(bindings) and dedicated["currentTotal"]==len(bindings)+len(special)==dedicated["originalTotal"]+dedicated["addedCount"]
+assert dedicated["schema"]==1 and len(special)==dedicated["dedicatedCount"]==15
+assert dedicated["routineCount"]==len(original_bindings) and dedicated["currentTotal"]==len(original_bindings)+len(special)==dedicated["originalTotal"]+dedicated["addedCount"]
 assert len({key(b) for b in special})==len(special) and not ({key(b) for b in special} & set(by_key))
 assert not ({(b["classname"],b["method"]) for b in special} & {(b["classname"],b["method"]) for b in bindings})
 assert all(b["caseId"] in canonical and b["stage"]=="android" and b["coverage"]=="PARTIAL" and b["executionRoute"] and b["receiptStatus"] in {"OBSERVED_PASS_REVIEW_REQUIRED","PENDING"} for b in special)
@@ -99,7 +101,8 @@ for cid,c in canonical.items():
         if actual==required: material="PASS"
     rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"COMPLETE_PASS" if material=="PASS" else "PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":material,"observations":evidence})
 report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":sum(r["materialVerdict"]=="PASS" for r in rows),"materialPending":sum(r["materialVerdict"]=="PENDING" for r in rows),"cases":rows}
-report["dedicatedPhase02Evidence"]={"status":"SEPARATE_ADJUDICATION_REQUIRED","bindingCount":len(special),"manifestSha256":hashlib.sha256((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_bytes()).hexdigest(),"bindings":[{"caseId":b["caseId"],"classname":b["classname"],"method":b["method"],"route":b["executionRoute"],"referenceStatus":b["receiptStatus"],"materialVerdict":"PENDING"} for b in special]}
+report["dedicatedPhase02Evidence"]={"status":"SEPARATE_ADJUDICATION_REQUIRED","bindingCount":len(special),"manifestSha256":hashlib.sha256((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_bytes()).hexdigest(),"bindings":[{"caseId":b["caseId"],"classname":b["classname"],"method":b["method"],"route":b["executionRoute"],"referenceStatus":b["receiptStatus"],"applicability":"HISTORICAL" if b["executionRoute"] in binding_revision()["historicalDedicatedRoutes"] else "CURRENT","materialVerdict":"PENDING"} for b in special]}
+report["bindingRevision"] = binding_revision()["revision"]
 if provenance is not None: report["producerProvenance"]=provenance
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Validated 257 original cases:",report["partialCases"],"with authenticated XML links;",report["materialPass"],"material PASS;",report["materialPending"],"pending material adjudication.")

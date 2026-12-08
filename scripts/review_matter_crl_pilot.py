@@ -11,13 +11,13 @@ import json
 import re
 from pathlib import Path
 import socket
-import ssl
 import sys
 import time
 from urllib.parse import urlsplit
 from collections import Counter, defaultdict
 
 from cryptography import x509
+from matter_crl_tls import crl_tls_context
 from matter_crl_validation import CrlFreshnessError, validate_direct_crl
 from audit_matter_revocation_signers import decode_certificate
 
@@ -56,7 +56,7 @@ def fetch(url):
     try:
         sock.connect(address)
         if u.scheme=="https":
-            sock=ssl.create_default_context().wrap_socket(sock,server_hostname=u.hostname)
+            sock=crl_tls_context().wrap_socket(sock,server_hostname=u.hostname)
         conn.sock=sock
         conn.request("GET",u.path+("?" + u.query if u.query else ""),
                      headers={"Accept":"application/pkix-crl,application/octet-stream","Accept-Encoding":"identity",

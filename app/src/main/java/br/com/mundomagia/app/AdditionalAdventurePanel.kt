@@ -5,7 +5,7 @@ import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,voiceEnabled:Boolean,authority:ProtectedSessionAuthority,initialStoryId:String? = null,onOpenScenes:((String)->Unit)? = null){
+@Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,gestureEnabled:Boolean,authority:ProtectedSessionAuthority,initialStoryId:String? = null,onOpenScenes:((String)->Unit)? = null){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
     var story by remember(profile.id) {
         mutableStateOf(AdventureBook.stories.firstOrNull { it.id == initialStoryId } ?: AdventureBook.stories.first())
@@ -24,9 +24,8 @@ import kotlinx.coroutines.*
             persisted=row?.let(AdventureProgress::checked);val loaded=AdventureRun(story,persisted);run=loaded;current=loaded.node;paused=loaded.paused;status="Missão carregada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso incompatível; dados mantidos."}finally{busy=false}
     }
-    fun change(update:(AdventureRun)->String){
+    fun change(security: SecurityContext = authority.securityContext(), update:(AdventureRun)->String){
         val r=run?:return;if(busy)return
-        val security=authority.securityContext()
         if(security.profileId!=profile.id||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de missão indisponível.";return}
         val copy=AdventureRun(story,r.save());val feedback=update(copy);val s=copy.save();busy=true
         val prior=persisted
@@ -41,10 +40,10 @@ import kotlinx.coroutines.*
     val n=current
     if(n!=null){
         Text(n.text)
-        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(n.text)}){Text("Ouvir narração local")}
+        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={speech.speakText(n.text)}){Text("Ouvir narração local")}
         for((i,c) in n.choices.withIndex())Button(enabled=!busy&&!paused,onClick={onStart();change{it.choose(i)}}){Text(c.label)}
         val spells=AdventureSpellChoices.options(n)
-        VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,voiceEnabled&&!busy&&!paused&&!n.complete,speech,stopEpoch,onStart,minimum){id->spells[id]?.let{i->change{it.choose(i)}}}
+        VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,gestureEnabled&&!busy&&!paused&&!n.complete,stopEpoch,onStart,minimum,authority){id, security->spells[id]?.let{i->change(security){it.choose(i)}}}
         OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}){Text(if(paused)"Retomar" else "Pausar")}
         if (n.complete) {
             Text("Missão concluída.")

@@ -23,33 +23,43 @@ fun LabGesture.ptName()=when(this){
 }
 
 /** Touch practice only; never uses physical gesture data or sends a wand command. */
-@Composable fun TouchTrainingPad(target:LabGesture,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit){
+@Composable fun TouchTrainingPad(target:LabGesture?,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit){
     var points by remember(target){mutableStateOf<List<Point>>(emptyList())}
     val start by rememberUpdatedState(onStart);val complete by rememberUpdatedState(onComplete)
-    val guide=remember(target){TrajectoryRecognizer.fixture(target,"guide",1000).points}
+    val guide=remember(target){target?.let { TrajectoryRecognizer.fixture(it,"guide",1000).points }}
     val colors=MaterialTheme.colorScheme
-    Text("Trace a guia com o dedo, mantendo contato contínuo.")
+    Text(if (guide != null) "Trace a guia com o dedo." else "Trace um movimento de cada vez.")
     Canvas(Modifier.fillMaxWidth().height(220.dp).background(colors.surfaceVariant)
-        .semantics{contentDescription="Área de treino simulado. Gesto "+target.ptName()}
+        .semantics{contentDescription="Área de treino simulado" + (target?.let { ". Gesto " + it.ptName() } ?: "")}
         .pointerInput(target,enabled){
+            var uptimeToElapsed = 0L
             if(enabled)detectDragGestures(
-                onDragStart={o->start();val scale=min(size.width,size.height).toDouble().coerceAtLeast(1.0)
-                    points=listOf(Point(o.x/scale,-o.y/scale,SystemClock.elapsedRealtime()))},
+                onDragStart={
+                    start()
+                    // Pointer timestamps use uptime. Align them with the session's elapsed clock
+                    // and keep the timing of samples delivered in the same UI frame.
+                    uptimeToElapsed = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+                    points = emptyList()
+                },
                 onDragEnd={val captured=points;points=emptyList();complete(captured)},
                 onDragCancel={points=emptyList()},
                 onDrag={change,_->
                     change.consume()
-                    val now=SystemClock.elapsedRealtime();val scale=min(size.width,size.height).toDouble().coerceAtLeast(1.0)
-                    if(points.isNotEmpty()&&points.size<300&&now-points.last().t>=5)
-                        points=points+Point(change.position.x/scale,-change.position.y/scale,now)
+                    val time = change.uptimeMillis + uptimeToElapsed
+                    val scale = min(size.width,size.height).toDouble().coerceAtLeast(1.0)
+                    if (points.size < 300 && (points.isEmpty() || time - points.last().t >= 5)) {
+                        points = points + Point(change.position.x / scale, -change.position.y / scale, time)
+                    }
                 })
         }){
-        val minX=guide.minOf{it.x};val maxX=guide.maxOf{it.x};val minY=guide.minOf{it.y};val maxY=guide.maxOf{it.y}
-        val factor=size.minDimension*0.68f
-        fun display(q:Point)=Offset(size.width/2+((q.x-(minX+maxX)/2)*factor).toFloat(),size.height/2-((q.y-(minY+maxY)/2)*factor).toFloat())
-        val path=Path().apply{val first=display(guide.first());moveTo(first.x,first.y);guide.drop(1).forEach{val v=display(it);lineTo(v.x,v.y)}}
-        drawPath(path,colors.onSurfaceVariant.copy(alpha=0.6f),style=Stroke(width=4.dp.toPx()))
-        drawCircle(colors.primary,7.dp.toPx(),display(guide.first()))
+        if (guide != null) {
+            val minX=guide.minOf{it.x};val maxX=guide.maxOf{it.x};val minY=guide.minOf{it.y};val maxY=guide.maxOf{it.y}
+            val factor=size.minDimension*0.68f
+            fun display(q:Point)=Offset(size.width/2+((q.x-(minX+maxX)/2)*factor).toFloat(),size.height/2-((q.y-(minY+maxY)/2)*factor).toFloat())
+            val path=Path().apply{val first=display(guide.first());moveTo(first.x,first.y);guide.drop(1).forEach{val v=display(it);lineTo(v.x,v.y)}}
+            drawPath(path,colors.onSurfaceVariant.copy(alpha=0.6f),style=Stroke(width=4.dp.toPx()))
+            drawCircle(colors.primary,7.dp.toPx(),display(guide.first()))
+        }
         val s=size.minDimension
         points.zipWithNext().forEach{(a,b)->drawLine(colors.primary,Offset((a.x*s).toFloat(),(-a.y*s).toFloat()),Offset((b.x*s).toFloat(),(-b.y*s).toFloat()),strokeWidth=5.dp.toPx())}
     }
