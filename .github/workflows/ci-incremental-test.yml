@@ -18,6 +18,9 @@ jobs:
       - run: python3 scripts/test_ci_scope.py
       - name: Prove material signatures on the real parent and staged candidate
         run: MMB_MATERIAL_REFERENCE=$(git rev-parse HEAD^) python3 scripts/test_ci_material_inputs.py
+      - name: Prove reviewed F04 scope against the previous official HEAD
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-f04-contract-final' }}
+        run: MMB_CONTRACT_REFERENCE=058dea4e48471137f1366c5b1b01b60df3160d06 python3 scripts/test_ci_material_inputs.py
       - name: Audit all real producers after PR head advancement
         if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
         env:

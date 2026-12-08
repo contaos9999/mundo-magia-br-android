@@ -4,7 +4,7 @@ import unittest
 import json
 import tempfile
 from unittest.mock import patch
-from ci_material_inputs import recipe, material_signature, native_signature, ALL_LABS
+from ci_material_inputs import recipe, material_signature, native_signature, ALL_LABS, scoped_entry, F04_CONTRACT_EQUIVALENCE
 from ci_incremental import nonimpact, lab_jobs, material_jobs, workflow_sources
 
 PLAIN = """name: example
@@ -78,6 +78,29 @@ class Tests(unittest.TestCase):
                 else:
                     self.assertTrue(d["equivalent_active_runs"])
                 Path("ci-impact-"+lab+".json").write_text(json.dumps(d,indent=2)+"\n")
+    def test_exact_contract_transition_does_not_exempt_future_changes(self):
+        for name,(old,new) in F04_CONTRACT_EQUIVALENCE.items():
+            path=name.encode()
+            old_meta=("100644 blob "+old).encode()
+            new_meta=("100644 blob "+new).encode()
+            for lab in ALL_LABS:
+                self.assertEqual(scoped_entry(lab,name,new_meta,path)==scoped_entry(lab,name,old_meta,path),
+                                 lab in {"security","historical-upgrade"})
+                future=b"100644 blob "+b"0"*40
+                self.assertEqual(scoped_entry(lab,name,future,path),future+b"\t"+path)
+                changed_mode=("100755 blob "+new).encode()
+                self.assertEqual(scoped_entry(lab,name,changed_mode,path),changed_mode+b"\t"+path)
+    def test_actual_contract_transition_impact(self):
+        ref=os.getenv("MMB_CONTRACT_REFERENCE")
+        if not ref:
+            self.skipTest("real contract impact staging audit only")
+        for lab in ALL_LABS:
+            allow=lambda path:nonimpact(lab,[path])
+            with self.subTest(lab=lab):
+                self.assertEqual(material_signature(ref,lab,allow)==material_signature("HEAD",lab,allow),
+                                 lab in {"security","historical-upgrade"})
+        from ci_incremental import NATIVE_INPUTS
+        self.assertEqual(native_signature(ref,NATIVE_INPUTS),native_signature("HEAD",NATIVE_INPUTS))
     def test_workflow_topology(self):
         root=Path(__file__).resolve().parents[1]/".github/workflows"
         router=(root/"ci-specialized.yml").read_text()
