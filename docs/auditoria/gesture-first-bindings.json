@@ -973,6 +973,70 @@
       "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
       "scope": "Preferências distintas e novo campo de som em backup cifrado; execução pendente.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-007",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Navegação produtiva, busca sem acento, favoritos, modo estático e silencioso, escolha explícita sem crédito; recorte virtual, não TalkBack humano.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-010",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Consumidor de catálogo com controle acessível e alternativa de treino; ainda sem adjudicação completa de versão.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-38-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Jornada real com som e movimento reduzidos, guia por botões, ausência de crédito fictício.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-007",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "scope": "Guia produtivo a 200% de escala de fonte, sem áudio e sem crédito por escolha; complemento à jornada de navegação.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-11",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "scope": "Semântica e alvos de botões com fonte 200%; contraste e TalkBack humano permanecem separados.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-009",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Indisponibilidade de reprodução pelo veto global não impede treino; conteúdo e versão de SpeechPrompt têm provas separadas.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-016",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Veto global de áudio preserva treinamento sem reconhecimento fictício.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-38-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "scope": "Guia a 200% de fonte, navegação por rótulos e ações semânticas; não é TalkBack humano.",
+      "coverage": "PARTIAL"
     }
   ]
 }

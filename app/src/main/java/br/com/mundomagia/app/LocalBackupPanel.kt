@@ -6,6 +6,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
@@ -86,5 +91,5 @@ import java.io.ByteArrayOutputStream
         }){Text(if(exporting)"Exportar backup protegido" else "Importar perfis sem sobrescrever")}
         OutlinedButton(enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}){Text("Cancelar backup")}
     }
-    Text(message)
+    Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }

@@ -14,6 +14,10 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -523,6 +527,65 @@ class MainNavigationTest {
         }finally{
             runBlocking{store.save(initial)}
             db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id IN (?,?)",arrayOf(first,second))
+        }
+    }
+
+    @Test fun catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice(){
+        val ctx=compose.activity.applicationContext
+        val db=LocalDatabase.get(ctx)
+        val store=LocalPreferencesStore(ctx)
+        val previous=runBlocking{store.read()}
+        val id=java.util.UUID.randomUUID().toString()
+        val nickname="Acessível "+id.take(8)
+        fun visible(label:String){
+            compose.waitUntil(15000){compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        }
+        fun click(label:String)=compose.onNodeWithText(label).performScrollTo().assertHasClickAction().performClick()
+        fun noCredit(){assertEquals(0,runBlocking{db.dao().attempts(id)})}
+        try{
+            runBlocking{
+                store.save(previous.copy(sound=false,reducedMotion=true))
+                db.dao().createProfile(ProfileRow(id,nickname,"LEFT"))
+                db.dao().savePracticePreferences(ProfilePracticeRepository.row(id,ProfilePracticePreferences(sound=false)))
+            }
+            compose.activityRule.scenario.recreate()
+            click("Perfis, livro e escola")
+            visible("Selecionar "+nickname);click("Selecionar "+nickname)
+            visible("Preferências do perfil carregadas.")
+            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo()
+                .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithText("Ouvir exemplo de Lumos").performScrollTo().assertIsNotEnabled()
+            visible("Backup local cifrado")
+            compose.onNodeWithText("Escolher arquivo para importar").performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+            val search=compose.onNodeWithTag("catalogueSearch").performScrollTo()
+            search.performTextReplacement("lúmos")
+            val heading=SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            compose.onNode(heading.and(hasText("Lumos"))).performScrollTo().assertIsDisplayed()
+            click("Intermediário")
+            visible("Nenhum feitiço encontrado com estes filtros.")
+            click("Básico")
+            visible("Adicionar Lumos aos favoritos")
+            click("Adicionar Lumos aos favoritos")
+            compose.waitUntil(15000){runBlocking{db.dao().favorites(id)==listOf("lumos")}}
+            click("Favoritos do perfil")
+            visible("Remover Lumos dos favoritos")
+            compose.onNodeWithText("Ouvir explicação de Lumos").performScrollTo().assertIsNotEnabled()
+            click("Praticar Lumos")
+            visible("Guia virtual: Lumos")
+            click("Alternativa por botões (sem reconhecimento)")
+            click("Iniciar prática do feitiço")
+            click("Escolher baixo")
+            visible("Escolha diferente da etapa. Tente novamente.")
+            noCredit()
+            click("Escolher cima")
+            visible("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.")
+            noCredit()
+            compose.onNodeWithText("Parar tudo, inclusive programação").assertHasClickAction().performClick()
+            noCredit()
+        }finally{
+            runBlocking{store.save(previous)}
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?",arrayOf(id))
         }
     }
 

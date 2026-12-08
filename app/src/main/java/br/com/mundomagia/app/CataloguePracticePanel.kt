@@ -3,6 +3,11 @@ package br.com.mundomagia.app
 import android.os.SystemClock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,5 +101,5 @@ import kotlinx.coroutines.CancellationException
         }
         OutlinedButton(onClick={close();progress=0;status="Treino cancelado."}){Text("Cancelar prática do feitiço")}
     }
-    Text(status)
+    Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }
