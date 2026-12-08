@@ -54,7 +54,7 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(len(normal),len(regular))
         self.assertEqual(len(special),len(dedicated["bindings"]))
         self.assertFalse(normal & special)
-        self.assertEqual(14,len(special))
+        self.assertEqual(15,len(special))
         self.assertTrue(all(b["coverage"]=="PARTIAL" and b["stage"]=="android" and b["executionRoute"] and b["receiptStatus"] in ("OBSERVED_PASS_REVIEW_REQUIRED","PENDING") for b in dedicated["bindings"]))
         self.assertTrue(all(b["receipt"].get("artifact") or b["receipt"].get("artifacts") or b["receiptStatus"]=="PENDING" for b in dedicated["bindings"]))
         self.assertFalse({(b["classname"],b["method"]) for b in active_bindings()} & {(b["classname"],b["method"]) for b in dedicated["bindings"]})

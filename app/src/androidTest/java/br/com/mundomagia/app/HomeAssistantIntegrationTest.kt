@@ -86,6 +86,179 @@ class HomeAssistantIntegrationTest {
         }
     }
 
+
+    /** E2E-008 Gesture First: real isolated HA, real PIN vault and TLS; IMU/BLE provenance is a virtual fixture. */
+    @Test fun gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val assets = inst.context.assets
+        val cert = try {
+            assets.open("mmb-ha-ci.pem").use {
+                CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+            }
+        } catch (_: FileNotFoundException) { null }
+        assumeNotNull(cert)
+        val tls = HandshakeCertificates.Builder().addTrustedCertificate(checkNotNull(cert)).build()
+        val secret = assets.open("mmb-ha-ci-token.txt").bufferedReader().use { it.readText().trim().toCharArray() }
+        val base = "https://10.0.2.2:8444"
+        val endpoint = checkNotNull(HomeEndpoint.parse(base, "light.mmb_fixture_light"))
+        val other = checkNotNull(HomeEndpoint.parse(base, "light.mmb_other_light"))
+        val readback = HomeAssistantTransport(secret, { true }, tls, null)
+        val context = inst.targetContext.applicationContext
+        val namespace = "gesture-ha-" + java.util.UUID.randomUUID()
+        val vault = ParentPinVault(context, namespace)
+        val pin = "815703".toCharArray()
+        val calibration = PhysicalImuCalibration(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 1000.0), 10.0)
+        fun capture(direction: Int, start: Long, amplitude: Int): TimedImuFeature {
+            val raw = List(36) { i -> ImuSample(direction * (i - 4).coerceAtLeast(0) * amplitude, 0, 0, 0, 0, 1000) }
+            val packets = IndexedImuCapture()
+            raw.chunked(12).forEachIndexed { index, packet ->
+                packets.append(CasterReport.Imu(index * 12, packet), true, start + 50 + index * 120)
+            }
+            return checkNotNull(packets.finishTimed(calibration))
+        }
+        val model = PhysicalTemplateModel(1, LabGesture.entries.associateWith { label ->
+            when (label) {
+                LabGesture.UP -> capture(1, 1000, 90).feature
+                LabGesture.DOWN -> capture(-1, 1000, 90).feature
+                else -> ImuFeature(List(96) { -.9 })
+            }
+        })
+        fun commandCount(): Int {
+            val connection = java.net.URL("$base/api/states/counter.mmb_fixture_commands")
+                .openConnection(java.net.Proxy.NO_PROXY) as javax.net.ssl.HttpsURLConnection
+            try {
+                connection.sslSocketFactory = tls.sslSocketFactory()
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                connection.setRequestProperty("Authorization", "Bearer " + String(secret))
+                assertEquals(200, connection.responseCode)
+                return org.json.JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).getString("state").toInt()
+            } finally { connection.disconnect() }
+        }
+        val wall = java.time.Instant.parse("2026-12-07T15:00:00Z").toEpochMilli()
+        class Session {
+            val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime).apply { bindProfile("gesture-ha-fixture") }
+            val original = authority.securityContext()
+            val target = "gesture-ha-caster-fixture"
+            val caster = checkNotNull(authority.issue(original.generation, ProtectedScope.CASTER_LAB, target, true, true))
+            val fence = PhysicalLinkFence(authority).also { check(it.bind(caster)) }
+            val watch = checkNotNull(authority.watchForContext(caster, ProtectedScope.CASTER_LAB, target, original) {})
+            fun intent(direction: Int): PhysicalGestureIntent {
+                val start = SystemClock.elapsedRealtime()
+                val session = checkNotNull(GestureSpellSession.physicalOfficial(authority, original, start, .85, caster, target, 17, "fixture-binding", 1))
+                val feature = capture(direction, start, 100)
+                while (SystemClock.elapsedRealtime() < feature.lastPacketAt) SystemClock.sleep(10)
+                assertEquals(if (direction > 0) LabGesture.UP else LabGesture.DOWN,
+                    session.imu(feature, model, SystemClock.elapsedRealtime()))
+                val result = checkNotNull(session.finishPhysical(SystemClock.elapsedRealtime()))
+                assertNull(session.finishPhysical(SystemClock.elapsedRealtime()))
+                return result
+            }
+            fun handoff(intent: PhysicalGestureIntent, scene: ResidentialScene, verified: Boolean, confirmed: Boolean = true) =
+                authority.handoffPhysicalScene(intent, scene, "", 17, "fixture-binding", 1, verified, confirmed, wall)
+            fun execute(scene: ResidentialScene, grant: ProtectedSessionAuthority.Grant): SceneExecution {
+                val bound = residentialExecutionTarget(scene, false, "")
+                val active = { authority.decisionForContext(grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original) == PolicyDecision.ALLOW }
+                val ha = HomeAssistantTransport(secret, active, tls,
+                    HomeRequestGate(authority, grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original))
+                val port = object : ResidentialPort {
+                    override fun read(step: ResidentialStep) =
+                        ha.readPowerForScene(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
+                    override fun write(step: ResidentialStep) =
+                        ha.power(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
+                }
+                return ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeAuthorized(
+                    true, true, port, SystemClock::elapsedRealtime, { wall }, authority,
+                    grant, false, "", original, false, active)
+            }
+            fun close() { authority.revokeAll(); watch.close() }
+        }
+        try {
+            assertTrue(vault.enroll(pin.copyOf(), pin.copyOf()))
+            assertEquals("off", readback.read(endpoint))
+            assertEquals("off", readback.read(other))
+            val initial = commandCount()
+            for ((index, direction) in listOf(1, -1).withIndex()) {
+                val spell = if (direction > 0) "lumos" else "nox"
+                val expected = if (direction > 0) "on" else "off"
+                val before = if (direction > 0) "off" else "on"
+                val scene = ResidentialSceneStorage.decode(ResidentialSceneStorage.encode(
+                    ResidentialScene("Gesture HA $spell", SceneProvider.HA, base,
+                        listOf(ResidentialStep(endpoint.entity, direction > 0)), SceneWindow(0, 1439, "UTC"), spell)))
+                assertTrue(scene.valid())
+
+                // A simulated gesture cannot mint a physical intent.
+                val simulated = Session()
+                try {
+                    val start = SystemClock.elapsedRealtime()
+                    val attempt = checkNotNull(GestureSpellSession.official(simulated.authority, simulated.original, Source.SIMULATED, start, .85))
+                    val finish = start + 800
+                    assertTrue(attempt.trace(TrajectoryRecognizer.fixture(if (direction > 0) LabGesture.UP else LabGesture.DOWN,
+                        "gesture-ha-fixture", finish), finish))
+                    assertNull(attempt.finishPhysical(finish))
+                } finally { simulated.close() }
+
+                val denied = Session()
+                try {
+                    val intent = denied.intent(direction)
+                    assertEquals(spell, intent.spellId)
+                    val invalid = vault.verify("472851".toCharArray())
+                    assertFalse(invalid)
+                    assertNull(denied.handoff(intent, scene, invalid))
+                    assertNull(denied.handoff(intent, scene, true))
+                } finally { denied.close() }
+                val unconfirmed = Session()
+                try {
+                    val intent = unconfirmed.intent(direction)
+                    assertNull(unconfirmed.handoff(intent, scene, vault.verify(pin.copyOf()), false))
+                } finally { unconfirmed.close() }
+                val lost = Session()
+                try {
+                    val intent = lost.intent(direction)
+                    val grant = checkNotNull(lost.handoff(intent, scene, vault.verify(pin.copyOf())))
+                    lost.watch.close()
+                    lost.fence.lose()
+                    assertEquals(1, lost.execute(scene, grant).remaining)
+                } finally { lost.close() }
+                assertEquals(initial + index, commandCount())
+                assertEquals(before, readback.read(endpoint))
+
+                val live = Session()
+                try {
+                    val intent = live.intent(direction)
+                    assertEquals(spell, intent.spellId)
+                    val verified = vault.verify(pin.copyOf())
+                    assertTrue(verified)
+                    val grant = checkNotNull(live.handoff(intent, scene, verified))
+                    assertFalse(live.authority.allows(live.caster, ProtectedScope.CASTER_LAB, live.target))
+                    live.watch.close()
+                    val different = scene.copy(steps = listOf(ResidentialStep(other.entity, direction > 0)))
+                    assertEquals(1, live.execute(different, grant).remaining)
+                    val report = live.execute(scene, grant)
+                    assertEquals(HomeObservation(HomeResult.CONFIRMED, expected), report.steps.single().result)
+                    assertEquals(0, report.remaining)
+                    assertEquals(initial + index + 1, commandCount())
+                    assertEquals(expected, readback.read(endpoint))
+                    assertEquals("off", readback.read(other))
+                    assertEquals(1, live.execute(scene, grant).remaining)
+                    assertNull(live.handoff(intent, scene, verified))
+                    live.fence.lose()
+                    assertEquals(1, live.execute(scene, grant).remaining)
+                    assertEquals(initial + index + 1, commandCount())
+                } finally { live.close() }
+            }
+            assertEquals(initial + 2, commandCount())
+            assertEquals("off", readback.read(endpoint))
+            assertEquals("off", readback.read(other))
+        } finally {
+            secret.fill('\u0000')
+            pin.fill('\u0000')
+            context.getSharedPreferences(namespace, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("mundomagia.test.$namespace") }
+        }
+    }
+
     @Test fun armedLumosAndNoxEachWriteOnceToRealHomeAssistant() {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val cert = try {

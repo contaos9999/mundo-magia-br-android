@@ -24,7 +24,7 @@ assert all(b["coverage"] in {"PARTIAL","COMPLETE"} for b in bindings)
 # Preserve their separate mandatory certification gate; never turn references into observations.
 dedicated=json.loads((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_text())
 special=dedicated["bindings"]
-assert dedicated["schema"]==1 and len(special)==dedicated["dedicatedCount"]==14
+assert dedicated["schema"]==1 and len(special)==dedicated["dedicatedCount"]==15
 assert dedicated["routineCount"]==len(original_bindings) and dedicated["currentTotal"]==len(original_bindings)+len(special)==dedicated["originalTotal"]+dedicated["addedCount"]
 assert len({key(b) for b in special})==len(special) and not ({key(b) for b in special} & set(by_key))
 assert not ({(b["classname"],b["method"]) for b in special} & {(b["classname"],b["method"]) for b in bindings})

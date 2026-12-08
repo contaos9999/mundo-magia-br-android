@@ -4,7 +4,7 @@
   "technicalCandidate": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
   "sourceBindingBlob": "87cda2f64a0a7097bc450417aa8f44b29e3ab76d",
   "routineCount": 310,
-  "dedicatedCount": 14,
+  "dedicatedCount": 15,
   "originalTotal": 320,
   "rule": "Provas dedicadas obrigatórias no gate virtual, preservando origem e critério; PARTIAL nunca atribui PASS MATERIAL. Ausência, falha ou equivalência inconclusiva permanece pendente; não converter skip da suíte comum em prova. Recibos históricos não constituem adjudicação cumulativa.",
   "bindings": [
@@ -309,8 +309,22 @@
         "route": "packaged-narration",
         "limit": "Novo vínculo de critério Gesture First; exige adjudicação própria de evidência do produtor, sem converter referência histórica em aprovação."
       }
+    },
+    {
+      "caseId": "E2E-008",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant",
+      "scope": "Rota Gesture First: duas capturas IMU sintéticas distintas, classificador e intenção vinculados, PIN Keystore, handoff, TLS real para HA isolado, contador de comandos, ON/OFF confirmado, outro destino, simulação, PIN incorreto, confirmação ausente, perda de conexão e replay recusados. Sem prova de GATT físico ou UI completa.",
+      "coverage": "PARTIAL",
+      "executionRoute": "home-assistant-gesture-first",
+      "receiptStatus": "PENDING",
+      "receipt": {
+        "route": "home-assistant-gesture-first",
+        "limit": "Aguardando XML oficial do laboratório HA no candidato exato; não inferir PASS a partir do teste escrito."
+      }
     }
   ],
-  "addedCount": 4,
-  "currentTotal": 324
+  "addedCount": 5,
+  "currentTotal": 325
 }
