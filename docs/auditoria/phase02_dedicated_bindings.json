@@ -4,7 +4,7 @@
   "technicalCandidate": "7f3ce61c6e52d17ed0357139becbdab39f1abb4e",
   "sourceBindingBlob": "87cda2f64a0a7097bc450417aa8f44b29e3ab76d",
   "routineCount": 310,
-  "dedicatedCount": 12,
+  "dedicatedCount": 14,
   "originalTotal": 320,
   "rule": "Provas dedicadas obrigatórias no gate virtual, preservando origem e critério; PARTIAL nunca atribui PASS MATERIAL. Ausência, falha ou equivalência inconclusiva permanece pendente; não converter skip da suíte comum em prova. Recibos históricos não constituem adjudicação cumulativa.",
   "bindings": [
@@ -281,8 +281,36 @@
         "xmlSha256": "8acdc8d9b639b3fef99595e818f43bf4d5bebb4f2f073a8dc398ff980e9e0f50",
         "limit": "SDK binário reutilizado com hashes verificados; app e novo método compilados e executados na API35. Não reexecuta comissionamento anterior nem valida todos os fabricantes."
       }
+    },
+    {
+      "caseId": "T-INT-039",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PackagedNarrationTest",
+      "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
+      "scope": "Narração realmente empacotada, contexto inválido/obsoleto recusado, MediaPlayer real e revogação; não comprova todos os consumidores.",
+      "coverage": "PARTIAL",
+      "executionRoute": "packaged-narration",
+      "receiptStatus": "PENDING",
+      "receipt": {
+        "route": "packaged-narration",
+        "limit": "Novo vínculo de critério Gesture First; exige adjudicação própria de evidência do produtor, sem converter referência histórica em aprovação."
+      }
+    },
+    {
+      "caseId": "E2E-006",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PackagedNarrationTest",
+      "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
+      "scope": "MediaPlayer real ativo, gesto simulado explícito, tentativa vazia recusada e revogação; ainda parcial, sem ponte IMU residencial ou estímulo externo físico.",
+      "coverage": "PARTIAL",
+      "executionRoute": "packaged-narration",
+      "receiptStatus": "PENDING",
+      "receipt": {
+        "route": "packaged-narration",
+        "limit": "Novo vínculo de critério Gesture First; exige adjudicação própria de evidência do produtor, sem converter referência histórica em aprovação."
+      }
     }
   ],
-  "addedCount": 2,
-  "currentTotal": 322
+  "addedCount": 4,
+  "currentTotal": 324
 }

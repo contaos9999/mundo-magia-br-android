@@ -23,4 +23,8 @@ def active_bindings():
     assert all(binding["coverage"] == "PARTIAL" for binding in extra)
     rows = [binding for binding in original if binding_key(binding) not in retired] + extra
     assert len({binding_key(binding) for binding in rows}) == len(rows)
+    dedicated = json.loads((AUDIT / "phase02_dedicated_bindings.json").read_text())
+    special = {(binding["classname"], binding["method"]) for binding in dedicated["bindings"]}
+    routine = {(binding["classname"], binding["method"]) for binding in rows}
+    assert not routine & special, "A test method must belong to exactly one evidence route"
     return rows

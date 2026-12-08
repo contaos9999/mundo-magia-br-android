@@ -551,7 +551,7 @@ diff --git a/src/controller/java/CHIPDeviceController-JNI.cpp b/src/controller/j
 @@ -1485,16 +1486,25 @@
      return reinterpret_cast<jlong>(commissioneeDevice);
  }
- 
+
 -JNI_METHOD(void, getConnectedDevicePointer)(JNIEnv * env, jobject self, jlong handle, jlong nodeId, jlong callbackHandle)
 -{
 -    chip::DeviceLayer::StackLock lock;
@@ -594,13 +594,13 @@ diff --git a/src/controller/java/AndroidInteractionClient.cpp b/src/controller/j
 -#include "AndroidInteractionClient.h"
 +#include "AndroidInteractionClient.h"
 +#include "MmbSceneAdmission.h"
- 
+
  #include "AndroidCallbacks.h"
- 
+
 @@ -236,8 +237,12 @@
                                                  callback->mClusterCacheAdapter.GetBufferedCallback(),
                                                  app::ReadClient::InteractionType::Read);
- 
+
 -    SuccessOrExit(err = readClient->SendRequest(params));
 -    callback->mReadClient = readClient;
 +    {

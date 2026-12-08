@@ -105,22 +105,6 @@
     {
       "caseId": "T-INT-039",
       "stage": "android",
-      "classname": "br.com.mundomagia.app.PackagedNarrationTest",
-      "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
-      "scope": "Narração realmente empacotada, contexto inválido/obsoleto recusado, MediaPlayer real e revogação; não comprova todos os consumidores.",
-      "coverage": "PARTIAL"
-    },
-    {
-      "caseId": "E2E-006",
-      "stage": "android",
-      "classname": "br.com.mundomagia.app.PackagedNarrationTest",
-      "method": "everyCanonicalClipIsPackagedAndPlaybackIsRevocable",
-      "scope": "MediaPlayer real ativo, gesto simulado explícito, tentativa vazia recusada e revogação; ainda parcial, sem ponte IMU residencial ou estímulo externo físico.",
-      "coverage": "PARTIAL"
-    },
-    {
-      "caseId": "T-INT-039",
-      "stage": "android",
       "classname": "br.com.mundomagia.app.PackagedGestureJourneyTest",
       "method": "packagedAndIndependentPlaybackCannotAdvanceOrReviveQuizWithoutGesture",
       "scope": "Jornada real do quiz com Room, pacote sem microfone, narração real e player independente, revogação da tentativa e progressão somente com gesto válido. Sem consumidores residenciais.",
