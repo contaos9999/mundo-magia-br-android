@@ -147,6 +147,15 @@ class HueRevocationTest {
                 }
                 val delivery=ResidentialAdapterDelivery.forScene(scene,port)
                 val executor=ResidentialGrant(scene,android.os.SystemClock.elapsedRealtime())
+                // Exercise the actual M31 route with incompatible/absent contracts before
+                // the only valid TLS exchange. The peer checks the exact GET/PUT/GET sequence.
+                for(invalid in listOf(null,delivery.copy(schemaVersion=0),delivery.copy(schemaVersion=2),
+                    delivery.copy(port=null),delivery.copy(provider=SceneProvider.HA),
+                    delivery.copy(base="https://192.168.1.9"),delivery.copy(steps=listOf(ResidentialStep(resource,false))))){
+                    val denied=executor.executeDelivered(invalid,true,true,android.os.SystemClock::elapsedRealtime,{0L},
+                        authority,g,false,fingerprint,original,active=active)
+                    assertEquals(1,denied.remaining);assertTrue(denied.steps.isEmpty())
+                }
                 val report=executor.executeDelivered(delivery,true,true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,fingerprint,original,active=active)
                 assertEquals(HomeObservation(HomeResult.CONFIRMED,"on"),report.steps.single().result)
                 assertEquals(0,report.remaining)

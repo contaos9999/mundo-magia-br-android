@@ -1189,6 +1189,22 @@
       "method": "m27ConsumesDirectHueAndBrandRegistryCapabilitiesWithoutSubstitution",
       "scope": "M27 recebe capacidades declaradas Hue/TV via registry, rejeita substituição e incompatibilidade; verificação de capacidade física continua no despacho.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-27-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+      "method": "savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions",
+      "scope": "Cena mista versionada por perfil persistida com autoridade real, capacidade declarada, releitura e execução positiva em FixturePort; não prova TV física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-30-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "unavailableEmbeddedMatterLeavesLocalTrainingUsable",
+      "scope": "APK sem SDK informa ausência e permite treino local na mesma jornada; não prova perda de hub físico.",
+      "coverage": "PARTIAL"
     }
   ]
 }
