@@ -108,10 +108,19 @@ class HomeAssistantTransport internal constructor(
     constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
     internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
 
-    private companion object {
+    internal companion object {
+        fun editorCapabilities(scene:ResidentialScene):SceneEditorAdapterCapability? {
+            if(scene.provider !in setOf(SceneProvider.HA,SceneProvider.MATTER_HA)||!scene.valid())return null
+            val actions=scene.steps.map{step->
+                val endpoint=HomeEndpoint.parse(scene.base,step.resource)?:return null
+                if(scene.provider==SceneProvider.MATTER_HA&&endpoint.domain!="light")return null
+                SceneEditorActionCapability(step.resource,step.on,if(endpoint.domain=="light")SceneEditorDeviceKind.LIGHT else SceneEditorDeviceKind.TV)
+            }
+            return SceneEditorAdapterCapability(scene.provider,scene.base,actions)
+        }
         // Only execution threads are shared. Calls, credentials, TLS policy and
         // connection pools stay local to each transport and its authority.
-        val requestDispatcher=Dispatcher()
+        private val requestDispatcher=Dispatcher()
     }
     private fun permitted() = active() && (gate?.allowed() ?: true)
 

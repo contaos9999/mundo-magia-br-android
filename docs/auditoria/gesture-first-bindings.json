@@ -1165,6 +1165,30 @@
       "method": "reusedTlsConnectionStillChecksEachRequestAndRevocation",
       "scope": "Regressão TLS keepalive de três pedidos autenticados em uma conexão, sem novo efeito após revogação; candidata.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-086",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+      "method": "m27ConsumesCurrentEditorSettingsFromRealDataStore",
+      "scope": "M12 entrega DataStore real e consumidor de editor M27 rejeita ausente/antigo/futuro; atualização de UI antes de persistir. Não prova efeitos físicos.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-087",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneEditorCapabilityTest",
+      "method": "m27ConsumesHaDeclaredCapabilityWithoutPretendingDeviceIsOnline",
+      "scope": "M27 recebe capacidade declarada HA versionada e recusa versão/rota/ações inválidas; sem alegação de disponibilidade real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-088",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneEditorCapabilityTest",
+      "method": "m27ConsumesDirectHueAndBrandRegistryCapabilitiesWithoutSubstitution",
+      "scope": "M27 recebe capacidades declaradas Hue/TV via registry, rejeita substituição e incompatibilidade; verificação de capacidade física continua no despacho.",
+      "coverage": "PARTIAL"
     }
   ]
 }

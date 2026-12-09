@@ -74,11 +74,11 @@ internal object ResidentialSceneStorage {
         val next=ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId,
             old?.definitionId?:draftId,if(old?.identified()==true)old.revision else 1,profile)
         val versioned=if(old?.identified()==true&&old!=next)next.copy(revision=Math.addExact(old.revision,1))else next
-        versioned.also{require(it.valid()&&it.ownedBy(profile))}
+        versioned.also{require(ResidentialSceneEditorPolicy.admits(it)&&it.ownedBy(profile))}
     }.getOrNull()
     fun save(rows: List<ResidentialScene>, completion: String) {
         val original = saved ?: return
-        if(editorSettings?.compatible()!=true){status="Preferências do editor indisponíveis ou incompatíveis.";return}
+        if(!ResidentialSceneEditorPolicy.settingsCompatible(editorSettings)){status="Preferências do editor indisponíveis ou incompatíveis.";return}
         val pass = pin.toCharArray()
         pin = ""
         busy = true
@@ -93,7 +93,11 @@ internal object ResidentialSceneStorage {
                 grant=issued
                 val security=authority.securityContext()
                 val stored = withContext(Dispatchers.IO) {
-                    LightingScheduleVault(context).replaceSceneDefinitionsAuthorized(original,rows,authority,issued,security)
+                    // Re-read the versioned producer immediately before persistence.
+                    val currentSettings=LocalPreferencesStore(context).readSceneEditorSettings()
+                    ResidentialSceneEditorPolicy.settingsCompatible(currentSettings)&&
+                        rows.filterNot{it in original}.all(ResidentialSceneEditorPolicy::admits)&&
+                        LightingScheduleVault(context).replaceSceneDefinitionsAuthorized(original,rows,authority,issued,security)
                 }
                 if (stored) {
                     saved = rows
@@ -305,6 +309,7 @@ internal object ResidentialSceneStorage {
     Button(enabled=!busy,onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
     pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Column{
         Text(s.name+" · "+s.provider.name+" · "+s.base+"\n"+s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
+        Text("Capacidade declarada da rota; disponibilidade e estado reais serão verificados antes de qualquer envio.")
         if(s.requiresTvShutdownConfirmation()){
             Text("A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
             Row{Checkbox(tvShutdownConfirmed,{tvShutdownConfirmed=it});Text("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")}

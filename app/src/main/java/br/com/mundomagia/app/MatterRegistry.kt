@@ -11,6 +11,15 @@ import java.util.concurrent.atomic.AtomicReference
 
 /** Authenticated HA registry lookup; a selected entity is not treated as Matter until platform is confirmed. */
 object MatterRegistry {
+    internal fun editorCapabilities(scene:br.com.mundomagia.domain.ResidentialScene):SceneEditorAdapterCapability?{
+        if(scene.provider.platform !in setOf("samsungtv","webostv","androidtv_remote")||!scene.valid())return null
+        val actions=scene.steps.map{step->
+            val ep=br.com.mundomagia.domain.HomeEndpoint.parse(scene.base,step.resource)?:return null
+            if(ep.domain!="media_player")return null
+            SceneEditorActionCapability(step.resource,step.on,SceneEditorDeviceKind.TV)
+        }
+        return SceneEditorAdapterCapability(scene.provider,scene.base,actions)
+    }
     fun accepted(message:JSONObject,entity:String,platform:String="matter"):Boolean{
         val result=message.optJSONObject("result")?:return false
         return message.optString("type")=="result"&&message.optInt("id")==1&&message.optBoolean("success")&&

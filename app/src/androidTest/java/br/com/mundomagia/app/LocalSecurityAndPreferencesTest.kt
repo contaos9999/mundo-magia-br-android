@@ -13,6 +13,7 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
 import br.com.mundomagia.domain.PreferencesSchema
 import br.com.mundomagia.domain.ProtectedScope
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,6 +112,30 @@ class LocalSecurityAndPreferencesTest {
         assertTrue(runCatching{store.read()}.isFailure)
         assertFalse(authority.settingsPolicy(null,null).audio)
         assertFalse(authority.dispatch(null,ProtectedScope.TV_POWER,"fixture"){fail("Settings must not authorize transport");true})
+    }finally{job.cancelAndJoin();file.delete()}
+    Unit
+ }
+ @Test fun m27ConsumesCurrentEditorSettingsFromRealDataStore()=runBlocking{
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val file=File(ctx.cacheDir,"scene-editor-"+UUID.randomUUID()+".preferences_pb")
+    val job=SupervisorJob()
+    try{
+        val backing=PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job),produceFile={file})
+        val producer=LocalPreferencesStore(backing)
+        val expected=LocalPreferences(false,Sensitivity.STRICT,true)
+        producer.save(expected)
+        val valid=producer.readSceneEditorSettings()
+        assertEquals(expected,valid.settings)
+        assertTrue(ResidentialSceneEditorPolicy.settingsCompatible(valid))
+        assertFalse(ResidentialSceneEditorPolicy.settingsCompatible(null))
+        for(version in listOf(-1,0,2,99))
+            assertFalse(ResidentialSceneEditorPolicy.settingsCompatible(valid.copy(schemaVersion=version)))
+        backing.edit{it[intPreferencesKey("schema_version")]=0}
+        assertTrue(ResidentialSceneEditorPolicy.settingsCompatible(producer.readSceneEditorSettings()))
+        backing.edit{it[intPreferencesKey("schema_version")]=99}
+        assertTrue(runCatching{producer.readSceneEditorSettings()}.isFailure)
+        assertFalse(ResidentialSceneEditorPolicy.settingsCompatible(runCatching{producer.readSceneEditorSettings()}.getOrNull()))
+        assertEquals(99,backing.data.first()[intPreferencesKey("schema_version")])
     }finally{job.cancelAndJoin();file.delete()}
     Unit
  }
