@@ -269,6 +269,45 @@ jobs:
         run: |
           set -euo pipefail
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
+      - name: Resolve the known UTP dependency before starting F05 instrumentation
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 25 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && (matrix.api == 35 || steps.shared-deps.outputs.cache-hit != 'true') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          init="$RUNNER_TEMP/mmb-utp-preflight.init.gradle"
+          cat > "$init" <<'GRADLE'
+          gradle.projectsEvaluated {
+              def app = gradle.rootProject.project(':app')
+              app.tasks.register('mmbResolveUtpDeviceProvider') {
+                  doLast {
+                      def config = app.configurations.getByName('_internal-unified-test-platform-android-device-provider-ddmlib')
+                      if (!config.canBeResolved) throw new GradleException('UTP configuration is not resolvable')
+                      def files = config.resolve()
+                      if (files.isEmpty()) throw new GradleException('UTP device provider resolved no artifacts')
+                      println("UTP device provider preflight: ${files.size()} resolved files")
+                  }
+              }
+          }
+          GRADLE
+          log="$RUNNER_TEMP/mmb-utp-preflight.log"
+          headers="$RUNNER_TEMP/mmb-utp-preflight.headers"
+          args=(--init-script "$init" "-PmmbNarrationDir=$RUNNER_TEMP/mmb-voice" :app:mmbResolveUtpDeviceProvider --no-daemon)
+          set +e
+          bash scripts/run_gradle_checked.sh "${args[@]}" 2>&1 | tee "$log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          if [[ "$rc" != 0 ]]; then
+            # No instrumentation was invoked. Recover only the observed rate-limit error.
+            url='https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-core/1.6.4/kotlinx-coroutines-core-1.6.4.pom'
+            grep -Fq "configuration ':app:_internal-unified-test-platform-android-device-provider-ddmlib'" "$log" || exit "$rc"
+            grep -F "$url" "$log" | grep -Fq 'Received status code 429' || exit "$rc"
+            status="$(curl --proto '=https' --connect-timeout 10 --max-time 25 --silent --show-error --head --dump-header "$headers" --output /dev/null --write-out '%{http_code}' "$url" || true)"
+            case "$status" in 200|429) ;; *) exit "$rc" ;; esac
+            retry_after="$(awk 'tolower($0) ~ /^retry-after:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); value=$0} END {print value}' "$headers")"
+            delay="$(python3 scripts/maven_retry.py "$retry_after")" || exit "$rc"
+            sleep "$delay"
+            bash scripts/run_gradle_checked.sh "${args[@]}"
+          fi
       - name: Provision Android emulator before any instrumentation
         shell: bash
         run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
