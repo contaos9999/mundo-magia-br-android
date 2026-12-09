@@ -2,62 +2,9 @@ package br.com.mundomagia.domain
 
 /** Original screen-training sequences, separate from physical protocol and personal models. */
 object CatalogueGuides {
-    const val version=1
+    const val version=2
     fun deliver(id:String):SpellCatalogDelivery?=SpellBook.byId(id)?.let{spell->entries[id]?.let{SpellCatalogDelivery(spell,it.toList())}}
-    val entries:Map<String,List<LabGesture>> = linkedMapOf(
-        "lumos" to listOf(LabGesture.UP),
-        "nox" to listOf(LabGesture.DOWN),
-        "accio" to listOf(LabGesture.RIGHT),
-        "alohomora" to listOf(LabGesture.UP, LabGesture.UP, LabGesture.UP),
-        "wingardium_leviosa" to listOf(LabGesture.UP, LabGesture.UP, LabGesture.DOWN),
-        "expecto_patronum" to listOf(LabGesture.UP, LabGesture.UP, LabGesture.RIGHT),
-        "aguamenti" to listOf(LabGesture.UP, LabGesture.UP, LabGesture.LEFT),
-        "ascendio" to listOf(LabGesture.UP, LabGesture.UP, LabGesture.CIRCLE),
-        "avis" to listOf(LabGesture.UP, LabGesture.UP, LabGesture.ZIGZAG),
-        "aparecium" to listOf(LabGesture.UP, LabGesture.DOWN, LabGesture.UP),
-        "arresto_momentum" to listOf(LabGesture.UP, LabGesture.DOWN, LabGesture.DOWN),
-        "bombarda" to listOf(LabGesture.UP, LabGesture.DOWN, LabGesture.RIGHT),
-        "brackium_emendo" to listOf(LabGesture.UP, LabGesture.DOWN, LabGesture.LEFT),
-        "cistem_aperio" to listOf(LabGesture.UP, LabGesture.DOWN, LabGesture.CIRCLE),
-        "colloportus" to listOf(LabGesture.UP, LabGesture.DOWN, LabGesture.ZIGZAG),
-        "confundo" to listOf(LabGesture.UP, LabGesture.RIGHT, LabGesture.UP),
-        "confringo" to listOf(LabGesture.UP, LabGesture.RIGHT, LabGesture.DOWN),
-        "defodio" to listOf(LabGesture.UP, LabGesture.RIGHT, LabGesture.RIGHT),
-        "deletrius" to listOf(LabGesture.UP, LabGesture.RIGHT, LabGesture.LEFT),
-        "densaugeo" to listOf(LabGesture.UP, LabGesture.RIGHT, LabGesture.CIRCLE),
-        "depulso" to listOf(LabGesture.LEFT),
-        "descendo" to listOf(LabGesture.UP, LabGesture.RIGHT, LabGesture.ZIGZAG),
-        "diffindo" to listOf(LabGesture.UP, LabGesture.LEFT, LabGesture.UP),
-        "dissendium" to listOf(LabGesture.UP, LabGesture.LEFT, LabGesture.DOWN),
-        "duro" to listOf(LabGesture.UP, LabGesture.LEFT, LabGesture.RIGHT),
-        "engorgio" to listOf(LabGesture.UP, LabGesture.LEFT, LabGesture.LEFT),
-        "episkey" to listOf(LabGesture.UP, LabGesture.LEFT, LabGesture.CIRCLE),
-        "erecto" to listOf(LabGesture.UP, LabGesture.LEFT, LabGesture.ZIGZAG),
-        "evanesco" to listOf(LabGesture.UP, LabGesture.CIRCLE, LabGesture.UP),
-        "expelliarmus" to listOf(LabGesture.UP, LabGesture.CIRCLE, LabGesture.DOWN),
-        "expulso" to listOf(LabGesture.UP, LabGesture.CIRCLE, LabGesture.RIGHT),
-        "ferula" to listOf(LabGesture.UP, LabGesture.CIRCLE, LabGesture.LEFT),
-        "finite_incantatem" to listOf(LabGesture.UP, LabGesture.CIRCLE, LabGesture.CIRCLE),
-        "flagrate" to listOf(LabGesture.UP, LabGesture.CIRCLE, LabGesture.ZIGZAG),
-        "furnunculus" to listOf(LabGesture.UP, LabGesture.ZIGZAG, LabGesture.UP),
-        "geminio" to listOf(LabGesture.UP, LabGesture.ZIGZAG, LabGesture.DOWN),
-        "glisseo" to listOf(LabGesture.UP, LabGesture.ZIGZAG, LabGesture.RIGHT),
-        "homenum_revelio" to listOf(LabGesture.UP, LabGesture.ZIGZAG, LabGesture.LEFT),
-        "immobulus" to listOf(LabGesture.UP, LabGesture.ZIGZAG, LabGesture.CIRCLE),
-        "impedimenta" to listOf(LabGesture.UP, LabGesture.ZIGZAG, LabGesture.ZIGZAG),
-        "impervius" to listOf(LabGesture.DOWN, LabGesture.UP, LabGesture.UP),
-        "incendio" to listOf(LabGesture.DOWN, LabGesture.UP, LabGesture.DOWN),
-        "locomotor" to listOf(LabGesture.DOWN, LabGesture.UP, LabGesture.RIGHT),
-        "muffliato" to listOf(LabGesture.DOWN, LabGesture.UP, LabGesture.LEFT),
-        "obliviate" to listOf(LabGesture.DOWN, LabGesture.UP, LabGesture.CIRCLE),
-        "obscuro" to listOf(LabGesture.DOWN, LabGesture.UP, LabGesture.ZIGZAG),
-        "oppugno" to listOf(LabGesture.DOWN, LabGesture.DOWN, LabGesture.UP),
-        "orchideous" to listOf(LabGesture.DOWN, LabGesture.DOWN, LabGesture.DOWN),
-        "petrificus_totalus" to listOf(LabGesture.DOWN, LabGesture.DOWN, LabGesture.RIGHT),
-        "protego" to listOf(LabGesture.CIRCLE),
-        "reducio" to listOf(LabGesture.DOWN, LabGesture.DOWN, LabGesture.LEFT),
-        "reparo" to listOf(LabGesture.ZIGZAG)
-    )
+    val entries:Map<String,List<LabGesture>> = CanonicalSpell62.records.associate{it.spell.id to it.steps}
     init {
         require(entries.keys==SpellBook.entries.map{it.id}.toSet())
         require(entries.values.distinct().size==entries.size)

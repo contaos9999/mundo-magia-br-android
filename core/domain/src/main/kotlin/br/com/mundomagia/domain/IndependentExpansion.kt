@@ -38,7 +38,7 @@ class BranchingQuest {
             QuestStage.ENTRY->if(choice=="start")QuestStage.CHOICE else null
             QuestStage.CHOICE->when(choice){"bridge"->QuestStage.BRIDGE;"garden"->QuestStage.GARDEN;else->null}
             QuestStage.BRIDGE->if(choice=="reparo")QuestStage.COMPLETE else null
-            QuestStage.GARDEN->if(choice=="orchideous")QuestStage.COMPLETE else null
+            QuestStage.GARDEN->if(choice=="aguamenti")QuestStage.COMPLETE else null
             QuestStage.COMPLETE->null
         }?:return false
         stage=next;return true

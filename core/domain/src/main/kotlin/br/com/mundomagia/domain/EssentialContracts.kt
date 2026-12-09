@@ -16,7 +16,7 @@ data class SpeechPrompt(val contentId:String,val text:String,val schemaVersion:I
     }
 }
 
-/** M06 -> M07. Version 2 is the existing SpellBook schema; guide version is independent. */
+/** M06 -> M07. SpellBook schema is versioned; guide version is independent. */
 data class SpellCatalogDelivery(val spell:SpellEntry,val steps:List<LabGesture>,
     val schemaVersion:Int=SpellBook.schemaVersion,val guideVersion:Int=CatalogueGuides.version){
     fun compatible(expectedId:String):Boolean =

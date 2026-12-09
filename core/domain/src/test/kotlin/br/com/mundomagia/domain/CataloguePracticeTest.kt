@@ -3,8 +3,8 @@ import org.junit.Test
 import kotlin.test.*
 class CataloguePracticeTest{
     @Test fun everyEditorialSpellHasUniqueGuideAndCompletesOnlyInOrder(){
-        assertEquals(52,CatalogueGuides.entries.size)
-        assertEquals(52,CatalogueGuides.entries.values.distinct().size)
+        assertEquals(62,CatalogueGuides.entries.size)
+        assertEquals(62,CatalogueGuides.entries.values.distinct().size)
         for((id,steps) in CatalogueGuides.entries){
             val run=CataloguePractice(id,"profile",1000)
             for((i,g) in steps.withIndex()){

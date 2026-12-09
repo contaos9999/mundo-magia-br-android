@@ -153,7 +153,7 @@ import java.util.UUID
     HorizontalDivider()
     AccessibleCatalogueContent(AccessibleUI()){targetSize->
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
-    Text("52 verbetes com guias de treino virtual. Compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
+    Text("${SpellBook.entries.size} verbetes com guias de treino virtual. Gravações individuais aprovadas pelo titular; reprodução Android e compatibilidade física ainda não homologadas.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
     FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
     FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")})

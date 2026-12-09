@@ -4,9 +4,9 @@ enum class MiniGameKind { SPELL_QUIZ, MEMORY, MASTER_QUIZ }
 data class MiniGameState(val round:Int,val correct:Int,val finished:Boolean,val paused:Boolean)
 class MiniGame(private val kind:MiniGameKind,completedRounds:Int=0,paused:Boolean=false) {
     private val rounds=when(kind){
-        MiniGameKind.SPELL_QUIZ->listOf(listOf("lumos","nox","accio"),listOf("reparo","protego","orchideous"),listOf("accio","nox","reparo"))
-        MiniGameKind.MEMORY->listOf(listOf("lumos","nox"),listOf("accio","reparo","protego"),listOf("nox","lumos","orchideous","accio"))
-        MiniGameKind.MASTER_QUIZ->listOf(listOf("nox","lumos","reparo"),listOf("protego","accio","nox"),listOf("orchideous","reparo","lumos"))
+        MiniGameKind.SPELL_QUIZ->listOf(listOf("lumos","nox","accio"),listOf("reparo","protego","aguamenti"),listOf("accio","nox","reparo"))
+        MiniGameKind.MEMORY->listOf(listOf("lumos","nox"),listOf("accio","reparo","protego"),listOf("nox","lumos","aguamenti","accio"))
+        MiniGameKind.MASTER_QUIZ->listOf(listOf("nox","lumos","reparo"),listOf("protego","accio","nox"),listOf("aguamenti","reparo","lumos"))
     }
     init { require(completedRounds in 0..rounds.size) }
     var state=MiniGameState(completedRounds,completedRounds,completedRounds==rounds.size,paused);private set
@@ -16,7 +16,7 @@ class MiniGame(private val kind:MiniGameKind,completedRounds:Int=0,paused:Boolea
     fun sequence()=rounds.getOrNull(state.round).orEmpty()
     fun question():String=when(kind){
         MiniGameKind.SPELL_QUIZ->listOf("Qual feitiço produz luz?","Qual feitiço restaura objetos?","Qual feitiço convoca objetos?").getOrNull(state.round).orEmpty()
-        MiniGameKind.MASTER_QUIZ->listOf("Qual feitiço apaga a luz da varinha?","Qual feitiço cria proteção?","Qual feitiço conjura flores?").getOrNull(state.round).orEmpty()
+        MiniGameKind.MASTER_QUIZ->listOf("Qual feitiço apaga a luz da varinha?","Qual feitiço cria proteção?","Qual feitiço conjura água?").getOrNull(state.round).orEmpty()
         MiniGameKind.MEMORY->"Memorize a sequência."
     }
     fun submitAuthorized(answer: String, profile: String, authority: ProtectedSessionAuthority, context: SecurityContext): Boolean? =

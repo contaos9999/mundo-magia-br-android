@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
             }
             OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
         }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(game.question())}){Text("Ouvir pergunta")}}
-        val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","orchideous") else game.sequence().sorted()
+        val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","aguamenti") else game.sequence().sorted()
         fun submit(id:String,security:SecurityContext){
             if(!allowed(security)||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
             val old=state.round
