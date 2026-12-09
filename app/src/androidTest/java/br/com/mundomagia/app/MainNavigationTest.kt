@@ -390,7 +390,7 @@ class MainNavigationTest {
         assertFalse(NativeMatterSceneBridge.available())
         compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
         compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Voltar ao início").performScrollTo().performClick()
+        compose.onNodeWithText("Voltar ao início").performClick()
         compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
         compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
