@@ -275,8 +275,12 @@ class HomeAssistantIntegrationTest {
                         val start = intent.issuedAt
                         assertEquals(spell, intent.spellId)
                         val pinStart=SystemClock.elapsedRealtime()
+                        val pinCpuStart=android.os.Debug.threadCpuTimeNanos()
                         assertTrue(vault.verify(pin.copyOf()))
+                        val pinCpuEnd=android.os.Debug.threadCpuTimeNanos()
                         val pinMs=SystemClock.elapsedRealtime()-pinStart
+                        val pinThreadCpuMs=if(pinCpuStart>=0&&pinCpuEnd>=pinCpuStart)
+                            (pinCpuEnd-pinCpuStart)/1_000_000L else null
                         val grant = checkNotNull(live.handoff(intent, scene, true))
                         live.watch.close()
                         val dispatchStart=SystemClock.elapsedRealtime()
@@ -284,7 +288,7 @@ class HomeAssistantIntegrationTest {
                             android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
                         }
                         val elapsed = SystemClock.elapsedRealtime() - start
-                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
+                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs pin_thread_cpu_ms=$pinThreadCpuMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
                         val observation = report.steps.singleOrNull()?.result
                         if (observation != HomeObservation(HomeResult.CONFIRMED, expected)) uncertain++
                         android.util.Log.i("MMBR_RNF06",

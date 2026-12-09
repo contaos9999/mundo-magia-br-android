@@ -110,7 +110,42 @@ if [[ $# == 0 ]]; then
         curl --config - --silent --max-time 8 --cacert "$fixture/certificate.pem" --output /dev/null \
           --write-out 'http=%{http_code} connect_s=%{time_connect} tls_s=%{time_appconnect} total_s=%{time_total}\n' \
           https://127.0.0.1:8444/api/states/light.mmb_fixture_light || true;
-      docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}}' "$container" || true;
+      docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}} oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}}' "$container" || true;
+      printf 'host_cpu_count=%s\n' "$(nproc)";
+      printf 'host_loadavg='; cat /proc/loadavg;
+      timeout 10 docker stats --no-stream --format 'container_cpu={{.CPUPerc}} container_memory={{.MemUsage}}' "$container" || true;
+      # Probe the same authenticated read from inside HA to distinguish service
+      # failure from Docker port forwarding/emulator transport. Never print the
+      # response body, token, exception message, headers, or container logs.
+      timeout 12 docker exec -i "$container" python3 - <<'HA_INTERNAL_PROBE' || true
+import ssl
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+started = time.monotonic()
+status = "000"
+reason = "none"
+try:
+    context = ssl.create_default_context(cafile="/config/certificate.pem")
+    token = Path("/config/mmb_fixture_token").read_text(encoding="ascii").strip()
+    request = urllib.request.Request(
+        "https://127.0.0.1:8444/api/states/light.mmb_fixture_light",
+        headers={"Authorization": "Bearer " + token},
+    )
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=context),
+    )
+    with opener.open(request, timeout=8) as response:
+        status = str(response.status)
+except urllib.error.HTTPError as error:
+    status = str(error.code)
+    reason = "http_error"
+except Exception as error:
+    reason = type(error).__name__
+print(f"container_post_test http={status} reason={reason} total_ms={int((time.monotonic()-started)*1000)}")
+HA_INTERNAL_PROBE
     } >> homeassistant-provenance.txt
   fi
   if ! adb logcat -d -v brief -s 'MMBR_RNF06:I' '*:S' > homeassistant-rnf06.txt; then
