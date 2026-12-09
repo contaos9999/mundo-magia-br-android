@@ -104,7 +104,7 @@ import java.util.UUID
             val accepted=candidate.matches(g,0.85)
             val security=authority.securityContext()
             scope.launch{try{check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()),authority,security));refresh(p.id,security);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
-        }){Text("Fixture: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+        }){Text("Amostra simulada: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
         ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
                 scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;onProfilePreferences(selected,next,security);practiceStatus="Preferências salvas."}}

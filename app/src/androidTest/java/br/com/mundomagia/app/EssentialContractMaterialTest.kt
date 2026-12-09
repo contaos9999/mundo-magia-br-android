@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.compositeOver
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +88,7 @@ class EssentialContractMaterialTest{
                     delivery.copy(schemaVersion=2),delivery.copy(profileId="other"),delivery.copy(profileId=null),
                     delivery.copy(generation=delivery.generation-1))){
                     assertFalse(ProfileSnapshots.recordGuideAuthorized(from,practice,practice.attemptId,authority,security,bad))
+                    assertFalse(ProfileSnapshots.recordAuthorized(from,PracticeRow(UUID.randomUUID().toString(),id,LabGesture.UP.id,true,true,1),authority,security,bad))
                     assertEquals(0,from.dao().attempts(id))
                     assertNull(LocalBackup.exportAuthorized(from,pass,authority,security,bad))
                     assertNull(LocalBackup.restoreAuthorized(to,file,pass,authority,security,bad))
@@ -120,5 +122,6 @@ class EssentialContractMaterialTest{
         contrast("error",c.error,c.surface,4.5)
         contrast("outline",c.outline,c.surface,3.0)
         contrast("trace",c.primary,c.surfaceVariant,3.0)
+        contrast("guide stroke",c.onSurfaceVariant.copy(alpha=.6f).compositeOver(c.surfaceVariant),c.surfaceVariant,3.0)
     }
 }

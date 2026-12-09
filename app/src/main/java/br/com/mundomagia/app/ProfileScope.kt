@@ -30,8 +30,11 @@ object ProfileSnapshots{
         mutate(db,context?.profileId,authority,context){db.dao().createProfile(row)}
     suspend fun updateAuthorized(db:LocalDatabase,row:ProfileRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         mutate(db,row.id,authority,context){check(db.dao().updateProfile(row)==1)}
-    suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        mutate(db,row.profileId,authority,context){require(row.simulated);db.dao().recordAttempt(row)}
+    suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,context)):Boolean {
+        if(delivery?.matches(context,row.profileId)!=true)return false
+        return mutate(db,row.profileId,authority,context){require(row.simulated);db.dao().recordAttempt(row)}
+    }
     /** A guide records fundamental motions, not a new spell-history schema.
      * The attempt id is stable and the Room primary keys reject a repeated commit.
      */
