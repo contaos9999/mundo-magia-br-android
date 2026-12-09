@@ -3,6 +3,7 @@ package br.com.mundomagia.domain
 /** Original screen-training sequences, separate from physical protocol and personal models. */
 object CatalogueGuides {
     const val version=1
+    fun deliver(id:String):SpellCatalogDelivery?=SpellBook.byId(id)?.let{spell->entries[id]?.let{SpellCatalogDelivery(spell,it.toList())}}
     val entries:Map<String,List<LabGesture>> = linkedMapOf(
         "lumos" to listOf(LabGesture.UP),
         "nox" to listOf(LabGesture.DOWN),
@@ -71,6 +72,12 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
     private val recognize:(GestureTrace,MotionCalibration?,Long,Double)->Candidate?){
     constructor(spellId:String,profileId:String,started:Long,input:CatalogueInput=CatalogueInput.TRACE):
         this(spellId,profileId,started,input,TrajectoryRecognizer::recognize)
+    companion object{
+        fun open(delivery:SpellCatalogDelivery?,expectedId:String,profileId:String,started:Long,input:CatalogueInput):CataloguePractice?{
+            if(delivery?.compatible(expectedId)!=true||profileId.isBlank()||started<0)return null
+            return CataloguePractice(delivery.spell.id,profileId,started,input)
+        }
+    }
     val attemptId=java.util.UUID.randomUUID().toString()
     val steps=CatalogueGuides.entries.getValue(spellId)
     init{require(profileId.isNotBlank()&&started>=0)}

@@ -67,7 +67,13 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
     }
-    fun speak(spell:SpellEntry)=speakText(NarrationContent.spell(spell))
+    fun speak(spell:SpellEntry)=speakPromptAuthorized(NarrationContent.spellPrompt(spell),authority.securityContext())
+    fun speakGuide(spell:SpellEntry)=speakPromptAuthorized(NarrationContent.guidePrompt(spell),authority.securityContext())
+    internal fun speakPromptAuthorized(prompt:SpeechPrompt?,security:SecurityContext?){
+        val text=prompt?.acceptedText()
+        if(text==null){status="Conteúdo de narração indisponível ou incompatível.";return}
+        speakAuthorized(text,security)
+    }
     private fun playRecorded(text:String,token:Long,gain:Float):Boolean{
         val key=NarrationContent.key(text)
         if(key !in prerecorded)return false

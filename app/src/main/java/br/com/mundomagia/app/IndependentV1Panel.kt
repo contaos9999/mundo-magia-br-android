@@ -151,33 +151,35 @@ import java.util.UUID
     HorizontalDivider()
     LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()
+    AccessibleCatalogueContent(AccessibleUI()){targetSize->
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("52 verbetes com guias de treino virtual. Compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
-    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
-    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")})
-    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
-    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
+    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
+    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")})
+    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
+    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
     if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     for(spell in visibleSpells){
         AccessibleSectionTitle(spell.name,large=false);Text(spell.meaning)
-        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
+        OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
         val profile=active
         if(profile!=null){
-            OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
+            OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
             if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence,authority){practice,id,security->
                 val saved=ProfileSnapshots.recordGuideAuthorized(db,practice,id,authority,security)
                 if(saved&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)refresh(profile.id,security)
                 saved
             }}
         }
-        if(profile!=null)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
+        if(profile!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=ready&&!busy,onClick={
             busy=true
             val security=authority.securityContext();val remove=spell.id in favorites
             scope.launch{try{check(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow(profile.id,spell.id),remove,authority,security));refresh(profile.id,security)}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
         }){Text(if(spell.id in favorites)"Remover "+spell.name+" dos favoritos" else "Adicionar "+spell.name+" aos favoritos")}
+    }
     }
 }

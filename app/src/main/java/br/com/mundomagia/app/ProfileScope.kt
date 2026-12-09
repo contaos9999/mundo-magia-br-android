@@ -7,6 +7,7 @@ import br.com.mundomagia.domain.*
 data class ProfileSnapshot(val profiles:List<ProfileRow>,val active:ProfileRow?,val attempts:Int,val successes:Int,val favorites:Set<String>)
 object ProfileSnapshots{
     private class StaleContext:IllegalStateException()
+    internal fun context(authority:ProtectedSessionAuthority,original:SecurityContext?)=ProfileContextDelivery.from(authority,original)
     private fun permits(authority:ProtectedSessionAuthority,context:SecurityContext?,profile:String?):Boolean =
         context?.profileId==profile&&authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
     /** The production profile consumer checks context before and after a Room read. */
@@ -35,8 +36,10 @@ object ProfileSnapshots{
      * The attempt id is stable and the Room primary keys reject a repeated commit.
      */
     internal suspend fun recordGuideAuthorized(db:LocalDatabase,practice:CataloguePractice,attemptId:String,
-        authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean {
+        authority:ProtectedSessionAuthority,context:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,context)):Boolean {
         val profile=context?.profileId?:return false
+        if(delivery?.matches(context,profile)!=true)return false
         val steps=practice.completedTrace(profile)?:return false
         if(attemptId!=practice.attemptId)return false
         return try {

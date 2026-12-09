@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 
 @Composable fun AccessibleSectionTitle(label:String,large:Boolean=true){
     Text(label,modifier=Modifier.semantics{heading()},style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
@@ -41,4 +42,14 @@ import androidx.compose.ui.unit.dp
         RadioButton(selected=selected,onClick=null,enabled=enabled)
         Text(label)
     }
+}
+
+/** M38 -> M06: explicit, versioned accessible presentation requirements. */
+internal data class AccessibleUI(val schemaVersion:Int=1,val minimumTargetDp:Int=48,val headings:Boolean=true){
+    fun compatible()=schemaVersion==1&&minimumTargetDp==48&&headings
+}
+@Composable internal fun AccessibleCatalogueContent(delivery:AccessibleUI?,content:@Composable (Dp)->Unit){
+    if(delivery?.compatible()!=true){
+        Text("Catálogo acessível indisponível ou incompatível.")
+    }else content(delivery.minimumTargetDp.dp)
 }

@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
         } else {
             val guide = guideId?.let { CatalogueGuides.entries[it]?.getOrNull(count) }
             val active = enabled && context?.generation == stopEpoch
+            val consumer=remember(open,context){context?.let{LocalTrainingSpellConsumer(open.localEventSessionId,profile,options,it,authority)}}
             key(count) {
                 if (count < 3) TouchTrainingPad(guide, active && (guideId == null || guide != null), onStart = {}, onComplete = { points ->
                     if (currentEnabled && attempt === open &&
@@ -85,7 +86,8 @@ import kotlinx.coroutines.delay
             }
             OutlinedButton(enabled = active && count > 0, onClick = {
                 val original = context
-                val result = open.finish(SystemClock.elapsedRealtime())
+                val now=SystemClock.elapsedRealtime()
+                val result = consumer?.consume(open.finishLocalEvent(now),now)
                 clear()
                 status = if (result != null) "Gesto reconhecido." else "Sequência incompleta ou desconhecida."
                 if (result != null && original != null && currentEnabled &&

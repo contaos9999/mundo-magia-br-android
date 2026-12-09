@@ -15,6 +15,7 @@ class GestureSpellSession private constructor(
     private val physicalOrigin: PhysicalGestureOrigin? = null,
     private val expectedModel:PhysicalTemplateModel?=null,
 ) {
+    val localEventSessionId=java.util.UUID.randomUUID().toString()
     private val entries = entries.mapValues { (_, steps) -> steps.toList() }
     private val steps = mutableListOf<LabGesture>()
     private var previousEnd: Long? = null
@@ -80,6 +81,14 @@ class GestureSpellSession private constructor(
             }
         }
         return result?.takeIf(String::isNotEmpty)
+    }
+
+    /** Consume a simulated attempt once; a physical result never enters the training event route. */
+    fun finishLocalEvent(now:Long):LocalTrainingSpellEvent?{
+        if(source!=Source.SIMULATED){cancel();return null}
+        val id=finish(now)?:return null
+        return authority.localSimulation(context){LocalTrainingSpellEvent(
+            Envelope(sessionId=localEventSessionId,profileId=checkNotNull(context.profileId),source=source,monotonicTimeMs=now),id,context.generation)}
     }
 
     /** Only the official IMU path opened with a live Caster grant may create an intent. */

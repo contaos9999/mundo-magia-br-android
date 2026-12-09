@@ -58,12 +58,13 @@ import kotlinx.coroutines.CancellationException
     Text("Etapas: "+progress+"/"+guide.size)
     FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
     FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
-    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakText(NarrationContent.guide(spell))}){Text("Ouvir instruções do Aprendiz")}
+    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}){Text("Ouvir instruções do Aprendiz")}
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving,onClick={
         onStopAll();progress=0
         val context=authority.securityContext()
         if(!live(context)){close();status="Sessão indisponível.";return@Button}
-        val next=CataloguePractice(spell.id,profileId,SystemClock.elapsedRealtime(),input)
+        val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input)
+        if(next==null){close();status="Catálogo indisponível ou incompatível.";return@Button}
         original=context;session=context.generation;attemptId=next.attemptId
         practice=next
         status=if(input==CatalogueInput.TRACE)"Trace a primeira etapa." else "Selecione a etapa indicada."

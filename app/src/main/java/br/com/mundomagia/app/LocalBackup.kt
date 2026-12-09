@@ -9,18 +9,21 @@ import java.util.UUID
 data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>,val school:List<SchoolCreditRow>,val duels:List<DuelResultRow>,val adventures:List<AdventureProgressRow>,val games:List<MiniGameProgressRow>,val spells:List<PersonalSpellRow>,val practicePreferences:List<ProfilePracticeRow>)
 
 object LocalBackup {
-    private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?) =
+    private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?,delivery:ProfileContextDelivery?) =
+        delivery?.matches(security,security?.profileId,allowGlobal=true)==true&&
         authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
     /** A fresh local context is required after the external document picker returns. */
-    suspend fun exportAuthorized(db:LocalDatabase,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):ByteArray?{
-        if(!permits(authority,security))return null
+    suspend fun exportAuthorized(db:LocalDatabase,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,security)):ByteArray?{
+        if(!permits(authority,security,delivery))return null
         val encrypted=export(db,password)
-        if(!permits(authority,security)){encrypted.fill(0);return null}
+        if(!permits(authority,security,delivery)){encrypted.fill(0);return null}
         return encrypted
     }
-    suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):Int?{
-        if(!permits(authority,security))return null
-        return try{restoreChecked(db,file,password){permits(authority,security)}}catch(_:RevokedBackup){null}
+    suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,security)):Int?{
+        if(!permits(authority,security,delivery))return null
+        return try{restoreChecked(db,file,password){permits(authority,security,delivery)}}catch(_:RevokedBackup){null}
     }
     private class RevokedBackup:IllegalStateException()
 
