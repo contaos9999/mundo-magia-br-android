@@ -1,6 +1,17 @@
 import java.security.MessageDigest
 
 plugins { id("com.android.application"); kotlin("android"); id("org.jetbrains.kotlin.plugin.compose"); id("com.google.devtools.ksp") }
+// Isolated RNF06 feasibility build only. Canonical builds stay unchanged.
+val pinNativeDir=providers.gradleProperty("mmbPinNativeDir").orNull?.let{file(it)}
+if(pinNativeDir!=null){
+    val lib=pinNativeDir.resolve("jni/x86_64/libmmb_pin_kdf.so")
+    require(lib.isFile&&lib.length()>0)
+    val manifest=pinNativeDir.resolve("SHA256SUMS").readText().trim()
+    require(manifest.matches(Regex("[0-9a-f]{64}  jni/x86_64/libmmb_pin_kdf.so")))
+    val actual=MessageDigest.getInstance("SHA-256").digest(lib.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}
+    require(manifest.substring(0,64)==actual)
+    require(pinNativeDir.resolve("jni").walkTopDown().filter{it.isFile}.map{it.relativeTo(pinNativeDir).invariantSeparatorsPath}.toSet()==setOf("jni/x86_64/libmmb_pin_kdf.so"))
+}
 val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
 // Opt-in laboratory only: real upstream JNI/JARs built from the verified revision.
 val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
@@ -78,6 +89,13 @@ android {
     namespace = "br.com.mundomagia.app"
     compileSdk = 35
     defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
+    defaultConfig.buildConfigField("boolean","PIN_NATIVE_LAB",(pinNativeDir!=null).toString())
+    if(pinNativeDir!=null){
+        require(matterSdkDir==null&&virtualNativeDir==null)
+        sourceSets.getByName("main").jniLibs.srcDir(pinNativeDir.resolve("jni"))
+        defaultConfig.ndk.abiFilters.add("x86_64")
+        sourceSets.getByName("main").resources.srcDir(pinNativeDir.resolve("notices"))
+    }
     sourceSets.getByName("main").java.srcDir(if(homeSdkEnabled) "src/homeSdk/java" else "src/noHomeSdk/java")
     sourceSets.getByName("main").java.srcDir(if (matterSdkDir != null) "src/matterSdk/java" else "src/noMatterSdk/java")
     if(matterSdkDir!=null){
@@ -99,7 +117,7 @@ android {
 }
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if(virtualNativeDir!=null) variant.enable=false
+        if(virtualNativeDir!=null||pinNativeDir!=null) variant.enable=false
     }
 }
 kotlin { jvmToolchain(17) }

@@ -37,8 +37,10 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
         }.generateKey()
     }
     private fun verifier(pin:CharArray,salt:ByteArray,create:Boolean):ByteArray {
-        val spec=PBEKeySpec(pin,salt,210000,256)
-        val derived=try{SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded}finally{spec.clearPassword()}
+        val derived=if(BuildConfig.PIN_NATIVE_LAB)NativePinKdf.derive(pin,salt) else{
+            val spec=PBEKeySpec(pin,salt,210000,256)
+            try{SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded}finally{spec.clearPassword()}
+        }
         return try{Mac.getInstance("HmacSHA256").apply{init(key(create))}.doFinal(derived)}finally{derived.fill(0)}
     }
     private fun enc(bytes:ByteArray)=Base64.encodeToString(bytes,Base64.NO_WRAP)

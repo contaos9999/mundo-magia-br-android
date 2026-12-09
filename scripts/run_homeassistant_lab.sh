@@ -30,6 +30,10 @@ case "${1:-}" in
     ;;
   *) exit 2 ;;
 esac
+if [[ -n "${MMB_PIN_NATIVE_DIR:-}" ]]; then
+  # Explicit isolated feasibility build. Keep the exact HA test, PIN and clock.
+  runner_args+=("-PmmbPinNativeDir=$MMB_PIN_NATIVE_DIR")
+fi
 image=ghcr.io/home-assistant/home-assistant:2026.11.3
 fixture="$(mktemp -d -t mmb-ha.XXXXXXXX)"
 assets=app/src/androidTest/assets
