@@ -157,11 +157,11 @@ class HomeAssistantIntegrationTest {
             }
             fun handoff(intent: PhysicalGestureIntent, scene: ResidentialScene, verified: Boolean, confirmed: Boolean = true) =
                 authority.handoffPhysicalScene(intent, scene, "", 17, "fixture-binding", 1, verified, confirmed, wall)
-            fun execute(scene: ResidentialScene, grant: ProtectedSessionAuthority.Grant): SceneExecution {
+            fun execute(scene: ResidentialScene, grant: ProtectedSessionAuthority.Grant, diagnostic: ((HomeRequestTiming)->Unit)? = null): SceneExecution {
                 val bound = residentialExecutionTarget(scene, false, "")
                 val active = { authority.decisionForContext(grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original) == PolicyDecision.ALLOW }
                 val ha = HomeAssistantTransport(secret, active, tls,
-                    HomeRequestGate(authority, grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original))
+                    HomeRequestGate(authority, grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original),diagnostic)
                 val port = object : ResidentialPort {
                     override fun read(step: ResidentialStep) =
                         ha.readPowerForScene(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
@@ -272,11 +272,17 @@ class HomeAssistantIntegrationTest {
                         val intent = live.intent(direction)
                         val start = intent.issuedAt
                         assertEquals(spell, intent.spellId)
+                        val pinStart=SystemClock.elapsedRealtime()
                         assertTrue(vault.verify(pin.copyOf()))
+                        val pinMs=SystemClock.elapsedRealtime()-pinStart
                         val grant = checkNotNull(live.handoff(intent, scene, true))
                         live.watch.close()
-                        val report = live.execute(scene, grant)
+                        val dispatchStart=SystemClock.elapsedRealtime()
+                        val report = live.execute(scene, grant){timing->
+                            android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs}")
+                        }
                         val elapsed = SystemClock.elapsedRealtime() - start
+                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
                         val observation = report.steps.singleOrNull()?.result
                         if (observation != HomeObservation(HomeResult.CONFIRMED, expected)) uncertain++
                         android.util.Log.i("MMBR_RNF06",

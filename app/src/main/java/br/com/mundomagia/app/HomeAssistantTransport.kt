@@ -33,12 +33,16 @@ internal class HomeRequestGate(
     override fun watch(cancel:()->Unit)=authority.watchForContext(grant,scope,target,context,cancel)
 }
 
+/** Sanitized measurement; no endpoint, header, body or exception message. */
+internal data class HomeRequestTiming(val method:String,val outcome:String,val httpStatus:Int?,val elapsedMs:Long)
+
 /** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
 class HomeAssistantTransport internal constructor(
     private val token: CharArray,
     private val active: () -> Boolean,
     private val fixtureTls: HandshakeCertificates?,
     private val gate:RequestGate?,
+    private val diagnostic: ((HomeRequestTiming)->Unit)? = null,
 ) : HomeTransport {
     constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
     internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
@@ -58,7 +62,9 @@ class HomeAssistantTransport internal constructor(
             .readTimeout(5, TimeUnit.SECONDS)
             .writeTimeout(5, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.SECONDS)
-            .connectionPool(ConnectionPool(0,1,TimeUnit.SECONDS))
+            // A client belongs to one transport/credential, never a global pool.
+            // Reuse one idle connection briefly for the read/write/readback chain.
+            .connectionPool(ConnectionPool(1,5,TimeUnit.SECONDS))
             .addNetworkInterceptor { chain ->
                 // Even a server-requested HTTP follow-up (e.g. 503 Retry-After: 0)
                 // must never repeat a physical action.
@@ -79,6 +85,8 @@ class HomeAssistantTransport internal constructor(
             .tag(AtomicBoolean::class.java,AtomicBoolean(false))
             .apply { if(body!=null)post(body.toRequestBody("application/json".toMediaType())) }
             .build()
+        val started=System.nanoTime()
+        val outcome=AtomicReference("unconfirmed")
         val call=client.newCall(request)
         val done=CountDownLatch(1)
         val result=AtomicReference<Pair<Int,String>?>(null)
@@ -86,7 +94,17 @@ class HomeAssistantTransport internal constructor(
         if(gate!=null&&watcher==null){call.cancel();error("Grant revoked")}
         try {
             val callback=object:Callback{
-                override fun onFailure(call:Call,e:IOException){done.countDown()}
+                override fun onFailure(call:Call,e:IOException){
+                    outcome.set(when(e){
+                        is java.net.SocketTimeoutException -> "timeout"
+                        is javax.net.ssl.SSLException -> "tls"
+                        is java.net.ConnectException -> "connect"
+                        is java.net.UnknownHostException -> "dns"
+                        is java.io.InterruptedIOException -> "interrupted"
+                        else -> "io"
+                    })
+                    done.countDown()
+                }
                 override fun onResponse(call:Call,response:Response){
                     try{
                         response.use { r ->
@@ -98,9 +116,9 @@ class HomeAssistantTransport internal constructor(
                                     out.toString("UTF-8")
                                 }
                             }
-                            if(permitted())result.set(r.code to value)
+                            if(permitted()){result.set(r.code to value);outcome.set("http")}
                         }
-                    }catch(_:Exception){/* No confirmation on invalid or cancelled response. */}
+                    }catch(_:Exception){outcome.set("response_invalid") /* No confirmation on invalid or cancelled response. */}
                     finally{done.countDown()}
                 }
             }
@@ -110,7 +128,17 @@ class HomeAssistantTransport internal constructor(
             check(permitted())
             return checkNotNull(result.get())
         }catch(e:InterruptedException){Thread.currentThread().interrupt();throw e}
-        finally{call.cancel();watcher?.close();client.connectionPool.evictAll()}
+        finally{
+            val live=permitted()
+            val response=result.get()
+            // A completed, closed response can return its socket to this short-lived
+            // pool. Revocation/failure always cancels and evicts; never retry a call.
+            if(!live||response==null){call.cancel();client.connectionPool.evictAll()}
+            watcher?.close()
+            val timing=HomeRequestTiming(request.method,if(live)outcome.get() else "revoked",
+                response?.first,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started))
+            runCatching{diagnostic?.invoke(timing)}
+        }
     }
     private fun statePayload(endpoint: HomeEndpoint): JSONObject? {
         val (code, body) = request(endpoint, endpoint.statePath, null)

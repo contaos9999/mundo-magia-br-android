@@ -102,6 +102,17 @@ status=0
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" "${runner_args[@]}" || status=$?
 if [[ $# == 0 ]]; then
+  # Safe post-test probe: status/timing only, never token, response body or headers.
+  # Distinguishes host HA/auth failure from the emulator path. No command is sent.
+  if [[ "$status" != 0 ]]; then
+    { printf 'host_post_test ';
+      printf 'header = "Authorization: Bearer %s"\n' "$(cat "$assets/mmb-ha-ci-token.txt")" |
+        curl --config - --silent --max-time 8 --cacert "$fixture/certificate.pem" --output /dev/null \
+          --write-out 'http=%{http_code} connect_s=%{time_connect} tls_s=%{time_appconnect} total_s=%{time_total}\n' \
+          https://127.0.0.1:8444/api/states/light.mmb_fixture_light || true;
+      docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}}' "$container" || true;
+    } >> homeassistant-provenance.txt
+  fi
   if ! adb logcat -d -v brief -s 'MMBR_RNF06:I' '*:S' > homeassistant-rnf06.txt; then
     echo "RNF-06 log capture failed" >&2
     [[ "$status" != 0 ]] || status=1
