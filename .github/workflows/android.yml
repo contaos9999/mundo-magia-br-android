@@ -134,8 +134,7 @@ jobs:
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Validate narration package verifier
         run: python3 scripts/test_verify_packaged_narration.py
-      - name: Verify compiled inventory and reuse canonical F04 audio in F05/F06
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      - name: Reuse authenticated canonical editorial recordings without synthesis
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -143,28 +142,7 @@ jobs:
           set -euo pipefail
           bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration --no-daemon
           python3 scripts/test_narration_delta.py
-          if [ "$(wc -l < core/domain/build/narration/source.tsv)" = 275 ]; then
-            sudo apt-get update
-            sudo apt-get install -y espeak-ng ffmpeg
-          fi
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
-          (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
-      - name: Generate canonical offline narration once for this candidate
-        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y espeak-ng ffmpeg
-          bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration --no-daemon
-          python3 scripts/test_narration_delta.py
-          if [ "$(wc -l < core/domain/build/narration/source.tsv)" = 275 ]; then
-            python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
-          else
-            python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
-          fi
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Build and verify the app with canonical offline narration
         shell: bash

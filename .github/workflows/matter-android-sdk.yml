@@ -304,23 +304,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/reuse_verified_matter_artifact.py voice "$RUNNER_TEMP/mmb-voice"
-      - name: Reuse verified editorial audio in F06 without re-generation
-        if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+      - name: Reuse authenticated editorial audio without synthesis
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          set -euo pipefail
           bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
-      - name: Generate offline Brazilian Portuguese clips for the same app
-        if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y espeak-ng ffmpeg
-          bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
-          python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
-          dpkg-query -W espeak-ng espeak-ng-data ffmpeg > "$RUNNER_TEMP/mmb-voice/tool-packages.txt"
       - name: Compile actual Mundo Magia with the native SDK and offline audio
         shell: bash
         run: |
@@ -376,7 +369,7 @@ jobs:
             ${{ runner.temp }}/mmb-matter/revision.txt
             ${{ runner.temp }}/mmb-matter/patch.sha256
             ${{ runner.temp }}/mmb-voice/SHA256SUMS
-            ${{ runner.temp }}/mmb-voice/tool-packages.txt
+            ${{ runner.temp }}/mmb-voice/asset-reuse-provenance.json
             ${{ runner.temp }}/mmb-voice/reused-reference.json
             ${{ runner.temp }}/mmb-matter-virtual-native/reused-reference.json
           if-no-files-found: error
