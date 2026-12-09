@@ -57,6 +57,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         internal var physicalMarker:Any?=null
         internal var physicalIntent:PhysicalGestureIntent?=null
         internal var physicalOrigin:Grant?=null
+        internal var personalSpell:PersonalSpell?=null
         internal var physicalLink:PhysicalLinkFence?=null
         internal val nativeSceneWrites=mutableSetOf<String>()
     }
@@ -169,11 +170,27 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         if(duration<=0||now>Long.MAX_VALUE-duration)return null
         val next=Grant(origin.context,ProtectedScope.RESIDENTIAL_SCENE,target,now,now+duration)
         next.physicalOrigin=old
+        next.personalSpell=intent.personalSpell
         next.physicalLink=old.physicalLink
         old.physicalMarker=null
         old.onRevoked=null
         current=next
         return next
+    }
+
+    /** Called when the live catalogue changes or becomes unavailable.
+     * Invalidate only the exact active personal grant, under the same monitor as sends.
+     * Invoke cancellation outside the monitor; never revive a revoked grant. */
+    fun revalidatePersonalScene(grant:Grant?,enabled:Boolean,provided:List<PersonalSpell>?):Boolean{
+        val cancel=synchronized(this){
+            if(grant==null||grant!==current)return false
+            val spell=grant.personalSpell?:return true
+            val rows=PersonalResidentialAssociation.eligible(enabled,grant.context.profileId,provided)
+            if(rows?.singleOrNull{it.id==spell.id}==spell)return true
+            invalidateLocked().second
+        }
+        cancel?.invoke()
+        return false
     }
 
     /** Link loss can race the handoff; it invalidates whichever grant currently

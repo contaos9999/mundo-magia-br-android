@@ -6,6 +6,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import org.junit.Assume.assumeTrue
 import okhttp3.tls.HandshakeCertificates
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -19,6 +21,7 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 class PersonalResidentialAssociationIntegrationTest {
     @Test fun optInPersistedSpellDispatchesOneRealHaWriteAndRejectsChangedOrAbsentProvider()=runBlocking {
+        assumeTrue("Dedicated Home Assistant fixture only",InstrumentationRegistry.getArguments().getString("mmbPersonalAssociation")=="true")
         val inst=InstrumentationRegistry.getInstrumentation()
         val ctx=inst.targetContext.applicationContext
         val cert=inst.context.assets.open("mmb-ha-ci.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate}
@@ -53,7 +56,12 @@ class PersonalResidentialAssociationIntegrationTest {
             }finally{c.disconnect()}
         }
         val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime).apply{bindProfile(profile)}
+        val definitions=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val previousDefinitions=definitions.getStringSet("definitions",null)?.toSet()
+        val sceneVault=LightingScheduleVault(ctx)
         try{
+            sceneVault.revoke()
+            assertTrue(definitions.edit().putStringSet("definitions",emptySet()).commit())
             db.dao().createProfile(ProfileRow(profile,"Aprendiz","RIGHT"))
             assertTrue(vault.enroll(pin.copyOf(),pin.copyOf()))
             val start=SystemClock.elapsedRealtime()
@@ -71,7 +79,11 @@ class PersonalResidentialAssociationIntegrationTest {
             val initial=readback.read(endpoint)
             assertTrue(initial=="on"||initial=="off")
             val scene=s.copy(steps=listOf(ResidentialStep(endpoint.entity,initial=="off")))
-            val raw=ResidentialSceneStorage.encode(scene)
+            val editTarget=sceneEditTarget(emptyList(),listOf(scene))
+            val editGrant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCENE_EDIT,editTarget,vault.verify(pin.copyOf()),true))
+            try{assertTrue(sceneVault.replaceSceneDefinitionsAuthorized(emptyList(),listOf(scene),authority,editGrant,authority.securityContext()))}
+            finally{authority.revoke(editGrant)}
+            val raw=checkNotNull(definitions.getStringSet("definitions",null)).single()
             assertEquals(4,JSONObject(raw).getInt("version"))
             assertEquals(scene,ResidentialSceneStorage.decode(raw))
             assertTrue(runCatching{ResidentialSceneStorage.decode(JSONObject(raw).put("version",3).toString())}.isFailure)
@@ -107,11 +119,25 @@ class PersonalResidentialAssociationIntegrationTest {
                 assertEquals(before+1,count())
                 assertEquals(if(scene.steps.single().on)"on" else "off",readback.read(endpoint))
                 assertNull(authority.handoffPhysicalScene(intent,scene,"",17,"fixture",1,true,true,wall,true,live))
-                fence.lose()
+                assertTrue(authority.revalidatePersonalScene(grant,true,PersonalCatalogueSource.observe(db,profile,true).first()))
+                assertTrue(PersonalSpellStore.revoke(db,spell,profile,vault,pin.copyOf()){true})
+                val removed=PersonalCatalogueSource.observe(db,profile,true).first()
+                assertEquals(emptyList<PersonalSpell>(),removed)
+                assertFalse(authority.revalidatePersonalScene(grant,true,removed))
                 assertFalse(active())
+                assertFalse(ha.power(endpoint,!scene.steps.single().on))
+                fence.lose()
                 assertEquals(before+1,count())
             }finally{watch.close()}
-        }finally{authority.revokeAll();secret.fill('\u0000');pin.fill('\u0000');db.close()}
+        }finally{
+            authority.revokeAll();secret.fill('\u0000');pin.fill('\u0000')
+            try{
+                sceneVault.revoke()
+                val edit=definitions.edit()
+                if(previousDefinitions==null)edit.remove("definitions")else edit.putStringSet("definitions",previousDefinitions)
+                check(edit.commit())
+            }finally{db.close()}
+        }
         Unit
     }
 }

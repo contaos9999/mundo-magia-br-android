@@ -88,6 +88,11 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         return next
     }
 
+    internal fun revalidatePersonalCatalogue(rows:List<PersonalSpell>?){
+        val current=sceneGrant?:return
+        if(!authority.revalidatePersonalScene(current,true,rows)&&sceneGrant===current)revoke()
+    }
+
     internal fun finishScene(grant:ProtectedSessionAuthority.Grant){
         if(sceneGrant===grant)revoke() else authority.revoke(grant)
     }

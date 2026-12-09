@@ -112,7 +112,7 @@ class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
         grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
         tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution {
         val target=residentialExecutionTarget(scene,voice,certificate)
-        if(consumed||!pin||!confirmed||(PersonalResidentialAssociation.isReference(scene.spellId)&&(grant?.physicalOrigin==null||voice))||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
+        if(consumed||!pin||!confirmed||(PersonalResidentialAssociation.isReference(scene.spellId)&&(grant?.physicalOrigin==null||voice||grant.personalSpell?.let(PersonalResidentialAssociation::reference)!=scene.spellId))||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
             !authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context))
             return SceneExecution(emptyList(),scene.steps.size)
         return executeInternal(pin,confirmed,port,monotonic,wall){

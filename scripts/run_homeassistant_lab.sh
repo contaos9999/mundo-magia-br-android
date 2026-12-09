@@ -5,10 +5,15 @@ tests=br.com.mundomagia.app.HomeAssistantIntegrationTest
 debug_fixture=false
 runner_args=()
 case "${1:-}" in
-  "") [[ $# == 0 ]] || exit 2 ;;
+  "")
+    [[ $# == 0 ]] || exit 2
+    tests+=',br.com.mundomagia.app.PersonalResidentialAssociationIntegrationTest'
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbPersonalAssociation=true")
+    ;;
   --personal-association-only)
     [[ $# == 1 ]] || exit 2
     tests=br.com.mundomagia.app.PersonalResidentialAssociationIntegrationTest
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbPersonalAssociation=true")
     ;;
   --armed-light-only)
     [[ $# == 1 ]] || exit 2

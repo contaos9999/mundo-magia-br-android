@@ -41,6 +41,7 @@ import java.util.Locale
                 if (personalMode && sequence != null) closeGesture()
                 lab.pendingSceneIntent?.takeIf{it.personalSpell!=null}?.let{lab.discardSceneIntent(it)}
             }
+            lab.revalidatePersonalCatalogue(rows)
             personalSpells = rows
         }
     }

@@ -75,6 +75,59 @@ class PersonalResidentialAssociationTest {
         f.fence.lose()
         assertFalse(f.authority.allows(next,ProtectedScope.RESIDENTIAL_SCENE,target))
     }
+    @Test fun legacyVoiceAndManualNativeAdmissionCannotUsePersonalReference(){
+        val event=VoiceLightEvent("personal-voice",checkNotNull(scene.spellId),.99,Source.REAL,10100)
+        assertFalse(ArmedSceneSpell(scene,10000).accept(event,10200,wall,true,true))
+        val native=scene.copy(provider=SceneProvider.NATIVE_MATTER,base="matter-fabric:a",steps=listOf(ResidentialStep("42/1",true)))
+        assertTrue(native.valid())
+        val a=ProtectedSessionAuthority{10000L}.apply{bindProfile(profile)}
+        val context=a.securityContext()
+        val bound=residentialExecutionTarget(native,false,"")
+        val manual=assertNotNull(a.issue(context.generation,ProtectedScope.RESIDENTIAL_SCENE,bound,true,true))
+        assertTrue(a.beginOnceForContext(manual,ProtectedScope.RESIDENTIAL_SCENE,bound,context))
+        val gate=NativeMatterSceneAdmission(a,manual,context,native){wall}
+        val target=assertNotNull(NativeMatterSceneTarget.parse(native.base,"42/1"))
+        assertFalse(gate.allowed(target))
+        synchronized(gate.monitor){assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.ON))}
+    }
+    @Test fun catalogueChangeRevokesExactActiveGrantAndCannotReviveIt(){
+        for(kind in 0..4){
+            val f=Fixture(spell)
+            val grant=assertNotNull(f.authority.handoffPhysicalScene(f.recognize(),scene,"",17,"model",1,true,true,wall,true,listOf(spell)))
+            val target=residentialExecutionTarget(scene,false,"")
+            var cancellations=0
+            val watch=assertNotNull(f.authority.watchForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,f.context){cancellations++})
+            assertTrue(f.authority.revalidatePersonalScene(grant,true,listOf(spell)))
+            val changed=when(kind){1->null;2->emptyList();3->listOf(spell.copy(name="Brilho Sereno"));4->listOf(spell,spell);else->listOf(spell)}
+            assertFalse(f.authority.revalidatePersonalScene(grant,kind!=0,changed))
+            assertEquals(1,cancellations)
+            assertFalse(f.authority.dispatchForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,f.context){fail("revoked write")})
+            assertFalse(f.authority.revalidatePersonalScene(grant,true,listOf(spell)))
+            val newer=assertNotNull(f.authority.issue(f.authority.generation(),ProtectedScope.RESIDENTIAL_SCENE,"new",true,true))
+            assertFalse(f.authority.revalidatePersonalScene(grant,false,null))
+            assertTrue(f.authority.allows(newer,ProtectedScope.RESIDENTIAL_SCENE,"new"))
+            watch.close()
+        }
+    }
+    @Test fun genuinePersonalNativeGrantBindsExactTargetAndStopsAfterCatalogueRevocation(){
+        val f=Fixture(spell)
+        val native=scene.copy(provider=SceneProvider.NATIVE_MATTER,base="matter-fabric:a",steps=listOf(ResidentialStep("42/1",true)))
+        val grant=assertNotNull(f.authority.handoffPhysicalScene(f.recognize(),native,"",17,"model",1,true,true,wall,true,listOf(spell)))
+        val bound=residentialExecutionTarget(native,false,"")
+        assertTrue(f.authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,bound,f.context))
+        val gate=NativeMatterSceneAdmission(f.authority,grant,f.context,native){wall}
+        val target=assertNotNull(NativeMatterSceneTarget.parse(native.base,"42/1"))
+        val other=assertNotNull(NativeMatterSceneTarget.parse(native.base,"43/1"))
+        assertTrue(gate.allowed(target));assertFalse(gate.allowed(other))
+        synchronized(gate.monitor){
+            assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.OFF))
+            assertTrue(gate.admit(target,NativeMatterSceneAdmission.Operation.ON))
+            assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.ON))
+        }
+        assertFalse(f.authority.revalidatePersonalScene(grant,true,emptyList()))
+        assertFalse(gate.allowed(target))
+        synchronized(gate.monitor){assertFalse(gate.admit(target,NativeMatterSceneAdmission.Operation.STATE))}
+    }
     @Test fun directManualAndSimulatedPathsCannotUsePersonalAssociation(){
         val f=Fixture(spell)
         val session=assertNotNull(GestureSpellSession.personal(f.authority,f.context,Source.SIMULATED,f.now,.85,listOf(spell)))
