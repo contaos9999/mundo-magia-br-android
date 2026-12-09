@@ -114,8 +114,7 @@ jobs:
             fi
             if ! (cd "$dir"; gradle "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
               if [ "${#offline[@]}" -eq 1 ] &&
-                 grep -Eqi 'No cached version .*available for offline mode|No cached version .*available|could not resolve plugin artifact .com.google.devtools.ksp:' "$log" &&
-                 ! grep -Eq '^> Task .*FAILED|tests? completed, .*failed' "$log"; then
+                 python3 "$root/scripts/historical_offline_retry.py" "$log"; then
                 echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
                 (cd "$dir"; gradle "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
               else
