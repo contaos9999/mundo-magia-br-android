@@ -55,6 +55,7 @@ class NativeMatterVirtualInteropTest {
             Handler(Looper.getMainLooper()).post{
                 val expected=instance.get()
                 val match=expected!=null&&name.equals(expected,ignoreCase=true)&&type.trimEnd('.')=="_matter._tcp"
+                android.util.Log.i("MMBR_MATTER_LAB","operational_resolve name_match=${expected!=null&&name.equals(expected,ignoreCase=true)} type_match=${type.trimEnd('.')=="_matter._tcp"} match=$match")
                 callback.handleServiceResolve(name,type,if(match)"mmb-fixture.local" else null,
                     if(match)"10.0.2.2" else null,if(match)5540 else 0,if(match)emptyMap() else null,callbackHandle,contextHandle)
             }
@@ -151,7 +152,9 @@ class NativeMatterVirtualInteropTest {
                 }
                 Thread.sleep(50)
             }
-            assertTrue("native PASE and attestation not confirmed",continued&&!failed.get()&&completed.get()==0L)
+            assertTrue("native attestation continuation not reached",continued)
+            assertFalse("native commissioning callback reported failure",failed.get())
+            assertEquals("native operational commissioning not completed before the deadline",0L,completed.get())
             commissioned=true
             controller.setAttestationTrustStoreDelegate(AttestationTrustStoreDelegate{null})
             fun command(action:NativeMatterLight.Action,level:Int?=null)=

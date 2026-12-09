@@ -72,6 +72,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        id: main-ha-lab
         with:
           api-level: 35
           target: google_apis
@@ -91,7 +92,7 @@ jobs:
           if-no-files-found: error
       - name: Run dedicated real Home Assistant schedule and shutdown safety laboratory
         id: schedule-lab
-        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' }}
+        if: ${{ always() && !cancelled() && (steps.main-ha-lab.outcome == 'success' || steps.main-ha-lab.outcome == 'failure') && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
