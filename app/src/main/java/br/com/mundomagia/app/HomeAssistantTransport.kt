@@ -152,18 +152,23 @@ class HomeAssistantTransport internal constructor(
         tvSupport(statePayload(endpoint), on)
     } catch (_: Exception) { TvPowerSupport.UNAVAILABLE }
 
-    fun readPowerForScene(endpoint: HomeEndpoint, on: Boolean): Boolean? = try {
-        val row = statePayload(endpoint)
-        val state = row?.get("state") as? String
-        if (endpoint.domain == "media_player") {
-            if (tvSupport(row, on) == TvPowerSupport.SUPPORTED) TvPowerCapabilities.powerState(state.orEmpty())
-            else null
-        } else when (state) {
-            "on" -> true
-            "off" -> false
-            else -> null
-        }
-    } catch (_: Exception) { null }
+    fun observePowerForScene(endpoint:HomeEndpoint,on:Boolean):HomeObservation=try{
+        val row=statePayload(endpoint)
+        val state=row?.get("state") as? String
+        if(endpoint.domain=="media_player"){
+            when(tvSupport(row,on)){
+                TvPowerSupport.UNSUPPORTED->HomeObservation(HomeResult.UNSUPPORTED,null)
+                TvPowerSupport.UNAVAILABLE->HomeObservation(HomeResult.UNAVAILABLE,null)
+                TvPowerSupport.SUPPORTED->TvPowerCapabilities.powerState(state.orEmpty())?.let{
+                    HomeObservation(HomeResult.CONFIRMED,if(it)"on" else "off")
+                }?:HomeObservation(HomeResult.UNAVAILABLE,null)
+            }
+        }else if(state in setOf("on","off"))HomeObservation(HomeResult.CONFIRMED,state)
+        else HomeObservation(HomeResult.UNAVAILABLE,null)
+    }catch(_:Exception){HomeObservation(HomeResult.UNAVAILABLE,null)}
+
+    fun readPowerForScene(endpoint:HomeEndpoint,on:Boolean):Boolean?=
+        observePowerForScene(endpoint,on).let{if(it.result==HomeResult.CONFIRMED)it.state=="on" else null}
 
     override fun power(endpoint: HomeEndpoint, on: Boolean): Boolean = try {
         if (endpoint.domain == "media_player" && tvPowerSupport(endpoint, on) != TvPowerSupport.SUPPORTED) false

@@ -169,6 +169,12 @@ internal object ResidentialSceneStorage {
                         require(s.steps.all{it.resource in discovered}&&permitted())
                     }
                     val port=object:ResidentialPort{
+                        override fun observe(step:ResidentialStep):HomeObservation=when(s.provider){
+                            SceneProvider.HA->ha.observePowerForScene(endpoint(step),step.on)
+                            SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA->
+                                if(brand(step))ha.observePowerForScene(endpoint(step),step.on)else HomeObservation(HomeResult.UNAVAILABLE,null)
+                            else->super.observe(step)
+                        }
                         override fun read(step:ResidentialStep):Boolean?=when(s.provider){
                             SceneProvider.NATIVE_MATTER->NativeMatterSceneBridge.read(context,nativeTarget(step),nativeGate,permitted)
                             SceneProvider.HUE->hue.read(light(step))
@@ -190,7 +196,7 @@ internal object ResidentialSceneStorage {
                             SceneProvider.MATTER_HA->MatterRegistry.verify(light(step),secret,permitted,gate)&&ha.power(endpoint(step),step.on)
                         }
                     }
-                    ResidentialGrant(s,started).executeAuthorized(verified,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,false,cert,securityContext,shutdownApproved,permitted)
+                    ResidentialGrant(s,started).executeDelivered(ResidentialAdapterDelivery.forScene(s,port),verified,true,SystemClock::elapsedRealtime,System::currentTimeMillis,authority,authorized,false,cert,securityContext,shutdownApproved,permitted)
                 }
                 if(stillAuthorized())status=ResidentialSceneSummary.format(report,s.steps.size)
             } catch (e: CancellationException) {

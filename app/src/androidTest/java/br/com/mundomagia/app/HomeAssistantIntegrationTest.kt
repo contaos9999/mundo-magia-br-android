@@ -168,9 +168,9 @@ class HomeAssistantIntegrationTest {
                     override fun write(step: ResidentialStep) =
                         ha.power(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
                 }
-                return ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeAuthorized(
-                    true, true, port, SystemClock::elapsedRealtime, { wall }, authority,
-                    grant, false, "", original, false, active)
+                return ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeDelivered(
+                    ResidentialAdapterDelivery.forScene(scene,port),true,true,SystemClock::elapsedRealtime,{ wall },authority,
+                    grant,false,"",original,false,active)
             }
             fun close() { authority.revokeAll(); watch.close() }
         }

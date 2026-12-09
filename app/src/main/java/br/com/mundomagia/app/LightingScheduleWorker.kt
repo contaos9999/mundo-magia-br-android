@@ -199,7 +199,7 @@ class LightingScheduleWorker(context:Context,params:WorkerParameters):Worker(con
                 override fun read(step:ResidentialStep)=if(bound())adapter.read(target) else null
                 override fun write(step:ResidentialStep)=bound()&&adapter.set(target,step.on)
             }
-            val result=ResidentialGrant(s,started).execute(true,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,active)
+            val result=ResidentialGrant(s,started).executeScheduledDelivery(ResidentialAdapterDelivery.forScene(s,port),SystemClock::elapsedRealtime,System::currentTimeMillis,active)
             val ok=result.remaining==0&&result.steps.singleOrNull()?.result?.result==HomeResult.CONFIRMED
             if(ok)vault.report(id,"Última ocorrência: estado confirmado.")
             else vault.revoke(id,"Ocorrência não confirmada; programação revogada, sem repetição.")

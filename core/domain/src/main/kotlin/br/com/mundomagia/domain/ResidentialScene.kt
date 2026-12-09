@@ -74,11 +74,36 @@ data class SceneExecution(val steps:List<SceneStepResult>,val remaining:Int)
 interface ResidentialPort {
     fun read(step:ResidentialStep):Boolean?
     fun write(step:ResidentialStep):Boolean
+    fun observe(step:ResidentialStep):HomeObservation =
+        read(step)?.let{HomeObservation(HomeResult.CONFIRMED,if(it)"on" else "off")}?:HomeObservation(HomeResult.UNAVAILABLE,null)
+}
+/** Versioned delivery of the exact selected residential route; never a grant.
+ * A provider may be absent. No other route is selected implicitly. */
+data class ResidentialAdapterDelivery(val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,
+    val port:ResidentialPort?,val schemaVersion:Int=VERSION){
+    companion object{
+        const val VERSION=1
+        fun forScene(scene:ResidentialScene,port:ResidentialPort?)=
+            ResidentialAdapterDelivery(scene.provider,scene.base,scene.steps.toList(),port)
+    }
+    fun compatible(scene:ResidentialScene)=schemaVersion==VERSION&&scene.valid()&&provider==scene.provider&&
+        base==scene.base&&steps==scene.steps&&port!=null
 }
 /** A one-shot in-memory grant. Never serialized, scheduled in background or restored on restart. */
 class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
     private val scene=scene.copy(steps=scene.steps.toList())
     private var consumed=false
+    fun executeDelivered(delivery:ResidentialAdapterDelivery?,pin:Boolean,confirmed:Boolean,
+        monotonic:()->Long,wall:()->Long,authority:ProtectedSessionAuthority,
+        grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
+        tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution{
+        if(delivery?.compatible(scene)!=true)return SceneExecution(emptyList(),scene.steps.size)
+        return executeAuthorized(pin,confirmed,checkNotNull(delivery.port),monotonic,wall,authority,grant,voice,certificate,context,tvShutdownConfirmed,active)
+    }
+    fun executeScheduledDelivery(delivery:ResidentialAdapterDelivery?,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution{
+        if(delivery?.compatible(scene)!=true)return SceneExecution(emptyList(),scene.steps.size)
+        return execute(true,true,checkNotNull(delivery.port),monotonic,wall,active)
+    }
     /** Interactive scene consumer: bind every step and readback to the original
      * grant and versioned context; the scheduled path has a separate durable gate. */
     @Synchronized fun executeAuthorized(pin:Boolean,confirmed:Boolean,port:ResidentialPort,
@@ -104,12 +129,14 @@ class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
         }
         for(step in scene.steps){
             if(!permitted())break
-            val before=runCatching{port.read(step)}.getOrNull()
+            val before=runCatching{port.observe(step)}.getOrNull()
             if(!permitted())break
-            if(before==null){results+=SceneStepResult(step,HomeObservation(HomeResult.UNAVAILABLE,null));break}
-            if(before==step.on){results+=SceneStepResult(step,HomeObservation(HomeResult.CONFIRMED,if(before)"on" else "off"));continue}
+            fun power(observation:HomeObservation?)=if(observation?.result==HomeResult.CONFIRMED)when(observation.state){"on"->true;"off"->false;else->null}else null
+            val prior=power(before)
+            if(prior==null){results+=SceneStepResult(step,HomeObservation(if(before?.result==HomeResult.UNSUPPORTED)HomeResult.UNSUPPORTED else HomeResult.UNAVAILABLE,null));break}
+            if(prior==step.on){results+=SceneStepResult(step,HomeObservation(HomeResult.CONFIRMED,if(prior)"on" else "off"));continue}
             val sent=runCatching{port.write(step)}.getOrDefault(false)
-            val observed=if(sent&&permitted())runCatching{port.read(step)}.getOrNull() else null
+            val observed=if(sent&&permitted())power(runCatching{port.observe(step)}.getOrNull())else null
             val outcome=if(observed==step.on&&permitted())HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED
             results+=SceneStepResult(step,HomeObservation(outcome,observed?.let{if(it)"on" else "off"}))
             if(outcome!=HomeResult.CONFIRMED)break
