@@ -20,7 +20,7 @@ data class ResidentialScene(val name:String,val provider:SceneProvider,val base:
         if(definitionId==null){if(revision!=0||ownerProfileId!=null)return false}
         else if(!canonicalUuid(definitionId)||revision<1||ownerProfileId?.let{!canonicalUuid(it)}==true)return false
         if(name.isBlank()||name.length>40||name.any{it.isISOControl()}||steps.size !in 1..6||steps.map{it.resource}.distinct().size!=steps.size)return false
-        if(spellId!=null&&!SceneSpellPolicy.allowed(this,spellId))return false
+        if(spellId!=null&&!(if(PersonalResidentialAssociation.isReference(spellId))PersonalResidentialAssociation.definitionAllowed(this) else SceneSpellPolicy.allowed(this,spellId)))return false
         return steps.all { s -> when(provider) {
             SceneProvider.HA -> HomeEndpoint.parse(base,s.resource)?.let{it.base==base&&it.entity==s.resource}==true
             SceneProvider.MATTER_HA -> LightTarget.parse(LightProvider.MATTER_VIA_HOME_ASSISTANT,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true
@@ -36,7 +36,8 @@ data class ResidentialScene(val name:String,val provider:SceneProvider,val base:
 object ResidentialDefinitions {
     fun valid(rows:List<ResidentialScene>):Boolean {
         val ids=rows.mapNotNull{it.definitionId}
-        val spells=rows.mapNotNull{it.spellId}
+        val spells=rows.mapNotNull{row->row.spellId?.let{if(PersonalResidentialAssociation.isReference(it))
+            row.ownerProfileId+":"+PersonalResidentialAssociation.spellId(it) else it}}
         return rows.size<=20&&rows.all{it.valid()}&&rows.map{it.name}.distinct().size==rows.size&&
             ids.distinct().size==ids.size&&spells.distinct().size==spells.size
     }
@@ -111,15 +112,19 @@ class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
         grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
         tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution {
         val target=residentialExecutionTarget(scene,voice,certificate)
-        if(consumed||!pin||!confirmed||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
+        if(consumed||!pin||!confirmed||(PersonalResidentialAssociation.isReference(scene.spellId)&&(grant?.physicalOrigin==null||voice))||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
             !authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context))
             return SceneExecution(emptyList(),scene.steps.size)
-        return execute(pin,confirmed,port,monotonic,wall){
+        return executeInternal(pin,confirmed,port,monotonic,wall){
             active()&&authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context)==PolicyDecision.ALLOW
         }
     }
 
     @Synchronized fun execute(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
+        if(PersonalResidentialAssociation.isReference(scene.spellId))return SceneExecution(emptyList(),scene.steps.size)
+        return executeInternal(pin,confirmed,port,monotonic,wall,active)
+    }
+    private fun executeInternal(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
         if(consumed)return SceneExecution(emptyList(),scene.steps.size)
         consumed=true
         val results=mutableListOf<SceneStepResult>()

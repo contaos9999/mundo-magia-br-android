@@ -6,6 +6,10 @@ debug_fixture=false
 runner_args=()
 case "${1:-}" in
   "") [[ $# == 0 ]] || exit 2 ;;
+  --personal-association-only)
+    [[ $# == 1 ]] || exit 2
+    tests=br.com.mundomagia.app.PersonalResidentialAssociationIntegrationTest
+    ;;
   --armed-light-only)
     [[ $# == 1 ]] || exit 2
     tests+='#armedLumosAndNoxEachWriteOnceToRealHomeAssistant'

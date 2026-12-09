@@ -115,15 +115,16 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
 
     // Physical gesture provenance is bound to the actual current Caster grant.
     @Synchronized internal fun openPhysicalGesture(grant:Grant?,target:String,context:SecurityContext,
-        connection:Long,modelScope:String,modelVersion:Int,startedAt:Long):PhysicalGestureOrigin?{
+        connection:Long,modelScope:String,modelVersion:Int,startedAt:Long,personalSpells:List<PersonalSpell>?=null):PhysicalGestureOrigin?{
         val now=monotonic()
         if(startedAt<0||startedAt>now||now-startedAt>1000||grant?.physicalLink?.live()!=true||context.profileId==null||connection<=0||modelScope.isBlank()||modelScope.length>128||
             modelVersion<=0||decisionForContext(grant,ProtectedScope.CASTER_LAB,target,context)!=PolicyDecision.ALLOW)return null
+        val personal=if(personalSpells==null)null else (PersonalResidentialAssociation.eligible(true,context.profileId,personalSpells)?.takeIf{it.isNotEmpty()}?.associateBy{it.id}?:return null)
         val origin=checkNotNull(grant)
         val marker=Any()
         origin.physicalMarker=marker
         origin.physicalIntent=null
-        return PhysicalGestureOrigin(origin,target,context,connection,modelScope,modelVersion,marker)
+        return PhysicalGestureOrigin(origin,target,context,connection,modelScope,modelVersion,marker,personal)
     }
 
     @Synchronized internal fun physicalGestureLive(origin:PhysicalGestureOrigin):Boolean =
@@ -132,7 +133,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
 
     @Synchronized internal fun completePhysicalGesture(origin:PhysicalGestureOrigin,id:String,finishedAt:Long):PhysicalGestureIntent?{
         val now=monotonic()
-        if(!physicalGestureLive(origin)||finishedAt<0||finishedAt>now||now-finishedAt>1000||SpellBook.byId(id)==null)return null
+        if(!physicalGestureLive(origin)||finishedAt<0||finishedAt>now||now-finishedAt>1000||
+            (if(origin.personalSpells==null)SpellBook.byId(id)==null else id !in origin.personalSpells))return null
         origin.grant.physicalMarker=null
         return PhysicalGestureIntent(origin,id,now).also{origin.grant.physicalIntent=it}
     }
@@ -147,7 +149,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
      * The new grant's normal watcher slot remains available to the HTTP transport.
      */
     @Synchronized fun handoffPhysicalScene(intent:PhysicalGestureIntent,scene:ResidentialScene,certificate:String,
-        connection:Long,modelScope:String,modelVersion:Int,pinVerified:Boolean,explicit:Boolean,wall:Long):Grant?{
+        connection:Long,modelScope:String,modelVersion:Int,pinVerified:Boolean,explicit:Boolean,wall:Long,
+        personalEnabled:Boolean=false,currentPersonal:List<PersonalSpell>?=null):Grant?{
         val origin=intent.origin
         val old=origin.grant
         if(old!==current||old.physicalIntent!==intent)return null
@@ -158,7 +161,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
             decisionForContext(old,ProtectedScope.CASTER_LAB,origin.target,origin.context)!=PolicyDecision.ALLOW||
             !intent.matchesLink(origin.context,connection,modelScope,modelVersion)||
             now<intent.issuedAt||now-intent.issuedAt>=PhysicalGestureIntent.CONFIRM_MS||
-            !scene.valid()||(scene.identified()&&!scene.ownedBy(origin.context.profileId))||scene.spellId!=intent.spellId||!SceneSpellPolicy.allowed(scene,intent.spellId)||
+            !scene.valid()||(scene.identified()&&!scene.ownedBy(origin.context.profileId))||!PersonalResidentialAssociation.matchesIntent(scene,intent,personalEnabled,currentPersonal)||
             scene.requiresTvShutdownConfirmation()||!scene.window.permits(wall)||
             (scene.provider==SceneProvider.HUE&&!certificate.matches(Regex("[0-9a-fA-F]{64}"))))return null
         val target=residentialExecutionTarget(scene,false,certificate)

@@ -37,7 +37,10 @@ import java.util.Locale
     }
     LaunchedEffect(selected?.id) {
         PersonalCatalogueSource.observe(LocalDatabase.get(context), selected?.id, true).collect { rows ->
-            if (personalMode && sequence != null && rows != personalSpells) closeGesture()
+            if (rows != personalSpells) {
+                if (personalMode && sequence != null) closeGesture()
+                lab.pendingSceneIntent?.takeIf{it.personalSpell!=null}?.let{lab.discardSceneIntent(it)}
+            }
             personalSpells = rows
         }
     }
@@ -83,7 +86,7 @@ import java.util.Locale
         }
     }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
-    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial, sem execução automática; o responsável confirma o destino e o PIN.")
+    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
     selected?.let{Text("Perfil vinculado: "+it.nickname)}
     if(selected==null){Text("Crie um perfil no aplicativo e retorne ao laboratório.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")})
@@ -208,8 +211,7 @@ import java.util.Locale
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {
-                if(personalMode)attempt.finish(SystemClock.elapsedRealtime())
-                else model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version) }
+                model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version) }
             }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)
             val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name

@@ -16,7 +16,7 @@ import java.time.ZoneId
 internal object ResidentialSceneStorage {
     fun encode(s:ResidentialScene):String {
         require(s.valid())
-        val row=JSONObject().put("version",if(s.identified())3 else 2).put("spell",s.spellId?:JSONObject.NULL).put("name",s.name).put("provider",s.provider.name).put("base",s.base)
+        val row=JSONObject().put("version",if(PersonalResidentialAssociation.isReference(s.spellId))4 else if(s.identified())3 else 2).put("spell",s.spellId?:JSONObject.NULL).put("name",s.name).put("provider",s.provider.name).put("base",s.base)
             .put("start",s.window.startMinute).put("end",s.window.endMinute).put("zone",s.window.zone)
             .put("steps",JSONArray().apply{s.steps.forEach{put(JSONObject().put("resource",it.resource).put("on",it.on))}})
         if(s.identified())row.put("id",s.definitionId).put("revision",s.revision).put("owner",s.ownerProfileId?:JSONObject.NULL)
@@ -25,9 +25,9 @@ internal object ResidentialSceneStorage {
     fun decode(raw:String):ResidentialScene {
         require(raw.length<=8192)
         val j=JSONObject(raw);val v=j.get("version") as? Int?:error("scene version")
-        require(v in 1..3&&j.keys().asSequence().toSet()==setOf("version","name","provider","base","start","end","zone","steps")+
-            (if(v>=2)setOf("spell") else emptySet())+(if(v==3)setOf("id","revision","owner") else emptySet()))
-        if(v==3){
+        require(v in 1..4&&j.keys().asSequence().toSet()==setOf("version","name","provider","base","start","end","zone","steps")+
+            (if(v>=2)setOf("spell") else emptySet())+(if(v>=3)setOf("id","revision","owner") else emptySet()))
+        if(v>=3){
             require(j.get("id") is String&&j.get("revision") is Int&&(j.isNull("owner")||j.get("owner") is String))
             require(j.getInt("revision")>0)
             require(listOf("name","provider","base","zone").all{j.get(it) is String}&&j.get("start") is Int&&j.get("end") is Int)
@@ -35,10 +35,10 @@ internal object ResidentialSceneStorage {
         }
         val a=j.getJSONArray("steps");require(a.length() in 1..6)
         return ResidentialScene(j.getString("name"),SceneProvider.valueOf(j.getString("provider")),j.getString("base"),
-            (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));if(v==3)require(x.get("resource") is String&&x.get("on") is Boolean);ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
+            (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));if(v>=3)require(x.get("resource") is String&&x.get("on") is Boolean);ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
             SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v>=2&&!j.isNull("spell"))j.getString("spell") else null,
-            if(v==3)j.getString("id") else null,if(v==3)j.getInt("revision") else 0,
-            if(v==3&&!j.isNull("owner"))j.getString("owner") else null).also{require(it.valid())}
+            if(v>=3)j.getString("id") else null,if(v>=3)j.getInt("revision") else 0,
+            if(v>=3&&!j.isNull("owner"))j.getString("owner") else null).also{require(it.valid()&&(v==4)==PersonalResidentialAssociation.isReference(it.spellId))}
     }
 }
 @Composable internal fun ResidentialScenePanel(vault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit,
@@ -53,6 +53,25 @@ internal object ResidentialSceneStorage {
             editorSettings=try{LocalPreferencesStore(context).readSceneEditorSettings().takeIf{it.compatible()}}
             catch(e:CancellationException){throw e}catch(_:Exception){null}
         }
+    }
+    var personalRows by remember(profile){mutableStateOf<List<PersonalSpell>?>(null)}
+    LaunchedEffect(context,profile){
+        PersonalCatalogueSource.observe(LocalDatabase.get(context),profile,true).collect{personalRows=it}
+    }
+    suspend fun currentPersonal():List<PersonalSpell>? {
+        val id=profile?:return null
+        return try{
+            val rows=LocalDatabase.get(context).dao().personalSpells(id)
+            if(PersonalSpellStore.validRows(rows))rows.map(PersonalSpellStore::checked) else null
+        }catch(e:CancellationException){throw e}catch(_:Exception){null}
+    }
+    fun matchesPersonal(scene:ResidentialScene,rows:List<PersonalSpell>?):Boolean{
+        if(!PersonalResidentialAssociation.isReference(scene.spellId))return true
+        val spell=rows?.singleOrNull{PersonalResidentialAssociation.reference(it)==scene.spellId}?:return false
+        return PersonalResidentialAssociation.matches(scene,spell,true,rows)
+    }
+    fun sceneFor(intent:PhysicalGestureIntent,rows:List<PersonalSpell>?)=loadSaved()?.singleOrNull{
+        it.ownedBy(intent.context.profileId)&&PersonalResidentialAssociation.matchesIntent(it,intent,true,rows)
     }
     var saved by remember(profile){mutableStateOf(loadSaved())}
     var editing by remember(profile){mutableStateOf<ResidentialScene?>(null)}
@@ -74,7 +93,7 @@ internal object ResidentialSceneStorage {
         val next=ResidentialScene(name.trim(),provider,base.trim().removeSuffix("/"),steps.toList(),SceneWindow(minutes(from),minutes(until),zone),spellId,
             old?.definitionId?:draftId,if(old?.identified()==true)old.revision else 1,profile)
         val versioned=if(old?.identified()==true&&old!=next)next.copy(revision=Math.addExact(old.revision,1))else next
-        versioned.also{require(ResidentialSceneEditorPolicy.admits(it)&&it.ownedBy(profile))}
+        versioned.also{require(ResidentialSceneEditorPolicy.admits(it)&&it.ownedBy(profile)&&matchesPersonal(it,personalRows))}
     }.getOrNull()
     fun save(rows: List<ResidentialScene>, completion: String) {
         val original = saved ?: return
@@ -97,6 +116,7 @@ internal object ResidentialSceneStorage {
                     val currentSettings=LocalPreferencesStore(context).readSceneEditorSettings()
                     ResidentialSceneEditorPolicy.settingsCompatible(currentSettings)&&
                         rows.filterNot{it in original}.all(ResidentialSceneEditorPolicy::admits)&&
+                        currentPersonal().let{live->rows.filterNot{it in original}.all{matchesPersonal(it,live)}}&&
                         LightingScheduleVault(context).replaceSceneDefinitionsAuthorized(original,rows,authority,issued,security)
                 }
                 if (stored) {
@@ -124,7 +144,8 @@ internal object ResidentialSceneStorage {
         if(intent==null&&(definition()!=s||(originalDefinition!=null&&originalDefinition !in loadSaved().orEmpty()))){
             status="Definição alterada; revise novamente.";pending=null;return
         }
-        if(intent!=null&&(physicalBinding==null||s.spellId!=intent.spellId))return
+        if(intent==null&&PersonalResidentialAssociation.isReference(s.spellId)){status="Cena pessoal exige gesto físico.";return}
+        if(intent!=null&&(physicalBinding==null||!PersonalResidentialAssociation.matchesIntent(s,intent,true,personalRows)))return
         val shutdownApproved=tvShutdownConfirmed
         if(s.requiresTvShutdownConfirmation()&&!shutdownApproved){status="Desligamento de TV exige confirmação específica do responsável.";return}
         val native=s.provider==SceneProvider.NATIVE_MATTER
@@ -157,8 +178,9 @@ internal object ResidentialSceneStorage {
                     val address=lab.wandAddress()
                     // Re-read both durable associations after PIN verification.
                     val bindingStillCurrent=address!=null&&runCatching{WandBindingVault(context).read(address)==binding}.getOrDefault(false)
-                    val sceneStillCurrent=loadSaved()?.singleOrNull{it.ownedBy(intent.context.profileId)&&it.spellId==intent.spellId}==s
-                    if(bindingStillCurrent&&sceneStillCurrent)lab.authorizeScene(intent,binding,s,cert,verified)
+                    val livePersonal=if(intent.personalSpell!=null)withContext(Dispatchers.IO){currentPersonal()} else null
+                    val sceneStillCurrent=sceneFor(intent,livePersonal)==s
+                    if(bindingStillCurrent&&sceneStillCurrent)lab.authorizeScene(intent,binding,s,cert,verified,livePersonal)
                     else {lab.discardSceneIntent(intent);null}
                 }
                 grant = authorized
@@ -242,8 +264,11 @@ internal object ResidentialSceneStorage {
         DisposableEffect(physicalLab){onDispose{physicalLab.cancelSceneHandoff()}}
         AccessibleSectionTitle("Cena residencial por gesto — experimental")
         Text("Somente cena previamente salva, gesto físico identificado, PIN e confirmação do destino em até 15 segundos. Reconhecimento físico experimental; nenhuma ação automática.")
+        LaunchedEffect(personalRows,intent){
+            if(intent?.personalSpell!=null&&personalRows!=null&&sceneFor(intent,personalRows)==null)physicalLab.discardSceneIntent(intent)
+        }
         if(intent!=null&&!busy){
-            val scene=loadSaved()?.singleOrNull{it.ownedBy(intent.context.profileId)&&it.spellId==intent.spellId}
+            val scene=sceneFor(intent,personalRows)
             if(scene==null||(scene.provider==SceneProvider.NATIVE_MATTER&&!NativeMatterSceneBridge.available())){
                 Text("Não há cena elegível ou o SDK Matter não está disponível neste APK.")
             }else{
@@ -284,6 +309,13 @@ internal object ResidentialSceneStorage {
                 label = { Text(SpellBook.byId(id)!!.name) })
         }
     }
+    Text("Associação pessoal opcional: selecione expressamente um feitiço deste perfil e salve com PIN. Sem seleção, não há atuação residencial pessoal.")
+    PersonalResidentialAssociation.eligible(true,profile,personalRows).orEmpty().forEach{spell->
+        val reference=PersonalResidentialAssociation.reference(spell)!!
+        FilterChip(selected=spellId==reference,enabled=!busy,onClick={spellId=reference},label={Text("Pessoal: "+spell.name)})
+    }
+    if(PersonalResidentialAssociation.isReference(spellId)&&personalRows?.none{PersonalResidentialAssociation.reference(it)==spellId}!=false)
+        Text("Associação pessoal indisponível ou alterada. Remova ou escolha novamente antes de salvar.")
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     if(editorSettings?.compatible()!=true)Text("Preferências do editor indisponíveis; alterações bloqueadas.")
     Button(enabled = !busy && saved != null && editorSettings?.compatible()==true && pin.length == 6, onClick = {
@@ -306,7 +338,7 @@ internal object ResidentialSceneStorage {
     if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
     else Text("Use a referência exibida ao preparar a fabric local e um nó pareado. Sem senha externa, sem agendamento e sem fallback automático.")
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
-    Button(enabled=!busy,onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
+    Button(enabled=!busy&&!PersonalResidentialAssociation.isReference(spellId),onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
     pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Column{
         Text(s.name+" · "+s.provider.name+" · "+s.base+"\n"+s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
         Text("Capacidade declarada da rota; disponibilidade e estado reais serão verificados antes de qualquer envio.")
