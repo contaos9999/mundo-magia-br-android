@@ -57,15 +57,15 @@ internal object ResidentialSceneStorage {
     var saved by remember(profile){mutableStateOf(loadSaved())}
     var editing by remember(profile){mutableStateOf<ResidentialScene?>(null)}
     var draftId by remember(profile){mutableStateOf(java.util.UUID.randomUUID().toString())}
-    var name by remember{mutableStateOf("")};var base by remember{mutableStateOf("")};var resource by remember{mutableStateOf("")}
-    var provider by remember{mutableStateOf(SceneProvider.HA)};var on by remember{mutableStateOf(true)}
-    var steps by remember{mutableStateOf<List<ResidentialStep>>(emptyList())}
-    var from by remember{mutableStateOf("08:00")};var until by remember{mutableStateOf("22:00")};var zone by remember{mutableStateOf(ZoneId.systemDefault().id)}
-    var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
-    var spellId by remember{mutableStateOf<String?>(null)}
-    var tvShutdownConfirmed by remember{mutableStateOf(false)}
-    var pendingOrigin by remember{mutableStateOf<PhysicalGestureIntent?>(null)}
-    var pending by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
+    var name by remember(profile){mutableStateOf("")};var base by remember(profile){mutableStateOf("")};var resource by remember(profile){mutableStateOf("")}
+    var provider by remember(profile){mutableStateOf(SceneProvider.HA)};var on by remember(profile){mutableStateOf(true)}
+    var steps by remember(profile){mutableStateOf<List<ResidentialStep>>(emptyList())}
+    var from by remember(profile){mutableStateOf("08:00")};var until by remember(profile){mutableStateOf("22:00")};var zone by remember(profile){mutableStateOf(ZoneId.systemDefault().id)}
+    var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
+    var spellId by remember(profile){mutableStateOf<String?>(null)}
+    var tvShutdownConfirmed by remember(profile){mutableStateOf(false)}
+    var pendingOrigin by remember(profile){mutableStateOf<PhysicalGestureIntent?>(null)}
+    var pending by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
     LaunchedEffect(stopEpoch){pending=null;pendingOrigin=null;tvShutdownConfirmed=false;token="";pin=""}
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
@@ -165,7 +165,9 @@ internal object ResidentialSceneStorage {
                 val securityContext=intent?.context?:authority.securityContext()
                 val stillAuthorized = { authority.decisionForContext(authorized,access,boundTarget,securityContext)==PolicyDecision.ALLOW }
                 val report=withContext(Dispatchers.IO){
-                    val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())}
+                    val durable=if(intent!=null)s else originalDefinition
+                    val permitted={stillAuthorized()&&SystemClock.elapsedRealtime()-started in 0..59999&&s.window.permits(System.currentTimeMillis())&&
+                        (durable==null||durable in loadSaved().orEmpty())}
                     val gate=HomeRequestGate(authority,authorized,access,boundTarget,securityContext)
                     val nativeGate by lazy{NativeMatterSceneAdmission(authority,authorized,securityContext,s,System::currentTimeMillis)}
                     val ha by lazy{HomeAssistantTransport(secret,permitted,gate)}

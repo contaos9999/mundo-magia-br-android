@@ -11,13 +11,14 @@ import br.com.mundomagia.domain.*
     val scope=rememberCoroutineScope()
     val context=androidx.compose.ui.platform.LocalContext.current
     val credentials=remember(context){HomeAssistantCredentialVault(context)}
-    var useSaved by remember{mutableStateOf(false)}
-    var url by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
-    var listIds by remember { mutableStateOf("") }
-    var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var confirmPin by remember{mutableStateOf("")}
+    val profile=authority.securityContext().profileId
+    var useSaved by remember(profile){mutableStateOf(false)}
+    var url by remember(profile){mutableStateOf("")};var entity by remember(profile){mutableStateOf("")}
+    var listIds by remember(profile) { mutableStateOf("") }
+    var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var confirmPin by remember(profile){mutableStateOf("")}
     var enrolled by remember{mutableStateOf(vault.enrolled())}
     var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Integração real ainda não homologada.")}
-    var ask by remember{mutableStateOf<HomeOperation?>(null)}
+    var ask by remember(profile){mutableStateOf<HomeOperation?>(null)}
     LaunchedEffect(stopEpoch){ask=null;token="";pin="";confirmPin="";enrolled=vault.enrolled()}
     fun execute(operation:HomeOperation){
         val endpoint=HomeEndpoint.parse(url,entity)?:run{message="Use HTTPS com IP privado e entidade light ou media_player.";return}
