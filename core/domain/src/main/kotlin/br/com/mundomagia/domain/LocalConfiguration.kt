@@ -11,6 +11,11 @@ object PreferencesSchema {
         return LocalPreferences(sound ?: true, Sensitivity.entries.firstOrNull { it.name == sensitivity } ?: Sensitivity.STANDARD,reducedMotion?:false)
     }
 }
+/** M12 -> M27. Canonical typed settings after the producer has decoded the
+ * supported persisted schema. This delivery never conveys physical authority. */
+data class SceneEditorSettingsDelivery(val settings:LocalPreferences,val schemaVersion:Int=PreferencesSchema.VERSION){
+    fun compatible()=schemaVersion==PreferencesSchema.VERSION&&settings.language=="pt-BR"
+}
 enum class DiagnosticMode { PHYSICAL_LAB, SIMULATOR }
 enum class ConnectionStage { NO_DEVICE, GATT_IDENTIFIED, NOTIFICATIONS_ENABLED }
 data class DiagnosticReport private constructor(

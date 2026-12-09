@@ -56,6 +56,51 @@ class SceneBindingStorageTest {
             assertTrue(runCatching{ResidentialSceneStorage.decode(bad.toString())}.isFailure)
         }
     }
+    @Test fun persistedRevisionRejectsForeignEditAndRevokesOldSchedule(){
+        val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(ctx)
+        val prefs=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val before=prefs.getStringSet("definitions",null)?.toSet()
+        val owner=java.util.UUID.randomUUID().toString()
+        val foreign=java.util.UUID.randomUUID().toString()
+        val scene=ResidentialScene("Luz versionada",SceneProvider.HA,"https://192.168.1.8",
+            listOf(ResidentialStep("light.versioned",true)),SceneWindow(0,1439,"UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=owner)
+        val updated=scene.copy(name="Luz revisada",revision=2)
+        val other=scene.copy(name="Outra luz",definitionId=java.util.UUID.randomUUID().toString(),ownerProfileId=foreign)
+        val old=listOf(scene,other)
+        val next=listOf(updated,other)
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        val token="synthetic-versioned-schedule".toCharArray()
+        try{
+            vault.revoke()
+            assertTrue(prefs.edit().putStringSet("definitions",old.map(ResidentialSceneStorage::encode).toSet()).commit())
+            authority.bindProfile(owner)
+            val now=System.currentTimeMillis()
+            val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+            val plan=LightingSchedule(scene,720,setOf(tomorrow.dayOfWeek.value),now,android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+            val g=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCHEDULE_INSTALL,scheduleInstallTarget(plan,""),true,true))
+            assertTrue(vault.installAuthorized(plan,token,"",vault.generation(),authority,g,authority.securityContext()){true})
+            authority.revoke(g)
+            val records=ctx.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+            val id=checkNotNull(records.getString("id",null))
+            val bad=listOf(updated)
+            val denied=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCENE_EDIT,sceneEditTarget(old,bad),true,true))
+            assertFalse(vault.replaceSceneDefinitionsAuthorized(old,bad,authority,denied,authority.securityContext()))
+            authority.revoke(denied)
+            assertTrue(vault.active(id))
+            val edit=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCENE_EDIT,sceneEditTarget(old,next),true,true))
+            assertTrue(vault.replaceSceneDefinitionsAuthorized(old,next,authority,edit,authority.securityContext()))
+            assertEquals(next.toSet(),prefs.getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).toSet())
+            assertFalse(vault.active(id))
+            assertNull(vault.claim(id,plan))
+        }finally{
+            token.fill('\u0000');authority.revokeAll();vault.revoke()
+            val edit=prefs.edit()
+            if(before==null)edit.remove("definitions")else edit.putStringSet("definitions",before)
+            edit.commit()
+        }
+    }
     @Test fun revokedGenerationCannotBeReinstalled(){
         val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val vault=LightingScheduleVault(ctx)

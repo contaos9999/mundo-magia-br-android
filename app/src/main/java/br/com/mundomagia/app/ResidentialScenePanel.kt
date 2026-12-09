@@ -30,10 +30,12 @@ internal object ResidentialSceneStorage {
         if(v==3){
             require(j.get("id") is String&&j.get("revision") is Int&&(j.isNull("owner")||j.get("owner") is String))
             require(j.getInt("revision")>0)
+            require(listOf("name","provider","base","zone").all{j.get(it) is String}&&j.get("start") is Int&&j.get("end") is Int)
+            require(j.isNull("spell")||j.get("spell") is String)
         }
         val a=j.getJSONArray("steps");require(a.length() in 1..6)
         return ResidentialScene(j.getString("name"),SceneProvider.valueOf(j.getString("provider")),j.getString("base"),
-            (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
+            (0 until a.length()).map{val x=a.getJSONObject(it);require(x.keys().asSequence().toSet()==setOf("resource","on"));if(v==3)require(x.get("resource") is String&&x.get("on") is Boolean);ResidentialStep(x.getString("resource"),x.getBoolean("on"))},
             SceneWindow(j.getInt("start"),j.getInt("end"),j.getString("zone")),if(v>=2&&!j.isNull("spell"))j.getString("spell") else null,
             if(v==3)j.getString("id") else null,if(v==3)j.getInt("revision") else 0,
             if(v==3&&!j.isNull("owner"))j.getString("owner") else null).also{require(it.valid())}
@@ -45,6 +47,13 @@ internal object ResidentialSceneStorage {
     val prefs=remember{context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE)}
     val profile=authority.securityContext().profileId
     fun loadSaved()=runCatching{prefs.getStringSet("definitions",emptySet())!!.toSet().map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(ResidentialDefinitions.valid(it))}}.getOrNull()
+    var editorSettings by remember(profile){mutableStateOf<SceneEditorSettingsDelivery?>(null)}
+    LaunchedEffect(context,profile,physicalLab){
+        if(physicalLab==null){
+            editorSettings=try{LocalPreferencesStore(context).readSceneEditorSettings().takeIf{it.compatible()}}
+            catch(e:CancellationException){throw e}catch(_:Exception){null}
+        }
+    }
     var saved by remember(profile){mutableStateOf(loadSaved())}
     var editing by remember(profile){mutableStateOf<ResidentialScene?>(null)}
     var draftId by remember(profile){mutableStateOf(java.util.UUID.randomUUID().toString())}
@@ -69,6 +78,7 @@ internal object ResidentialSceneStorage {
     }.getOrNull()
     fun save(rows: List<ResidentialScene>, completion: String) {
         val original = saved ?: return
+        if(editorSettings?.compatible()!=true){status="Preferências do editor indisponíveis ou incompatíveis.";return}
         val pass = pin.toCharArray()
         pin = ""
         busy = true
@@ -269,7 +279,8 @@ internal object ResidentialSceneStorage {
         }
     }
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
-    Button(enabled = !busy && saved != null && pin.length == 6, onClick = {
+    if(editorSettings?.compatible()!=true)Text("Preferências do editor indisponíveis; alterações bloqueadas.")
+    Button(enabled = !busy && saved != null && editorSettings?.compatible()==true && pin.length == 6, onClick = {
         val scene = definition()
         if (scene == null) { status = "Definição ou associação inválida."; return@Button }
         val rows = (saved.orEmpty().filterNot { it == editing } + scene).sortedBy { it.name }
@@ -282,7 +293,7 @@ internal object ResidentialSceneStorage {
     }){Text("Nova cena")}
     for(s in saved.orEmpty().filter{it.ownedBy(profile)})Row{
         OutlinedButton(enabled=!busy,onClick={onStopAll();editing=s;draftId=s.definitionId?:java.util.UUID.randomUUID().toString();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
-        TextButton(enabled = !busy && pin.length == 6, onClick = {
+        TextButton(enabled = !busy && editorSettings?.compatible()==true && pin.length == 6, onClick = {
             save(saved.orEmpty().filterNot { it == s }, "Cena excluída e programação anterior revogada.")
         }) { Text("Excluir com PIN") }
     }

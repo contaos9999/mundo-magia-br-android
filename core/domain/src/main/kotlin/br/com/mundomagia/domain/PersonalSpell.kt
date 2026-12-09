@@ -88,15 +88,15 @@ class PersonalTrainingSpellConsumer(private val sessionId:String,private val pro
     private var consumed=false
     fun consume(event:LocalTrainingSpellEvent?,now:Long):PersonalVirtualConfirmation?=authority.localSimulation(original){
         synchronized(this){
-            val delivered=event?:return@synchronized null
+            val delivered=event?:return@synchronized emptyList<PersonalVirtualConfirmation>()
             val e=delivered.envelope
             if(consumed||selected.profileId!=profile||original.profileId!=profile||
                 !PersonalSpellRules.valid(selected,emptyList())||delivered.spellId!=selected.id||
                 e.schemaVersion!=1||e.sessionId!=sessionId||e.profileId!=profile||e.source!=Source.SIMULATED||
                 e.eventId.isBlank()||e.traceId.isBlank()||delivered.generation!=original.generation||
-                e.monotonicTimeMs<0||now<e.monotonicTimeMs||now-e.monotonicTimeMs>5000)return@synchronized null
+                e.monotonicTimeMs<0||now<e.monotonicTimeMs||now-e.monotonicTimeMs>5000)return@synchronized emptyList<PersonalVirtualConfirmation>()
             consumed=true
-            PersonalVirtualConfirmation(selected.id,selected.effect)
+            listOf(PersonalVirtualConfirmation(selected.id,selected.effect))
         }
-    }
+    }?.singleOrNull()
 }

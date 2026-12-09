@@ -302,11 +302,73 @@ class HomeAssistantIntegrationTest {
                     "virtual_target_met=${ordered.size == 20 && p95 != null && p95 <= 1000} " +
                     "timeout_detail=not_exposed wake=not_applicable physical_claim=false")
             }
+            assertEquals("RNF-06 requires all planned confirmed samples",20,durations.size)
+            assertTrue("Virtual HA P95 exceeds 1000 ms",durations.sorted()[18]<=1000L)
         } finally {
             secret.fill('\u0000')
             pin.fill('\u0000')
             context.getSharedPreferences(namespace, android.content.Context.MODE_PRIVATE).edit().clear().commit()
             java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("mundomagia.test.$namespace") }
+        }
+    }
+
+    @Test fun realHaCredentialVaultReopensAndAuthenticatesOnlyItsEntity(){
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val assets=inst.context.assets
+        val cert=try{assets.open("mmb-ha-ci.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate}}
+            catch(_:FileNotFoundException){null}
+        assumeNotNull(cert)
+        val tls=HandshakeCertificates.Builder().addTrustedCertificate(checkNotNull(cert)).build()
+        val secret=assets.open("mmb-ha-ci-token.txt").bufferedReader().use{it.readText().trim().toCharArray()}
+        val endpoint=checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444","light.mmb_fixture_light"))
+        val other=checkNotNull(HomeEndpoint.parse(endpoint.base,"light.mmb_other_light"))
+        val context=inst.targetContext.applicationContext
+        val profile=java.util.UUID.randomUUID().toString()
+        val namespace="ha-vault-"+profile
+        val parent=ParentPinVault(context,namespace)
+        val pin="815703".toCharArray()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val vault=HomeAssistantCredentialVault(context)
+        val scope=ProtectedScope.HOME_ASSISTANT_CREDENTIAL
+        try{
+            authority.bindProfile(profile)
+            assertTrue(parent.enroll(pin.copyOf(),pin.copyOf()))
+            val target=haCredentialTarget(endpoint,true)
+            val grant=checkNotNull(authority.issue(authority.generation(),scope,target,parent.verify(pin.copyOf()),true))
+            val security=authority.securityContext()
+            val active={authority.decisionForContext(grant,scope,target,security)==PolicyDecision.ALLOW}
+            val verified=HomeAssistantTransport(secret,active,tls,HomeRequestGate(authority,grant,scope,target,security)).read(endpoint)
+            assertTrue(verified in setOf("on","off"))
+            assertTrue(vault.saveAuthorized(endpoint,secret,authority,grant,security))
+            authority.revoke(grant)
+            val operation=HomeOperation.READ
+            val readScope=ProtectedScope.HOME_ASSISTANT_READ
+            val bound=protectedActionTarget(endpoint.base,endpoint.entity,operation.name)
+            val g=checkNotNull(authority.issue(authority.generation(),readScope,bound,parent.verify(pin.copyOf()),true))
+            val ctx=authority.securityContext()
+            val allowed={authority.decisionForContext(g,readScope,bound,ctx)==PolicyDecision.ALLOW}
+            val reopened=HomeAssistantCredentialVault(context)
+            assertNull(reopened.readForOperation(other,operation,authority,g,ctx))
+            val loaded=checkNotNull(reopened.readForOperation(endpoint,operation,authority,g,ctx))
+            try{
+                val observation=ExplicitHomeAction.execute(endpoint,operation,authority,g,
+                    HomeAssistantTransport(loaded,allowed,tls,HomeRequestGate(authority,g,readScope,bound,ctx)))
+                assertEquals(HomeResult.CONFIRMED,observation.result)
+                assertTrue(observation.state in setOf("on","off"))
+            }finally{loaded.fill('\u0000')}
+            authority.revoke(g)
+            val revoke=checkNotNull(authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),parent.verify(pin.copyOf()),true))
+            assertTrue(vault.revokeAuthorized(endpoint,authority,revoke,authority.securityContext()))
+            authority.revoke(revoke)
+            val after=checkNotNull(authority.issue(authority.generation(),readScope,bound,true,true))
+            assertNull(reopened.readForOperation(endpoint,operation,authority,after,authority.securityContext()))
+        }finally{
+            authority.revokeAll()
+            val cleanup=authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),true,true)
+            runCatching{vault.revokeAuthorized(endpoint,authority,cleanup,authority.securityContext())}
+            authority.revokeAll();secret.fill('\u0000');pin.fill('\u0000')
+            context.getSharedPreferences(namespace,android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
         }
     }
 
