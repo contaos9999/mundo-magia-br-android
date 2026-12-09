@@ -102,7 +102,9 @@ class HomeAssistantIntegrationTest {
         val base = "https://10.0.2.2:8444"
         val endpoint = checkNotNull(HomeEndpoint.parse(base, "light.mmb_fixture_light"))
         val other = checkNotNull(HomeEndpoint.parse(base, "light.mmb_other_light"))
-        val readback = HomeAssistantTransport(secret, { true }, tls, null)
+        val readback = HomeAssistantTransport(secret, { true }, tls, null){ timing ->
+            android.util.Log.i("MMBR_RNF06","HA_READBACK method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs}")
+        }
         val context = inst.targetContext.applicationContext
         val namespace = "gesture-ha-" + java.util.UUID.randomUUID()
         val vault = ParentPinVault(context, namespace)
@@ -805,6 +807,76 @@ class HomeAssistantIntegrationTest {
                 assertTrue("Unexpected additional physical transport",peer.get(5,TimeUnit.SECONDS))
             }
         }finally{authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
+    }
+
+    @Test fun reusedTlsConnectionStillChecksEachRequestAndRevocation(){
+        val entity="light.mmb_pool_fixture"
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}
+            .filterIsInstance<Inet4Address>().firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})
+        val host=checkNotNull(local.hostAddress)
+        val cert=HeldCertificate.Builder().commonName("HA pool fixture").rsa2048().addSubjectAlternativeName(host).build()
+        val serverTls=HandshakeCertificates.Builder().heldCertificate(cert).build().sslContext()
+        val clientTls=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val workers=Executors.newSingleThreadExecutor()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val secret="synthetic-pool-fixture".toCharArray()
+        val finished=CountDownLatch(1)
+        try {
+            (serverTls.serverSocketFactory.createServerSocket(0,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=6000
+                val endpoint=checkNotNull(HomeEndpoint.parse("https://"+host+":"+server.localPort,entity))
+                val scope=ProtectedScope.HOME_ASSISTANT_POWER
+                val bound=protectedActionTarget(endpoint.base,endpoint.entity,HomeOperation.TURN_ON.name)
+                val grant=checkNotNull(authority.issue(authority.generation(),scope,bound,true,true))
+                val ctx=authority.securityContext()
+                val peer=workers.submit<Boolean>{
+                    (server.accept() as SSLSocket).use{socket->
+                        socket.soTimeout=5000
+                        socket.startHandshake()
+                        val reader=socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                        for((index,path) in listOf("GET "+endpoint.statePath,"POST "+endpoint.powerPath(true),"GET "+endpoint.statePath).withIndex()){
+                            check(reader.readLine()?.startsWith(path+" ")==true)
+                            var length=0;var authenticated=false
+                            while(true){
+                                val line=reader.readLine()?:error("Incomplete header")
+                                if(line.isEmpty())break
+                                if(line.substringBefore(':').equals("Content-Length",true))length=line.substringAfter(':').trim().toInt()
+                                if(line=="Authorization: Bearer "+String(secret))authenticated=true
+                            }
+                            check(authenticated)
+                            if(index==1){
+                                check(length in 1..256)
+                                val body=CharArray(length);var offset=0
+                                while(offset<body.size){val n=reader.read(body,offset,body.size-offset);check(n>0);offset+=n}
+                                check(org.json.JSONObject(String(body)).getString("entity_id")==entity)
+                            }else check(length==0)
+                            val response=if(index==1)"[]" else org.json.JSONObject().put("entity_id",entity)
+                                .put("state",if(index==0)"off" else "on").toString()
+                            val bytes=response.toByteArray(Charsets.UTF_8)
+                            socket.outputStream.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+bytes.size+"\r\nConnection: keep-alive\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                            socket.outputStream.write(bytes);socket.outputStream.flush()
+                        }
+                        check(finished.await(5,TimeUnit.SECONDS))
+                        socket.soTimeout=800
+                        try{check(reader.readLine()==null)}catch(_:SocketTimeoutException){/* no fourth request */}
+                    }
+                    server.soTimeout=800
+                    try{server.accept().use{};false}catch(_:SocketTimeoutException){true}
+                }
+                val times=mutableListOf<HomeRequestTiming>()
+                val transport=HomeAssistantTransport(secret,{true},clientTls,HomeRequestGate(authority,grant,scope,bound,ctx)){times+=it}
+                assertEquals("off",transport.read(endpoint))
+                assertTrue(transport.power(endpoint,true))
+                assertEquals("on",transport.read(endpoint))
+                authority.revoke(grant)
+                assertFalse(transport.power(endpoint,true))
+                assertNull(transport.read(endpoint))
+                assertEquals(listOf("GET","POST","GET"),times.map{it.method})
+                assertTrue(times.all{it.outcome=="http"&&it.httpStatus==200&&it.elapsedMs>=0})
+                finished.countDown()
+                assertTrue("Unexpected connection or duplicate request",peer.get(8,TimeUnit.SECONDS))
+            }
+        }finally{finished.countDown();authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
     }
 
     @Test fun revocationCancelsAlreadyDispatchedRequestWithoutConfirmingOrRepeating() {

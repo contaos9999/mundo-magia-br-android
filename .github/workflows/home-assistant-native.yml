@@ -23,7 +23,7 @@ jobs:
   home-assistant:
     if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 65
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -78,13 +78,32 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_homeassistant_lab.sh
-      - uses: actions/upload-artifact@v4
+      - name: Preserve main HA evidence before the dedicated schedule laboratory
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: home-assistant-android-evidence
           path: |
             homeassistant-provenance.txt
             homeassistant-rnf06.txt
             alexa-ha-evidence.txt
+            app/build/outputs/androidTest-results/connected/**/*.xml
+          if-no-files-found: error
+      - name: Run dedicated real Home Assistant schedule and shutdown safety laboratory
+        id: schedule-lab
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_homeassistant_lab.sh --residential-safety-only
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.schedule-lab.outcome != 'skipped' && steps.schedule-lab.outcome != '' }}
+        with:
+          name: home-assistant-schedule-evidence
+          path: |
+            homeassistant-provenance.txt
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: warn

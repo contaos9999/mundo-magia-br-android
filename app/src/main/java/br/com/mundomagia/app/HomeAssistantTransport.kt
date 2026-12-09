@@ -47,6 +47,11 @@ class HomeAssistantTransport internal constructor(
     constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
     internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
 
+    private companion object {
+        // Only execution threads are shared. Calls, credentials, TLS policy and
+        // connection pools stay local to each transport and its authority.
+        val requestDispatcher=Dispatcher()
+    }
     private fun permitted() = active() && (gate?.allowed() ?: true)
 
     // A single native Call per request. Register cancellation before atomically
@@ -54,6 +59,7 @@ class HomeAssistantTransport internal constructor(
     // the authority monitor. A request already accepted by the OS may take effect.
     private val client by lazy {
         OkHttpClient.Builder()
+            .dispatcher(requestDispatcher)
             .proxy(Proxy.NO_PROXY)
             .followRedirects(false)
             .followSslRedirects(false)
