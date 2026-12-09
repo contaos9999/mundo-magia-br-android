@@ -21,7 +21,14 @@ echo '809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03  openssl.
 tar -xzf openssl.tar.gz
 cd openssl-3.5.10
 ./Configure android-x86_64 -D__ANDROID_API__=31 -fPIC no-shared no-tests no-apps no-docs no-legacy no-module no-autoload-config
-make -j2 libcrypto.a
+# Raw archive targets bypass the upstream generated-header/depend wrapper.
+# Use the supported build_libs target, which runs build_generated and depend
+# before compiling. Check the required generated headers explicitly first.
+make -j2 build_generated
+test -s include/openssl/opensslv.h
+test -s include/openssl/configuration.h
+make -j2 build_libs
+test -s libcrypto.a
 mkdir -p "$out/jni/x86_64" "$out/notices/META-INF"
 "$toolchain/bin/x86_64-linux-android31-clang" -Wall -Wextra -Werror -O2 -fPIC -fvisibility=hidden -shared \
   -Wl,--exclude-libs,ALL -Wl,--no-undefined -Wl,-z,relro,-z,now -Wl,-z,max-page-size=16384 \
