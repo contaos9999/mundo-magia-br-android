@@ -63,6 +63,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         runCatching{oldPlayer?.release()}
     }
     fun close(){closed=true;lifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver);stop()}
+    internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&!speaking&&sessionContext==null
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)

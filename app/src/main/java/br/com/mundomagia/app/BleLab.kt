@@ -48,6 +48,8 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     var lastScanError: Int? by mutableStateOf(null); private set
     var lastGattStatus: Int? by mutableStateOf(null); private set
     fun hasPermissions() = allowed()
+    internal fun acquisitionIdle()=!scanning&&!connecting&&!discovering&&scanner==null&&activeCallback==null&&
+        gatt==null&&retryTask==null&&scanTimeout==null&&timeout==null&&caster.acquisitionIdle()
     private fun failScan(callback: ScanCallback, errorCode: Int) {
         if(activeCallback !== callback||!contextLive()||!allowed()) return
         lastScanError=errorCode

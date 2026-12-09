@@ -109,9 +109,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             fun goBack() = open(if (section == MagicSection.ADVENTURE_SCENES) MagicSection.SCHOOL else null)
 
             BackHandler(enabled = section != null) { goBack() }
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Color(0xFFE1C17E), surface = Color(0xFF17182C), background = Color(0xFF101322),
-            )) {
+            MaterialTheme(colorScheme = essentialColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(20.dp)) {
                         AccessibleEmergencyStop(::emergencyStop)
@@ -328,6 +326,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     }
     private fun stopAll(){closeLocalSessions(protectedSessions.revokeAll())}
     private fun closeLocalSessions(epoch:Int){stopEpoch=epoch;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    /** Read-only virtual evidence of acquisition ownership, not a hardware energy measurement. */
+    internal fun essentialAcquisitionIdle()=lab.acquisitionIdle()&&speech.acquisitionIdle()&&tone==null
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }

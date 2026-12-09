@@ -50,14 +50,15 @@ class LocalTrainingSpellConsumer(private val sessionId:String,private val profil
     private var consumed=false
     fun consume(event:LocalTrainingSpellEvent?,now:Long):String?=authority.localSimulation(original){
         synchronized(this){
-            val e=event?.envelope
-            if(consumed||e==null||e.schemaVersion!=1||e.sessionId!=sessionId||e.profileId!=profileId||
-                original.profileId!=profileId||event.generation!=original.generation||
+            val delivered=event?:return@synchronized ""
+            val e=delivered.envelope
+            if(consumed||e.schemaVersion!=1||e.sessionId!=sessionId||e.profileId!=profileId||
+                original.profileId!=profileId||delivered.generation!=original.generation||
                 e.source!=Source.SIMULATED||e.eventId.isBlank()||e.traceId.isBlank()||
                 e.monotonicTimeMs<0||now<e.monotonicTimeMs||now-e.monotonicTimeMs>5000||
-                event.spellId !in options||SpellBook.byId(event.spellId)==null)return@synchronized ""
+                delivered.spellId !in options||SpellBook.byId(delivered.spellId)==null)return@synchronized ""
             consumed=true
-            event.spellId
+            delivered.spellId
         }
     }?.takeIf{it.isNotEmpty()}
 }
