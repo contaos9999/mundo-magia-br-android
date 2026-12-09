@@ -281,7 +281,7 @@ class HomeAssistantIntegrationTest {
                         live.watch.close()
                         val dispatchStart=SystemClock.elapsedRealtime()
                         val report = live.execute(scene, grant){timing->
-                            android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs}")
+                            android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
                         }
                         val elapsed = SystemClock.elapsedRealtime() - start
                         android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
@@ -810,6 +810,7 @@ class HomeAssistantIntegrationTest {
     }
 
     @Test fun reusedTlsConnectionStillChecksEachRequestAndRevocation(){
+        HomeLowLatencySockets.createSocket().use{assertTrue(it.tcpNoDelay);assertFalse(it.isConnected)}
         val entity="light.mmb_pool_fixture"
         val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}
             .filterIsInstance<Inet4Address>().firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})

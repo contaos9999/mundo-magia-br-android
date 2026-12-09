@@ -3,6 +3,10 @@ package br.com.mundomagia.app
 import br.com.mundomagia.domain.*
 import org.json.JSONObject
 import java.net.Proxy
+import java.net.Socket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import javax.net.SocketFactory
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -34,7 +38,40 @@ internal class HomeRequestGate(
 }
 
 /** Sanitized measurement; no endpoint, header, body or exception message. */
-internal data class HomeRequestTiming(val method:String,val outcome:String,val httpStatus:Int?,val elapsedMs:Long)
+internal data class HomeRequestTiming(val method:String,val outcome:String,val httpStatus:Int?,val elapsedMs:Long,
+    val tcpMs:Long?=null,val tlsMs:Long?=null,val responseHeadersMs:Long?=null)
+
+/** Avoid Nagle buffering of small TLS records/REST commands. This changes only TCP
+ * buffering, not DNS, certificate validation, authorization or retry behavior. */
+internal object HomeLowLatencySockets:SocketFactory(){
+    private val delegate=SocketFactory.getDefault()
+    override fun createSocket():Socket=delegate.createSocket().apply{tcpNoDelay=true}
+    override fun createSocket(host:String,port:Int):Socket=createSocket().apply{connect(InetSocketAddress(host,port))}
+    override fun createSocket(host:String,port:Int,localHost:InetAddress,localPort:Int):Socket=
+        createSocket().apply{bind(InetSocketAddress(localHost,localPort));connect(InetSocketAddress(host,port))}
+    override fun createSocket(host:InetAddress,port:Int):Socket=createSocket().apply{connect(InetSocketAddress(host,port))}
+    override fun createSocket(host:InetAddress,port:Int,localHost:InetAddress,localPort:Int):Socket=
+        createSocket().apply{bind(InetSocketAddress(localHost,localPort));connect(InetSocketAddress(host,port))}
+}
+
+/** Per-call timing only. Never retain endpoint, certificate, token, body or response. */
+private class HomePhaseTrace:EventListener(){
+    private var connectAt:Long?=null
+    private var secureAt:Long?=null
+    private var requestAt:Long?=null
+    @Volatile var tcpMs:Long?=null
+        private set
+    @Volatile var tlsMs:Long?=null
+        private set
+    @Volatile var responseHeadersMs:Long?=null
+        private set
+    private fun since(at:Long?)=at?.let{TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-it)}
+    override fun connectStart(call:Call,inetSocketAddress:InetSocketAddress,proxy:Proxy){connectAt=System.nanoTime()}
+    override fun secureConnectStart(call:Call){tcpMs=since(connectAt);secureAt=System.nanoTime()}
+    override fun secureConnectEnd(call:Call,handshake:Handshake?){tlsMs=since(secureAt)}
+    override fun requestHeadersStart(call:Call){requestAt=System.nanoTime()}
+    override fun responseHeadersEnd(call:Call,response:Response){responseHeadersMs=since(requestAt)}
+}
 
 /** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
 class HomeAssistantTransport internal constructor(
@@ -60,6 +97,8 @@ class HomeAssistantTransport internal constructor(
     private val client by lazy {
         OkHttpClient.Builder()
             .dispatcher(requestDispatcher)
+            .socketFactory(HomeLowLatencySockets)
+            .eventListenerFactory{call->call.request().tag(HomePhaseTrace::class.java)?:EventListener.NONE}
             .proxy(Proxy.NO_PROXY)
             .followRedirects(false)
             .followSslRedirects(false)
@@ -84,7 +123,9 @@ class HomeAssistantTransport internal constructor(
 
     private fun request(endpoint:HomeEndpoint,path:String,body:String?):Pair<Int,String>{
         check(permitted())
+        val trace=if(diagnostic!=null)HomePhaseTrace() else null
         val request=Request.Builder().url(endpoint.base+path)
+            .tag(HomePhaseTrace::class.java,trace)
             .header("Authorization","Bearer "+String(token))
             .header("Accept","application/json")
             .header("Cache-Control","no-store")
@@ -142,7 +183,8 @@ class HomeAssistantTransport internal constructor(
             if(!live||response==null){call.cancel();client.connectionPool.evictAll()}
             watcher?.close()
             val timing=HomeRequestTiming(request.method,if(live)outcome.get() else "revoked",
-                response?.first,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started))
+                response?.first,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started),
+                trace?.tcpMs,trace?.tlsMs,trace?.responseHeadersMs)
             runCatching{diagnostic?.invoke(timing)}
         }
     }
