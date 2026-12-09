@@ -106,7 +106,7 @@ jobs:
             log="$RUNNER_TEMP/historical-$key-gradle.log"
             init=()
             if ! grep -Fq 'useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28")' "$dir/settings.gradle.kts"; then
-              init=(-I "$root/scripts/historical-ksp-resolution.init.gradle")
+              init=(-I "$root/scripts/current-destination-ksp-resolution.init.gradle")
             fi
             offline=()
             if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
