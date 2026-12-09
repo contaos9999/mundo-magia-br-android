@@ -60,7 +60,11 @@ internal class LightingScheduleVault(private val context:Context){
     private fun definitions():List<ResidentialScene>?=runCatching{
         val raw=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().toSet()
         require(raw.size<=20)
-        raw.map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.map{scene->scene.name}.distinct().size==it.size)}
+        raw.map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{rows->
+            require(rows.map{scene->scene.name}.distinct().size==rows.size)
+            val spells=rows.mapNotNull{it.spellId}
+            require(spells.distinct().size==spells.size)
+        }
     }.getOrNull()
     fun status():String=synchronized(mutex){
         if(prefs.contains("id")&&!prefs.getBoolean("ready",false))"Registro incompleto ou anterior; nova autorização necessária."
@@ -110,7 +114,9 @@ internal class LightingScheduleVault(private val context:Context){
             val stored = definitions() ?: return@synchronized false
             if (stored != expected.sortedBy { it.name }) return@synchronized false
             val encoded = updated.map(ResidentialSceneStorage::encode).toSet()
-            require(updated.size <= 20 && encoded.size == updated.size && updated.map{it.name}.distinct().size==updated.size)
+            val spells=updated.mapNotNull{it.spellId}
+            require(updated.size <= 20 && encoded.size == updated.size && updated.map{it.name}.distinct().size==updated.size &&
+                spells.distinct().size==spells.size)
             if(!authorized())return@synchronized false
             val original=definitionPrefs.getStringSet("definitions",null)?.toSet()
             revoke()

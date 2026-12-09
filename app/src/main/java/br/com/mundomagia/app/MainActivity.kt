@@ -90,7 +90,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 val changed=protectedSessions.securityContext().profileId!=next
                 if(changed){
                     pendingReport=null;pendingReportUri=null
-                    stopAll()
+                    val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this@MainActivity),::closeLocalSessions)
+                    if(!stopped.local||!stopped.schedule){
+                        emergencyStatus="Troca de perfil recusada: revogação não confirmada. Confira os equipamentos e a programação."
+                        return
+                    }
                     stopEpoch=protectedSessions.bindProfile(next)
                 }
                 if(changed||audioProfileId!=next||(next!=null&&audioProfilePreferences==null&&audioProfileJob?.isActive!=true))loadProfileAudio(next)

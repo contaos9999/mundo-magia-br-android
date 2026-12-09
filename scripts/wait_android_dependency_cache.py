@@ -11,8 +11,11 @@ def candidate(event):
     pr=event["pull_request"]
     num=pr["number"]
     known = num in (10,20) and pr["head"]["ref"]=={10:"feat/advanced-independent",20:"feat/mmbr-fase-02b-02g"}.get(num)
-    phase05 = pr["head"]["ref"] == "feat/mmbr-phase05-essential" and pr["base"]["ref"] == "feat/mmbr-phase03-transport" and pr["base"]["repo"]["full_name"] == REPO and "ci:full" not in {x["name"] for x in pr["labels"]}
-    require((known or phase05) and pr["head"]["repo"]["full_name"]==REPO,"unexpected cache producer scope")
+    phase = (pr["head"]["ref"] in {"feat/mmbr-phase05-essential", "feat/mmbr-phase06-home"}
+             and pr["base"]["ref"] == "feat/mmbr-phase03-transport"
+             and pr["base"]["repo"]["full_name"] == REPO
+             and "ci:full" not in {x["name"] for x in pr["labels"]})
+    require((known or phase) and pr["head"]["repo"]["full_name"]==REPO,"unexpected cache producer scope")
     head=pr["head"]["sha"];base=pr["base"]["sha"]
     require(all(re.fullmatch("[0-9a-f]{40}",x) for x in (head,base)),"invalid candidate SHA")
     return num,head,base

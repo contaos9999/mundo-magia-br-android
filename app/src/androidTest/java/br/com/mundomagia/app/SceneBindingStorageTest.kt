@@ -15,6 +15,33 @@ class SceneBindingStorageTest {
         j.put("version",2);j.put("spell","nox")
         assertTrue(runCatching{ResidentialSceneStorage.decode(j.toString())}.isFailure)
     }
+    @Test fun duplicateSpellBindingsRejectedByPersistedSceneConsumer(){
+        val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val vault=LightingScheduleVault(ctx)
+        val prefs=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val before=prefs.getStringSet("definitions",null)?.toSet()
+        val scene=ResidentialScene("Luz A",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"UTC"),"lumos")
+        val duplicate=scene.copy(name="Luz B",steps=listOf(ResidentialStep("light.b",true)))
+        val valid=setOf(ResidentialSceneStorage.encode(scene))
+        val invalid=valid+ResidentialSceneStorage.encode(duplicate)
+        val token="synthetic-scene-contract".toCharArray()
+        try{
+            vault.revoke()
+            assertTrue(prefs.edit().putStringSet("definitions",valid).commit())
+            assertTrue(runCatching{vault.replaceSceneDefinitions(listOf(scene),listOf(scene,duplicate))}.isFailure)
+            assertEquals(valid,prefs.getStringSet("definitions",null))
+            assertTrue(prefs.edit().putStringSet("definitions",invalid).commit())
+            val plan=LightingSchedule(scene,600,setOf(1),System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+            assertFalse(vault.install(plan,token,"",vault.generation()){true})
+            assertFalse(vault.configured())
+            assertEquals(invalid,prefs.getStringSet("definitions",null))
+        }finally{
+            token.fill('\u0000');vault.revoke()
+            val edit=prefs.edit()
+            if(before==null)edit.remove("definitions")else edit.putStringSet("definitions",before)
+            edit.commit()
+        }
+    }
     @Test fun revokedGenerationCannotBeReinstalled(){
         val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val vault=LightingScheduleVault(ctx)

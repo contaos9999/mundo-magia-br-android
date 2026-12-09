@@ -252,7 +252,7 @@ internal object ResidentialSceneStorage {
     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
     Button(enabled=!busy,onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
     pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Column{
-        Text(s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
+        Text(s.name+" · "+s.provider.name+" · "+s.base+"\n"+s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
         if(s.requiresTvShutdownConfirmation()){
             Text("A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
             Row{Checkbox(tvShutdownConfirmed,{tvShutdownConfirmed=it});Text("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")}

@@ -13,7 +13,7 @@ permissions:
 env:
   MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
   MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
-  MMB_TRUSTED_ANDROID_CACHE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent') || (github.event.pull_request.number == 22 && github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.ref == 'feat/advanced-independent') || (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.repo.full_name == github.repository)) }}
+  MMB_TRUSTED_ANDROID_CACHE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent') || (github.event.pull_request.number == 22 && github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.ref == 'feat/advanced-independent') || ((github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
 jobs:
   ci-scope:
     # Always run: a skipped ancestor propagates to downstream jobs.
@@ -134,8 +134,8 @@ jobs:
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Validate narration package verifier
         run: python3 scripts/test_verify_packaged_narration.py
-      - name: Verify compiled inventory and reuse canonical F04 audio in F05
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      - name: Verify compiled inventory and reuse canonical F04 audio in F05/F06
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -145,7 +145,7 @@ jobs:
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Generate canonical offline narration once for this candidate
-        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -230,9 +230,9 @@ jobs:
     strategy:
       # Gesture First uses one campaign, with API 35 as the initial Android gate.
       fail-fast: ${{ github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' }}
-      max-parallel: ${{ (github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && 1 || 4 }}
+      max-parallel: ${{ (github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && 1 || 4 }}
       matrix:
-        api: ${{ fromJSON((github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && '[35,31,33,34]' || '[31,33,34,35]') }}
+        api: ${{ fromJSON((github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && '[35,31,33,34]' || '[31,33,34,35]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -248,10 +248,10 @@ jobs:
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
-          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && '-utp-v1' || '' }}
-      - name: Restore exact candidate build cache if F05 UTP cache is absent
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && '-utp-v1' || '' }}
+      - name: Restore exact candidate build cache if phase UTP cache is absent
         id: base-deps
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 25 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true' }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -280,8 +280,8 @@ jobs:
         run: |
           set -euo pipefail
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
-      - name: Resolve the known UTP dependency before starting F05 instrumentation
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 25 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && (matrix.api == 35 || steps.shared-deps.outputs.cache-hit != 'true') }}
+      - name: Resolve the known UTP dependency before starting phase instrumentation
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && (matrix.api == 35 || steps.shared-deps.outputs.cache-hit != 'true') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -324,7 +324,7 @@ jobs:
         run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@v2
         env:
-          MMB_GRADLE_OFFLINE: ${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}
+          MMB_GRADLE_OFFLINE: ${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}
           MMB_NARRATION_DIR: ${{ runner.temp }}/mmb-voice
         with:
           api-level: ${{ matrix.api }}
