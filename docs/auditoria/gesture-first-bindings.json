@@ -1037,6 +1037,174 @@
       "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
       "scope": "Guia a 200% de fonte, navegação por rótulos e ações semânticas; não é TalkBack humano.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-27-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+      "method": "sceneV3IdentityRevisionAndOwnershipRoundTrip",
+      "scope": "Persistência versionada de definição e perfil, não execução luz+TV.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-028",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+      "method": "sceneV3IdentityRevisionAndOwnershipRoundTrip",
+      "scope": "Codec v3 e recusa de versão futura/dados inválidos; demais provas do consumidor são separadas.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-090",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneBindingStorageTest",
+      "method": "persistedRevisionRejectsForeignEditAndRevokesOldSchedule",
+      "scope": "Revogação do agendamento após alteração de revisão e isolamento do proprietário.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-28-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "switchingProfileRevokesPersistedScheduleBeforeAnotherProfileCanUseIt",
+      "scope": "Revogação de autorização persistida durante troca real de perfil.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-010",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "switchingProfileRevokesPersistedScheduleBeforeAnotherProfileCanUseIt",
+      "scope": "Revogação de agenda em troca de perfil; não substitui laboratório de ocorrência ativa.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-29-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantCredentialVaultTest",
+      "method": "protectedVaultRejectsWrongProfileTargetVersionReplayAndRevokedKey",
+      "scope": "Keystore e escopo da credencial; sem HA externo.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-029",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.ResidentialSceneTest",
+      "method": "deliveredAdapterCannotSubstituteRouteOrRetryUncertainWrite",
+      "scope": "Entrega de adaptador HA ao consumidor M10, versão/rota inválida e envio incerto, porta fixture.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-030",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HueRevocationTest",
+      "method": "unavailablePrimaryRoutesDoNotPreventExplicitDirectHueAndNeverReplay",
+      "scope": "Entrega alternativa explícita a Hue com TLS real fixture, HA/Matter ausentes por condição controlada.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-012",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HueRevocationTest",
+      "method": "unavailablePrimaryRoutesDoNotPreventExplicitDirectHueAndNeverReplay",
+      "scope": "Caminho alternativo Hue com TLS e autorização distinta; não certifica fabricante físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-110",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HueRevocationTest",
+      "method": "unavailablePrimaryRoutesDoNotPreventExplicitDirectHueAndNeverReplay",
+      "scope": "Ausência de adaptador Matter e escolha explícita de rota Hue, sem fallback após envio incerto.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-033",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+      "method": "personalCatalogueAndCandidateVersionsFailClosed",
+      "scope": "Consumo de Candidate versão anterior/futura e versão atual em treino simulado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-034",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+      "method": "personalCatalogueAndCandidateVersionsFailClosed",
+      "scope": "Catálogo de conflitos ausente, inválido e incompatível; consumidor de domínio.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-036",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+      "method": "localPersonalEventRejectsWrongOriginProfileVersionAndReplay",
+      "scope": "Evento local válido e rejeição de versão, origem, perfil, geração, replay.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-011",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+      "method": "localPersonalEventRejectsWrongOriginProfileVersionAndReplay",
+      "scope": "Evento pessoal não admite origem física; prova de conflito complementar.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-122",
+      "stage": "jvm",
+      "classname": "br.com.mundomagia.domain.PersonalSpellTest",
+      "method": "localPersonalEventRejectsWrongOriginProfileVersionAndReplay",
+      "scope": "Bloqueio virtual de origem real; não comprova autorização de associação residencial personalizada.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-092",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+      "method": "reusedTlsConnectionStillChecksEachRequestAndRevocation",
+      "scope": "Regressão TLS keepalive de três pedidos autenticados em uma conexão, sem novo efeito após revogação; candidata.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-086",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+      "method": "m27ConsumesCurrentEditorSettingsFromRealDataStore",
+      "scope": "M12 entrega DataStore real e consumidor de editor M27 rejeita ausente/antigo/futuro; atualização de UI antes de persistir. Não prova efeitos físicos.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-087",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneEditorCapabilityTest",
+      "method": "m27ConsumesHaDeclaredCapabilityWithoutPretendingDeviceIsOnline",
+      "scope": "M27 recebe capacidade declarada HA versionada e recusa versão/rota/ações inválidas; sem alegação de disponibilidade real.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-088",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.SceneEditorCapabilityTest",
+      "method": "m27ConsumesDirectHueAndBrandRegistryCapabilitiesWithoutSubstitution",
+      "scope": "M27 recebe capacidades declaradas Hue/TV via registry, rejeita substituição e incompatibilidade; verificação de capacidade física continua no despacho.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-27-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+      "method": "savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions",
+      "scope": "Cena mista versionada por perfil persistida com autoridade real, capacidade declarada, releitura e execução positiva em FixturePort; não prova TV física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-30-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "unavailableEmbeddedMatterLeavesLocalTrainingUsable",
+      "scope": "APK sem SDK informa ausência e permite treino local na mesma jornada; não prova perda de hub físico.",
+      "coverage": "PARTIAL"
     }
   ]
 }

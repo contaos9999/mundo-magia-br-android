@@ -32,7 +32,7 @@ class GestureSpellSession private constructor(
         val last = trace.points.lastOrNull()?.t
         val gesture = LabGesture.entries.singleOrNull { it.id == candidate.spellId }
         return append(
-            gesture.takeIf { candidate.confidence in minimum..1.0 && trace.profile == context.profileId },
+            gesture?.takeIf { candidate.matches(it,minimum) && trace.profile == context.profileId },
             trace.source, first, last, now,
         )
     }

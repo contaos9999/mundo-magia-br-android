@@ -19,6 +19,7 @@ class LocalPreferencesStore internal constructor(private val store:DataStore<Pre
     private val reducedMotion=booleanPreferencesKey("reduced_motion")
     private fun decode(p:Preferences)=PreferencesSchema.decode(p[schema],p[sound],p[sensitivity],p[reducedMotion])
     suspend fun read():LocalPreferences=decode(store.data.first())
+    suspend fun readSceneEditorSettings():SceneEditorSettingsDelivery=SceneEditorSettingsDelivery(read())
     suspend fun save(value:LocalPreferences) {
         store.edit { p ->
             decode(p)

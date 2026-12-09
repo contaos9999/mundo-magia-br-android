@@ -226,13 +226,57 @@ class ResidentialSafetyMaterialTest{
         }finally{secret.fill('\u0000')}
     }
 
+    @Test fun savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions(){
+        val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=prefs.getStringSet("definitions",null)?.toSet()
+        val vault=LightingScheduleVault(context)
+        val profile=java.util.UUID.randomUUID().toString()
+        val a=ProtectedSessionAuthority{1000L}
+        a.bindProfile(profile)
+        val draft=scene.copy(steps=listOf(ResidentialStep("light.a",true),ResidentialStep("media_player.tv",true)),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=profile)
+        try{
+            vault.revoke()
+            assertTrue(prefs.edit().putStringSet("definitions",emptySet()).commit())
+            val capabilities=checkNotNull(ResidentialSceneEditorPolicy.delivery(draft))
+            assertTrue(ResidentialSceneEditorPolicy.admits(draft,capabilities))
+            assertEquals(listOf(SceneEditorDeviceKind.LIGHT,SceneEditorDeviceKind.TV),capabilities.actions.map{it.kind})
+            val editTarget=sceneEditTarget(emptyList(),listOf(draft))
+            val edit=checkNotNull(a.issue(a.generation(),ProtectedScope.SCENE_EDIT,editTarget,true,true))
+            assertTrue(vault.replaceSceneDefinitionsAuthorized(emptyList(),listOf(draft),a,edit,a.securityContext()))
+            a.revoke(edit)
+            val stored=ResidentialSceneStorage.decode(prefs.getStringSet("definitions",emptySet())!!.single())
+            assertEquals(draft,stored)
+            val port=FixturePort()
+            val target=residentialExecutionTarget(stored,false,"")
+            val grant=checkNotNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,target,true,true))
+            val live=a.securityContext()
+            val runner=ResidentialGrant(stored,1000)
+            val result=runner.executeDelivered(ResidentialAdapterDelivery.forScene(stored,port),true,true,{1001},{wall},
+                a,grant,false,"",live,active={true})
+            assertEquals(0,result.remaining)
+            assertEquals(listOf(HomeResult.CONFIRMED,HomeResult.CONFIRMED),result.steps.map{it.result.result})
+            assertEquals(listOf("light.a","media_player.tv"),port.writes)
+            assertEquals(true,port.state["light.a"]);assertEquals(true,port.state["media_player.tv"])
+            assertEquals(2,runner.executeDelivered(ResidentialAdapterDelivery.forScene(stored,port),true,true,{1002},{wall},
+                a,grant,false,"",live,active={true}).remaining)
+            assertEquals(2,port.writes.size)
+        }finally{
+            a.revokeAll();vault.revoke()
+            val restore=prefs.edit()
+            if(original==null)restore.remove("definitions")else restore.putStringSet("definitions",original)
+            restore.commit()
+        }
+    }
+
     @Test fun m27SceneEditorConsumesCentralPolicyBeforeChangingRealDefinitions(){
         val context=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val vault=LightingScheduleVault(context)
         val prefs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
         val original=prefs.getStringSet("definitions",null)?.toSet()
         val previous=listOf(scene)
-        val updated=listOf(scene.copy(name="Cena atualizada"))
+        val updated=listOf(scene.copy(name="Cena atualizada",definitionId=java.util.UUID.randomUUID().toString(),revision=1))
         val a=ProtectedSessionAuthority{1000L}
         val bound=sceneEditTarget(previous,updated)
         try{

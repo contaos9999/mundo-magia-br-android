@@ -60,7 +60,7 @@ internal class LightingScheduleVault(private val context:Context){
     private fun definitions():List<ResidentialScene>?=runCatching{
         val raw=context.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet()).orEmpty().toSet()
         require(raw.size<=20)
-        raw.map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(it.map{scene->scene.name}.distinct().size==it.size)}
+        raw.map(ResidentialSceneStorage::decode).sortedBy{it.name}.also{require(ResidentialDefinitions.valid(it))}
     }.getOrNull()
     fun status():String=synchronized(mutex){
         if(prefs.contains("id")&&!prefs.getBoolean("ready",false))"Registro incompleto ou anterior; nova autorização necessária."
@@ -95,11 +95,13 @@ internal class LightingScheduleVault(private val context:Context){
     }
     fun replaceSceneDefinitionsAuthorized(expected:List<ResidentialScene>,updated:List<ResidentialScene>,authority:ProtectedSessionAuthority,
         grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?):Boolean {
+        if(security==null||!ResidentialDefinitions.permitsEdit(expected,updated,security.profileId))return false
         val bound=sceneEditTarget(expected,updated)
         return replaceSceneDefinitions(expected,updated){authority.decisionForContext(grant,ProtectedScope.SCENE_EDIT,bound,security)==PolicyDecision.ALLOW}
     }
     fun installAuthorized(plan:LightingSchedule,secret:CharArray,cert:String,expectedGeneration:Long,
         authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?,active:()->Boolean):Boolean {
+        if(security==null||!plan.scene.ownedBy(security.profileId))return false
         val bound=scheduleInstallTarget(plan,cert)
         return install(plan,secret,cert,expectedGeneration){active()&&authority.decisionForContext(grant,ProtectedScope.SCHEDULE_INSTALL,bound,security)==PolicyDecision.ALLOW}
     }
@@ -110,7 +112,7 @@ internal class LightingScheduleVault(private val context:Context){
             val stored = definitions() ?: return@synchronized false
             if (stored != expected.sortedBy { it.name }) return@synchronized false
             val encoded = updated.map(ResidentialSceneStorage::encode).toSet()
-            require(updated.size <= 20 && encoded.size == updated.size && updated.map{it.name}.distinct().size==updated.size)
+            require(ResidentialDefinitions.valid(updated)&&encoded.size==updated.size)
             if(!authorized())return@synchronized false
             val original=definitionPrefs.getStringSet("definitions",null)?.toSet()
             revoke()
@@ -197,7 +199,7 @@ class LightingScheduleWorker(context:Context,params:WorkerParameters):Worker(con
                 override fun read(step:ResidentialStep)=if(bound())adapter.read(target) else null
                 override fun write(step:ResidentialStep)=bound()&&adapter.set(target,step.on)
             }
-            val result=ResidentialGrant(s,started).execute(true,true,port,SystemClock::elapsedRealtime,System::currentTimeMillis,active)
+            val result=ResidentialGrant(s,started).executeScheduledDelivery(ResidentialAdapterDelivery.forScene(s,port),SystemClock::elapsedRealtime,System::currentTimeMillis,active)
             val ok=result.remaining==0&&result.steps.singleOrNull()?.result?.result==HomeResult.CONFIRMED
             if(ok)vault.report(id,"Última ocorrência: estado confirmado.")
             else vault.revoke(id,"Ocorrência não confirmada; programação revogada, sem repetição.")

@@ -22,6 +22,7 @@ enum class ProtectedScope(val maximumMs:Long) {
     MATTER_LIGHT(120_000),
     HOME_ASSISTANT_READ(120_000),
     HOME_ASSISTANT_POWER(30_000),
+    HOME_ASSISTANT_CREDENTIAL(30_000),
     GOOGLE_HOME_ACCESS(120_000),
     GOOGLE_HOME_DISCOVER(30_000),
     GOOGLE_HOME_LIGHT_READ(30_000),
@@ -157,7 +158,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
             decisionForContext(old,ProtectedScope.CASTER_LAB,origin.target,origin.context)!=PolicyDecision.ALLOW||
             !intent.matchesLink(origin.context,connection,modelScope,modelVersion)||
             now<intent.issuedAt||now-intent.issuedAt>=PhysicalGestureIntent.CONFIRM_MS||
-            !scene.valid()||scene.spellId!=intent.spellId||!SceneSpellPolicy.allowed(scene,intent.spellId)||
+            !scene.valid()||(scene.identified()&&!scene.ownedBy(origin.context.profileId))||scene.spellId!=intent.spellId||!SceneSpellPolicy.allowed(scene,intent.spellId)||
             scene.requiresTvShutdownConfirmation()||!scene.window.permits(wall)||
             (scene.provider==SceneProvider.HUE&&!certificate.matches(Regex("[0-9a-fA-F]{64}"))))return null
         val target=residentialExecutionTarget(scene,false,certificate)
