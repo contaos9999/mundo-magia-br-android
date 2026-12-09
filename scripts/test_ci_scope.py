@@ -50,6 +50,13 @@ class ScopeTests(unittest.TestCase):
         self.assertIn("max-parallel: ${{ " + ordered + " && 1 || 4 }}", instrumented)
         self.assertIn("(github.event.pull_request.number == 22 || (" + phase05 + ")) && matrix.api != 35", instrumented)
         self.assertIn("steps.shared-deps.outputs.cache-hit == 'true'", instrumented)
+        fallback = instrumented.split("      - name: Restore exact candidate build cache if F05 UTP cache is absent\n",1)[1].split("      - uses: gradle/actions/setup-gradle@v4",1)[0]
+        self.assertIn("github.event.pull_request.number == 25",fallback)
+        self.assertIn("matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true'",fallback)
+        self.assertIn("fail-on-cache-miss: true",fallback)
+        self.assertNotIn("restore-keys:",fallback)
+        self.assertNotIn("-utp-v1",fallback)
+        self.assertIn("Resolve the known UTP dependency before starting F05 instrumentation",instrumented)
         self.assertIn("fail-fast: ${{ github.event.pull_request.head.ref == "
                       "'feat/mmbr-gesture-first' }}", instrumented)
         audit = workflow.split("  case-audit:\n", 1)[1]
