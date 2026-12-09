@@ -809,6 +809,30 @@ class HomeAssistantIntegrationTest {
         }finally{authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
     }
 
+    @Test fun tlsTemplatesShareTrustButNeverPoolsOrFixtureIdentities(){
+        val cert=HeldCertificate.Builder().commonName("template isolation fixture").rsa2048().build()
+        val a=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val b=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val first=HomeTlsClientTemplates.newBuilder(a).build()
+        val second=HomeTlsClientTemplates.newBuilder(a).build()
+        val separate=HomeTlsClientTemplates.newBuilder(b).build()
+        val system=HomeTlsClientTemplates.newBuilder(null).build()
+        val systemAgain=HomeTlsClientTemplates.newBuilder(null).build()
+        try{
+            assertSame(first.sslSocketFactory,second.sslSocketFactory)
+            assertNotSame(first.connectionPool,second.connectionPool)
+            assertNotSame(first.sslSocketFactory,separate.sslSocketFactory)
+            assertNotSame(first.sslSocketFactory,system.sslSocketFactory)
+            assertSame(system.sslSocketFactory,systemAgain.sslSocketFactory)
+            assertNotSame(system.connectionPool,systemAgain.connectionPool)
+            for(client in listOf(first,second,separate,system,systemAgain)){
+                assertEquals(0,client.connectionPool.connectionCount())
+                assertNull(client.cache)
+                assertSame(okhttp3.CookieJar.NO_COOKIES,client.cookieJar)
+            }
+        }finally{listOf(first,second,separate,system,systemAgain).forEach{it.connectionPool.evictAll()}}
+    }
+
     @Test fun reusedTlsConnectionStillChecksEachRequestAndRevocation(){
         HomeLowLatencySockets.createSocket().use{assertTrue(it.tcpNoDelay);assertFalse(it.isConnected)}
         val entity="light.mmb_pool_fixture"

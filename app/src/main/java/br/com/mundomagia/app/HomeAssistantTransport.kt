@@ -73,6 +73,30 @@ private class HomePhaseTrace:EventListener(){
     override fun responseHeadersEnd(call:Call,response:Response){responseHeadersMs=since(requestAt)}
 }
 
+/** Share only the TLS trust configuration and standard provider session context.
+ * Templates never dispatch calls, carry a token, use an HTTP cache or acquire a
+ * grant. Each transport receives a fresh connection pool and its own gate.
+ * Disposable fixture trust identities cannot share a context with production
+ * or with a distinct fixture. TLS resumption remains subject to the platform
+ * TLS implementation and hostname verification; never a residential permit.
+ */
+internal object HomeTlsClientTemplates{
+    private val production by lazy{OkHttpClient.Builder().build()}
+    private val fixtures=java.util.WeakHashMap<HandshakeCertificates,OkHttpClient>()
+    private fun template(fixture:HandshakeCertificates?):OkHttpClient{
+        if(fixture==null)return production
+        return synchronized(fixtures){
+            fixtures.getOrPut(fixture){
+                OkHttpClient.Builder()
+                    .sslSocketFactory(fixture.sslSocketFactory(),fixture.trustManager)
+                    .build()
+            }
+        }
+    }
+    fun newBuilder(fixture:HandshakeCertificates?):OkHttpClient.Builder=
+        template(fixture).newBuilder().connectionPool(ConnectionPool(1,5,TimeUnit.SECONDS))
+}
+
 /** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
 class HomeAssistantTransport internal constructor(
     private val token: CharArray,
@@ -95,7 +119,7 @@ class HomeAssistantTransport internal constructor(
     // enqueuing it with the central grant. No TLS handshake or blocking I/O under
     // the authority monitor. A request already accepted by the OS may take effect.
     private val client by lazy {
-        OkHttpClient.Builder()
+        HomeTlsClientTemplates.newBuilder(fixtureTls)
             .dispatcher(requestDispatcher)
             .socketFactory(HomeLowLatencySockets)
             .eventListenerFactory{call->call.request().tag(HomePhaseTrace::class.java)?:EventListener.NONE}
@@ -107,9 +131,8 @@ class HomeAssistantTransport internal constructor(
             .readTimeout(5, TimeUnit.SECONDS)
             .writeTimeout(5, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.SECONDS)
-            // A client belongs to one transport/credential, never a global pool.
+            // The template supplies a new pool for this transport/credential.
             // Reuse one idle connection briefly for the read/write/readback chain.
-            .connectionPool(ConnectionPool(1,5,TimeUnit.SECONDS))
             .addNetworkInterceptor { chain ->
                 // Even a server-requested HTTP follow-up (e.g. 503 Retry-After: 0)
                 // must never repeat a physical action.
@@ -117,7 +140,6 @@ class HomeAssistantTransport internal constructor(
                 if(!permitted() || once?.compareAndSet(false,true)!=true)throw IOException("Request not authorized")
                 chain.proceed(chain.request())
             }
-            .apply { fixtureTls?.let { sslSocketFactory(it.sslSocketFactory(),it.trustManager) } }
             .build()
     }
 
