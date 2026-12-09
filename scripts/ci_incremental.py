@@ -102,9 +102,13 @@ def context(diagnostics=None, native=False):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr = event.get("pull_request", {})
     head, base = pr.get("head", {}), pr.get("base", {})
-    # First F05 PR needs only binary reuse, not inherited application PASS.
-    initial_f05 = native and event.get("action") == "opened" and head.get("ref") == "feat/mmbr-phase05-essential" and base.get("ref") == "feat/mmbr-phase03-transport"
-    if event.get("action") != "synchronize" and not initial_f05:
+    # Initial phase PRs may recover verified native binaries, never application PASS.
+    initial_native = (native and event.get("action") == "opened"
+                      and (head.get("ref"), base.get("ref")) in {
+                          ("feat/mmbr-phase05-essential", "feat/mmbr-phase03-transport"),
+                          ("feat/mmbr-phase06-home", "feat/mmbr-phase03-transport"),
+                      })
+    if event.get("action") != "synchronize" and not initial_native:
         return refused("ACTION_NOT_SYNCHRONIZE")
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
         return refused("REPOSITORY_MISMATCH")

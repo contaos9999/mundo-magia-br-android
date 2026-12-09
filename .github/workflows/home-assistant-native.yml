@@ -54,6 +54,7 @@ jobs:
           name: home-assistant-android-evidence
           path: |
             homeassistant-provenance.txt
+            homeassistant-rnf06.txt
             alexa-ha-evidence.txt
             app/build/outputs/androidTest-results/connected/**/*.xml
           if-no-files-found: warn

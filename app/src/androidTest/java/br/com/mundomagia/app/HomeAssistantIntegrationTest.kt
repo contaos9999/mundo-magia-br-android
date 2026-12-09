@@ -251,6 +251,57 @@ class HomeAssistantIntegrationTest {
             assertEquals(initial + 2, commandCount())
             assertEquals("off", readback.read(endpoint))
             assertEquals("off", readback.read(other))
+
+            // RNF-06: independent positive samples over real HTTPS/HA with a
+            // software light and synthetic IMU. No human response time or physical LAN claim.
+            val durations = mutableListOf<Long>()
+            var attempted = 0
+            var uncertain = 0
+            try {
+                repeat(20) { index ->
+                    val direction = if (index % 2 == 0) 1 else -1
+                    val spell = if (direction > 0) "lumos" else "nox"
+                    val expected = if (direction > 0) "on" else "off"
+                    val scene = ResidentialSceneStorage.decode(ResidentialSceneStorage.encode(
+                        ResidentialScene("RNF06 $spell", SceneProvider.HA, base,
+                            listOf(ResidentialStep(endpoint.entity, direction > 0)),
+                            SceneWindow(0, 1439, "UTC"), spell)))
+                    val live = Session()
+                    try {
+                        attempted++
+                        val intent = live.intent(direction)
+                        val start = intent.issuedAt
+                        assertEquals(spell, intent.spellId)
+                        assertTrue(vault.verify(pin.copyOf()))
+                        val grant = checkNotNull(live.handoff(intent, scene, true))
+                        live.watch.close()
+                        val report = live.execute(scene, grant)
+                        val elapsed = SystemClock.elapsedRealtime() - start
+                        val observation = report.steps.singleOrNull()?.result
+                        if (observation != HomeObservation(HomeResult.CONFIRMED, expected)) uncertain++
+                        android.util.Log.i("MMBR_RNF06",
+                            "RNF06_SAMPLE index=${index + 1} spell=$spell elapsed_ms=$elapsed result=${observation?.result}")
+                        assertTrue(elapsed >= 0)
+                        assertEquals(HomeObservation(HomeResult.CONFIRMED, expected), observation)
+                        assertEquals(0, report.remaining)
+                        assertEquals(initial + 3 + index, commandCount())
+                        assertEquals(expected, readback.read(endpoint))
+                        assertEquals("off", readback.read(other))
+                        durations.add(elapsed)
+                    } finally { live.close() }
+                }
+            } finally {
+                val ordered = durations.sorted()
+                val p95 = if (ordered.isEmpty()) null else ordered[kotlin.math.ceil(ordered.size * .95).toInt() - 1]
+                val median = if (ordered.isEmpty()) null else
+                    (ordered[(ordered.size - 1) / 2].toDouble() + ordered[ordered.size / 2]) / 2.0
+                android.util.Log.i("MMBR_RNF06",
+                    "RNF06_SUMMARY adapter=HA transport=HTTPS_REST environment=emulator_software_light synthetic_imu=true " +
+                    "planned=20 attempted=$attempted confirmed=${ordered.size} failed=${attempted - ordered.size} " +
+                    "uncertain=$uncertain median_ms=$median p95_ms=$p95 worst_ms=${ordered.lastOrNull()} " +
+                    "virtual_target_met=${ordered.size == 20 && p95 != null && p95 <= 1000} " +
+                    "timeout_detail=not_exposed wake=not_applicable physical_claim=false")
+            }
         } finally {
             secret.fill('\u0000')
             pin.fill('\u0000')

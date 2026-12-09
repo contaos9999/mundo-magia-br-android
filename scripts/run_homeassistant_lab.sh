@@ -98,5 +98,17 @@ if [[ $# == 0 ]]; then
   PYTHONDONTWRITEBYTECODE=1 python3 integrations/alexa/https_lab.py \
     "$fixture/certificate.pem" "$fixture/key.pem" "$assets/mmb-ha-ci-token.txt" | tee alexa-ha-evidence.txt
 fi
+status=0
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon \
-  "-Pandroid.testInstrumentationRunnerArguments.class=$tests" "${runner_args[@]}"
+  "-Pandroid.testInstrumentationRunnerArguments.class=$tests" "${runner_args[@]}" || status=$?
+if [[ $# == 0 ]]; then
+  if ! adb logcat -d -v brief -s 'MMBR_RNF06:I' '*:S' > homeassistant-rnf06.txt; then
+    echo "RNF-06 log capture failed" >&2
+    [[ "$status" != 0 ]] || status=1
+  fi
+  if [[ "$status" == 0 ]] && ! grep -Fq 'RNF06_SUMMARY' homeassistant-rnf06.txt; then
+    echo "RNF-06 summary missing" >&2
+    status=1
+  fi
+fi
+exit "$status"
