@@ -232,7 +232,7 @@ class ResidentialSafetyMaterialTest{
         val prefs=context.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
         val original=prefs.getStringSet("definitions",null)?.toSet()
         val previous=listOf(scene)
-        val updated=listOf(scene.copy(name="Cena atualizada"))
+        val updated=listOf(scene.copy(name="Cena atualizada",definitionId=java.util.UUID.randomUUID().toString(),revision=1))
         val a=ProtectedSessionAuthority{1000L}
         val bound=sceneEditTarget(previous,updated)
         try{

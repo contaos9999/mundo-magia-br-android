@@ -3,6 +3,24 @@ import org.junit.Test
 import kotlin.test.*
 import java.time.Instant
 class ResidentialSceneTest {
+    @Test fun identifiedDefinitionsBindRevisionAndIsolateOwners(){
+        val owner=java.util.UUID.randomUUID().toString()
+        val other=java.util.UUID.randomUUID().toString()
+        val one=ResidentialScene("Luz A",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=owner)
+        val two=one.copy(name="Luz B",definitionId=java.util.UUID.randomUUID().toString(),ownerProfileId=other)
+        val changed=one.copy(name="Luz A revisada",revision=2)
+        assertTrue(ResidentialDefinitions.permitsEdit(listOf(one,two),listOf(changed,two),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one,two),listOf(changed),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one,two),listOf(changed,two),other))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one),listOf(changed.copy(revision=1)),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one),listOf(changed.copy(ownerProfileId=other)),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(emptyList(),listOf(changed),owner))
+        assertFalse(ResidentialDefinitions.valid(listOf(one,changed)))
+        assertNotEquals(residentialExecutionTarget(one,false,""),residentialExecutionTarget(changed,false,""))
+        assertNotEquals(residentialExecutionTarget(one,false,""),residentialExecutionTarget(one.copy(revision=2),false,""))
+    }
+
     private val scene=ResidentialScene("Luzes",SceneProvider.HA,"https://192.168.1.8",listOf(ResidentialStep("light.a",true),ResidentialStep("light.b",true)),SceneWindow(480,1320,"America/Bahia"))
     private val wall=Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()
     private class Port:ResidentialPort{

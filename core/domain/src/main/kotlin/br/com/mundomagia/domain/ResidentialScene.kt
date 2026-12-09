@@ -4,13 +4,21 @@ import java.net.URI
 
 enum class SceneProvider(val platform:String?=null) { HA, MATTER_HA("matter"), HUE, SAMSUNG_HA("samsungtv"), LG_WEBOS_HA("webostv"), ANDROID_TV_HA("androidtv_remote"), INDEPENDENT_MATTER, NATIVE_MATTER }
 data class ResidentialStep(val resource:String,val on:Boolean)
-data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow,val spellId:String?=null) {
+data class ResidentialScene(val name:String,val provider:SceneProvider,val base:String,val steps:List<ResidentialStep>,val window:SceneWindow,val spellId:String?=null,
+    val definitionId:String?=null,val revision:Int=0,val ownerProfileId:String?=null) {
+    /** Legacy definitions belong to the local parent context. An unversioned
+     * test/one-shot value is never silently adopted by a selected profile. */
+    fun ownedBy(profile:String?)=ownerProfileId==profile
+    fun identified()=definitionId!=null
+    private fun canonicalUuid(value:String)=runCatching{java.util.UUID.fromString(value).toString()==value}.getOrDefault(false)
     // An entity may refer to the TV that was displaying the duel even after
     // navigation closes its display grant. Fail conservatively for every TV
     // shutdown, rather than infer physical identity from unrelated transports.
     fun requiresTvShutdownConfirmation():Boolean=steps.any{!it.on&&
         (it.resource.startsWith("media_player.")||provider in setOf(SceneProvider.SAMSUNG_HA,SceneProvider.LG_WEBOS_HA,SceneProvider.ANDROID_TV_HA))}
     fun valid():Boolean {
+        if(definitionId==null){if(revision!=0||ownerProfileId!=null)return false}
+        else if(!canonicalUuid(definitionId)||revision<1||ownerProfileId?.let{!canonicalUuid(it)}==true)return false
         if(name.isBlank()||name.length>40||name.any{it.isISOControl()}||steps.size !in 1..6||steps.map{it.resource}.distinct().size!=steps.size)return false
         if(spellId!=null&&!SceneSpellPolicy.allowed(this,spellId))return false
         return steps.all { s -> when(provider) {
@@ -21,6 +29,28 @@ data class ResidentialScene(val name:String,val provider:SceneProvider,val base:
             SceneProvider.NATIVE_MATTER -> NativeMatterSceneTarget.parse(base,s.resource)!=null
             SceneProvider.HUE -> LightTarget.parse(LightProvider.PHILIPS_HUE,base,s.resource)?.let{it.base==base&&it.resource==s.resource}==true
         } }
+    }
+}
+/** Validation of the complete replacement; unchanged foreign records must be
+ * carried through exactly. This also rejects revision rollback and ID reuse. */
+object ResidentialDefinitions {
+    fun valid(rows:List<ResidentialScene>):Boolean {
+        val ids=rows.mapNotNull{it.definitionId}
+        val spells=rows.mapNotNull{it.spellId}
+        return rows.size<=20&&rows.all{it.valid()}&&rows.map{it.name}.distinct().size==rows.size&&
+            ids.distinct().size==ids.size&&spells.distinct().size==spells.size
+    }
+    fun permitsEdit(before:List<ResidentialScene>,after:List<ResidentialScene>,profile:String?):Boolean {
+        if(!valid(before)||!valid(after))return false
+        val removed=before.filterNot{it in after}
+        val added=after.filterNot{it in before}
+        if(removed.any{!it.ownedBy(profile)}||added.any{!it.ownedBy(profile)||!it.identified()})return false
+        return added.all{next->
+            val previous=before.singleOrNull{it.definitionId!=null&&it.definitionId==next.definitionId}
+            if(previous==null)next.revision==1
+            else previous.ownerProfileId==next.ownerProfileId&&previous.revision<Int.MAX_VALUE&&
+                next.revision==previous.revision+1
+        }
     }
 }
 object IndependentMatterEndpoint {
@@ -36,6 +66,7 @@ fun residentialExecutionTarget(scene:ResidentialScene,voice:Boolean,certificate:
     protectedActionTarget("residential-execution-v1",scene.name,scene.provider.name,scene.base,
         scene.window.startMinute.toString(),scene.window.endMinute.toString(),scene.window.zone,
         scene.spellId.orEmpty(),voice.toString(),certificate.lowercase(),scene.steps.size.toString(),
+        scene.definitionId.orEmpty(),scene.revision.toString(),scene.ownerProfileId.orEmpty(),
         *scene.steps.flatMap{listOf(it.resource,it.on.toString())}.toTypedArray())
 
 data class SceneStepResult(val step:ResidentialStep,val result:HomeObservation)
@@ -55,7 +86,7 @@ class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
         grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
         tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution {
         val target=residentialExecutionTarget(scene,voice,certificate)
-        if(consumed||!pin||!confirmed||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
+        if(consumed||!pin||!confirmed||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
             !authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context))
             return SceneExecution(emptyList(),scene.steps.size)
         return execute(pin,confirmed,port,monotonic,wall){

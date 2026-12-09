@@ -42,6 +42,20 @@ class SceneBindingStorageTest {
             edit.commit()
         }
     }
+    @Test fun sceneV3IdentityRevisionAndOwnershipRoundTrip(){
+        val owner=java.util.UUID.randomUUID().toString()
+        val id=java.util.UUID.randomUUID().toString()
+        val legacy=ResidentialScene("Luz",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"UTC"))
+        val scene=legacy.copy(definitionId=id,revision=1,ownerProfileId=owner)
+        val raw=ResidentialSceneStorage.encode(scene)
+        assertEquals(scene,ResidentialSceneStorage.decode(raw))
+        assertEquals(legacy,ResidentialSceneStorage.decode(ResidentialSceneStorage.encode(legacy)))
+        assertFalse(legacy.ownedBy(owner))
+        for(bad in listOf(JSONObject(raw).put("revision",0),JSONObject(raw).put("revision","1"),
+            JSONObject(raw).put("version",4),JSONObject(raw).put("id","not-uuid"),JSONObject(raw).put("owner",1))){
+            assertTrue(runCatching{ResidentialSceneStorage.decode(bad.toString())}.isFailure)
+        }
+    }
     @Test fun revokedGenerationCannotBeReinstalled(){
         val ctx=androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         val vault=LightingScheduleVault(ctx)

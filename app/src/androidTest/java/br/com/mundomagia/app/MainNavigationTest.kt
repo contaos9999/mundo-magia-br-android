@@ -486,7 +486,8 @@ class MainNavigationTest {
         val records=ctx.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
         val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
         val scene=ResidentialScene("Agenda perfil",SceneProvider.HA,"https://192.168.1.8",
-            listOf(ResidentialStep("light.profile_fixture",true)),SceneWindow(0,1439,"UTC"))
+            listOf(ResidentialStep("light.profile_fixture",true)),SceneWindow(0,1439,"UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=first)
         val secret="isolated-profile-fixture".toCharArray()
         fun choose(name:String){
             compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
