@@ -112,7 +112,54 @@ F04_CONTRACT_EQUIVALENCE = {
     "core/domain/src/test/kotlin/br/com/mundomagia/domain/LocalTutorTest.kt": ("3543dfe914ca8f0f399bb3eb154d6ba7c7fd0566", "6e50f0ccede1ea77b3ab5bf8ad27e34cf793133b"),
     "docs/auditoria/gesture-first-bindings.json": ("ca17d7e271fddfca3c3643f0520b74ffa4b07cfc", "6423ec48872f2221732dd6e019606589cce26d69"),
 }
+# Exact F05 accessibility-only transition: modifier dimensions/imports in three
+# Compose panels. No persisted fields, fixture logic, SDK or dependency graph
+# changes. Matter instrumentation does not launch or inspect these panels.
+# Android and packaged narration must still run on the corrected UI.
+F05_TOUCH_TARGET_EQUIVALENCE = {
+    "app/src/main/java/br/com/mundomagia/app/LocalBackupPanel.kt": ("9696398dc7e4a3ae9b9d04c6948120d48b211e8b", "0f62e66393c966badb09a18ecbdf400f0846b399"),
+    "app/src/main/java/br/com/mundomagia/app/IndependentV1Panel.kt": ("c2d4523d3300429aaa53651ff90a0a44da50b397", "eb8a888c2d9d6a6b7738aeb68708ca94b1c1606e"),
+    "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt": ("1826e2a35669b5b03ec0415300c1bc54355d7454", "0000bc26987d68087f5b58e7e38a71b6789cd2d9"),
+}
+# Exact, reviewed F05 directed contract transition. Historical harness invokes
+# unchanged raw LocalBackup.export/restore and unchanged Room/DAO/repository.
+# New ProfileContext checks apply to interactive authorized wrappers, tested
+# separately against real Room/backup. No persisted schema or Maven change.
+# Matter application tests use GestureSpellSession, so NOT exempted. Android,
+# narration, CodeQL and Gitleaks must still execute. Only these exact blobs/modes
+# are projected; unreviewed future changes remain material.
+F05_ESSENTIAL_EQUIVALENCE = {
+    "app/src/androidTest/java/br/com/mundomagia/app/EssentialContractMaterialTest.kt": (None, "954219b5d8231fd687dd4a2eaa5a65955dea2f22"),
+    "app/src/androidTest/java/br/com/mundomagia/app/EssentialIdleMaterialTest.kt": (None, "07eba9f994fc61094a8e71184f9f1bccf5fe98b1"),
+    "app/src/main/java/br/com/mundomagia/app/AccessibleControls.kt": ("b3191d1b3e8c129685dfdbda8e0eea17bd090dfc", "f83c19d44f21fa32daed736bd82ef958ebb024e1"),
+    "app/src/main/java/br/com/mundomagia/app/BleLab.kt": ("65b0095063cb69a789c24f4f19d137c5b11aaeda", "b7119a80240a960d5d8a5946fbc6d4f6133f9cc0"),
+    "app/src/main/java/br/com/mundomagia/app/CasterLab.kt": ("9d8359e4f5eb2e9af4556043b74be0863ae8f8b0", "4997426a819dbf4455308783882b85e0f88a1eee"),
+    "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt": ("0000bc26987d68087f5b58e7e38a71b6789cd2d9", "496f2f071930bd85fbf0398d91abb0019ee74409"),
+    "app/src/main/java/br/com/mundomagia/app/EssentialTheme.kt": (None, "4cdfeeac41481eb8e703d512ae76244b50744017"),
+    "app/src/main/java/br/com/mundomagia/app/IndependentV1Panel.kt": ("eb8a888c2d9d6a6b7738aeb68708ca94b1c1606e", "55b21cf5bb50fe7917a22acc61ac0fb19dfb062c"),
+    "app/src/main/java/br/com/mundomagia/app/LocalBackup.kt": ("e26008650b0f6f8c68518566d63ecf71f1358e25", "17a05c6d90c2edf1da5af103091bb363b7c44cb5"),
+    "app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt": ("771c403aa1bdb47127ee4de4da6cf3f8be814c45", "fe0e3a3e4190dfc4386efff13a787af78707bebd"),
+    "app/src/main/java/br/com/mundomagia/app/MainActivity.kt": ("6a188c819ef3e0056bff6895370e633205568d8e", "2ba4ae7cf7eff63ea6f025fe4c2f74b37fa6c5bf"),
+    "app/src/main/java/br/com/mundomagia/app/ProfileScope.kt": ("b70af6065eafa91d9a7f34b5f6cef7a0dd133351", "ce06e94a82ec016445105a9b99ac16eb8ad328cf"),
+    "app/src/main/java/br/com/mundomagia/app/VirtualSpellInputPanel.kt": ("69b066896d468593fedd677b8c42eccca31a084c", "18e57d5e16589f69d586057407951934ac49eb0d"),
+    "app/src/narrationAndroidTest/java/br/com/mundomagia/app/PackagedNarrationTest.kt": ("1e439027b766747c1bc510e41a2720e6eb22cfb4", "3c3092f0702543d9ff51ae9401d84718f2f6941b"),
+    "core/domain/src/main/kotlin/br/com/mundomagia/domain/CataloguePractice.kt": ("50d62af688707faf95525baf4faa7820a72bfa71", "2d438268cbc28e7d4db16740b4a0703589352386"),
+    "core/domain/src/main/kotlin/br/com/mundomagia/domain/EssentialContracts.kt": (None, "ff0974124eaa52c664e5f7ed9c760fbe72bb8da9"),
+    "core/domain/src/main/kotlin/br/com/mundomagia/domain/GestureSpellSession.kt": ("9f7115ccc43175311457cf7696d571af45877a5f", "11cc156ae735e7a8cf902876d77ad85d19fc4d2d"),
+    "core/domain/src/main/kotlin/br/com/mundomagia/domain/NarrationContent.kt": ("5ed7fee7f6ac1e16bfa1cd7e7c15e1d952f9fc09", "278242bd476018301ead589ef6370e6ad2939942"),
+    "core/domain/src/test/kotlin/br/com/mundomagia/domain/EssentialContractsTest.kt": (None, "31a5c748e98fc6a3e054767ea92c2f26289a6901"),
+}
 def scoped_entry(lab, name, meta, path):
+    if lab in {"historical-upgrade", "security"} and name in F05_ESSENTIAL_EQUIVALENCE:
+        old,new=F05_ESSENTIAL_EQUIVALENCE[name]
+        if meta==("100644 blob "+new).encode():
+            if old is None:
+                return None
+            meta=("100644 blob "+old).encode()
+    if lab in {"historical-upgrade", "security", "matter-android-sdk"} and name in F05_TOUCH_TARGET_EQUIVALENCE:
+        old,new=F05_TOUCH_TARGET_EQUIVALENCE[name]
+        if meta==("100644 blob "+new).encode():
+            meta=("100644 blob "+old).encode()
     if lab in {"historical-upgrade", "security"} and name in F04_CONTRACT_EQUIVALENCE:
         old,new=F04_CONTRACT_EQUIVALENCE[name]
         if meta==("100644 blob "+new).encode():
@@ -138,7 +185,9 @@ def material_signature(ref, lab, allowed):
         elif name in ROUTING or name in WORKFLOWS or allowed(name):
             continue
         else:
-            h.update(scoped_entry(lab,name,meta,path)+b"\0")
+            projected=scoped_entry(lab,name,meta,path)
+            if projected is not None:
+                h.update(projected+b"\0")
     if own not in seen:
         raise ValueError("missing workflow")
     return h.hexdigest()

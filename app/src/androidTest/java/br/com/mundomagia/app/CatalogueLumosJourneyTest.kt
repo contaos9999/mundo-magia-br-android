@@ -9,6 +9,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -89,5 +93,39 @@ class CatalogueLumosJourneyTest {
             db.close()
             context.deleteDatabase(name)
         }
+    }
+
+    @Test fun explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val profile=UUID.randomUUID().toString()
+        val db=Room.inMemoryDatabaseBuilder(context,LocalDatabase::class.java).build()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val epoch=mutableIntStateOf(authority.bindProfile(profile))
+        val speech=LocalSpeechLab(context,authority)
+        fun stop(){epoch.intValue=authority.revokeAll()}
+        fun click(label:String)=compose.onNodeWithText(label).performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        try{
+            runBlocking{db.dao().createProfile(ProfileRow(profile,"Aprendiz","LEFT"))}
+            compose.setContent{
+                val density=LocalDensity.current.density
+                CompositionLocalProvider(LocalDensity provides Density(density,2f)){
+                    MaterialTheme{
+                        Column(Modifier.verticalScroll(rememberScrollState())){
+                            CataloguePracticePanel(checkNotNull(SpellBook.byId("lumos")),profile,speech,epoch.intValue,::stop,.85,authority){practice,id,security->
+                                ProfileSnapshots.recordGuideAuthorized(db,practice,id,authority,security)
+                            }
+                        }
+                    }
+                }
+            }
+            compose.runOnIdle{speech.applyPreferences(LocalPreferences(sound=false,reducedMotion=true))}
+            compose.onNodeWithText("Ouvir instruções do Aprendiz").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText("Alternativa por botões (sem reconhecimento)").performScrollTo().assertHasClickAction().performClick()
+            click("Iniciar prática do feitiço")
+            compose.onNodeWithText("Próxima etapa: cima").performScrollTo().assertIsDisplayed()
+            click("Escolher cima")
+            compose.onNodeWithText("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.").performScrollTo().assertIsDisplayed()
+            assertEquals(0,runBlocking{db.dao().attempts(profile)})
+        }finally{compose.runOnIdle{speech.close()};db.close()}
     }
 }

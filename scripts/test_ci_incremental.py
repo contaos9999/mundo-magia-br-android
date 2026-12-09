@@ -133,6 +133,17 @@ class ImpactTests(unittest.TestCase):
         self.assertFalse(artifacts_valid("offline-narration",[dict(a,expired=True)],jobs))
         self.assertFalse(artifacts_valid("offline-narration",[dict(a,digest="")],jobs))
         self.assertFalse(material_jobs("historical-upgrade",[{"name":"build-versions","conclusion":"success"}]))
+    def test_selective_historical_rejects_wrong_scope_or_incomplete_jobs(self):
+        from ci_incremental import historical_selective_proof
+        ctx=(25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport","b"*40,"c"*40)
+        run={"id":100,"status":"completed","run_attempt":1,"path":".github/workflows/ci-specialized.yml"}
+        proof={"job":10,"checkout":"d"*40}
+        with patch("ci_incremental.api") as call:
+            self.assertFalse(historical_selective_proof(run,[],[],proof,(26,*ctx[1:])))
+            self.assertFalse(historical_selective_proof(dict(run,run_attempt=2),[],[],proof,ctx))
+            self.assertFalse(historical_selective_proof(run,[{"id":10,"name":"build-versions","conclusion":"success"}],[],proof,ctx))
+            call.assert_not_called()
+
     def test_omitted_gate_is_not_a_producer_or_a_failure(self):
         self.assertFalse(is_material_job("android","ci-scope"))
         self.assertTrue(is_material_job("android","android-instrumented (35)"))
@@ -145,6 +156,24 @@ class ImpactTests(unittest.TestCase):
         with patch("ci_incremental.api") as call:
             self.assertFalse(explicit_omission("security",run,ctx,[{"name":"dependency-scan","conclusion":"success"}]))
             call.assert_not_called()
+    def test_f05_failed_narration_does_not_erase_verified_omission(self):
+        ctx=(25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport","b"*40,"c"*40)
+        run={"id":100,"status":"completed","conclusion":"failure","path":".github/workflows/ci-specialized.yml","head_sha":"a"*40}
+        raw=[{"name":"scope","conclusion":"success"},{"name":"matter-android-sdk","conclusion":"skipped"},
+             {"name":"offline-narration / generate-and-verify","conclusion":"failure"}]
+        with patch("ci_incremental.api",return_value={"total_count":0,"artifacts":[]}) as call:
+            self.assertFalse(explicit_omission("matter-android-sdk",run,ctx,[],raw))
+            call.assert_called_once()
+        for bad in (raw[:2],[dict(raw[0],conclusion="failure"),*raw[1:]],
+                    [raw[0],dict(raw[1],conclusion="failure"),raw[2]]):
+            with patch("ci_incremental.api") as call:
+                self.assertFalse(explicit_omission("matter-android-sdk",run,ctx,[],bad))
+                call.assert_not_called()
+        with patch("ci_incremental.api") as call:
+            self.assertFalse(explicit_omission("matter-android-sdk",run,(26,*ctx[1:]),[],raw))
+            self.assertFalse(explicit_omission("offline-narration",run,ctx,[],raw))
+            call.assert_not_called()
+
     def test_exact_workspace_safe_directory_and_git_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp).resolve()

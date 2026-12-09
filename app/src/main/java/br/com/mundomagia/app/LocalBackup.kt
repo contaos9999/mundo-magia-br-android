@@ -9,18 +9,21 @@ import java.util.UUID
 data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>,val school:List<SchoolCreditRow>,val duels:List<DuelResultRow>,val adventures:List<AdventureProgressRow>,val games:List<MiniGameProgressRow>,val spells:List<PersonalSpellRow>,val practicePreferences:List<ProfilePracticeRow>)
 
 object LocalBackup {
-    private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?) =
+    private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?,delivery:ProfileContextDelivery?) =
+        delivery?.matches(security,security?.profileId,allowGlobal=true)==true&&
         authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
     /** A fresh local context is required after the external document picker returns. */
-    suspend fun exportAuthorized(db:LocalDatabase,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):ByteArray?{
-        if(!permits(authority,security))return null
+    suspend fun exportAuthorized(db:LocalDatabase,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,security)):ByteArray?{
+        if(!permits(authority,security,delivery))return null
         val encrypted=export(db,password)
-        if(!permits(authority,security)){encrypted.fill(0);return null}
+        if(!permits(authority,security,delivery)){encrypted.fill(0);return null}
         return encrypted
     }
-    suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?):Int?{
-        if(!permits(authority,security))return null
-        return try{restoreChecked(db,file,password){permits(authority,security)}}catch(_:RevokedBackup){null}
+    suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,security)):Int?{
+        if(!permits(authority,security,delivery))return null
+        return try{restoreChecked(db,file,password){permits(authority,security,delivery)}}catch(_:RevokedBackup){null}
     }
     private class RevokedBackup:IllegalStateException()
 
@@ -54,7 +57,7 @@ object LocalBackup {
         validate(data)
         fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
         return JSONObject().apply{
-            put("schema",7)
+            put("schema",8)
             put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
             put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
             put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
@@ -62,13 +65,24 @@ object LocalBackup {
             put("adventures",arr(data.adventures.map{JSONObject().put("profileId",it.profileId).put("story",it.story).put("version",it.version).put("node",it.node).put("paused",it.paused)}))
             put("games",arr(data.games.map{JSONObject().put("profileId",it.profileId).put("kind",it.kind).put("rounds",it.rounds).put("paused",it.paused)}))
             put("spells",arr(data.spells.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("name",it.name).put("normalizedName",it.normalizedName).put("firstGesture",it.firstGesture).put("secondGesture",it.secondGesture).put("effect",it.effect)}))
-            put("practicePreferences",arr(data.practicePreferences.map{JSONObject().put("profileId",it.profileId).put("version",it.version).put("modality",it.modality).put("sensitivity",it.sensitivity)}))
+            put("practicePreferences",arr(data.practicePreferences.map{JSONObject().put("profileId",it.profileId).put("version",ProfilePracticeSchema.VERSION).put("modality",it.modality).put("sensitivity",it.sensitivity).put("sound",it.sound)}))
             put("duels",arr(data.duels.map{JSONObject().put("matchId",it.matchId).put("firstId",it.firstId).put("secondId",it.secondId).put("outcome",it.outcome).put("completedAt",it.completedAt)}))
         }.toString().toByteArray(Charsets.UTF_8)
     }
+    /** Reject coercion and unexpected nested data before opening the import transaction. */
+    private fun fields(row:JSONObject,strings:Set<String>,ints:Set<String> = emptySet(),
+        longs:Set<String> = emptySet(),booleans:Set<String> = emptySet()){
+        require(row.keys().asSequence().toSet()==strings+ints+longs+booleans)
+        require(strings.all{row.get(it) is String})
+        require(ints.all{row.get(it) is Int})
+        require(longs.all{val value=row.get(it);value is Int||value is Long})
+        require(booleans.all{row.get(it) is Boolean})
+    }
     private fun decode(bytes:ByteArray):BackupData {
-        val root=JSONObject(bytes.toString(Charsets.UTF_8))
-        val version=root.getInt("schema");require(version in 1..7)
+        val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        val root=JSONObject(text)
+        require(root.get("schema") is Int)
+        val version=root.getInt("schema");require(version in 1..8)
         val keys=setOf("schema","profiles","attempts","favorites")+(if(version>=2)setOf("school") else emptySet())+(if(version>=3)setOf("duels") else emptySet())+(if(version>=4)setOf("adventures") else emptySet())+(if(version>=5)setOf("games") else emptySet())+(if(version>=6)setOf("spells") else emptySet())+(if(version>=7)setOf("practicePreferences") else emptySet())
         require(root.keys().asSequence().toSet()==keys)
         fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
@@ -76,18 +90,20 @@ object LocalBackup {
             return (0 until a.length()).map{read(a.getJSONObject(it))}
         }
         val data=BackupData(
-            list("profiles",100){ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
-            list("attempts",10000){PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
-            list("favorites",5200){FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
-            if(version>=2)list("school",2800){SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
-            if(version>=3)list("duels",10000){DuelResultRow(it.getString("matchId"),it.getString("firstId"),it.getString("secondId"),it.getString("outcome"),it.getLong("completedAt"))} else emptyList(),
-            if(version>=4)list("adventures",400){AdventureProgressRow(it.getString("profileId"),it.getString("story"),it.getInt("version"),it.getString("node"),it.getBoolean("paused"))} else emptyList(),
-            if(version>=5)list("games",300){MiniGameProgressRow(it.getString("profileId"),it.getString("kind"),it.getInt("rounds"),it.getBoolean("paused"))} else emptyList(),
-            if(version>=6)list("spells",3000){PersonalSpellRow(it.getString("id"),it.getString("profileId"),it.getString("name"),it.getString("normalizedName"),it.getString("firstGesture"),it.getString("secondGesture"),it.getString("effect"))} else emptyList(),
+            list("profiles",100){fields(it,setOf("id","nickname","handedness"));ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
+            list("attempts",10000){fields(it,setOf("id","profileId","gestureId"),longs=setOf("createdAt"),booleans=setOf("accepted","simulated"));PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
+            list("favorites",5200){fields(it,setOf("profileId","spellId"));FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
+            if(version>=2)list("school",2800){fields(it,setOf("profileId","lessonId"),ints=setOf("rulesVersion"),longs=setOf("completedAt"));SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
+            if(version>=3)list("duels",10000){fields(it,setOf("matchId","firstId","secondId","outcome"),longs=setOf("completedAt"));DuelResultRow(it.getString("matchId"),it.getString("firstId"),it.getString("secondId"),it.getString("outcome"),it.getLong("completedAt"))} else emptyList(),
+            if(version>=4)list("adventures",400){fields(it,setOf("profileId","story","node"),ints=setOf("version"),booleans=setOf("paused"));AdventureProgressRow(it.getString("profileId"),it.getString("story"),it.getInt("version"),it.getString("node"),it.getBoolean("paused"))} else emptyList(),
+            if(version>=5)list("games",300){fields(it,setOf("profileId","kind"),ints=setOf("rounds"),booleans=setOf("paused"));MiniGameProgressRow(it.getString("profileId"),it.getString("kind"),it.getInt("rounds"),it.getBoolean("paused"))} else emptyList(),
+            if(version>=6)list("spells",3000){fields(it,setOf("id","profileId","name","normalizedName","firstGesture","secondGesture","effect"));PersonalSpellRow(it.getString("id"),it.getString("profileId"),it.getString("name"),it.getString("normalizedName"),it.getString("firstGesture"),it.getString("secondGesture"),it.getString("effect"))} else emptyList(),
             if(version>=7)list("practicePreferences",100){
-                require(it.keys().asSequence().toSet()==setOf("profileId","version","modality","sensitivity"))
-                require(it.get("version") is Int)
-                ProfilePracticeRow(it.getString("profileId"),it.getInt("version"),it.getString("modality"),it.getString("sensitivity"))
+                val legacy=version==7
+                fields(it,setOf("profileId","modality","sensitivity"),ints=setOf("version"),
+                    booleans=if(legacy)emptySet() else setOf("sound"))
+                require(it.getInt("version")==if(legacy)1 else ProfilePracticeSchema.VERSION)
+                ProfilePracticeRow(it.getString("profileId"),it.getInt("version"),it.getString("modality"),it.getString("sensitivity"),if(legacy)true else it.getBoolean("sound"))
             }else emptyList()
         )
         validate(data);return data

@@ -80,4 +80,39 @@ class PackagedNarrationTest{
             }
         }finally{instrumentation.runOnMainSync{lab?.close()}}
     }
+    @Test fun versionedSpellAndGuidePromptsPlayActualPackagedAudioAndRejectIncompatibleDelivery(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val authority=ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
+        authority.bindProfile("prompt-contract")
+        val security=authority.securityContext()
+        val spell=checkNotNull(SpellBook.byId("lumos"))
+        var lab:LocalSpeechLab?=null
+        try{
+            instrumentation.runOnMainSync{
+                lab=LocalSpeechLab(context,authority).also{it.applyPreferences(LocalPreferences(sound=true))}
+            }
+            for(prompt in listOf(NarrationContent.spellPrompt(spell),NarrationContent.guidePrompt(spell))){
+                instrumentation.runOnMainSync{
+                    val speech=checkNotNull(lab)
+                    for(bad in listOf(null,prompt.copy(schemaVersion=0),prompt.copy(schemaVersion=2),prompt.copy(text="Incorreto"))){
+                        speech.speakPromptAuthorized(bad,security)
+                        assertTrue(speech.acquisitionIdle())
+                    }
+                    if(prompt.contentId.startsWith("spell:"))speech.speak(spell) else speech.speakGuide(spell)
+                }
+                val deadline=android.os.SystemClock.elapsedRealtime()+5000
+                var playing=false
+                while(!playing&&android.os.SystemClock.elapsedRealtime()<deadline){
+                    instrumentation.runOnMainSync{
+                        val speech=checkNotNull(lab)
+                        playing=speech.speaking&&speech.status.startsWith("Narração pré-gerada offline")
+                    }
+                    if(!playing)Thread.sleep(25)
+                }
+                assertTrue("Conteúdo não reproduzido pelo MediaPlayer: "+prompt.contentId,playing)
+                instrumentation.runOnMainSync{checkNotNull(lab).stop();assertTrue(checkNotNull(lab).acquisitionIdle())}
+            }
+        }finally{instrumentation.runOnMainSync{lab?.close()}}
+    }
 }

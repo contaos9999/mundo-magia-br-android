@@ -59,7 +59,7 @@ class ProfilePracticeBackupTest{
         val pass="senha teste de preferências".toCharArray()
         try{
             val legacy=ProfilePracticeStore(PreferenceDataStoreFactory.create(scope=CoroutineScope(Dispatchers.IO+job),produceFile={file}))
-            val first=ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.VERY_STRICT)
+            val first=ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.VERY_STRICT,sound=false)
             val second=ProfilePracticePreferences(PracticeModality.TOUCH,Sensitivity.STRICT)
             src.dao().createProfile(ProfileRow(p,"Primeiro","LEFT"))
             src.dao().createProfile(ProfileRow(q,"Segundo","RIGHT"))

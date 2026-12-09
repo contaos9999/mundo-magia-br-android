@@ -24,7 +24,7 @@ class ProfilePracticePreferencesTest{
             val global=LocalPreferences(false,Sensitivity.STRICT,true)
             LocalPreferencesStore(ds).save(global)
             assertEquals(ProfilePracticePreferences(),store.read(a))
-            val first=ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.VERY_STRICT)
+            val first=ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.VERY_STRICT,sound=false)
             val second=ProfilePracticePreferences(PracticeModality.TOUCH,Sensitivity.STANDARD)
             store.save(a,first);store.save(b,second)
             assertEquals(global,LocalPreferencesStore(ds).read())
@@ -39,6 +39,11 @@ class ProfilePracticePreferencesTest{
             assertTrue(runCatching{profiles.read(a)}.isFailure)
             assertTrue(runCatching{profiles.save(a,second)}.isFailure)
             assertEquals(second,profiles.read(b));assertEquals(global,LocalPreferencesStore(reopened).read())
+            assertFalse(ProfileAudioPolicy.allows(true,a,a,first))
+            assertTrue(ProfileAudioPolicy.allows(true,b,b,second))
+            assertFalse(ProfileAudioPolicy.allows(false,b,b,second))
+            assertFalse(ProfileAudioPolicy.allows(true,b,a,second))
+            assertFalse(ProfileAudioPolicy.allows(true,b,b,null))
         }finally{job1.cancelAndJoin();job2.cancelAndJoin();file.delete()}
         Unit
     }

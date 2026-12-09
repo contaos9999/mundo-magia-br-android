@@ -877,6 +877,166 @@
       "method": "versionedGestureCandidateCannotAdvanceGuideOrCreateCompletedTraceWhenUnsupported",
       "scope": "Consumidor CataloguePractice real: rejeição de candidato ausente, esquema 0/negativo/futuro, gesto incorreto e confiança inválida, sem avanço ou traço completado; produtor atual aceito uma única vez.",
       "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-35-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.LocalBackupTest",
+      "method": "authenticatedMalformedRowsAndLateCollisionNeverMutateDestination",
+      "scope": "Tipos exatos e chaves de linhas autenticadas, colisão tardia com rollback Room; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-101",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.LocalBackupTest",
+      "method": "authenticatedMalformedRowsAndLateCollisionNeverMutateDestination",
+      "scope": "Rejeição de coerção e campos não previstos; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-099",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.LocalBackupTest",
+      "method": "authenticatedMalformedRowsAndLateCollisionNeverMutateDestination",
+      "scope": "Rejeição de linha e rollback sem alterar outro perfil; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-14",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.LocalBackupTest",
+      "method": "authenticatedMalformedRowsAndLateCollisionNeverMutateDestination",
+      "scope": "Colisão após criação de perfil e preservação transacional; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-38-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.AccessibleControlsTest",
+      "method": "settingsLabelsAreSingleInteractiveTargetsAtDoubleFontScale",
+      "scope": "Rótulos, alvos 48dp e estado semântico em fonte 200%; não é TalkBack humano.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-103",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.AccessibleControlsTest",
+      "method": "settingsLabelsAreSingleInteractiveTargetsAtDoubleFontScale",
+      "scope": "Configurações consumidas pela interface acessível; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-01-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute",
+      "scope": "Seleção de perfil, persistência de som e limite global em Activity real; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-001",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute",
+      "scope": "M01 consome AppSettings e perfil persistido; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-040",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute",
+      "scope": "M14 respeita preferência de perfil e veto global na UI; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-14-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute",
+      "scope": "Controle de disponibilidade sonora no consumidor; não prova mídia ou pronúncia.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-38-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute",
+      "scope": "Controle acessível para som individual e geral; não prova jornada integral.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-005",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+      "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+      "scope": "Preferências distintas e novo campo de som em backup cifrado; execução pendente.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-007",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Navegação produtiva, busca sem acento, favoritos, modo estático e silencioso, escolha explícita sem crédito; recorte virtual, não TalkBack humano.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-010",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Consumidor de catálogo com controle acessível e alternativa de treino; ainda sem adjudicação completa de versão.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-38-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Jornada real com som e movimento reduzidos, guia por botões, ausência de crédito fictício.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "E2E-007",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "scope": "Guia produtivo a 200% de escala de fonte, sem áudio e sem crédito por escolha; complemento à jornada de navegação.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RNF-11",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "scope": "Semântica e alvos de botões com fonte 200%; contraste e TalkBack humano permanecem separados.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-009",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Indisponibilidade de reprodução pelo veto global não impede treino; conteúdo e versão de SpeechPrompt têm provas separadas.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-016",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice",
+      "scope": "Veto global de áudio preserva treinamento sem reconhecimento fictício.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-38-01",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+      "method": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "scope": "Guia a 200% de fonte, navegação por rótulos e ações semânticas; não é TalkBack humano.",
+      "coverage": "PARTIAL"
     }
   ]
 }

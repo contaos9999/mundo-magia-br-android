@@ -172,6 +172,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     var lid by mutableStateOf("Desconhecida"); private set
     var presence by mutableStateOf("Desconhecida"); private set
     var usb by mutableStateOf("Desconhecido"); private set
+    internal fun acquisitionIdle()=!capturing&&capture==null&&captureDeadline==null&&imuStream==ImuStream.STOPPED&&imuWrite==null&&!busy&&gatt==null
     private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; operationSlot.clear(); busy=false }
     fun reset() {
         clearCentral();connectionContext=null

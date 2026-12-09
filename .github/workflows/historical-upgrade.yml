@@ -17,13 +17,30 @@ jobs:
     timeout-minutes: 60
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+    env:
+      MMB_HISTORICAL_CURRENT_ONLY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify unchanged original CV-01 through CV-15 material receipts
+        if: ${{ env.MMB_HISTORICAL_CURRENT_ONLY == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_historical_cv_reuse.py historical-reused-cv.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.MMB_HISTORICAL_CURRENT_ONLY == 'true' }}
+        with:
+          name: historical-reused-cv-provenance
+          path: historical-reused-cv.json
+          if-no-files-found: error
       - id: matrix
-        run: echo "matrix=$(python3 scripts/historical_upgrade.py matrix)" >> "$GITHUB_OUTPUT"
+        shell: bash
+        run: |
+          args=()
+          if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
+          echo "matrix=$(python3 scripts/historical_upgrade.py matrix "${args[@]}")" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,6 +56,8 @@ jobs:
           set -euo pipefail
           root="$PWD"
           mkdir -p historical-apks
+          args=()
+          if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
           while read -r key sha schema version; do
             if [ "$sha" = CHECKOUT ]; then sha="$(git rev-parse HEAD)"; fi
             git cat-file -e "$sha^{commit}"
@@ -73,7 +92,7 @@ jobs:
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$dest/app.apk" | grep 'certificate SHA-256 digest:' >> "$dest/provenance.txt"
             git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
             git worktree remove --force "$dir"
-          done < <(python3 scripts/historical_upgrade.py versions)
+          done < <(python3 scripts/historical_upgrade.py versions "${args[@]}")
           (cd historical-apks; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
           test "$(grep 'certificate SHA-256 digest:' historical-apks/*/provenance.txt | cut -d: -f3- | sort -u | wc -l)" = 1
       - uses: actions/upload-artifact@v4
