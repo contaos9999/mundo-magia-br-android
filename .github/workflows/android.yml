@@ -132,6 +132,14 @@ jobs:
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build canonical multi-ABI PIN KDF once
+        run: python3 scripts/prepare_pin_kdf_ci.py produce
+      - name: Publish canonical PIN native artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pin-native-canonical
+          path: ${{ runner.temp }}/mmb-pin-native/
+          if-no-files-found: error
       - name: Validate narration package verifier
         run: python3 scripts/test_verify_packaged_narration.py
       - name: Verify compiled inventory and reuse canonical F04 audio in F05/F06
@@ -160,6 +168,7 @@ jobs:
           set -euo pipefail
           bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           python3 scripts/verify_packaged_narration.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mmb-voice"
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         with:
           name: canonical-narration-assets
@@ -173,6 +182,7 @@ jobs:
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
           python3 scripts/verify_packaged_narration.py "$apk" "$RUNNER_TEMP/mmb-voice"
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "$apk"
           sdk="$ANDROID_HOME/build-tools/35.0.0"
           "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > release-manifest.txt
           grep -Eq 'android:allowBackup\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
@@ -266,6 +276,13 @@ jobs:
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore canonical PIN native artifact from the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: pin-native-canonical
+          path: ${{ runner.temp }}/mmb-pin-native
+      - name: Verify and bind the exact native artifact
+        run: python3 scripts/prepare_pin_kdf_ci.py downloaded
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

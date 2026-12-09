@@ -105,6 +105,8 @@ jobs:
       - run: python3 scripts/test_security_osv.py
       - run: bash scripts/run_gradle_checked.sh -I scripts/security_inventory.init.gradle mmbSecurityInventory --no-daemon
       - run: python3 scripts/security_osv.py security-inventory.json security-osv.json
+      - name: Audit pinned upstream OpenSSL source revision
+        run: python3 scripts/audit_pin_openssl.py pin-openssl-osv.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -112,6 +114,7 @@ jobs:
           path: |
             security-inventory.json
             security-osv.json
+            pin-openssl-osv.json
           if-no-files-found: error
   codeql:
     runs-on: ubuntu-24.04
@@ -169,6 +172,11 @@ jobs:
         if: matrix.mode == 'manual'
       - if: matrix.mode == 'manual'
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover exact canonical PIN native artifact for Java/Kotlin build
+        if: matrix.mode == 'manual'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_pin_kdf_ci.py consume
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
