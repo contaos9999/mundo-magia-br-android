@@ -216,7 +216,8 @@ import java.util.Locale
             closeGesture()
             message = if (name == null) "Sequência incompleta ou desconhecida." else "Identificação local: " + name + "."
             if (name != null && original != null && lab.gestureLinkContext(profileId, connection) == original) {
-                speech.speakAuthorized(spell?.let(NarrationContent::spell) ?: name, original)
+                if(spell!=null) speech.confirmGesture(spell.id,attempt.localEventSessionId,SystemClock.elapsedRealtime(),original){lab.connectionToken==connection&&lab.kind==CasterKind.WAND}
+                else if(personalMode)speech.speakAuthorized(name, original)
             }
         }) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }

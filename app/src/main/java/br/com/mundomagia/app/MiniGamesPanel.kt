@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
             if(game.state.round!=old){reveal=true;persist(message,security)}else feedback=message
         }
         for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id,authority.securityContext())}){Text(SpellBook.byId(id)?.name?:id)}
-        VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,::submit)
+        VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,speech,::submit)
         OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
     }else Text("Desafio completo! Progresso salvo.")
     Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})

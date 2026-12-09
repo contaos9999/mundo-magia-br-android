@@ -112,7 +112,7 @@ import java.util.UUID
                 finally{if(active?.id==selected)savingPractice=false}}
             }
         },practiceStatus)
-        if (effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority)
+        if (effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority,speech)
         HorizontalDivider()
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
         HorizontalDivider()
@@ -164,6 +164,7 @@ import java.util.UUID
     if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     for(spell in visibleSpells){
         AccessibleSectionTitle(spell.name,large=false);Text(spell.meaning)
+        OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.ttsReady,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
         val profile=active
         if(profile!=null){

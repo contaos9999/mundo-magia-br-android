@@ -2,13 +2,26 @@ package br.com.mundomagia.app
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
 import br.com.mundomagia.domain.SpellBook
 
 @Composable fun LocalSpeechPanel(lab: LocalSpeechLab) {
     val reference = checkNotNull(SpellBook.byId("lumos"))
     AccessibleSectionTitle("Pronúncia e narração", large = true)
-    Text("Ouça uma referência em português brasileiro. Você pode dizer o encantamento como preferir ou fazer magia sem falar.")
-    Button(enabled = lab.ttsReady, onClick = { lab.speak(reference) }) { Text("Ouvir exemplo de Lumos") }
+    val scope=rememberCoroutineScope()
+    var importing by remember{mutableStateOf(false)}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
+        if(uri!=null&&!importing){
+            importing=true
+            scope.launch{try{lab.importSpellLibrary(uri)}finally{importing=false}}
+        }
+    }
+    Text("A biblioteca privada aprovada fica no dispositivo. A voz do usuário é opcional.")
+    OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}){Text("Importar biblioteca privada dos 62 feitiços")}
+    Button(enabled = lab.ttsReady&&!importing, onClick = { lab.speakSpellReference(reference) }) { Text("Ouvir gravação individual de Lumos") }
+    OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}){Text("Ouvir explicação de Lumos")}
     OutlinedButton(onClick = lab::stop) { Text("Parar narração") }
     Text(lab.status)
 }

@@ -43,7 +43,7 @@ import kotlinx.coroutines.*
         OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={speech.speakText(n.text)}){Text("Ouvir narração local")}
         for((i,c) in n.choices.withIndex())Button(enabled=!busy&&!paused,onClick={onStart();change{it.choose(i)}}){Text(c.label)}
         val spells=AdventureSpellChoices.options(n)
-        VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,gestureEnabled&&!busy&&!paused&&!n.complete,stopEpoch,onStart,minimum,authority){id, security->spells[id]?.let{i->change(security){it.choose(i)}}}
+        VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,gestureEnabled&&!busy&&!paused&&!n.complete,stopEpoch,onStart,minimum,authority,speech){id, security->spells[id]?.let{i->change(security){it.choose(i)}}}
         OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}){Text(if(paused)"Retomar" else "Pausar")}
         if (n.complete) {
             Text("Missão concluída.")

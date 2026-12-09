@@ -6,6 +6,13 @@ import android.os.Handler
 import android.os.Looper
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.AudioManager
+import android.media.AudioFocusRequest
+import android.os.SystemClock
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.*
@@ -20,6 +27,24 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val parentAudio=ParentPinVault(context)
     private var tts:TextToSpeech?=null
     private var player:MediaPlayer?=null
+    private val spellLibrary=PrivateSpellAudioLibrary(context)
+    private val spellEvents=SpellAudioEventGate()
+    private val audioManager=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private var spellFocus:AudioFocusRequest?=null
+    private var spellGuard:(()->Boolean)?=null
+    suspend fun importSpellLibrary(uri:Uri):Boolean {
+        stop()
+        status="Verificando biblioteca privada."
+        return try{
+            val accepted=withContext(Dispatchers.IO){
+                context.contentResolver.openInputStream(uri)?.use{spellLibrary.install(it)}==true
+            }
+            status=if(accepted)"Biblioteca individual disponível offline." else "Biblioteca não importada."
+            accepted
+        }catch(e:CancellationException){throw e}catch(_:Exception){
+            status="Arquivo incompatível ou corrompido. Biblioteca anterior preservada.";false
+        }
+    }
     private val prerecorded=runCatching{
         context.assets.open("narration/inventory.txt").bufferedReader().use{reader->
             val rows=reader.readLines()
@@ -31,7 +56,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private var timer:Runnable?=null
     private var closed=false
     private var sessionContext:SecurityContext?=null
-    private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY
+    private fun live(token:Long)=!closed&&token==generation&&authority.decisionForLocalContext(sessionContext)==PolicyDecision.LOCAL_ONLY&&spellGuard?.invoke()!=false
     private val lifecycleOwner=context as? LifecycleOwner
     private val lifecycleObserver=LifecycleEventObserver{_,event->
         if(event==Lifecycle.Event.ON_PAUSE&&speaking){stop();status="Narração encerrada ao sair do primeiro plano"}
@@ -55,7 +80,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         }
     }
     fun stop(){
-        generation++;sessionContext=null;cancelTimer();main.removeCallbacks(guard)
+        generation++;sessionContext=null;spellGuard=null;cancelTimer();main.removeCallbacks(guard)
+        val oldFocus=spellFocus;spellFocus=null;runCatching{oldFocus?.let(audioManager::abandonAudioFocusRequest)}
         speaking=false
         val oldEngine=tts;tts=null
         try{oldEngine?.stop()}catch(_:Exception){};try{oldEngine?.shutdown()}catch(_:Exception){}
@@ -67,6 +93,62 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
+    }
+    /** Explicit teaching playback is separate from success-event playback. */
+    fun speakSpellReference(spell:SpellEntry){
+        val record=CanonicalSpell62.find(spell.id)?.takeIf{it.spell==spell}?:return
+        playSpell(record,authority.securityContext(),null,null)
+    }
+    /** Only existing successful gesture consumers call this method, never narration or manual choice. */
+    internal fun confirmGesture(id:String,eventId:String,issuedAt:Long,security:SecurityContext,
+        stillLive:(()->Boolean)?=null){
+        val record=spellEvents.accept(id,eventId,issuedAt,SystemClock.elapsedRealtime())?:return
+        if(security.profileId.isNullOrBlank()||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
+        playSpell(record,security,issuedAt,stillLive)
+    }
+    private fun playSpell(record:CanonicalSpellRecord,security:SecurityContext?,issuedAt:Long?,stillLive:(()->Boolean)?){
+        if(closed||!soundAllowed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
+        val file=spellLibrary.resolve(record)
+        if(file==null){status="Gravação individual indisponível. Importe a biblioteca privada.";return}
+        val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
+        if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
+        fun fresh()=issuedAt==null||SystemClock.elapsedRealtime()-issuedAt in 0..SpellAudioEventGate.MAX_AGE_MS
+        if(!fresh())return
+        stop()
+        sessionContext=security;spellGuard=stillLive
+        val token=generation
+        if(!live(token)){stop();return}
+        try{
+            val attributes=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+            val focus=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(attributes).setWillPauseWhenDucked(true)
+                .setOnAudioFocusChangeListener({ change ->
+                    if(token==generation&&change!=AudioManager.AUDIOFOCUS_GAIN){stop();status="Áudio individual interrompido pelo foco."}
+                },main).build()
+            if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){stop();status="Foco de áudio indisponível.";return}
+            spellFocus=focus
+            val audio=MediaPlayer();player=audio
+            audio.setAudioAttributes(attributes);audio.setVolume(gain,gain)
+            audio.setDataSource(file.absolutePath)
+            audio.setOnPreparedListener{
+                if(player!==audio||token!=generation)return@setOnPreparedListener
+                val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                if(!live(token)||!soundAllowed||!fresh()||currentGain<=0f||audio.duration !in 100..10000){
+                    stop();status="Confirmação sonora indisponível ou expirada.";return@setOnPreparedListener
+                }
+                try{
+                    audio.setVolume(currentGain,currentGain);audio.start()
+                    status=if(issuedAt==null)"Pronúncia individual: "+record.spell.name else "Gesto reconhecido: "+record.spell.name
+                    deadline(token,audio.duration.toLong()+2000)
+                }catch(_:Exception){stop();status="Falha no áudio individual."}
+            }
+            audio.setOnCompletionListener{if(player===audio&&token==generation){stop();status="Áudio individual encerrado."}}
+            audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha no áudio individual."};true}
+            speaking=true;status="Preparando gravação individual."
+            audio.prepareAsync()
+            val remaining=if(issuedAt==null)5000L else (SpellAudioEventGate.MAX_AGE_MS-(SystemClock.elapsedRealtime()-issuedAt)).coerceAtLeast(1L)
+            deadline(token,remaining)
+        }catch(_:Exception){stop();status="Falha no áudio individual."}
     }
     fun speak(spell:SpellEntry)=speakPromptAuthorized(NarrationContent.spellPrompt(spell),authority.securityContext())
     fun speakGuide(spell:SpellEntry)=speakPromptAuthorized(NarrationContent.guidePrompt(spell),authority.securityContext())

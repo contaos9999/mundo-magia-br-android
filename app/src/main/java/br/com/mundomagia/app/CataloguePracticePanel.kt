@@ -31,13 +31,14 @@ import kotlinx.coroutines.CancellationException
     fun close(){practice?.cancel();practice=null;session=null;original=null;attemptId=null}
     fun live(context:SecurityContext?)=context?.profileId==profileId&&
         authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
-    fun saveCompleted(active:CataloguePractice){
+    fun saveCompleted(active:CataloguePractice,recognizedAt:Long){
         val context=original
         val id=attemptId
         close()
         if(context==null||id==null||!live(context)){
             progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
         }
+        if(active.completedTrace(profileId)!=null)speech.confirmGesture(active.spellId,id,recognizedAt,context)
         saving=true;status="Registrando treino local."
         scope.launch{
             try{
@@ -58,6 +59,7 @@ import kotlinx.coroutines.CancellationException
     Text("Etapas: "+progress+"/"+guide.size)
     FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
     FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
+    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual")}
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}){Text("Ouvir instruções do Aprendiz")}
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving,onClick={
         onStopAll();progress=0
@@ -81,7 +83,7 @@ import kotlinx.coroutines.CancellationException
                     progress=active.completedSteps
                     status=when(result){
                         CataloguePracticeResult.STEP_ACCEPTED->"Etapa aceita. Continue."
-                        CataloguePracticeResult.COMPLETED->{saveCompleted(active);status}
+                        CataloguePracticeResult.COMPLETED->{saveCompleted(active,now);status}
                         CataloguePracticeResult.RETRY->"Traçado não aceito. Repita esta etapa, sem perder as anteriores."
                         CataloguePracticeResult.CLOSED->{close();"Sessão encerrada."}
                     }

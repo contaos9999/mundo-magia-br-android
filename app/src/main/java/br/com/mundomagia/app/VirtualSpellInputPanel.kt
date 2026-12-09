@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
     onStopAll: () -> Unit,
     minimum: Double,
     authority: ProtectedSessionAuthority,
+    speech: LocalSpeechLab? = null,
     onAnswer: (String, SecurityContext) -> Unit,
 ) {
     if (options.isEmpty()) return
@@ -87,12 +88,16 @@ import kotlinx.coroutines.delay
             OutlinedButton(enabled = active && count > 0, onClick = {
                 val original = context
                 val now=SystemClock.elapsedRealtime()
-                val result = consumer?.consume(open.finishLocalEvent(now),now)
+                val event=open.finishLocalEvent(now)
+                val result = consumer?.consume(event,now)
                 clear()
                 status = if (result != null) "Gesto reconhecido." else "Sequência incompleta ou desconhecida."
                 if (result != null && original != null && currentEnabled &&
                     authority.decisionForLocalContext(original) == PolicyDecision.LOCAL_ONLY
-                ) onAnswer(result, original)
+                ) {
+                    if(event!=null)speech?.confirmGesture(result,event.envelope.eventId,event.envelope.monotonicTimeMs,original)
+                    onAnswer(result, original)
+                }
             }) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
