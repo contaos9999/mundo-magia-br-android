@@ -126,12 +126,25 @@ jobs:
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
           restore-keys: |
             mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-
+      # The native-only Gradle change changes hashFiles, not Maven coordinates.
+      # This exact previously verified cache is a resolution seed, never a PASS.
+      - name: Seed new native build from the last verified F06 dependency cache
+        if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' && github.event.pull_request.number == 26 && github.event.pull_request.base.sha == '3a4399a040206a43a2cf736222f529f4a33855cb' && steps.shared-deps.outputs.cache-matched-key == '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-Linux-X64-8.9-jdk17-89fa94be1b1a501713bb048af670856a23fbbaa4e85d9549e04bf5c95ebf6ec9-pr26-c37de9269838473c894f765d26ec8bff03d575a8-3a4399a040206a43a2cf736222f529f4a33855cb-utp-v1
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test native bundle verification
+        run: python3 scripts/test_verify_pin_kdf.py
       - name: Build canonical multi-ABI PIN KDF once
         run: python3 scripts/prepare_pin_kdf_ci.py produce
       - name: Publish canonical PIN native artifact

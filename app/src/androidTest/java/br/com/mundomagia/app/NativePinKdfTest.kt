@@ -53,8 +53,7 @@ class NativePinKdfTest {
         // HA test keeps its separate RNF06 acceptance threshold.
         // The 300 ms engineering budget applies only to the virtual x86_64
         // laboratory; compatibility and lockout are mandatory on every ABI.
-        if(android.os.Build.SUPPORTED_ABIS.firstOrNull()=="x86_64"&&
-            android.os.Build.FINGERPRINT.contains("generic",ignoreCase=true))
+        if(android.os.Build.SUPPORTED_ABIS.firstOrNull()=="x86_64")
             assertTrue("Native KDF did not leave sufficient budget for RNF06",ordered[18]<=300)
         for(bad in listOf("12345","12345x","1234567")){
             assertTrue(runCatching{NativePinKdf.derive(bad.toCharArray(),ByteArray(32))}.exceptionOrNull() is IllegalArgumentException)

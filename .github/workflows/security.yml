@@ -129,6 +129,8 @@ jobs:
             mode: none
           - language: javascript-typescript
             mode: none
+          - language: c-cpp
+            mode: none
     steps:
       - uses: actions/checkout@v4
         with:

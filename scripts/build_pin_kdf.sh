@@ -46,5 +46,6 @@ for spec in 'x86_64 android-x86_64 x86_64-linux-android31' 'arm64-v8a android-ar
 done
 cd "$out"
 find jni notices -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+sha256sum elf-*.txt >> SHA256SUMS
 python3 "$root/scripts/verify_pin_kdf.py" "$out" --record
 python3 "$root/scripts/verify_pin_kdf.py" "$out"

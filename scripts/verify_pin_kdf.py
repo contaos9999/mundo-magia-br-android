@@ -9,6 +9,7 @@ LIBS={f"jni/{abi}/libmmb_pin_kdf.so" for abi in ABIS}
 LICENSE="notices/META-INF/MMBR-OPENSSL-LICENSE.txt"
 FILES=LIBS|{LICENSE}
 REPORTS={f"elf-{abi}.txt" for abi in ABIS}
+SIGNED=FILES|REPORTS
 SOURCE_SHA="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
 UPSTREAM_COMMIT="938b2b47eb2a7c2d12fd0f23aa14b560249883ca"
 NDK="28.2.13676358"
@@ -62,9 +63,9 @@ def verify(out,expected_checkout=None,apk=None):
     if expected_checkout is not None:
         require(actual_checkout==expected_checkout,"native producer checkout mismatch")
     rows=(out/"SHA256SUMS").read_text().splitlines()
-    require(len(rows)==len(FILES) and all(re.fullmatch("[0-9a-f]{64}  [A-Za-z0-9_./-]+",r) for r in rows),"bad SHA manifest")
+    require(len(rows)==len(SIGNED) and all(re.fullmatch("[0-9a-f]{64}  [A-Za-z0-9_./-]+",r) for r in rows),"bad SHA manifest")
     sums={r[66:]:r[:64] for r in rows}
-    require(set(sums)==FILES and all(digest(out/p)==d for p,d in sums.items()),"native artifact digest mismatch")
+    require(set(sums)==SIGNED and all(digest(out/p)==d for p,d in sums.items()),"native artifact digest mismatch")
     require((out/LICENSE).stat().st_size>1000,"OpenSSL license absent")
     for abi in ABIS:
         verify_elf((out/f"jni/{abi}/libmmb_pin_kdf.so").read_bytes(),abi)
