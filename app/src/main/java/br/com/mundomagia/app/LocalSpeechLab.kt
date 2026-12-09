@@ -23,6 +23,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import br.com.mundomagia.domain.*
 
+/** In-memory observation of MediaPlayer start request and completion, not acoustic onset.
+ * Does not grant authorization, contain a profile, or leave private process memory. */
+internal data class SpellPlaybackObservation(
+    val count:Long,val spellId:String,val issuedAt:Long?,val startRequestedAt:Long,val completed:Boolean=false
+)
+
 /** Local playback only. This component has no recognition input or spell callback. */
 class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority) {
     private val main=Handler(Looper.getMainLooper())
@@ -37,6 +43,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val spellIo=Executors.newSingleThreadExecutor()
     private var pendingLookup:Future<*>?=null
     private var spellGain:Float?=null
+    internal var lastSpellPlayback:SpellPlaybackObservation?=null;private set
     val spellAudioEnabled get()=soundAllowed
     suspend fun importSpellLibrary(uri:Uri):Boolean {
         stop()
@@ -166,11 +173,16 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 }
                 try{
                     audio.setVolume(currentGain,currentGain);audio.start()
+                    lastSpellPlayback=SpellPlaybackObservation((lastSpellPlayback?.count?:0L)+1L,
+                        record.spell.id,issuedAt,SystemClock.elapsedRealtime())
                     status=if(issuedAt==null)"Pronúncia individual: "+record.spell.name else "Gesto reconhecido: "+record.spell.name
                     deadline(token,audio.duration.toLong()+2000)
                 }catch(_:Exception){stop();status="Falha no áudio individual."}
             }
-            audio.setOnCompletionListener{if(player===audio&&token==generation){stop();status="Áudio individual encerrado."}}
+            audio.setOnCompletionListener{if(player===audio&&token==generation){
+                lastSpellPlayback=lastSpellPlayback?.copy(completed=true)
+                stop();status="Áudio individual encerrado."
+            }}
             audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha no áudio individual."};true}
             speaking=true;status="Preparando gravação individual."
             audio.prepareAsync()
@@ -222,6 +234,10 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val token=generation
         if(!live(token)){stop();status="Contexto de áudio indisponível";return}
         if(playRecorded(text,token,gain))return
+        // New catalogue editorial recordings are not authorized for synthetic
+        // generation. The existing text remains accessible; never substitute
+        // TTS for a missing canonical editorial clip or individual recording.
+        if(text in NarrationContent.texts().values){stop();status="Gravação editorial indisponível. Consulte o texto.";return}
         if(fallbackUnavailable){stop();status="Voz PT-BR local indisponível. Consulte o texto.";return}
         // No external TTS service is initialized at app startup. Only an explicit,
         // live speech request may initialize it; prerecorded clips need no provider.

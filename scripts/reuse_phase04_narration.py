@@ -11,7 +11,6 @@ import sys
 import tempfile
 from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, REPO
 from narration_delta import assemble, compiled_inventory, plan, CURRENT_ENTRIES
-from build_offline_narration import run as codec_run
 
 RUN = 48173682339
 JOB = 147858089977
@@ -55,26 +54,9 @@ def verify(z, editorial=None):
     require(set(sums) == expected and all(hashlib.sha256(z.read(p)).hexdigest() == d for p,d in sums.items()), "asset checksum mismatch")
     return {p:z.read(p) for p in names}
 
-def generate_editorial(text):
-    """Only explanatory/guide/story narration. Never substitutes private spell audio."""
-    raw = text.encode("utf-8")
-    with tempfile.TemporaryDirectory() as tmp:
-        wav, ogg = Path(tmp)/"voice.wav", Path(tmp)/"voice.ogg"
-        codec_run(["espeak-ng","-v","pt-br","-s","145","-a","75","--stdin","-w",str(wav)],input=raw)
-        codec_run(["ffmpeg","-nostdin","-v","error","-y","-i",str(wav),"-map_metadata","-1",
-                   "-ac","1","-ar","22050","-c:a","libvorbis","-q:a","3",str(ogg)])
-        info=json.loads(codec_run(["ffprobe","-v","error","-show_format","-show_streams","-of","json",str(ogg)],capture_output=True).stdout)
-        duration=float(info["format"]["duration"])
-        streams=info["streams"]
-        require(.1<=duration<=90 and len(streams)==1 and streams[0]["codec_name"]=="vorbis" and streams[0]["channels"]==1,
-                "invalid new editorial clip")
-        codec_run(["ffmpeg","-nostdin","-v","error","-xerror","-i",str(ogg),"-f","null","-"],stdout=subprocess.DEVNULL)
-        payload=ogg.read_bytes()
-        ipa=codec_run(["espeak-ng","-v","pt-br","-q","--ipa","--stdin"],input=raw,capture_output=True).stdout.decode("utf-8").strip()
-        versions={name:codec_run(args,capture_output=True).stdout.decode("utf-8",errors="replace").splitlines()[0]
-                  for name,args in (("espeak-ng",["espeak-ng","--version"]),("ffmpeg",["ffmpeg","-version"]))}
-        return payload,{"durationSeconds":duration,"sha256":hashlib.sha256(payload).hexdigest(),
-                        "pronunciationReviewed":False,"ipaMachine":ipa,"engine":versions}
+def reject_unapproved_editorial(_text):
+    raise ValueError("New editorial synthesis is not authorized; supply reviewed recordings or explicit titular authorization")
+
 
 def restore(editorial, out):
     require(os.environ.get("GITHUB_REPOSITORY") == REPO, "unexpected repository")
@@ -132,7 +114,12 @@ def restore(editorial, out):
                 require(len(delta["added_ids"])==60 and len(delta["retired_ids"])==40
                         and all(i.startswith(("spell:","guide:")) for i in delta["added_ids"]+delta["retired_ids"]),
                         "unexpected catalogue delta")
-                delta=assemble(historical,current,z.read,generate_editorial,out)
+                # The mission expressly prohibits any new synthesis without authorization.
+                # Fail before publishing or generating anything, with exact affected IDs.
+                if delta["new_keys"]:
+                    missing=sorted(i for key in delta["new_keys"] for i in current[key]["ids"])
+                    raise ValueError("Editorial recordings pending titular authorization: "+", ".join(missing))
+                delta=assemble(historical,current,z.read,reject_unapproved_editorial,out)
     receipt = {"source_run":RUN, "source_job":JOB, "source_head":SOURCE, "source_artifact":ARTIFACT,
                "sha256":DIGEST, "candidate_head":head["sha"], "candidate_checkout":subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
                "entries":count, "editorial_equal":delta is None,
