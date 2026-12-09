@@ -4,7 +4,7 @@ import unittest
 import json
 import tempfile
 from unittest.mock import patch
-from ci_material_inputs import recipe, material_signature, native_signature, ALL_LABS, scoped_entry, F04_CONTRACT_EQUIVALENCE, F05_TOUCH_TARGET_EQUIVALENCE
+from ci_material_inputs import recipe, material_signature, native_signature, ALL_LABS, scoped_entry, F04_CONTRACT_EQUIVALENCE, F05_TOUCH_TARGET_EQUIVALENCE, F05_ESSENTIAL_EQUIVALENCE
 from ci_incremental import nonimpact, lab_jobs, material_jobs, workflow_sources
 
 PLAIN = """name: example
@@ -98,6 +98,20 @@ class Tests(unittest.TestCase):
             for lab in ALL_LABS:
                 self.assertEqual(scoped_entry(lab,name,new_meta,path)==scoped_entry(lab,name,old_meta,path),
                                  lab in {"security","historical-upgrade","matter-android-sdk"})
+                for future in (b"100644 blob "+b"0"*40,("100755 blob "+new).encode()):
+                    self.assertEqual(scoped_entry(lab,name,future,path),future+b"\t"+path)
+    def test_exact_f05_essential_projection_is_limited_to_historical_and_dependencies(self):
+        for name,(old,new) in F05_ESSENTIAL_EQUIVALENCE.items():
+            path=name.encode()
+            new_meta=("100644 blob "+new).encode()
+            for lab in ALL_LABS:
+                expected=(scoped_entry(lab,name,("100644 blob "+old).encode(),path)
+                          if old is not None else None)
+                actual=scoped_entry(lab,name,new_meta,path)
+                if lab in {"security","historical-upgrade"}:
+                    self.assertEqual(actual,expected)
+                else:
+                    self.assertEqual(actual,new_meta+b"\t"+path)
                 for future in (b"100644 blob "+b"0"*40,("100755 blob "+new).encode()):
                     self.assertEqual(scoped_entry(lab,name,future,path),future+b"\t"+path)
     def test_actual_contract_transition_impact(self):
