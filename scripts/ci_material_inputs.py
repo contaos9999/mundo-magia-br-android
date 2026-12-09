@@ -112,7 +112,20 @@ F04_CONTRACT_EQUIVALENCE = {
     "core/domain/src/test/kotlin/br/com/mundomagia/domain/LocalTutorTest.kt": ("3543dfe914ca8f0f399bb3eb154d6ba7c7fd0566", "6e50f0ccede1ea77b3ab5bf8ad27e34cf793133b"),
     "docs/auditoria/gesture-first-bindings.json": ("ca17d7e271fddfca3c3643f0520b74ffa4b07cfc", "6423ec48872f2221732dd6e019606589cce26d69"),
 }
+# Exact F05 accessibility-only transition: modifier dimensions/imports in three
+# Compose panels. No persisted fields, fixture logic, SDK or dependency graph
+# changes. Matter instrumentation does not launch or inspect these panels.
+# Android and packaged narration must still run on the corrected UI.
+F05_TOUCH_TARGET_EQUIVALENCE = {
+    "app/src/main/java/br/com/mundomagia/app/LocalBackupPanel.kt": ("9696398dc7e4a3ae9b9d04c6948120d48b211e8b", "0f62e66393c966badb09a18ecbdf400f0846b399"),
+    "app/src/main/java/br/com/mundomagia/app/IndependentV1Panel.kt": ("c2d4523d3300429aaa53651ff90a0a44da50b397", "eb8a888c2d9d6a6b7738aeb68708ca94b1c1606e"),
+    "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt": ("1826e2a35669b5b03ec0415300c1bc54355d7454", "0000bc26987d68087f5b58e7e38a71b6789cd2d9"),
+}
 def scoped_entry(lab, name, meta, path):
+    if lab in {"historical-upgrade", "security", "matter-android-sdk"} and name in F05_TOUCH_TARGET_EQUIVALENCE:
+        old,new=F05_TOUCH_TARGET_EQUIVALENCE[name]
+        if meta==("100644 blob "+new).encode():
+            meta=("100644 blob "+old).encode()
     if lab in {"historical-upgrade", "security"} and name in F04_CONTRACT_EQUIVALENCE:
         old,new=F04_CONTRACT_EQUIVALENCE[name]
         if meta==("100644 blob "+new).encode():

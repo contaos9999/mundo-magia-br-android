@@ -395,9 +395,23 @@ def historical_selective_proof(run, jobs, artifacts, proof, ctx):
 
 def is_material_job(lab, name):
     return name in LABS[lab][0] or (lab=="historical-upgrade" and name.startswith("upgrade ("))
-def explicit_omission(lab, run, ctx, jobs):
+def explicit_omission(lab, run, ctx, jobs, raw_jobs=None):
     if run.get("conclusion") != "success":
-        return False
+        # Only the observed F05 combined route: an unrelated failed narration
+        # must not erase an authenticated omission of Matter or migration.
+        # The omission is not a producer; older material proof is still required.
+        if (ctx[:3] != (25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
+            or lab not in {"historical-upgrade","matter-android-sdk"}
+            or run.get("path") != ".github/workflows/ci-specialized.yml"
+            or run.get("status") != "completed" or run.get("conclusion") != "failure"
+            or not isinstance(raw_jobs,list) or jobs):
+            return False
+        by_name={j["name"]:j for j in raw_jobs}
+        if (len(by_name)!=len(raw_jobs)
+            or by_name.get("scope",{}).get("conclusion")!="success"
+            or by_name.get(lab,{}).get("conclusion")!="skipped"
+            or by_name.get("offline-narration / generate-and-verify",{}).get("conclusion")!="failure"):
+            return False
     material = [j for j in jobs if is_material_job(lab,j["name"])]
     if any(j.get("conclusion") != "skipped" for j in material):
         return False
@@ -477,7 +491,7 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                                 and not material_jobs(lab,jobs)
                                 and any(j["name"]=="build-versions" and j.get("conclusion")=="success" for j in jobs))
         if not selective_historical and not material_jobs(lab,jobs):
-            if block_failures and not explicit_omission(lab,run,ctx,jobs):
+            if block_failures and not explicit_omission(lab,run,ctx,jobs,result["jobs"]):
                 if diagnostics is not None: diagnostics.update(reason="UNPROVEN_COMPLETION",blocking_run=rid)
                 break
             continue

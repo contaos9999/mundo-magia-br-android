@@ -156,6 +156,24 @@ class ImpactTests(unittest.TestCase):
         with patch("ci_incremental.api") as call:
             self.assertFalse(explicit_omission("security",run,ctx,[{"name":"dependency-scan","conclusion":"success"}]))
             call.assert_not_called()
+    def test_f05_failed_narration_does_not_erase_verified_omission(self):
+        ctx=(25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport","b"*40,"c"*40)
+        run={"id":100,"status":"completed","conclusion":"failure","path":".github/workflows/ci-specialized.yml","head_sha":"a"*40}
+        raw=[{"name":"scope","conclusion":"success"},{"name":"matter-android-sdk","conclusion":"skipped"},
+             {"name":"offline-narration / generate-and-verify","conclusion":"failure"}]
+        with patch("ci_incremental.api",return_value={"total_count":0,"artifacts":[]}) as call:
+            self.assertFalse(explicit_omission("matter-android-sdk",run,ctx,[],raw))
+            call.assert_called_once()
+        for bad in (raw[:2],[dict(raw[0],conclusion="failure"),*raw[1:]],
+                    [raw[0],dict(raw[1],conclusion="failure"),raw[2]]):
+            with patch("ci_incremental.api") as call:
+                self.assertFalse(explicit_omission("matter-android-sdk",run,ctx,[],bad))
+                call.assert_not_called()
+        with patch("ci_incremental.api") as call:
+            self.assertFalse(explicit_omission("matter-android-sdk",run,(26,*ctx[1:]),[],raw))
+            self.assertFalse(explicit_omission("offline-narration",run,ctx,[],raw))
+            call.assert_not_called()
+
     def test_exact_workspace_safe_directory_and_git_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp).resolve()
