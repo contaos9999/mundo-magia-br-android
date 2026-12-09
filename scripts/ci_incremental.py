@@ -310,12 +310,17 @@ def android_retry_artifacts(run,jobs,inventory,proof):
         raise ValueError("recovered Android inventory invalid")
     return recovered
 
+def historical_selective_scope(ctx):
+    return (ctx[:3] == (25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
+            or (isinstance(ctx[0],int) and ctx[0]>0 and
+                ctx[1:3] == ("feat/mmbr-phase06-home","feat/mmbr-phase03-transport")))
+
 def historical_selective_proof(run, jobs, artifacts, proof, ctx):
-    """F05-only union of 15 verified original CVs and eight new APK paths.
+    """F05/F06 union of 15 verified original CVs and eight new APK paths.
     Never accept a partial campaign solely because its matrix was smaller.
     The generic full-lab requirement stays unchanged for all other scopes.
     """
-    if (ctx[:3] != (25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
+    if (not historical_selective_scope(ctx)
         or run.get("path") != ".github/workflows/ci-specialized.yml"
         or run.get("status") != "completed" or run.get("run_attempt") != 1):
         return False
@@ -491,7 +496,7 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             # exists, defer rather than launching another duplicate.
             pending.append(rid)
             continue
-        selective_historical = (lab=="historical-upgrade" and ctx[:3]==(25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
+        selective_historical = (lab=="historical-upgrade" and historical_selective_scope(ctx)
                                 and not material_jobs(lab,jobs)
                                 and any(j["name"]=="build-versions" and j.get("conclusion")=="success" for j in jobs))
         if not selective_historical and not material_jobs(lab,jobs):

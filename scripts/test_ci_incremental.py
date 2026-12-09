@@ -11,6 +11,43 @@ from ci_incremental import (LABS, REPO, nonimpact, prior_identity,
                             material_jobs, artifacts_valid, build_step_passed,
                             same_native_inputs, DOMAIN_TEST, DOMAIN_MAIN, dependency_fresh, producers, is_material_job, explicit_omission, checkout_from_log, checkout_proof, retry_material_failure)
 class ImpactTests(unittest.TestCase):
+    def test_phase06_historical_reuse_scope_is_narrow(self):
+        from ci_incremental import historical_selective_scope
+        self.assertTrue(historical_selective_scope((26,"feat/mmbr-phase06-home","feat/mmbr-phase03-transport","a"*40,"b"*40)))
+        self.assertTrue(historical_selective_scope((25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport","a"*40,"b"*40)))
+        self.assertFalse(historical_selective_scope((26,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport","a"*40,"b"*40)))
+        self.assertFalse(historical_selective_scope((26,"feat/mmbr-phase06-home","main","a"*40,"b"*40)))
+        self.assertFalse(historical_selective_scope((26,"feat/mmbr-phase07-unknown","feat/mmbr-phase03-transport","a"*40,"b"*40)))
+
+    def test_phase06_cache_scope_and_exact_producer_identity(self):
+        from wait_android_dependency_cache import candidate, matching
+        event = {"pull_request": {"number": 26, "labels": [],
+            "head": {"ref": "feat/mmbr-phase06-home", "sha": "a"*40, "repo": {"full_name": REPO}},
+            "base": {"ref": "feat/mmbr-phase03-transport", "sha": "b"*40, "repo": {"full_name": REPO}}}}
+        num, head, base = candidate(event)
+        self.assertEqual((num, head, base), (26, "a"*40, "b"*40))
+        run = {"head_sha": head, "event": "pull_request", "path": ".github/workflows/android.yml",
+               "head_repository": {"full_name": REPO}, "repository": {"full_name": REPO},
+               "pull_requests": [{"number": num, "head": {"sha": head}, "base": {"sha": base}}]}
+        self.assertTrue(matching(run, num, head, base))
+        for field, value in (("head_sha", "c"*40), ("event", "push"), ("path", ".github/workflows/security.yml"),
+                             ("head_repository", {"full_name": "other/repo"}), ("repository", {"full_name": "other/repo"})):
+            self.assertFalse(matching(dict(run, **{field: value}), num, head, base))
+        self.assertFalse(matching(run, num+1, head, base))
+        self.assertFalse(matching(run, num, head, "c"*40))
+        for side, field, value in (("head", "ref", "feat/mmbr-phase07-unknown"),
+                                   ("head", "repo", {"full_name": "foreign/repo"}),
+                                   ("base", "repo", {"full_name": "foreign/repo"}),
+                                   ("base", "ref", "main"), ("head", "sha", "not-a-sha")):
+            rejected = copy.deepcopy(event)
+            rejected["pull_request"][side][field] = value
+            with self.assertRaises(ValueError):
+                candidate(rejected)
+        full = copy.deepcopy(event)
+        full["pull_request"]["labels"] = [{"name": "ci:full"}]
+        with self.assertRaises(ValueError):
+            candidate(full)
+
     def test_initial_phase06_native_recovery_is_exact_and_fail_closed(self):
         from ci_incremental import context
         event = {"action": "opened", "pull_request": {

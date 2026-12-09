@@ -61,8 +61,8 @@ jobs:
   dependency-scan:
     needs: impact-scope
     if: ${{ needs.impact-scope.result == 'success' && needs.impact-scope.outputs.run_lab == 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,9 +71,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore exact F06 instrumented dependency cache as a seed
+        id: shared-deps
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+      - name: Wait for current API 35 cache producer
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_android_dependency_cache.py
+      - name: Restore completed exact F06 cache
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+          fail-on-cache-miss: true
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - run: python3 scripts/test_security_osv.py
@@ -88,8 +114,8 @@ jobs:
             security-osv.json
           if-no-files-found: error
   codeql:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -109,10 +135,36 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore exact F06 instrumented dependency cache as a seed
+        id: shared-deps
+        if: ${{ matrix.mode == 'manual' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+      - name: Wait for current API 35 cache producer
+        if: ${{ matrix.mode == 'manual' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_android_dependency_cache.py
+      - name: Restore completed exact F06 cache
+        if: ${{ matrix.mode == 'manual' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+          fail-on-cache-miss: true
       - uses: gradle/actions/setup-gradle@v4
         if: matrix.mode == 'manual'
         with:
           gradle-version: '8.9'
+          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - uses: android-actions/setup-android@v4.0.3
         if: matrix.mode == 'manual'
       - if: matrix.mode == 'manual'

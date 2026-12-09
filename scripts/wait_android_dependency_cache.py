@@ -38,6 +38,10 @@ def main():
         if matches:
             run=max(matches,key=lambda r:r["id"])
             jobs=api("/actions/runs/"+str(run["id"])+"/jobs?per_page=100")["jobs"]
+            prerequisites=[j for j in jobs if j["name"]=="build"]
+            require(len(prerequisites)<=1,"ambiguous Android build producer")
+            if prerequisites and prerequisites[0]["status"]=="completed":
+                require(prerequisites[0]["conclusion"]=="success","Android build producer failed; no duplicate Maven resolution")
             builds=[j for j in jobs if j["name"]=="android-instrumented (35)"]
             require(len(builds)<=1,"ambiguous dependency producer")
             if builds and builds[0]["status"]=="completed":
