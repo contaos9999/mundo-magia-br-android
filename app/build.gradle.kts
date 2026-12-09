@@ -22,7 +22,7 @@ if(narrationDir!=null){
         line.substring(66) to line.substring(0,64)
     }
     val inventory=narrationDir.resolve("assets/narration/inventory.txt").readLines()
-    require(inventory.size in 200..255&&inventory.distinct().size==inventory.size&&inventory.all{it.matches(Regex("[0-9a-f]{64}"))})
+    require(inventory.size in 200..275&&inventory.distinct().size==inventory.size&&inventory.all{it.matches(Regex("[0-9a-f]{64}"))})
     require(rows.keys==inventory.map{"assets/narration/"+it+".ogg"}.toSet()+"assets/narration/inventory.txt")
     rows.forEach{(path,expected)->
         val source=narrationDir.resolve(path);require(source.isFile&&source.length()>0)

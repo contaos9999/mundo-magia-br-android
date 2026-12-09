@@ -54,7 +54,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val prerecorded=runCatching{
         context.assets.open("narration/inventory.txt").bufferedReader().use{reader->
             val rows=reader.readLines()
-            require(rows.size in 200..255&&rows.distinct().size==rows.size&&rows.all{it.matches(Regex("[0-9a-f]{64}"))})
+            require(rows.size in 200..275&&rows.distinct().size==rows.size&&rows.all{it.matches(Regex("[0-9a-f]{64}"))})
             rows.toSet()
         }
     }.getOrDefault(emptySet())

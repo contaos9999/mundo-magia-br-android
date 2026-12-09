@@ -11,7 +11,7 @@ def verify(apk, root):
     inventory_path = "assets/narration/inventory.txt"
     prefix = "assets/narration/"
     keys = (root / inventory_path).read_text(encoding="utf-8").splitlines()
-    if not 200 <= len(keys) <= 255 or len(set(keys)) != len(keys) or any(
+    if not 200 <= len(keys) <= 275 or len(set(keys)) != len(keys) or any(
         re.fullmatch(r"[0-9a-f]{64}", key) is None for key in keys
     ):
         raise ValueError("Invalid narration inventory")

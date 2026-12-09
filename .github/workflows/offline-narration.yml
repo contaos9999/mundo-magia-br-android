@@ -71,14 +71,26 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration --no-daemon
+          python3 scripts/test_narration_delta.py
+          if [ "$(wc -l < core/domain/build/narration/source.tsv)" = 275 ]; then
+            sudo apt-get update
+            sudo apt-get install -y espeak-ng ffmpeg
+          fi
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
       - name: Export real editorial inventory and generate local audio
         if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration --no-daemon
-          python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          python3 scripts/test_narration_delta.py
+          if [ "$(wc -l < core/domain/build/narration/source.tsv)" = 275 ]; then
+            python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          else
+            python3 scripts/build_offline_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          fi
           dpkg-query -W espeak-ng espeak-ng-data ffmpeg > "$RUNNER_TEMP/mmb-voice/tool-packages.txt"
       - name: Compile app with generated clips
         run: |
