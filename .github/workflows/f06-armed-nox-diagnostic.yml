@@ -12,17 +12,15 @@ jobs:
   armed-light-only:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    env:
-      MMB_GRADLE_OFFLINE: 'true'
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Preserve reviewed test-only overlay and return to original checkout
         run: |
           set -euo pipefail
-          git diff HEAD^ HEAD -- 'app/src/androidTest/java/br/com/mundomagia/app/HomeAssistantIntegrationTest.kt' 'scripts/run_homeassistant_lab.sh' > "$RUNNER_TEMP/armed-test-only.patch"
+          git diff 201b12131562e1486dbd504ebdd0aa57bf51dbae HEAD -- 'app/src/androidTest/java/br/com/mundomagia/app/HomeAssistantIntegrationTest.kt' 'scripts/run_homeassistant_lab.sh' > "$RUNNER_TEMP/armed-test-only.patch"
           git checkout --detach 201b12131562e1486dbd504ebdd0aa57bf51dbae
           test "$(git rev-parse HEAD)" = '201b12131562e1486dbd504ebdd0aa57bf51dbae'
           git apply --check "$RUNNER_TEMP/armed-test-only.patch"
@@ -34,13 +32,20 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: actions/cache/restore@v4
+        id: shared-deps
         with:
           path: |
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-Linux-X64-8.9-jdk17-2314abb02a5aeb3aa42d1301b8dda8e4d0fa792bec87f03a621a6a6fbea31afb-pr26-1b8c5a2faed92df0ce5a0dd196bb5ebd973efb04-3a4399a040206a43a2cf736222f529f4a33855cb-utp-v1
-          fail-on-cache-miss: true
+          fail-on-cache-miss: false
+      - name: Use offline mode only when scoped cache is actually available
+        if: ${{ steps.shared-deps.outputs.cache-hit == 'true' }}
+        run: echo 'MMB_GRADLE_OFFLINE=true' >> "$GITHUB_ENV"
+      - name: Explain isolated cache boundary
+        if: ${{ steps.shared-deps.outputs.cache-hit != 'true' }}
+        run: echo 'PR cache unavailable to this staging ref; resolve pinned dependencies only for the one directed test.'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
