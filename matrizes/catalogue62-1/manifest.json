@@ -1,0 +1,60 @@
+{
+  "version": "catalogue62-1",
+  "baseline": "1.2",
+  "previousOverlay": "gesture-first-1",
+  "sourceHead": "79cbddfcca14a8bd59fa6ef8e3649b588fcc1770",
+  "authorization": "Issue #2 comment 7555380111",
+  "matrixCounts": {
+    "modulos": {
+      "original": 40,
+      "afetados": 17,
+      "preservados": 23,
+      "baseline_blob": "15957e940469b7c1b27035a9b4fcf255627cbc02"
+    },
+    "requisitos": {
+      "original": 96,
+      "afetados": 23,
+      "preservados": 73,
+      "baseline_blob": "4bf628db3d00796bd2e148cafe43c45ccef2e725"
+    },
+    "integracoes": {
+      "original": 123,
+      "afetados": 55,
+      "preservados": 68,
+      "baseline_blob": "3f6365682d38f565f10b140820e954d03d394258"
+    },
+    "testes": {
+      "original": 257,
+      "afetados": 104,
+      "preservados": 153,
+      "baseline_blob": "d5678a47757492b084fa74fd09ebaee936b03ead"
+    },
+    "fluxos_e2e": {
+      "original": 23,
+      "afetados": 11,
+      "preservados": 12,
+      "baseline_blob": "22ff0004e1018c4f7c2cc81697d3e1b386eafaea"
+    },
+    "riscos": {
+      "original": 14,
+      "afetados": 11,
+      "preservados": 3,
+      "baseline_blob": "4b2d5a137b35aeb1acdfcd9357e6fcea8a0069cf"
+    },
+    "compatibilidade_versoes": {
+      "original": 15,
+      "afetados": 15,
+      "preservados": 0,
+      "baseline_blob": "59d10515d7c2812d62f17fe779acb2531b486555"
+    }
+  },
+  "proposedExtensions": 8,
+  "certificationCriteria": 27,
+  "status": "CANDIDATE_NOT_CERTIFIED",
+  "rules": [
+    "Apply baseline then gesture-first-1 then this specific addendum. Preserved rows do not supersede earlier revisions.",
+    "No baseline counts changed; extensions provisional until material review.",
+    "No PASS inherited without exact material equivalence.",
+    "No synthetic individual recording or public media publication."
+  ]
+}
