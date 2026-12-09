@@ -30,8 +30,8 @@ class GestureSpellSessionTest {
     }
 
     @Test fun all52SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization() {
-        assertEquals(52, CatalogueGuides.entries.size)
-        assertEquals(52, CatalogueGuides.entries.values.toSet().size)
+        assertEquals(62, CatalogueGuides.entries.size)
+        assertEquals(62, CatalogueGuides.entries.values.toSet().size)
         val finishing = mutableListOf<Long>()
         val processing = mutableListOf<Long>()
         val bean = (ManagementFactory.getThreadMXBean() as? ThreadMXBean)?.takeIf { it.isThreadAllocatedMemoryEnabled }

@@ -12,7 +12,7 @@ object PersonalSpellStore{
     fun row(spell:PersonalSpell)=PersonalSpellRow(spell.id,spell.profileId,spell.name,checkNotNull(PersonalSpellRules.normalized(spell.name)),spell.first.name,spell.second.name,spell.effect.name)
     fun validRows(rows:List<PersonalSpellRow>):Boolean=runCatching{
         val values=rows.map(::checked)
-        values.map{it.id}.distinct().size==values.size&&values.all{PersonalSpellRules.valid(it,values)}
+        values.map{it.id}.distinct().size==values.size&&values.all{PersonalSpellRules.validStored(it,values)}
     }.getOrDefault(false)
     suspend fun enroll(db:LocalDatabase,proof:PersonalEnrollment,profile:String,vault:ParentPinVault,pin:CharArray,now:()->Long,active:()->Boolean):Boolean{
         if (!verify(vault, pin, active) || !proof.consume(now(), profile)) return false

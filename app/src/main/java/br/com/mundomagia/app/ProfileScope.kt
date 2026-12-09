@@ -56,13 +56,14 @@ object ProfileSnapshots{
         }catch(_:android.database.sqlite.SQLiteConstraintException){false}
     }
     suspend fun favoriteAuthorized(db:LocalDatabase,row:FavoriteRow,remove:Boolean,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
+        if(!Catalogue62Migration.validStoredId(row.spellId)||(!remove&&Catalogue62Migration.state(row.spellId)!=Catalogue62Migration.State.ACTIVE))false
+        else mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
 
     suspend fun load(db:LocalDatabase,id:String?):ProfileSnapshot=db.withTransaction{
         val dao=db.dao()
         val profiles=dao.profiles()
         val active=id?.let{requested->profiles.singleOrNull{it.id==requested}}
-        ProfileSnapshot(profiles,active,active?.let{dao.attempts(it.id)}?:0,active?.let{dao.successes(it.id)}?:0,active?.let{dao.favorites(it.id).toSet()}?:emptySet())
+        ProfileSnapshot(profiles,active,active?.let{dao.attempts(it.id)}?:0,active?.let{dao.successes(it.id)}?:0,active?.let{Catalogue62Migration.activeIds(dao.favorites(it.id))}?:emptySet())
     }
 }
 @Composable fun ProfileScopedContent(profileId:String,content:@Composable ()->Unit){

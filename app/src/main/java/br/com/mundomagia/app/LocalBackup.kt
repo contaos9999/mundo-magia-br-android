@@ -29,7 +29,7 @@ object LocalBackup {
 
     private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
     private fun validate(data:BackupData) {
-        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=5200 && data.school.size<=2800 && data.duels.size<=10000)
+        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=100*(CanonicalSpell62.SIZE+CanonicalSpell62.retiredIds.size) && data.school.size<=2800 && data.duels.size<=10000)
         require(data.adventures.size<=400 && data.games.size<=300 && data.spells.size<=3000)
         val ids=data.profiles.map{it.id}.toSet()
         require(data.practicePreferences.size<=100&&data.practicePreferences.map{it.profileId}.distinct().size==data.practicePreferences.size)
@@ -40,7 +40,7 @@ object LocalBackup {
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
             validId(it.id)&&it.profileId in ids&&it.simulated&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
         })
-        require(data.favorites.map{it.profileId to it.spellId}.toSet().size==data.favorites.size&&data.favorites.all{it.profileId in ids&&SpellBook.byId(it.spellId)!=null})
+        require(data.favorites.map{it.profileId to it.spellId}.toSet().size==data.favorites.size&&data.favorites.all{it.profileId in ids&&Catalogue62Migration.validStoredId(it.spellId)})
         require(data.school.map{it.profileId to it.lessonId}.toSet().size==data.school.size&&data.school.all{it.profileId in ids&&it.rulesVersion==SchoolBook.rulesVersion&&it.completedAt>=0})
         require(data.school.groupBy{it.profileId}.values.all{rows->SchoolBook.valid(rows.map{it.lessonId}.toSet())})
         require(data.adventures.map{it.profileId to it.story}.distinct().size==data.adventures.size&&data.adventures.all{it.profileId in ids})
@@ -57,7 +57,7 @@ object LocalBackup {
         validate(data)
         fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
         return JSONObject().apply{
-            put("schema",8)
+            put("schema",9)
             put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
             put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
             put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
@@ -82,7 +82,7 @@ object LocalBackup {
         val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
         val root=JSONObject(text)
         require(root.get("schema") is Int)
-        val version=root.getInt("schema");require(version in 1..8)
+        val version=root.getInt("schema");require(version in 1..9)
         val keys=setOf("schema","profiles","attempts","favorites")+(if(version>=2)setOf("school") else emptySet())+(if(version>=3)setOf("duels") else emptySet())+(if(version>=4)setOf("adventures") else emptySet())+(if(version>=5)setOf("games") else emptySet())+(if(version>=6)setOf("spells") else emptySet())+(if(version>=7)setOf("practicePreferences") else emptySet())
         require(root.keys().asSequence().toSet()==keys)
         fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
@@ -92,7 +92,7 @@ object LocalBackup {
         val data=BackupData(
             list("profiles",100){fields(it,setOf("id","nickname","handedness"));ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
             list("attempts",10000){fields(it,setOf("id","profileId","gestureId"),longs=setOf("createdAt"),booleans=setOf("accepted","simulated"));PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
-            list("favorites",5200){fields(it,setOf("profileId","spellId"));FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
+            list("favorites",100*(CanonicalSpell62.SIZE+CanonicalSpell62.retiredIds.size)){fields(it,setOf("profileId","spellId"));FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
             if(version>=2)list("school",2800){fields(it,setOf("profileId","lessonId"),ints=setOf("rulesVersion"),longs=setOf("completedAt"));SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
             if(version>=3)list("duels",10000){fields(it,setOf("matchId","firstId","secondId","outcome"),longs=setOf("completedAt"));DuelResultRow(it.getString("matchId"),it.getString("firstId"),it.getString("secondId"),it.getString("outcome"),it.getLong("completedAt"))} else emptyList(),
             if(version>=4)list("adventures",400){fields(it,setOf("profileId","story","node"),ints=setOf("version"),booleans=setOf("paused"));AdventureProgressRow(it.getString("profileId"),it.getString("story"),it.getInt("version"),it.getString("node"),it.getBoolean("paused"))} else emptyList(),

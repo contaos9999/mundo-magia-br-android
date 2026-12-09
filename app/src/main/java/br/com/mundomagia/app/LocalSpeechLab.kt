@@ -13,6 +13,8 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.*
@@ -32,6 +34,10 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val audioManager=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var spellFocus:AudioFocusRequest?=null
     private var spellGuard:(()->Boolean)?=null
+    private val spellIo=Executors.newSingleThreadExecutor()
+    private var pendingLookup:Future<*>?=null
+    private var spellGain:Float?=null
+    val spellAudioEnabled get()=soundAllowed
     suspend fun importSpellLibrary(uri:Uri):Boolean {
         stop()
         status="Verificando biblioteca privada."
@@ -76,11 +82,17 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         override fun run(){
             if(!speaking)return
             if(!live(generation)){stop();status="Contexto de áudio revogado";return}
+            spellGain?.let{initial->
+                val current=minOf(initial,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                if(!soundAllowed||current<=0f){stop();status="Áudio individual bloqueado.";return}
+                runCatching{player?.setVolume(current,current)}
+            }
             main.postDelayed(this,50)
         }
     }
     fun stop(){
-        generation++;sessionContext=null;spellGuard=null;cancelTimer();main.removeCallbacks(guard)
+        generation++;sessionContext=null;spellGuard=null;spellGain=null;cancelTimer();main.removeCallbacks(guard)
+        pendingLookup?.cancel(true);pendingLookup=null
         val oldFocus=spellFocus;spellFocus=null;runCatching{oldFocus?.let(audioManager::abandonAudioFocusRequest)}
         speaking=false
         val oldEngine=tts;tts=null
@@ -88,8 +100,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val oldPlayer=player;player=null
         runCatching{oldPlayer?.release()}
     }
-    fun close(){closed=true;lifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver);stop()}
-    internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&!speaking&&sessionContext==null
+    fun close(){closed=true;lifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver);stop();spellIo.shutdownNow()}
+    internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&pendingLookup==null&&spellFocus==null&&!speaking&&sessionContext==null
     private fun deadline(token:Long,ms:Long){
         cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
@@ -108,16 +120,32 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     }
     private fun playSpell(record:CanonicalSpellRecord,security:SecurityContext?,issuedAt:Long?,stillLive:(()->Boolean)?){
         if(closed||!soundAllowed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
-        val file=spellLibrary.resolve(record)
-        if(file==null){status="Gravação individual indisponível. Importe a biblioteca privada.";return}
         val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
         if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
         fun fresh()=issuedAt==null||SystemClock.elapsedRealtime()-issuedAt in 0..SpellAudioEventGate.MAX_AGE_MS
         if(!fresh())return
         stop()
-        sessionContext=security;spellGuard=stillLive
+        sessionContext=security;spellGuard=stillLive;spellGain=gain
         val token=generation
         if(!live(token)){stop();return}
+        val remaining=if(issuedAt==null)5000L else (SpellAudioEventGate.MAX_AGE_MS-(SystemClock.elapsedRealtime()-issuedAt)).coerceAtLeast(1L)
+        speaking=true;status="Verificando gravação individual.";deadline(token,remaining)
+        try{
+            pendingLookup=spellIo.submit{
+                val file=runCatching{spellLibrary.resolve(record)}.getOrNull()
+                main.post{
+                    if(token!=generation||closed)return@post
+                    pendingLookup=null
+                    if(!live(token)||!soundAllowed||!fresh()){stop();status="Confirmação sonora expirada.";return@post}
+                    if(file==null){stop();status="Gravação individual indisponível. Importe a biblioteca privada.";return@post}
+                    prepareSpellFile(record,file,security,issuedAt,gain,token)
+                }
+            }
+        }catch(_:Exception){stop();status="Falha no áudio individual."}
+    }
+    private fun prepareSpellFile(record:CanonicalSpellRecord,file:java.io.File,security:SecurityContext?,issuedAt:Long?,gain:Float,token:Long){
+        fun fresh()=issuedAt==null||SystemClock.elapsedRealtime()-issuedAt in 0..SpellAudioEventGate.MAX_AGE_MS
+        if(!live(token)||!fresh()||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){stop();return}
         try{
             val attributes=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
             val focus=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)

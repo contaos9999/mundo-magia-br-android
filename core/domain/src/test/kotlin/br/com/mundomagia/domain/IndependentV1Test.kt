@@ -3,8 +3,8 @@ import org.junit.Test
 import kotlin.test.*
 class IndependentV1Test {
  @Test fun catalogueSearchAndStableIds(){
-    assertEquals(52,SpellBook.entries.size);assertEquals(52,SpellBook.entries.map{it.id}.toSet().size)
-    assertEquals("lumos",SpellBook.search("LUMOS").single().id)
+    assertEquals(62,SpellBook.entries.size);assertEquals(62,SpellBook.entries.map{it.id}.toSet().size)
+    assertEquals(setOf("lumos","lumos_maxima","lumos_solem"),SpellBook.search("LUMOS").map{it.id}.toSet())
     assertTrue(SpellBook.search("",Difficulty.INTERMEDIATE).size>2);assertTrue(SpellBook.search("",Difficulty.INTERMEDIATE).all{it.difficulty==Difficulty.INTERMEDIATE})
     assertTrue(SpellBook.search("não existente").isEmpty())
  }

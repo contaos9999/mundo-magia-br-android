@@ -20,7 +20,7 @@ import br.com.mundomagia.domain.SpellBook
     }
     Text("A biblioteca privada aprovada fica no dispositivo. A voz do usuário é opcional.")
     OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}){Text("Importar biblioteca privada dos 62 feitiços")}
-    Button(enabled = lab.ttsReady&&!importing, onClick = { lab.speakSpellReference(reference) }) { Text("Ouvir gravação individual de Lumos") }
+    Button(enabled = lab.spellAudioEnabled&&!importing, onClick = { lab.speakSpellReference(reference) }) { Text("Ouvir gravação individual de Lumos") }
     OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}){Text("Ouvir explicação de Lumos")}
     OutlinedButton(onClick = lab::stop) { Text("Parar narração") }
     Text(lab.status)

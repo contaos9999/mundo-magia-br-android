@@ -32,12 +32,24 @@ object PersonalSpellRules{
         val limit=if(maxOf(x.length,y.length)>=8)2 else 1
         return distance(x,y)<=limit
     }
-    fun valid(spell:PersonalSpell,existing:Collection<PersonalSpell>,catalogue:PersonalConflictCatalogue?=PersonalConflictCatalogue.canonical()):Boolean{
-        if(catalogue?.compatible()!=true||spell.profileId.isBlank()||spell.id.isBlank()||normalized(spell.name)==null||spell.first==spell.second)return false
-        if(spell.id in catalogue.names||catalogue.names.values.any{conflicts(spell.name,it)}||
-            listOf(spell.first,spell.second) in catalogue.guides.values)return false
+    private fun validStructure(spell:PersonalSpell,existing:Collection<PersonalSpell>):Boolean{
+        if(spell.profileId.isBlank()||spell.id.isBlank()||normalized(spell.name)==null||spell.first==spell.second)return false
         val same=existing.filter{it.profileId==spell.profileId&&it.id!=spell.id}
         return same.size<30&&same.none{conflicts(it.name,spell.name)||(it.first==spell.first&&it.second==spell.second)}
+    }
+    fun valid(spell:PersonalSpell,existing:Collection<PersonalSpell>,catalogue:PersonalConflictCatalogue?=PersonalConflictCatalogue.canonical()):Boolean{
+        if(catalogue?.compatible()!=true||!validStructure(spell,existing))return false
+        if(spell.id in catalogue.names||spell.id in CanonicalSpell62.retiredIds||catalogue.names.values.any{conflicts(spell.name,it)}||
+            Catalogue62Migration.retiredNames.any{conflicts(spell.name,it)}||listOf(spell.first,spell.second) in catalogue.guides.values)return false
+        return true
+    }
+    /** A valid old personal row remains recoverable even if its name conflicts with a new canonical spell.
+     * Storage compatibility does not authorize recognition or effect; callers use valid for active entries.
+     */
+    fun validStored(spell:PersonalSpell,existing:Collection<PersonalSpell>):Boolean{
+        if(valid(spell,existing))return true
+        return validStructure(spell,existing)&&spell.id !in Catalogue62Migration.historicalIds&&
+            CanonicalSpell62.find(spell.id)==null&&Catalogue62Migration.historicalNames.none{conflicts(spell.name,it)}
     }
 }
 /** Two ordered distinct touch gestures, twice; never consumes physical or voice events. */

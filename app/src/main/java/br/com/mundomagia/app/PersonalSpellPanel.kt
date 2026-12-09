@@ -25,7 +25,7 @@ import java.util.UUID
     var enrollmentContext by remember{mutableStateOf<SecurityContext?>(null)}
     var status by remember{mutableStateOf("Carregando feitiços pessoais.")}
     suspend fun reload(){
-        rows=checkNotNull(PersonalCatalogueSource.observe(db,profile.id,true).first());ready=true
+        rows=checkNotNull(PersonalCatalogueSource.observe(db,profile.id,true,activeOnly=false).first());ready=true
     }
     fun cancel(){practice?.cancel();practice=null;removal=null;count=0;session=null;enrollmentContext=null;pin=""}
     LaunchedEffect(db,profile.id){try{reload();status="Crie um feitiço de treino."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;status="Dados incompatíveis; nenhum dado alterado."}}
@@ -81,6 +81,7 @@ import java.util.UUID
     }
     for (spell in rows) {
         Text(spell.name + " · " + spell.first.ptName() + " + " + spell.second.ptName())
+        if(!PersonalSpellRules.valid(spell,rows))Text("Registro preservado, inativo por conflito com o catálogo. Edite com autorização do responsável.")
         TextButton(enabled = ready && !busy && practice == null, onClick = {
             cancel()
             editing = spell
@@ -139,7 +140,7 @@ import java.util.UUID
         )
     }
     if (ready && practice == null && editing == null && removal == null) {
-        SavedPersonalSpellPanel(profile.id, rows, speech, stopEpoch, onStopAll, authority)
+        SavedPersonalSpellPanel(profile.id, rows.filter{PersonalSpellRules.valid(it,rows)}, speech, stopEpoch, onStopAll, authority)
     }
     Text(status)
 }
