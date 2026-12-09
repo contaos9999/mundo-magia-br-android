@@ -101,7 +101,7 @@ fi
 status=0
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" "${runner_args[@]}" || status=$?
-if [[ $# == 0 ]]; then
+if [[ $# == 0 || "${1:-}" == "--armed-light-only" ]]; then
   # Safe post-test probe: status/timing only, never token, response body or headers.
   # Distinguishes host HA/auth failure from the emulator path. No command is sent.
   if [[ "$status" != 0 ]]; then
@@ -152,7 +152,7 @@ HA_INTERNAL_PROBE
     echo "RNF-06 log capture failed" >&2
     [[ "$status" != 0 ]] || status=1
   fi
-  if [[ "$status" == 0 ]] && ! grep -Fq 'RNF06_SUMMARY' homeassistant-rnf06.txt; then
+  if [[ $# == 0 && "$status" == 0 ]] && ! grep -Fq 'RNF06_SUMMARY' homeassistant-rnf06.txt; then
     echo "RNF-06 summary missing" >&2
     status=1
   fi

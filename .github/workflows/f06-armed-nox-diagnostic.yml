@@ -1,0 +1,82 @@
+name: F06 isolated armed Nox diagnostic
+on:
+  push:
+    branches: ['staging/f06-armed-nox-diagnostic-1b8c5a2']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: f06-armed-nox-diagnostic
+  cancel-in-progress: false
+jobs:
+  armed-light-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      MMB_GRADLE_OFFLINE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Preserve reviewed test-only overlay and return to original checkout
+        run: |
+          set -euo pipefail
+          git diff HEAD^ HEAD -- 'app/src/androidTest/java/br/com/mundomagia/app/HomeAssistantIntegrationTest.kt' 'scripts/run_homeassistant_lab.sh' > "$RUNNER_TEMP/armed-test-only.patch"
+          git checkout --detach 201b12131562e1486dbd504ebdd0aa57bf51dbae
+          test "$(git rev-parse HEAD)" = '201b12131562e1486dbd504ebdd0aa57bf51dbae'
+          git apply --check "$RUNNER_TEMP/armed-test-only.patch"
+          git apply "$RUNNER_TEMP/armed-test-only.patch"
+          git diff --stat
+          bash -n scripts/run_homeassistant_lab.sh
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-Linux-X64-8.9-jdk17-2314abb02a5aeb3aa42d1301b8dda8e4d0fa792bec87f03a621a6a6fbea31afb-pr26-1b8c5a2faed92df0ce5a0dd196bb5ebd973efb04-3a4399a040206a43a2cf736222f529f4a33855cb-utp-v1
+          fail-on-cache-miss: true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover existing canonical native artifact from original PR producer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from prepare_pin_kdf_ci import restore
+          restore(Path(os.environ['RUNNER_TEMP'])/'mmb-pin-native', (26, '1b8c5a2faed92df0ce5a0dd196bb5ebd973efb04', '3a4399a040206a43a2cf736222f529f4a33855cb'))
+          PY
+          python3 scripts/prepare_pin_kdf_ci.py downloaded
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_homeassistant_lab.sh --armed-light-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f06-armed-nox-diagnostic
+          path: |
+            homeassistant-provenance.txt
+            homeassistant-rnf06.txt
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            ${{ runner.temp }}/armed-test-only.patch
+          if-no-files-found: error

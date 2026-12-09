@@ -432,7 +432,9 @@ class HomeAssistantIntegrationTest {
                 val event = VoiceLightEvent("ha-lab-$spell", spell, .99, Source.REAL, start)
                 fun dispatch(candidate: VoiceLightEvent, security: SecurityContext?) =
                     session.executeAuthorized(candidate, SystemClock.elapsedRealtime(), true, authority, grant, security, "") { active ->
-                        HaLightAdapter(HomeAssistantTransport(secret, active, tls, HomeRequestGate(authority, grant, scope, bound, security)))
+                        HaLightAdapter(HomeAssistantTransport(secret, active, tls, HomeRequestGate(authority, grant, scope, bound, security)) { timing ->
+                            android.util.Log.i("MMBR_RNF06", "ARMED_TRACE op=$operation $timing")
+                        })
                     }
                 assertEquals(HomeResult.BLOCKED, dispatch(event.copy(source = Source.SIMULATED), context).result)
                 assertEquals(HomeResult.BLOCKED, dispatch(event, null).result)
@@ -440,7 +442,14 @@ class HomeAssistantIntegrationTest {
                 // Inject only the decoded event after recognition. This test exercises the Android
                 // authorization and real HTTPS service without a microphone or speech provider.
                 val fresh = event.copy(issuedAt = SystemClock.elapsedRealtime())
-                assertEquals(HomeObservation(HomeResult.CONFIRMED, expected), dispatch(fresh, context))
+                val observed = dispatch(fresh, context)
+                android.util.Log.i("MMBR_RNF06", "ARMED_RESULT op=$operation result=$observed grant="+authority.decisionForContext(grant,scope,bound,context))
+                if (observed != HomeObservation(HomeResult.CONFIRMED, expected)) {
+                    val probe = runCatching { readback.read(endpoint) }.getOrNull()
+                    val count = runCatching { commandCount() }.getOrNull()
+                    android.util.Log.i("MMBR_RNF06", "ARMED_FAILURE_PROBE op=$operation state=$probe counterDelta=${count?.minus(initialCount)} expectedDelta=${index+1}")
+                }
+                assertEquals(HomeObservation(HomeResult.CONFIRMED, expected), observed)
                 assertEquals(HomeResult.BLOCKED, dispatch(fresh, context).result)
                 authority.revoke(grant)
                 assertEquals(HomeResult.BLOCKED, dispatch(fresh, context).result)
