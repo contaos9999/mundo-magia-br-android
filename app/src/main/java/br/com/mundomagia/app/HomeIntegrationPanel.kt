@@ -9,6 +9,9 @@ import br.com.mundomagia.domain.*
 
 @Composable fun HomeIntegrationPanel(vault:ParentPinVault,stopEpoch:Int,authority:ProtectedSessionAuthority,onStopAll:()->Unit){
     val scope=rememberCoroutineScope()
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val credentials=remember(context){HomeAssistantCredentialVault(context)}
+    var useSaved by remember{mutableStateOf(false)}
     var url by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
     var listIds by remember { mutableStateOf("") }
     var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var confirmPin by remember{mutableStateOf("")}
@@ -18,8 +21,9 @@ import br.com.mundomagia.domain.*
     LaunchedEffect(stopEpoch){ask=null;token="";pin="";confirmPin="";enrolled=vault.enrolled()}
     fun execute(operation:HomeOperation){
         val endpoint=HomeEndpoint.parse(url,entity)?:run{message="Use HTTPS com IP privado e entidade light ou media_player.";return}
-        if(!enrolled||!PinRules.valid(pin.toCharArray())||token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}){message="PIN e token válidos são obrigatórios.";return}
-        val secret=token.toCharArray();val pass=pin.toCharArray()
+        val saved=useSaved
+        if(!enrolled||!PinRules.valid(pin.toCharArray())||(!saved&&(token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}))){message="PIN e token válidos são obrigatórios.";return}
+        val secret=if(saved)CharArray(0)else token.toCharArray();val pass=pin.toCharArray()
         token="";pin="";ask=null;busy=true
         val access = if (operation == HomeOperation.READ) ProtectedScope.HOME_ASSISTANT_READ
             else ProtectedScope.HOME_ASSISTANT_POWER
@@ -28,6 +32,7 @@ import br.com.mundomagia.domain.*
         val generation = authority.generation()
         scope.launch {
             var grant: ProtectedSessionAuthority.Grant? = null
+            var loaded:CharArray?=null
             try {
                 val verified = withContext(Dispatchers.IO) { vault.verify(pass) }
                 val authorized = authority.issue(generation, access, target, verified, explicit = true)
@@ -36,9 +41,13 @@ import br.com.mundomagia.domain.*
                     if (authority.generation() == generation) message = "Operação bloqueada pelo controle de segurança."
                     return@launch
                 }
-                val permitted = { authority.allows(authorized, access, target) }
+                val security=authority.securityContext()
+                val permitted = { authority.decisionForContext(authorized,access,target,security)==PolicyDecision.ALLOW }
                 val result = withContext(Dispatchers.IO) {
-                    ExplicitHomeAction.execute(endpoint, operation, authority, authorized, HomeAssistantTransport(secret, permitted, HomeRequestGate(authority,authorized,access,target)))
+                    if(saved)loaded=credentials.readForOperation(endpoint,operation,authority,authorized,security)
+                    val effective=if(saved)loaded else secret
+                    if(effective==null)HomeObservation(HomeResult.BLOCKED,null)
+                    else ExplicitHomeAction.execute(endpoint, operation, authority, authorized, HomeAssistantTransport(effective, permitted, HomeRequestGate(authority,authorized,access,target,security)))
                 }
                 if(permitted())message=when(result.result){
                     HomeResult.CONFIRMED->"Estado confirmado pela API: "+result.state
@@ -53,10 +62,44 @@ import br.com.mundomagia.domain.*
                 if (authority.generation() == generation) message = "Operação não confirmada."
             } finally {
                 authority.revoke(grant)
+                loaded?.fill('\u0000')
                 secret.fill('\u0000')
                 pass.fill('\u0000')
                 busy = false
             }
+        }
+    }
+    fun manageCredential(save:Boolean){
+        val endpoint=HomeEndpoint.parse(url,entity)?:run{message="Destino HTTPS inválido.";return}
+        if(!enrolled||pin.length!=6||(save&&(token.isBlank()||token.any{it.isWhitespace()||it.isISOControl()}))){
+            message="Informe o PIN e, para salvar, o token.";return
+        }
+        val pass=pin.toCharArray();val secret=if(save)token.toCharArray()else CharArray(0)
+        pin="";token="";ask=null;busy=true
+        onStopAll()
+        val generation=authority.generation()
+        val access=ProtectedScope.HOME_ASSISTANT_CREDENTIAL
+        val target=haCredentialTarget(endpoint,save)
+        scope.launch{
+            var grant:ProtectedSessionAuthority.Grant?=null
+            try{
+                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                val authorized=authority.issue(generation,access,target,verified,true)
+                grant=authorized
+                if(authorized==null){message="Credencial: autorização recusada.";return@launch}
+                val security=authority.securityContext()
+                val active={authority.decisionForContext(authorized,access,target,security)==PolicyDecision.ALLOW}
+                val ok=withContext(Dispatchers.IO){
+                    if(save){
+                        val state=HomeAssistantTransport(secret,active,HomeRequestGate(authority,authorized,access,target,security)).read(endpoint)
+                        state!=null&&state !in setOf("unknown","unavailable")&&active()&&
+                            credentials.saveAuthorized(endpoint,secret,authority,authorized,security)
+                    }else credentials.revokeAuthorized(endpoint,authority,authorized,security)
+                }
+                if(active())message=if(ok){if(save)"Credencial registrada no cofre local para esta entidade." else "Credencial removida e chave revogada."}else "Alteração da credencial não confirmada."
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){if(authority.generation()==generation)message="Alteração da credencial não confirmada."}
+            finally{authority.revoke(grant);secret.fill('\u0000');pass.fill('\u0000');busy=false}
         }
     }
     fun observeAllowlist() {
@@ -106,7 +149,7 @@ import br.com.mundomagia.domain.*
     }
 
     AccessibleSectionTitle("Home Assistant — integração real experimental",large=true)
-    Text("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token apenas nesta operação, sem backup. O envio não garante atuação.")
+    Text("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token temporário por padrão; cofre opcional por perfil e entidade, sem backup. O envio não garante atuação.")
     if(!enrolled){
         OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy)
         OutlinedTextField(value=confirmPin,onValueChange={confirmPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
@@ -119,6 +162,9 @@ import br.com.mundomagia.domain.*
         OutlinedTextField(value=entity,onValueChange={entity=it.take(100)},label={Text("Entidade, ex.: light.sala")},enabled=!busy,singleLine=true)
         OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Token Home Assistant (não salvo)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true)
         OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy)
+        FilterChip(selected=useSaved,enabled=!busy,onClick={useSaved=!useSaved;token="";ask=null},label={Text("Usar credencial do cofre")})
+        OutlinedButton(enabled=!busy&&!useSaved&&token.isNotBlank(),onClick={manageCredential(true)}){Text("Validar e guardar token com PIN")}
+        OutlinedButton(enabled=!busy,onClick={manageCredential(false)}){Text("Revogar credencial local com PIN")}
         Button(enabled=!busy,onClick={execute(HomeOperation.READ)}){Text("Consultar estado real")}
         OutlinedTextField(listIds, { listIds = it.take(2048) },
             label = { Text("Entidades autorizadas, separadas por vírgula") }, enabled = !busy)
@@ -127,7 +173,7 @@ import br.com.mundomagia.domain.*
         }
         OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_ON}){Text("Solicitar ligar")}
         OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_OFF}){Text("Solicitar desligar")}
-        ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
+        ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" usando a credencial do cofre" else " usando o token temporário")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
     }
     OutlinedButton(onClick={onStopAll();ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}){Text("Cancelar operação")}
     Text(message)

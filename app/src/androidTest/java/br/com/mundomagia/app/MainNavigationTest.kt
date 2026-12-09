@@ -196,7 +196,8 @@ class MainNavigationTest {
         val original = definitions.getStringSet("definitions", null)?.toSet()
         val endpoint = checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444", "light.mmb_fixture_light"))
         val scene = ResidentialScene("Cena de conclusão virtual", SceneProvider.HA, endpoint.base,
-            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"))
+            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=profile)
         val assets = inst.context.assets
         val cert = assets.open("mmb-ha-ci.pem").use {
             java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it) as java.security.cert.X509Certificate

@@ -87,7 +87,9 @@ internal object ResidentialSceneStorage {
                 }
                 if (stored) {
                     saved = rows
-                    editing = rows.singleOrNull{it.definitionId==draftId}
+                    val retained=rows.singleOrNull{it.definitionId==draftId}
+                    if(editing!=null&&retained==null){draftId=java.util.UUID.randomUUID().toString();name="";steps=emptyList();spellId=null}
+                    editing = retained
                     status = completion
                 } else status = "Alteração recusada. Confira o PIN e a definição atual."
             } catch (e: CancellationException) {

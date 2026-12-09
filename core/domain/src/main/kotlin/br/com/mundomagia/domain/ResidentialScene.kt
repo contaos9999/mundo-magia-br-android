@@ -63,10 +63,10 @@ object IndependentMatterEndpoint {
 }
 /** Derive the grant from the actual immutable operation, not a caller's opaque target. */
 fun residentialExecutionTarget(scene:ResidentialScene,voice:Boolean,certificate:String):String =
-    protectedActionTarget("residential-execution-v1",scene.name,scene.provider.name,scene.base,
+    protectedActionTarget(if(scene.identified())"residential-execution-v2" else "residential-execution-v1",scene.name,scene.provider.name,scene.base,
         scene.window.startMinute.toString(),scene.window.endMinute.toString(),scene.window.zone,
         scene.spellId.orEmpty(),voice.toString(),certificate.lowercase(),scene.steps.size.toString(),
-        scene.definitionId.orEmpty(),scene.revision.toString(),scene.ownerProfileId.orEmpty(),
+        *(if(scene.identified())listOf(scene.definitionId.orEmpty(),scene.revision.toString(),scene.ownerProfileId.orEmpty())else emptyList()).toTypedArray(),
         *scene.steps.flatMap{listOf(it.resource,it.on.toString())}.toTypedArray())
 
 data class SceneStepResult(val step:ResidentialStep,val result:HomeObservation)
