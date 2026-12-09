@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -79,24 +80,24 @@ import java.util.UUID
     Text("Perfis locais e treino simulado. Nenhum comando físico.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     AccessibleCheckbox("Canhoto",left,ready&&!busy,{left=it})
-    Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
+    Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
         val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
         val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
         val security=authority.securityContext()
         scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
     }){Text("Criar perfil")}
-    for(p in profiles)OutlinedButton(enabled=ready&&!busy,onClick={
+    for(p in profiles)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
         busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
     active?.let{p->ProfileScopedContent(p.id){
-        Button(enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
+        Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
             val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
             val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT")
             val security=authority.securityContext()
             scope.launch{try{check(ProfileSnapshots.updateAuthorized(db,edited,authority,security));refresh(edited.id,security);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
         }){Text("Salvar alterações do perfil")}
         Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
-        for(g in LabGesture.entries)OutlinedButton(enabled=ready&&!busy,onClick={
+        for(g in LabGesture.entries)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
             busy=true
             val now=SystemClock.elapsedRealtime();val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
             val candidate=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,p.id,now),cal,now,0.85)
@@ -130,7 +131,7 @@ import java.util.UUID
         PersonalThresholdPanel(p,onProfileChange,onChange={threshold=it})
         HorizontalDivider()
         AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
-        for(g in LabGesture.entries)FilterChip(selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
+        for(g in LabGesture.entries)FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
         TouchTrainingPad(target,ready&&!busy&&effectivePreferences!=null,onStart=onProfileChange,onComplete={points->
             if(!busy){
                 busy=true
@@ -153,26 +154,26 @@ import java.util.UUID
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("52 verbetes com guias de treino virtual. Compatibilidade física, pronúncia e direitos de distribuição ainda não validados.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
-    FilterChip(selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
-    FilterChip(selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")})
-    FilterChip(selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
-    FilterChip(selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
+    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
+    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")})
+    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
+    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
     if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     for(spell in visibleSpells){
         AccessibleSectionTitle(spell.name,large=false);Text(spell.meaning)
-        OutlinedButton(enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
+        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
         val profile=active
         if(profile!=null){
-            OutlinedButton(onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
+            OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
             if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence,authority){practice,id,security->
                 val saved=ProfileSnapshots.recordGuideAuthorized(db,practice,id,authority,security)
                 if(saved&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)refresh(profile.id,security)
                 saved
             }}
         }
-        if(profile!=null)OutlinedButton(enabled=ready&&!busy,onClick={
+        if(profile!=null)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
             busy=true
             val security=authority.securityContext();val remove=spell.id in favorites
             scope.launch{try{check(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow(profile.id,spell.id),remove,authority,security));refresh(profile.id,security)}

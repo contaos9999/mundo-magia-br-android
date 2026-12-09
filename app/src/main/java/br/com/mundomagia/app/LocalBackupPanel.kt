@@ -4,9 +4,11 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -36,18 +38,18 @@ import java.io.ByteArrayOutputStream
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
     Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
-    Button(enabled=!busy,onClick={
+    Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
         try{create.launch("mundo-magia.mmb")}catch(_:Exception){busy=false;message="Seletor indisponível"}
     }){Text("Escolher destino do backup")}
-    OutlinedButton(enabled=!busy,onClick={
+    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
         try{open.launch(arrayOf("application/octet-stream","*/*"))}catch(_:Exception){busy=false;message="Seletor indisponível"}
     }){Text("Escolher arquivo para importar")}
     if(destination!=null){
         OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
         if(exporting)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},label={Text("Confirmar senha para exportar")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
-        Button(enabled=!busy&&password.length>=12&&(!exporting||password==confirmation),onClick={
+        Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy&&password.length>=12&&(!exporting||password==confirmation),onClick={
             val uri=destination?:return@Button
             val export=exporting
             val pass=password.toCharArray()
@@ -89,7 +91,7 @@ import java.io.ByteArrayOutputStream
                 }finally{pass.fill('\u0000');busy=false}
             }
         }){Text(if(exporting)"Exportar backup protegido" else "Importar perfis sem sobrescrever")}
-        OutlinedButton(enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}){Text("Cancelar backup")}
+        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}){Text("Cancelar backup")}
     }
     Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }
