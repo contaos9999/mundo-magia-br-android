@@ -41,22 +41,27 @@ class ScopeTests(unittest.TestCase):
         instrumented = workflow.split("  android-instrumented:\n", 1)[1].split("  case-audit:\n", 1)[0]
         self.assertIn("needs: build", instrumented)
         self.assertIn("!cancelled() && needs.build.result == 'success'", instrumented)
-        phase05 = ("github.event.pull_request.head.repo.full_name == github.repository && "
-                   "github.event.pull_request.base.repo.full_name == github.repository && "
-                   "github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && "
-                   "github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport'")
-        ordered = "(github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (" + phase05 + "))"
+        phase = ("github.event.pull_request.head.repo.full_name == github.repository && "
+                 "github.event.pull_request.base.repo.full_name == github.repository && "
+                 "(github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || "
+                 "github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && "
+                 "github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport'")
+        ordered = "(github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (" + phase + "))"
         self.assertIn("api: ${{ fromJSON(" + ordered + " && '[35,31,33,34]' || '[31,33,34,35]') }}", instrumented)
         self.assertIn("max-parallel: ${{ " + ordered + " && 1 || 4 }}", instrumented)
-        self.assertIn("(github.event.pull_request.number == 22 || (" + phase05 + ")) && matrix.api != 35", instrumented)
+        self.assertIn("(github.event.pull_request.number == 22 || (" + phase + ")) && matrix.api != 35", instrumented)
         self.assertIn("steps.shared-deps.outputs.cache-hit == 'true'", instrumented)
-        fallback = instrumented.split("      - name: Restore exact candidate build cache if F05 UTP cache is absent\n",1)[1].split("      - uses: gradle/actions/setup-gradle@v4",1)[0]
-        self.assertIn("github.event.pull_request.number == 25",fallback)
+        fallback = instrumented.split("      - name: Restore exact candidate build cache if phase UTP cache is absent\n",1)[1].split("      - uses: gradle/actions/setup-gradle@v4",1)[0]
+        self.assertIn("((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home')",fallback)
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository",fallback)
+        self.assertIn("github.event.pull_request.base.repo.full_name == github.repository",fallback)
+        self.assertIn("github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport'",fallback)
+        self.assertIn("!contains(github.event.pull_request.labels.*.name, 'ci:full')",fallback)
         self.assertIn("matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true'",fallback)
         self.assertIn("fail-on-cache-miss: true",fallback)
         self.assertNotIn("restore-keys:",fallback)
         self.assertNotIn("-utp-v1",fallback)
-        self.assertIn("Resolve the known UTP dependency before starting F05 instrumentation",instrumented)
+        self.assertIn("Resolve the known UTP dependency before starting phase instrumentation",instrumented)
         self.assertIn("fail-fast: ${{ github.event.pull_request.head.ref == "
                       "'feat/mmbr-gesture-first' }}", instrumented)
         audit = workflow.split("  case-audit:\n", 1)[1]
