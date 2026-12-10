@@ -44,11 +44,14 @@ def parse(log,ids,instrumentation):
     gate=complete and PAIR in log and bool(re.search(r"\bOK \(1 test\)",instrumentation)) and request["median"]<=100 and request["p95"]<=200
     return {"individual":rows,"complete62":complete,"serial_pair_evidence":PAIR in log,"statistics":stats,"private_instrumentation_pass":gate,"acoustic_onset_claim":False,"certified":False}
 
-def verified_pair(receipt_path,receipt_sha):
-    if receipt_path is None and receipt_sha is None:return APP_SHA,TEST_SHA
+def verified_pair(receipt_path,receipt_sha,candidate=CODE_HEAD):
+    need(isinstance(candidate,str) and re.fullmatch(r"[0-9a-f]{40}",candidate),"exact candidate SHA required")
+    if receipt_path is None and receipt_sha is None:
+        need(candidate==CODE_HEAD,"new candidate requires authenticated producer receipt")
+        return APP_SHA,TEST_SHA
     need(receipt_path is not None and receipt_sha is not None and re.fullmatch(r"[0-9a-f]{64}",receipt_sha) and sha(receipt_path)==receipt_sha,"independently authenticated pair receipt required")
     receipt=json.loads(receipt_path.read_text(encoding="utf-8"))
-    need(receipt.get("candidate")==CODE_HEAD and isinstance(receipt.get("run"),str) and receipt["run"].isdigit() and receipt.get("scope")=="installable debug binaries only" and receipt.get("private_media") is False and receipt.get("new_test_pass") is False and receipt.get("physical_claim") is False and receipt.get("certified") is False,"unexpected pair receipt")
+    need(receipt.get("candidate")==candidate and isinstance(receipt.get("run"),str) and receipt["run"].isdigit() and receipt.get("scope")=="installable debug binaries only" and receipt.get("private_media") is False and receipt.get("new_test_pass") is False and receipt.get("physical_claim") is False and receipt.get("certified") is False,"unexpected pair receipt")
     files=receipt.get("files")
     need(isinstance(files,dict) and set(files)=={"app-debug.apk","app-debug-androidTest.apk"} and all(isinstance(v,str) and re.fullmatch(r"[0-9a-f]{64}",v) for v in files.values()),"invalid APK receipt")
     return files["app-debug.apk"],files["app-debug-androidTest.apk"]
@@ -58,11 +61,12 @@ def main():
     p.add_argument("--serial",required=True);p.add_argument("--dedicated-emulator",action="store_true",required=True)
     p.add_argument("--app-apk",type=Path,required=True);p.add_argument("--test-apk",type=Path,required=True)
     p.add_argument("--pair-receipt",type=Path);p.add_argument("--pair-receipt-sha256")
+    p.add_argument("--candidate",default=CODE_HEAD,help="exact independently verified code checkout; required for new APK pairs")
     p.add_argument("--library",type=Path,required=True);p.add_argument("--out",type=Path,required=True)
     a=p.parse_args()
     need(a.serial.startswith("emulator-"),"only a dedicated emulator is permitted")
     need(not a.out.exists(),"evidence destination must not exist")
-    app_sha,test_sha=verified_pair(a.pair_receipt,a.pair_receipt_sha256)
+    app_sha,test_sha=verified_pair(a.pair_receipt,a.pair_receipt_sha256,a.candidate)
     need(sha(a.app_apk)==app_sha and sha(a.test_apk)==test_sha,"APK pair does not match authenticated producer receipt")
     need(sha(a.library)==LIB_SHA,"library differs from titular-approved ZIP")
     with zipfile.ZipFile(a.library) as z:
@@ -88,7 +92,7 @@ def main():
         output=adb("shell","am","instrument","-w","-e","mmbrPrivateSpellAudio","true","-e","class",APP+".PrivateSpellAudioMaterialTest",TEST+"/androidx.test.runner.AndroidJUnitRunner",check=False,timeout=1200)
         log=tagged()
         receipt=parse(log,ids,output)
-        receipt.update(candidate=CODE_HEAD,api=int(api),app_sha256=app_sha,test_sha256=test_sha,library_sha256=LIB_SHA,public_upload=False)
+        receipt.update(candidate=a.candidate,api=int(api),app_sha256=app_sha,test_sha256=test_sha,library_sha256=LIB_SHA,public_upload=False)
         (a.out/"instrumentation.txt").write_text(output,encoding="utf-8")
         (a.out/"private-audio-metrics.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
         need(receipt["private_instrumentation_pass"],"private instrumentation not approved; inspect evidence")

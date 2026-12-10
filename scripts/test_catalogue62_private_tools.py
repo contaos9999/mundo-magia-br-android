@@ -69,4 +69,16 @@ class PairTest(unittest.TestCase):
             with self.assertRaises(ValueError):verified_pair(path,"0"*64)
             row["candidate"]="bad";path.write_text(json.dumps(row))
             with self.assertRaises(ValueError):verified_pair(path,intake.sha(path.read_bytes()))
+    def test_new_candidate_cannot_use_old_pair_or_unpinned_receipt(self):
+        new="2ce23151abe9c723bc4f02585d452201c3455a33"
+        with self.assertRaises(ValueError):verified_pair(None,None,new)
+        with tempfile.TemporaryDirectory() as p:
+            path=Path(p)/"pair.json"
+            row={"candidate":new,"run":"123","scope":"installable debug binaries only","private_media":False,"new_test_pass":False,"physical_claim":False,"certified":False,"files":{"app-debug.apk":"a"*64,"app-debug-androidTest.apk":"b"*64}}
+            path.write_text(json.dumps(row))
+            h=intake.sha(path.read_bytes())
+            self.assertEqual(verified_pair(path,h,new),("a"*64,"b"*64))
+            with self.assertRaises(ValueError):verified_pair(path,h)
+            with self.assertRaises(ValueError):verified_pair(path,"0"*64,new)
+            with self.assertRaises(ValueError):verified_pair(path,h,"2ce2315")
 if __name__=="__main__":unittest.main()
