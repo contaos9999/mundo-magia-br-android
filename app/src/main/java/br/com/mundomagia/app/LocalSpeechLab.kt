@@ -47,7 +47,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private data class PendingConfirmation(val record:CanonicalSpellRecord,val context:SecurityContext,
         val issuedAt:Long,val stillLive:(()->Boolean)?)
     private val confirmations=SpellAudioSerialQueue<PendingConfirmation>()
-    private var activeConfirmation=false
+    private var activeConfirmation by mutableStateOf(false)
+    internal val gestureConfirmationBusy: Boolean get() = activeConfirmation
     private var observationGeneration:Long?=null
     var confirmationNotice by mutableStateOf("");private set
     private val queueExpiry=Runnable{expireConfirmations()}
@@ -104,7 +105,12 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val lifecycleObserver=LifecycleEventObserver{_,event->
         if(event==Lifecycle.Event.ON_PAUSE&&speaking){stop();status="Narração encerrada ao sair do primeiro plano"}
     }
-    init{lifecycleOwner?.lifecycle?.addObserver(lifecycleObserver)}
+    init{
+        lifecycleOwner?.lifecycle?.addObserver(lifecycleObserver)
+        if(BuildConfig.PRIVATE_SPELL_AUDIO_BUNDLED){
+            spellIo.execute{runCatching{spellLibrary.installBundled()}}
+        }
+    }
     var speaking by mutableStateOf(false);private set
     private var fallbackUnavailable by mutableStateOf(false)
     private var soundAllowed by mutableStateOf(false)

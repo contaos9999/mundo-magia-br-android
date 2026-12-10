@@ -33,6 +33,7 @@ import kotlinx.coroutines.CancellationException
     var retryReceipt by remember(spell.id,profileId,authority){mutableStateOf<GestureAudioReceipt?>(null)}
     var status by remember(spell.id,profileId){mutableStateOf("Escolha iniciar para praticar.")}
     val currentEpoch by rememberUpdatedState(stopEpoch)
+    val confirmationBusy = speech.gestureConfirmationBusy
     fun close(){practice?.cancel();practice=null;session=null;original=null;attemptId=null}
     fun live(context:SecurityContext?)=context?.profileId==profileId&&
         authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
@@ -67,11 +68,13 @@ import kotlinx.coroutines.CancellationException
     AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
     Text("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
     Text("Etapas: "+progress+"/"+guide.size)
+    if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
     FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
     FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual")}
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}){Text("Ouvir instruções do Aprendiz")}
-    Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving,onClick={
+    Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&!confirmationBusy,onClick={
+        if(speech.gestureConfirmationBusy)return@Button
         recognizedGeneration=null
         val previous=retryReceipt;retryReceipt=null
         if(input!=CatalogueInput.TRACE||!authority.continueLocalGesture(previous,profileId))onStopAll()
@@ -88,8 +91,8 @@ import kotlinx.coroutines.CancellationException
     if(active!=null&&session==currentEpoch){
         val expected=active.expected
         if(expected!=null&&active.input==CatalogueInput.TRACE)key(progress){
-            TouchTrainingPad(expected,true,onStart={},onComplete={points->
-                if(practice===active&&session==currentEpoch&&live(original)){
+            TouchTrainingPad(expected,!confirmationBusy,onStart={},onComplete={points->
+                if(practice===active&&session==currentEpoch&&live(original)&&!speech.gestureConfirmationBusy){
                     val now=SystemClock.elapsedRealtime()
                     val calibration=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                     val result=active.submit(GestureTrace(profileId,Source.SIMULATED,points,true),now,threshold,calibration)

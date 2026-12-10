@@ -28,6 +28,16 @@ val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
 val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
 val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
 val narrationDir=providers.gradleProperty("mmbNarrationDir").orNull?.let{file(it)}
+val privateSpellAudioDir=providers.gradleProperty("mmbPrivateSpellAudioDir").orNull?.let{file(it)}
+if(privateSpellAudioDir!=null){
+    val archivePath="private-spell-audio/catalogue62.zip"
+    require(privateSpellAudioDir.walkTopDown().filter{it.isFile}
+        .map{it.relativeTo(privateSpellAudioDir).invariantSeparatorsPath}.toList()==listOf(archivePath))
+    val archive=privateSpellAudioDir.resolve(archivePath)
+    require(archive.length() in 1L..6L*1024*1024)
+    val digest=MessageDigest.getInstance("SHA-256").digest(archive.readBytes()).joinToString(""){"%02x".format(it.toInt() and 255)}
+    require(digest=="826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b")
+}
 val interopDir=providers.gradleProperty("mmbMatterInteropFixtureDir").orNull?.let{file(it)}
 val virtualNativeDir=providers.gradleProperty("mmbMatterVirtualNativeDir").orNull?.let{file(it)}
 require((interopDir!=null)==(virtualNativeDir!=null))
@@ -102,6 +112,11 @@ android {
     defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").jniLibs.srcDir(pinNativeDir.resolve("jni"))
     sourceSets.getByName("main").resources.srcDir(pinNativeDir.resolve("notices"))
+    defaultConfig.buildConfigField("boolean","PRIVATE_SPELL_AUDIO_BUNDLED","false")
+    if(privateSpellAudioDir!=null){
+        sourceSets.getByName("debug").assets.srcDir(privateSpellAudioDir)
+        buildTypes.getByName("debug").buildConfigField("boolean","PRIVATE_SPELL_AUDIO_BUNDLED","true")
+    }
     // The producer strips the library before computing its hash. Preserve the
     // exact reviewed bytes when AGP assembles either release or debug.
     packaging.jniLibs.keepDebugSymbols.add("**/libmmb_pin_kdf.so")

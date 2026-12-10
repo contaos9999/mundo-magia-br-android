@@ -74,7 +74,9 @@ class PrivateSpellAudioMaterialTest {
                         assertEquals(record.spell.id,id)
                         assertNull(consumer.consume(accepted,completedAt))
                         val receipt=checkNotNull(accepted.audioReceipt)
+                        assertFalse(lab!!.gestureConfirmationBusy)
                         lab!!.confirmGesture(receipt)
+                        assertTrue(lab!!.gestureConfirmationBusy)
                         // Duplicate during preparation must not interrupt or start another clip.
                         lab!!.confirmGesture(receipt)
                     }
@@ -89,6 +91,7 @@ class PrivateSpellAudioMaterialTest {
                     timings+=elapsed
                     android.util.Log.i("MMBR62_PRIVATE","spell_id="+record.spell.id+" request_ms="+elapsed+" media_progress_ms="+progress+" completed="+result.completed)
                     runner.runOnMainSync{
+                        assertFalse(lab!!.gestureConfirmationBusy)
                         val e=checkNotNull(event)
                         lab!!.confirmGesture(checkNotNull(e.audioReceipt))
                     }

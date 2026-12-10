@@ -176,13 +176,16 @@ import java.util.Locale
     Text("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
     val profileId = selected.id
     val linked = lab.gestureLinkActive(profileId, connection)
+    val confirmationBusy = speech.gestureConfirmationBusy
+    if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
     FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
         label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") })
     val compatibleModel = model?.compatibleWith(calibration) == true
     if(model!=null && calibration!=null && !compatibleModel)
         Text("Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
-    Button(enabled = ready && linked && !lab.capturing && compatibleModel &&
+    Button(enabled = ready && linked && !lab.capturing && compatibleModel && !confirmationBusy &&
         (!personalMode || !personalSpells.isNullOrEmpty()), onClick = {
+        if (speech.gestureConfirmationBusy) return@Button
         val rows = if (personalMode) personalSpells ?: return@Button else null
         val currentModel = model?.takeIf { it.compatibleWith(calibration) } ?: return@Button
         sequence = lab.openGestureSession(binding, currentModel, rows)
@@ -214,7 +217,8 @@ import java.util.Locale
                 message = "Movimento recusado. Nenhum efeito."
             }
         }) { Text("Finalizar movimento") }
-        Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
+        Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0 && !confirmationBusy, onClick = {
+            if (speech.gestureConfirmationBusy) return@Button
             recognizedOfficialId=null;recognizedGeneration=null
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {

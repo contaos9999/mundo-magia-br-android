@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
         var recognizedId by remember { mutableStateOf<String?>(null) }
         var recognizedGeneration by remember { mutableStateOf<Int?>(null) }
         val currentEnabled by rememberUpdatedState(enabled)
+        val confirmationBusy = speech?.gestureConfirmationBusy == true
 
         fun clear() {
             attempt?.cancel()
@@ -59,6 +60,7 @@ import kotlinx.coroutines.delay
         DisposableEffect(Unit) { onDispose { attempt?.cancel() } }
 
         Text("Pronunciar o encantamento é opcional. Use o movimento para responder no jogo.")
+        if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
         val open = attempt
         if (open == null) {
             if (options.size <= 6) {
@@ -67,7 +69,8 @@ import kotlinx.coroutines.delay
                     FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) })
                 }
             }
-            OutlinedButton(enabled = enabled, onClick = {
+            OutlinedButton(enabled = enabled && !confirmationBusy, onClick = {
+                if (speech?.gestureConfirmationBusy == true) return@OutlinedButton
                 recognizedId=null;recognizedGeneration=null
                 val previous=retryReceipt;retryReceipt=null
                 if(!authority.continueLocalGesture(previous,profile))onStopAll()
@@ -95,7 +98,8 @@ import kotlinx.coroutines.delay
                     }
                 })
             }
-            OutlinedButton(enabled = active && count > 0, onClick = {
+            OutlinedButton(enabled = active && count > 0 && !confirmationBusy, onClick = {
+                if (speech?.gestureConfirmationBusy == true) return@OutlinedButton
                 val original = context
                 val now=SystemClock.elapsedRealtime()
                 val event=open.finishLocalEvent(now)

@@ -16,6 +16,14 @@ python3 scripts/run_catalogue62_private_lab.py --serial emulator-5554 --dedicate
 
 Executar localmente, nunca com mídia em CI público. Validar permissões aplicáveis antes de qualquer distribuição. O teste unitário de parser e importador usa fixtures de bytes/logs, não mídia e não Android.
 
+## Variante pessoal e admissão de gestos
+
+Em 10/12/2026, o titular autorizou a síntese apenas das 86 narrações editoriais ausentes e a incorporação das gravações individuais para uso pessoal e não comercial. O pacote privado da narração contém 275 textos, sendo 189 arquivos históricos preservados byte a byte e 86 gravações sintéticas em português brasileiro. A conferência técnica dos arquivos não equivale à revisão auditiva da pronúncia.
+
+Para a compilação privada debug, `mmbNarrationDir` aponta para o inventário de narração verificado. `mmbPrivateSpellAudioDir` aponta para uma pasta privada que contém somente `private-spell-audio/catalogue62.zip`, com o SHA-256 aprovado. O aplicativo importa essa cópia autenticada em armazenamento interno. Builds públicos convencionais não recebem o arquivo. A importação manual continua disponível. Nenhuma mídia é publicada com o código.
+
+Por decisão do titular, treino guiado, gesto na tela e reconhecimento oficial da varinha aguardam o término da confirmação atual antes de admitir nova sequência. A interface sinaliza a espera e verifica novamente o estado antes da aceitação. Encerramento de sessão, emergência, revogação e preferências de áudio continuam aplicáveis. A espera antecede o reconhecimento e não modifica as metas de latência após o gesto aceito.
+
 Para o produtor dedicado de binários sem mídia, usar adicionalmente --pair-receipt e --pair-receipt-sha256, com o SHA do recibo apurado por verificação independente do artefato oficial e do checkout. Isso autentica uma nova dupla debug, não transfere o PASS anterior para bytes recompilados. Não aceitar recibos de origem desconhecida.
 
 ## APKs recuperados e autenticados

@@ -13,7 +13,7 @@ import java.util.zip.ZipInputStream
 /** Import only the exact titular-approved private archive. Nothing is bundled or uploaded.
  * All writes are to app-private storage, only canonical leaf names are written.
  */
-internal class PrivateSpellAudioLibrary(context:Context) {
+internal class PrivateSpellAudioLibrary(private val context:Context) {
     private val directory=File(context.filesDir,"spell_audio_62_v1")
     private fun sha(raw:ByteArray)=MessageDigest.getInstance("SHA-256").digest(raw).joinToString(""){"%02x".format(it.toInt() and 255)}
     private fun readLimited(input:InputStream,max:Int):ByteArray {
@@ -32,11 +32,15 @@ internal class PrivateSpellAudioLibrary(context:Context) {
             val raw=file.inputStream().use{readLimited(it,MAX_CLIP)}
             raw.copyOfRange(0,4).contentEquals(byteArrayOf(79,103,103,83))&&sha(raw)==record.audioSha256
         }.getOrDefault(false)
-    @Synchronized fun resolve(record:CanonicalSpellRecord):File? {
-        if(CanonicalSpell62.find(record.spell.id)!=record)return null
-        return File(directory,record.spell.id+".ogg").takeIf{valid(it,record)}
+    fun resolve(record:CanonicalSpellRecord):File? = synchronized(INSTALL_LOCK) {
+        if(CanonicalSpell62.find(record.spell.id)!=record)return@synchronized null
+        File(directory,record.spell.id+".ogg").takeIf{valid(it,record)}
     }
-    @Synchronized fun install(input:InputStream):Boolean {
+    fun installBundled():Boolean =
+        context.assets.open("private-spell-audio/catalogue62.zip").use(::install)
+    fun install(input:InputStream):Boolean = synchronized(INSTALL_LOCK) { installLocked(input) }
+
+    private fun installLocked(input:InputStream):Boolean {
         val raw=readLimited(input,MAX_ARCHIVE)
         require(sha(raw)==CanonicalSpell62.LIBRARY_SHA256){"Biblioteca diferente da versão aprovada"}
         if(CanonicalSpell62.records.all{resolve(it)!=null})return true
@@ -74,6 +78,7 @@ internal class PrivateSpellAudioLibrary(context:Context) {
         }finally{if(temp.exists())temp.deleteRecursively()}
     }
     companion object {
+        private val INSTALL_LOCK=Any()
         private const val MAX_ARCHIVE=6*1024*1024
         private const val MAX_CLIP=1024*1024
     }
