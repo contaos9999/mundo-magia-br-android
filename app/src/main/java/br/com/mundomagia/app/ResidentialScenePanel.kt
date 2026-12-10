@@ -60,10 +60,7 @@ internal object ResidentialSceneStorage {
     }
     suspend fun currentPersonal():List<PersonalSpell>? {
         val id=profile?:return null
-        return try{
-            val rows=LocalDatabase.get(context).dao().personalSpells(id)
-            if(PersonalSpellStore.validRows(rows))rows.map(PersonalSpellStore::checked) else null
-        }catch(e:CancellationException){throw e}catch(_:Exception){null}
+        return PersonalCatalogueSource.current(LocalDatabase.get(context),id)
     }
     fun matchesPersonal(scene:ResidentialScene,rows:List<PersonalSpell>?):Boolean{
         if(!PersonalResidentialAssociation.isReference(scene.spellId))return true

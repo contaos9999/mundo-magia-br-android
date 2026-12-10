@@ -74,4 +74,40 @@ class PersonalCatalogueIntegrationTest{
         Unit
     }
 
+    @Test fun catalogue62DormantPersonalAndRetiredFavoriteSurviveBackupWithoutBlockingValidPersonalScene()=runBlocking{
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val source=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        val restored=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+        val p=UUID.randomUUID().toString()
+        val dormant=PersonalSpell(UUID.randomUUID().toString(),p,"Glacius",LabGesture.UP,LabGesture.LEFT,PersonalEffect.STAR)
+        val valid=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Azul",LabGesture.RIGHT,LabGesture.CIRCLE,PersonalEffect.STAR)
+        val password="catalogue62-migration-fixture"
+        try{
+            source.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"))
+            // Historical fixture: direct insertion represents a previously accepted stored row.
+            source.dao().insertPersonalSpell(PersonalSpellStore.row(dormant))
+            assertTrue(PersonalSpellStore.save(source,valid,true,true))
+            assertTrue(source.dao().addFavorite(FavoriteRow(p,"avis"))!=-1L)
+            assertTrue(source.dao().addFavorite(FavoriteRow(p,"lumos"))!=-1L)
+            assertTrue(PersonalSpellStore.validRows(source.dao().personalSpells(p)))
+            assertFalse(PersonalSpellRules.valid(dormant,listOf(dormant,valid)))
+            assertNull(PersonalResidentialAssociation.reference(dormant))
+            assertEquals(listOf(valid),PersonalCatalogueSource.current(source,p))
+            assertEquals(listOf(valid),PersonalCatalogueSource.observe(source,p,true).first())
+            assertEquals(setOf(dormant,valid),PersonalCatalogueSource.observe(source,p,true,activeOnly=false).first()!!.toSet())
+            val archive=LocalBackup.export(source,password.toCharArray())
+            assertEquals(1,LocalBackup.restore(restored,archive,password.toCharArray()))
+            assertEquals(setOf(dormant,valid),restored.dao().personalSpells(p).map(PersonalSpellStore::checked).toSet())
+            assertEquals(listOf(valid),PersonalCatalogueSource.current(restored,p))
+            assertEquals(listOf(valid),PersonalResidentialAssociation.eligible(true,p,PersonalCatalogueSource.current(restored,p)))
+            val scene=ResidentialScene("Cena válida",SceneProvider.HA,"https://192.168.10.50:8123",
+                listOf(ResidentialStep("light.fixture",true)),SceneWindow(0,1439,"UTC"),
+                PersonalResidentialAssociation.reference(valid),UUID.randomUUID().toString(),1,p)
+            assertTrue(PersonalResidentialAssociation.matches(scene,valid,true,PersonalCatalogueSource.current(restored,p)))
+            assertEquals(setOf("avis","lumos"),restored.dao().allFavorites().map{it.spellId}.toSet())
+            assertEquals(setOf("lumos"),Catalogue62Migration.activeIds(restored.dao().allFavorites().map{it.spellId}))
+        }finally{source.close();restored.close()}
+        Unit
+    }
+
 }
