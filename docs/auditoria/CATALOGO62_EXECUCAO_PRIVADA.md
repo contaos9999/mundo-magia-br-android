@@ -5,3 +5,5 @@ O laboratório local usa scripts/run_catalogue62_private_lab.py. Ele só aceita 
 Exemplo: python3 scripts/run_catalogue62_private_lab.py --serial emulator-5554 --dedicated-emulator --app-apk /caminho/app-debug.apk --test-apk /caminho/app-debug-androidTest.apk --library /privado/MMBR_BIBLIOTECA_CANONICA_62_V1_CANDIDATA.zip --out /privado/evidencia-api35
 
 Executar localmente, nunca com mídia em CI público. Validar permissões aplicáveis antes de qualquer distribuição. O teste unitário de parser e importador usa fixtures de bytes/logs, não mídia e não Android.
+
+Para o produtor dedicado de binários sem mídia, usar adicionalmente --pair-receipt e --pair-receipt-sha256, com o SHA do recibo apurado por verificação independente do artefato oficial e do checkout. Isso autentica uma nova dupla debug, não transfere o PASS anterior para bytes recompilados. Não aceitar recibos de origem desconhecida.

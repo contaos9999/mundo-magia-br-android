@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from pathlib import Path
 import import_authorized_narration_delta as intake
-from run_catalogue62_private_lab import parse,PAIR
+from run_catalogue62_private_lab import parse,PAIR,verified_pair,CODE_HEAD,APP_SHA,TEST_SHA
 
 class GuardTest(unittest.TestCase):
     def setUp(self):
@@ -58,4 +58,15 @@ class ReceiptTest(unittest.TestCase):
             self.assertFalse(parse(log,self.ids,out)["private_instrumentation_pass"])
     def test_refuses_latency_above_target(self):
         self.assertFalse(parse(self.logs(201),self.ids,"OK (1 test)")["private_instrumentation_pass"])
+class PairTest(unittest.TestCase):
+    def test_new_pair_requires_independently_pinned_receipt_and_exact_candidate(self):
+        self.assertEqual(verified_pair(None,None),(APP_SHA,TEST_SHA))
+        with tempfile.TemporaryDirectory() as p:
+            path=Path(p)/"pair.json"
+            row={"candidate":CODE_HEAD,"run":"123","scope":"installable debug binaries only","private_media":False,"new_test_pass":False,"physical_claim":False,"certified":False,"files":{"app-debug.apk":"a"*64,"app-debug-androidTest.apk":"b"*64}}
+            path.write_text(json.dumps(row))
+            self.assertEqual(verified_pair(path,intake.sha(path.read_bytes())),("a"*64,"b"*64))
+            with self.assertRaises(ValueError):verified_pair(path,"0"*64)
+            row["candidate"]="bad";path.write_text(json.dumps(row))
+            with self.assertRaises(ValueError):verified_pair(path,intake.sha(path.read_bytes()))
 if __name__=="__main__":unittest.main()
