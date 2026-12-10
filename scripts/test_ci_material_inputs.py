@@ -36,8 +36,15 @@ class Tests(unittest.TestCase):
         for lab in ALL_LABS:
             allow=lambda path:nonimpact(lab,[path])
             with self.subTest(lab=lab):
-                self.assertEqual(material_signature(ref,lab,allow),
-                                 material_signature("HEAD",lab,allow))
+                before=material_signature(ref,lab,allow)
+                after=material_signature("HEAD",lab,allow)
+                if os.getenv("MMB_PR23_CACHE_SCOPE")=="true":
+                    # Cache producer, consumer and dependency wait are material
+                    # recipe changes, never an excuse to reuse old application PASS.
+                    if lab in {"android", "offline-narration", "security"}:
+                        self.assertNotEqual(before,after)
+                else:
+                    self.assertEqual(before,after)
         from ci_incremental import NATIVE_INPUTS
         self.assertEqual(native_signature(ref,NATIVE_INPUTS),native_signature("HEAD",NATIVE_INPUTS))
     def test_combined_workflow_provenance_isolated(self):

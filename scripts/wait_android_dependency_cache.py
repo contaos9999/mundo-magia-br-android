@@ -15,7 +15,13 @@ def candidate(event):
              and pr["base"]["ref"] == "feat/mmbr-phase03-transport"
              and pr["base"]["repo"]["full_name"] == REPO
              and "ci:full" not in {x["name"] for x in pr["labels"]})
-    require((known or phase) and pr["head"]["repo"]["full_name"]==REPO,"unexpected cache producer scope")
+    pr23 = (num == 23 and event.get("repository", {}).get("full_name") == REPO
+            and pr["head"]["ref"] == "feat/mmbr-phase03-transport"
+            and pr["base"]["ref"] == "feat/mmbr-gesture-first"
+            and pr["base"]["repo"]["full_name"] == REPO
+            and pr["base"]["sha"] == "468bc84edfe58e5afc7982a8a919fe921599886a"
+            and "ci:full" not in {x["name"] for x in pr["labels"]})
+    require((known or phase or pr23) and pr["head"]["repo"]["full_name"]==REPO,"unexpected cache producer scope")
     head=pr["head"]["sha"];base=pr["base"]["sha"]
     require(all(re.fullmatch("[0-9a-f]{40}",x) for x in (head,base)),"invalid candidate SHA")
     return num,head,base
