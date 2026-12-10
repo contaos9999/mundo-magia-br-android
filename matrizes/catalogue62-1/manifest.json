@@ -145,12 +145,12 @@
       "newTestPass": false
     },
     "successiveGestureUiLimit": {
-      "status": "CORRECTION_CANDIDATE_AWAITING_EVIDENCE",
+      "status": "TARGETED_UI_AND_JVM_SUCCESS_PRIVATE_AUDIO_PENDING",
       "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
       "run": 48588578091,
       "job": 149301819052,
       "policy": "One retry after finalized simulated gesture, exact authority/profile/context, no protected grant, maximum 10s, single use. First attempt, invalid receipt, physical receipt, buttons, navigation, profile change and emergency retain normal stop.",
-      "limitation": "Not proof of audible playback or arbitrary burst latency."
+      "limitation": "Continuation of local UI and retained revocation were tested. Playback completion and audible burst latency require independent private evidence."
     },
     "privatePairVerifier": {
       "head": "dac347119b679531b1708bff684fd61541b04106",
@@ -164,8 +164,99 @@
       "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
       "run": 48588578091,
       "job": 149301819052,
-      "status": "IN_PROGRESS_AT_LAST_READ",
-      "scope": "six affected JVM classes, three affected API35 journeys, same-build APK pair; no private media or Matter"
+      "status": "SUCCESS_AUTHENTICATED",
+      "scope": "six affected JVM classes, three affected API35 journeys, same-build APK pair; no private media or Matter",
+      "artifact": 16426895457,
+      "archiveSha256": "1d6d73446494c164939c5207d053d48a441ddfcfb469301ef5fa01192a0657f1",
+      "crcVerified": true,
+      "jvmPass": 41,
+      "androidApi35Pass": 4,
+      "testFailures": 0,
+      "testErrors": 0,
+      "testSkips": 0,
+      "skippedJobs": [
+        149301821651,
+        149301822342
+      ],
+      "individualCases": "docs/auditoria/CATALOGO62_CONTINUIDADE_48588578091.json"
+    },
+    "continuationInstallablePair": {
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "harness": "628cde81d61209aeaa4d3f454c55e3e49e38dbc6",
+      "run": 48588578091,
+      "job": 149301819052,
+      "artifact": 16426121817,
+      "archiveSha256": "3c4b035ff3fba813fa5ef442a0b0d0182ddcbdfc67110312413c8110e1aaff6b",
+      "crcVerified": true,
+      "appSha256": "650e0858b1f8729f2dc8f645096baa5d247f2ed90dba13c778606b9a725d1d8f",
+      "testSha256": "812a4e4caad16a440ce90488198a959f02b41a9bfc311b7aa5570e74bf4bba70",
+      "pairReceiptSha256": "b12885ce3efdd0abbbb54f1f1ed52b5001c61bc684d2aa05d16e9d5ccf67c5e8",
+      "privateLabKitSha256": "a2ae11ac2c8d1b094f93415d00f0e402edb43114dca2b3e26e35e9c587cb6543",
+      "apkSignatureScheme": "v2 (debug)",
+      "privateMedia": false,
+      "PIN": {
+        "producer_run": 48528013129,
+        "producer_job": 149087883482,
+        "producer_head": "2b8c7caff68701339c580cbd355bdfc621674edf",
+        "producer_checkout": "bf4d7ae3a6da6d56086695e3c440bae99efa24b6",
+        "artifact": 16395673115,
+        "sha256": "9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca",
+        "native_recompiled": false,
+        "new_material_pass": false
+      }
+    },
+    "localGestureRejection": {
+      "individualCases": "docs/auditoria/CATALOGO62_CONTINUIDADE_48588578091.json",
+      "junitMethodsPass": 2,
+      "unassignedSequences": 196,
+      "crossSelectorRejections": 3782,
+      "physicalClaim": false
+    },
+    "hapticUi": {
+      "scope": "Neutral Android view haptic feedback after accepted gesture receipt, through platform preferences and no new permissions. Static sigils remain available.",
+      "gradleTask": ":app:compileDebugKotlin",
+      "environment": "Gradle 8.9, JDK 17, Android SDK 35, build-tools 34.0.0, Pin native reused from artifact 16395673115",
+      "sourceBlobs": {
+        "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt": "57a772f516123ed614b6e5927d0ae4705846b1bf",
+        "app/src/main/java/br/com/mundomagia/app/PhysicalLearningPanel.kt": "705a98d42c436ac5c88a03705c812076e33b18f1",
+        "app/src/main/java/br/com/mundomagia/app/VirtualSpellInputPanel.kt": "b79a1baa38cd93687af015e1f16df9e620eb2345"
+      },
+      "compileLogSha256": "67a6fc3168daa223ad29d4a27157edb86351008c7d919633c041afd699905ffb",
+      "compile": "PASS",
+      "androidInstrumentation": "PENDING_FOR_PATCH",
+      "physicalHapticsClaim": false
+    },
+    "privateInputsReadback": {
+      "canonicalArchiveSha256": "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b",
+      "v14ArchiveSha256": "f4c08305edcd4409e04f2f9546291cc1299b033ccab45778546371bd3e14ab1d",
+      "crcVerified": true,
+      "individualHashesMatched": 62,
+      "byteIdenticalToV14": 32,
+      "originalVirtualSequencesRetained": 32,
+      "added": 30,
+      "retired": 20,
+      "editorialClipsAuthenticated": 189,
+      "editorialClipsMissing": 86
+    },
+    "localAndroidPrivate": {
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "apkArtifact": 16426121817,
+      "api": 35,
+      "emulator": "37.3.10, build 16970787, default x86_64, TCG",
+      "booted": true,
+      "airplaneMode": true,
+      "activeDefaultNetwork": false,
+      "installedBothApks": true,
+      "instrumentation": "PROCESS_CRASHED",
+      "reproductionsConfirmed": 0,
+      "probeMedianMs": null,
+      "probeP95Ms": null,
+      "audibleMedianMs": null,
+      "audibleP95Ms": null,
+      "instrumentationSha256": "cc376fcd260b55a01f82c04af5e0a9ead88516f600131a38bdea1a3e05b10a8d",
+      "metricsSha256": "7ff39cd1019287f90f76b983e829babccf5d0ea98268113b82135d4a01b29bf4",
+      "virtualOutputBytes": 0,
+      "privateMediaPublished": false
     }
   }
 }

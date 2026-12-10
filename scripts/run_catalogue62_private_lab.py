@@ -87,7 +87,14 @@ def main():
     installed=[]; output="";log=""
     try:
         for apk,package in ((a.app_apk,APP),(a.test_apk,TEST)):
-            result=adb("install","-t",str(apk),timeout=180);need("Success" in result,"APK install failed");installed.append(package)
+            try:
+                result=adb("install","-t",str(apk),timeout=180)
+            except (subprocess.CalledProcessError,subprocess.TimeoutExpired) as exc:
+                detail=(exc.output or b"").decode("utf-8","replace")
+                (a.out/"installation-error.txt").write_text(detail,encoding="utf-8")
+                raise
+            need("Success" in result,"APK install failed")
+            installed.append(package)
         adb("exec-in","run-as "+APP+" sh -c 'mkdir -p files && cat > files/mmbr62-approved-test.zip'",input=a.library.read_bytes())
         output=adb("shell","am","instrument","-w","-e","mmbrPrivateSpellAudio","true","-e","class",APP+".PrivateSpellAudioMaterialTest",TEST+"/androidx.test.runner.AndroidJUnitRunner",check=False,timeout=1200)
         log=tagged()
@@ -95,6 +102,12 @@ def main():
         receipt.update(candidate=a.candidate,api=int(api),app_sha256=app_sha,test_sha256=test_sha,library_sha256=LIB_SHA,public_upload=False)
         (a.out/"instrumentation.txt").write_text(output,encoding="utf-8")
         (a.out/"private-audio-metrics.json").write_text(json.dumps(receipt,indent=2)+"\n",encoding="utf-8")
+        if not receipt["private_instrumentation_pass"]:
+            try:
+                crash=adb("logcat","-d","-b","crash","-s","AndroidRuntime:E","*:S",check=False,timeout=20)
+                (a.out/"application-crash.txt").write_text(crash,encoding="utf-8")
+            except subprocess.TimeoutExpired:
+                pass
         need(receipt["private_instrumentation_pass"],"private instrumentation not approved; inspect evidence")
         print("Private Android instrumented playback passed. Acoustic onset still requires independent output measurement.")
     finally:

@@ -1,8 +1,10 @@
 package br.com.mundomagia.app
 
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalView
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
 
@@ -20,6 +22,7 @@ import kotlinx.coroutines.delay
     onAnswer: (String, SecurityContext) -> Unit,
 ) {
     if (options.isEmpty()) return
+    val view = LocalView.current
     // The owner is this composition; a round change may retain a completed receipt.
     // Navigation/profile change still revokes the central context in MainActivity.
     var retryReceipt by remember(profile,authority){mutableStateOf<GestureAudioReceipt?>(null)}
@@ -106,6 +109,7 @@ import kotlinx.coroutines.delay
                         retryReceipt=it
                         recognizedId=result;recognizedGeneration=original.generation
                         speech?.confirmGesture(it)
+                        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                     }
                     onAnswer(result, original)
                 }

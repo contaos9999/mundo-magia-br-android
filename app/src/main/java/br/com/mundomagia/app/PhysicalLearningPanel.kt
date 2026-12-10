@@ -2,7 +2,9 @@ package br.com.mundomagia.app
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import br.com.mundomagia.domain.*
@@ -11,6 +13,7 @@ import java.util.Locale
 
 @Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab,pinVault:ParentPinVault){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
+    val view = LocalView.current
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     val selected=profiles.singleOrNull{it.id==binding.profileId}
     var label by remember{mutableStateOf<LabGesture?>(LabGesture.UP)}
@@ -218,6 +221,7 @@ import java.util.Locale
                 model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version){receipt->
                     recognizedOfficialId=receipt.spellId;recognizedGeneration=receipt.context.generation
                     speech.confirmGesture(receipt){lab.connectionToken==connection&&lab.kind==CasterKind.WAND&&lab.subscribed}
+                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 } }
             }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)

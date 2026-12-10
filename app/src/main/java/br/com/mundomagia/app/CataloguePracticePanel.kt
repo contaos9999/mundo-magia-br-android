@@ -1,10 +1,12 @@
 package br.com.mundomagia.app
 
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -18,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 @Composable internal fun CataloguePracticePanel(spell:SpellEntry,profileId:String,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit,threshold:Double,
     authority:ProtectedSessionAuthority,onSaveTrace:suspend (CataloguePractice,String,SecurityContext)->Boolean){
     val guide=CatalogueGuides.entries.getValue(spell.id)
+    val view = LocalView.current
     var input by remember(spell.id,profileId){mutableStateOf(CatalogueInput.TRACE)}
     var practice by remember(spell.id,profileId){mutableStateOf<CataloguePractice?>(null)}
     var session by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
@@ -40,7 +43,12 @@ import kotlinx.coroutines.CancellationException
         if(context==null||id==null||!live(context)){
             progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
         }
-        active.confirmedAudio(authority,context,recognizedAt)?.let{retryReceipt=it;recognizedGeneration=context.generation;speech.confirmGesture(it)}
+        active.confirmedAudio(authority,context,recognizedAt)?.let {
+            retryReceipt = it
+            recognizedGeneration = context.generation
+            speech.confirmGesture(it)
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        }
         saving=true;status="Registrando treino local."
         scope.launch{
             try{

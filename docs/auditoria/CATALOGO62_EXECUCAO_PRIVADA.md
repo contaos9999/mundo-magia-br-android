@@ -1,8 +1,18 @@
 # Execução material privada, sem repetir CI aprovado
 
-O laboratório local usa scripts/run_catalogue62_private_lab.py. Ele só aceita emulador dedicado em modo avião, sem instalação anterior do aplicativo. Exige os APKs debug/test autenticados (SHA256 exatos do run 48558222846, checkout 33be2f8) e o ZIP privado já aprovado. Os APKs **não** estavam no artefato anterior (somente seus hashes), portanto se não estiverem disponíveis no laboratório privado, será preciso obter a dupla por compilação controlada do mesmo candidato, registrar proveniência e autenticar os novos hashes; nunca fingir que bytes recompilados são os do produtor anterior. Não executar nova campanha pública apenas para repetir testes já aprovados. A rotina não baixa nada nem envia dados, transfere o ZIP por ADB para armazenamento privado do aplicativo, executa a instrumentação existente, extrai apenas recibos sem áudio e remove as instalações que criou. A rotina recusa resultado parcial, duplicado, sem prova dos gestos sucessivos, sem sucesso JUnit ou acima das metas de start. Proxy de retorno de MediaPlayer.start e avanço do relógio de mídia não equivalem a início efetivamente audível; este último exige captura independente da saída virtual sincronizada, com erro temporal documentado. Não declarar certificado nem homologação física.
+O laboratório usa `scripts/run_catalogue62_private_lab.py` em emulador dedicado offline, com modo avião e sem instalação anterior do aplicativo. Para o checkout `2ce23151abe9c723bc4f02585d452201c3455a33`, use a dupla debug/test do artefato 16426121817, o recibo original de SHA-256 `b12885ce3efdd0abbbb54f1f1ed52b5001c61bc684d2aa05d16e9d5ccf67c5e8` e o ZIP privado aprovado. Os APKs estão disponíveis com assinatura debug v2, CRC e SHA-256 conferidos. O manifesto do catálogo registra a procedência. O launcher copia a biblioteca por ADB para o armazenamento privado do aplicativo, executa a instrumentação, guarda os recibos sem áudio e remove as instalações que criou.
 
-Exemplo: python3 scripts/run_catalogue62_private_lab.py --serial emulator-5554 --dedicated-emulator --app-apk /caminho/app-debug.apk --test-apk /caminho/app-debug-androidTest.apk --library /privado/MMBR_BIBLIOTECA_CANONICA_62_V1_CANDIDATA.zip --out /privado/evidencia-api35
+A instrumentação verifica o retorno do `MediaPlayer.start`, o avanço do relógio de mídia e a conclusão. A medida de início audível exige saída independente sincronizada com a finalização de cada gesto e um erro temporal documentado. Mantenha qualquer captura no ambiente privado. A campanha dirigida do GitHub comprova a continuidade da interface com a dupla acima. A prova de reprodução e a homologação física têm critérios próprios.
+
+```sh
+python3 scripts/run_catalogue62_private_lab.py --serial emulator-5554 --dedicated-emulator \
+  --candidate 2ce23151abe9c723bc4f02585d452201c3455a33 \
+  --app-apk /caminho/app-debug.apk --test-apk /caminho/app-debug-androidTest.apk \
+  --pair-receipt /caminho/pair-receipt.json \
+  --pair-receipt-sha256 b12885ce3efdd0abbbb54f1f1ed52b5001c61bc684d2aa05d16e9d5ccf67c5e8 \
+  --library /privado/MMBR_BIBLIOTECA_CANONICA_62_V1_CANDIDATA.zip \
+  --out /privado/evidencia-api35
+```
 
 Executar localmente, nunca com mídia em CI público. Validar permissões aplicáveis antes de qualquer distribuição. O teste unitário de parser e importador usa fixtures de bytes/logs, não mídia e não Android.
 
