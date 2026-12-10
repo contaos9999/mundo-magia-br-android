@@ -66,6 +66,50 @@
       "sha256": "9d7ae47259dcffe9a62aa0cb6d596b532de370454714c8b9e0a6d442e94a261d",
       "checks": 1085,
       "scope": "guided JVM; authority adapter; no Android"
+    },
+    "directed": {
+      "head": "7ccf3a1a9e47dec60a9ec1b400ff8845a68c0926",
+      "run": 48550192072,
+      "job": 149164812475,
+      "artifact": 16408905720,
+      "sha256": "f365668ea1c963df3c6a4e71dedd272dc7bc324867c9e6f03a2a61453f952eaa",
+      "jvmCorrected": 1,
+      "jvmPreviousEquivalent": 64,
+      "androidApi35": 8,
+      "gestureSamplesCorrect": 124,
+      "gestureSamplesTotal": 124,
+      "privateMedia": false
+    },
+    "narration": {
+      "sourceArtifact": 16224491341,
+      "sourceSha256": "07724c9587d8afd1e708eb035a0ad4e9e6909d8140f2d371111a0e326a3fd297",
+      "reused": 189,
+      "missing": 86,
+      "added": 60,
+      "changed": 26,
+      "retired": 40,
+      "generated": 0,
+      "partialZipSha256": "15f783d987e5e2e36c685a085e73388138161d776dc9e50d350705c16a73b444",
+      "deltaSha256": "9e47125bffb596cd1888872f4262e6b8e193c21a7530bcc648802552fecde745"
+    },
+    "decode": {
+      "librarySha256": "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b",
+      "decodePass": 62,
+      "sha256": "677d9c0089b6a9c626d5c2456e4d077aa5c363782c2364dde97bfa4f5b351176",
+      "pcmThresholdDbfs": -40,
+      "medianInitialMs": 54.635,
+      "p95InitialMs": 148.23,
+      "maxInitialMs": 216.67,
+      "medianDurationMs": 1423.685,
+      "maxDurationMs": 5120,
+      "androidLatencyClaim": false
+    },
+    "pendingDirected": {
+      "candidate": "33be2f8b45d216f45973358f83c909daf49a93d9",
+      "harness": "ce62cfa85d78bb1c8bef7ee3c5886df64d16bd8b",
+      "run": 48558222846,
+      "status": "IN_PROGRESS_AT_RECORD",
+      "scope": "queue JVM, Android compile/lint and three UI classes; no private recordings"
     }
   }
 }
