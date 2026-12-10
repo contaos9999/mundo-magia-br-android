@@ -56,5 +56,16 @@
     "No baseline counts changed; extensions provisional until material review.",
     "No PASS inherited without exact material equivalence.",
     "No synthetic individual recording or public media publication."
-  ]
+  ],
+  "reconciledBase": "2b8c7caff68701339c580cbd355bdfc621674edf",
+  "reconciledCommit": "492dd44ad20c8f1d877ff4791ea85fd8d8747aa5",
+  "individualAdjudication": "matrizes/catalogue62-1/adjudicacao_individual_62.csv",
+  "evidence": {
+    "receipt": {
+      "head": "94faefdbf6eee139c3c29283887c73028f53b987",
+      "sha256": "9d7ae47259dcffe9a62aa0cb6d596b532de370454714c8b9e0a6d442e94a261d",
+      "checks": 1085,
+      "scope": "guided JVM; authority adapter; no Android"
+    }
+  }
 }

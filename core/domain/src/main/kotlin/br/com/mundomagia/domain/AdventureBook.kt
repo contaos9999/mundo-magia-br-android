@@ -18,6 +18,9 @@ class AdventureRun(val story:AdventureStory,save:AdventureSave?=null){
     fun choose(index:Int):String{
         if(paused||node.complete)return "Aventura pausada ou concluída."
         val choice=node.choices.getOrNull(index)?:return "Escolha inválida."
+        val spell=SpellBook.entries.singleOrNull{it.name==choice.label}
+        if(spell!=null&&CanonicalSpellPolicy.find(spell.id)?.storyEffectAllowed!=true)
+            return "Este encantamento está disponível apenas para identificação e estudo."
         choice.next?.let{node=story.node(it)!!};return choice.feedback
     }
     fun save()=AdventureSave(1,story.id,node.id,paused)
