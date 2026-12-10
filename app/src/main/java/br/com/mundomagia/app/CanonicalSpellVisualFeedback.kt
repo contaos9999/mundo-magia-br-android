@@ -36,9 +36,13 @@ import br.com.mundomagia.domain.*
             val center=Offset(size.width/2,size.height*.3f)
             val sw=3.dp.toPx()
             fun line(a:Offset,b:Offset)=drawLine(color,a,b,strokeWidth=sw)
-            fun shape(vararg coords:Pair<Float,Float>){
-                val path=Path().apply{moveTo(center.x+coords[0].first*radius,center.y+coords[0].second*radius)
-                    coords.drop(1).forEach{(x,y)->lineTo(center.x+x*radius,center.y+y*radius)};close()}
+            fun shape(vararg coords:Float){
+                require(coords.size>=6&&coords.size%2==0)
+                val path=Path().apply{
+                    moveTo(center.x+coords[0]*radius,center.y+coords[1]*radius)
+                    for(i in 2 until coords.size step 2)lineTo(center.x+coords[i]*radius,center.y+coords[i+1]*radius)
+                    close()
+                }
                 drawPath(path,color,style=Stroke(sw))
             }
             when(policy.category){

@@ -35,6 +35,7 @@ class PrivateSpellAudioMaterialTest {
         authority.bindProfile(profile)
         var lab:LocalSpeechLab?=null
         val timings=mutableListOf<Long>()
+        val progressTimings=mutableListOf<Long>()
         fun read():SpellPlaybackObservation? {
             var observed:SpellPlaybackObservation?=null
             runner.runOnMainSync{observed=lab!!.lastSpellPlayback}
@@ -81,7 +82,9 @@ class PrivateSpellAudioMaterialTest {
                     assertEquals(before+1,result.count)
                     assertEquals(record.spell.id,result.spellId)
                     assertEquals(event!!.envelope.monotonicTimeMs,result.issuedAt)
-                    val elapsed=result.startRequestedAt-checkNotNull(result.issuedAt)
+                    val elapsed=result.startReturnedAt-checkNotNull(result.issuedAt)
+                    val progress=checkNotNull(result.firstMediaProgressAt){"Android player never reported advancing media position for "+result.spellId}-checkNotNull(result.issuedAt)
+                    assertTrue(progress>=elapsed);progressTimings+=progress
                     assertTrue(elapsed>=0)
                     timings+=elapsed
                     runner.runOnMainSync{
@@ -119,6 +122,9 @@ class PrivateSpellAudioMaterialTest {
                 Thread.sleep(1200)
                 assertEquals(count,read()!!.count)
                 assertEquals(62,timings.size)
+                assertEquals(62,progressTimings.size)
+                val media=progressTimings.sorted()
+                android.util.Log.i("MMBR62_PRIVATE","media_progress_proxy count=62 median_ms="+((media[30]+media[31])/2.0)+" p95_ms="+media[58]+" acoustic_onset_claim=false")
                 val sorted=timings.sorted()
                 val median=(sorted[30]+sorted[31])/2.0
                 val p95=sorted[kotlin.math.ceil(sorted.size*.95).toInt()-1]
