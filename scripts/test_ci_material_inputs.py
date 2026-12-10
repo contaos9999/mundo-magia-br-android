@@ -361,6 +361,43 @@ class Tests(unittest.TestCase):
                          "material_pass":False}
         Path("post-f06-retry-audit.json").write_text(json.dumps(output,indent=2)+"\n")
 
+    def test_pr23_promotion_live(self):
+        if not os.getenv("MMB_PR23_PROMOTION_AUDIT"):
+            self.skipTest("PR23 promotion staging audit only")
+        from ci_incremental import git, route, nonimpact
+        from ci_material_inputs import pr23_scope, material_signature, PR23_CI_EQUIVALENCE
+        head=git("rev-parse","HEAD").decode().strip()
+        old="2fb865c9d56d688b34db1e8bbbb3aaf05f4e2f25"
+        ctx=(23,"feat/mmbr-phase03-transport","feat/mmbr-gesture-first",head,"468bc84edfe58e5afc7982a8a919fe921599886a")
+        self.assertTrue(pr23_scope(ctx))
+        self.assertFalse(pr23_scope((24,)+ctx[1:]))
+        self.assertFalse(pr23_scope(ctx[:4]+("b"*40,)))
+        for lab in ("matter-android-sdk","historical-upgrade","android","offline-narration","security"):
+            allowed=lambda path:nonimpact(lab,[path])
+            before=material_signature(old,lab,allowed,ctx)
+            after=material_signature(head,lab,allowed,ctx)
+            if lab in {"matter-android-sdk","historical-upgrade"}:
+                self.assertEqual(before,after,lab)
+                self.assertNotEqual(material_signature(old,lab,allowed),material_signature(head,lab,allowed),lab)
+            else:
+                self.assertNotEqual(before,after,lab)
+        output={}
+        with tempfile.TemporaryDirectory() as tmp, patch("ci_incremental.context",return_value=ctx), patch.dict(
+                os.environ,{"GITHUB_OUTPUT":tmp+"/out","GITHUB_STEP_SUMMARY":tmp+"/summary"}):
+            for lab in ("matter-android-sdk","historical-upgrade"):
+                route(lab)
+                d=json.loads(Path("ci-impact-decision.json").read_text())
+                self.assertEqual(d["mode"],"NOT_EXECUTED_NO_IMPACT",d)
+                self.assertEqual(d["source_run"],48462401350,d)
+                self.assertEqual(d["source_head"],old,d)
+                self.assertFalse(d["material_pass"])
+                self.assertTrue(d["retry_provenance_verified"],d)
+                if lab=="historical-upgrade":
+                    self.assertEqual(d["historical_full_receipts_verified"],23,d)
+                    self.assertEqual(len(d["source_artifacts"]),24,d)
+                output[lab]=d
+        Path("pr23-promotion-audit.json").write_text(json.dumps(output,indent=2)+"\n")
+
     def test_workflow_topology(self):
         root=Path(__file__).resolve().parents[1]/".github/workflows"
         router=(root/"ci-specialized.yml").read_text()

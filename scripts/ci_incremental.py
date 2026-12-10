@@ -16,7 +16,7 @@ import tempfile
 from urllib.parse import urlencode
 
 from reuse_verified_matter_artifact import api, checked_zip, safe_entries, verify_virtual
-from ci_material_inputs import material_signature, native_signature, SPECIALIZED, git_command
+from ci_material_inputs import material_signature, native_signature, SPECIALIZED, git_command, pr23_scope
 
 REPO = "contaos9999/mundo-magia-br-android"
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -360,6 +360,17 @@ def retry_artifact_mapping(lab,ctx,selective_historical=False):
     if lab=="historical-upgrade":
         # Only the already supported 15+8 union. A different migration
         # topology must be reviewed separately, never inferred from names.
+        if not selective_historical and pr23_scope(ctx):
+            # PR23 ran the complete 23-pair matrix before unrelated narration
+            # recovery. Authenticate every effective producer and receipt.
+            pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
+            expected={"CV-%02d"%i for i in range(1,16)}|{"HEAD-"+str(i) for i in range(6)}|{"HEAD-ADVANCED","HEAD-PHASE04"}
+            if len(pairs)!=23 or {p["id"] for p in pairs}!=expected:
+                raise ValueError("full historical retry inventory changed")
+            result={"build-versions":("historical-test-apks-not-for-distribution",)}
+            result.update({"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")":
+                           ("historical-upgrade-"+p["id"],) for p in pairs})
+            return result
         if not selective_historical or not historical_selective_scope(ctx):
             raise ValueError("unreviewed historical retry scope")
         pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
@@ -630,10 +641,10 @@ def explicit_omission(lab, run, ctx, jobs, raw_jobs=None):
             and decision.get("material_pass") is False and decision.get("head")==run["head_sha"]
             and decision.get("base")==ctx[4] and SHA.fullmatch(decision.get("source_head",""))
             and isinstance(decision.get("source_run"),int)
-            and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path])))
-def same_material(old,head,lab):
+            and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path]),ctx))
+def same_material(old,head,lab,ctx=None):
     allowed=lambda path:nonimpact(lab,[path])
-    return material_signature(old,lab,allowed)==material_signature(head,lab,allowed)
+    return material_signature(old,lab,allowed,ctx)==material_signature(head,lab,allowed,ctx)
 def verify_dependency_report(run,jobs,rows):
     """Bind the fresh dependency report to the actual successful producer,
     official artifact metadata, raw ZIP digest and complete inventory/results."""
@@ -734,7 +745,7 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
         if not is_ancestor(ctx[4],old) or not is_ancestor(old,ctx[3]):
             record_rejection(diagnostics,"ANCESTRY_MISMATCH",run)
             continue
-        if not same_material(old,ctx[3],lab):
+        if not same_material(old,ctx[3],lab,ctx):
             record_rejection(diagnostics,"MATERIAL_INPUTS_CHANGED",run)
             continue
         rid=run["id"]
@@ -809,6 +820,26 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                 diagnostics["historical_union_verified"]={"reused_original":15,"executed_current":8}
         else:
             valid = artifacts_valid(lab,rows,jobs)
+            if valid and lab=="historical-upgrade" and retry_verified and pr23_scope(ctx):
+                # Never infer a material PASS from a carried job name.
+                from verify_historical_cv_reuse import read_receipt
+                manifest=json.loads(Path("docs/auditoria/historical_versions.json").read_text())
+                versions={v["key"]:dict(v) for v in manifest["versions"]}
+                if versions["current"]["commit"]!="CHECKOUT":
+                    raise ValueError("unexpected current version identity")
+                versions["current"]["commit"]=proof["checkout"]
+                found={a["name"]:a for a in rows}
+                with tempfile.TemporaryDirectory() as tmp:
+                    archive=Path(tmp)/"pair.zip"
+                    for pair in manifest["pairs"]:
+                        a=found["historical-upgrade-"+pair["id"]]
+                        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+                        if archive.stat().st_size!=a["size_in_bytes"]:
+                            raise ValueError("historical receipt size mismatch")
+                        with checked_zip(archive,a["digest"][7:]) as z:
+                            read_receipt(z,pair,versions)
+                if diagnostics is not None:
+                    diagnostics["historical_full_receipts_verified"]=23
         if valid and lab=="security":
             valid=verify_dependency_report(run,jobs,rows)
             if not valid:
@@ -900,8 +931,8 @@ def route(lab):
             decision.update(reason="NO_EQUIVALENT_PRODUCER",head=ctx[3],base=ctx[4])
             for run, _, artifacts in producers(lab, ctx, block_failures=True,diagnostics=decision):
                 paths = changes(run["head_sha"], ctx[3])
-                old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]))
-                new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]))
+                old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]),ctx)
+                new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]),ctx)
                 if old_sig == new_sig:
                     decision.update(mode="NOT_EXECUTED_NO_IMPACT", source_run=run["id"],
                                     material_sha256=new_sig,

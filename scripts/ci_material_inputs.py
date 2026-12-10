@@ -233,7 +233,22 @@ def dependency_entry(name, meta, path):
         return None if transition[1] is None else transition[1]+b"\t"+path
     return meta+b"\t"+path
 
-def material_signature(ref, lab, allowed):
+# Exact, reviewed PR23 CI-only transition. The Matter and migration recipes
+# neither call the HA harness nor invoke the newly added PR23 cache candidate
+# predicate; prepare_pin_kdf_ci imports matching(), which is unchanged.
+# Do not use this projection for Android, narration, dependency scanning,
+# any other PR/base, arbitrary blobs, or any changed application inputs.
+PR23_CI_EQUIVALENCE = {
+    ".github/workflows/home-assistant-native.yml": ("100644 blob 526eecc7cbbc2bb807c1e3bc026037f71f7d2592", "100644 blob 52d61f376f5d4b462a6e683dc17cc899e3717e9a"),
+    ".github/workflows/post-f06-ha-recovery.yml": (None, "100644 blob 56a81b4caec700a944525b8e77ff87224d589de9"),
+    "scripts/run_homeassistant_lab.sh": ("100755 blob 8efbd568a60c89f1be05034248f4d97b8e2eab46", "100755 blob 501c37f163ee967fcbb9947d78d7a3ed4f1a00aa"),
+    "scripts/wait_android_dependency_cache.py": ("100644 blob 9b8e402077585b0ed56e8bb565ebb04010b58f0c", "100644 blob 75a3814769ff6bea4954265f88b5ad1918d90329"),
+}
+def pr23_scope(ctx):
+    return bool(ctx and len(ctx)==5 and ctx[:3]==(23,"feat/mmbr-phase03-transport","feat/mmbr-gesture-first")
+                and ctx[4]=="468bc84edfe58e5afc7982a8a919fe921599886a")
+
+def material_signature(ref, lab, allowed, ctx=None):
     own = workflow_path(lab)
     raw = git("ls-tree","-r","-z",ref)
     entries = {}
@@ -268,6 +283,13 @@ def material_signature(ref, lab, allowed):
         elif name in ROUTING or name in WORKFLOWS or allowed(name):
             continue
         else:
+            if (pr23_scope(ctx) and lab in {"matter-android-sdk","historical-upgrade"}
+                    and name in PR23_CI_EQUIVALENCE):
+                previous,current=PR23_CI_EQUIVALENCE[name]
+                if meta==current.encode():
+                    if previous is None:
+                        continue
+                    meta=previous.encode()
             projected=scoped_entry(lab,name,meta,path)
             if projected is not None:
                 h.update(projected+b"\0")
