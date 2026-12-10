@@ -145,9 +145,27 @@
       "newTestPass": false
     },
     "successiveGestureUiLimit": {
-      "status": "PENDING",
-      "finding": "VirtualSpellInputPanel and CataloguePracticePanel call onStopAll when starting new local attempts; MainActivity revokes the context and stops audio. FIFO covers independent receipts in the same live session, not UI transitions.",
-      "security": "Do not disable global revocation without proving isolation and permission boundaries."
+      "status": "CORRECTION_CANDIDATE_AWAITING_EVIDENCE",
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "run": 48588578091,
+      "job": 149301819052,
+      "policy": "One retry after finalized simulated gesture, exact authority/profile/context, no protected grant, maximum 10s, single use. First attempt, invalid receipt, physical receipt, buttons, navigation, profile change and emergency retain normal stop.",
+      "limitation": "Not proof of audible playback or arbitrary burst latency."
+    },
+    "privatePairVerifier": {
+      "head": "dac347119b679531b1708bff684fd61541b04106",
+      "launcherBlob": "588ee6471c61a5220d532b5e5e8a4c6c069a7f83",
+      "testBlob": "2977b4c29ae436eb8df320bf66fbce747b68267d",
+      "tests": 2,
+      "logSha256": "8d95604772ba023ea0aad3731bb678a204741b839a7accbb8e38f9b99dfb72b4"
+    },
+    "continuationCampaign": {
+      "harness": "628cde81d61209aeaa4d3f454c55e3e49e38dbc6",
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "run": 48588578091,
+      "job": 149301819052,
+      "status": "IN_PROGRESS_AT_LAST_READ",
+      "scope": "six affected JVM classes, three affected API35 journeys, same-build APK pair; no private media or Matter"
     }
   }
 }
