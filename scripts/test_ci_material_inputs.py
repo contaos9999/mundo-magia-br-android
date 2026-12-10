@@ -125,6 +125,155 @@ class Tests(unittest.TestCase):
                                  lab in {"security","historical-upgrade"})
         from ci_incremental import NATIVE_INPUTS
         self.assertEqual(native_signature(ref,NATIVE_INPUTS),native_signature("HEAD",NATIVE_INPUTS))
+    def test_reviewed_dependency_projection_is_fail_closed(self):
+        from ci_material_inputs import (SECURITY_REVIEWED_INPUTS,OTHER_REVIEWED_GRADLE,
+            reviewed_dependency_recipe,dependency_entry,security_source_path,F06_SECURITY_AUX)
+        anchors={n:("100644 blob "+sha).encode() for n,sha in
+                 {**SECURITY_REVIEWED_INPUTS,**OTHER_REVIEWED_GRADLE}.items()}
+        self.assertTrue(reviewed_dependency_recipe(anchors))
+        for path in anchors:
+            altered=dict(anchors); altered[path]=b"100644 blob "+b"0"*40
+            self.assertFalse(reviewed_dependency_recipe(altered),path)
+        for path in ("buildSrc/src/main/kotlin/Plugin.kt","gradle/libs.versions.toml",
+                     "app/build-logic/plugin.kt","other.gradle.kts",".gradle/init.d/a.gradle"):
+            self.assertFalse(reviewed_dependency_recipe({**anchors,path:b"100644 blob "+b"0"*40}))
+        code=b"100644 blob "+b"a"*40
+        for path in ("app/src/main/java/br/com/mundomagia/app/NewScreen.kt",
+                     "app/src/androidTest/java/br/com/mundomagia/app/NewTest.kt",
+                     "core/domain/src/main/kotlin/br/com/mundomagia/domain/NewPolicy.kt"):
+            self.assertTrue(security_source_path(path))
+            self.assertIsNone(dependency_entry(path,code,path.encode()))
+            for mode in (b"120000 blob ",b"100755 blob ",b"160000 commit "):
+                meta=mode+b"a"*40
+                self.assertEqual(dependency_entry(path,meta,path.encode()),meta+b"\t"+path.encode())
+        for path in ("app/build.gradle.kts","app/src/main/assets/New.kt",
+                     "app/src/main/java/br/com/mundomagia/app/X.kts","app/src/main/java/other/X.kt"):
+            self.assertFalse(security_source_path(path))
+            self.assertEqual(dependency_entry(path,code,path.encode()),code+b"\t"+path.encode())
+        for path,(exact,old) in F06_SECURITY_AUX.items():
+            expected=None if old is None else old+b"\t"+path.encode()
+            self.assertEqual(dependency_entry(path,exact,path.encode()),expected)
+            self.assertEqual(dependency_entry(path,code,path.encode()),code+b"\t"+path.encode())
+
+    def test_new_projection_does_not_remove_other_labs(self):
+        from ci_material_inputs import SECURITY_REVIEWED_INPUTS,OTHER_REVIEWED_GRADLE
+        from ci_incremental import same_material
+        anchors={n:("100644 blob "+sha).encode() for n,sha in
+                 {**SECURITY_REVIEWED_INPUTS,**OTHER_REVIEWED_GRADLE}.items()}
+        for lab in ALL_LABS:
+            anchors.setdefault(".github/workflows/"+lab+".yml",b"100644 blob "+b"1"*40)
+        path="app/src/main/java/br/com/mundomagia/app/NewScreen.kt"
+        old={**anchors,path:b"100644 blob "+b"a"*40}
+        new={**anchors,path:b"100644 blob "+b"b"*40}
+        def read(*args):
+            if args[0]=="show":
+                return (PLAIN.replace("  run:\n","  dependency-scan:\n")
+                        if args[-1].endswith("security.yml") else PLAIN).encode()
+            tree=old if args[-1]=="old" else new
+            return b"".join(meta+b"\t"+name.encode()+b"\0" for name,meta in sorted(tree.items()))
+        with patch("ci_material_inputs.git",side_effect=read):
+            for lab in ALL_LABS:
+                self.assertEqual(same_material("old","new",lab),lab=="security")
+            new["app/build.gradle.kts"]=b"100644 blob "+b"c"*40
+            self.assertFalse(same_material("old","new","security"))
+
+    def test_rejection_diagnostics_bounded(self):
+        from ci_incremental import record_rejection,MAX_RUNS
+        d={}
+        for n in range(MAX_RUNS+3):
+            record_rejection(d,"MATERIAL_INPUTS_CHANGED",{"id":n,"head":"a"*40})
+        self.assertEqual(d["rejections"]["MATERIAL_INPUTS_CHANGED"],MAX_RUNS+3)
+        self.assertEqual(len(d["rejection_examples"]),MAX_RUNS)
+
+    def test_dependency_report_bytes_identity_and_coverage(self):
+        import hashlib,io,zipfile
+        from ci_incremental import verify_dependency_report
+        from verify_pin_kdf import UPSTREAM_COMMIT,SOURCE_SHA
+        cfg=[":app:debugRuntimeClasspath",":app:debugAndroidTestRuntimeClasspath",
+             ":core:domain:runtimeClasspath",":core:domain:testRuntimeClasspath"]
+        inventory={"schema":1,"configurations":cfg,"packages":[
+            {"name":"test:module","version":"1","configurations":cfg}]}
+        osv={"schema":1,"source":"OSV /v1/querybatch","scannedPackages":1,"findings":[]}
+        pin={"commit":UPSTREAM_COMMIT,"source_sha256":SOURCE_SHA,
+             "source":"OSV commit query","vulnerabilityIds":[]}
+        run={"id":1,"head_sha":"a"*40,"repository":{"id":2}}
+        job={"id":3,"name":"dependency-scan","status":"completed","conclusion":"success",
+             "head_sha":"a"*40,"run_id":1,"started_at":"2026-12-10T01:00:00Z",
+             "completed_at":"2026-12-10T01:01:00Z","steps":[{
+                 "name":"Run actions/upload-artifact@v4","status":"completed","conclusion":"success",
+                 "started_at":"2026-12-10T01:00:40Z","completed_at":"2026-12-10T01:00:55Z"}]}
+        def run_check(inv=inventory,report=osv,native=pin,wrong_head=False,wrong_upload=False,
+                      tamper=False,wrong_repo=False,expired=False):
+            buf=io.BytesIO()
+            with zipfile.ZipFile(buf,"w") as z:
+                for name,obj in (("security-inventory.json",inv),("security-osv.json",report),
+                                 ("pin-openssl-osv.json",native)):
+                    z.writestr(name,json.dumps(obj))
+            raw=buf.getvalue()
+            a={"id":4,"name":"security-dependency-report","expired":expired,"size_in_bytes":len(raw),
+               "digest":"sha256:"+hashlib.sha256(raw).hexdigest(),"created_at":"2026-12-10T01:00:50Z",
+               "workflow_run":{"id":1,"head_sha":"b"*40 if wrong_head else "a"*40,
+                               "repository_id":9 if wrong_repo else 2}}
+            def api(path,output=None):
+                if path.endswith("/logs"):
+                    output.write_text("2026-12-10T01:00:50Z Artifact security-dependency-report has been successfully uploaded! Final size is "
+                                      +str(len(raw))+" bytes. Artifact ID is "+("5" if wrong_upload else "4")+"\n")
+                elif path.endswith("/zip"):
+                    output.write_bytes(bytes([raw[0]^1])+raw[1:] if tamper else raw)
+                else:
+                    return a
+            with patch("ci_incremental.api",side_effect=api):
+                return verify_dependency_report(run,[job],[a])
+        self.assertTrue(run_check())
+        for kwargs in ({"wrong_head":True},{"wrong_repo":True},{"wrong_upload":True},{"expired":True},
+                       {"report":dict(osv,scannedPackages=2)},{"report":dict(osv,findings=["x"])},
+                       {"inv":dict(inventory,configurations=cfg[:1])},{"native":dict(pin,commit="b"*40)}):
+            self.assertFalse(run_check(**kwargs),kwargs)
+        with self.assertRaises(ValueError):
+            run_check(tamper=True)
+
+    def test_actual_f06_dependency_counterfactual(self):
+        if not os.getenv("MMB_POST_F06_AUDIT"):
+            self.skipTest("post-F06 staging audit only")
+        from ci_incremental import same_material
+        previous="1b8c5a2faed92df0ce5a0dd196bb5ebd973efb04"
+        certified="72aa454f9d12ba1d262dded476c07213583d2c26"
+        report={}
+        for lab in ALL_LABS:
+            report[lab]=same_material(previous,certified,lab)
+        self.assertEqual(report, {lab:lab=="security" for lab in ALL_LABS})
+        from ci_incremental import api,checkout_proof,verify_dependency_report,dependency_fresh,artifacts_valid
+        evidence=[]
+        for rid,head,artifact_id in ((48413676468,previous,16342780145),
+                                     (48434240267,certified,16360383963)):
+            run=api("/actions/runs/"+str(rid))
+            self.assertEqual(run["head_sha"],head)
+            self.assertEqual(run["conclusion"],"success")
+            jobs_result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+            self.assertEqual(jobs_result["total_count"],len(jobs_result["jobs"]))
+            jobs=jobs_result["jobs"]
+            rows_result=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+            self.assertEqual(rows_result["total_count"],len(rows_result["artifacts"]))
+            rows=rows_result["artifacts"]
+            self.assertTrue(artifacts_valid("security",rows,jobs))
+            artifact=next(a for a in rows if a["name"]=="security-dependency-report")
+            self.assertEqual(artifact["id"],artifact_id)
+            checkout=checkout_proof(run,jobs,"security",26,"3a4399a040206a43a2cf736222f529f4a33855cb")
+            self.assertIsNotNone(checkout)
+            self.assertTrue(verify_dependency_report(run,jobs,rows))
+            job=next(j for j in jobs if j["name"]=="dependency-scan")
+            from datetime import datetime
+            stamp=lambda s:datetime.fromisoformat(s.replace("Z","+00:00"))
+            evidence.append({"run":rid,"head":head,"job":job["id"],"checkout":checkout["checkout"],
+                             "artifact":artifact_id,"sha256":artifact["digest"],
+                             "fresh_at_audit":dependency_fresh(jobs),
+                             "elapsed_seconds":(stamp(job["completed_at"])-stamp(job["started_at"])).total_seconds()})
+        Path("post-f06-impact-audit.json").write_text(json.dumps({
+            "old":previous,"new":certified,"equivalent_inputs":report,
+            "verified_reports":evidence,"material_pass":False,
+            "scope":"counterfactual input equivalence and two authentic reports; no omitted job is counted as new PASS"
+        },indent=2)+"\n")
+
     def test_workflow_topology(self):
         root=Path(__file__).resolve().parents[1]/".github/workflows"
         router=(root/"ci-specialized.yml").read_text()

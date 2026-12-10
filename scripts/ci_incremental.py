@@ -459,6 +459,87 @@ def explicit_omission(lab, run, ctx, jobs, raw_jobs=None):
 def same_material(old,head,lab):
     allowed=lambda path:nonimpact(lab,[path])
     return material_signature(old,lab,allowed)==material_signature(head,lab,allowed)
+def verify_dependency_report(run,jobs,rows):
+    """Bind the fresh dependency report to the actual successful producer,
+    official artifact metadata, raw ZIP digest and complete inventory/results."""
+    job=next(j for j in jobs if j["name"]=="dependency-scan")
+    if (job.get("status")!="completed" or job.get("conclusion")!="success"
+        or job.get("head_sha")!=run["head_sha"] or job.get("run_id")!=run["id"]):
+        return False
+    matches=[a for a in rows if a["name"]=="security-dependency-report"]
+    if len(matches)!=1:
+        return False
+    a=matches[0]
+    meta=api("/actions/artifacts/"+str(a["id"]))
+    if any(meta.get(k)!=a.get(k) for k in ("id","name","digest","size_in_bytes","expired")):
+        return False
+    origin=meta.get("workflow_run",{})
+    if (meta.get("expired",True) or origin.get("id")!=run["id"]
+        or origin.get("head_sha")!=run["head_sha"]
+        or origin.get("repository_id")!=run.get("repository",{}).get("id")
+        or not isinstance(origin.get("repository_id"),int)
+        or not DIGEST.fullmatch(meta.get("digest") or "")
+        or not 0<meta["size_in_bytes"]<=4*1024*1024):
+        return False
+    def stamp(s):
+        return datetime.fromisoformat(s.replace("Z","+00:00"))
+    with tempfile.TemporaryDirectory() as tmp:
+        log=Path(tmp)/"job.log"
+        api("/actions/jobs/"+str(job["id"])+"/logs",log)
+        pattern=re.compile(r"(\S+) Artifact security-dependency-report has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
+        hits=[m for l in log.read_text(errors="replace").splitlines() if (m:=pattern.fullmatch(l))]
+        if len(hits)!=1:
+            return False
+        created,size,identifier=hits[0].groups()
+        windows=[(stamp(s["started_at"]),stamp(s["completed_at"])+timedelta(seconds=1))
+                 for s in job["steps"] if s["name"]=="Run actions/upload-artifact@v4"
+                 and s["status"]=="completed" and s["conclusion"]=="success"]
+        if (int(identifier)!=a["id"] or int(size)!=meta["size_in_bytes"]
+            or not stamp(job["started_at"])<=stamp(created)<=stamp(job["completed_at"])+timedelta(seconds=1)
+            or not any(start<=stamp(created)<end for start,end in windows)
+            or not stamp(job["started_at"])<=stamp(meta["created_at"])<=stamp(job["completed_at"])+timedelta(seconds=1)):
+            return False
+        archive=Path(tmp)/"dependency.zip"
+        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+        if archive.stat().st_size!=meta["size_in_bytes"]:
+            return False
+        with checked_zip(archive,meta["digest"][7:]) as z:
+            if safe_entries(z)!={"security-inventory.json","security-osv.json","pin-openssl-osv.json"}:
+                return False
+            if any(z.getinfo(n).file_size>4*1024*1024 for n in safe_entries(z)):
+                return False
+            inventory=json.loads(z.read("security-inventory.json"))
+            osv=json.loads(z.read("security-osv.json"))
+            pin=json.loads(z.read("pin-openssl-osv.json"))
+    from verify_pin_kdf import UPSTREAM_COMMIT,SOURCE_SHA
+    configurations={":app:debugRuntimeClasspath",":app:debugAndroidTestRuntimeClasspath",
+                    ":core:domain:runtimeClasspath",":core:domain:testRuntimeClasspath"}
+    packages=inventory["packages"]
+    if (inventory.get("schema")!=1 or set(inventory["configurations"])!=configurations
+        or len(inventory["configurations"])!=len(configurations)
+        or not isinstance(packages,list) or not packages
+        or any(not isinstance(p,dict) or set(p)!={"name","version","configurations"}
+               or not isinstance(p["name"],str) or not p["name"]
+               or not isinstance(p["version"],str) or not p["version"]
+               or not p["configurations"] or not set(p["configurations"])<=configurations
+               for p in packages)):
+        return False
+    return (len({(p["name"],p["version"]) for p in packages})==len(packages)
+            and {c for p in packages for c in p["configurations"]}==configurations
+            and osv.get("schema")==1 and osv.get("source")=="OSV /v1/querybatch"
+            and osv.get("scannedPackages")==len(packages) and osv.get("findings")==[]
+            and pin.get("commit")==UPSTREAM_COMMIT and pin.get("source_sha256")==SOURCE_SHA
+            and pin.get("source")=="OSV commit query" and pin.get("vulnerabilityIds")==[])
+
+def record_rejection(diagnostics,reason,run=None):
+    if diagnostics is None:
+        return
+    counts=diagnostics.setdefault("rejections",{})
+    counts[reason]=counts.get(reason,0)+1
+    examples=diagnostics.setdefault("rejection_examples",[])
+    if run is not None and len(examples)<MAX_RUNS:
+        examples.append({"run":run.get("id"),"head":run.get("head_sha"),"reason":reason})
+
 def producers(lab, ctx, block_failures=False, diagnostics=None):
     query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
     runs = {}
@@ -467,13 +548,19 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
         for row in rows:
             runs[row["id"]] = row
     pending=[]
-    for run in sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]:
+    selected=sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]
+    if diagnostics is not None:
+        diagnostics["history_examined"]=len(selected)
+    for run in selected:
         if not prior_identity(run,ctx,lab,require_success=False):
+            record_rejection(diagnostics,"PRODUCER_IDENTITY_MISMATCH",run)
             continue
         old=run["head_sha"]
         if not is_ancestor(ctx[4],old) or not is_ancestor(old,ctx[3]):
+            record_rejection(diagnostics,"ANCESTRY_MISMATCH",run)
             continue
         if not same_material(old,ctx[3],lab):
+            record_rejection(diagnostics,"MATERIAL_INPUTS_CHANGED",run)
             continue
         rid=run["id"]
         result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
@@ -505,6 +592,7 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                 break
             continue
         if lab=="security" and not dependency_fresh(jobs):
+            record_rejection(diagnostics,"DEPENDENCY_EVIDENCE_EXPIRED",run)
             if diagnostics is not None: diagnostics["reason"]="DEPENDENCY_EVIDENCE_EXPIRED"
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
@@ -531,6 +619,10 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                 diagnostics["historical_union_verified"]={"reused_original":15,"executed_current":8}
         else:
             valid = artifacts_valid(lab,rows,jobs)
+        if valid and lab=="security":
+            valid=verify_dependency_report(run,jobs,rows)
+            if not valid:
+                record_rejection(diagnostics,"DEPENDENCY_REPORT_UNVERIFIED",run)
         if artifacts["total_count"]!=len(artifacts["artifacts"]) or not valid:
             if block_failures:
                 if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
@@ -540,8 +632,13 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             diagnostics.update(reason="VERIFIED_MATERIAL_PRODUCER",producer_checkout=proof["checkout"],
                                producer_checkout_job=proof["job"],equivalent_active_runs=pending)
         yield run,jobs,rows
-    if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
-        diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
+    if diagnostics is not None and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
+        if pending:
+            diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
+        elif diagnostics.get("rejections",{}).get("MATERIAL_INPUTS_CHANGED"):
+            diagnostics["reason"]="MATERIAL_INPUTS_CHANGED"
+        elif diagnostics.get("rejections"):
+            diagnostics["reason"]="NO_ELIGIBLE_PRODUCER_IDENTITY"
 def native_producers(ctx, diagnostics=None):
     # Binary inputs are independent of PR number. Require a real completed
     # producer from this repository and an ancestor of the current head.
@@ -627,7 +724,7 @@ def route(lab):
             if decision["mode"]=="EXECUTE" and decision["reason"]=="EQUIVALENT_EXECUTION_ACTIVE":
                 decision["mode"]="DEFERRED_EXISTING"
     except Exception as exc:
-        decision.update(reason="HISTORY_OR_PROOF_ERROR",error_type=type(exc).__name__)
+        decision.update(mode="EXECUTE",material_pass=False,reason="HISTORY_OR_PROOF_ERROR",error_type=type(exc).__name__)
         print("Incremental selection unavailable; executing lab:", type(exc).__name__)
     Path("ci-impact-decision.json").write_text(json.dumps(decision, indent=2)+"\n")
     output("run_lab", "true" if decision["mode"] == "EXECUTE" else "false")
