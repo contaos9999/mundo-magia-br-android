@@ -12,7 +12,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.util.UUID
 
 /**
  * Explicit opt-in on a dedicated offline emulator, never on public CI with
@@ -59,9 +58,8 @@ class PrivateSpellAudioMaterialTest {
                     assertNull("Offline condition changed",connectivity.activeNetwork)
                     val before=read()?.count?:0L
                     var event:LocalTrainingSpellEvent?=null
-                    var security:SecurityContext?=null
                     runner.runOnMainSync{
-                        val original=authority.securityContext();security=original
+                        val original=authority.securityContext()
                         val now=SystemClock.elapsedRealtime()
                         val attempt=checkNotNull(GestureSpellSession.official(authority,original,Source.SIMULATED,now-5000,.85))
                         for((index,gesture) in record.steps.withIndex()){
@@ -74,9 +72,10 @@ class PrivateSpellAudioMaterialTest {
                         val id=checkNotNull(consumer.consume(accepted,completedAt))
                         assertEquals(record.spell.id,id)
                         assertNull(consumer.consume(accepted,completedAt))
-                        lab!!.confirmGesture(id,accepted.envelope.eventId,accepted.envelope.monotonicTimeMs,original)
+                        val receipt=checkNotNull(accepted.audioReceipt)
+                        lab!!.confirmGesture(receipt)
                         // Duplicate during preparation must not interrupt or start another clip.
-                        lab!!.confirmGesture(id,accepted.envelope.eventId,accepted.envelope.monotonicTimeMs,original)
+                        lab!!.confirmGesture(receipt)
                     }
                     val result=waitFor{it!=null&&it.count>before&&it.completed}
                     assertEquals(before+1,result.count)
@@ -87,7 +86,7 @@ class PrivateSpellAudioMaterialTest {
                     timings+=elapsed
                     runner.runOnMainSync{
                         val e=checkNotNull(event)
-                        lab!!.confirmGesture(record.spell.id,e.envelope.eventId,e.envelope.monotonicTimeMs,checkNotNull(security))
+                        lab!!.confirmGesture(checkNotNull(e.audioReceipt))
                     }
                     Thread.sleep(100)
                     assertEquals(result.count,read()!!.count)
@@ -104,12 +103,18 @@ class PrivateSpellAudioMaterialTest {
                     assertNull(prefix.finishLocalEvent(now))
                     val cancelled=checkNotNull(GestureSpellSession.official(authority,original,Source.SIMULATED,now-1000,.85))
                     cancelled.cancel();assertNull(cancelled.finishLocalEvent(now))
-                    lab!!.confirmGesture("lumos",UUID.randomUUID().toString(),now-2000,original)
-                    lab!!.confirmGesture("avis",UUID.randomUUID().toString(),now,original)
+                    fun lumos(at:Long,ctx:SecurityContext):GestureAudioReceipt {
+                        val session=checkNotNull(GestureSpellSession.official(authority,ctx,Source.SIMULATED,at-1000,.85))
+                        assertTrue(session.trace(TrajectoryRecognizer.fixture(LabGesture.UP,profile,at),at))
+                        return checkNotNull(session.finishLocalEvent(at)?.audioReceipt)
+                    }
+                    assertNull(GestureSpellSession.official(authority,original,Source.SIMULATED,now-1000,.85,setOf("avis")))
+                    lab!!.confirmGesture(lumos(now-2000,original))
+                    val revoked=lumos(now,original)
                     authority.revokeAll()
-                    lab!!.confirmGesture("lumos",UUID.randomUUID().toString(),now,original)
+                    lab!!.confirmGesture(revoked)
                     lab!!.applyPreferences(LocalPreferences(sound=false))
-                    lab!!.confirmGesture("lumos",UUID.randomUUID().toString(),SystemClock.elapsedRealtime(),authority.securityContext())
+                    lab!!.confirmGesture(lumos(SystemClock.elapsedRealtime(),authority.securityContext()))
                 }
                 Thread.sleep(1200)
                 assertEquals(count,read()!!.count)

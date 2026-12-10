@@ -43,7 +43,7 @@ data class ProfileContextDelivery(val profileId:String?,val generation:Int,val s
 }
 
 /** M15 -> M07: local gesture event; not usable for residential execution. */
-data class LocalTrainingSpellEvent(val envelope:Envelope,val spellId:String,val generation:Int)
+data class LocalTrainingSpellEvent(val envelope:Envelope,val spellId:String,val generation:Int,val audioReceipt:GestureAudioReceipt?=null)
 class LocalTrainingSpellConsumer(private val sessionId:String,private val profileId:String,
     private val options:Set<String>,private val original:SecurityContext,
     private val authority:ProtectedSessionAuthority){
@@ -56,7 +56,8 @@ class LocalTrainingSpellConsumer(private val sessionId:String,private val profil
                 original.profileId!=profileId||delivered.generation!=original.generation||
                 e.source!=Source.SIMULATED||e.eventId.isBlank()||e.traceId.isBlank()||
                 e.monotonicTimeMs<0||now<e.monotonicTimeMs||now-e.monotonicTimeMs>5000||
-                delivered.spellId !in options||SpellBook.byId(delivered.spellId)==null)return@synchronized ""
+                delivered.spellId !in options||SpellBook.byId(delivered.spellId)==null||
+                delivered.audioReceipt?.matches(delivered)==false)return@synchronized ""
             consumed=true
             delivered.spellId
         }

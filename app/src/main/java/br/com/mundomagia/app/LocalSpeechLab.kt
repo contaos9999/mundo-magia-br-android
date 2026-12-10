@@ -119,11 +119,10 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         playSpell(record,authority.securityContext(),null,null)
     }
     /** Only existing successful gesture consumers call this method, never narration or manual choice. */
-    internal fun confirmGesture(id:String,eventId:String,issuedAt:Long,security:SecurityContext,
-        stillLive:(()->Boolean)?=null){
-        val record=spellEvents.accept(id,eventId,issuedAt,SystemClock.elapsedRealtime())?:return
-        if(security.profileId.isNullOrBlank()||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
-        playSpell(record,security,issuedAt,stillLive)
+    internal fun confirmGesture(receipt:GestureAudioReceipt,stillLive:(()->Boolean)?=null){
+        if(stillLive?.invoke()==false)return
+        val record=spellEvents.accept(receipt,authority,SystemClock.elapsedRealtime())?:return
+        playSpell(record,receipt.context,receipt.issuedAt,stillLive)
     }
     private fun playSpell(record:CanonicalSpellRecord,security:SecurityContext?,issuedAt:Long?,stillLive:(()->Boolean)?){
         if(closed||!soundAllowed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return

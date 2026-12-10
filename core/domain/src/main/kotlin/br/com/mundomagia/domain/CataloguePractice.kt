@@ -20,9 +20,11 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
     constructor(spellId:String,profileId:String,started:Long,input:CatalogueInput=CatalogueInput.TRACE):
         this(spellId,profileId,started,input,TrajectoryRecognizer::recognize)
     companion object{
-        fun open(delivery:SpellCatalogDelivery?,expectedId:String,profileId:String,started:Long,input:CatalogueInput):CataloguePractice?{
-            if(delivery?.compatible(expectedId)!=true||profileId.isBlank()||started<0)return null
-            return CataloguePractice(delivery.spell.id,profileId,started,input)
+        fun open(delivery:SpellCatalogDelivery?,expectedId:String,profileId:String,started:Long,input:CatalogueInput,
+            audioContext:SecurityContext?=null):CataloguePractice?{
+            if(delivery?.compatible(expectedId)!=true||profileId.isBlank()||started<0||
+                (audioContext!=null&&audioContext.profileId!=profileId))return null
+            return CataloguePractice(delivery.spell.id,profileId,started,input).also{it.audioContext=audioContext}
         }
     }
     val attemptId=java.util.UUID.randomUUID().toString()
@@ -31,6 +33,8 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
     var completedSteps=0;private set
     private var closed=false
     private var lastAcceptedAt:Long?=null
+    private var audioContext:SecurityContext?=null
+    private var audioReceiptIssued=false
     val expected get()=steps.getOrNull(completedSteps)
     fun cancel(){closed=true}
     private fun advance(now:Long):CataloguePracticeResult{
@@ -47,6 +51,19 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
     /** Only a fully recognized trace sequence may contribute gesture practice rows. */
     fun completedTrace(profile:String):List<LabGesture>? =
         steps.toList().takeIf { closed && input==CatalogueInput.TRACE && profile==profileId && completedSteps==steps.size }
+
+    /** Only the completed TRACE path can mint an audio receipt, bound to the opening context. */
+    fun confirmedAudio(authority:ProtectedSessionAuthority,context:SecurityContext,now:Long):GestureAudioReceipt? =
+        synchronized(authority){
+            if(authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY)return@synchronized null
+            synchronized(this){
+                val accepted=lastAcceptedAt?:return@synchronized null
+                if(audioReceiptIssued||audioContext!=context||completedTrace(profileId)==null||
+                    now<accepted||now-accepted>SpellAudioEventGate.MAX_AGE_MS)return@synchronized null
+                audioReceiptIssued=true
+                GestureAudioReceipt(spellId,attemptId,accepted,context,authority)
+            }
+        }
 
     fun submit(trace:GestureTrace,now:Long,confidence:Double,
         calibration:MotionCalibration?=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))):CataloguePracticeResult{

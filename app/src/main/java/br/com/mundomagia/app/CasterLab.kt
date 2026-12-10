@@ -56,7 +56,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             centralTarget?:return null,connectionToken,binding.modelScope,model.version,model,spells)
     }
 
-    internal fun finishOfficialGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int):String?{
+    internal fun finishOfficialGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int,
+        onRecognized:(GestureAudioReceipt)->Unit={}):String?{
         discardSceneIntent()
         val context=gestureLinkContext(binding.profileId,connectionToken)?:return null
         if(busy||capturing||imuStream!=ImuStream.STOPPED||imuWrite!=null)return null
@@ -67,6 +68,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         if(intent.spellId in SceneSpellPolicy.supported||intent.personalSpell!=null){
             pendingBinding=binding;pendingModelVersion=modelVersion;pendingSceneIntent=intent
         }else authority.discardPhysicalGesture(intent)
+        // Sound is local feedback; neither its absence nor its failure changes intent authorization.
+        intent.audioReceipt?.let{receipt->runCatching{onRecognized(receipt)}}
         return intent.spellId
     }
 

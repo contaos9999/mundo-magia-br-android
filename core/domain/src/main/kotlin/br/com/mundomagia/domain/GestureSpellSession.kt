@@ -87,8 +87,11 @@ class GestureSpellSession private constructor(
     fun finishLocalEvent(now:Long):LocalTrainingSpellEvent?{
         if(source!=Source.SIMULATED){cancel();return null}
         val id=finish(now)?:return null
-        return authority.localSimulation(context){LocalTrainingSpellEvent(
-            Envelope(sessionId=localEventSessionId,profileId=checkNotNull(context.profileId),source=source,monotonicTimeMs=now),id,context.generation)}
+        return authority.localSimulation(context){
+            val envelope=Envelope(sessionId=localEventSessionId,profileId=checkNotNull(context.profileId),source=source,monotonicTimeMs=now)
+            val receipt=CanonicalSpell62.find(id)?.let{GestureAudioReceipt(id,envelope.eventId,now,context,authority)}
+            LocalTrainingSpellEvent(envelope,id,context.generation,receipt)
+        }
     }
 
     /** Only the official IMU path opened with a live Caster grant may create an intent. */

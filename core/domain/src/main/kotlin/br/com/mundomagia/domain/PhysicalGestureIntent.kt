@@ -9,6 +9,7 @@ internal class PhysicalGestureOrigin(
 
 class PhysicalGestureIntent internal constructor(
     internal val origin:PhysicalGestureOrigin,val spellId:String,val issuedAt:Long,
+    val audioReceipt:GestureAudioReceipt?=null,
 ) {
     val context:SecurityContext get()=origin.context
     val personalSpell:PersonalSpell? get()=origin.personalSpells?.get(spellId)

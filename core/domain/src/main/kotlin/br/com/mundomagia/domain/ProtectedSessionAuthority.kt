@@ -137,7 +137,9 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         if(!physicalGestureLive(origin)||finishedAt<0||finishedAt>now||now-finishedAt>1000||
             (if(origin.personalSpells==null)SpellBook.byId(id)==null else id !in origin.personalSpells))return null
         origin.grant.physicalMarker=null
-        return PhysicalGestureIntent(origin,id,now).also{origin.grant.physicalIntent=it}
+        val receipt=if(origin.personalSpells==null&&CanonicalSpell62.find(id)!=null)
+            GestureAudioReceipt(id,java.util.UUID.randomUUID().toString(),now,origin.context,this) else null
+        return PhysicalGestureIntent(origin,id,now,receipt).also{origin.grant.physicalIntent=it}
     }
 
     @Synchronized fun discardPhysicalGesture(intent:PhysicalGestureIntent){

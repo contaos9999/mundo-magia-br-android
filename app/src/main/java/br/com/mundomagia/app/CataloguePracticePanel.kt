@@ -38,7 +38,7 @@ import kotlinx.coroutines.CancellationException
         if(context==null||id==null||!live(context)){
             progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
         }
-        if(active.completedTrace(profileId)!=null)speech.confirmGesture(active.spellId,id,recognizedAt,context)
+        active.confirmedAudio(authority,context,recognizedAt)?.let{speech.confirmGesture(it)}
         saving=true;status="Registrando treino local."
         scope.launch{
             try{
@@ -65,7 +65,7 @@ import kotlinx.coroutines.CancellationException
         onStopAll();progress=0
         val context=authority.securityContext()
         if(!live(context)){close();status="Sessão indisponível.";return@Button}
-        val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input)
+        val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input,context)
         if(next==null){close();status="Catálogo indisponível ou incompatível.";return@Button}
         original=context;session=context.generation;attemptId=next.attemptId
         practice=next

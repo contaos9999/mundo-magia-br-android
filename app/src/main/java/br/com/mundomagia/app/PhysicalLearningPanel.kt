@@ -212,15 +212,16 @@ import java.util.Locale
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {
-                model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version) }
+                model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version){receipt->
+                    speech.confirmGesture(receipt){lab.connectionToken==connection&&lab.kind==CasterKind.WAND&&lab.subscribed}
+                } }
             }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)
             val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name
             closeGesture()
             message = if (name == null) "Sequência incompleta ou desconhecida." else "Identificação local: " + name + "."
             if (name != null && original != null && lab.gestureLinkContext(profileId, connection) == original) {
-                if(spell!=null) speech.confirmGesture(spell.id,attempt.localEventSessionId,SystemClock.elapsedRealtime(),original){lab.connectionToken==connection&&lab.kind==CasterKind.WAND}
-                else if(personalMode)speech.speakAuthorized(name, original)
+                if(personalMode)speech.speakAuthorized(name, original)
             }
         }) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }

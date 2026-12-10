@@ -95,7 +95,7 @@ import kotlinx.coroutines.delay
                 if (result != null && original != null && currentEnabled &&
                     authority.decisionForLocalContext(original) == PolicyDecision.LOCAL_ONLY
                 ) {
-                    if(event!=null)speech?.confirmGesture(result,event.envelope.eventId,event.envelope.monotonicTimeMs,original)
+                    event?.audioReceipt?.takeIf{it.spellId==result&&it.context==original}?.let{speech?.confirmGesture(it)}
                     onAnswer(result, original)
                 }
             }) { Text("Finalizar sequência") }
