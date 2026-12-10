@@ -26,6 +26,16 @@ class HaLightAdapter internal constructor(private val transport:HomeAssistantTra
 class HueLightAdapter internal constructor(private val key:CharArray,private val fingerprint:String,
     private val active:()->Boolean,private val gate:RequestGate?):LightAdapter {
     constructor(key:CharArray,fingerprint:String,active:()->Boolean):this(key,fingerprint,active,null)
+    internal companion object {
+        fun editorCapabilities(scene:ResidentialScene):SceneEditorAdapterCapability? {
+            if(scene.provider!=SceneProvider.HUE||!scene.valid())return null
+            val actions=scene.steps.map{step->
+                LightTarget.parse(LightProvider.PHILIPS_HUE,scene.base,step.resource)?:return null
+                SceneEditorActionCapability(step.resource,step.on,SceneEditorDeviceKind.LIGHT)
+            }
+            return SceneEditorAdapterCapability(scene.provider,scene.base,actions)
+        }
+    }
     private fun permitted()=active()&&(gate?.allowed()?:true)
     private fun matches(cert:X509Certificate):Boolean{
         cert.checkValidity()

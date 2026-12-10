@@ -37,7 +37,11 @@ import java.util.Locale
     }
     LaunchedEffect(selected?.id) {
         PersonalCatalogueSource.observe(LocalDatabase.get(context), selected?.id, true).collect { rows ->
-            if (personalMode && sequence != null && rows != personalSpells) closeGesture()
+            if (rows != personalSpells) {
+                if (personalMode && sequence != null) closeGesture()
+                lab.pendingSceneIntent?.takeIf{it.personalSpell!=null}?.let{lab.discardSceneIntent(it)}
+            }
+            lab.revalidatePersonalCatalogue(rows)
             personalSpells = rows
         }
     }
@@ -83,7 +87,7 @@ import java.util.Locale
         }
     }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
-    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial, sem execução automática; o responsável confirma o destino e o PIN.")
+    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
     selected?.let{Text("Perfil vinculado: "+it.nickname)}
     if(selected==null){Text("Crie um perfil no aplicativo e retorne ao laboratório.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")})
@@ -153,10 +157,11 @@ import java.util.Locale
     }){Text("Concluir exemplo")}
     OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}){Text("Descartar exemplo")}
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))
-    Button(enabled=ready&&!lab.capturing&&training.size>=18&&validation.size>=18,onClick={
+    Button(enabled=ready&&!lab.capturing&&training.size>=18&&validation.size>=18&&batchCalibration!=null,onClick={
+        val reference=batchCalibration ?: return@Button
         lab.discardSceneIntent();busy=true;val tr=training;val va=validation;val old=model;training=emptyList();validation=emptyList()
         scope.launch{try{
-            val next=withContext(Dispatchers.IO){PhysicalTemplateLearning.propose(old,tr,va)?.takeIf{vault.save(it)}}
+            val next=withContext(Dispatchers.IO){PhysicalTemplateLearning.propose(old,tr,va,reference)?.takeIf{vault.save(it)}}
             if(next!=null){model=next;message="Modelo diagnóstico salvo; validação reservada aprovada localmente. Sem homologação física."}else message="Modelo recusado: evidência insuficiente ou degradação."
         }catch(e:CancellationException){throw e}catch(_:Exception){message="Falha de armazenamento seguro."}finally{busy=false}}
     }){Text("Treinar, validar e salvar modelo")}
@@ -168,10 +173,13 @@ import java.util.Locale
     val linked = lab.gestureLinkActive(profileId, connection)
     FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
         label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") })
-    Button(enabled = ready && linked && !lab.capturing && model != null &&
+    val compatibleModel = model?.compatibleWith(calibration) == true
+    if(model!=null && calibration!=null && !compatibleModel)
+        Text("Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
+    Button(enabled = ready && linked && !lab.capturing && compatibleModel &&
         (!personalMode || !personalSpells.isNullOrEmpty()), onClick = {
         val rows = if (personalMode) personalSpells ?: return@Button else null
-        val currentModel = model ?: return@Button
+        val currentModel = model?.takeIf { it.compatibleWith(calibration) } ?: return@Button
         sequence = lab.openGestureSession(binding, currentModel, rows)
         parts = 0
         message = if (sequence != null) "Sessão iniciada. Capture o primeiro movimento." else "Sessão recusada."
@@ -184,7 +192,8 @@ import java.util.Locale
         }) { Text("Capturar movimento") }
         OutlinedButton(enabled = linked && lab.capturing && !lab.busy && takingPart, onClick = {
             val reference = calibration ?: return@OutlinedButton
-            val currentModel = model ?: return@OutlinedButton
+            val currentModel = model?.takeIf { it.compatibleWith(reference) }
+            if (currentModel == null) { closeGesture(); message = "Modelo incompatível com a calibração."; return@OutlinedButton }
             if (!lab.gestureLinkActive(profileId, connection)) { closeGesture(); return@OutlinedButton }
             takingPart = false
             val feature = lab.finishGesture(reference)
@@ -203,8 +212,7 @@ import java.util.Locale
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {
-                if(personalMode)attempt.finish(SystemClock.elapsedRealtime())
-                else model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version) }
+                model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version) }
             }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)
             val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name

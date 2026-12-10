@@ -102,7 +102,9 @@ class HomeAssistantIntegrationTest {
         val base = "https://10.0.2.2:8444"
         val endpoint = checkNotNull(HomeEndpoint.parse(base, "light.mmb_fixture_light"))
         val other = checkNotNull(HomeEndpoint.parse(base, "light.mmb_other_light"))
-        val readback = HomeAssistantTransport(secret, { true }, tls, null)
+        val readback = HomeAssistantTransport(secret, { true }, tls, null){ timing ->
+            android.util.Log.i("MMBR_RNF06","HA_READBACK method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs}")
+        }
         val context = inst.targetContext.applicationContext
         val namespace = "gesture-ha-" + java.util.UUID.randomUUID()
         val vault = ParentPinVault(context, namespace)
@@ -157,20 +159,20 @@ class HomeAssistantIntegrationTest {
             }
             fun handoff(intent: PhysicalGestureIntent, scene: ResidentialScene, verified: Boolean, confirmed: Boolean = true) =
                 authority.handoffPhysicalScene(intent, scene, "", 17, "fixture-binding", 1, verified, confirmed, wall)
-            fun execute(scene: ResidentialScene, grant: ProtectedSessionAuthority.Grant): SceneExecution {
+            fun execute(scene: ResidentialScene, grant: ProtectedSessionAuthority.Grant, diagnostic: ((HomeRequestTiming)->Unit)? = null): SceneExecution {
                 val bound = residentialExecutionTarget(scene, false, "")
                 val active = { authority.decisionForContext(grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original) == PolicyDecision.ALLOW }
                 val ha = HomeAssistantTransport(secret, active, tls,
-                    HomeRequestGate(authority, grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original))
+                    HomeRequestGate(authority, grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original),diagnostic)
                 val port = object : ResidentialPort {
                     override fun read(step: ResidentialStep) =
                         ha.readPowerForScene(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
                     override fun write(step: ResidentialStep) =
                         ha.power(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
                 }
-                return ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeAuthorized(
-                    true, true, port, SystemClock::elapsedRealtime, { wall }, authority,
-                    grant, false, "", original, false, active)
+                return ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeDelivered(
+                    ResidentialAdapterDelivery.forScene(scene,port),true,true,SystemClock::elapsedRealtime,{ wall },authority,
+                    grant,false,"",original,false,active)
             }
             fun close() { authority.revokeAll(); watch.close() }
         }
@@ -251,11 +253,134 @@ class HomeAssistantIntegrationTest {
             assertEquals(initial + 2, commandCount())
             assertEquals("off", readback.read(endpoint))
             assertEquals("off", readback.read(other))
+
+            // RNF-06: independent positive samples over real HTTPS/HA with a
+            // software light and synthetic IMU. No human response time or physical LAN claim.
+            val durations = mutableListOf<Long>()
+            var attempted = 0
+            var uncertain = 0
+            try {
+                repeat(20) { index ->
+                    val direction = if (index % 2 == 0) 1 else -1
+                    val spell = if (direction > 0) "lumos" else "nox"
+                    val expected = if (direction > 0) "on" else "off"
+                    val scene = ResidentialSceneStorage.decode(ResidentialSceneStorage.encode(
+                        ResidentialScene("RNF06 $spell", SceneProvider.HA, base,
+                            listOf(ResidentialStep(endpoint.entity, direction > 0)),
+                            SceneWindow(0, 1439, "UTC"), spell)))
+                    val live = Session()
+                    try {
+                        attempted++
+                        val intent = live.intent(direction)
+                        val start = intent.issuedAt
+                        assertEquals(spell, intent.spellId)
+                        val pinStart=SystemClock.elapsedRealtime()
+                        val pinCpuStart=android.os.Debug.threadCpuTimeNanos()
+                        assertTrue(vault.verify(pin.copyOf()))
+                        val pinCpuEnd=android.os.Debug.threadCpuTimeNanos()
+                        val pinMs=SystemClock.elapsedRealtime()-pinStart
+                        val pinThreadCpuMs=if(pinCpuStart>=0&&pinCpuEnd>=pinCpuStart)
+                            (pinCpuEnd-pinCpuStart)/1_000_000L else null
+                        val grant = checkNotNull(live.handoff(intent, scene, true))
+                        live.watch.close()
+                        val dispatchStart=SystemClock.elapsedRealtime()
+                        val report = live.execute(scene, grant){timing->
+                            android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
+                        }
+                        val elapsed = SystemClock.elapsedRealtime() - start
+                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs pin_thread_cpu_ms=$pinThreadCpuMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
+                        val observation = report.steps.singleOrNull()?.result
+                        if (observation != HomeObservation(HomeResult.CONFIRMED, expected)) uncertain++
+                        android.util.Log.i("MMBR_RNF06",
+                            "RNF06_SAMPLE index=${index + 1} spell=$spell elapsed_ms=$elapsed result=${observation?.result}")
+                        assertTrue(elapsed >= 0)
+                        assertEquals(HomeObservation(HomeResult.CONFIRMED, expected), observation)
+                        assertEquals(0, report.remaining)
+                        assertEquals(initial + 3 + index, commandCount())
+                        assertEquals(expected, readback.read(endpoint))
+                        assertEquals("off", readback.read(other))
+                        durations.add(elapsed)
+                    } finally { live.close() }
+                }
+            } finally {
+                val ordered = durations.sorted()
+                val p95 = if (ordered.isEmpty()) null else ordered[kotlin.math.ceil(ordered.size * .95).toInt() - 1]
+                val median = if (ordered.isEmpty()) null else
+                    (ordered[(ordered.size - 1) / 2].toDouble() + ordered[ordered.size / 2]) / 2.0
+                android.util.Log.i("MMBR_RNF06",
+                    "RNF06_SUMMARY adapter=HA transport=HTTPS_REST environment=emulator_software_light synthetic_imu=true " +
+                    "planned=20 attempted=$attempted confirmed=${ordered.size} failed=${attempted - ordered.size} " +
+                    "uncertain=$uncertain median_ms=$median p95_ms=$p95 worst_ms=${ordered.lastOrNull()} " +
+                    "virtual_target_met=${ordered.size == 20 && p95 != null && p95 <= 1000} " +
+                    "timeout_detail=not_exposed wake=not_applicable physical_claim=false")
+            }
+            assertEquals("RNF-06 requires all planned confirmed samples",20,durations.size)
+            assertTrue("Virtual HA P95 exceeds 1000 ms",durations.sorted()[18]<=1000L)
         } finally {
             secret.fill('\u0000')
             pin.fill('\u0000')
             context.getSharedPreferences(namespace, android.content.Context.MODE_PRIVATE).edit().clear().commit()
             java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("mundomagia.test.$namespace") }
+        }
+    }
+
+    @Test fun realHaCredentialVaultReopensAndAuthenticatesOnlyItsEntity(){
+        val inst=InstrumentationRegistry.getInstrumentation()
+        val assets=inst.context.assets
+        val cert=try{assets.open("mmb-ha-ci.pem").use{CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate}}
+            catch(_:FileNotFoundException){null}
+        assumeNotNull(cert)
+        val tls=HandshakeCertificates.Builder().addTrustedCertificate(checkNotNull(cert)).build()
+        val secret=assets.open("mmb-ha-ci-token.txt").bufferedReader().use{it.readText().trim().toCharArray()}
+        val endpoint=checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444","light.mmb_fixture_light"))
+        val other=checkNotNull(HomeEndpoint.parse(endpoint.base,"light.mmb_other_light"))
+        val context=inst.targetContext.applicationContext
+        val profile=java.util.UUID.randomUUID().toString()
+        val namespace="ha-vault-"+profile
+        val parent=ParentPinVault(context,namespace)
+        val pin="815703".toCharArray()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val vault=HomeAssistantCredentialVault(context)
+        val scope=ProtectedScope.HOME_ASSISTANT_CREDENTIAL
+        try{
+            authority.bindProfile(profile)
+            assertTrue(parent.enroll(pin.copyOf(),pin.copyOf()))
+            val target=haCredentialTarget(endpoint,true)
+            val grant=checkNotNull(authority.issue(authority.generation(),scope,target,parent.verify(pin.copyOf()),true))
+            val security=authority.securityContext()
+            val active={authority.decisionForContext(grant,scope,target,security)==PolicyDecision.ALLOW}
+            val verified=HomeAssistantTransport(secret,active,tls,HomeRequestGate(authority,grant,scope,target,security)).read(endpoint)
+            assertTrue(verified in setOf("on","off"))
+            assertTrue(vault.saveAuthorized(endpoint,secret,authority,grant,security))
+            authority.revoke(grant)
+            val operation=HomeOperation.READ
+            val readScope=ProtectedScope.HOME_ASSISTANT_READ
+            val bound=protectedActionTarget(endpoint.base,endpoint.entity,operation.name)
+            val g=checkNotNull(authority.issue(authority.generation(),readScope,bound,parent.verify(pin.copyOf()),true))
+            val ctx=authority.securityContext()
+            val allowed={authority.decisionForContext(g,readScope,bound,ctx)==PolicyDecision.ALLOW}
+            val reopened=HomeAssistantCredentialVault(context)
+            assertNull(reopened.readForOperation(other,operation,authority,g,ctx))
+            val loaded=checkNotNull(reopened.readForOperation(endpoint,operation,authority,g,ctx))
+            try{
+                val observation=ExplicitHomeAction.execute(endpoint,operation,authority,g,
+                    HomeAssistantTransport(loaded,allowed,tls,HomeRequestGate(authority,g,readScope,bound,ctx)))
+                assertEquals(HomeResult.CONFIRMED,observation.result)
+                assertTrue(observation.state in setOf("on","off"))
+            }finally{loaded.fill('\u0000')}
+            authority.revoke(g)
+            val revoke=checkNotNull(authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),parent.verify(pin.copyOf()),true))
+            assertTrue(vault.revokeAuthorized(endpoint,authority,revoke,authority.securityContext()))
+            authority.revoke(revoke)
+            val after=checkNotNull(authority.issue(authority.generation(),readScope,bound,true,true))
+            assertNull(reopened.readForOperation(endpoint,operation,authority,after,authority.securityContext()))
+        }finally{
+            authority.revokeAll()
+            val cleanup=authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),true,true)
+            runCatching{vault.revokeAuthorized(endpoint,authority,cleanup,authority.securityContext())}
+            authority.revokeAll();secret.fill('\u0000');pin.fill('\u0000')
+            context.getSharedPreferences(namespace,android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
         }
     }
 
@@ -686,6 +811,101 @@ class HomeAssistantIntegrationTest {
                 assertTrue("Unexpected additional physical transport",peer.get(5,TimeUnit.SECONDS))
             }
         }finally{authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
+    }
+
+    @Test fun tlsTemplatesShareTrustButNeverPoolsOrFixtureIdentities(){
+        val cert=HeldCertificate.Builder().commonName("template isolation fixture").rsa2048().build()
+        val a=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val b=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val first=HomeTlsClientTemplates.newBuilder(a).build()
+        val second=HomeTlsClientTemplates.newBuilder(a).build()
+        val separate=HomeTlsClientTemplates.newBuilder(b).build()
+        val system=HomeTlsClientTemplates.newBuilder(null).build()
+        val systemAgain=HomeTlsClientTemplates.newBuilder(null).build()
+        try{
+            assertSame(first.sslSocketFactory,second.sslSocketFactory)
+            assertNotSame(first.connectionPool,second.connectionPool)
+            assertNotSame(first.sslSocketFactory,separate.sslSocketFactory)
+            assertNotSame(first.sslSocketFactory,system.sslSocketFactory)
+            assertSame(system.sslSocketFactory,systemAgain.sslSocketFactory)
+            assertNotSame(system.connectionPool,systemAgain.connectionPool)
+            for(client in listOf(first,second,separate,system,systemAgain)){
+                assertEquals(0,client.connectionPool.connectionCount())
+                assertNull(client.cache)
+                assertSame(okhttp3.CookieJar.NO_COOKIES,client.cookieJar)
+            }
+        }finally{listOf(first,second,separate,system,systemAgain).forEach{it.connectionPool.evictAll()}}
+    }
+
+    @Test fun reusedTlsConnectionStillChecksEachRequestAndRevocation(){
+        HomeLowLatencySockets.createSocket().use{assertTrue(it.tcpNoDelay);assertFalse(it.isConnected)}
+        val entity="light.mmb_pool_fixture"
+        val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}
+            .filterIsInstance<Inet4Address>().firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})
+        val host=checkNotNull(local.hostAddress)
+        val cert=HeldCertificate.Builder().commonName("HA pool fixture").rsa2048().addSubjectAlternativeName(host).build()
+        val serverTls=HandshakeCertificates.Builder().heldCertificate(cert).build().sslContext()
+        val clientTls=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val workers=Executors.newSingleThreadExecutor()
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val secret="synthetic-pool-fixture".toCharArray()
+        val finished=CountDownLatch(1)
+        try {
+            (serverTls.serverSocketFactory.createServerSocket(0,1,local) as SSLServerSocket).use{server->
+                server.soTimeout=6000
+                val endpoint=checkNotNull(HomeEndpoint.parse("https://"+host+":"+server.localPort,entity))
+                val scope=ProtectedScope.HOME_ASSISTANT_POWER
+                val bound=protectedActionTarget(endpoint.base,endpoint.entity,HomeOperation.TURN_ON.name)
+                val grant=checkNotNull(authority.issue(authority.generation(),scope,bound,true,true))
+                val ctx=authority.securityContext()
+                val peer=workers.submit<Boolean>{
+                    (server.accept() as SSLSocket).use{socket->
+                        socket.soTimeout=5000
+                        socket.startHandshake()
+                        val reader=socket.inputStream.bufferedReader(Charsets.US_ASCII)
+                        for((index,path) in listOf("GET "+endpoint.statePath,"POST "+endpoint.powerPath(true),"GET "+endpoint.statePath).withIndex()){
+                            check(reader.readLine()?.startsWith(path+" ")==true)
+                            var length=0;var authenticated=false
+                            while(true){
+                                val line=reader.readLine()?:error("Incomplete header")
+                                if(line.isEmpty())break
+                                if(line.substringBefore(':').equals("Content-Length",true))length=line.substringAfter(':').trim().toInt()
+                                if(line=="Authorization: Bearer "+String(secret))authenticated=true
+                            }
+                            check(authenticated)
+                            if(index==1){
+                                check(length in 1..256)
+                                val body=CharArray(length);var offset=0
+                                while(offset<body.size){val n=reader.read(body,offset,body.size-offset);check(n>0);offset+=n}
+                                check(org.json.JSONObject(String(body)).getString("entity_id")==entity)
+                            }else check(length==0)
+                            val response=if(index==1)"[]" else org.json.JSONObject().put("entity_id",entity)
+                                .put("state",if(index==0)"off" else "on").toString()
+                            val bytes=response.toByteArray(Charsets.UTF_8)
+                            socket.outputStream.write(("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "+bytes.size+"\r\nConnection: keep-alive\r\n\r\n").toByteArray(Charsets.US_ASCII))
+                            socket.outputStream.write(bytes);socket.outputStream.flush()
+                        }
+                        check(finished.await(5,TimeUnit.SECONDS))
+                        socket.soTimeout=800
+                        try{check(reader.readLine()==null)}catch(_:SocketTimeoutException){/* no fourth request */}
+                    }
+                    server.soTimeout=800
+                    try{server.accept().use{};false}catch(_:SocketTimeoutException){true}
+                }
+                val times=mutableListOf<HomeRequestTiming>()
+                val transport=HomeAssistantTransport(secret,{true},clientTls,HomeRequestGate(authority,grant,scope,bound,ctx)){times+=it}
+                assertEquals("off",transport.read(endpoint))
+                assertTrue(transport.power(endpoint,true))
+                assertEquals("on",transport.read(endpoint))
+                authority.revoke(grant)
+                assertFalse(transport.power(endpoint,true))
+                assertNull(transport.read(endpoint))
+                assertEquals(listOf("GET","POST","GET"),times.map{it.method})
+                assertTrue(times.all{it.outcome=="http"&&it.httpStatus==200&&it.elapsedMs>=0})
+                finished.countDown()
+                assertTrue("Unexpected connection or duplicate request",peer.get(8,TimeUnit.SECONDS))
+            }
+        }finally{finished.countDown();authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
     }
 
     @Test fun revocationCancelsAlreadyDispatchedRequestWithoutConfirmingOrRepeating() {

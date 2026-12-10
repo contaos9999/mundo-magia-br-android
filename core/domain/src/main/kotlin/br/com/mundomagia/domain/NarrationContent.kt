@@ -12,6 +12,8 @@ object NarrationContent {
         }
     }
     fun spell(spell:SpellEntry)=spell.name+". "+spell.meaning
+    fun spellPrompt(spell:SpellEntry)=SpeechPrompt("spell:"+spell.id,spell(spell))
+    fun guidePrompt(spell:SpellEntry)=SpeechPrompt("guide:"+spell.id,guide(spell))
     fun key(text:String)=MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString(""){"%02x".format(it.toInt() and 255)}
     fun texts():Map<String,String>{
         val rows=linkedMapOf<String,String>()

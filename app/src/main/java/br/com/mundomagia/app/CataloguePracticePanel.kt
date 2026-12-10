@@ -1,32 +1,72 @@
 package br.com.mundomagia.app
 
 import android.os.SystemClock
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
-@Composable internal fun CataloguePracticePanel(spell:SpellEntry,profileId:String,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit,threshold:Double){
+@Composable internal fun CataloguePracticePanel(spell:SpellEntry,profileId:String,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit,threshold:Double,
+    authority:ProtectedSessionAuthority,onSaveTrace:suspend (CataloguePractice,String,SecurityContext)->Boolean){
     val guide=CatalogueGuides.entries.getValue(spell.id)
     var input by remember(spell.id,profileId){mutableStateOf(CatalogueInput.TRACE)}
     var practice by remember(spell.id,profileId){mutableStateOf<CataloguePractice?>(null)}
     var session by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
+    var original by remember(spell.id,profileId){mutableStateOf<SecurityContext?>(null)}
+    var attemptId by remember(spell.id,profileId){mutableStateOf<String?>(null)}
+    var saving by remember(spell.id,profileId){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
     var progress by remember(spell.id,profileId){mutableIntStateOf(0)}
     var status by remember(spell.id,profileId){mutableStateOf("Escolha iniciar para praticar.")}
     val currentEpoch by rememberUpdatedState(stopEpoch)
-    fun close(){practice?.cancel();practice=null;session=null}
+    fun close(){practice?.cancel();practice=null;session=null;original=null;attemptId=null}
+    fun live(context:SecurityContext?)=context?.profileId==profileId&&
+        authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
+    fun saveCompleted(active:CataloguePractice){
+        val context=original
+        val id=attemptId
+        close()
+        if(context==null||id==null||!live(context)){
+            progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
+        }
+        saving=true;status="Registrando treino local."
+        scope.launch{
+            try{
+                val saved=onSaveTrace(active,id,context)
+                status=if(saved)"Sequência virtual concluída. Progresso registrado. Nenhum efeito físico."
+                    else "Treino não registrado; sessão indisponível."
+                if(!saved)progress=0
+            }catch(e:CancellationException){throw e}catch(_:Exception){
+                progress=0;status="Não foi possível confirmar o registro do treino."
+            }finally{saving=false}
+        }
+    }
     LaunchedEffect(stopEpoch){if(session!=null&&session!=stopEpoch){close();progress=0;status="Treino interrompido."}}
     LaunchedEffect(practice){val active=practice;if(active!=null){delay(60000);if(practice===active){close();status="Tempo encerrado. Inicie novamente."}}}
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
     AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
     Text("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
     Text("Etapas: "+progress+"/"+guide.size)
-    FilterChip(selected=input==CatalogueInput.TRACE,enabled=practice==null,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
-    FilterChip(selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
-    OutlinedButton(enabled=practice==null&&speech.ttsReady,onClick={speech.speakText(NarrationContent.guide(spell))}){Text("Ouvir instruções do Aprendiz")}
-    Button(enabled=practice==null,onClick={
-        onStopAll();session=stopEpoch+1;progress=0
-        practice=CataloguePractice(spell.id,profileId,SystemClock.elapsedRealtime(),input)
+    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")})
+    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")})
+    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}){Text("Ouvir instruções do Aprendiz")}
+    Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving,onClick={
+        onStopAll();progress=0
+        val context=authority.securityContext()
+        if(!live(context)){close();status="Sessão indisponível.";return@Button}
+        val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input)
+        if(next==null){close();status="Catálogo indisponível ou incompatível.";return@Button}
+        original=context;session=context.generation;attemptId=next.attemptId
+        practice=next
         status=if(input==CatalogueInput.TRACE)"Trace a primeira etapa." else "Selecione a etapa indicada."
     }){Text("Iniciar prática do feitiço")}
     val active=practice
@@ -34,12 +74,14 @@ import kotlinx.coroutines.delay
         val expected=active.expected
         if(expected!=null&&active.input==CatalogueInput.TRACE)key(progress){
             TouchTrainingPad(expected,true,onStart={},onComplete={points->
-                if(practice===active&&session==currentEpoch){
-                    val result=active.submit(GestureTrace(profileId,Source.SIMULATED,points,true),SystemClock.elapsedRealtime(),threshold)
+                if(practice===active&&session==currentEpoch&&live(original)){
+                    val now=SystemClock.elapsedRealtime()
+                    val calibration=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
+                    val result=active.submit(GestureTrace(profileId,Source.SIMULATED,points,true),now,threshold,calibration)
                     progress=active.completedSteps
                     status=when(result){
                         CataloguePracticeResult.STEP_ACCEPTED->"Etapa aceita. Continue."
-                        CataloguePracticeResult.COMPLETED->{close();"Sequência virtual concluída. Nenhum efeito físico."}
+                        CataloguePracticeResult.COMPLETED->{saveCompleted(active);status}
                         CataloguePracticeResult.RETRY->"Traçado não aceito. Repita esta etapa, sem perder as anteriores."
                         CataloguePracticeResult.CLOSED->{close();"Sessão encerrada."}
                     }
@@ -48,8 +90,8 @@ import kotlinx.coroutines.delay
         }
         if(expected!=null&&active.input==CatalogueInput.STEP_CHOICE){
             Text("Próxima etapa: "+expected.ptName())
-            for(g in LabGesture.entries)OutlinedButton(onClick={
-                if(practice===active&&session==currentEpoch){
+            for(g in LabGesture.entries)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={
+                if(practice===active&&session==currentEpoch&&live(original)){
                     val result=active.choose(g,profileId,SystemClock.elapsedRealtime());progress=active.completedSteps
                     status=when(result){
                         CataloguePracticeResult.STEP_ACCEPTED->"Escolha correta. Continue."
@@ -60,7 +102,7 @@ import kotlinx.coroutines.delay
                 }
             }){Text("Escolher "+g.ptName())}
         }
-        OutlinedButton(onClick={close();progress=0;status="Treino cancelado."}){Text("Cancelar prática do feitiço")}
+        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}){Text("Cancelar prática do feitiço")}
     }
-    Text(status)
+    Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }

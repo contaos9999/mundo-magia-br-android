@@ -2,55 +2,10 @@ name: Embedded Android Matter SDK laboratory
 on:
   push:
     branches: ['ci/full/**']
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - 'scripts/run_gradle_checked.sh'
-      - 'scripts/maven_retry.py'
-      - '.github/workflows/matter-android-sdk.yml'
-      - 'scripts/assemble_matter_android_sdk.py'
-      - 'scripts/fetch_matter_paa_snapshot.py'
-      - 'scripts/matter_crl_validation.py'
-      - 'scripts/audit_matter_revocation_signers.py'
-      - 'scripts/test_audit_matter_revocation_signers.py'
-      - 'scripts/review_matter_crl_pilot.py'
-      - 'scripts/review_matter_pai_status.py'
-      - 'scripts/test_review_matter_pai_status.py'
-      - 'scripts/review_matter_device_revocation.py'
-      - 'scripts/test_review_matter_device_revocation.py'
-      - 'scripts/test_review_matter_crl_pilot.py'
-      - 'scripts/fetch_matter_cd_snapshot.py'
-      - 'scripts/test_matter_cd_snapshot.py'
-      - 'integrations/matter/android/cd-reference.json'
-      - 'scripts/test_matter_crl_validation.py'
-      - 'scripts/matter_indirect_crl.py'
-      - 'scripts/test_matter_indirect_crl.py'
-      - 'scripts/matter_virtual_fixture.py'
-      - 'scripts/test_matter_virtual_fixture.py'
-      - 'scripts/run_matter_virtual_android.sh'
-      - 'scripts/run_matter_sdk_android_tests.sh'
-      - 'scripts/build_matter_virtual_light.sh'
-      - 'scripts/build_matter_virtual_android_sdk.sh'
-      - 'scripts/reuse_verified_matter_artifact.py'
-      - 'scripts/wait_android_dependency_cache.py'
-      - 'scripts/prepare_android_emulator.sh'
-      - 'app/src/matterInteropAndroidTest/**'
-      - 'scripts/fetch_matter_revocation_points.py'
-      - 'scripts/test_fetch_matter_paa_snapshot.py'
-      - 'integrations/matter/android/commissioning-ipk.patch'
-      - 'scripts/prepare_matter_android_java_deps.py'
-      - 'scripts/test_prepare_matter_android_java_deps.py'
-      - 'scripts/matter-android-java-deps.sha256'
-      - 'scripts/build_offline_narration.py'
-      - 'core/domain/**'
-      - 'app/src/narrationAndroidTest/**'
-      - 'app/build.gradle.kts'
-      - 'app/src/matterSdk/**'
-      - 'app/src/noMatterSdk/**'
-      - 'app/src/matterSdkAndroidTest/**'
+  workflow_call:
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  group: matter-android-sdk-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 permissions:
   contents: read
@@ -163,12 +118,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: matter-java-dependencies
           path: ${{ runner.temp }}/mmb-matter-java-deps
+      - name: Restore verified unchanged native inputs
+        id: native-reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_incremental.py restore-native ${{ matrix.abi }} matter-sdk
       - name: Build native SDK from the same pinned upstream revision
+        if: ${{ steps.native-reuse.outputs.restored != 'true' }}
         shell: bash
         env:
           CHIP_CPU: ${{ matrix.cpu }}
@@ -216,6 +178,13 @@ jobs:
           name: matter-sdk-${{ matrix.abi }}
           path: matter-sdk/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.native-reuse.outputs.restored == 'true' }}
+        with:
+          name: ci-native-reuse-${{ matrix.abi }}
+          path: ci-native-reuse.json
+          if-no-files-found: error
+
   virtual-sdk-x64:
     if: ${{ always() && !cancelled() && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.java-deps.result == 'success' || (needs.java-deps.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
     needs: java-deps
@@ -226,6 +195,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
         if: env.REUSE_MATTER_EVIDENCE != 'true'
@@ -237,8 +207,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/reuse_verified_matter_artifact.py virtual matter-virtual-native
-      - name: Build distinct emulator-only x64 SDK
+      - name: Restore verified unchanged native inputs
+        id: native-reuse
         if: env.REUSE_MATTER_EVIDENCE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_incremental.py restore-native virtual matter-virtual-native
+      - name: Build distinct emulator-only x64 SDK
+        if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && steps.native-reuse.outputs.restored != 'true' }}
         shell: bash
         run: bash scripts/build_matter_virtual_android_sdk.sh "$GITHUB_WORKSPACE/matter-virtual-native" "$RUNNER_TEMP/mmb-matter-java-deps"
       - uses: actions/upload-artifact@v4
@@ -246,6 +222,13 @@ jobs:
           name: matter-virtual-native-emulator-only
           path: matter-virtual-native/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.native-reuse.outputs.restored == 'true' }}
+        with:
+          name: ci-native-reuse-virtual
+          path: ci-native-reuse.json
+          if-no-files-found: error
+
   package-and-load:
     if: ${{ always() && !cancelled() && needs.virtual-sdk-x64.result == 'success' && (github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full')))) && (needs.upstream.result == 'success' || (needs.upstream.result == 'skipped' && (github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
     needs: [upstream, virtual-sdk-x64]
@@ -283,7 +266,7 @@ jobs:
           java-version: '17'
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -292,13 +275,13 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
       - name: Wait only for current API 35 instrumentation to publish complete dependency cache
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/wait_android_dependency_cache.py
       - name: Restore complete cache produced by successful API 35 instrumentation
         id: published-deps
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true' }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -308,21 +291,33 @@ jobs:
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
           fail-on-cache-miss: true
       - name: Require offline Gradle resolution from exact cache
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+        if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         run: echo 'MMB_GRADLE_OFFLINE=true' >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent')) }}
+          cache-disabled: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover exact canonical PIN native artifact without recompiling
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_pin_kdf_ci.py consume
       - name: Restore already approved canonical Portuguese narration
         if: env.REUSE_MATTER_EVIDENCE == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/reuse_verified_matter_artifact.py voice "$RUNNER_TEMP/mmb-voice"
+      - name: Reuse verified editorial audio in F06 without re-generation
+        if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
+          python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
+          (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Generate offline Brazilian Portuguese clips for the same app
-        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
         run: |
           set -euo pipefail
           sudo apt-get update

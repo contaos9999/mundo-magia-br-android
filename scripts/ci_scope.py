@@ -1,5 +1,6 @@
 """Conservative CI routing: only an exact allowlist of non-runtime documents."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -11,9 +12,13 @@ SAFE_DOCS = frozenset({
 })
 
 
+def intermediate_base(base_ref):
+    return base_ref == "feat/advanced-independent" or bool(re.fullmatch(r"feat/mmbr-[a-z0-9][a-z0-9-]*", base_ref))
+
+
 def documentation_only(base_ref, paths):
     # Never skip Android on main, unknown bases, empty diffs, or mixed changes.
-    return base_ref == "feat/advanced-independent" and bool(paths) and all(
+    return intermediate_base(base_ref) and bool(paths) and all(
         path in SAFE_DOCS for path in paths
     )
 
@@ -32,7 +37,7 @@ def main():
     # Main, push, dispatch and explicit full campaigns take the full route.
     # No PR SHAs are required for non-PR events.
     doc_only = False
-    if base_ref == "feat/advanced-independent":
+    if intermediate_base(base_ref):
         paths = changed_paths(base_sha, head_sha)
         subprocess.run(["git", "diff", "--check", base_sha + "..." + head_sha, "--"], check=True)
         doc_only = documentation_only(base_ref, paths)

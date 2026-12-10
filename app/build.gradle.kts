@@ -1,6 +1,28 @@
 import java.security.MessageDigest
 
 plugins { id("com.android.application"); kotlin("android"); id("org.jetbrains.kotlin.plugin.compose"); id("com.google.devtools.ksp") }
+// The production PIN KDF is mandatory. CI provides one verified build for
+// every consumer. Local app builds may generate the same bundle from source.
+val suppliedPinNative=providers.environmentVariable("MMB_PIN_NATIVE_DIR").orNull?.let{file(it)}
+val pinNativeDir=suppliedPinNative?:layout.buildDirectory.dir("pin-native").get().asFile
+val pinBuilder=rootProject.file("scripts/build_pin_kdf.sh")
+val pinVerifier=rootProject.file("scripts/verify_pin_kdf.py")
+val preparePinNative=tasks.register("preparePinNative"){
+    inputs.files(pinBuilder,pinVerifier,rootProject.file("integrations/pin-kdf/pin_kdf.c"))
+    if(suppliedPinNative==null){
+        outputs.dir(pinNativeDir)
+        doLast{
+            project.delete(pinNativeDir)
+            project.exec{workingDir(rootProject.projectDir);commandLine("bash",pinBuilder.absolutePath,pinNativeDir.absolutePath)}
+        }
+    }
+}
+val verifyPinNative=tasks.register("verifyPinNative"){
+    dependsOn(preparePinNative)
+    doLast{
+        project.exec{workingDir(rootProject.projectDir);commandLine("python3",pinVerifier.absolutePath,pinNativeDir.absolutePath)}
+    }
+}
 val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
 // Opt-in laboratory only: real upstream JNI/JARs built from the verified revision.
 val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let { file(it) }
@@ -78,6 +100,11 @@ android {
     namespace = "br.com.mundomagia.app"
     compileSdk = 35
     defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
+    sourceSets.getByName("main").jniLibs.srcDir(pinNativeDir.resolve("jni"))
+    sourceSets.getByName("main").resources.srcDir(pinNativeDir.resolve("notices"))
+    // The producer strips the library before computing its hash. Preserve the
+    // exact reviewed bytes when AGP assembles either release or debug.
+    packaging.jniLibs.keepDebugSymbols.add("**/libmmb_pin_kdf.so")
     sourceSets.getByName("main").java.srcDir(if(homeSdkEnabled) "src/homeSdk/java" else "src/noHomeSdk/java")
     sourceSets.getByName("main").java.srcDir(if (matterSdkDir != null) "src/matterSdk/java" else "src/noMatterSdk/java")
     if(matterSdkDir!=null){
@@ -102,6 +129,8 @@ androidComponents {
         if(virtualNativeDir!=null) variant.enable=false
     }
 }
+tasks.matching { it.name=="preBuild" || it.name.matches(Regex("merge.*JniLibFolders")) ||
+    it.name.matches(Regex("process.*JavaRes")) }.configureEach{dependsOn(verifyPinNative)}
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(project(":core:domain"))

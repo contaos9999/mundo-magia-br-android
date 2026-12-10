@@ -24,11 +24,12 @@ import kotlin.math.*
     val current = spells.singleOrNull { it.id == selected }
     var attempt by remember(profile, spells) { mutableStateOf<GestureSpellSession?>(null) }
     var session by remember(profile, spells) { mutableStateOf<Int?>(null) }
+    var consumer by remember(profile, spells){mutableStateOf<PersonalTrainingSpellConsumer?>(null)}
     var count by remember(profile, spells) { mutableIntStateOf(0) }
     var effect by remember(profile, spells) { mutableStateOf<PersonalEffect?>(null) }
     var status by remember(profile) { mutableStateOf("Escolha um feitiço salvo para praticar.") }
 
-    fun clear() { attempt?.cancel(); attempt = null; session = null; count = 0; effect = null }
+    fun clear() { attempt?.cancel(); attempt = null; consumer=null; session = null; count = 0; effect = null }
     LaunchedEffect(stopEpoch, spells) {
         if (session != stopEpoch) clear()
         if (current == null) selected = spells.first().id
@@ -50,6 +51,7 @@ import kotlin.math.*
             attempt = if (context.profileId == profile) GestureSpellSession.personal(
                 authority, context, Source.SIMULATED, SystemClock.elapsedRealtime(), .90, spells,
             ) else null
+            consumer=attempt?.let{PersonalTrainingSpellConsumer(it.localEventSessionId,profile,current,context,authority)}
             session = context.generation
             count = 0
             effect = null
@@ -66,9 +68,10 @@ import kotlin.math.*
                 })
             }
             OutlinedButton(enabled = count == 2, onClick = {
-                val id = open.finish(SystemClock.elapsedRealtime())
+                val now=SystemClock.elapsedRealtime()
+                val result=consumer?.consume(open.finishLocalEvent(now),now)
                 clear()
-                effect = current.effect.takeIf { id == current.id }
+                effect = result?.effect
                 status = if (effect != null) "Feitiço pessoal reconhecido." else "Sequência recusada."
             }) { Text("Finalizar sequência pessoal") }
             TextButton(onClick = { clear(); status = "Prática encerrada." }) { Text("Cancelar prática") }

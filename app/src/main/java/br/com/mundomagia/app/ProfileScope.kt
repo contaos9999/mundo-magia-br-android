@@ -7,6 +7,7 @@ import br.com.mundomagia.domain.*
 data class ProfileSnapshot(val profiles:List<ProfileRow>,val active:ProfileRow?,val attempts:Int,val successes:Int,val favorites:Set<String>)
 object ProfileSnapshots{
     private class StaleContext:IllegalStateException()
+    internal fun context(authority:ProtectedSessionAuthority,original:SecurityContext?)=ProfileContextDelivery.from(authority,original)
     private fun permits(authority:ProtectedSessionAuthority,context:SecurityContext?,profile:String?):Boolean =
         context?.profileId==profile&&authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
     /** The production profile consumer checks context before and after a Room read. */
@@ -29,8 +30,31 @@ object ProfileSnapshots{
         mutate(db,context?.profileId,authority,context){db.dao().createProfile(row)}
     suspend fun updateAuthorized(db:LocalDatabase,row:ProfileRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         mutate(db,row.id,authority,context){check(db.dao().updateProfile(row)==1)}
-    suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        mutate(db,row.profileId,authority,context){require(row.simulated);db.dao().recordAttempt(row)}
+    suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,context)):Boolean {
+        if(delivery?.matches(context,row.profileId)!=true)return false
+        return mutate(db,row.profileId,authority,context){require(row.simulated);db.dao().recordAttempt(row)}
+    }
+    /** A guide records fundamental motions, not a new spell-history schema.
+     * The attempt id is stable and the Room primary keys reject a repeated commit.
+     */
+    internal suspend fun recordGuideAuthorized(db:LocalDatabase,practice:CataloguePractice,attemptId:String,
+        authority:ProtectedSessionAuthority,context:SecurityContext?,
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,context)):Boolean {
+        val profile=context?.profileId?:return false
+        if(delivery?.matches(context,profile)!=true)return false
+        val steps=practice.completedTrace(profile)?:return false
+        if(attemptId!=practice.attemptId)return false
+        return try {
+            mutate(db,profile,authority,context){
+                val time=System.currentTimeMillis()
+                steps.forEachIndexed{index,gesture->
+                    val id=java.util.UUID.nameUUIDFromBytes(("catalogue:"+attemptId+":"+index).toByteArray(Charsets.UTF_8)).toString()
+                    db.dao().recordAttempt(PracticeRow(id,profile,gesture.id,true,true,time))
+                }
+            }
+        }catch(_:android.database.sqlite.SQLiteConstraintException){false}
+    }
     suspend fun favoriteAuthorized(db:LocalDatabase,row:FavoriteRow,remove:Boolean,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
 

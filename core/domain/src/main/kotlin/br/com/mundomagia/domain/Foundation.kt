@@ -8,7 +8,15 @@ enum class Context { LAB, TRAINING, HOME, GAME }
 enum class Capability { LED, VIBRATION, BOX, POWER, VOLUME }
 data class Envelope(val eventId: String = UUID.randomUUID().toString(), val sessionId: String, val profileId: String, val source: Source, val monotonicTimeMs: Long, val traceId: String = UUID.randomUUID().toString(), val schemaVersion: Int = 1)
 data class Point(val x: Double, val y: Double, val t: Long)
-data class Candidate(val spellId: String?, val confidence: Double, val reason: String)
+/** In-process gesture candidate; an unknown/unsupported schema cannot confirm training. */
+data class Candidate(val spellId: String?, val confidence: Double, val reason: String,
+    val schemaVersion: Int = SCHEMA_VERSION) {
+    companion object { const val SCHEMA_VERSION = 1 }
+    fun hasSupportedSchema() = schemaVersion == SCHEMA_VERSION
+    fun matches(gesture: LabGesture, threshold: Double): Boolean =
+        hasSupportedSchema() && threshold in .85..1.0 &&
+            confidence in threshold..1.0 && spellId == gesture.id
+}
 data class SpellConfirmed(val envelope: Envelope, val spellId: String, val confidence: Double, val context: Context)
 data class Calibration(val offsetX: Double, val offsetY: Double, val valid: Boolean)
 data class EffectIntent(val event: SpellConfirmed, val capability: Capability, val intensity: Int, val durationMs: Long)

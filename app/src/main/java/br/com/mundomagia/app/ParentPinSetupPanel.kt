@@ -97,7 +97,7 @@ import kotlinx.coroutines.*
         if(audioEditing){
             Text("Novo limite: $audioDraft%")
             Slider(value=audioDraft.toFloat(),onValueChange={audioDraft=it.toInt().coerceIn(0,AudioSafetyPolicy.MAX_PERCENT)},
-                valueRange=0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(),steps=AudioSafetyPolicy.MAX_PERCENT-1,enabled=!busy)
+                valueRange=0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(),steps=AudioSafetyPolicy.MAX_PERCENT-1,enabled=!busy,modifier=Modifier.testTag("parentAudioLimit"))
             OutlinedTextField(audioPin,{audioPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
                 keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentAudioPin"))

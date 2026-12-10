@@ -1,0 +1,107 @@
+name: CI incremental routing validation
+on:
+  push:
+    branches: ['staging/ci-impact-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test-routing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/test_ci_incremental.py
+      - run: python3 scripts/test_ci_scope.py
+      - name: Prove material signatures on the real parent and staged candidate
+        env:
+          MMB_PR23_CACHE_SCOPE: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-cache-scope' }}
+        run: MMB_MATERIAL_REFERENCE=$(git rev-parse HEAD^) python3 scripts/test_ci_material_inputs.py
+      - name: Prove reviewed F04 scope against the previous official HEAD
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-f04-contract-final' }}
+        run: MMB_CONTRACT_REFERENCE=058dea4e48471137f1366c5b1b01b60df3160d06 python3 scripts/test_ci_material_inputs.py
+      - name: Audit all real producers after PR head advancement
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_AUDIT_REFERENCE=0e42a58ba648486639a2dae444240c55a8016718 python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-identity' }}
+        with:
+          name: ci-real-producer-audit
+          path: ci-impact-*.json
+          if-no-files-found: error
+      - name: Verify exact actual producer IDs after selective Android retry
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-android-retry-proof' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/test_android_retry_live.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-android-retry-proof' }}
+        with:
+          name: android-retry-proof
+          path: android-retry-proof.json
+          if-no-files-found: error
+      - name: Verify granular dependency projection on the real F06 transition
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_POST_F06_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        with:
+          name: post-f06-impact-audit
+          path: post-f06-impact-audit.json
+          if-no-files-found: error
+      - name: Prove actual successful producer identity after F06 selective recovery
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_POST_F06_RETRY_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        with:
+          name: post-f06-retry-audit
+          path: post-f06-retry-audit.json
+          if-no-files-found: error
+      - name: Authenticate actual full PR23 historical and Matter producers
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-promotion' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_PR23_PROMOTION_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-promotion' }}
+        with:
+          name: pr23-promotion-audit
+          path: pr23-promotion-audit.json
+          if-no-files-found: error
+      - run: python3 -m py_compile scripts/ci_incremental.py
+      - name: Parse workflow YAML syntax
+        run: ruby -e 'require "yaml"; ARGV.each { |f| YAML.parse_file(f) }' .github/workflows/*.yml
+  native-restore-audit:
+    if: ${{ github.ref == 'refs/heads/staging/ci-impact-native-restore' }}
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/project-chip/chip-build-android@sha256:5cd6396f5426f9a74ab7258f4037c6d63e1b48b3c3c88ccbab20403335ac8f8d
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Audit Git context and restore all three previously built native SDKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
+          MMB_NATIVE_AUDIT_HEAD: e6b1caa490ae964e1c89f0ecd766ddfb37cdacba
+          MMB_NATIVE_AUDIT_BASE: 83a08453338ea0c3361c1e781ff49d60317b8756
+        run: python3 scripts/test_native_restore_live.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-restore-live-audit
+          path: native-audit/
+          if-no-files-found: error

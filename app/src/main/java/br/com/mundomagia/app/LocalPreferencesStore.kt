@@ -19,6 +19,7 @@ class LocalPreferencesStore internal constructor(private val store:DataStore<Pre
     private val reducedMotion=booleanPreferencesKey("reduced_motion")
     private fun decode(p:Preferences)=PreferencesSchema.decode(p[schema],p[sound],p[sensitivity],p[reducedMotion])
     suspend fun read():LocalPreferences=decode(store.data.first())
+    suspend fun readSceneEditorSettings():SceneEditorSettingsDelivery=SceneEditorSettingsDelivery(read())
     suspend fun save(value:LocalPreferences) {
         store.edit { p ->
             decode(p)
@@ -37,7 +38,7 @@ class ProfilePracticeStore internal constructor(private val store:DataStore<Pref
     }
     private fun decode(p:Preferences,id:String):ProfilePracticePreferences{
         val key=prefix(id)
-        return ProfilePracticeSchema.decode(p[intPreferencesKey(key+"schema")],p[stringPreferencesKey(key+"mode")],p[stringPreferencesKey(key+"sensitivity")])
+        return ProfilePracticeSchema.decode(p[intPreferencesKey(key+"schema")],p[stringPreferencesKey(key+"mode")],p[stringPreferencesKey(key+"sensitivity")],p[booleanPreferencesKey(key+"sound")])
     }
     suspend fun read(id:String)=decode(store.data.first(),id)
     suspend fun save(id:String,value:ProfilePracticePreferences){
@@ -47,6 +48,7 @@ class ProfilePracticeStore internal constructor(private val store:DataStore<Pref
             p[intPreferencesKey(key+"schema")]=ProfilePracticeSchema.VERSION
             p[stringPreferencesKey(key+"mode")]=value.modality.name
             p[stringPreferencesKey(key+"sensitivity")]=value.sensitivity.name
+            p[booleanPreferencesKey(key+"sound")]=value.sound
         }
     }
 }

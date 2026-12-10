@@ -108,8 +108,8 @@ class GestureGameJourneyTest {
 internal class GestureGameJourneySupport(private val compose: ComposeContentTestRule) {
     fun click(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
 
-    fun stroke(up: Boolean, short: Boolean = false) {
-        val pad = compose.onNodeWithContentDescription("Área de treino simulado")
+    fun stroke(up: Boolean, short: Boolean = false, description:String="Área de treino simulado") {
+        val pad = compose.onNodeWithContentDescription(description)
             .performScrollTo().fetchSemanticsNode()
         val origin = pad.positionOnScreen
         val high = origin + Offset(pad.size.width / 2f, pad.size.height * .15f)

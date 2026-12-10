@@ -14,8 +14,19 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
+import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
@@ -185,7 +196,8 @@ class MainNavigationTest {
         val original = definitions.getStringSet("definitions", null)?.toSet()
         val endpoint = checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444", "light.mmb_fixture_light"))
         val scene = ResidentialScene("Cena de conclusão virtual", SceneProvider.HA, endpoint.base,
-            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"))
+            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=profile)
         val assets = inst.context.assets
         val cert = assets.open("mmb-ha-ci.pem").use {
             java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it) as java.security.cert.X509Certificate
@@ -372,6 +384,23 @@ class MainNavigationTest {
         // left to emulator disposal because package revocation can kill this runner.
     }
 
+    @Test fun unavailableEmbeddedMatterLeavesLocalTrainingUsable(){
+        // Default APK intentionally lacks the native SDK. This is the real unavailable
+        // path, not a claim that a physical hub was disconnected.
+        assertFalse(NativeMatterSceneBridge.available())
+        compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
+        compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Voltar ao início").performClick()
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
+        compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+    }
+
     @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
         compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
@@ -381,6 +410,252 @@ class MainNavigationTest {
         compose.onNodeWithText("reconhecido; LED virtual", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Testar toque incompleto").performScrollTo().performClick()
         compose.onNodeWithText("Gesto desconhecido ou abaixo da sensibilidade").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun virtualProtocolBoxAbsenceAndDisconnectKeepSimulationLocal() {
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        fun tap(label:String)=compose.onNodeWithText(label).performScrollTo().performClick()
+        fun shown(label:String)=compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        tap("Laboratório de protocolo simulado")
+        tap("Conectar caixa virtual")
+        shown("Caixa virtual conectada")
+        tap("Testar LED do protocolo virtual")
+        shown("LED do protocolo virtual confirmado")
+        tap("Simular perda da conexão")
+        shown("Protocolo simulado desconectado")
+        compose.onNodeWithText("Testar LED do protocolo virtual").assertIsNotEnabled()
+        tap("Simular caixa ausente")
+        shown("Dispositivo simulado indisponível")
+        tap("Conectar varinha virtual")
+        shown("Varinha virtual conectada")
+        tap("Testar LED do protocolo virtual")
+        shown("LED do protocolo virtual confirmado")
+        val diagnostic=compose.runOnIdle { checkNotNull(compose.activity.prepareDiagnosticExport(DiagnosticMode.SIMULATOR)) }
+        assertTrue(DiagnosticEnvelope.verify(diagnostic))
+        val body=org.json.JSONObject(org.json.JSONObject(diagnostic).getString("payloadJson")).getJSONObject("report")
+        assertEquals("SIMULATOR",body.getString("mode"))
+        assertFalse(body.getBoolean("physicalVerification"))
+        assertTrue(body.isNull("deviceKind"))
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        tap("Laboratório de protocolo simulado")
+        shown("Protocolo simulado desconectado")
+        compose.onNodeWithText("Testar LED do protocolo virtual").assertIsNotEnabled()
+    }
+
+    @Test fun settingsPersistThroughActivityRecreationAndSimulationNeverRestoresSession() {
+        val store=LocalPreferencesStore(compose.activity.applicationContext)
+        val initial=runBlocking{store.read()}
+        val target=initial.copy(sound=!initial.sound,reducedMotion=!initial.reducedMotion,
+            sensitivity=Sensitivity.entries.first{it!=initial.sensitivity})
+        fun openSettings()=compose.onNodeWithText("Configurações e diagnóstico").performScrollTo().performClick()
+        fun ready(label:String) {
+            compose.waitUntil(15000){compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()}
+        }
+        fun saved(value:LocalPreferences){
+            compose.waitUntil(15000){
+                runBlocking{store.read()}==value &&
+                    compose.onAllNodes(hasTestTag("localPreferenceSound") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        fun checkControls(value:LocalPreferences){
+            val sound=compose.onNodeWithTag("localPreferenceSound").performScrollTo()
+            if(value.sound)sound.assertIsOn() else sound.assertIsOff()
+            val motion=compose.onNodeWithTag("localPreferenceReducedMotion").performScrollTo()
+            if(value.reducedMotion)motion.assertIsOn() else motion.assertIsOff()
+            compose.onNodeWithTag("localPreferenceSensitivity-"+value.sensitivity.name).performScrollTo().assertIsSelected()
+            compose.onNodeWithText("Idioma: Português (Brasil)").performScrollTo().assertIsDisplayed()
+        }
+        try{
+            openSettings()
+            ready("Preferências carregadas")
+            checkControls(initial)
+            compose.onNodeWithTag("localPreferenceSound").performScrollTo().performClick()
+            saved(initial.copy(sound=target.sound))
+            compose.onNodeWithTag("localPreferenceReducedMotion").performScrollTo().performClick()
+            saved(initial.copy(sound=target.sound,reducedMotion=target.reducedMotion))
+            compose.onNodeWithTag("localPreferenceSensitivity-"+target.sensitivity.name).performScrollTo().performClick()
+            saved(target)
+            compose.activityRule.scenario.recreate()
+            ready("Preferências carregadas")
+            checkControls(target)
+            compose.onNodeWithText("Voltar ao início").performClick()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+            compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+            compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithText("Calibrar simulador").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText("Simular cima").performScrollTo().assertIsNotEnabled()
+            compose.onNodeWithText("Voltar ao início").performClick()
+            openSettings()
+            ready("Preferências carregadas")
+            checkControls(target)
+        }finally{runBlocking{store.save(initial)}}
+    }
+
+    @Test fun switchingProfileRevokesPersistedScheduleBeforeAnotherProfileCanUseIt(){
+        val ctx=compose.activity.applicationContext
+        val db=LocalDatabase.get(ctx)
+        val first=java.util.UUID.randomUUID().toString();val second=java.util.UUID.randomUUID().toString()
+        val firstName="Agenda A "+first.take(8);val secondName="Agenda B "+second.take(8)
+        val vault=LightingScheduleVault(ctx)
+        val defs=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=defs.getStringSet("definitions",null)?.toSet()
+        val records=ctx.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val scene=ResidentialScene("Agenda perfil",SceneProvider.HA,"https://192.168.1.8",
+            listOf(ResidentialStep("light.profile_fixture",true)),SceneWindow(0,1439,"UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=first)
+        val secret="isolated-profile-fixture".toCharArray()
+        fun choose(name:String){
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
+            compose.onNodeWithText("Selecionar "+name).performScrollTo().performClick()
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Ativo: "+name)).fetchSemanticsNodes().size==1}
+        }
+        try{
+            runBlocking{
+                db.dao().createProfile(ProfileRow(first,firstName,"LEFT"))
+                db.dao().createProfile(ProfileRow(second,secondName,"RIGHT"))
+            }
+            vault.revoke()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            choose(firstName)
+            val now=System.currentTimeMillis()
+            val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+            val plan=LightingSchedule(scene,720,setOf(tomorrow.dayOfWeek.value),now,SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+            assertTrue(defs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(scene))).commit())
+            authority.bindProfile(first)
+            val grant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCHEDULE_INSTALL,scheduleInstallTarget(plan,""),true,true))
+            assertTrue(vault.installAuthorized(plan,secret,"",vault.generation(),authority,grant,authority.securityContext()){true})
+            authority.revokeAll()
+            val id=checkNotNull(records.getString("id",null))
+            assertTrue(vault.configured())
+            choose(secondName)
+            compose.waitUntil(5000){!vault.configured()}
+            assertNull(vault.read(id))
+            assertNull(vault.claim(id,plan))
+            assertFalse(vault.occurrenceGate(id,123L){true}.dispatch{fail("Old profile schedule dispatched");true})
+        }finally{
+            authority.revokeAll();secret.fill('\u0000');vault.revoke()
+            val edit=defs.edit()
+            if(original==null)edit.remove("definitions")else edit.putStringSet("definitions",original)
+            edit.commit()
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id IN (?,?)",arrayOf(first,second))
+        }
+    }
+
+    @Test fun profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute(){
+        val ctx=compose.activity.applicationContext
+        val store=LocalPreferencesStore(ctx)
+        val db=LocalDatabase.get(ctx)
+        val first=java.util.UUID.randomUUID().toString();val second=java.util.UUID.randomUUID().toString()
+        val firstName="Silencioso "+first.take(8);val secondName="Sonoro "+second.take(8)
+        val initial=runBlocking{store.read()}
+        val soundLabel="Ouvir exemplo de Lumos"
+        fun choose(name:String){
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
+            compose.onNodeWithText("Selecionar "+name).performScrollTo().performClick()
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Ativo: "+name)).fetchSemanticsNodes().size==1 &&
+                compose.onAllNodes(hasText("Preferências do perfil carregadas.")).fetchSemanticsNodes().isNotEmpty()}
+        }
+        fun audible(enabled:Boolean){
+            compose.waitUntil(15000){
+                compose.onAllNodes(hasText(soundLabel) and isEnabled()).fetchSemanticsNodes().isNotEmpty()==enabled
+            }
+            if(enabled)compose.onNodeWithText(soundLabel).performScrollTo().assertIsDisplayed()
+            else compose.onNodeWithText(soundLabel).performScrollTo().assertIsNotEnabled()
+        }
+        try{
+            runBlocking{
+                store.save(initial.copy(sound=true))
+                db.dao().createProfile(ProfileRow(first,firstName,"LEFT"))
+                db.dao().createProfile(ProfileRow(second,secondName,"RIGHT"))
+                db.dao().savePracticePreferences(ProfilePracticeRepository.row(first,ProfilePracticePreferences(sound=false)))
+                db.dao().savePracticePreferences(ProfilePracticeRepository.row(second,ProfilePracticePreferences(sound=true)))
+            }
+            compose.activityRule.scenario.recreate()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            choose(firstName);audible(false)
+            choose(secondName);audible(true)
+            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==false}}
+            audible(false)
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Ativo: "+secondName)).fetchSemanticsNodes().isNotEmpty()}
+            audible(false)
+            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOff().performClick()
+            compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==true}}
+            audible(true)
+            compose.onNodeWithText("Voltar ao início").performClick()
+            compose.onNodeWithText("Configurações e diagnóstico").performScrollTo().performClick()
+            compose.onNodeWithTag("localPreferenceSound").performScrollTo().assertIsOn().performClick()
+            compose.waitUntil(15000){runBlocking{!store.read().sound}}
+            compose.onNodeWithText("Voltar ao início").performClick()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            audible(false)
+        }finally{
+            runBlocking{store.save(initial)}
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id IN (?,?)",arrayOf(first,second))
+        }
+    }
+
+    @Test fun catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice(){
+        val ctx=compose.activity.applicationContext
+        val db=LocalDatabase.get(ctx)
+        val store=LocalPreferencesStore(ctx)
+        val previous=runBlocking{store.read()}
+        val id=java.util.UUID.randomUUID().toString()
+        val nickname="Acessível "+id.take(8)
+        fun visible(label:String){
+            compose.waitUntil(15000){compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        }
+        fun click(label:String)=compose.onNodeWithText(label).performScrollTo().assertHasClickAction().performClick()
+        fun noCredit(){assertEquals(0,runBlocking{db.dao().attempts(id)})}
+        try{
+            runBlocking{
+                store.save(previous.copy(sound=false,reducedMotion=true))
+                db.dao().createProfile(ProfileRow(id,nickname,"LEFT"))
+                db.dao().savePracticePreferences(ProfilePracticeRepository.row(id,ProfilePracticePreferences(sound=false)))
+            }
+            compose.activityRule.scenario.recreate()
+            click("Perfis, livro e escola")
+            visible("Selecionar "+nickname);click("Selecionar "+nickname)
+            visible("Preferências do perfil carregadas.")
+            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo()
+                .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
+            compose.onNodeWithText("Ouvir exemplo de Lumos").performScrollTo().assertIsNotEnabled()
+            visible("Backup local cifrado")
+            compose.onNodeWithText("Escolher arquivo para importar").performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+            val search=compose.onNodeWithTag("catalogueSearch").performScrollTo()
+            search.performTextReplacement("lúmos")
+            val heading=SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+            compose.onNode(heading.and(hasText("Lumos"))).performScrollTo().assertIsDisplayed()
+            click("Intermediário")
+            visible("Nenhum feitiço encontrado com estes filtros.")
+            click("Básico")
+            visible("Adicionar Lumos aos favoritos")
+            click("Adicionar Lumos aos favoritos")
+            compose.waitUntil(15000){runBlocking{db.dao().favorites(id)==listOf("lumos")}}
+            click("Favoritos do perfil")
+            visible("Remover Lumos dos favoritos")
+            compose.onNodeWithText("Ouvir explicação de Lumos").performScrollTo().assertIsNotEnabled()
+            click("Praticar Lumos")
+            visible("Guia virtual: Lumos")
+            click("Alternativa por botões (sem reconhecimento)")
+            click("Iniciar prática do feitiço")
+            click("Escolher baixo")
+            visible("Escolha diferente da etapa. Tente novamente.")
+            noCredit()
+            click("Escolher cima")
+            visible("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.")
+            noCredit()
+            compose.onNodeWithText("Parar tudo, inclusive programação").assertHasClickAction().performClick()
+            noCredit()
+        }finally{
+            runBlocking{store.save(previous)}
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?",arrayOf(id))
+        }
     }
 
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {

@@ -9,6 +9,11 @@ class ScopeTests(unittest.TestCase):
     def test_documentation_only(self):
         self.assertTrue(documentation_only("feat/advanced-independent", ["AGENTS.md", "docs/auditoria/AUDITORIA_FASE_01.md"]))
 
+    def test_intermediate_phase_documentation_only(self):
+        self.assertTrue(documentation_only("feat/mmbr-phase03-transport", ["README.md"]))
+        self.assertTrue(documentation_only("feat/mmbr-phase04-gesture", ["README.md"]))
+        self.assertFalse(documentation_only("feat/mmbr-phase04-gesture", ["README.md", "app/src/main/A.kt"]))
+
     def test_required_main_never_skips(self):
         self.assertFalse(documentation_only("main", ["README.md"]))
         self.assertFalse(documentation_only("unknown", ["README.md"]))
@@ -36,11 +41,26 @@ class ScopeTests(unittest.TestCase):
         instrumented = workflow.split("  android-instrumented:\n", 1)[1].split("  case-audit:\n", 1)[0]
         self.assertIn("needs: build", instrumented)
         self.assertIn("!cancelled() && needs.build.result == 'success'", instrumented)
-        self.assertIn("api: ${{ fromJSON(github.event.pull_request.head.ref == "
-                      "'feat/mmbr-gesture-first' && '[35,31,33,34]' || '[31,33,34,35]') }}",
-                      instrumented)
-        self.assertIn("max-parallel: ${{ github.event.pull_request.head.ref == "
-                      "'feat/mmbr-gesture-first' && 1 || 4 }}", instrumented)
+        phase_scope = ("github.event.pull_request.head.repo.full_name == github.repository && "
+                   "github.event.pull_request.base.repo.full_name == github.repository && "
+                   "(github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || "
+                   "github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && "
+                   "github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport'")
+        ordered = "(github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (" + phase_scope + "))"
+        self.assertIn("api: ${{ fromJSON(" + ordered + " && '[35,31,33,34]' || '[31,33,34,35]') }}", instrumented)
+        self.assertIn("max-parallel: ${{ " + ordered + " && 1 || 4 }}", instrumented)
+        self.assertIn("(github.event.pull_request.number == 22 || (" + phase_scope + ")) && matrix.api != 35", instrumented)
+        self.assertIn("steps.shared-deps.outputs.cache-hit == 'true'", instrumented)
+        fallback = instrumented.split("      - name: Restore exact candidate build cache if phase UTP cache is absent\n",1)[1].split("      - uses: gradle/actions/setup-gradle@v4",1)[0]
+        self.assertIn("github.event.pull_request.number == 25",fallback)
+        self.assertIn("github.event.pull_request.head.ref == 'feat/mmbr-phase06-home'",fallback)
+        self.assertIn("github.event.pull_request.base.repo.full_name == github.repository",fallback)
+        self.assertIn("!contains(github.event.pull_request.labels.*.name, 'ci:full')",fallback)
+        self.assertIn("matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true'",fallback)
+        self.assertIn("fail-on-cache-miss: true",fallback)
+        self.assertNotIn("restore-keys:",fallback)
+        self.assertNotIn("-utp-v1",fallback)
+        self.assertIn("Resolve the known UTP dependency before starting phase instrumentation",instrumented)
         self.assertIn("fail-fast: ${{ github.event.pull_request.head.ref == "
                       "'feat/mmbr-gesture-first' }}", instrumented)
         audit = workflow.split("  case-audit:\n", 1)[1]
@@ -60,7 +80,14 @@ class ScopeTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 header = (workflows / (name + ".yml")).read_text().split("\nconcurrency:", 1)[0]
                 self.assertNotIn("ready_for_review", header)
-                self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
+                if name in ("historical-upgrade","matter-android-sdk","offline-narration"):
+                    self.assertNotIn("pull_request:", header)
+                    self.assertIn("workflow_call:", header)
+                    router=(workflows/"ci-specialized.yml").read_text()
+                    self.assertIn("types: [opened, synchronize, reopened, labeled]",router)
+                    self.assertIn("uses: ./.github/workflows/"+name+".yml",router)
+                else:
+                    self.assertIn("types: [opened, synchronize, reopened, labeled]", header)
                 self.assertIn("workflow_dispatch:", header)
                 self.assertIn("'ci/full/**'", header)
         for name in ("android", "security"):
@@ -140,6 +167,98 @@ class MavenRecoveryTests(unittest.TestCase):
                         verified_download("a/a.jar", "0" * 64, Path(tmp) / "a.jar")
                     fetch.assert_called_once()
                     wait.assert_not_called()
+
+
+
+class PR23CacheScopeTests(unittest.TestCase):
+    def event(self):
+        repo = "contaos9999/mundo-magia-br-android"
+        return {"repository": {"full_name": repo}, "pull_request": {
+            "number": 23, "labels": [],
+            "head": {"ref": "feat/mmbr-phase03-transport", "sha": "a"*40, "repo": {"full_name": repo}},
+            "base": {"ref": "feat/mmbr-gesture-first", "sha": "468bc84edfe58e5afc7982a8a919fe921599886a", "repo": {"full_name": repo}}}}
+
+    def test_exact_pr23_and_negative_scope(self):
+        from wait_android_dependency_cache import candidate
+        from copy import deepcopy
+        event = self.event()
+        pr = event["pull_request"]
+        self.assertEqual(candidate(event), (23, pr["head"]["sha"], pr["base"]["sha"]))
+        for side, field, value in (
+            ("head", "ref", "feat/foreign"),
+            ("base", "ref", "main"),
+            ("head", "repo", {"full_name": "fork/repo"}),
+            ("base", "repo", {"full_name": "fork/repo"}),
+            ("head", "sha", "invalid"),
+            ("base", "sha", "b"*40),
+        ):
+            with self.subTest(side=side, field=field):
+                bad = deepcopy(event)
+                bad["pull_request"][side][field] = value
+                with self.assertRaises(ValueError):
+                    candidate(bad)
+        for field, value in (("number", 99), ("labels", [{"name": "ci:full"}])):
+            bad = deepcopy(event)
+            bad["pull_request"][field] = value
+            with self.assertRaises(ValueError):
+                candidate(bad)
+        bad = deepcopy(event)
+        bad["repository"]["full_name"] = "fork/repo"
+        with self.assertRaises(ValueError):
+            candidate(bad)
+
+    def test_exact_producer_identity_and_missing_publication(self):
+        import json
+        from wait_android_dependency_cache import candidate, matching, main
+        event = self.event()
+        num, head, base = candidate(event)
+        repo = event["repository"]
+        run = {"id": 1, "head_sha": head, "event": "pull_request",
+               "path": ".github/workflows/android.yml", "head_repository": repo,
+               "repository": repo, "pull_requests": [event["pull_request"]],
+               "status": "completed"}
+        self.assertTrue(matching(run, num, head, base))
+        self.assertFalse(matching(run, num, "b"*40, base))
+        self.assertFalse(matching(run, num, head, "c"*40))
+        job = {"name": "android-instrumented (35)", "status": "completed",
+               "conclusion": "success", "steps": []}
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"event.json"
+            path.write_text(json.dumps(event))
+            with patch.dict("os.environ", {"GITHUB_REPOSITORY": repo["full_name"], "GITHUB_EVENT_PATH": str(path)}):
+                with patch("wait_android_dependency_cache.api", side_effect=[{"workflow_runs":[run]}, {"jobs":[job]}]):
+                    with self.assertRaisesRegex(ValueError, "producer step absent"):
+                        main()
+                job["steps"] = [{"name":"Publish instrumented Gradle dependency cache after successful API 35 tests","conclusion":"success"}]
+                with patch("wait_android_dependency_cache.api", side_effect=[{"workflow_runs":[run]}, {"jobs":[job]}]):
+                    main()
+
+    def test_workflow_exact_pr23_cache_only(self):
+        workflows = Path(__file__).resolve().parents[1]/".github/workflows"
+        for name in ("android", "home-assistant-native", "offline-narration"):
+            source = (workflows/(name+".yml")).read_text()
+            relevant = [line for line in source.splitlines()
+                        if "github.event.pull_request.number == 23" in line]
+            self.assertTrue(relevant, name)
+            for line in relevant:
+                for value in ("contaos9999/mundo-magia-br-android", "feat/mmbr-phase03-transport",
+                              "feat/mmbr-gesture-first", "468bc84edfe58e5afc7982a8a919fe921599886a",
+                              "head.repo.full_name == github.repository", "base.repo.full_name == github.repository",
+                              "head.sha != ''", "!contains(github.event.pull_request.labels.*.name, 'ci:full')"):
+                    self.assertIn(value, line, name)
+            if name != "android":
+                self.assertNotIn("restore-keys:", source)
+                self.assertIn("fail-on-cache-miss: true", source)
+                self.assertIn("scripts/wait_android_dependency_cache.py", source)
+                self.assertIn("MMB_GRADLE_OFFLINE=true", source)
+                for line in relevant:
+                    self.assertTrue("if:" in line or "cache-disabled:" in line)
+            else:
+                self.assertIn("Publish instrumented Gradle dependency cache after successful API 35 tests", source)
+                exact = source.split("      - name: Restore exact PR23 build dependency cache", 1)[1].split("      - name: Reject non-exact PR23 build cache", 1)[0]
+                self.assertNotIn("restore-keys:", exact)
+                self.assertIn("Reject missing or non-exact PR23 instrumentation cache", source)
+                self.assertIn("fail-on-cache-miss: ${{ (github.repository", source)
 
 
 if __name__ == "__main__":

@@ -65,4 +65,66 @@ class LocalBackupTest {
     }finally{pass.fill('\u0000');from.close();to.close()}
     Unit
  }
+
+ @Test fun authenticatedMalformedRowsAndLateCollisionNeverMutateDestination()=runBlocking{
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val from=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val to=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val p=UUID.randomUUID().toString();val q=UUID.randomUUID().toString()
+    val id=UUID.randomUUID().toString();val pass="senha longa de teste".toCharArray()
+    try{
+        val source=ProfileRow(p,"Aprendiz","LEFT");val existing=ProfileRow(q,"Existente","RIGHT")
+        val attempt=PracticeRow(id,p,"lab.line.up",true,true,1)
+        val collision=attempt.copy(profileId=q)
+        from.dao().createProfile(source);from.dao().recordAttempt(attempt)
+        from.dao().addFavorite(FavoriteRow(p,"lumos"))
+        from.dao().importPracticePreferences(ProfilePracticeRepository.row(p,br.com.mundomagia.domain.ProfilePracticePreferences()))
+        to.dao().createProfile(existing);to.dao().recordAttempt(collision)
+        to.dao().addFavorite(FavoriteRow(q,"nox"))
+        val archive=LocalBackup.export(from,pass)
+        val plain=br.com.mundomagia.domain.BackupCipher.decrypt(archive,pass)
+        try{
+            suspend fun unchanged(){
+                assertEquals(listOf(existing),to.dao().profiles())
+                assertEquals(listOf(collision),to.dao().allAttempts())
+                assertEquals(listOf(FavoriteRow(q,"nox")),to.dao().allFavorites())
+                assertTrue(to.dao().allPracticePreferences().isEmpty())
+            }
+            val mutations:List<(org.json.JSONObject)->Unit> = listOf(
+                {it.put("schema","7");Unit},
+                {it.getJSONArray("profiles").getJSONObject(0).put("nickname",42);Unit},
+                {it.getJSONArray("profiles").getJSONObject(0).put("token","unexpected");Unit},
+                {it.getJSONArray("attempts").getJSONObject(0).put("accepted","true");Unit},
+                {it.getJSONArray("attempts").getJSONObject(0).put("createdAt",1.5);Unit},
+                {it.getJSONArray("favorites").getJSONObject(0).put("spellId",org.json.JSONObject.NULL);Unit},
+                {it.getJSONArray("practicePreferences").getJSONObject(0).put("version","2");Unit},
+                {it.getJSONArray("practicePreferences").getJSONObject(0).put("sound","false");Unit}
+            )
+            // Reject malformed authenticated payloads in an empty database too, so
+            // a later primary-key collision cannot mask schema-validation defects.
+            val empty=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+            try{
+                for(mutate in mutations){
+                    val json=org.json.JSONObject(plain.toString(Charsets.UTF_8));mutate(json)
+                    val payload=json.toString().toByteArray(Charsets.UTF_8)
+                    val file=try{br.com.mundomagia.domain.BackupCipher.encrypt(payload,pass)}finally{payload.fill(0)}
+                    try{
+                        assertTrue(runCatching{LocalBackup.restore(empty,file,pass)}.isFailure)
+                        assertTrue(empty.dao().profiles().isEmpty())
+                        assertTrue(empty.dao().allAttempts().isEmpty())
+                        assertTrue(empty.dao().allFavorites().isEmpty())
+                        assertTrue(empty.dao().allPracticePreferences().isEmpty())
+                    }finally{file.fill(0)}
+                }
+                assertEquals(1,LocalBackup.restore(empty,archive,pass))
+                assertEquals(listOf(attempt),empty.dao().allAttempts())
+            }finally{empty.close()}
+            // Valid data reaches the transaction, creates the new profile, then
+            // collides with a pre-existing attempt ID. All writes must roll back.
+            assertTrue(runCatching{LocalBackup.restore(to,archive,pass)}.isFailure)
+            unchanged()
+        }finally{plain.fill(0);archive.fill(0)}
+    }finally{pass.fill('\u0000');from.close();to.close()}
+    Unit
+ }
 }

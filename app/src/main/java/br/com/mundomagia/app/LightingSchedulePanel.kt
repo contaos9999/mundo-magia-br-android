@@ -11,11 +11,12 @@ import kotlinx.coroutines.*
 
 @Composable fun LightingSchedulePanel(pinVault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope();val vault=remember{LightingScheduleVault(ctx)}
-    var scenes by remember{mutableStateOf<List<ResidentialScene>>(emptyList())}
-    var selected by remember{mutableStateOf<ResidentialScene?>(null)}
-    var hour by remember{mutableStateOf("19:00")};var days by remember{mutableStateOf((1..7).toSet())}
-    var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")}
-    var ask by remember{mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
+    val profile=authority.securityContext().profileId
+    var scenes by remember(profile){mutableStateOf<List<ResidentialScene>>(emptyList())}
+    var selected by remember(profile){mutableStateOf<ResidentialScene?>(null)}
+    var hour by remember(profile){mutableStateOf("19:00")};var days by remember(profile){mutableStateOf((1..7).toSet())}
+    var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
+    var ask by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf(vault.status())}
     val active=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
     var session by remember{mutableStateOf<Int?>(null)}
@@ -24,7 +25,7 @@ import kotlinx.coroutines.*
     AccessibleSectionTitle("Programação autônoma de iluminação",large=true)
     Text("Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
     Button(enabled=!busy,onClick={
-        selected=null;scenes=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}.getOrDefault(emptyList())
+        selected=null;scenes=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{it.ownedBy(authority.securityContext().profileId)&&LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}.getOrDefault(emptyList())
         status=vault.status()
     }){Text("Carregar cenas de uma luz")}
     for(s in scenes)FilterChip(selected=selected==s,enabled=!busy,onClick={selected=s;token="";fingerprint=""},label={Text(s.name)})
