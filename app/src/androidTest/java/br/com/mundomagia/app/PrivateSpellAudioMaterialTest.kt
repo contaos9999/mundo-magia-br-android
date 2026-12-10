@@ -87,6 +87,7 @@ class PrivateSpellAudioMaterialTest {
                     assertTrue(progress>=elapsed);progressTimings+=progress
                     assertTrue(elapsed>=0)
                     timings+=elapsed
+                    android.util.Log.i("MMBR62_PRIVATE","spell_id="+record.spell.id+" request_ms="+elapsed+" media_progress_ms="+progress+" completed="+result.completed)
                     runner.runOnMainSync{
                         val e=checkNotNull(event)
                         lab!!.confirmGesture(checkNotNull(e.audioReceipt))
@@ -94,6 +95,47 @@ class PrivateSpellAudioMaterialTest {
                     Thread.sleep(100)
                     assertEquals(result.count,read()!!.count)
                 }
+                // Real private playback: a short first clip must complete before a queued
+                // independent second receipt, with no replacement or overlap.
+                fun emit(id:String){
+                    val original=authority.securityContext()
+                    val now=SystemClock.elapsedRealtime()
+                    val record=checkNotNull(CanonicalSpell62.find(id))
+                    val attempt=checkNotNull(GestureSpellSession.official(authority,original,Source.SIMULATED,now-5000,.85))
+                    for((index,gesture) in record.steps.withIndex()){
+                        val end=now-(record.steps.lastIndex-index)*1000L
+                        assertTrue(attempt.trace(TrajectoryRecognizer.fixture(gesture,profile,end),end))
+                    }
+                    lab!!.confirmGesture(checkNotNull(attempt.finishLocalEvent(SystemClock.elapsedRealtime())?.audioReceipt))
+                }
+                fun completionCount():Long {
+                    var result=0L;runner.runOnMainSync{result=lab!!.completedConfirmationCount};return result
+                }
+                fun expirationCount():Long {
+                    var result=0L;runner.runOnMainSync{result=lab!!.expiredConfirmationCount};return result
+                }
+                val beforePair=checkNotNull(read()).count
+                val completedBeforePair=completionCount()
+                runner.runOnMainSync{emit("lumos")}
+                waitFor{it!=null&&it.count==beforePair+1&&it.spellId=="lumos"&&!it.completed}
+                runner.runOnMainSync{emit("nox")}
+                val second=waitFor{it!=null&&it.count==beforePair+2&&it.spellId=="nox"&&it.completed}
+                assertEquals(completedBeforePair+2,completionCount())
+                assertNotNull(second.firstMediaProgressAt)
+                // A long recording cannot be completed and followed within the
+                // 1000ms event lifetime. Expire the new sound explicitly, never
+                // cut the already playing first recording or play stale feedback.
+                val beforeLong=checkNotNull(read()).count
+                val completedBeforeLong=completionCount()
+                val expiredBeforeLong=expirationCount()
+                runner.runOnMainSync{emit("arania_exumai")}
+                waitFor{it!=null&&it.count==beforeLong+1&&it.spellId=="arania_exumai"&&!it.completed}
+                runner.runOnMainSync{emit("nox")}
+                waitFor{it!=null&&it.count==beforeLong+1&&it.spellId=="arania_exumai"&&it.completed}
+                assertEquals(completedBeforeLong+1,completionCount())
+                assertEquals(expiredBeforeLong+1,expirationCount())
+                assertEquals(beforeLong+1,checkNotNull(read()).count)
+                android.util.Log.i("MMBR62_PRIVATE","successive_short_pair_completed=2 long_pair_expired=1 first_preserved=true")
                 val count=checkNotNull(read()).count
                 runner.runOnMainSync{
                     val original=authority.securityContext();val now=SystemClock.elapsedRealtime()
