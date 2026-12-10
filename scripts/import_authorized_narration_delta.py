@@ -14,6 +14,7 @@ from pathlib import Path
 
 F04_SHA="07724c9587d8afd1e708eb035a0ad4e9e6909d8140f2d371111a0e326a3fd297"
 PRIVATE_SHA="826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b"
+INVENTORY_SHA="1fce582585f2a5a22005edc1fb0d63268d0bc650ac31c9d460a7b5d83d9322a1"
 KEY=re.compile(r"[0-9a-f]{64}")
 def sha(data): return hashlib.sha256(data).hexdigest()
 def need(ok,msg):
@@ -32,6 +33,7 @@ def names(z):
     return n
 
 def inventory(tsv):
+    need(sha(tsv.read_bytes())==INVENTORY_SHA,"compiled inventory differs from authenticated run 48550192072")
     rows={}; ids=set()
     for line in tsv.read_text(encoding="utf-8").splitlines():
         ident,key,b64=line.split("\t")
@@ -72,7 +74,7 @@ def verify_audio(raw):
         p=Path(tmp)/"clip.ogg";p.write_bytes(raw)
         d=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(p)],timeout=30))
         streams=d["streams"]
-        need(len(streams)==1 and streams[0]["codec_type"]=="audio" and streams[0]["codec_name"] in {"vorbis","opus"} and streams[0]["channels"]==1 and int(streams[0]["sample_rate"]) in {44100,48000},"unsupported editorial audio")
+        need(len(streams)==1 and streams[0]["codec_type"]=="audio" and streams[0]["codec_name"] in {"vorbis","opus"} and streams[0]["channels"]==1 and int(streams[0]["sample_rate"]) in {22050,44100,48000},"unsupported editorial audio")
         duration=float(d["format"]["duration"])
         need(.1<=duration<=90,"invalid duration")
         subprocess.run(["ffmpeg","-v","error","-xerror","-i",str(p),"-f","null","-"],check=True,timeout=120)
