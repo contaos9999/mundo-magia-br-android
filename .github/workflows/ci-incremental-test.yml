@@ -7,6 +7,7 @@ permissions:
   actions: read
 jobs:
   test-routing:
+    if: github.ref != 'refs/heads/staging/ci-impact-catalogue62-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -104,4 +105,113 @@ jobs:
         with:
           name: native-restore-live-audit
           path: native-audit/
+          if-no-files-found: error
+
+  catalogue62-directed:
+    if: github.ref == 'refs/heads/staging/ci-impact-catalogue62-directed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout immutable catalogue62 candidate, not the CI harness commit
+        uses: actions/checkout@v4
+        with:
+          ref: '4cf075b1552241b3fbc66de0eb0e915d0196f3d6'
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Record exact candidate and scope
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '4cf075b1552241b3fbc66de0eb0e915d0196f3d6'
+          git merge-base --is-ancestor 2b8c7caff68701339c580cbd355bdfc621674edf HEAD
+          printf 'candidate=%s\nbase=%s\nrun=%s\nphysical_claim=false\nprivate_media=false\nfull_campaign=false\n' "$(git rev-parse HEAD)" 2b8c7caff68701339c580cbd355bdfc621674edf "$GITHUB_RUN_ID" > catalogue62-directed-provenance.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover authenticated unchanged PIN native bytes from certified post-F06 producer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os, json, tempfile, subprocess
+          from pathlib import Path
+          from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, REPO
+          from verify_pin_kdf import verify, FILES, REPORTS
+          source="2b8c7caff68701339c580cbd355bdfc621674edf"
+          checkout="bf4d7ae3a6da6d56086695e3c440bae99efa24b6"
+          rid=48528013129
+          jid=149087883482
+          aid=16395673115
+          digest="9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca"
+          require(os.environ["GITHUB_REPOSITORY"]==REPO,"wrong repository")
+          run=api("/actions/runs/"+str(rid))
+          require(run["head_sha"]==source and run["head_repository"]["full_name"]==REPO and run["path"]==".github/workflows/android.yml" and run["status"]=="completed" and run["conclusion"]=="success","producer identity")
+          job=api("/actions/jobs/"+str(jid))
+          require(job["run_id"]==rid and job["name"]=="build" and job["conclusion"]=="success" and any(s["name"]=="Publish canonical PIN native artifact" and s["conclusion"]=="success" for s in job["steps"]),"PIN producer incomplete")
+          meta=api("/actions/artifacts/"+str(aid))
+          require(meta["name"]=="pin-native-canonical" and meta["workflow_run"]["id"]==rid and meta["workflow_run"]["head_sha"]==source and meta["digest"]=="sha256:"+digest and not meta["expired"],"artifact identity")
+          for path in ("scripts/build_pin_kdf.sh","scripts/verify_pin_kdf.py","integrations/pin-kdf/pin_kdf.c"):
+              require(subprocess.check_output(["git","show",source+":"+path])==Path(path).read_bytes(),"native input changed: "+path)
+          out=Path(os.environ["RUNNER_TEMP"])/"mmb-pin-native"
+          with tempfile.TemporaryDirectory() as tmp:
+              archive=Path(tmp)/"pin.zip"
+              api("/actions/artifacts/"+str(aid)+"/zip",archive)
+              with checked_zip(archive,digest) as z:
+                  files=safe_entries(z)
+                  require(files==FILES|REPORTS|{"SHA256SUMS","provenance.json"},"unexpected archive files")
+                  out.mkdir(parents=True,exist_ok=False)
+                  for name in files:
+                      dst=out/name
+                      dst.parent.mkdir(parents=True,exist_ok=True)
+                      dst.write_bytes(z.read(name))
+          verify(out,checkout)
+          with open(os.environ["GITHUB_ENV"],"a") as stream:
+              stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
+          Path("catalogue62-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
+          PY
+      - name: Execute impacted real Kotlin JVM tests
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh :core:domain:test --tests '*.CanonicalSpell62Test' --tests '*.CanonicalSpellPolicyTest' --tests '*.CanonicalAdventureRestrictionTest' --tests '*.Catalogue62MigrationTest' --tests '*.CataloguePracticeTest' --tests '*.EssentialContractsTest' --tests '*.GestureAudioReceiptTest' --tests '*.GestureSpellSessionTest' --tests '*.IndependentV1Test' --tests '*.MiniGameTest' --tests '*.NarrationContentTest' --tests '*.AdventureBookTest' --tests '*.PersonalCatalogueTest' --tests '*.PersonalRecognitionTest' --tests '*.PersonalResidentialAssociationTest' --tests '*.PersonalSpellTest' --tests '*.PhysicalGestureHandoffTest' --tests '*.SceneSpellPolicyTest' --tests '*.SpellAudioEventGateTest' --tests '*.VirtualSpellInputTest' --no-daemon
+      - name: Export compiled editorial inventory without producing audio
+        run: |
+          bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
+          test "$(wc -l < core/domain/build/narration/source.tsv)" = 275
+      - name: Compile actual Android app and instrumented tests, without private media
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
+          sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > catalogue62-apk-hashes.txt
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Provision API 35 emulator
+        run: bash scripts/prepare_android_emulator.sh 35
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_gradle_checked.sh -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.CatalogueLumosJourneyTest,br.com.mundomagia.app.GestureGameJourneyTest,br.com.mundomagia.app.PersonalCatalogueIntegrationTest,br.com.mundomagia.app.PersonalSpellStorageTest :app:connectedDebugAndroidTest --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue62-directed-evidence
+          path: |
+            catalogue62-directed-provenance.txt
+            catalogue62-pin-reuse.json
+            catalogue62-apk-hashes.txt
+            core/domain/build/test-results/test/
+            core/domain/build/narration/source.tsv
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/lint-results-debug.xml
           if-no-files-found: error
