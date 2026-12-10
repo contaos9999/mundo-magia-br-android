@@ -7,8 +7,16 @@ package br.com.mundomagia.domain
 class GestureAudioReceipt internal constructor(
     val spellId:String,val eventId:String,val issuedAt:Long,
     val context:SecurityContext,private val owner:ProtectedSessionAuthority,
+    private val localRetryEligible:Boolean=false,
 ) {
     private var claimed=false
+    // Accessed exclusively under the owning authority monitor, independently of audio claim.
+    private var localRetryConsumed=false
+    internal fun consumeLocalRetry(authority:ProtectedSessionAuthority,now:Long):Boolean {
+        if(owner!==authority||!localRetryEligible||localRetryConsumed||issuedAt<0||now<issuedAt||now-issuedAt>10_000L)return false
+        localRetryConsumed=true
+        return true
+    }
     internal fun matches(event:LocalTrainingSpellEvent):Boolean =
         spellId==event.spellId&&eventId==event.envelope.eventId&&issuedAt==event.envelope.monotonicTimeMs&&
             context.profileId==event.envelope.profileId&&context.generation==event.generation

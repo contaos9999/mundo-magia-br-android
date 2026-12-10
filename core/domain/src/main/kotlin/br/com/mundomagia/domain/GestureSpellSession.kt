@@ -89,7 +89,7 @@ class GestureSpellSession private constructor(
         val id=finish(now)?:return null
         return authority.localSimulation(context){
             val envelope=Envelope(sessionId=localEventSessionId,profileId=checkNotNull(context.profileId),source=source,monotonicTimeMs=now)
-            val receipt=CanonicalSpell62.find(id)?.let{GestureAudioReceipt(id,envelope.eventId,now,context,authority)}
+            val receipt=CanonicalSpell62.find(id)?.let{GestureAudioReceipt(id,envelope.eventId,now,context,authority,localRetryEligible=true)}
             LocalTrainingSpellEvent(envelope,id,context.generation,receipt)
         }
     }

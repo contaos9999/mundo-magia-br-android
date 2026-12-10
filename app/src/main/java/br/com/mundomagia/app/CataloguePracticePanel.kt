@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
     val scope=rememberCoroutineScope()
     var progress by remember(spell.id,profileId){mutableIntStateOf(0)}
     var recognizedGeneration by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
+    var retryReceipt by remember(spell.id,profileId,authority){mutableStateOf<GestureAudioReceipt?>(null)}
     var status by remember(spell.id,profileId){mutableStateOf("Escolha iniciar para praticar.")}
     val currentEpoch by rememberUpdatedState(stopEpoch)
     fun close(){practice?.cancel();practice=null;session=null;original=null;attemptId=null}
@@ -39,7 +40,7 @@ import kotlinx.coroutines.CancellationException
         if(context==null||id==null||!live(context)){
             progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
         }
-        active.confirmedAudio(authority,context,recognizedAt)?.let{recognizedGeneration=context.generation;speech.confirmGesture(it)}
+        active.confirmedAudio(authority,context,recognizedAt)?.let{retryReceipt=it;recognizedGeneration=context.generation;speech.confirmGesture(it)}
         saving=true;status="Registrando treino local."
         scope.launch{
             try{
@@ -63,7 +64,10 @@ import kotlinx.coroutines.CancellationException
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual")}
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}){Text("Ouvir instruções do Aprendiz")}
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving,onClick={
-        recognizedGeneration=null;onStopAll();progress=0
+        recognizedGeneration=null
+        val previous=retryReceipt;retryReceipt=null
+        if(input!=CatalogueInput.TRACE||!authority.continueLocalGesture(previous,profileId))onStopAll()
+        progress=0
         val context=authority.securityContext()
         if(!live(context)){close();status="Sessão indisponível.";return@Button}
         val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input,context,authority)

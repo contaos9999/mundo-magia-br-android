@@ -20,6 +20,9 @@ import kotlinx.coroutines.delay
     onAnswer: (String, SecurityContext) -> Unit,
 ) {
     if (options.isEmpty()) return
+    // The owner is this composition; a round change may retain a completed receipt.
+    // Navigation/profile change still revokes the central context in MainActivity.
+    var retryReceipt by remember(profile,authority){mutableStateOf<GestureAudioReceipt?>(null)}
     key(profile, step, options) {
         var attempt by remember { mutableStateOf<GestureSpellSession?>(null) }
         var context by remember { mutableStateOf<SecurityContext?>(null) }
@@ -63,7 +66,8 @@ import kotlinx.coroutines.delay
             }
             OutlinedButton(enabled = enabled, onClick = {
                 recognizedId=null;recognizedGeneration=null
-                onStopAll()
+                val previous=retryReceipt;retryReceipt=null
+                if(!authority.continueLocalGesture(previous,profile))onStopAll()
                 val original = authority.securityContext()
                 attempt = if (original.profileId == profile) {
                     GestureSpellSession.official(authority, original, Source.SIMULATED,
@@ -99,6 +103,7 @@ import kotlinx.coroutines.delay
                     authority.decisionForLocalContext(original) == PolicyDecision.LOCAL_ONLY
                 ) {
                     event?.audioReceipt?.takeIf{it.spellId==result&&it.context==original}?.let{
+                        retryReceipt=it
                         recognizedId=result;recognizedGeneration=original.generation
                         speech?.confirmGesture(it)
                     }

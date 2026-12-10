@@ -67,7 +67,7 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
                 if(audioReceiptIssued||audioContext!=context||completedTrace(profileId)==null||
                     now<accepted||now-accepted>SpellAudioEventGate.MAX_AGE_MS)return@practiceLock null
                 audioReceiptIssued=true
-                GestureAudioReceipt(spellId,attemptId,accepted,context,authority)
+                GestureAudioReceipt(spellId,attemptId,accepted,context,authority,localRetryEligible=true)
             }
         }
 

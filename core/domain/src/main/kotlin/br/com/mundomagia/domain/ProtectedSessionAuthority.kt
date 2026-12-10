@@ -72,6 +72,13 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     fun settingsPolicy(version:Int?,settings:LocalPreferences?):LocalFeaturePolicy =
         if(version!=PreferencesSchema.VERSION||settings==null)LocalFeaturePolicy(false,false,1.0)
         else LocalFeaturePolicy(settings.sound,!settings.reducedMotion,settings.sensitivity.minConfidence)
+    /** One local retry after a finalized simulated gesture. No grant issuance or
+     * revocation is bypassed: a live protected grant always requires normal stop. */
+    @Synchronized fun continueLocalGesture(receipt:GestureAudioReceipt?,profile:String):Boolean {
+        if(receipt==null||profile.isBlank()||receipt.context.profileId!=profile||current!=null||
+            decisionForLocalContext(receipt.context)!=PolicyDecision.LOCAL_ONLY)return false
+        return receipt.consumeLocalRetry(this,monotonic())
+    }
     @Synchronized fun generation()=epoch
     @Synchronized fun securityContext()=SecurityContext(epoch,profileId)
     // Called under the authority monitor. A delayed issuance from the old context must fail,
