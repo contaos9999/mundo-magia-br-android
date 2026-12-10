@@ -24,4 +24,5 @@ import br.com.mundomagia.domain.SpellBook
     OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}){Text("Ouvir explicação de Lumos")}
     OutlinedButton(onClick = lab::stop) { Text("Parar narração") }
     Text(lab.status)
+    if(lab.confirmationNotice.isNotEmpty())Text(lab.confirmationNotice)
 }

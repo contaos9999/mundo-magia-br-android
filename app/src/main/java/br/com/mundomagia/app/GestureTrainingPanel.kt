@@ -22,6 +22,7 @@ import br.com.mundomagia.domain.*
         feedback=CanonicalSpellPolicy.find(id)
     }
     result?.let { Text("Feitiço reconhecido no treino: " + it) }
+    speech?.confirmationNotice?.takeIf{it.isNotEmpty()}?.let{Text(it)}
     feedback?.let{ policy->
         Text(policy.visualFeedback)
         if(policy.restrictedFiction)Text("Somente identificação e explicação fictícia. Nenhum efeito perigoso ou residencial.")

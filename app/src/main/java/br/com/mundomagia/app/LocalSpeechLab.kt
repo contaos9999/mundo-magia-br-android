@@ -43,6 +43,32 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val spellIo=Executors.newSingleThreadExecutor()
     private var pendingLookup:Future<*>?=null
     private var spellGain:Float?=null
+    private data class PendingConfirmation(val record:CanonicalSpellRecord,val context:SecurityContext,
+        val issuedAt:Long,val stillLive:(()->Boolean)?)
+    private val confirmations=SpellAudioSerialQueue<PendingConfirmation>()
+    private var activeConfirmation=false
+    var confirmationNotice by mutableStateOf("");private set
+    private val queueExpiry=Runnable{expireConfirmations()}
+    private fun expireConfirmations(){
+        main.removeCallbacks(queueExpiry)
+        val n=confirmations.expire(SystemClock.elapsedRealtime())
+        if(n>0)confirmationNotice="$n confirmação(ões) sonora(s) expirada(s); gesto não foi invalidado."
+        confirmations.nextExpiration()?.let{at->main.postDelayed(queueExpiry,
+            (at-SystemClock.elapsedRealtime()).coerceAtLeast(1))}
+    }
+    private fun finishConfirmation(message:String){
+        if(!activeConfirmation){stop();status=message;return}
+        resetPlayback();status=message
+        expireConfirmations()
+        while(true){
+            val next=confirmations.poll(SystemClock.elapsedRealtime())?:break
+            if(!soundAllowed||authority.decisionForLocalContext(next.context)!=PolicyDecision.LOCAL_ONLY||
+                next.stillLive?.invoke()==false)continue
+            playSpell(next.record,next.context,next.issuedAt,next.stillLive)
+            return
+        }
+        main.removeCallbacks(queueExpiry)
+    }
     internal var lastSpellPlayback:SpellPlaybackObservation?=null;private set
     val spellAudioEnabled get()=soundAllowed
     suspend fun importSpellLibrary(uri:Uri):Boolean {
@@ -98,6 +124,12 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         }
     }
     fun stop(){
+        val dropped=confirmations.clear();main.removeCallbacks(queueExpiry)
+        if(dropped>0)confirmationNotice="Confirmações pendentes canceladas pelo encerramento da sessão."
+        resetPlayback()
+    }
+    private fun resetPlayback(){
+        activeConfirmation=false
         generation++;sessionContext=null;spellGuard=null;spellGain=null;cancelTimer();main.removeCallbacks(guard)
         pendingLookup?.cancel(true);pendingLookup=null
         val oldFocus=spellFocus;spellFocus=null;runCatching{oldFocus?.let(audioManager::abandonAudioFocusRequest)}
@@ -108,20 +140,33 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         runCatching{oldPlayer?.release()}
     }
     fun close(){closed=true;lifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver);stop();spellIo.shutdownNow()}
-    internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&pendingLookup==null&&spellFocus==null&&!speaking&&sessionContext==null
+    internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&pendingLookup==null&&spellFocus==null&&!speaking&&sessionContext==null&&confirmations.size==0
     private fun deadline(token:Long,ms:Long){
-        cancelTimer();val task=Runnable{if(token==generation){stop();status="Tempo de sessão encerrado"}}
+        cancelTimer();val task=Runnable{if(token==generation){if(activeConfirmation&&live(token))finishConfirmation("Tempo de confirmação encerrado") else {stop();status="Tempo de sessão encerrado"}}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
     }
     /** Explicit teaching playback is separate from success-event playback. */
     fun speakSpellReference(spell:SpellEntry){
         val record=CanonicalSpell62.find(spell.id)?.takeIf{it.spell==spell}?:return
+        if(activeConfirmation&&live(generation)){confirmationNotice="Aguarde a confirmação sonora atual.";return}
         playSpell(record,authority.securityContext(),null,null)
     }
     /** Only existing successful gesture consumers call this method, never narration or manual choice. */
     internal fun confirmGesture(receipt:GestureAudioReceipt,stillLive:(()->Boolean)?=null){
-        if(stillLive?.invoke()==false)return
-        val record=spellEvents.accept(receipt,authority,SystemClock.elapsedRealtime())?:return
+        if(stillLive?.invoke()==false||!soundAllowed||closed)return
+        val now=SystemClock.elapsedRealtime()
+        val record=spellEvents.accept(receipt,authority,now)?:return
+        if(activeConfirmation&&live(generation)&&sessionContext==receipt.context){
+            expireConfirmations()
+            val pending=PendingConfirmation(record,receipt.context,receipt.issuedAt,stillLive)
+            confirmationNotice=when(confirmations.offer(receipt.issuedAt,pending,now)){
+                SpellAudioSerialQueue.Admission.ACCEPTED->"Nova confirmação aguardando sem cortar a gravação atual."
+                SpellAudioSerialQueue.Admission.EXPIRED->"Confirmação expirada; gesto não foi invalidado."
+                SpellAudioSerialQueue.Admission.FULL->"Fila sonora cheia; gesto não foi invalidado."
+            }
+            expireConfirmations();return
+        }
+        stop();confirmationNotice=""
         playSpell(record,receipt.context,receipt.issuedAt,stillLive)
     }
     private fun playSpell(record:CanonicalSpellRecord,security:SecurityContext?,issuedAt:Long?,stillLive:(()->Boolean)?){
@@ -130,7 +175,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
         fun fresh()=issuedAt==null||SystemClock.elapsedRealtime()-issuedAt in 0..SpellAudioEventGate.MAX_AGE_MS
         if(!fresh())return
-        stop()
+        resetPlayback()
+        activeConfirmation=issuedAt!=null
         sessionContext=security;spellGuard=stillLive;spellGain=gain
         val token=generation
         if(!live(token)){stop();return}
@@ -142,8 +188,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 main.post{
                     if(token!=generation||closed)return@post
                     pendingLookup=null
-                    if(!live(token)||!soundAllowed||!fresh()){stop();status="Confirmação sonora expirada.";return@post}
-                    if(file==null){stop();status="Gravação individual indisponível. Importe a biblioteca privada.";return@post}
+                    if(!live(token)||!soundAllowed){stop();status="Contexto de áudio revogado.";return@post}
+                    if(!fresh()){finishConfirmation("Confirmação sonora expirada.");return@post}
+                    if(file==null){finishConfirmation("Gravação individual indisponível. Importe a biblioteca privada.");return@post}
                     prepareSpellFile(record,file,security,issuedAt,gain,token)
                 }
             }
@@ -180,9 +227,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             }
             audio.setOnCompletionListener{if(player===audio&&token==generation){
                 lastSpellPlayback=lastSpellPlayback?.copy(completed=true)
-                stop();status="Áudio individual encerrado."
+                finishConfirmation("Áudio individual encerrado.")
             }}
-            audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha no áudio individual."};true}
+            audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){finishConfirmation("Falha no áudio individual.")};true}
             speaking=true;status="Preparando gravação individual."
             audio.prepareAsync()
             val remaining=if(issuedAt==null)5000L else (SpellAudioEventGate.MAX_AGE_MS-(SystemClock.elapsedRealtime()-issuedAt)).coerceAtLeast(1L)
@@ -224,6 +271,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     internal fun speakAuthorized(text:String,security:SecurityContext?){
         if(text.length !in 1..500)return
         if(closed)return
+        if(activeConfirmation&&live(generation)){confirmationNotice="A confirmação gestual tem prioridade sobre a narração.";return}
         if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de áudio indisponível";return}
         stop()
         if(!soundAllowed){status="Narração desativada. Consulte o texto.";return}
