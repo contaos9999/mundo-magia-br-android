@@ -108,8 +108,30 @@
       "candidate": "33be2f8b45d216f45973358f83c909daf49a93d9",
       "harness": "ce62cfa85d78bb1c8bef7ee3c5886df64d16bd8b",
       "run": 48558222846,
-      "status": "IN_PROGRESS_AT_RECORD",
-      "scope": "queue JVM, Android compile/lint and three UI classes; no private recordings"
+      "status": "SUCCESS_AUTHENTICATED",
+      "scope": "queue JVM, Android compile/lint and three UI classes; no private recordings",
+      "artifact": 16412401210,
+      "sha256": "c76ae462b49feb9f27f5c86fce7d8971d344d5a30fa65ebe10a5c49b0b7391d0",
+      "jvmPass": 3,
+      "androidPass": 4
+    },
+    "privateTools": {
+      "head": "57d6e28b4c53e4af22631c3e8d72a5c3ae17afa2",
+      "importerBlob": "680ad656ea27261e92b8167379e7538c33468119",
+      "launcherBlob": "da779ace231f4b58d9aaefbc72c1595395b3e789",
+      "testBlob": "fd8600db8f2ffb706e61e7bcf3d034b0e52e1ebf",
+      "intakeChecks": 12,
+      "contractParserTests": 10,
+      "scope": "local source/fixture tests; overlapping checks not additive; no Android",
+      "logSha256": "08c51b6b2467bfe87b960a114d93b3759364a5f3561eb51a73813ac71d44c1d6",
+      "kitSha256": "759b05c0ca819573a433bfab24ca2f15d40aeded4d3028fb4fd434be68094631"
+    },
+    "installablePair": {
+      "candidate": "33be2f8b45d216f45973358f83c909daf49a93d9",
+      "harness": "7ba093e89b0be71fde3a0ffdf8c0720bcf208f7c",
+      "run": 48580001630,
+      "status": "in_progress",
+      "scope": "recover missing APK files only; no tests repeated, no private media"
     }
   }
 }
