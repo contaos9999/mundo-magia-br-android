@@ -19,7 +19,7 @@ class ArmedSceneSpell(private val scene:ResidentialScene,private val start:Long)
     private var consumed=false
     @Synchronized fun revoke(){consumed=true}
     @Synchronized fun accept(event:VoiceLightEvent,now:Long,wall:Long,authorized:Boolean,active:Boolean):Boolean {
-        if(consumed||!authorized||!active||!scene.valid()||scene.spellId==null||event.spellId!=scene.spellId||
+        if(consumed||!authorized||!active||!scene.valid()||scene.spellId==null||!SceneSpellPolicy.allowed(scene,scene.spellId)||event.spellId!=scene.spellId||
             event.source!=Source.REAL||event.id.isBlank()||event.confidence !in .95..1.0||
             now<start||now-start>=15000||event.issuedAt !in start..now||now-event.issuedAt>1500||!scene.window.permits(wall))return false
         consumed=true

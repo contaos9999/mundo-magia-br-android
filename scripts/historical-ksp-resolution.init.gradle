@@ -3,7 +3,7 @@
 beforeSettings { settings ->
     settings.pluginManagement.repositories {
         mavenCentral {
-            name = 'KspCentral'
+            name = 'HistoricalKspCentral'
             content { includeGroup('com.google.devtools.ksp') }
         }
     }

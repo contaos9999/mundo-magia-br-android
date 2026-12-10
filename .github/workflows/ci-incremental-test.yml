@@ -17,6 +17,8 @@ jobs:
       - run: python3 scripts/test_ci_incremental.py
       - run: python3 scripts/test_ci_scope.py
       - name: Prove material signatures on the real parent and staged candidate
+        env:
+          MMB_PR23_CACHE_SCOPE: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-cache-scope' }}
         run: MMB_MATERIAL_REFERENCE=$(git rev-parse HEAD^) python3 scripts/test_ci_material_inputs.py
       - name: Prove reviewed F04 scope against the previous official HEAD
         if: ${{ github.ref == 'refs/heads/staging/ci-impact-f04-contract-final' }}
@@ -42,6 +44,39 @@ jobs:
         with:
           name: android-retry-proof
           path: android-retry-proof.json
+          if-no-files-found: error
+      - name: Verify granular dependency projection on the real F06 transition
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_POST_F06_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        with:
+          name: post-f06-impact-audit
+          path: post-f06-impact-audit.json
+          if-no-files-found: error
+      - name: Prove actual successful producer identity after F06 selective recovery
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_POST_F06_RETRY_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        with:
+          name: post-f06-retry-audit
+          path: post-f06-retry-audit.json
+          if-no-files-found: error
+      - name: Authenticate actual full PR23 historical and Matter producers
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-promotion' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_PR23_PROMOTION_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-promotion' }}
+        with:
+          name: pr23-promotion-audit
+          path: pr23-promotion-audit.json
           if-no-files-found: error
       - run: python3 -m py_compile scripts/ci_incremental.py
       - name: Parse workflow YAML syntax

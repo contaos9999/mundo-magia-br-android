@@ -16,7 +16,7 @@ import tempfile
 from urllib.parse import urlencode
 
 from reuse_verified_matter_artifact import api, checked_zip, safe_entries, verify_virtual
-from ci_material_inputs import material_signature, native_signature, SPECIALIZED, git_command
+from ci_material_inputs import material_signature, native_signature, SPECIALIZED, git_command, pr23_scope
 
 REPO = "contaos9999/mundo-magia-br-android"
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -310,19 +310,205 @@ def android_retry_artifacts(run,jobs,inventory,proof):
         raise ValueError("recovered Android inventory invalid")
     return recovered
 
+def select_retry_jobs(history,run,lab,wanted,latest):
+    """GitHub may repeat a successful job with a new ID but unchanged times.
+    Resolve actual execution, not latest ID or the latest same-named ZIP."""
+    from fetch_case_evidence import time,signature
+    selected={}
+    for attempt,raw_jobs in enumerate(history,1):
+        seen=set()
+        for job in lab_jobs(run,lab,raw_jobs):
+            name=job["name"]
+            if name not in wanted:
+                continue
+            if (name in seen or job["run_id"]!=run["id"] or job["head_sha"]!=run["head_sha"]
+                or job["run_attempt"]!=attempt or job["status"]!="completed"
+                or not job["started_at"] or not job["completed_at"]
+                or time(job["started_at"])>time(job["completed_at"])):
+                raise ValueError("invalid retry job identity")
+            seen.add(name)
+            previous=selected.get(name)
+            if previous and job["started_at"]==previous["started_at"]:
+                if signature(job)!=signature(previous):
+                    raise ValueError("inconsistent carried retry job")
+                continue
+            if previous and time(job["started_at"])<=time(previous["completed_at"]):
+                raise ValueError("overlapping retry jobs")
+            selected[name]=job
+    if set(selected)!=set(wanted) or any(j["conclusion"]!="success" for j in selected.values()):
+        raise ValueError("missing or failed latest actual producer")
+    current=[j for j in latest if j["name"] in wanted]
+    if (len(current)!=len(wanted) or {j["name"] for j in current}!=set(wanted)
+        or any(signature(j)!=signature(selected[j["name"]]) for j in current)):
+        raise ValueError("retry history disagrees with latest job inventory")
+    return selected
+
+def retry_artifact_mapping(lab,ctx,selective_historical=False):
+    if lab=="security":
+        return {"dependency-scan":("security-dependency-report",)}
+    if lab=="offline-narration":
+        return {"generate-and-verify":("offline-narration-evidence",)}
+    if lab=="matter-android-sdk":
+        return {
+            "java-deps":("matter-java-dependencies",),
+            "upstream (arm64, arm64-v8a)":("matter-sdk-arm64-v8a",),
+            "upstream (x64, x86_64)":("matter-sdk-x86_64",),
+            "virtual-sdk-x64":("matter-virtual-native-emulator-only",),
+            "attestation-evidence":("matter-production-paa-review",),
+            "package-and-load":("embedded-sdk-evidence",),
+        }
+    if lab=="historical-upgrade":
+        # Only the already supported 15+8 union. A different migration
+        # topology must be reviewed separately, never inferred from names.
+        if not selective_historical and pr23_scope(ctx):
+            # PR23 ran the complete 23-pair matrix before unrelated narration
+            # recovery. Authenticate every effective producer and receipt.
+            pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
+            expected={"CV-%02d"%i for i in range(1,16)}|{"HEAD-"+str(i) for i in range(6)}|{"HEAD-ADVANCED","HEAD-PHASE04"}
+            if len(pairs)!=23 or {p["id"] for p in pairs}!=expected:
+                raise ValueError("full historical retry inventory changed")
+            result={"build-versions":("historical-test-apks-not-for-distribution",)}
+            result.update({"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")":
+                           ("historical-upgrade-"+p["id"],) for p in pairs})
+            return result
+        if not selective_historical or not historical_selective_scope(ctx):
+            raise ValueError("unreviewed historical retry scope")
+        pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
+        current=[p for p in pairs if p["to"]=="current"]
+        expected={"HEAD-"+str(i) for i in range(6)}|{"HEAD-ADVANCED","HEAD-PHASE04"}
+        if len(pairs)!=23 or len(current)!=8 or {p["id"] for p in current}!=expected:
+            raise ValueError("historical retry inventory changed")
+        result={"build-versions":("historical-test-apks-not-for-distribution","historical-reused-cv-provenance")}
+        result.update({"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")":
+                       ("historical-upgrade-"+p["id"],) for p in current})
+        return result
+    raise ValueError("unsupported retry lab")
+
+def verified_retry_uploads(run,job,names,inventory):
+    from fetch_case_evidence import time
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"job.log"
+        api("/actions/jobs/"+str(job["id"])+"/logs",path)
+        log=path.read_text(errors="replace").splitlines()
+    windows=[(time(s["started_at"]),time(s["completed_at"])+timedelta(seconds=1))
+             for s in job["steps"] if s["name"]=="Run actions/upload-artifact@v4"
+             and s["status"]=="completed" and s["conclusion"]=="success"]
+    result=[]
+    for name in names:
+        pattern=re.compile(r"(\S+) Artifact "+re.escape(name)+r" has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
+        hits=[m for line in log if (m:=pattern.fullmatch(line))]
+        if len(hits)!=1:
+            raise ValueError("missing or duplicate retry upload")
+        stamp,size,aid=hits[0].groups()
+        size,aid=int(size),int(aid)
+        if not any(start<=time(stamp)<end for start,end in windows):
+            raise ValueError("retry upload outside successful step")
+        row=inventory[aid]
+        meta=api("/actions/artifacts/"+str(aid))
+        keys=("id","name","size_in_bytes","expired","digest","workflow_run","created_at")
+        if any(meta.get(k)!=row.get(k) for k in keys):
+            raise ValueError("retry artifact metadata mismatch")
+        origin=meta["workflow_run"]
+        if (meta["name"]!=name or meta["expired"] or not DIGEST.fullmatch(meta.get("digest") or "")
+            or meta["size_in_bytes"]!=size or not 0<size<=256*1024*1024
+            or origin["id"]!=run["id"] or origin["head_sha"]!=run["head_sha"]
+            or origin["repository_id"]!=run["repository"]["id"]
+            or not time(job["started_at"])<=time(meta["created_at"])<=time(job["completed_at"])+timedelta(seconds=1)):
+            raise ValueError("retry artifact identity mismatch")
+        result.append(row)
+    return result
+
+def verify_retry_xml(z,lab):
+    import xml.etree.ElementTree as ET
+    names=safe_entries(z)
+    reports=[n for n in names if n.endswith(".xml") and "/androidTest-results/connected/" in n]
+    seen={}
+    for name in reports:
+        if z.getinfo(name).file_size>8*1024*1024:
+            raise ValueError("retry XML too large")
+        suite=ET.fromstring(z.read(name))
+        if suite.tag!="testsuite" or int(suite.get("tests","0"))<=0:
+            raise ValueError("missing retry instrumented tests")
+        if any(suite.get(k)!="0" for k in ("failures","errors","skipped")):
+            raise ValueError("retry suite did not fully pass")
+        cases=suite.findall("testcase")
+        if len(cases)!=int(suite.get("tests")) or any(list(suite.iter(k)) for k in ("failure","error","skipped")):
+            raise ValueError("retry XML counts do not match")
+        for case in cases:
+            key=(case.get("classname"),case.get("name"))
+            if not all(key) or key in seen:
+                raise ValueError("duplicate or unidentified retry case")
+            seen[key]=True
+    if lab=="offline-narration":
+        if not any(c.endswith(".PackagedNarrationTest") and m=="everyCanonicalClipIsPackagedAndPlaybackIsRevocable" for c,m in seen):
+            raise ValueError("missing packaged narration proof")
+    elif lab=="matter-android-sdk":
+        if not any(c.endswith(".EmbeddedMatterSdkTest") for c,m in seen):
+            raise ValueError("missing embedded Matter proof")
+        if not any(c.endswith(".NativeMatterVirtualInteropTest") and m=="commissionReadControlAndRemoveActualSoftwareLight" for c,m in seen):
+            raise ValueError("missing real software-light proof")
+    else:
+        raise ValueError("unknown retry XML scope")
+    return len(seen)
+
+def recover_retry_material(run,lab,latest,rows,ctx,selective_historical=False):
+    attempt=run.get("run_attempt")
+    if (not isinstance(attempt,int) or not 2<=attempt<=20 or run.get("status")!="completed"
+        or run.get("head_repository",{}).get("full_name")!=REPO
+        or run.get("repository",{}).get("full_name")!=REPO
+        or run.get("path") not in workflow_sources(lab)
+        or not SHA.fullmatch(run.get("head_sha",""))):
+        raise ValueError("unsupported retry identity")
+    mapping=retry_artifact_mapping(lab,ctx,selective_historical)
+    if any(is_material_job(lab,j["name"]) and j["name"] not in mapping for j in latest):
+        raise ValueError("unknown material retry job")
+    history=[]
+    for n in range(1,attempt+1):
+        page=api(f"/actions/runs/{run['id']}/attempts/{n}/jobs?per_page=100")
+        if page["total_count"]!=len(page["jobs"]):
+            raise ValueError("incomplete retry history")
+        history.append(page["jobs"])
+    jobs=select_retry_jobs(history,run,lab,mapping,latest)
+    by_id={a["id"]:a for a in rows}
+    if len(by_id)!=len(rows):
+        raise ValueError("duplicate retry artifact IDs")
+    selected=[]
+    for name,job in jobs.items():
+        selected.extend(verified_retry_uploads(run,job,mapping[name],by_id))
+    if len({a["id"] for a in selected})!=len(selected):
+        raise ValueError("retry artifact used by multiple producers")
+    # Historical receipt ZIPs are checked by historical_selective_proof,
+    # and the dependency ZIP by verify_dependency_report. The historical
+    # APK payload is not executed/restored: authenticate its exact upload.
+    # For the other two labs check raw archive bytes, including test XML.
+    if lab in {"matter-android-sdk","offline-narration"}:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)/"retry.zip"
+            for a in selected:
+                api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+                if archive.stat().st_size!=a["size_in_bytes"]:
+                    raise ValueError("retry archive size mismatch")
+                with checked_zip(archive,a["digest"][7:]) as z:
+                    safe_entries(z)
+                    if a["name"] in {"embedded-sdk-evidence","offline-narration-evidence"}:
+                        verify_retry_xml(z,lab)
+    return list(jobs.values()),selected
+
 def historical_selective_scope(ctx):
     return (ctx[:3] == (25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
             or (isinstance(ctx[0],int) and ctx[0]>0 and
                 ctx[1:3] == ("feat/mmbr-phase06-home","feat/mmbr-phase03-transport")))
 
-def historical_selective_proof(run, jobs, artifacts, proof, ctx):
+def historical_selective_proof(run, jobs, artifacts, proof, ctx, retry_verified=False):
     """F05/F06 union of 15 verified original CVs and eight new APK paths.
     Never accept a partial campaign solely because its matrix was smaller.
     The generic full-lab requirement stays unchanged for all other scopes.
     """
     if (not historical_selective_scope(ctx)
         or run.get("path") != ".github/workflows/ci-specialized.yml"
-        or run.get("status") != "completed" or run.get("run_attempt") != 1):
+        or run.get("status") != "completed"
+        or (run.get("run_attempt") != 1 and not (retry_verified and isinstance(run.get("run_attempt"),int)
+                                                and 2<=run["run_attempt"]<=20))):
         return False
     from verify_historical_cv_reuse import ARTIFACTS, RUN, SOURCE, read_receipt
     manifest=json.loads(Path("docs/auditoria/historical_versions.json").read_text())
@@ -455,10 +641,91 @@ def explicit_omission(lab, run, ctx, jobs, raw_jobs=None):
             and decision.get("material_pass") is False and decision.get("head")==run["head_sha"]
             and decision.get("base")==ctx[4] and SHA.fullmatch(decision.get("source_head",""))
             and isinstance(decision.get("source_run"),int)
-            and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path])))
-def same_material(old,head,lab):
+            and decision.get("material_sha256")==material_signature(run["head_sha"],lab,lambda path:nonimpact(lab,[path]),ctx))
+def same_material(old,head,lab,ctx=None):
     allowed=lambda path:nonimpact(lab,[path])
-    return material_signature(old,lab,allowed)==material_signature(head,lab,allowed)
+    return material_signature(old,lab,allowed,ctx)==material_signature(head,lab,allowed,ctx)
+def verify_dependency_report(run,jobs,rows):
+    """Bind the fresh dependency report to the actual successful producer,
+    official artifact metadata, raw ZIP digest and complete inventory/results."""
+    job=next(j for j in jobs if j["name"]=="dependency-scan")
+    if (job.get("status")!="completed" or job.get("conclusion")!="success"
+        or job.get("head_sha")!=run["head_sha"] or job.get("run_id")!=run["id"]):
+        return False
+    matches=[a for a in rows if a["name"]=="security-dependency-report"]
+    if len(matches)!=1:
+        return False
+    a=matches[0]
+    meta=api("/actions/artifacts/"+str(a["id"]))
+    if any(meta.get(k)!=a.get(k) for k in ("id","name","digest","size_in_bytes","expired")):
+        return False
+    origin=meta.get("workflow_run",{})
+    if (meta.get("expired",True) or origin.get("id")!=run["id"]
+        or origin.get("head_sha")!=run["head_sha"]
+        or origin.get("repository_id")!=run.get("repository",{}).get("id")
+        or not isinstance(origin.get("repository_id"),int)
+        or not DIGEST.fullmatch(meta.get("digest") or "")
+        or not 0<meta["size_in_bytes"]<=4*1024*1024):
+        return False
+    def stamp(s):
+        return datetime.fromisoformat(s.replace("Z","+00:00"))
+    with tempfile.TemporaryDirectory() as tmp:
+        log=Path(tmp)/"job.log"
+        api("/actions/jobs/"+str(job["id"])+"/logs",log)
+        pattern=re.compile(r"(\S+) Artifact security-dependency-report has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
+        hits=[m for l in log.read_text(errors="replace").splitlines() if (m:=pattern.fullmatch(l))]
+        if len(hits)!=1:
+            return False
+        created,size,identifier=hits[0].groups()
+        windows=[(stamp(s["started_at"]),stamp(s["completed_at"])+timedelta(seconds=1))
+                 for s in job["steps"] if s["name"]=="Run actions/upload-artifact@v4"
+                 and s["status"]=="completed" and s["conclusion"]=="success"]
+        if (int(identifier)!=a["id"] or int(size)!=meta["size_in_bytes"]
+            or not stamp(job["started_at"])<=stamp(created)<=stamp(job["completed_at"])+timedelta(seconds=1)
+            or not any(start<=stamp(created)<end for start,end in windows)
+            or not stamp(job["started_at"])<=stamp(meta["created_at"])<=stamp(job["completed_at"])+timedelta(seconds=1)):
+            return False
+        archive=Path(tmp)/"dependency.zip"
+        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+        if archive.stat().st_size!=meta["size_in_bytes"]:
+            return False
+        with checked_zip(archive,meta["digest"][7:]) as z:
+            if safe_entries(z)!={"security-inventory.json","security-osv.json","pin-openssl-osv.json"}:
+                return False
+            if any(z.getinfo(n).file_size>4*1024*1024 for n in safe_entries(z)):
+                return False
+            inventory=json.loads(z.read("security-inventory.json"))
+            osv=json.loads(z.read("security-osv.json"))
+            pin=json.loads(z.read("pin-openssl-osv.json"))
+    from verify_pin_kdf import UPSTREAM_COMMIT,SOURCE_SHA
+    configurations={":app:debugRuntimeClasspath",":app:debugAndroidTestRuntimeClasspath",
+                    ":core:domain:runtimeClasspath",":core:domain:testRuntimeClasspath"}
+    packages=inventory["packages"]
+    if (inventory.get("schema")!=1 or set(inventory["configurations"])!=configurations
+        or len(inventory["configurations"])!=len(configurations)
+        or not isinstance(packages,list) or not packages
+        or any(not isinstance(p,dict) or set(p)!={"name","version","configurations"}
+               or not isinstance(p["name"],str) or not p["name"]
+               or not isinstance(p["version"],str) or not p["version"]
+               or not p["configurations"] or not set(p["configurations"])<=configurations
+               for p in packages)):
+        return False
+    return (len({(p["name"],p["version"]) for p in packages})==len(packages)
+            and {c for p in packages for c in p["configurations"]}==configurations
+            and osv.get("schema")==1 and osv.get("source")=="OSV /v1/querybatch"
+            and osv.get("scannedPackages")==len(packages) and osv.get("findings")==[]
+            and pin.get("commit")==UPSTREAM_COMMIT and pin.get("source_sha256")==SOURCE_SHA
+            and pin.get("source")=="OSV commit query" and pin.get("vulnerabilityIds")==[])
+
+def record_rejection(diagnostics,reason,run=None):
+    if diagnostics is None:
+        return
+    counts=diagnostics.setdefault("rejections",{})
+    counts[reason]=counts.get(reason,0)+1
+    examples=diagnostics.setdefault("rejection_examples",[])
+    if run is not None and len(examples)<MAX_RUNS:
+        examples.append({"run":run.get("id"),"head":run.get("head_sha"),"reason":reason})
+
 def producers(lab, ctx, block_failures=False, diagnostics=None):
     query = urlencode({"event":"pull_request", "branch":ctx[1], "per_page":MAX_RUNS})
     runs = {}
@@ -467,13 +734,19 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
         for row in rows:
             runs[row["id"]] = row
     pending=[]
-    for run in sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]:
+    selected=sorted(runs.values(), key=lambda x:x["id"], reverse=True)[:MAX_RUNS]
+    if diagnostics is not None:
+        diagnostics["history_examined"]=len(selected)
+    for run in selected:
         if not prior_identity(run,ctx,lab,require_success=False):
+            record_rejection(diagnostics,"PRODUCER_IDENTITY_MISMATCH",run)
             continue
         old=run["head_sha"]
         if not is_ancestor(ctx[4],old) or not is_ancestor(old,ctx[3]):
+            record_rejection(diagnostics,"ANCESTRY_MISMATCH",run)
             continue
-        if not same_material(old,ctx[3],lab):
+        if not same_material(old,ctx[3],lab,ctx):
+            record_rejection(diagnostics,"MATERIAL_INPUTS_CHANGED",run)
             continue
         rid=run["id"]
         result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
@@ -505,16 +778,32 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                 break
             continue
         if lab=="security" and not dependency_fresh(jobs):
+            record_rejection(diagnostics,"DEPENDENCY_EVIDENCE_EXPIRED",run)
             if diagnostics is not None: diagnostics["reason"]="DEPENDENCY_EVIDENCE_EXPIRED"
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        rows=artifacts["artifacts"]
+        retry_verified=False
+        if (run.get("run_attempt",1)>1 and lab in {"security","offline-narration","matter-android-sdk","historical-upgrade"}):
+            if artifacts["total_count"]!=len(rows):
+                raise ValueError("incomplete retry artifact inventory")
+            try:
+                jobs,rows=recover_retry_material(run,lab,jobs,rows,ctx,selective_historical)
+                retry_verified=True
+                if diagnostics is not None:
+                    diagnostics["retry_provenance_verified"]=True
+            except (ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError) as exc:
+                record_rejection(diagnostics,"RETRY_PROVENANCE_UNVERIFIED",run)
+                if block_failures:
+                    if diagnostics is not None: diagnostics.update(reason="RETRY_PROVENANCE_UNVERIFIED",blocking_run=rid,error_type=type(exc).__name__)
+                    break
+                continue
         proof=checkout_proof(run,jobs,lab,ctx[0],ctx[4])
         if not proof:
             if block_failures:
                 if diagnostics is not None: diagnostics.update(reason="CHECKOUT_UNVERIFIED",blocking_run=rid)
                 break
             continue
-        rows=artifacts["artifacts"]
         if artifacts["total_count"]==len(rows) and lab=="android" and not artifacts_valid(lab,rows,jobs):
             # A successful audit on a retry can prove the exact historical
             # artifact IDs. Any ambiguity or verification failure stays closed.
@@ -526,11 +815,35 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                 if diagnostics is not None:
                     diagnostics["retry_provenance_error"]=type(exc).__name__
         if selective_historical:
-            valid = artifacts["total_count"]==len(artifacts["artifacts"]) and historical_selective_proof(run,jobs,rows,proof,ctx)
+            valid = artifacts["total_count"]==len(artifacts["artifacts"]) and historical_selective_proof(run,jobs,rows,proof,ctx,retry_verified=retry_verified)
             if valid and diagnostics is not None:
                 diagnostics["historical_union_verified"]={"reused_original":15,"executed_current":8}
         else:
             valid = artifacts_valid(lab,rows,jobs)
+            if valid and lab=="historical-upgrade" and retry_verified and pr23_scope(ctx):
+                # Never infer a material PASS from a carried job name.
+                from verify_historical_cv_reuse import read_receipt
+                manifest=json.loads(Path("docs/auditoria/historical_versions.json").read_text())
+                versions={v["key"]:dict(v) for v in manifest["versions"]}
+                if versions["current"]["commit"]!="CHECKOUT":
+                    raise ValueError("unexpected current version identity")
+                versions["current"]["commit"]=proof["checkout"]
+                found={a["name"]:a for a in rows}
+                with tempfile.TemporaryDirectory() as tmp:
+                    archive=Path(tmp)/"pair.zip"
+                    for pair in manifest["pairs"]:
+                        a=found["historical-upgrade-"+pair["id"]]
+                        api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+                        if archive.stat().st_size!=a["size_in_bytes"]:
+                            raise ValueError("historical receipt size mismatch")
+                        with checked_zip(archive,a["digest"][7:]) as z:
+                            read_receipt(z,pair,versions)
+                if diagnostics is not None:
+                    diagnostics["historical_full_receipts_verified"]=23
+        if valid and lab=="security":
+            valid=verify_dependency_report(run,jobs,rows)
+            if not valid:
+                record_rejection(diagnostics,"DEPENDENCY_REPORT_UNVERIFIED",run)
         if artifacts["total_count"]!=len(artifacts["artifacts"]) or not valid:
             if block_failures:
                 if diagnostics is not None: diagnostics.update(reason="ARTIFACTS_INVALID",blocking_run=rid)
@@ -540,8 +853,13 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             diagnostics.update(reason="VERIFIED_MATERIAL_PRODUCER",producer_checkout=proof["checkout"],
                                producer_checkout_job=proof["job"],equivalent_active_runs=pending)
         yield run,jobs,rows
-    if diagnostics is not None and pending and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
-        diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
+    if diagnostics is not None and diagnostics.get("reason")=="NO_EQUIVALENT_PRODUCER":
+        if pending:
+            diagnostics.update(reason="EQUIVALENT_EXECUTION_ACTIVE",equivalent_active_runs=pending)
+        elif diagnostics.get("rejections",{}).get("MATERIAL_INPUTS_CHANGED"):
+            diagnostics["reason"]="MATERIAL_INPUTS_CHANGED"
+        elif diagnostics.get("rejections"):
+            diagnostics["reason"]="NO_ELIGIBLE_PRODUCER_IDENTITY"
 def native_producers(ctx, diagnostics=None):
     # Binary inputs are independent of PR number. Require a real completed
     # producer from this repository and an ancestor of the current head.
@@ -613,8 +931,8 @@ def route(lab):
             decision.update(reason="NO_EQUIVALENT_PRODUCER",head=ctx[3],base=ctx[4])
             for run, _, artifacts in producers(lab, ctx, block_failures=True,diagnostics=decision):
                 paths = changes(run["head_sha"], ctx[3])
-                old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]))
-                new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]))
+                old_sig = material_signature(run["head_sha"], lab, lambda path:nonimpact(lab,[path]),ctx)
+                new_sig = material_signature(ctx[3], lab, lambda path:nonimpact(lab,[path]),ctx)
                 if old_sig == new_sig:
                     decision.update(mode="NOT_EXECUTED_NO_IMPACT", source_run=run["id"],
                                     material_sha256=new_sig,
@@ -627,7 +945,7 @@ def route(lab):
             if decision["mode"]=="EXECUTE" and decision["reason"]=="EQUIVALENT_EXECUTION_ACTIVE":
                 decision["mode"]="DEFERRED_EXISTING"
     except Exception as exc:
-        decision.update(reason="HISTORY_OR_PROOF_ERROR",error_type=type(exc).__name__)
+        decision.update(mode="EXECUTE",material_pass=False,reason="HISTORY_OR_PROOF_ERROR",error_type=type(exc).__name__)
         print("Incremental selection unavailable; executing lab:", type(exc).__name__)
     Path("ci-impact-decision.json").write_text(json.dumps(decision, indent=2)+"\n")
     output("run_lab", "true" if decision["mode"] == "EXECUTE" else "false")

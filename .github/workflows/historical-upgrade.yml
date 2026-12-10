@@ -79,6 +79,12 @@ jobs:
           cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover exact canonical PIN native artifact without recompiling
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_pin_kdf_ci.py consume
+      - name: Verify restricted historical offline dependency recovery
+        run: python3 scripts/test_historical_offline_recovery.py
       - name: Build real historical APKs on one runner with the same ephemeral debug signing identity
         shell: bash
         run: |
@@ -106,7 +112,7 @@ jobs:
             log="$RUNNER_TEMP/historical-$key-gradle.log"
             init=()
             if ! grep -Fq 'useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28")' "$dir/settings.gradle.kts"; then
-              init=(-I "$root/scripts/historical-ksp-resolution.init.gradle")
+              init=(-I "$root/scripts/current-destination-ksp-resolution.init.gradle")
             fi
             offline=()
             if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
@@ -114,8 +120,7 @@ jobs:
             fi
             if ! (cd "$dir"; gradle "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
               if [ "${#offline[@]}" -eq 1 ] &&
-                 grep -Eqi 'No cached version .*available for offline mode|No cached version .*available|could not resolve plugin artifact .com.google.devtools.ksp:' "$log" &&
-                 ! grep -Eq '^> Task .*FAILED|tests? completed, .*failed' "$log"; then
+                 python3 "$root/scripts/historical_offline_recovery.py" "$log"; then
                 echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
                 (cd "$dir"; gradle "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
               else

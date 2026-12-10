@@ -384,6 +384,23 @@ class MainNavigationTest {
         // left to emulator disposal because package revocation can kill this runner.
     }
 
+    @Test fun unavailableEmbeddedMatterLeavesLocalTrainingUsable(){
+        // Default APK intentionally lacks the native SDK. This is the real unavailable
+        // path, not a claim that a physical hub was disconnected.
+        assertFalse(NativeMatterSceneBridge.available())
+        compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
+        compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Voltar ao início").performClick()
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
+        compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+    }
+
     @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
         compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()

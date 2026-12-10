@@ -3,9 +3,25 @@ set -euo pipefail
 umask 077
 tests=br.com.mundomagia.app.HomeAssistantIntegrationTest
 debug_fixture=false
+recovery=false
 runner_args=()
 case "${1:-}" in
-  "") [[ $# == 0 ]] || exit 2 ;;
+  "")
+    [[ $# == 0 ]] || exit 2
+    tests+=',br.com.mundomagia.app.PersonalResidentialAssociationIntegrationTest'
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbPersonalAssociation=true")
+    ;;
+  --post-f06-recovery-only)
+    [[ $# == 1 ]] || exit 2
+    tests+='#gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant,br.com.mundomagia.app.HomeAssistantIntegrationTest#realHomeAssistantRestrictsDiscoveryAndVerifiesAuthenticatedLightReadback,br.com.mundomagia.app.HomeAssistantIntegrationTest#realHaCredentialVaultReopensAndAuthenticatesOnlyItsEntity,br.com.mundomagia.app.HomeAssistantIntegrationTest#armedLumosAndNoxEachWriteOnceToRealHomeAssistant,br.com.mundomagia.app.PersonalResidentialAssociationIntegrationTest#optInPersistedSpellDispatchesOneRealHaWriteAndRejectsChangedOrAbsentProvider'
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbPersonalAssociation=true")
+    recovery=true
+    ;;
+  --personal-association-only)
+    [[ $# == 1 ]] || exit 2
+    tests=br.com.mundomagia.app.PersonalResidentialAssociationIntegrationTest
+    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbPersonalAssociation=true")
+    ;;
   --armed-light-only)
     [[ $# == 1 ]] || exit 2
     tests+='#armedLumosAndNoxEachWriteOnceToRealHomeAssistant'
@@ -30,7 +46,14 @@ case "${1:-}" in
     ;;
   *) exit 2 ;;
 esac
-image=ghcr.io/home-assistant/home-assistant:2026.11.3
+# Same image digest observed in both the certified and failed campaigns.
+image=ghcr.io/home-assistant/home-assistant@sha256:24e541ddae5818bf8eb27898b9ba00d0c344a655aa5097e9e9bd4b19356be847
+# Move the cold compile and dependency resolution outside HA's active lifetime.
+# No tests or commands are retried. The per-run fixture assets are still
+# incorporated by connectedDebugAndroidTest after the fresh server starts.
+if [[ "$debug_fixture" == false ]]; then
+  bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+fi
 fixture="$(mktemp -d -t mmb-ha.XXXXXXXX)"
 assets=app/src/androidTest/assets
 mkdir -p "$assets"
@@ -61,17 +84,21 @@ docker run --name "$container" -d -p 127.0.0.1:8444:8444 -v "$fixture:/config" "
 ready=false
 for attempt in $(seq 1 60); do
   if docker exec "$container" test -s /config/mmb_fixture_token &&
-     curl --silent --show-error --max-time 3 --cacert "$fixture/certificate.pem" \
-        --output /dev/null https://127.0.0.1:8444/api/ 2>/dev/null; then
+     { printf 'header = "Authorization: Bearer %s"\n' "$(docker exec "$container" cat /config/mmb_fixture_token)" |
+       curl --config - --silent --max-time 3 --cacert "$fixture/certificate.pem" \
+          --output /dev/null --write-out '%{http_code}' \
+          https://127.0.0.1:8444/api/states/light.mmb_fixture_light; } 2>/dev/null | grep -qx 200; then
     ready=true
     break
   fi
   sleep 2
 done
 if [ "$ready" != true ]; then
-  docker logs --tail 70 "$container" >&2
+  printf 'authenticated_readiness=failed\n' >> homeassistant-provenance.txt
+  docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}} oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}}' "$container" >> homeassistant-provenance.txt || true
   exit 1
 fi
+printf 'authenticated_readiness=200\n' >> homeassistant-provenance.txt
 cp "$fixture/certificate.pem" "$assets/mmb-ha-ci.pem"
 docker exec "$container" cat /config/mmb_fixture_token > "$assets/mmb-ha-ci-token.txt"
 if [[ "$debug_fixture" == true ]]; then
@@ -101,7 +128,7 @@ fi
 status=0
 bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon \
   "-Pandroid.testInstrumentationRunnerArguments.class=$tests" "${runner_args[@]}" || status=$?
-if [[ $# == 0 ]]; then
+if [[ $# == 0 || "$recovery" == true ]]; then
   # Safe post-test probe: status/timing only, never token, response body or headers.
   # Distinguishes host HA/auth failure from the emulator path. No command is sent.
   if [[ "$status" != 0 ]]; then
@@ -110,7 +137,45 @@ if [[ $# == 0 ]]; then
         curl --config - --silent --max-time 8 --cacert "$fixture/certificate.pem" --output /dev/null \
           --write-out 'http=%{http_code} connect_s=%{time_connect} tls_s=%{time_appconnect} total_s=%{time_total}\n' \
           https://127.0.0.1:8444/api/states/light.mmb_fixture_light || true;
-      docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}}' "$container" || true;
+      docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}} oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}}' "$container" || true;
+      printf 'host_cpu_count=%s\n' "$(nproc)";
+      printf 'host_loadavg='; cat /proc/loadavg;
+      timeout 10 docker stats --no-stream --format 'container_cpu={{.CPUPerc}} container_memory={{.MemUsage}}' "$container" || true;
+      # Process names only: no arguments, environment, secrets or raw logs.
+      timeout 5 docker top "$container" -eo comm || true;
+      timeout 5 docker exec "$container" sh -c 'if test -r /proc/net/tcp; then awk "\$2 ~ /:20FC\$/ && \$4 == \"0A\" {n++} END {print \"ha_ipv4_listeners=\" n+0}" /proc/net/tcp; fi' || true;
+      # Probe the same authenticated read from inside HA to distinguish service
+      # failure from Docker port forwarding/emulator transport. Never print the
+      # response body, token, exception message, headers, or container logs.
+      timeout 12 docker exec -i "$container" python3 - <<'HA_INTERNAL_PROBE' || true
+import ssl
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+started = time.monotonic()
+status = "000"
+reason = "none"
+try:
+    context = ssl.create_default_context(cafile="/config/certificate.pem")
+    token = Path("/config/mmb_fixture_token").read_text(encoding="ascii").strip()
+    request = urllib.request.Request(
+        "https://127.0.0.1:8444/api/states/light.mmb_fixture_light",
+        headers={"Authorization": "Bearer " + token},
+    )
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=context),
+    )
+    with opener.open(request, timeout=8) as response:
+        status = str(response.status)
+except urllib.error.HTTPError as error:
+    status = str(error.code)
+    reason = "http_error"
+except Exception as error:
+    reason = type(error).__name__
+print(f"container_post_test http={status} reason={reason} total_ms={int((time.monotonic()-started)*1000)}")
+HA_INTERNAL_PROBE
     } >> homeassistant-provenance.txt
   fi
   if ! adb logcat -d -v brief -s 'MMBR_RNF06:I' '*:S' > homeassistant-rnf06.txt; then

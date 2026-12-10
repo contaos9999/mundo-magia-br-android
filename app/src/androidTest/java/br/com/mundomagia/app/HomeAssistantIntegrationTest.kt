@@ -275,16 +275,20 @@ class HomeAssistantIntegrationTest {
                         val start = intent.issuedAt
                         assertEquals(spell, intent.spellId)
                         val pinStart=SystemClock.elapsedRealtime()
+                        val pinCpuStart=android.os.Debug.threadCpuTimeNanos()
                         assertTrue(vault.verify(pin.copyOf()))
+                        val pinCpuEnd=android.os.Debug.threadCpuTimeNanos()
                         val pinMs=SystemClock.elapsedRealtime()-pinStart
+                        val pinThreadCpuMs=if(pinCpuStart>=0&&pinCpuEnd>=pinCpuStart)
+                            (pinCpuEnd-pinCpuStart)/1_000_000L else null
                         val grant = checkNotNull(live.handoff(intent, scene, true))
                         live.watch.close()
                         val dispatchStart=SystemClock.elapsedRealtime()
                         val report = live.execute(scene, grant){timing->
-                            android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs}")
+                            android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
                         }
                         val elapsed = SystemClock.elapsedRealtime() - start
-                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
+                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs pin_thread_cpu_ms=$pinThreadCpuMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
                         val observation = report.steps.singleOrNull()?.result
                         if (observation != HomeObservation(HomeResult.CONFIRMED, expected)) uncertain++
                         android.util.Log.i("MMBR_RNF06",
@@ -809,7 +813,32 @@ class HomeAssistantIntegrationTest {
         }finally{authority.revokeAll();workers.shutdownNow();secret.fill('\u0000')}
     }
 
+    @Test fun tlsTemplatesShareTrustButNeverPoolsOrFixtureIdentities(){
+        val cert=HeldCertificate.Builder().commonName("template isolation fixture").rsa2048().build()
+        val a=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val b=HandshakeCertificates.Builder().addTrustedCertificate(cert.certificate).build()
+        val first=HomeTlsClientTemplates.newBuilder(a).build()
+        val second=HomeTlsClientTemplates.newBuilder(a).build()
+        val separate=HomeTlsClientTemplates.newBuilder(b).build()
+        val system=HomeTlsClientTemplates.newBuilder(null).build()
+        val systemAgain=HomeTlsClientTemplates.newBuilder(null).build()
+        try{
+            assertSame(first.sslSocketFactory,second.sslSocketFactory)
+            assertNotSame(first.connectionPool,second.connectionPool)
+            assertNotSame(first.sslSocketFactory,separate.sslSocketFactory)
+            assertNotSame(first.sslSocketFactory,system.sslSocketFactory)
+            assertSame(system.sslSocketFactory,systemAgain.sslSocketFactory)
+            assertNotSame(system.connectionPool,systemAgain.connectionPool)
+            for(client in listOf(first,second,separate,system,systemAgain)){
+                assertEquals(0,client.connectionPool.connectionCount())
+                assertNull(client.cache)
+                assertSame(okhttp3.CookieJar.NO_COOKIES,client.cookieJar)
+            }
+        }finally{listOf(first,second,separate,system,systemAgain).forEach{it.connectionPool.evictAll()}}
+    }
+
     @Test fun reusedTlsConnectionStillChecksEachRequestAndRevocation(){
+        HomeLowLatencySockets.createSocket().use{assertTrue(it.tcpNoDelay);assertFalse(it.isConnected)}
         val entity="light.mmb_pool_fixture"
         val local=checkNotNull(NetworkInterface.getNetworkInterfaces().toList().flatMap{it.inetAddresses.toList()}
             .filterIsInstance<Inet4Address>().firstOrNull{HomeEndpoint.parse("https://"+it.hostAddress,entity)!=null})

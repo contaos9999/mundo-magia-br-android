@@ -165,10 +165,104 @@ def scoped_entry(lab, name, meta, path):
         if meta==("100644 blob "+new).encode():
             return ("100644 blob "+old).encode()+b"\t"+path
     return meta+b"\t"+path
-def material_signature(ref, lab, allowed):
+# Reviewed F06 dependency-only input closure. The Gradle inventory resolves
+# ModuleComponentIdentifier from four configurations, without compiling Kotlin.
+# Keep CodeQL/Gitleaks independent; this is NOT an application-test exemption.
+# A changed recipe, new build logic, unexpected file mode or unknown source root
+# disables the new projection. Every other tracked input remains material.
+SECURITY_REVIEWED_INPUTS = {
+    ".github/workflows/security.yml": "7996a7cb838b7c87858f5138fd812aa7844b85aa",
+    "settings.gradle.kts": "cc520d5540b9543346d379d9421cf8469dab1194",
+    "build.gradle.kts": "bede94b7af549d42fb5998971461adf171287754",
+    "app/build.gradle.kts": "b88ca7f3ddd2e650968b549f5e84244e0afcd2b5",
+    "core/domain/build.gradle.kts": "f7993a224793464ea3ddcb192545bc20b1accf78",
+    "gradle.properties": "97f494ecc3128dddf56c35511d9e3cecbfea8931",
+    "scripts/security_inventory.init.gradle": "dddaaebdd88aeec6461a43687cc8d45a7c091d1d",
+    "scripts/security_osv.py": "1b75a8d53b492f282e95defd9b0806d7f3bd0e2d",
+    "scripts/test_security_osv.py": "a9865afce77239d7049141e225eddfadd42f3ac7",
+    "scripts/audit_pin_openssl.py": "195a1f83e508050ce087c852e4209634d461ba5c",
+    "scripts/verify_pin_kdf.py": "bb86f89dc37dfff59565993d8fd79880c7c5f2ca",
+    "scripts/run_gradle_checked.sh": "400bccb75e6ac0a5a4bdae481b8bc22339d25070",
+    "scripts/maven_retry.py": "68fcd1d694759f94dfbb25f379a9fbf3f75912da",
+    "scripts/wait_android_dependency_cache.py": "9b8e402077585b0ed56e8bb565ebb04010b58f0c",
+}
+SECURITY_KOTLIN_ROOTS = (
+    "app/src/main/java/br/com/mundomagia/app/",
+    "app/src/androidTest/java/br/com/mundomagia/app/",
+    "core/domain/src/main/kotlin/br/com/mundomagia/domain/",
+    "core/domain/src/test/kotlin/br/com/mundomagia/domain/",
+)
+# Standalone HA-only harness changes on the exact F06 INT122 transition.
+# No path-wide exemption: future content or executable mode stays material.
+F06_SECURITY_AUX = {
+    ".github/workflows/f06-int122-directed.yml": (
+        b"100644 blob 6bb0e7a3bc1d3be96e8035ec26fa7de020417a67", None),
+    "scripts/run_homeassistant_lab.sh": (
+        b"100755 blob 8efbd568a60c89f1be05034248f4d97b8e2eab46",
+        b"100644 blob a469546ca62d1b70724dee80309481f4af885bd3"),
+}
+# These two historical init scripts are not invoked by security.yml.
+OTHER_REVIEWED_GRADLE = {
+    "scripts/current-destination-ksp-resolution.init.gradle": "3fb48fb5e0ae9a5494896571039fd488548a8900",
+    "scripts/historical-ksp-resolution.init.gradle": "e6cefcfa0157be6d34f15ca91e387e377b347e96",
+}
+def security_source_path(name):
+    return any(name.startswith(root) and
+               re.fullmatch(r"(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.kt",name[len(root):])
+               for root in SECURITY_KOTLIN_ROOTS)
+
+def reviewed_dependency_recipe(entries):
+    expected = {**SECURITY_REVIEWED_INPUTS, **OTHER_REVIEWED_GRADLE}
+    if any(entries.get(name) != ("100644 blob "+sha).encode()
+           for name,sha in expected.items()):
+        return False
+    for name in entries:
+        parts=name.split("/")
+        if (any(p in {"buildSrc","build-logic",".gradle","gradle"} for p in parts)
+            or name.endswith((".gradle",".gradle.kts","gradle.properties"))):
+            if name not in expected:
+                return False
+    return True
+
+def dependency_entry(name, meta, path):
+    if security_source_path(name):
+        # Never omit symlinks, executables or non-blob entries.
+        return None if re.fullmatch(rb"100644 blob [0-9a-f]{40}",meta) else meta+b"\t"+path
+    transition=F06_SECURITY_AUX.get(name)
+    if transition and meta==transition[0]:
+        return None if transition[1] is None else transition[1]+b"\t"+path
+    return meta+b"\t"+path
+
+# Exact, reviewed PR23 CI-only transition. The Matter and migration recipes
+# neither call the HA harness nor invoke the newly added PR23 cache candidate
+# predicate; prepare_pin_kdf_ci imports matching(), which is unchanged.
+# Do not use this projection for Android, narration, dependency scanning,
+# any other PR/base, arbitrary blobs, or any changed application inputs.
+PR23_CI_EQUIVALENCE = {
+    ".github/workflows/home-assistant-native.yml": ("100644 blob 526eecc7cbbc2bb807c1e3bc026037f71f7d2592", "100644 blob 52d61f376f5d4b462a6e683dc17cc899e3717e9a"),
+    ".github/workflows/post-f06-ha-recovery.yml": (None, "100644 blob 56a81b4caec700a944525b8e77ff87224d589de9"),
+    "scripts/run_homeassistant_lab.sh": ("100755 blob 8efbd568a60c89f1be05034248f4d97b8e2eab46", "100755 blob 501c37f163ee967fcbb9947d78d7a3ed4f1a00aa"),
+    "scripts/wait_android_dependency_cache.py": ("100644 blob 9b8e402077585b0ed56e8bb565ebb04010b58f0c", "100644 blob 75a3814769ff6bea4954265f88b5ad1918d90329"),
+}
+def pr23_scope(ctx):
+    return bool(ctx and len(ctx)==5 and ctx[:3]==(23,"feat/mmbr-phase03-transport","feat/mmbr-gesture-first")
+                and ctx[4]=="468bc84edfe58e5afc7982a8a919fe921599886a")
+
+def material_signature(ref, lab, allowed, ctx=None):
     own = workflow_path(lab)
     raw = git("ls-tree","-r","-z",ref)
-    h = hashlib.sha256(b"mmb-material-inputs-v2\0"+lab.encode()+b"\0")
+    entries = {}
+    for entry in raw.split(b"\0"):
+        if not entry:
+            continue
+        meta,path=entry.split(b"\t",1)
+        name=path.decode("utf-8","strict")
+        if name in entries:
+            raise ValueError("duplicate tree path")
+        entries[name]=meta
+    dependency_only = lab=="security" and reviewed_dependency_recipe(entries)
+    version = b"mmb-material-inputs-v3-reviewed-dependency\0" if dependency_only else b"mmb-material-inputs-v2\0"
+    h = hashlib.sha256(version+lab.encode()+b"\0")
     seen = set()
     for entry in raw.split(b"\0"):
         if not entry:
@@ -182,9 +276,20 @@ def material_signature(ref, lab, allowed):
             # Include workflow file mode and projected recipe.
             h.update(meta.split(b" ",1)[0]+b"\t"+path+b"\0")
             h.update(recipe(git("show",ref+":"+own).decode("utf-8"),lab).encode()+b"\0")
+        elif dependency_only and (security_source_path(name) or name in F06_SECURITY_AUX):
+            projected=dependency_entry(name,meta,path)
+            if projected is not None:
+                h.update(projected+b"\0")
         elif name in ROUTING or name in WORKFLOWS or allowed(name):
             continue
         else:
+            if (pr23_scope(ctx) and lab in {"matter-android-sdk","historical-upgrade"}
+                    and name in PR23_CI_EQUIVALENCE):
+                previous,current=PR23_CI_EQUIVALENCE[name]
+                if meta==current.encode():
+                    if previous is None:
+                        continue
+                    meta=previous.encode()
             projected=scoped_entry(lab,name,meta,path)
             if projected is not None:
                 h.update(projected+b"\0")
