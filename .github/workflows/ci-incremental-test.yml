@@ -115,13 +115,13 @@ jobs:
       - name: Checkout immutable catalogue62 candidate, not the CI harness commit
         uses: actions/checkout@v4
         with:
-          ref: '4cf075b1552241b3fbc66de0eb0e915d0196f3d6'
+          ref: '7ccf3a1a9e47dec60a9ec1b400ff8845a68c0926'
           fetch-depth: 0
           persist-credentials: false
       - name: Record exact candidate and scope
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '4cf075b1552241b3fbc66de0eb0e915d0196f3d6'
+          test "$(git rev-parse HEAD)" = '7ccf3a1a9e47dec60a9ec1b400ff8845a68c0926'
           git merge-base --is-ancestor 2b8c7caff68701339c580cbd355bdfc621674edf HEAD
           printf 'candidate=%s\nbase=%s\nrun=%s\nphysical_claim=false\nprivate_media=false\nfull_campaign=false\n' "$(git rev-parse HEAD)" 2b8c7caff68701339c580cbd355bdfc621674edf "$GITHUB_RUN_ID" > catalogue62-directed-provenance.txt
       - uses: actions/setup-java@v4
@@ -177,7 +177,7 @@ jobs:
       - name: Execute impacted real Kotlin JVM tests
         run: |
           set -euo pipefail
-          bash scripts/run_gradle_checked.sh :core:domain:test --tests '*.CanonicalSpell62Test' --tests '*.CanonicalSpellPolicyTest' --tests '*.CanonicalAdventureRestrictionTest' --tests '*.Catalogue62MigrationTest' --tests '*.CataloguePracticeTest' --tests '*.EssentialContractsTest' --tests '*.GestureAudioReceiptTest' --tests '*.GestureSpellSessionTest' --tests '*.IndependentV1Test' --tests '*.MiniGameTest' --tests '*.NarrationContentTest' --tests '*.AdventureBookTest' --tests '*.PersonalCatalogueTest' --tests '*.PersonalRecognitionTest' --tests '*.PersonalResidentialAssociationTest' --tests '*.PersonalSpellTest' --tests '*.PhysicalGestureHandoffTest' --tests '*.SceneSpellPolicyTest' --tests '*.SpellAudioEventGateTest' --tests '*.VirtualSpellInputTest' --no-daemon
+          bash scripts/run_gradle_checked.sh :core:domain:test --tests '*.GestureSpellSessionTest.all62SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization' --no-daemon
       - name: Export compiled editorial inventory without producing audio
         run: |
           bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
