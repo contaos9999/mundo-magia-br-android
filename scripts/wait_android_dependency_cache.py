@@ -11,8 +11,11 @@ def candidate(event):
     pr=event["pull_request"]
     num=pr["number"]
     known = num in (10,20) and pr["head"]["ref"]=={10:"feat/advanced-independent",20:"feat/mmbr-fase-02b-02g"}.get(num)
-    phase05 = pr["head"]["ref"] == "feat/mmbr-phase05-essential" and pr["base"]["ref"] == "feat/mmbr-phase03-transport" and pr["base"]["repo"]["full_name"] == REPO and "ci:full" not in {x["name"] for x in pr["labels"]}
-    require((known or phase05) and pr["head"]["repo"]["full_name"]==REPO,"unexpected cache producer scope")
+    phase = (pr["head"]["ref"] in {"feat/mmbr-phase05-essential", "feat/mmbr-phase06-home"}
+             and pr["base"]["ref"] == "feat/mmbr-phase03-transport"
+             and pr["base"]["repo"]["full_name"] == REPO
+             and "ci:full" not in {x["name"] for x in pr["labels"]})
+    require((known or phase) and pr["head"]["repo"]["full_name"]==REPO,"unexpected cache producer scope")
     head=pr["head"]["sha"];base=pr["base"]["sha"]
     require(all(re.fullmatch("[0-9a-f]{40}",x) for x in (head,base)),"invalid candidate SHA")
     return num,head,base
@@ -35,6 +38,10 @@ def main():
         if matches:
             run=max(matches,key=lambda r:r["id"])
             jobs=api("/actions/runs/"+str(run["id"])+"/jobs?per_page=100")["jobs"]
+            prerequisites=[j for j in jobs if j["name"]=="build"]
+            require(len(prerequisites)<=1,"ambiguous Android build producer")
+            if prerequisites and prerequisites[0]["status"]=="completed":
+                require(prerequisites[0]["conclusion"]=="success","Android build producer failed; no duplicate Maven resolution")
             builds=[j for j in jobs if j["name"]=="android-instrumented (35)"]
             require(len(builds)<=1,"ambiguous dependency producer")
             if builds and builds[0]["status"]=="completed":

@@ -5,7 +5,7 @@ import kotlin.math.abs
 /** Limited local schedule. No catch-up after the window, no replay, no TV/outlet/HVAC. */
 data class LightingSchedule(val scene:ResidentialScene,val minute:Int,val days:Set<Int>,val createdWall:Long,val createdMono:Long,val boot:Int){
     val expires get()=createdWall+7*24*60*60*1000L
-    fun valid():Boolean=scene.valid()&&scene.provider in setOf(SceneProvider.HA,SceneProvider.HUE,SceneProvider.MATTER_HA)&&
+    fun valid():Boolean=scene.valid()&&!PersonalResidentialAssociation.isReference(scene.spellId)&&scene.provider in setOf(SceneProvider.HA,SceneProvider.HUE,SceneProvider.MATTER_HA)&&
         scene.steps.size==1&&(scene.provider==SceneProvider.HUE||scene.steps.single().resource.startsWith("light."))&&
         minute in 0..1439&&days.isNotEmpty()&&days.all{it in 1..7}&&createdWall>0&&createdWall<Long.MAX_VALUE-7*24*60*60*1000L&&createdMono>=0&&boot>=0
     fun live(wall:Long,mono:Long,currentBoot:Int):Boolean=valid()&&currentBoot==boot&&wall in createdWall until expires&&mono>=createdMono&&

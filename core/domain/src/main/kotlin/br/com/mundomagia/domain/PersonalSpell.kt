@@ -2,6 +2,15 @@ package br.com.mundomagia.domain
 
 enum class PersonalEffect { STAR, SHIELD, FLOWER }
 data class PersonalSpell(val id:String,val profileId:String,val name:String,val first:LabGesture,val second:LabGesture,val effect:PersonalEffect)
+/** Canonical M06 delivery, independently versioned from SecurityContext. */
+data class PersonalConflictCatalogue(val schemaVersion:Int,val guideVersion:Int,
+    val names:Map<String,String>,val guides:Map<String,List<LabGesture>>){
+    companion object{
+        fun canonical()=PersonalConflictCatalogue(SpellBook.schemaVersion,CatalogueGuides.version,
+            SpellBook.entries.associate{it.id to it.name},CatalogueGuides.entries.mapValues{it.value.toList()})
+    }
+    fun compatible()=this==canonical()
+}
 object PersonalSpellRules{
     fun normalized(raw:String):String?{
         if(raw.length>80||raw.any{it.isISOControl()})return null
@@ -23,9 +32,10 @@ object PersonalSpellRules{
         val limit=if(maxOf(x.length,y.length)>=8)2 else 1
         return distance(x,y)<=limit
     }
-    fun valid(spell:PersonalSpell,existing:Collection<PersonalSpell>):Boolean{
-        if(spell.profileId.isBlank()||spell.id.isBlank()||normalized(spell.name)==null||spell.first==spell.second)return false
-        if(SpellBook.entries.any{conflicts(spell.name,it.name)})return false
+    fun valid(spell:PersonalSpell,existing:Collection<PersonalSpell>,catalogue:PersonalConflictCatalogue?=PersonalConflictCatalogue.canonical()):Boolean{
+        if(catalogue?.compatible()!=true||spell.profileId.isBlank()||spell.id.isBlank()||normalized(spell.name)==null||spell.first==spell.second)return false
+        if(spell.id in catalogue.names||catalogue.names.values.any{conflicts(spell.name,it)}||
+            listOf(spell.first,spell.second) in catalogue.guides.values)return false
         val same=existing.filter{it.profileId==spell.profileId&&it.id!=spell.id}
         return same.size<30&&same.none{conflicts(it.name,spell.name)||(it.first==spell.first&&it.second==spell.second)}
     }
@@ -38,7 +48,7 @@ class PersonalSpellPractice(private val first:LabGesture,private val second:LabG
     val expected get()=if(accepted%2==0)first else second
     fun submit(candidate:Candidate,source:Source):Boolean{
         if(complete)return false
-        if(source!=Source.SIMULATED||candidate.spellId!=expected.id||candidate.confidence !in 0.85..1.0){
+        if(source!=Source.SIMULATED||!candidate.matches(expected,.85)){
             accepted=0;return false
         }
         accepted++;return true
@@ -70,4 +80,23 @@ class PersonalEnrollment(
         if(closed||profile!=spell.profileId||now<startedAt||now-startedAt>=120000||!practice.complete){cancel();return false}
         closed=true;return true
     }
+}
+
+/** M15 -> M11, one local identification only. It cannot issue a physical grant. */
+class PersonalTrainingSpellConsumer(private val sessionId:String,private val profile:String,
+    private val selected:PersonalSpell,private val original:SecurityContext,private val authority:ProtectedSessionAuthority){
+    private var consumed=false
+    fun consume(event:LocalTrainingSpellEvent?,now:Long):PersonalVirtualConfirmation?=authority.localSimulation(original){
+        synchronized(this){
+            val delivered=event?:return@synchronized emptyList<PersonalVirtualConfirmation>()
+            val e=delivered.envelope
+            if(consumed||selected.profileId!=profile||original.profileId!=profile||
+                !PersonalSpellRules.valid(selected,emptyList())||delivered.spellId!=selected.id||
+                e.schemaVersion!=1||e.sessionId!=sessionId||e.profileId!=profile||e.source!=Source.SIMULATED||
+                e.eventId.isBlank()||e.traceId.isBlank()||delivered.generation!=original.generation||
+                e.monotonicTimeMs<0||now<e.monotonicTimeMs||now-e.monotonicTimeMs>5000)return@synchronized emptyList<PersonalVirtualConfirmation>()
+            consumed=true
+            listOf(PersonalVirtualConfirmation(selected.id,selected.effect))
+        }
+    }?.singleOrNull()
 }

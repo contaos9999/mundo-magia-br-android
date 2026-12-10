@@ -22,7 +22,8 @@ class NativeMatterSceneAdmission(
             .takeIf{scene.provider==SceneProvider.NATIVE_MATTER&&scene.base==target.fabric}
 
     private fun authorized(target:NativeMatterSceneTarget):Boolean =
-        scene.valid()&&step(target)!=null&&scene.window.permits(wall())&&
+        scene.valid()&&(!scene.identified()||scene.ownedBy(context?.profileId))&&step(target)!=null&&scene.window.permits(wall())&&
+            (!PersonalResidentialAssociation.isReference(scene.spellId)||(grant.physicalOrigin!=null&&grant.personalSpell?.let(PersonalResidentialAssociation::reference)==scene.spellId))&&
             grant.started&&authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,bound,context)==PolicyDecision.ALLOW
 
     fun allowed(target:NativeMatterSceneTarget):Boolean=synchronized(authority){authorized(target)}

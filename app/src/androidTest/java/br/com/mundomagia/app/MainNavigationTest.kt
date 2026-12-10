@@ -196,7 +196,8 @@ class MainNavigationTest {
         val original = definitions.getStringSet("definitions", null)?.toSet()
         val endpoint = checkNotNull(HomeEndpoint.parse("https://10.0.2.2:8444", "light.mmb_fixture_light"))
         val scene = ResidentialScene("Cena de conclusão virtual", SceneProvider.HA, endpoint.base,
-            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"))
+            listOf(ResidentialStep(endpoint.entity, true)), SceneWindow(0, 1439, "UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=profile)
         val assets = inst.context.assets
         val cert = assets.open("mmb-ha-ci.pem").use {
             java.security.cert.CertificateFactory.getInstance("X.509").generateCertificate(it) as java.security.cert.X509Certificate
@@ -383,6 +384,23 @@ class MainNavigationTest {
         // left to emulator disposal because package revocation can kill this runner.
     }
 
+    @Test fun unavailableEmbeddedMatterLeavesLocalTrainingUsable(){
+        // Default APK intentionally lacks the native SDK. This is the real unavailable
+        // path, not a claim that a physical hub was disconnected.
+        assertFalse(NativeMatterSceneBridge.available())
+        compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
+        compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Voltar ao início").performClick()
+        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
+        compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+    }
+
     @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
         compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
@@ -473,6 +491,57 @@ class MainNavigationTest {
             ready("Preferências carregadas")
             checkControls(target)
         }finally{runBlocking{store.save(initial)}}
+    }
+
+    @Test fun switchingProfileRevokesPersistedScheduleBeforeAnotherProfileCanUseIt(){
+        val ctx=compose.activity.applicationContext
+        val db=LocalDatabase.get(ctx)
+        val first=java.util.UUID.randomUUID().toString();val second=java.util.UUID.randomUUID().toString()
+        val firstName="Agenda A "+first.take(8);val secondName="Agenda B "+second.take(8)
+        val vault=LightingScheduleVault(ctx)
+        val defs=ctx.getSharedPreferences("residential_scene_defs",android.content.Context.MODE_PRIVATE)
+        val original=defs.getStringSet("definitions",null)?.toSet()
+        val records=ctx.getSharedPreferences("lighting_schedule_v1",android.content.Context.MODE_PRIVATE)
+        val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+        val scene=ResidentialScene("Agenda perfil",SceneProvider.HA,"https://192.168.1.8",
+            listOf(ResidentialStep("light.profile_fixture",true)),SceneWindow(0,1439,"UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=first)
+        val secret="isolated-profile-fixture".toCharArray()
+        fun choose(name:String){
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
+            compose.onNodeWithText("Selecionar "+name).performScrollTo().performClick()
+            compose.waitUntil(15000){compose.onAllNodes(hasText("Ativo: "+name)).fetchSemanticsNodes().size==1}
+        }
+        try{
+            runBlocking{
+                db.dao().createProfile(ProfileRow(first,firstName,"LEFT"))
+                db.dao().createProfile(ProfileRow(second,secondName,"RIGHT"))
+            }
+            vault.revoke()
+            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+            choose(firstName)
+            val now=System.currentTimeMillis()
+            val tomorrow=java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC).plusDays(1)
+            val plan=LightingSchedule(scene,720,setOf(tomorrow.dayOfWeek.value),now,SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
+            assertTrue(defs.edit().putStringSet("definitions",setOf(ResidentialSceneStorage.encode(scene))).commit())
+            authority.bindProfile(first)
+            val grant=checkNotNull(authority.issue(authority.generation(),ProtectedScope.SCHEDULE_INSTALL,scheduleInstallTarget(plan,""),true,true))
+            assertTrue(vault.installAuthorized(plan,secret,"",vault.generation(),authority,grant,authority.securityContext()){true})
+            authority.revokeAll()
+            val id=checkNotNull(records.getString("id",null))
+            assertTrue(vault.configured())
+            choose(secondName)
+            compose.waitUntil(5000){!vault.configured()}
+            assertNull(vault.read(id))
+            assertNull(vault.claim(id,plan))
+            assertFalse(vault.occurrenceGate(id,123L){true}.dispatch{fail("Old profile schedule dispatched");true})
+        }finally{
+            authority.revokeAll();secret.fill('\u0000');vault.revoke()
+            val edit=defs.edit()
+            if(original==null)edit.remove("definitions")else edit.putStringSet("definitions",original)
+            edit.commit()
+            db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id IN (?,?)",arrayOf(first,second))
+        }
     }
 
     @Test fun profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute(){

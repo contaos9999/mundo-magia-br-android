@@ -14,11 +14,11 @@ jobs:
   build-versions:
     if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     env:
-      MMB_HISTORICAL_CURRENT_ONLY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      MMB_HISTORICAL_CURRENT_ONLY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,11 +45,46 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore exact F06 instrumented dependency cache as a seed
+        id: shared-deps
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+      - name: Wait for current API 35 cache producer
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_android_dependency_cache.py
+      - name: Restore completed exact F06 cache
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+          fail-on-cache-miss: true
+      - name: Mark verified exact F06 dependency seed
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        run: echo 'MMB_F06_EXACT_SEED=true' >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover exact canonical PIN native artifact without recompiling
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_pin_kdf_ci.py consume
+      - name: Verify restricted historical offline dependency recovery
+        run: python3 scripts/test_historical_offline_recovery.py
       - name: Build real historical APKs on one runner with the same ephemeral debug signing identity
         shell: bash
         run: |
@@ -71,13 +106,23 @@ jobs:
             mkdir -p "$(dirname "$target")"
             python3 "$root/scripts/historical_upgrade.py" emit --key "$key" --output "$target"
             git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
-            # Retry only a documented dependency-resolution infrastructure failure.
-            # Preserve source SHA and never retry a compilation/test failure as if it were success.
+            # Resolve the same historical KSP implementation directly from the start.
+            # For the exact F06 dependency seed, try the cached artifacts first.
+            # Never refresh valid cached metadata or retry compilation/test failures.
             log="$RUNNER_TEMP/historical-$key-gradle.log"
-            if ! (cd "$dir"; gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
-              if grep -Fq "could not resolve plugin artifact 'com.google.devtools.ksp:" "$log"; then
-                echo "::warning::Historical KSP resolution failed; retrying the unchanged SHA with refreshed dependency metadata"
-                (cd "$dir"; gradle -I "$root/scripts/historical-ksp-resolution.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --refresh-dependencies)
+            init=()
+            if ! grep -Fq 'useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28")' "$dir/settings.gradle.kts"; then
+              init=(-I "$root/scripts/current-destination-ksp-resolution.init.gradle")
+            fi
+            offline=()
+            if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
+              offline=(--offline)
+            fi
+            if ! (cd "$dir"; gradle "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
+              if [ "${#offline[@]}" -eq 1 ] &&
+                 python3 "$root/scripts/historical_offline_recovery.py" "$log"; then
+                echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
+                (cd "$dir"; gradle "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
               else
                 exit 1
               fi

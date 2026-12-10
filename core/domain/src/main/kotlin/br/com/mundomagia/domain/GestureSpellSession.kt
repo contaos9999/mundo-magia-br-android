@@ -32,7 +32,7 @@ class GestureSpellSession private constructor(
         val last = trace.points.lastOrNull()?.t
         val gesture = LabGesture.entries.singleOrNull { it.id == candidate.spellId }
         return append(
-            gesture.takeIf { candidate.confidence in minimum..1.0 && trace.profile == context.profileId },
+            gesture?.takeIf { candidate.matches(it,minimum) && trace.profile == context.profileId },
             trace.source, first, last, now,
         )
     }
@@ -126,6 +126,17 @@ class GestureSpellSession private constructor(
             val origin=authority.openPhysicalGesture(grant,target,context,connection,modelScope,modelVersion,startedAt)
                 ?:return@synchronized null
             GestureSpellSession(authority,context,Source.REAL,startedAt,minimum,modelVersion,CatalogueGuides.entries,origin,expectedModel)
+        }
+
+        fun physicalPersonal(authority:ProtectedSessionAuthority,context:SecurityContext,startedAt:Long,
+            minimum:Double,grant:ProtectedSessionAuthority.Grant?,target:String,connection:Long,
+            modelScope:String,modelVersion:Int,model:PhysicalTemplateModel,spells:List<PersonalSpell>?):GestureSpellSession? = synchronized(authority) {
+            val owned=PersonalResidentialAssociation.eligible(true,context.profileId,spells)?:return@synchronized null
+            if(owned.isEmpty()||startedAt<0||minimum !in .85..1.0||model.version!=modelVersion||model.calibration==null)return@synchronized null
+            val origin=authority.openPhysicalGesture(grant,target,context,connection,modelScope,modelVersion,startedAt,owned)
+                ?:return@synchronized null
+            GestureSpellSession(authority,context,Source.REAL,startedAt,minimum,modelVersion,
+                owned.associate{it.id to listOf(it.first,it.second)},origin,model)
         }
 
         fun personal(

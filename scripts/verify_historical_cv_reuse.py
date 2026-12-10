@@ -58,8 +58,8 @@ def main(out):
     require(os.environ.get("GITHUB_REPOSITORY")==REPO and os.environ.get("GITHUB_EVENT_NAME")=="pull_request","wrong repository/event")
     pr=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
     require(pr["head"]["repo"]["full_name"]==pr["base"]["repo"]["full_name"]==REPO
-            and pr["head"]["ref"]=="feat/mmbr-phase05-essential" and pr["base"]["ref"]=="feat/mmbr-phase03-transport"
-            and "ci:full" not in {x["name"] for x in pr["labels"]},"unexpected F05 scope")
+            and pr["head"]["ref"] in {"feat/mmbr-phase05-essential", "feat/mmbr-phase06-home"} and pr["base"]["ref"]=="feat/mmbr-phase03-transport"
+            and "ci:full" not in {x["name"] for x in pr["labels"]},"unexpected historical reuse scope")
     subprocess.run(["git","merge-base","--is-ancestor",SOURCE,"HEAD"],check=True)
     old=json.loads(git("show",SOURCE+":"+MANIFEST));current=json.loads(Path(MANIFEST).read_text())
     old_pairs=[p for p in old["pairs"] if p["id"] in ARTIFACTS]

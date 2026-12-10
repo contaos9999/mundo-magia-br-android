@@ -3,6 +3,48 @@ import org.junit.Test
 import kotlin.test.*
 import java.time.Instant
 class ResidentialSceneTest {
+    @Test fun identifiedDefinitionsBindRevisionAndIsolateOwners(){
+        val owner=java.util.UUID.randomUUID().toString()
+        val other=java.util.UUID.randomUUID().toString()
+        val one=ResidentialScene("Luz A",SceneProvider.HA,"https://192.168.1.2",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"UTC"),
+            definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=owner)
+        val two=one.copy(name="Luz B",definitionId=java.util.UUID.randomUUID().toString(),ownerProfileId=other)
+        val changed=one.copy(name="Luz A revisada",revision=2)
+        assertTrue(ResidentialDefinitions.permitsEdit(listOf(one,two),listOf(changed,two),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one,two),listOf(changed),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one,two),listOf(changed,two),other))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one),listOf(changed.copy(revision=1)),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(listOf(one),listOf(changed.copy(ownerProfileId=other)),owner))
+        assertFalse(ResidentialDefinitions.permitsEdit(emptyList(),listOf(changed),owner))
+        assertFalse(ResidentialDefinitions.valid(listOf(one,changed)))
+        assertNotEquals(residentialExecutionTarget(one,false,""),residentialExecutionTarget(changed,false,""))
+        assertNotEquals(residentialExecutionTarget(one,false,""),residentialExecutionTarget(one.copy(revision=2),false,""))
+    }
+
+    @Test fun deliveredAdapterCannotSubstituteRouteOrRetryUncertainWrite(){
+        val a=ProtectedSessionAuthority{100L}
+        val s=ResidentialScene("Luz",SceneProvider.HA,"https://192.168.1.8",listOf(ResidentialStep("light.a",true)),SceneWindow(0,1439,"UTC"))
+        val b=residentialExecutionTarget(s,false,"")
+        val g=assertNotNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,b,true,true))
+        val context=a.securityContext()
+        var reads=0;var writes=0
+        val port=object:ResidentialPort{
+            override fun read(step:ResidentialStep):Boolean?{reads++;return false}
+            override fun write(step:ResidentialStep):Boolean{writes++;return false}
+        }
+        val valid=ResidentialAdapterDelivery.forScene(s,port)
+        val runner=ResidentialGrant(s,100)
+        fun execute(delivery:ResidentialAdapterDelivery?)=runner.executeDelivered(delivery,true,true,{101},{0},a,g,false,"",context){true}
+        for(bad in listOf(null,valid.copy(schemaVersion=0),valid.copy(schemaVersion=2),valid.copy(port=null),valid.copy(base="https://192.168.1.9"),
+            valid.copy(provider=SceneProvider.HUE),valid.copy(steps=listOf(ResidentialStep("light.a",false))))){
+            assertEquals(1,execute(bad).remaining)
+        }
+        assertEquals(0,reads);assertEquals(0,writes)
+        assertEquals(HomeResult.REQUESTED_UNCONFIRMED,execute(valid).steps.single().result.result)
+        assertEquals(1,writes)
+        assertEquals(1,execute(valid).remaining)
+        assertEquals(1,writes)
+    }
     private val scene=ResidentialScene("Luzes",SceneProvider.HA,"https://192.168.1.8",listOf(ResidentialStep("light.a",true),ResidentialStep("light.b",true)),SceneWindow(480,1320,"America/Bahia"))
     private val wall=Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()
     private class Port:ResidentialPort{

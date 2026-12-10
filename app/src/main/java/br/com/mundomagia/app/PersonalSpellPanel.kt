@@ -22,11 +22,12 @@ import java.util.UUID
     var editing by remember { mutableStateOf<PersonalSpell?>(null) }
     var removal by remember { mutableStateOf<PersonalSpell?>(null) }
     var session by remember{mutableStateOf<Int?>(null)}
+    var enrollmentContext by remember{mutableStateOf<SecurityContext?>(null)}
     var status by remember{mutableStateOf("Carregando feitiços pessoais.")}
     suspend fun reload(){
         rows=checkNotNull(PersonalCatalogueSource.observe(db,profile.id,true).first());ready=true
     }
-    fun cancel(){practice?.cancel();practice=null;removal=null;count=0;session=null;pin=""}
+    fun cancel(){practice?.cancel();practice=null;removal=null;count=0;session=null;enrollmentContext=null;pin=""}
     LaunchedEffect(db,profile.id){try{reload();status="Crie um feitiço de treino."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;status="Dados incompatíveis; nenhum dado alterado."}}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)cancel()}
     AccessibleSectionTitle("Feitiços personalizados de treino")
@@ -40,7 +41,10 @@ import java.util.UUID
     Button(enabled=ready&&!busy&&practice==null,onClick={
         val value = PersonalSpell(editing?.id ?: UUID.randomUUID().toString(), profile.id, name.trim(), first, second, effect)
         if(!PersonalSpellRules.valid(value,rows)){status="Nome ou combinação conflitante/inválida. Escolha outro nome e dois gestos distintos.";return@Button}
-        onStopAll();session=stopEpoch+1
+        onStopAll()
+        val original=authority.securityContext()
+        if(original.profileId!=profile.id||authority.decisionForLocalContext(original)!=PolicyDecision.LOCAL_ONLY){status="Perfil ou contexto indisponível.";return@Button}
+        session=original.generation;enrollmentContext=original
         practice=PersonalEnrollment(value,SystemClock.elapsedRealtime(),editing);expected=first;count=0;status="Trace o primeiro gesto."
     }){Text("Validar nome e iniciar treino")}
     val current=practice
@@ -48,7 +52,7 @@ import java.util.UUID
         Text("Gestos aceitos: "+count+"/4")
         if(!current.complete){
             key(expected,count){TouchTrainingPad(expected,!busy,onStart={},onComplete={points->
-                if(session==epoch){
+                if(session==epoch&&authority.decisionForLocalContext(enrollmentContext)==PolicyDecision.LOCAL_ONLY){
                     val now=SystemClock.elapsedRealtime()
                     val calibration=MotionCalibrator.calibrate(profile.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                     val candidate=TrajectoryRecognizer.recognize(GestureTrace(profile.id,Source.SIMULATED,points,true),calibration,now,0.85)
@@ -63,7 +67,7 @@ import java.util.UUID
             Button(enabled=!busy&&pin.length==6,onClick={
                 val pass=pin.toCharArray();pin="";busy=true
                 scope.launch{try{
-                    val saved=PersonalSpellStore.enroll(db,current,profile.id,vault,pass,SystemClock::elapsedRealtime){session==epoch&&practice===current}
+                    val saved=PersonalSpellStore.enroll(db,current,profile.id,vault,pass,SystemClock::elapsedRealtime){session==epoch&&practice===current&&authority.decisionForLocalContext(enrollmentContext)==PolicyDecision.LOCAL_ONLY}
                     if(saved){reload();cancel();editing=null;name="";status="Feitiço salvo neste perfil, com identificador estável."}else status="Registro recusado. Confira o PIN e os conflitos."
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Registro recusado; dados anteriores preservados."}finally{pass.fill('\u0000');busy=false}}
             }){Text("Autorizar e salvar feitiço")}

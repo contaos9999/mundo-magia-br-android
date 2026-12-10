@@ -3,6 +3,10 @@ package br.com.mundomagia.app
 import br.com.mundomagia.domain.*
 import org.json.JSONObject
 import java.net.Proxy
+import java.net.Socket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import javax.net.SocketFactory
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -33,23 +37,101 @@ internal class HomeRequestGate(
     override fun watch(cancel:()->Unit)=authority.watchForContext(grant,scope,target,context,cancel)
 }
 
+/** Sanitized measurement; no endpoint, header, body or exception message. */
+internal data class HomeRequestTiming(val method:String,val outcome:String,val httpStatus:Int?,val elapsedMs:Long,
+    val tcpMs:Long?=null,val tlsMs:Long?=null,val responseHeadersMs:Long?=null)
+
+/** Avoid Nagle buffering of small TLS records/REST commands. This changes only TCP
+ * buffering, not DNS, certificate validation, authorization or retry behavior. */
+internal object HomeLowLatencySockets:SocketFactory(){
+    private val delegate=SocketFactory.getDefault()
+    override fun createSocket():Socket=delegate.createSocket().apply{tcpNoDelay=true}
+    override fun createSocket(host:String,port:Int):Socket=createSocket().apply{connect(InetSocketAddress(host,port))}
+    override fun createSocket(host:String,port:Int,localHost:InetAddress,localPort:Int):Socket=
+        createSocket().apply{bind(InetSocketAddress(localHost,localPort));connect(InetSocketAddress(host,port))}
+    override fun createSocket(host:InetAddress,port:Int):Socket=createSocket().apply{connect(InetSocketAddress(host,port))}
+    override fun createSocket(host:InetAddress,port:Int,localHost:InetAddress,localPort:Int):Socket=
+        createSocket().apply{bind(InetSocketAddress(localHost,localPort));connect(InetSocketAddress(host,port))}
+}
+
+/** Per-call timing only. Never retain endpoint, certificate, token, body or response. */
+private class HomePhaseTrace:EventListener(){
+    private var connectAt:Long?=null
+    private var secureAt:Long?=null
+    private var requestAt:Long?=null
+    @Volatile var tcpMs:Long?=null
+        private set
+    @Volatile var tlsMs:Long?=null
+        private set
+    @Volatile var responseHeadersMs:Long?=null
+        private set
+    private fun since(at:Long?)=at?.let{TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-it)}
+    override fun connectStart(call:Call,inetSocketAddress:InetSocketAddress,proxy:Proxy){connectAt=System.nanoTime()}
+    override fun secureConnectStart(call:Call){tcpMs=since(connectAt);secureAt=System.nanoTime()}
+    override fun secureConnectEnd(call:Call,handshake:Handshake?){tlsMs=since(secureAt)}
+    override fun requestHeadersStart(call:Call){requestAt=System.nanoTime()}
+    override fun responseHeadersEnd(call:Call,response:Response){responseHeadersMs=since(requestAt)}
+}
+
+/** Share only the TLS trust configuration and standard provider session context.
+ * Templates never dispatch calls, carry a token, use an HTTP cache or acquire a
+ * grant. Each transport receives a fresh connection pool and its own gate.
+ * Disposable fixture trust identities cannot share a context with production
+ * or with a distinct fixture. TLS resumption remains subject to the platform
+ * TLS implementation and hostname verification; never a residential permit.
+ */
+internal object HomeTlsClientTemplates{
+    private val production by lazy{OkHttpClient.Builder().build()}
+    private val fixtures=java.util.WeakHashMap<HandshakeCertificates,OkHttpClient>()
+    private fun template(fixture:HandshakeCertificates?):OkHttpClient{
+        if(fixture==null)return production
+        return synchronized(fixtures){
+            fixtures.getOrPut(fixture){
+                OkHttpClient.Builder()
+                    .sslSocketFactory(fixture.sslSocketFactory(),fixture.trustManager)
+                    .build()
+            }
+        }
+    }
+    fun newBuilder(fixture:HandshakeCertificates?):OkHttpClient.Builder=
+        template(fixture).newBuilder().connectionPool(ConnectionPool(1,5,TimeUnit.SECONDS))
+}
+
 /** Standard TLS and hostname verification; gated dispatch for interactive and scheduled operations. */
 class HomeAssistantTransport internal constructor(
     private val token: CharArray,
     private val active: () -> Boolean,
     private val fixtureTls: HandshakeCertificates?,
     private val gate:RequestGate?,
+    private val diagnostic: ((HomeRequestTiming)->Unit)? = null,
 ) : HomeTransport {
     constructor(token: CharArray, active: () -> Boolean) : this(token, active, null,null)
     internal constructor(token:CharArray,active:()->Boolean,gate:RequestGate):this(token,active,null,gate)
 
+    internal companion object {
+        fun editorCapabilities(scene:ResidentialScene):SceneEditorAdapterCapability? {
+            if(scene.provider !in setOf(SceneProvider.HA,SceneProvider.MATTER_HA)||!scene.valid())return null
+            val actions=scene.steps.map{step->
+                val endpoint=HomeEndpoint.parse(scene.base,step.resource)?:return null
+                if(scene.provider==SceneProvider.MATTER_HA&&endpoint.domain!="light")return null
+                SceneEditorActionCapability(step.resource,step.on,if(endpoint.domain=="light")SceneEditorDeviceKind.LIGHT else SceneEditorDeviceKind.TV)
+            }
+            return SceneEditorAdapterCapability(scene.provider,scene.base,actions)
+        }
+        // Only execution threads are shared. Calls, credentials, TLS policy and
+        // connection pools stay local to each transport and its authority.
+        private val requestDispatcher=Dispatcher()
+    }
     private fun permitted() = active() && (gate?.allowed() ?: true)
 
     // A single native Call per request. Register cancellation before atomically
     // enqueuing it with the central grant. No TLS handshake or blocking I/O under
     // the authority monitor. A request already accepted by the OS may take effect.
     private val client by lazy {
-        OkHttpClient.Builder()
+        HomeTlsClientTemplates.newBuilder(fixtureTls)
+            .dispatcher(requestDispatcher)
+            .socketFactory(HomeLowLatencySockets)
+            .eventListenerFactory{call->call.request().tag(HomePhaseTrace::class.java)?:EventListener.NONE}
             .proxy(Proxy.NO_PROXY)
             .followRedirects(false)
             .followSslRedirects(false)
@@ -58,7 +140,8 @@ class HomeAssistantTransport internal constructor(
             .readTimeout(5, TimeUnit.SECONDS)
             .writeTimeout(5, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.SECONDS)
-            .connectionPool(ConnectionPool(0,1,TimeUnit.SECONDS))
+            // The template supplies a new pool for this transport/credential.
+            // Reuse one idle connection briefly for the read/write/readback chain.
             .addNetworkInterceptor { chain ->
                 // Even a server-requested HTTP follow-up (e.g. 503 Retry-After: 0)
                 // must never repeat a physical action.
@@ -66,19 +149,22 @@ class HomeAssistantTransport internal constructor(
                 if(!permitted() || once?.compareAndSet(false,true)!=true)throw IOException("Request not authorized")
                 chain.proceed(chain.request())
             }
-            .apply { fixtureTls?.let { sslSocketFactory(it.sslSocketFactory(),it.trustManager) } }
             .build()
     }
 
     private fun request(endpoint:HomeEndpoint,path:String,body:String?):Pair<Int,String>{
         check(permitted())
+        val trace=if(diagnostic!=null)HomePhaseTrace() else null
         val request=Request.Builder().url(endpoint.base+path)
+            .tag(HomePhaseTrace::class.java,trace)
             .header("Authorization","Bearer "+String(token))
             .header("Accept","application/json")
             .header("Cache-Control","no-store")
             .tag(AtomicBoolean::class.java,AtomicBoolean(false))
             .apply { if(body!=null)post(body.toRequestBody("application/json".toMediaType())) }
             .build()
+        val started=System.nanoTime()
+        val outcome=AtomicReference("unconfirmed")
         val call=client.newCall(request)
         val done=CountDownLatch(1)
         val result=AtomicReference<Pair<Int,String>?>(null)
@@ -86,7 +172,17 @@ class HomeAssistantTransport internal constructor(
         if(gate!=null&&watcher==null){call.cancel();error("Grant revoked")}
         try {
             val callback=object:Callback{
-                override fun onFailure(call:Call,e:IOException){done.countDown()}
+                override fun onFailure(call:Call,e:IOException){
+                    outcome.set(when(e){
+                        is java.net.SocketTimeoutException -> "timeout"
+                        is javax.net.ssl.SSLException -> "tls"
+                        is java.net.ConnectException -> "connect"
+                        is java.net.UnknownHostException -> "dns"
+                        is java.io.InterruptedIOException -> "interrupted"
+                        else -> "io"
+                    })
+                    done.countDown()
+                }
                 override fun onResponse(call:Call,response:Response){
                     try{
                         response.use { r ->
@@ -98,9 +194,9 @@ class HomeAssistantTransport internal constructor(
                                     out.toString("UTF-8")
                                 }
                             }
-                            if(permitted())result.set(r.code to value)
+                            if(permitted()){result.set(r.code to value);outcome.set("http")}
                         }
-                    }catch(_:Exception){/* No confirmation on invalid or cancelled response. */}
+                    }catch(_:Exception){outcome.set("response_invalid") /* No confirmation on invalid or cancelled response. */}
                     finally{done.countDown()}
                 }
             }
@@ -110,7 +206,18 @@ class HomeAssistantTransport internal constructor(
             check(permitted())
             return checkNotNull(result.get())
         }catch(e:InterruptedException){Thread.currentThread().interrupt();throw e}
-        finally{call.cancel();watcher?.close();client.connectionPool.evictAll()}
+        finally{
+            val live=permitted()
+            val response=result.get()
+            // A completed, closed response can return its socket to this short-lived
+            // pool. Revocation/failure always cancels and evicts; never retry a call.
+            if(!live||response==null){call.cancel();client.connectionPool.evictAll()}
+            watcher?.close()
+            val timing=HomeRequestTiming(request.method,if(live)outcome.get() else "revoked",
+                response?.first,TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started),
+                trace?.tcpMs,trace?.tlsMs,trace?.responseHeadersMs)
+            runCatching{diagnostic?.invoke(timing)}
+        }
     }
     private fun statePayload(endpoint: HomeEndpoint): JSONObject? {
         val (code, body) = request(endpoint, endpoint.statePath, null)
@@ -152,18 +259,23 @@ class HomeAssistantTransport internal constructor(
         tvSupport(statePayload(endpoint), on)
     } catch (_: Exception) { TvPowerSupport.UNAVAILABLE }
 
-    fun readPowerForScene(endpoint: HomeEndpoint, on: Boolean): Boolean? = try {
-        val row = statePayload(endpoint)
-        val state = row?.get("state") as? String
-        if (endpoint.domain == "media_player") {
-            if (tvSupport(row, on) == TvPowerSupport.SUPPORTED) TvPowerCapabilities.powerState(state.orEmpty())
-            else null
-        } else when (state) {
-            "on" -> true
-            "off" -> false
-            else -> null
-        }
-    } catch (_: Exception) { null }
+    fun observePowerForScene(endpoint:HomeEndpoint,on:Boolean):HomeObservation=try{
+        val row=statePayload(endpoint)
+        val state=row?.get("state") as? String
+        if(endpoint.domain=="media_player"){
+            when(tvSupport(row,on)){
+                TvPowerSupport.UNSUPPORTED->HomeObservation(HomeResult.UNSUPPORTED,null)
+                TvPowerSupport.UNAVAILABLE->HomeObservation(HomeResult.UNAVAILABLE,null)
+                TvPowerSupport.SUPPORTED->TvPowerCapabilities.powerState(state.orEmpty())?.let{
+                    HomeObservation(HomeResult.CONFIRMED,if(it)"on" else "off")
+                }?:HomeObservation(HomeResult.UNAVAILABLE,null)
+            }
+        }else if(state in setOf("on","off"))HomeObservation(HomeResult.CONFIRMED,state)
+        else HomeObservation(HomeResult.UNAVAILABLE,null)
+    }catch(_:Exception){HomeObservation(HomeResult.UNAVAILABLE,null)}
+
+    fun readPowerForScene(endpoint:HomeEndpoint,on:Boolean):Boolean?=
+        observePowerForScene(endpoint,on).let{if(it.result==HomeResult.CONFIRMED)it.state=="on" else null}
 
     override fun power(endpoint: HomeEndpoint, on: Boolean): Boolean = try {
         if (endpoint.domain == "media_player" && tvPowerSupport(endpoint, on) != TvPowerSupport.SUPPORTED) false

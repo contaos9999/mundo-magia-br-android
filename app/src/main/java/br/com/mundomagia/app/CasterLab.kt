@@ -52,7 +52,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         if(model.calibration==null)return null
         return if(spells==null)GestureSpellSession.physicalOfficial(authority,context,now(),.85,centralGrant,
             centralTarget?:return null,connectionToken,binding.modelScope,model.version,model)
-        else GestureSpellSession.personal(authority,context,Source.REAL,now(),.85,spells,model.version,model)
+        else GestureSpellSession.physicalPersonal(authority,context,now(),.85,centralGrant,
+            centralTarget?:return null,connectionToken,binding.modelScope,model.version,model,spells)
     }
 
     internal fun finishOfficialGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int):String?{
@@ -63,18 +64,18 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         if(!intent.matchesLink(context,connectionToken,binding.modelScope,modelVersion)){
             authority.discardPhysicalGesture(intent);return null
         }
-        if(intent.spellId in SceneSpellPolicy.supported){
+        if(intent.spellId in SceneSpellPolicy.supported||intent.personalSpell!=null){
             pendingBinding=binding;pendingModelVersion=modelVersion;pendingSceneIntent=intent
         }else authority.discardPhysicalGesture(intent)
         return intent.spellId
     }
 
     internal fun authorizeScene(intent:PhysicalGestureIntent,binding:WandBinding,scene:ResidentialScene,
-        certificate:String,verified:Boolean):ProtectedSessionAuthority.Grant?{
+        certificate:String,verified:Boolean,currentPersonal:List<PersonalSpell>?=null):ProtectedSessionAuthority.Grant?{
         val version=pendingModelVersion?:return null
         if(pendingSceneIntent!==intent||pendingBinding!=binding||busy||capturing||imuStream!=ImuStream.STOPPED||imuWrite!=null||
             !gestureLinkActive(binding.profileId,connectionToken)){discardSceneIntent(intent);return null}
-        val next=authority.handoffPhysicalScene(intent,scene,certificate,connectionToken,binding.modelScope,version,verified,true,System.currentTimeMillis())
+        val next=authority.handoffPhysicalScene(intent,scene,certificate,connectionToken,binding.modelScope,version,verified,true,System.currentTimeMillis(),personalEnabled=intent.personalSpell!=null,currentPersonal=currentPersonal)
         discardSceneIntent(intent)
         if(next==null)return null
         // Authority already replaced the old grant. Keep the same BLE link only
@@ -85,6 +86,11 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         expiry?.let(main::removeCallbacks);expiry=null
         if(observedLink?.fence?.live()!=true||!transportLive()||authority.decisionForContext(next,ProtectedScope.RESIDENTIAL_SCENE,checkNotNull(centralTarget),centralContext)!=PolicyDecision.ALLOW){revoke();return null}
         return next
+    }
+
+    internal fun revalidatePersonalCatalogue(rows:List<PersonalSpell>?){
+        val current=sceneGrant?:return
+        if(!authority.revalidatePersonalScene(current,true,rows)&&sceneGrant===current)revoke()
     }
 
     internal fun finishScene(grant:ProtectedSessionAuthority.Grant){

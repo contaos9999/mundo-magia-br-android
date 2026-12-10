@@ -57,8 +57,9 @@ def restore(editorial, out):
     pr = event["pull_request"]
     head, base = pr["head"], pr["base"]
     require(head["repo"]["full_name"] == base["repo"]["full_name"] == REPO
-            and head["ref"] == "feat/mmbr-phase05-essential" and base["ref"] == "feat/mmbr-phase03-transport"
-            and "ci:full" not in {x["name"] for x in pr["labels"]}, "unexpected F05 scope")
+            and head["ref"] in {"feat/mmbr-phase05-essential", "feat/mmbr-phase06-home"}
+            and base["ref"] == "feat/mmbr-phase03-transport"
+            and "ci:full" not in {x["name"] for x in pr["labels"]}, "unexpected phase scope")
     require(not out.exists(), "destination must not exist")
     require(subprocess.check_output(["git","hash-object","scripts/build_offline_narration.py"], text=True).strip() == GENERATOR, "generator changed")
     run = api("/actions/runs/"+str(RUN))
