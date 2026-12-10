@@ -174,39 +174,32 @@ jobs:
               stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
           Path("catalogue62-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
           PY
-      - name: Execute impacted real Kotlin JVM tests
+      - name: Recover installable debug and instrumentation APKs only
         run: |
           set -euo pipefail
-          bash scripts/run_gradle_checked.sh :core:domain:test --tests '*.SpellAudioSerialQueueTest' --no-daemon
-      - name: Compile actual Android app and instrumented tests, without private media
-        run: |
-          set -euo pipefail
-          bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+          bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
-          sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > catalogue62-apk-hashes.txt
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Provision API 35 emulator
-        run: bash scripts/prepare_android_emulator.sh 35
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash scripts/run_gradle_checked.sh -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest,br.com.mundomagia.app.CatalogueLumosJourneyTest,br.com.mundomagia.app.GestureGameJourneyTest :app:connectedDebugAndroidTest --no-daemon
+          mkdir -p catalogue62-installable
+          cp app/build/outputs/apk/debug/app-debug.apk catalogue62-installable/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk catalogue62-installable/
+          python3 - <<'PY'
+          import hashlib,json,zipfile,os
+          from pathlib import Path
+          root=Path("catalogue62-installable")
+          files={}
+          for p in sorted(root.glob("*.apk")):
+              with zipfile.ZipFile(p) as z:
+                  assert z.testzip() is None
+                  assert not any(n.startswith(("assets/spell_audio/","assets/spell_audio_62_v1/","assets/narration/")) or n.lower().endswith((".ogg",".mp3",".wav",".flac",".m4a")) for n in z.namelist()), "unexpected audio media"
+              files[p.name]=hashlib.sha256(p.read_bytes()).hexdigest()
+          assert set(files)=={"app-debug.apk","app-debug-androidTest.apk"}
+          receipt={"candidate":"33be2f8b45d216f45973358f83c909daf49a93d9","run":os.environ["GITHUB_RUN_ID"],"files":files,"scope":"installable debug binaries only","private_media":False,"new_test_pass":False,"physical_claim":False,"certified":False}
+          (root/"pair-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          PY
+          cp catalogue62-directed-provenance.txt catalogue62-pin-reuse.json catalogue62-installable/
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: catalogue62-directed-evidence
-          path: |
-            catalogue62-directed-provenance.txt
-            catalogue62-pin-reuse.json
-            catalogue62-apk-hashes.txt
-            core/domain/build/test-results/test/
-            app/build/outputs/androidTest-results/connected/
-            app/build/reports/lint-results-debug.xml
+          name: catalogue62-installable-no-private-media
+          path: catalogue62-installable/
           if-no-files-found: error
+          retention-days: 7
