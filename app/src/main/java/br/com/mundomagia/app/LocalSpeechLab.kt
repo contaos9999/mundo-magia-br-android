@@ -65,7 +65,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             if(!soundAllowed||authority.decisionForLocalContext(next.context)!=PolicyDecision.LOCAL_ONLY||
                 next.stillLive?.invoke()==false)continue
             playSpell(next.record,next.context,next.issuedAt,next.stillLive)
-            return
+            if(activeConfirmation)return
         }
         main.removeCallbacks(queueExpiry)
     }

@@ -26,6 +26,7 @@ import kotlinx.coroutines.CancellationException
     var saving by remember(spell.id,profileId){mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     var progress by remember(spell.id,profileId){mutableIntStateOf(0)}
+    var recognizedGeneration by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
     var status by remember(spell.id,profileId){mutableStateOf("Escolha iniciar para praticar.")}
     val currentEpoch by rememberUpdatedState(stopEpoch)
     fun close(){practice?.cancel();practice=null;session=null;original=null;attemptId=null}
@@ -38,7 +39,7 @@ import kotlinx.coroutines.CancellationException
         if(context==null||id==null||!live(context)){
             progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
         }
-        active.confirmedAudio(authority,context,recognizedAt)?.let{speech.confirmGesture(it)}
+        active.confirmedAudio(authority,context,recognizedAt)?.let{recognizedGeneration=context.generation;speech.confirmGesture(it)}
         saving=true;status="Registrando treino local."
         scope.launch{
             try{
@@ -62,7 +63,7 @@ import kotlinx.coroutines.CancellationException
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual")}
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}){Text("Ouvir instruções do Aprendiz")}
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving,onClick={
-        onStopAll();progress=0
+        recognizedGeneration=null;onStopAll();progress=0
         val context=authority.securityContext()
         if(!live(context)){close();status="Sessão indisponível.";return@Button}
         val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input,context,authority)
@@ -107,4 +108,5 @@ import kotlinx.coroutines.CancellationException
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}){Text("Cancelar prática do feitiço")}
     }
     Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(recognizedGeneration==stopEpoch)CanonicalSpellVisualFeedback(spell.id)
 }

@@ -26,6 +26,8 @@ import kotlinx.coroutines.delay
         var guideId by remember { mutableStateOf<String?>(null) }
         var count by remember { mutableIntStateOf(0) }
         var status by remember { mutableStateOf("") }
+        var recognizedId by remember { mutableStateOf<String?>(null) }
+        var recognizedGeneration by remember { mutableStateOf<Int?>(null) }
         val currentEnabled by rememberUpdatedState(enabled)
 
         fun clear() {
@@ -60,6 +62,7 @@ import kotlinx.coroutines.delay
                 }
             }
             OutlinedButton(enabled = enabled, onClick = {
+                recognizedId=null;recognizedGeneration=null
                 onStopAll()
                 val original = authority.securityContext()
                 attempt = if (original.profileId == profile) {
@@ -95,12 +98,16 @@ import kotlinx.coroutines.delay
                 if (result != null && original != null && currentEnabled &&
                     authority.decisionForLocalContext(original) == PolicyDecision.LOCAL_ONLY
                 ) {
-                    event?.audioReceipt?.takeIf{it.spellId==result&&it.context==original}?.let{speech?.confirmGesture(it)}
+                    event?.audioReceipt?.takeIf{it.spellId==result&&it.context==original}?.let{
+                        recognizedId=result;recognizedGeneration=original.generation
+                        speech?.confirmGesture(it)
+                    }
                     onAnswer(result, original)
                 }
             }) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
         if (status.isNotEmpty()) Text(status)
+        if(recognizedGeneration==stopEpoch)recognizedId?.let{CanonicalSpellVisualFeedback(it)}
     }
 }

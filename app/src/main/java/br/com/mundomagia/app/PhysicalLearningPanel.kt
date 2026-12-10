@@ -48,6 +48,8 @@ import java.util.Locale
     val currentEpoch by rememberUpdatedState(stopEpoch)
     var busy by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("Modelo físico experimental, somente diagnóstico.")}
+    var recognizedOfficialId by remember(connection){mutableStateOf<String?>(null)}
+    var recognizedGeneration by remember(connection){mutableStateOf<Int?>(null)}
     val vault=remember(binding.modelScope){PhysicalModelVault(context,binding.modelScope)}
     LaunchedEffect(Unit){try{profiles=LocalDatabase.get(context).dao().profiles()}catch(e:CancellationException){throw e}catch(_:Exception){}}
     LaunchedEffect(vault) {
@@ -210,9 +212,11 @@ import java.util.Locale
             }
         }) { Text("Finalizar movimento") }
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0, onClick = {
+            recognizedOfficialId=null;recognizedGeneration=null
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {
                 model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version){receipt->
+                    recognizedOfficialId=receipt.spellId;recognizedGeneration=receipt.context.generation
                     speech.confirmGesture(receipt){lab.connectionToken==connection&&lab.kind==CasterKind.WAND&&lab.subscribed}
                 } }
             }
@@ -227,5 +231,7 @@ import java.util.Locale
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
     Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
+        recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
     ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)
 }
