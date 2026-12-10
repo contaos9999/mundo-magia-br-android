@@ -14,7 +14,7 @@ class VirtualSpellInput(private val profile:String,private val step:String,priva
 object AdventureSpellChoices{
     /** Exact canonical label only: branching descriptive choices stay explicit buttons. */
     fun options(node:AdventureNode):Map<String,Int>{
-        val choices=node.choices.mapIndexedNotNull{i,c->SpellBook.entries.singleOrNull{it.name==c.label}?.id?.let{it to i}}
+        val choices=node.choices.mapIndexedNotNull{i,c->SpellBook.entries.singleOrNull{it.name==c.label}?.id?.takeIf{CanonicalSpellPolicy.find(it)?.storyEffectAllowed==true}?.let{it to i}}
         return choices.groupBy{it.first}.filterValues{it.size==1}.mapValues{it.value.single().second}
     }
 }
