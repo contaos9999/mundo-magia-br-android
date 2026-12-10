@@ -29,7 +29,7 @@ class GestureSpellSessionTest {
         return started + 900 + (steps.size - 1) * 1_200L
     }
 
-    @Test fun all52SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization() {
+    @Test fun all62SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization() {
         assertEquals(62, CatalogueGuides.entries.size)
         assertEquals(62, CatalogueGuides.entries.values.toSet().size)
         val finishing = mutableListOf<Long>()
@@ -57,7 +57,7 @@ class GestureSpellSessionTest {
             " sequence_p95_ns=" + percentile(processing, .95) + " allocated_bytes=" + (allocated ?: "unavailable"))
         results.groupingBy { (expected, actual) -> expected + "," + (actual ?: "unknown") }.eachCount()
             .forEach { (pair, count) -> println("GESTURE_CONFUSION " + pair + "," + count) }
-        assertEquals(104, results.size)
+        assertEquals(124, results.size)
         assertTrue(results.all { (expected, actual) -> expected == actual }, results.toString())
     }
 
