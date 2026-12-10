@@ -65,7 +65,7 @@ import kotlinx.coroutines.CancellationException
         onStopAll();progress=0
         val context=authority.securityContext()
         if(!live(context)){close();status="Sessão indisponível.";return@Button}
-        val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input,context)
+        val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input,context,authority)
         if(next==null){close();status="Catálogo indisponível ou incompatível.";return@Button}
         original=context;session=context.generation;attemptId=next.attemptId
         practice=next

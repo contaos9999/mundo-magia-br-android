@@ -21,10 +21,14 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
         this(spellId,profileId,started,input,TrajectoryRecognizer::recognize)
     companion object{
         fun open(delivery:SpellCatalogDelivery?,expectedId:String,profileId:String,started:Long,input:CatalogueInput,
-            audioContext:SecurityContext?=null):CataloguePractice?{
+            audioContext:SecurityContext?=null,audioAuthority:ProtectedSessionAuthority?=null):CataloguePractice?{
             if(delivery?.compatible(expectedId)!=true||profileId.isBlank()||started<0||
-                (audioContext!=null&&audioContext.profileId!=profileId))return null
-            return CataloguePractice(delivery.spell.id,profileId,started,input).also{it.audioContext=audioContext}
+                ((audioContext==null)!=(audioAuthority==null))||
+                (audioContext!=null&&(audioContext.profileId!=profileId||
+                    audioAuthority?.decisionForLocalContext(audioContext)!=PolicyDecision.LOCAL_ONLY)))return null
+            return CataloguePractice(delivery.spell.id,profileId,started,input).also{
+                it.audioContext=audioContext;it.audioAuthority=audioAuthority
+            }
         }
     }
     val attemptId=java.util.UUID.randomUUID().toString()
@@ -34,6 +38,7 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
     private var closed=false
     private var lastAcceptedAt:Long?=null
     private var audioContext:SecurityContext?=null
+    private var audioAuthority:ProtectedSessionAuthority?=null
     private var audioReceiptIssued=false
     val expected get()=steps.getOrNull(completedSteps)
     fun cancel(){closed=true}
@@ -54,12 +59,13 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
 
     /** Only the completed TRACE path can mint an audio receipt, bound to the opening context. */
     fun confirmedAudio(authority:ProtectedSessionAuthority,context:SecurityContext,now:Long):GestureAudioReceipt? =
-        synchronized(authority){
-            if(authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY)return@synchronized null
-            synchronized(this){
-                val accepted=lastAcceptedAt?:return@synchronized null
+        synchronized(authority) authorityLock@{
+            if(audioAuthority!==authority||authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY)
+                return@authorityLock null
+            synchronized(this) practiceLock@{
+                val accepted=lastAcceptedAt?:return@practiceLock null
                 if(audioReceiptIssued||audioContext!=context||completedTrace(profileId)==null||
-                    now<accepted||now-accepted>SpellAudioEventGate.MAX_AGE_MS)return@synchronized null
+                    now<accepted||now-accepted>SpellAudioEventGate.MAX_AGE_MS)return@practiceLock null
                 audioReceiptIssued=true
                 GestureAudioReceipt(spellId,attemptId,accepted,context,authority)
             }

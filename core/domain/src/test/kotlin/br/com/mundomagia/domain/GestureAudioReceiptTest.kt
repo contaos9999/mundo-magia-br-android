@@ -48,7 +48,7 @@ class GestureAudioReceiptTest {
     @Test fun guideButtonsCancellationAndPartialTraceCannotProduceReceipt(){
         val a=ProtectedSessionAuthority{10000L};a.bindProfile("profile")
         val ctx=a.securityContext()
-        fun guide(id:String,input:CatalogueInput)=assertNotNull(CataloguePractice.open(CatalogueGuides.deliver(id),id,"profile",8000,input,ctx))
+        fun guide(id:String,input:CatalogueInput)=assertNotNull(CataloguePractice.open(CatalogueGuides.deliver(id),id,"profile",8000,input,ctx,a))
         val choice=guide("lumos",CatalogueInput.STEP_CHOICE)
         assertEquals(CataloguePracticeResult.COMPLETED,choice.choose(LabGesture.UP,"profile",10000))
         assertNull(choice.confirmedAudio(a,ctx,10000))
@@ -58,6 +58,8 @@ class GestureAudioReceiptTest {
         assertNull(partial.confirmedAudio(a,ctx,10000))
         val trace=guide("lumos",CatalogueInput.TRACE)
         assertEquals(CataloguePracticeResult.COMPLETED,trace.submit(TrajectoryRecognizer.fixture(LabGesture.UP,"profile",10000),10000,.85))
+        val other=ProtectedSessionAuthority{10000L};other.bindProfile("profile")
+        assertNull(trace.confirmedAudio(other,other.securityContext(),10000))
         val r=assertNotNull(trace.confirmedAudio(a,ctx,10000))
         assertNull(trace.confirmedAudio(a,ctx,10000))
         assertEquals("lumos",SpellAudioEventGate().accept(r,a,10000)?.spell?.id)
