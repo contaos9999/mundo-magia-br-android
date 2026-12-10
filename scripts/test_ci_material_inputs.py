@@ -274,6 +274,86 @@ class Tests(unittest.TestCase):
             "scope":"counterfactual input equivalence and two authentic reports; no omitted job is counted as new PASS"
         },indent=2)+"\n")
 
+    def test_selective_retry_job_identity(self):
+        from ci_incremental import select_retry_jobs
+        run={"id":1,"head_sha":"a"*40,"path":".github/workflows/ci-specialized.yml"}
+        def job(name,attempt,identifier,start,end,conclusion="success"):
+            return {"name":"matter-android-sdk / "+name,"run_id":1,"head_sha":"a"*40,
+                    "run_attempt":attempt,"id":identifier,"status":"completed","conclusion":conclusion,
+                    "started_at":start,"completed_at":end,"steps":[]}
+        a=job("java-deps",1,10,"2026-12-10T01:00:00Z","2026-12-10T01:01:00Z")
+        b=job("package-and-load",1,11,"2026-12-10T01:02:00Z","2026-12-10T01:03:00Z","failure")
+        carried=dict(a,id=12,run_attempt=2)
+        recovered=job("package-and-load",2,13,"2026-12-10T02:00:00Z","2026-12-10T02:01:00Z")
+        def select(second):
+            return select_retry_jobs([[a,b],second],run,"matter-android-sdk",
+                                     {"java-deps","package-and-load"},
+                                     lab_jobs(run,"matter-android-sdk",second))
+        self.assertEqual({n:j["id"] for n,j in select([carried,recovered]).items()},
+                         {"java-deps":10,"package-and-load":13})
+        for second in ([dict(carried,steps=[{"name":"mutated"}]),recovered],
+                       [carried,dict(recovered,head_sha="b"*40)],
+                       [carried,dict(recovered,conclusion="failure")],
+                       [carried,dict(recovered,started_at=b["started_at"])],
+                       [carried,recovered,recovered]):
+            with self.assertRaises(ValueError):
+                select(second)
+
+    def test_retry_xml_fails_closed(self):
+        import io,zipfile
+        from ci_incremental import verify_retry_xml
+        name="app/build/outputs/androidTest-results/connected/debug/test.xml"
+        good='<testsuite tests="1" failures="0" errors="0" skipped="0"><testcase classname="br.com.mundomagia.app.PackagedNarrationTest" name="everyCanonicalClipIsPackagedAndPlaybackIsRevocable"/></testsuite>'
+        for payload,ok in ((good,True),(good.replace('failures="0"','failures="1"'),False),
+                           (good.replace("everyCanonicalClipIsPackagedAndPlaybackIsRevocable","unrelated"),False),
+                           (good.replace('tests="1"','tests="2"'),False)):
+            buf=io.BytesIO()
+            with zipfile.ZipFile(buf,"w") as z:z.writestr(name,payload)
+            with zipfile.ZipFile(buf) as z:
+                if ok:self.assertEqual(verify_retry_xml(z,"offline-narration"),1)
+                else:
+                    with self.assertRaises(ValueError):verify_retry_xml(z,"offline-narration")
+
+    def test_actual_f06_specialized_retry_provenance(self):
+        if not os.getenv("MMB_POST_F06_RETRY_AUDIT"):
+            self.skipTest("post-F06 retry staging audit only")
+        from ci_incremental import (api,recover_retry_material,checkout_proof,artifacts_valid,
+                                    historical_selective_proof,verify_dependency_report)
+        head="72aa454f9d12ba1d262dded476c07213583d2c26"
+        base="3a4399a040206a43a2cf736222f529f4a33855cb"
+        ctx=(26,"feat/mmbr-phase06-home","feat/mmbr-phase03-transport",head,base)
+        output={}
+        for lab,rid,selective in (("matter-android-sdk",48434240132,False),
+                                  ("offline-narration",48434240132,False),
+                                  ("historical-upgrade",48434240132,True),
+                                  ("security",48434240267,False)):
+            run=api("/actions/runs/"+str(rid))
+            self.assertEqual(run["head_sha"],head)
+            self.assertEqual(run["run_attempt"],2)
+            result=api(f"/actions/runs/{rid}/jobs?filter=latest&per_page=100")
+            self.assertEqual(result["total_count"],len(result["jobs"]))
+            latest=lab_jobs(run,lab,result["jobs"])
+            inventory=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+            self.assertEqual(inventory["total_count"],len(inventory["artifacts"]))
+            jobs,rows=recover_retry_material(run,lab,latest,inventory["artifacts"],ctx,selective)
+            proof=checkout_proof(run,jobs,lab,26,base)
+            self.assertIsNotNone(proof)
+            self.assertEqual(proof["checkout"],"dd33ad92f831f2124686f8bd87feb0a3387a6cb3")
+            if selective:
+                self.assertTrue(historical_selective_proof(run,jobs,rows,proof,ctx,retry_verified=True))
+                self.assertEqual(next(a["id"] for a in rows if a["name"]=="historical-reused-cv-provenance"),16360781313)
+            else:
+                self.assertTrue(artifacts_valid(lab,rows,jobs))
+            if lab=="matter-android-sdk":
+                self.assertEqual(next(a["id"] for a in rows if a["name"]=="embedded-sdk-evidence"),16362535050)
+                self.assertEqual(next(j["id"] for j in jobs if j["name"]=="java-deps"),148768812079)
+            if lab=="security":self.assertTrue(verify_dependency_report(run,jobs,rows))
+            output[lab]={"run":rid,"checkout":proof["checkout"],
+                         "jobs":[{"id":j["id"],"name":j["name"],"attempt":j["run_attempt"]} for j in jobs],
+                         "artifacts":[{"id":a["id"],"name":a["name"],"digest":a["digest"]} for a in rows],
+                         "material_pass":False}
+        Path("post-f06-retry-audit.json").write_text(json.dumps(output,indent=2)+"\n")
+
     def test_workflow_topology(self):
         root=Path(__file__).resolve().parents[1]/".github/workflows"
         router=(root/"ci-specialized.yml").read_text()

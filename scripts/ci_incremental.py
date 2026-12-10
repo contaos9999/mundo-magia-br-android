@@ -310,19 +310,194 @@ def android_retry_artifacts(run,jobs,inventory,proof):
         raise ValueError("recovered Android inventory invalid")
     return recovered
 
+def select_retry_jobs(history,run,lab,wanted,latest):
+    """GitHub may repeat a successful job with a new ID but unchanged times.
+    Resolve actual execution, not latest ID or the latest same-named ZIP."""
+    from fetch_case_evidence import time,signature
+    selected={}
+    for attempt,raw_jobs in enumerate(history,1):
+        seen=set()
+        for job in lab_jobs(run,lab,raw_jobs):
+            name=job["name"]
+            if name not in wanted:
+                continue
+            if (name in seen or job["run_id"]!=run["id"] or job["head_sha"]!=run["head_sha"]
+                or job["run_attempt"]!=attempt or job["status"]!="completed"
+                or not job["started_at"] or not job["completed_at"]
+                or time(job["started_at"])>time(job["completed_at"])):
+                raise ValueError("invalid retry job identity")
+            seen.add(name)
+            previous=selected.get(name)
+            if previous and job["started_at"]==previous["started_at"]:
+                if signature(job)!=signature(previous):
+                    raise ValueError("inconsistent carried retry job")
+                continue
+            if previous and time(job["started_at"])<=time(previous["completed_at"]):
+                raise ValueError("overlapping retry jobs")
+            selected[name]=job
+    if set(selected)!=set(wanted) or any(j["conclusion"]!="success" for j in selected.values()):
+        raise ValueError("missing or failed latest actual producer")
+    current=[j for j in latest if j["name"] in wanted]
+    if (len(current)!=len(wanted) or {j["name"] for j in current}!=set(wanted)
+        or any(signature(j)!=signature(selected[j["name"]]) for j in current)):
+        raise ValueError("retry history disagrees with latest job inventory")
+    return selected
+
+def retry_artifact_mapping(lab,ctx,selective_historical=False):
+    if lab=="security":
+        return {"dependency-scan":("security-dependency-report",)}
+    if lab=="offline-narration":
+        return {"generate-and-verify":("offline-narration-evidence",)}
+    if lab=="matter-android-sdk":
+        return {
+            "java-deps":("matter-java-dependencies",),
+            "upstream (arm64, arm64-v8a)":("matter-sdk-arm64-v8a",),
+            "upstream (x64, x86_64)":("matter-sdk-x86_64",),
+            "virtual-sdk-x64":("matter-virtual-native-emulator-only",),
+            "attestation-evidence":("matter-production-paa-review",),
+            "package-and-load":("embedded-sdk-evidence",),
+        }
+    if lab=="historical-upgrade":
+        # Only the already supported 15+8 union. A different migration
+        # topology must be reviewed separately, never inferred from names.
+        if not selective_historical or not historical_selective_scope(ctx):
+            raise ValueError("unreviewed historical retry scope")
+        pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
+        current=[p for p in pairs if p["to"]=="current"]
+        expected={"HEAD-"+str(i) for i in range(6)}|{"HEAD-ADVANCED","HEAD-PHASE04"}
+        if len(pairs)!=23 or len(current)!=8 or {p["id"] for p in current}!=expected:
+            raise ValueError("historical retry inventory changed")
+        result={"build-versions":("historical-test-apks-not-for-distribution","historical-reused-cv-provenance")}
+        result.update({"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")":
+                       ("historical-upgrade-"+p["id"],) for p in current})
+        return result
+    raise ValueError("unsupported retry lab")
+
+def verified_retry_uploads(run,job,names,inventory):
+    from fetch_case_evidence import time
+    with tempfile.TemporaryDirectory() as tmp:
+        path=Path(tmp)/"job.log"
+        api("/actions/jobs/"+str(job["id"])+"/logs",path)
+        log=path.read_text(errors="replace").splitlines()
+    windows=[(time(s["started_at"]),time(s["completed_at"])+timedelta(seconds=1))
+             for s in job["steps"] if s["name"]=="Run actions/upload-artifact@v4"
+             and s["status"]=="completed" and s["conclusion"]=="success"]
+    result=[]
+    for name in names:
+        pattern=re.compile(r"(\S+) Artifact "+re.escape(name)+r" has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
+        hits=[m for line in log if (m:=pattern.fullmatch(line))]
+        if len(hits)!=1:
+            raise ValueError("missing or duplicate retry upload")
+        stamp,size,aid=hits[0].groups()
+        size,aid=int(size),int(aid)
+        if not any(start<=time(stamp)<end for start,end in windows):
+            raise ValueError("retry upload outside successful step")
+        row=inventory[aid]
+        meta=api("/actions/artifacts/"+str(aid))
+        keys=("id","name","size_in_bytes","expired","digest","workflow_run","created_at")
+        if any(meta.get(k)!=row.get(k) for k in keys):
+            raise ValueError("retry artifact metadata mismatch")
+        origin=meta["workflow_run"]
+        if (meta["name"]!=name or meta["expired"] or not DIGEST.fullmatch(meta.get("digest") or "")
+            or meta["size_in_bytes"]!=size or not 0<size<=256*1024*1024
+            or origin["id"]!=run["id"] or origin["head_sha"]!=run["head_sha"]
+            or origin["repository_id"]!=run["repository"]["id"]
+            or not time(job["started_at"])<=time(meta["created_at"])<=time(job["completed_at"])+timedelta(seconds=1)):
+            raise ValueError("retry artifact identity mismatch")
+        result.append(row)
+    return result
+
+def verify_retry_xml(z,lab):
+    import xml.etree.ElementTree as ET
+    names=safe_entries(z)
+    reports=[n for n in names if n.endswith(".xml") and "/androidTest-results/connected/" in n]
+    seen={}
+    for name in reports:
+        if z.getinfo(name).file_size>8*1024*1024:
+            raise ValueError("retry XML too large")
+        suite=ET.fromstring(z.read(name))
+        if suite.tag!="testsuite" or int(suite.get("tests","0"))<=0:
+            raise ValueError("missing retry instrumented tests")
+        if any(suite.get(k)!="0" for k in ("failures","errors","skipped")):
+            raise ValueError("retry suite did not fully pass")
+        cases=suite.findall("testcase")
+        if len(cases)!=int(suite.get("tests")) or any(list(suite.iter(k)) for k in ("failure","error","skipped")):
+            raise ValueError("retry XML counts do not match")
+        for case in cases:
+            key=(case.get("classname"),case.get("name"))
+            if not all(key) or key in seen:
+                raise ValueError("duplicate or unidentified retry case")
+            seen[key]=True
+    if lab=="offline-narration":
+        if not any(c.endswith(".PackagedNarrationTest") and m=="everyCanonicalClipIsPackagedAndPlaybackIsRevocable" for c,m in seen):
+            raise ValueError("missing packaged narration proof")
+    elif lab=="matter-android-sdk":
+        if not any(c.endswith(".EmbeddedMatterSdkTest") for c,m in seen):
+            raise ValueError("missing embedded Matter proof")
+        if not any(c.endswith(".NativeMatterVirtualInteropTest") and m=="commissionReadControlAndRemoveActualSoftwareLight" for c,m in seen):
+            raise ValueError("missing real software-light proof")
+    else:
+        raise ValueError("unknown retry XML scope")
+    return len(seen)
+
+def recover_retry_material(run,lab,latest,rows,ctx,selective_historical=False):
+    attempt=run.get("run_attempt")
+    if (not isinstance(attempt,int) or not 2<=attempt<=20 or run.get("status")!="completed"
+        or run.get("head_repository",{}).get("full_name")!=REPO
+        or run.get("repository",{}).get("full_name")!=REPO
+        or run.get("path") not in workflow_sources(lab)
+        or not SHA.fullmatch(run.get("head_sha",""))):
+        raise ValueError("unsupported retry identity")
+    mapping=retry_artifact_mapping(lab,ctx,selective_historical)
+    if any(is_material_job(lab,j["name"]) and j["name"] not in mapping for j in latest):
+        raise ValueError("unknown material retry job")
+    history=[]
+    for n in range(1,attempt+1):
+        page=api(f"/actions/runs/{run['id']}/attempts/{n}/jobs?per_page=100")
+        if page["total_count"]!=len(page["jobs"]):
+            raise ValueError("incomplete retry history")
+        history.append(page["jobs"])
+    jobs=select_retry_jobs(history,run,lab,mapping,latest)
+    by_id={a["id"]:a for a in rows}
+    if len(by_id)!=len(rows):
+        raise ValueError("duplicate retry artifact IDs")
+    selected=[]
+    for name,job in jobs.items():
+        selected.extend(verified_retry_uploads(run,job,mapping[name],by_id))
+    if len({a["id"] for a in selected})!=len(selected):
+        raise ValueError("retry artifact used by multiple producers")
+    # Historical receipt ZIPs are checked by historical_selective_proof,
+    # and the dependency ZIP by verify_dependency_report. The historical
+    # APK payload is not executed/restored: authenticate its exact upload.
+    # For the other two labs check raw archive bytes, including test XML.
+    if lab in {"matter-android-sdk","offline-narration"}:
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)/"retry.zip"
+            for a in selected:
+                api("/actions/artifacts/"+str(a["id"])+"/zip",archive)
+                if archive.stat().st_size!=a["size_in_bytes"]:
+                    raise ValueError("retry archive size mismatch")
+                with checked_zip(archive,a["digest"][7:]) as z:
+                    safe_entries(z)
+                    if a["name"] in {"embedded-sdk-evidence","offline-narration-evidence"}:
+                        verify_retry_xml(z,lab)
+    return list(jobs.values()),selected
+
 def historical_selective_scope(ctx):
     return (ctx[:3] == (25,"feat/mmbr-phase05-essential","feat/mmbr-phase03-transport")
             or (isinstance(ctx[0],int) and ctx[0]>0 and
                 ctx[1:3] == ("feat/mmbr-phase06-home","feat/mmbr-phase03-transport")))
 
-def historical_selective_proof(run, jobs, artifacts, proof, ctx):
+def historical_selective_proof(run, jobs, artifacts, proof, ctx, retry_verified=False):
     """F05/F06 union of 15 verified original CVs and eight new APK paths.
     Never accept a partial campaign solely because its matrix was smaller.
     The generic full-lab requirement stays unchanged for all other scopes.
     """
     if (not historical_selective_scope(ctx)
         or run.get("path") != ".github/workflows/ci-specialized.yml"
-        or run.get("status") != "completed" or run.get("run_attempt") != 1):
+        or run.get("status") != "completed"
+        or (run.get("run_attempt") != 1 and not (retry_verified and isinstance(run.get("run_attempt"),int)
+                                                and 2<=run["run_attempt"]<=20))):
         return False
     from verify_historical_cv_reuse import ARTIFACTS, RUN, SOURCE, read_receipt
     manifest=json.loads(Path("docs/auditoria/historical_versions.json").read_text())
@@ -596,13 +771,28 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
             if diagnostics is not None: diagnostics["reason"]="DEPENDENCY_EVIDENCE_EXPIRED"
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
+        rows=artifacts["artifacts"]
+        retry_verified=False
+        if (run.get("run_attempt",1)>1 and lab in {"security","offline-narration","matter-android-sdk","historical-upgrade"}):
+            if artifacts["total_count"]!=len(rows):
+                raise ValueError("incomplete retry artifact inventory")
+            try:
+                jobs,rows=recover_retry_material(run,lab,jobs,rows,ctx,selective_historical)
+                retry_verified=True
+                if diagnostics is not None:
+                    diagnostics["retry_provenance_verified"]=True
+            except (ValueError,KeyError,TypeError,RuntimeError,subprocess.SubprocessError) as exc:
+                record_rejection(diagnostics,"RETRY_PROVENANCE_UNVERIFIED",run)
+                if block_failures:
+                    if diagnostics is not None: diagnostics.update(reason="RETRY_PROVENANCE_UNVERIFIED",blocking_run=rid,error_type=type(exc).__name__)
+                    break
+                continue
         proof=checkout_proof(run,jobs,lab,ctx[0],ctx[4])
         if not proof:
             if block_failures:
                 if diagnostics is not None: diagnostics.update(reason="CHECKOUT_UNVERIFIED",blocking_run=rid)
                 break
             continue
-        rows=artifacts["artifacts"]
         if artifacts["total_count"]==len(rows) and lab=="android" and not artifacts_valid(lab,rows,jobs):
             # A successful audit on a retry can prove the exact historical
             # artifact IDs. Any ambiguity or verification failure stays closed.
@@ -614,7 +804,7 @@ def producers(lab, ctx, block_failures=False, diagnostics=None):
                 if diagnostics is not None:
                     diagnostics["retry_provenance_error"]=type(exc).__name__
         if selective_historical:
-            valid = artifacts["total_count"]==len(artifacts["artifacts"]) and historical_selective_proof(run,jobs,rows,proof,ctx)
+            valid = artifacts["total_count"]==len(artifacts["artifacts"]) and historical_selective_proof(run,jobs,rows,proof,ctx,retry_verified=retry_verified)
             if valid and diagnostics is not None:
                 diagnostics["historical_union_verified"]={"reused_original":15,"executed_current":8}
         else:

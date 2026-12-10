@@ -54,6 +54,17 @@ jobs:
           name: post-f06-impact-audit
           path: post-f06-impact-audit.json
           if-no-files-found: error
+      - name: Prove actual successful producer identity after F06 selective recovery
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: MMB_POST_F06_RETRY_AUDIT=true python3 scripts/test_ci_material_inputs.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref == 'refs/heads/staging/ci-impact-post-f06' }}
+        with:
+          name: post-f06-retry-audit
+          path: post-f06-retry-audit.json
+          if-no-files-found: error
       - run: python3 -m py_compile scripts/ci_incremental.py
       - name: Parse workflow YAML syntax
         run: ruby -e 'require "yaml"; ARGV.each { |f| YAML.parse_file(f) }' .github/workflows/*.yml
