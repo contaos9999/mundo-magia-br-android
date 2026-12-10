@@ -130,8 +130,24 @@
       "candidate": "33be2f8b45d216f45973358f83c909daf49a93d9",
       "harness": "7ba093e89b0be71fde3a0ffdf8c0720bcf208f7c",
       "run": 48580001630,
-      "status": "in_progress",
-      "scope": "recover missing APK files only; no tests repeated, no private media"
+      "status": "SUCCESS_AUTHENTICATED",
+      "scope": "recover missing APK files only; no tests repeated, no private media",
+      "job": 149270832684,
+      "artifact": 16422067666,
+      "archiveSha256": "7b59609ecc3304ebf96786a592eb969dc7070b18a2f39ee29de14622f69dd3c3",
+      "pairReceiptSha256": "5c19846f3bb8f406c251a037ede3d38f8307ea4bb3b9052b586024b868fd2053",
+      "appSha256": "6788b50629af4a9456a563f1cc7c46a37c0839e847943d25089329424287e8b9",
+      "testSha256": "227e4e6b88d16eb5579311c953744ab7ebb9f46544e7500b764c4e8dc1ead734",
+      "privateLabKitSha256": "eb851fbf819c561b03df34edea40c1f5bc277be98c7969172325758c4602dfd0",
+      "privateMedia": false,
+      "crcVerified": true,
+      "preflightReceiptVerified": true,
+      "newTestPass": false
+    },
+    "successiveGestureUiLimit": {
+      "status": "PENDING",
+      "finding": "VirtualSpellInputPanel and CataloguePracticePanel call onStopAll when starting new local attempts; MainActivity revokes the context and stops audio. FIFO covers independent receipts in the same live session, not UI transitions.",
+      "security": "Do not disable global revocation without proving isolation and permission boundaries."
     }
   }
 }
