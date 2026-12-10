@@ -115,13 +115,13 @@ jobs:
       - name: Checkout immutable catalogue62 candidate, not the CI harness commit
         uses: actions/checkout@v4
         with:
-          ref: '7ccf3a1a9e47dec60a9ec1b400ff8845a68c0926'
+          ref: '33be2f8b45d216f45973358f83c909daf49a93d9'
           fetch-depth: 0
           persist-credentials: false
       - name: Record exact candidate and scope
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '7ccf3a1a9e47dec60a9ec1b400ff8845a68c0926'
+          test "$(git rev-parse HEAD)" = '33be2f8b45d216f45973358f83c909daf49a93d9'
           git merge-base --is-ancestor 2b8c7caff68701339c580cbd355bdfc621674edf HEAD
           printf 'candidate=%s\nbase=%s\nrun=%s\nphysical_claim=false\nprivate_media=false\nfull_campaign=false\n' "$(git rev-parse HEAD)" 2b8c7caff68701339c580cbd355bdfc621674edf "$GITHUB_RUN_ID" > catalogue62-directed-provenance.txt
       - uses: actions/setup-java@v4
@@ -177,11 +177,7 @@ jobs:
       - name: Execute impacted real Kotlin JVM tests
         run: |
           set -euo pipefail
-          bash scripts/run_gradle_checked.sh :core:domain:test --tests '*.GestureSpellSessionTest.all62SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization' --no-daemon
-      - name: Export compiled editorial inventory without producing audio
-        run: |
-          bash scripts/run_gradle_checked.sh :core:domain:exportNarration --no-daemon
-          test "$(wc -l < core/domain/build/narration/source.tsv)" = 275
+          bash scripts/run_gradle_checked.sh :core:domain:test --tests '*.SpellAudioSerialQueueTest' --no-daemon
       - name: Compile actual Android app and instrumented tests, without private media
         run: |
           set -euo pipefail
@@ -201,7 +197,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/run_gradle_checked.sh -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.CatalogueLumosJourneyTest,br.com.mundomagia.app.GestureGameJourneyTest,br.com.mundomagia.app.PersonalCatalogueIntegrationTest,br.com.mundomagia.app.PersonalSpellStorageTest :app:connectedDebugAndroidTest --no-daemon
+          script: bash scripts/run_gradle_checked.sh -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest,br.com.mundomagia.app.CatalogueLumosJourneyTest,br.com.mundomagia.app.GestureGameJourneyTest :app:connectedDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -211,7 +207,6 @@ jobs:
             catalogue62-pin-reuse.json
             catalogue62-apk-hashes.txt
             core/domain/build/test-results/test/
-            core/domain/build/narration/source.tsv
             app/build/outputs/androidTest-results/connected/
             app/build/reports/lint-results-debug.xml
           if-no-files-found: error
