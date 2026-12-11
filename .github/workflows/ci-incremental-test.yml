@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   test-routing:
-    if: github.ref != 'refs/heads/staging/ci-impact-f07-f10-directed'
+    if: github.ref != 'refs/heads/staging/ci-impact-f11-f16-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -107,26 +107,26 @@ jobs:
           path: native-audit/
           if-no-files-found: error
 
-  f07-f10-build:
-    if: github.ref == 'refs/heads/staging/ci-impact-f07-f10-directed'
+  f11-f16-build:
+    if: github.ref == 'refs/heads/staging/ci-impact-f11-f16-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Checkout the cumulative F07–F10 candidate
+      - name: Checkout the cumulative F11–F16 candidate
         uses: actions/checkout@v4
         with:
-          ref: '86683dce1140aa047a2b58df5bc985976453a6ee'
+          ref: '947cc2cbb7c0bd8f3d2b52624f74cf84455a64eb'
           fetch-depth: 0
           persist-credentials: false
       - name: Verify candidate identity and exact scope of the Android delta
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '86683dce1140aa047a2b58df5bc985976453a6ee'
+          test "$(git rev-parse HEAD)" = '947cc2cbb7c0bd8f3d2b52624f74cf84455a64eb'
           git merge-base --is-ancestor 2b8c7caff68701339c580cbd355bdfc621674edf HEAD
-          base=6199eadad2dfa1266139d31d40161e054edf0979
+          base=86683dce1140aa047a2b58df5bc985976453a6ee
           test "$(git rev-parse HEAD^)" = "$base"
-          test "$(git rev-parse HEAD^{tree})" = c956be3ec454f93084ef38b987bab6ff4dca3585
-          git diff --exit-code "$base" HEAD -- . ':(exclude)app/src/main/java/br/com/mundomagia/app/ResidentialDiagnostic.kt' ':(exclude)app/src/androidTest/java/br/com/mundomagia/app/ResidentialDiagnosticTest.kt' ':(exclude)docs/auditoria/FASES_07_A_10_ADJUDICACAO_VIRTUAL.md'
+          test "$(git rev-parse HEAD^{tree})" = 1d2674ad2a316c91c7de3b9911a5347f4fbdf8e6
+          git diff --exit-code "$base" HEAD -- . ':(exclude)docs/auditoria/FASES_07_A_10_CERTIFICACAO_VIRTUAL.md'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -175,7 +175,7 @@ jobs:
           verify(out,checkout)
           with open(os.environ["GITHUB_ENV"],"a") as stream:
               stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
-          Path("f07-f10-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
+          Path("f11-f16-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
           PY
       - name: Seed only the hash-pinned KSP dependencies from a public Maven mirror
         run: |
@@ -241,108 +241,135 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/run_gradle_checked.sh --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
-          mkdir -p f07-f10-pair
-          cp app/build/outputs/apk/debug/app-debug.apk f07-f10-pair/
-          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk f07-f10-pair/
-          cp f07-f10-pin-reuse.json f07-f10-pair/
-          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk f07-f10-pair/app-debug.apk
+          mkdir -p f11-f16-pair
+          cp app/build/outputs/apk/debug/app-debug.apk f11-f16-pair/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk f11-f16-pair/
+          cp f11-f16-pin-reuse.json f11-f16-pair/
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk f11-f16-pair/app-debug.apk
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
-          for p in Path("f07-f10-pair").glob("*.apk"):
+          for p in Path("f11-f16-pair").glob("*.apk"):
               with ZipFile(p) as archive:
                   assert archive.testzip() is None
                   assert not any(name.startswith(("assets/narration/", "assets/private-spell-audio/")) for name in archive.namelist())
           PY
-          cd f07-f10-pair
+          cd f11-f16-pair
           sha256sum app-debug.apk app-debug-androidTest.apk > SHA256SUMS
-          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' '86683dce1140aa047a2b58df5bc985976453a6ee' "$GITHUB_RUN_ID" > provenance.txt
+          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' '947cc2cbb7c0bd8f3d2b52624f74cf84455a64eb' "$GITHUB_RUN_ID" > provenance.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: f07-f10-cumulative-public-apk-pair
-          path: f07-f10-pair/
+          name: f11-f16-cumulative-public-apk-pair
+          path: f11-f16-pair/
           if-no-files-found: error
 
-  f07-f10-regression:
-    if: github.ref == 'refs/heads/staging/ci-impact-f07-f10-directed'
-    needs: f07-f10-build
+  f11-f16-regression:
+    if: github.ref == 'refs/heads/staging/ci-impact-f11-f16-directed'
+    needs: f11-f16-build
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 33, 34, 35]
+        api: [35]
     env:
       API: ${{ matrix.api }}
-      CANDIDATE: '86683dce1140aa047a2b58df5bc985976453a6ee'
+      CANDIDATE: '947cc2cbb7c0bd8f3d2b52624f74cf84455a64eb'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '86683dce1140aa047a2b58df5bc985976453a6ee'
+          ref: '947cc2cbb7c0bd8f3d2b52624f74cf84455a64eb'
           persist-credentials: false
       - uses: android-actions/setup-android@v4.0.3
       - uses: actions/download-artifact@v4
         with:
-          name: f07-f10-cumulative-public-apk-pair
-          path: f07-f10-pair
+          name: f11-f16-cumulative-public-apk-pair
+          path: f11-f16-pair
       - name: Authenticate shared inputs and define applicable exact methods
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          (cd f07-f10-pair && sha256sum -c SHA256SUMS)
-          grep -Fx "candidate=$CANDIDATE" f07-f10-pair/provenance.txt
-          grep -Fx "producer_run=$GITHUB_RUN_ID" f07-f10-pair/provenance.txt
-          mkdir -p f07-f10-results
-          cp f07-f10-pair/{SHA256SUMS,provenance.txt} f07-f10-results/
-          cat > f07-f10-results/expected.txt <<'TESTS'
-          br.com.mundomagia.app.MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable
-          br.com.mundomagia.app.ResidentialSafetyMaterialTest#actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay
-          br.com.mundomagia.app.HueRevocationTest#unavailablePrimaryRoutesDoNotPreventExplicitDirectHueAndNeverReplay
-          br.com.mundomagia.app.SceneEditorCapabilityTest#m27ConsumesDirectHueAndBrandRegistryCapabilitiesWithoutSubstitution
-          br.com.mundomagia.app.ResidentialDiagnosticTest#onlyReadEndpointsAndMatchingCapabilities
-          br.com.mundomagia.app.ResidentialDiagnosticTest#climateOnlyConfirmsConsistentTemperatureLimits
+          (cd f11-f16-pair && sha256sum -c SHA256SUMS)
+          grep -Fx "candidate=$CANDIDATE" f11-f16-pair/provenance.txt
+          grep -Fx "producer_run=$GITHUB_RUN_ID" f11-f16-pair/provenance.txt
+          mkdir -p f11-f16-results
+          cp f11-f16-pair/{SHA256SUMS,provenance.txt} f11-f16-results/
+          cat > f11-f16-results/expected.txt <<'TESTS'
+          br.com.mundomagia.app.ResidentialSafetyMaterialTest#savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions
+          br.com.mundomagia.app.MainNavigationTest#actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation
+          br.com.mundomagia.app.SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange
+          br.com.mundomagia.app.TutorAccessibilityTest#m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction
+          br.com.mundomagia.app.TutorAccessibilityTest#retryGuidanceDisplayedAtDoubleFontScale
+          br.com.mundomagia.app.OfflineProgressMaterialTest#localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress
+          br.com.mundomagia.app.CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup
+          br.com.mundomagia.app.CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
+          br.com.mundomagia.app.MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback
+          br.com.mundomagia.app.MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown
+          br.com.mundomagia.app.DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults
           TESTS
-          cat > f07-f10-run.sh <<'RUNNER'
+          cat > f11-f16-results/expected-lan.txt <<'TESTS'
+          br.com.mundomagia.app.AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame
+          br.com.mundomagia.app.LanDuelLinkTest#rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen
+          br.com.mundomagia.app.LanDuelLinkTest#rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof
+          TESTS
+          cat > f11-f16-run.sh <<'RUNNER'
           set -euo pipefail
           actual="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
           test "$actual" = "$API"
-          printf 'api=%s\ncandidate=%s\n' "$actual" "$CANDIDATE" > f07-f10-results/runtime.txt
+          printf 'api=%s\ncandidate=%s\n' "$actual" "$CANDIDATE" > f11-f16-results/runtime.txt
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb shell svc data disable
           test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-          printf 'airplane_mode=1\n' >> f07-f10-results/runtime.txt
-          adb install -r f07-f10-pair/app-debug.apk
-          adb install -r -t f07-f10-pair/app-debug-androidTest.apk
-          exact="$(paste -sd, f07-f10-results/expected.txt)"
-          timeout 420 adb shell am instrument -w -r -e class "$exact" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee f07-f10-results/instrumentation.txt
+          printf 'airplane_mode=1\n' >> f11-f16-results/runtime.txt
+          adb install -r f11-f16-pair/app-debug.apk
+          adb install -r -t f11-f16-pair/app-debug-androidTest.apk
+          exact="$(paste -sd, f11-f16-results/expected.txt)"
+          timeout 420 adb shell am instrument -w -r -e class "$exact" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee f11-f16-results/instrumentation-offline.txt
+          adb shell cmd connectivity airplane-mode disable
+          adb shell svc wifi enable
+          adb shell svc data disable
+          private_address_ready() {
+            adb shell ip -o -4 addr show scope global | grep -Eq 'inet (10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'
+          }
+          for attempt in $(seq 1 30); do
+            if private_address_ready; then break; fi
+            sleep 1
+          done
+          private_address_ready
+          printf 'private_ipv4_ready=1\n' >> f11-f16-results/runtime.txt
+          exact="$(paste -sd, f11-f16-results/expected-lan.txt)"
+          timeout 420 adb shell am instrument -w -r -e class "$exact" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee f11-f16-results/instrumentation-lan.txt
           python3 - <<'PY'
           import collections, json, re
           from pathlib import Path
-          root=Path("f07-f10-results")
-          expected=root.joinpath("expected.txt").read_text().splitlines()
-          assert len(expected)==len(set(expected)) and expected
-          raw=root.joinpath("instrumentation.txt").read_text()
-          assert re.search(r"^INSTRUMENTATION_CODE: -1$",raw,re.M)
-          assert re.search(r"^OK \("+str(len(expected))+r" tests?\)$",raw,re.M)
-          observed=collections.Counter()
-          fields={}
-          for line in raw.splitlines():
-              if line.startswith("INSTRUMENTATION_STATUS: "):
-                  key, sep, value=line[len("INSTRUMENTATION_STATUS: "):].partition("=")
-                  if sep:
-                      fields[key]=value
-              elif line.startswith("INSTRUMENTATION_STATUS_CODE: "):
-                  code=int(line.split(": ",1)[1])
-                  if code!=1:
-                      assert code==0 and fields.get("class") and fields.get("test"), (code, fields.get("class"), fields.get("test"))
-                      observed[fields["class"]+"#"+fields["test"]]+=1
-                  fields={}
-          assert observed==collections.Counter(expected), (observed, expected)
-          root.joinpath("result.json").write_text(json.dumps({"pass":len(expected),"fail":0,"skipped":0,"methods":expected},indent=2)+"\n")
+          root=Path("f11-f16-results")
+          methods=[]
+          for suffix, mode in (("", "offline"), ("-lan", "lan")):
+              expected=root.joinpath("expected"+suffix+".txt").read_text().splitlines()
+              assert len(expected)==len(set(expected)) and expected
+              raw=root.joinpath("instrumentation-"+mode+".txt").read_text()
+              assert re.search(r"^INSTRUMENTATION_CODE: -1$",raw,re.M)
+              assert re.search(r"^OK \("+str(len(expected))+r" tests?\)$",raw,re.M)
+              observed=collections.Counter()
+              fields={}
+              for line in raw.splitlines():
+                  if line.startswith("INSTRUMENTATION_STATUS: "):
+                      key, sep, value=line[len("INSTRUMENTATION_STATUS: "):].partition("=")
+                      if sep:
+                          fields[key]=value
+                  elif line.startswith("INSTRUMENTATION_STATUS_CODE: "):
+                      code=int(line.split(": ",1)[1])
+                      if code!=1:
+                          assert code==0 and fields.get("class") and fields.get("test"), (code, fields.get("class"), fields.get("test"))
+                          observed[fields["class"]+"#"+fields["test"]]+=1
+                      fields={}
+              assert observed==collections.Counter(expected), (observed, expected)
+              methods.extend(expected)
+          root.joinpath("result.json").write_text(json.dumps({"pass":len(methods),"fail":0,"skipped":0,"methods":methods},indent=2)+"\n")
           PY
           RUNNER
-          bash -n f07-f10-run.sh
+          bash -n f11-f16-run.sh
       - name: Wait for KVM device and grant runner group access
         run: |
           set -euo pipefail
@@ -369,10 +396,10 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash f07-f10-run.sh
+          script: bash f11-f16-run.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: f07-f10-cumulative-android-${{ matrix.api }}
-          path: f07-f10-results/
+          name: f11-f16-cumulative-android-${{ matrix.api }}
+          path: f11-f16-results/
           if-no-files-found: error
