@@ -43,6 +43,8 @@ jobs:
           python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='br.com.mundomagia.app.homolog62'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$apk" > "$RUNNER_TEMP/lab-permissions.txt"
+          if grep -E 'android.permission.(INTERNET|RECORD_AUDIO|CAMERA|BLUETOOTH_CONNECT|BLUETOOTH_SCAN)' "$RUNNER_TEMP/lab-permissions.txt"; then exit 1; fi
           python3 -c 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert not any(n.startswith(("assets/narration/","assets/private-spell-audio/")) for n in z.namelist())' "$apk"
           mkdir -p lab-output
           cp "$apk" lab-output/MMBR62_HOMOLOGACAO_SEM_MIDIA.apk
