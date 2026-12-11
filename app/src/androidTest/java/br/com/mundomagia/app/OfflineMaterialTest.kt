@@ -22,8 +22,9 @@ class OfflineMaterialTest{
             db.dao().createProfile(ProfileRow(a,"Aprendiz","LEFT"));db.dao().createProfile(ProfileRow(b,"Outro","RIGHT"))
             val result=SpellBook.search("Lúmos")
             assertEquals(SpellBook.search("lumos"),result)
-            assertEquals("lumos",result.single().id)
-            db.dao().addFavorite(FavoriteRow(a,result.single().id));db.dao().addFavorite(FavoriteRow(b,"nox"))
+            assertEquals(setOf("lumos", "lumos_maxima", "lumos_solem"), result.map { it.id }.toSet())
+            val lumos = result.single { it.id == "lumos" }
+            db.dao().addFavorite(FavoriteRow(a,lumos.id));db.dao().addFavorite(FavoriteRow(b,"nox"))
             db.close();db=open()
             assertEquals(setOf("lumos"),ProfileSnapshots.load(db,a).favorites)
             assertEquals(setOf("nox"),ProfileSnapshots.load(db,b).favorites)

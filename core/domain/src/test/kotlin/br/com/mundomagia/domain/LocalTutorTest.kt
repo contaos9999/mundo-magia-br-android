@@ -39,6 +39,8 @@ class LocalTutorTest{
     @Test fun catalogueSearchIgnoresAccentsWithoutChangingIds(){
         assertEquals(SpellBook.search("ficção"),SpellBook.search("ficcao"))
         assertTrue(SpellBook.search("ficcao").isNotEmpty())
-        assertEquals("lumos",SpellBook.search("Lúmos").single().id)
+        val lumos = SpellBook.search("Lúmos")
+        assertEquals(SpellBook.search("lumos"), lumos)
+        assertEquals(setOf("lumos", "lumos_maxima", "lumos_solem"), lumos.map { it.id }.toSet())
     }
 }
