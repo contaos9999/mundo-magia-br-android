@@ -398,6 +398,28 @@
       "identityCheck": "86 distinct full review keys matched exactly to the Piper-origin set in the SHA-256 and CRC verified archive",
       "runtimeBinaryIndependentlyAuthenticated": false,
       "certified": false
+    },
+    "autonomousReview20261211": {
+      "reviewedHead": "0c960ed12ae2940fc91c8852c05d06d0326d5cb3",
+      "androidProductionSourceHead": "c028655e45469812785df8d6bbdb677bf2f6c200",
+      "confirmedCodeEquivalence": "No Android source, Gradle settings, or workflow changes between the directed checkout and the reviewed head",
+      "directedRun": 48652294044,
+      "directedJob": 149530642913,
+      "directedArtifact": 16459413432,
+      "api35DirectedAndroidTestsPassed": 5,
+      "localEvidenceValidatorTestsPassed": 13,
+      "recordedChecksOnReviewedHead": 0,
+      "cumulativeScopePending": [
+        "C10",
+        "C23"
+      ],
+      "directedReview": "FAVORABLE_WITH_SCOPE_LIMITS",
+      "virtualCertification": "PENDING_APPLICABLE_CUMULATIVE_REGRESSIONS",
+      "finalCertification": "PENDING",
+      "physicalCampaignAfterAutonomousPhase": 20,
+      "visualImplementation": "IN_AUTONOMOUS_DEVELOPMENT_BEFORE_FINAL_APK",
+      "physicalAndVisualAcceptance": "docs/CAMPANHA_CONSOLIDADA_HOMOLOGACAO.md",
+      "sourceCheckpoint": 7621453767
     }
   }
 }

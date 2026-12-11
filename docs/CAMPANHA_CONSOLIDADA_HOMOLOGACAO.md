@@ -168,6 +168,38 @@ A matriz original em matrizes/testes.csv (257 casos) é a referência integral m
 
 - AA13 TV nativa: obter certificado público PEM por canal independente e conferir SHA-256 antes de importar no painel, sem confiar em captura não verificada. Certificado diferente deve bloquear; LG/Samsung exigem pin SPKI e folha, ATV exige mTLS com alias dedicado e código mostrado na TV. Revogação local não elimina autorização no aparelho; remover também na TV. Não usar certificados de teste em equipamento real.
 
+## AB. Catálogo 62 e direção visual do APK cumulativo
+
+A homologação física e a avaliação visual no aparelho ocorrerão juntas após as 20 fases autônomas, no único APK cumulativo de produção. Durante as fases autônomas, implementar o layout e verificar navegação, acessibilidade, estados e desempenho em ambiente automatizado ou virtual, por impacto. O responsável pelo desenvolvimento entrega a interface integrada antes da campanha.
+
+As evidências anteriores permanecem creditadas no escopo em que foram obtidas: 62 casos gestuais digitais, 275 reproduções digitais (47 herdadas e 228 retomadas), aprovação auditiva dos 86 clipes novos e prova funcional das três condições parentais no laboratório API 37. Reutilizar por equivalência demonstrada. Referências: Issue #2, comentários 7608646913, 7616706561, 7618025263 e 7621453767.
+
+### Direção visual para implementação autônoma
+
+A referência de atmosfera é a escola de magia de Hogwarts nos filmes de Harry Potter. Usar direção de arte original com arquitetura gótica, corredores de pedra, velas, luz âmbar, interiores sombreados e vistas noturnas. Tratar imagens como cenários, com hierarquia que priorize título, tarefa atual e ação principal. Aplicar tipografia de título de caráter editorial e fonte de leitura clara em texto, controles e instruções. Trabalhar transições de cena e efeitos breves que respeitem a configuração de movimento reduzido.
+
+| Área | Entrega visual |
+|---|---|
+| Início e navegação | Entrada por cenário de escola de magia, acesso direto ao Livro, Treino e Aventuras e retorno claro à atividade em andamento. |
+| Livro de Feitiços | Grimório com páginas e ilustrações originais. Acesso legível à busca, aos detalhes, ao guia do gesto e à narração. |
+| Treinamento | Sala de prática com área do gesto em destaque, orientação visível e estados claros para sucesso, recusa e espera pelo fim do áudio. |
+| Aventuras e jogos | Composição por cenário, capítulo e momento da história, com escolhas, continuidade e progresso legíveis. |
+| Perfis, controle parental e configurações | Identidade visual coerente, com leitura imediata de PIN, teto de volume, delegação, revogação, confirmações e parada. |
+
+Usar um tema Android compartilhado e componentes reutilizáveis para integrar as telas que evoluírem ao longo das fases. Disponibilizar arte e efeitos offline. Conferir foco e leitura com TalkBack, fonte ampliada até 200%, contraste nas cenas escuras, movimento reduzido e previsibilidade da navegação. Em treino e aventuras, preservar o recibo do gesto, a reprodução integral do som correspondente, a espera antes da próxima admissão, os controles parentais e o funcionamento offline. Implementação visual e testes dos fluxos modificados integram o trabalho autônomo. O aceite visual humano ocorre no APK cumulativo.
+
+### Provas finais do Catálogo 62
+
+| Caso | Evidência a colher no APK de produção |
+|---|---|
+| AB01 · Interface cinematográfica | Avaliar Início, Livro, Treino, Aventuras e controles no aparelho. Registrar capturas sanitizadas, verificar navegação, legibilidade, cor, contraste, animações, movimento reduzido, foco, TalkBack e fonte ampliada. Confirmar que arte e efeitos funcionam offline e que cenas, diálogos e controles permanecem responsivos. |
+| AB02 · Gesto real e resposta integrada | Conferir varinha, transporte BLE, calibração/IMU e autorização no fluxo real conforme os casos de hardware da campanha. Registrar a resposta sonora, visual e háptica atribuída ao gesto aceito. Verificar rejeição e tentativa durante a reprodução, conclusão íntegra sem sobreposição e liberação da próxima tentativa. |
+| AB03 · Latência acústica | Aplicar o protocolo em [CATALOGO62_ONSET_ACUSTICO.md](auditoria/CATALOGO62_ONSET_ACUSTICO.md) ao fluxo integrado. Registrar 62 amostras primárias nos estratos frio e quente, o primeiro Lumos em partida fria, sincronização e incerteza. Metas da matriz, mediana até 100 ms e P95 até 200 ms. |
+| AB04 · Volume e controle parental | Capturar o áudio de saída externamente e de forma calibrada, com identificação da rota, do volume do dispositivo e do teto aplicado. Confirmar zero, recusa da nova execução e interrupção audível após revogação durante a reprodução, sem reavaliar os testes digitais já equivalentes. |
+| AB05 · Vibração física | Verificar no aparelho e nos acessórios aplicáveis o retorno tátil efetivamente observado, incluindo configuração de vibração e acessibilidade. Registrar o resultado observado e sua associação com o evento no APK autenticado. |
+
+Registrar versão, SHA do código, hash do APK, ambiente e resultado individual. Reavaliar casos aprovados apenas quando o fluxo de produção, a configuração ou outro insumo material tiver mudado. Manter as capturas brutas e bibliotecas de áudio fora dos registros públicos.
+
 ## Preparação do APK cumulativo
 
 O job Android verifica o pacote release sem assinatura, o identificador, as versões mínima e alvo, as permissões do manifesto, o SHA-256 e a proveniência do checkout. O artefato de CI contém o recibo da compilação. A assinatura de distribuição fica no ambiente autorizado do responsável.
