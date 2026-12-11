@@ -338,6 +338,27 @@
       "blocked": 1,
       "scope": "Material evidence favorable within test scopes; not final certification",
       "sourceCheckpoint": 7608646913
+    },
+    "ownerApi37NarrationResume": {
+      "scope": "Owner report of complete offline editorial playback in the separate resume APK",
+      "api": 37,
+      "package": "br.com.mundomagia.app.homolog62.resume",
+      "labBuildHead": "239264e3d456d112432c3583766bff6dba52b029",
+      "buildRun": 48706070418,
+      "apkSha256": "4dd1b48a5b1bb8ba6b1c871529c4680eb61763f3ccad50bfeb76917278d4ed6b",
+      "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+      "source": "Report supplied by the owner on 2026-12-11; prior checkpoint 7615419039",
+      "identityCheck": "All 275 eight-hex prefixes matched uniquely to the authenticated inventory; inherited set matched the pinned 47-key list",
+      "playbackReportedInherited": 47,
+      "playbackReportedResumed": 228,
+      "playbackReportedConsolidated": 275,
+      "editorialReviewsReported": 0,
+      "editorialReviewsPending": 86,
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "acousticOnsetMeasured": false,
+      "physicalVibrationVerified": false,
+      "uiProductionMeasured": false,
+      "certified": false
     }
   }
 }
