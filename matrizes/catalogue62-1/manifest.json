@@ -308,6 +308,36 @@
       "androidApi35Pass": 5,
       "scope": "Directed UI, backup and no-microphone regression; no private media",
       "sourceCheckpoint": 7600826418
+    },
+    "ownerApi37Integrated": {
+      "sourceCheckpoint": 7608646913,
+      "device": "Samsung S25 Ultra",
+      "api": 37,
+      "labBuildHead": "cbe485d0658732cfd60dd26464989cdc9e289226",
+      "run": 48682070137,
+      "apkSha256": "2a6fd08b3b79ec02720ec4a360f63715ecdb12778516ff52414bfabc6b6d2852",
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "scope": "Owner report, integrated actual recognizer/consumer/authority/player, simulated fixtures, offline wrapper",
+      "gesturePass": 62,
+      "hapticApiAccepted": 62,
+      "requestMedianMs": 28.5,
+      "requestP95Ms": 37,
+      "progressMedianMs": 162,
+      "progressP95Ms": 178,
+      "acousticOnsetMeasured": false,
+      "narrationPassed": 47,
+      "narrationPending": 228,
+      "editorialReviewPending": 86,
+      "interrupted": true,
+      "uiProductionMeasured": false,
+      "certified": false
+    },
+    "currentAdjudication": {
+      "favorable": 18,
+      "partial": 8,
+      "blocked": 1,
+      "scope": "Material evidence favorable within test scopes; not final certification",
+      "sourceCheckpoint": 7608646913
     }
   }
 }
