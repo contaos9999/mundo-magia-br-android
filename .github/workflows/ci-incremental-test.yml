@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   test-routing:
-    if: github.ref != 'refs/heads/staging/ci-impact-catalogue62-directed'
+    if: github.ref != 'refs/heads/staging/ci-impact-f07-f10-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -107,23 +107,26 @@ jobs:
           path: native-audit/
           if-no-files-found: error
 
-  catalogue62-build:
-    if: github.ref == 'refs/heads/staging/ci-impact-catalogue62-directed'
+  f07-f10-build:
+    if: github.ref == 'refs/heads/staging/ci-impact-f07-f10-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Checkout the exact Catalogue 62 candidate
+      - name: Checkout the cumulative F07–F10 candidate
         uses: actions/checkout@v4
         with:
-          ref: '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
+          ref: '86683dce1140aa047a2b58df5bc985976453a6ee'
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify checkout identity and material equivalence to private release
+      - name: Verify candidate identity and exact scope of the Android delta
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
+          test "$(git rev-parse HEAD)" = '86683dce1140aa047a2b58df5bc985976453a6ee'
           git merge-base --is-ancestor 2b8c7caff68701339c580cbd355bdfc621674edf HEAD
-          git diff --exit-code b0a092247d399afdbadf51afee8ab326f03658ab HEAD -- app/src/main core/domain/src/main integrations .github/workflows '*gradle*'
+          base=6199eadad2dfa1266139d31d40161e054edf0979
+          test "$(git rev-parse HEAD^)" = "$base"
+          test "$(git rev-parse HEAD^{tree})" = c956be3ec454f93084ef38b987bab6ff4dca3585
+          git diff --exit-code "$base" HEAD -- . ':(exclude)app/src/main/java/br/com/mundomagia/app/ResidentialDiagnostic.kt' ':(exclude)app/src/androidTest/java/br/com/mundomagia/app/ResidentialDiagnosticTest.kt' ':(exclude)docs/auditoria/FASES_07_A_10_ADJUDICACAO_VIRTUAL.md'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -172,7 +175,7 @@ jobs:
           verify(out,checkout)
           with open(os.environ["GITHUB_ENV"],"a") as stream:
               stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
-          Path("catalogue62-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
+          Path("f07-f10-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
           PY
       - name: Seed only the hash-pinned KSP dependencies from a public Maven mirror
         run: |
@@ -238,31 +241,31 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/run_gradle_checked.sh --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
-          mkdir -p catalogue62-pair
-          cp app/build/outputs/apk/debug/app-debug.apk catalogue62-pair/
-          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk catalogue62-pair/
-          cp catalogue62-pin-reuse.json catalogue62-pair/
-          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk catalogue62-pair/app-debug.apk
+          mkdir -p f07-f10-pair
+          cp app/build/outputs/apk/debug/app-debug.apk f07-f10-pair/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk f07-f10-pair/
+          cp f07-f10-pin-reuse.json f07-f10-pair/
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk f07-f10-pair/app-debug.apk
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
-          for p in Path("catalogue62-pair").glob("*.apk"):
+          for p in Path("f07-f10-pair").glob("*.apk"):
               with ZipFile(p) as archive:
                   assert archive.testzip() is None
                   assert not any(name.startswith(("assets/narration/", "assets/private-spell-audio/")) for name in archive.namelist())
           PY
-          cd catalogue62-pair
+          cd f07-f10-pair
           sha256sum app-debug.apk app-debug-androidTest.apk > SHA256SUMS
-          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0' "$GITHUB_RUN_ID" > provenance.txt
+          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' '86683dce1140aa047a2b58df5bc985976453a6ee' "$GITHUB_RUN_ID" > provenance.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: catalogue62-cumulative-public-apk-pair
-          path: catalogue62-pair/
+          name: f07-f10-cumulative-public-apk-pair
+          path: f07-f10-pair/
           if-no-files-found: error
 
-  catalogue62-regression:
-    if: github.ref == 'refs/heads/staging/ci-impact-catalogue62-directed'
-    needs: catalogue62-build
+  f07-f10-regression:
+    if: github.ref == 'refs/heads/staging/ci-impact-f07-f10-directed'
+    needs: f07-f10-build
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     strategy:
@@ -271,97 +274,52 @@ jobs:
         api: [31, 33, 34, 35]
     env:
       API: ${{ matrix.api }}
-      CANDIDATE: '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
+      CANDIDATE: '86683dce1140aa047a2b58df5bc985976453a6ee'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
+          ref: '86683dce1140aa047a2b58df5bc985976453a6ee'
           persist-credentials: false
       - uses: android-actions/setup-android@v4.0.3
       - uses: actions/download-artifact@v4
         with:
-          name: catalogue62-cumulative-public-apk-pair
-          path: catalogue62-pair
+          name: f07-f10-cumulative-public-apk-pair
+          path: f07-f10-pair
       - name: Authenticate shared inputs and define applicable exact methods
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          (cd catalogue62-pair && sha256sum -c SHA256SUMS)
-          grep -Fx "candidate=$CANDIDATE" catalogue62-pair/provenance.txt
-          grep -Fx "producer_run=$GITHUB_RUN_ID" catalogue62-pair/provenance.txt
-          mkdir -p catalogue62-results
-          cp catalogue62-pair/{SHA256SUMS,provenance.txt} catalogue62-results/
-          case "$API" in
-            31)
-              cat > catalogue62-results/expected.txt <<'TESTS'
-          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
-          br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort
-          br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider
-          br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput
-          br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields
-          br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify
-          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile
-          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure
-          br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId
-          br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage
-          br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts
-          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene
-          br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes
-          br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay
-          br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit
-          br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied
+          (cd f07-f10-pair && sha256sum -c SHA256SUMS)
+          grep -Fx "candidate=$CANDIDATE" f07-f10-pair/provenance.txt
+          grep -Fx "producer_run=$GITHUB_RUN_ID" f07-f10-pair/provenance.txt
+          mkdir -p f07-f10-results
+          cp f07-f10-pair/{SHA256SUMS,provenance.txt} f07-f10-results/
+          cat > f07-f10-results/expected.txt <<'TESTS'
+          br.com.mundomagia.app.MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable
+          br.com.mundomagia.app.ResidentialSafetyMaterialTest#actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay
+          br.com.mundomagia.app.HueRevocationTest#unavailablePrimaryRoutesDoNotPreventExplicitDirectHueAndNeverReplay
+          br.com.mundomagia.app.SceneEditorCapabilityTest#m27ConsumesDirectHueAndBrandRegistryCapabilitiesWithoutSubstitution
+          br.com.mundomagia.app.ResidentialDiagnosticTest#onlyReadEndpointsAndMatchingCapabilities
+          br.com.mundomagia.app.ResidentialDiagnosticTest#climateOnlyConfirmsConsistentTemperatureLimits
           TESTS
-              ;;
-            33)
-              cat > catalogue62-results/expected.txt <<'TESTS'
-          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
-          TESTS
-              ;;
-            34)
-              cat > catalogue62-results/expected.txt <<'TESTS'
-          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
-          br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort
-          br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider
-          br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput
-          br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields
-          br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify
-          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile
-          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure
-          br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId
-          br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage
-          br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts
-          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene
-          br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes
-          br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay
-          br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit
-          br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied
-          TESTS
-              ;;
-            35)
-              cat > catalogue62-results/expected.txt <<'TESTS'
-          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
-          TESTS
-              ;;
-            *) exit 2 ;;
-          esac
-          cat > catalogue62-run.sh <<'RUNNER'
+          cat > f07-f10-run.sh <<'RUNNER'
           set -euo pipefail
           actual="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
           test "$actual" = "$API"
-          printf 'api=%s\ncandidate=%s\n' "$actual" "$CANDIDATE" > catalogue62-results/runtime.txt
+          printf 'api=%s\ncandidate=%s\n' "$actual" "$CANDIDATE" > f07-f10-results/runtime.txt
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb shell svc data disable
           test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-          printf 'airplane_mode=1\n' >> catalogue62-results/runtime.txt
-          adb install -r catalogue62-pair/app-debug.apk
-          adb install -r -t catalogue62-pair/app-debug-androidTest.apk
-          exact="$(paste -sd, catalogue62-results/expected.txt)"
-          timeout 420 adb shell am instrument -w -r -e class "$exact" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee catalogue62-results/instrumentation.txt
+          printf 'airplane_mode=1\n' >> f07-f10-results/runtime.txt
+          adb install -r f07-f10-pair/app-debug.apk
+          adb install -r -t f07-f10-pair/app-debug-androidTest.apk
+          exact="$(paste -sd, f07-f10-results/expected.txt)"
+          timeout 420 adb shell am instrument -w -r -e class "$exact" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee f07-f10-results/instrumentation.txt
           python3 - <<'PY'
           import collections, json, re
           from pathlib import Path
-          root=Path("catalogue62-results")
+          root=Path("f07-f10-results")
           expected=root.joinpath("expected.txt").read_text().splitlines()
           assert len(expected)==len(set(expected)) and expected
           raw=root.joinpath("instrumentation.txt").read_text()
@@ -384,7 +342,7 @@ jobs:
           root.joinpath("result.json").write_text(json.dumps({"pass":len(expected),"fail":0,"skipped":0,"methods":expected},indent=2)+"\n")
           PY
           RUNNER
-          bash -n catalogue62-run.sh
+          bash -n f07-f10-run.sh
       - name: Wait for KVM device and grant runner group access
         run: |
           set -euo pipefail
@@ -411,10 +369,10 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash catalogue62-run.sh
+          script: bash f07-f10-run.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: catalogue62-cumulative-android-${{ matrix.api }}
-          path: catalogue62-results/
+          name: f07-f10-cumulative-android-${{ matrix.api }}
+          path: f07-f10-results/
           if-no-files-found: error
