@@ -333,11 +333,12 @@
       "certified": false
     },
     "currentAdjudication": {
-      "favorable": 18,
-      "partial": 8,
+      "favorable": 19,
+      "partial": 7,
       "blocked": 1,
       "scope": "Material evidence favorable within test scopes; not final certification",
-      "sourceCheckpoint": 7608646913
+      "sourceCheckpoint": 7616706561,
+      "latestEvidence": "ownerApi37ParentalProof"
     },
     "ownerApi37NarrationResume": {
       "scope": "Owner report of complete offline editorial playback in the separate resume APK",
@@ -358,6 +359,26 @@
       "acousticOnsetMeasured": false,
       "physicalVibrationVerified": false,
       "uiProductionMeasured": false,
+      "certified": false
+    },
+    "ownerApi37ParentalProof": {
+      "scope": "Owner-reported in-playback parental blocking and revocation in the isolated Android lab",
+      "source": "Owner report supplied on 2026-12-11; prior delivery documented in Issue #2 comment 7615419039",
+      "device": "Samsung S25 Ultra",
+      "api": 37,
+      "package": "br.com.mundomagia.app.homolog62.proof",
+      "candidateBase": "c8219b57b1f3c4d8040d9faa4ce65b63c7450e24",
+      "labBuildHead": "283ceb1223803774cd844f785a75c1ec950cbe62",
+      "buildRun": 48749480568,
+      "buildJob": 149861344922,
+      "artifact": 16502786928,
+      "apkSha256": "50dd22c5184067e0ce46ec4dea5f8e6280cd5234181eb90ae070f8cc53af2a51",
+      "zeroCeilingAppliedWithPinDuringPlayback": true,
+      "newConfirmationAtZeroCeilingRefused": true,
+      "revocationDuringPlayback": true,
+      "externalAcousticVolumeCaptured": false,
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "equivalence": "Identical confirmation and playback-guard code; matching ProtectedSessionAuthority, ParentPinVault and AudioSafetyPolicy blobs",
       "certified": false
     }
   }
