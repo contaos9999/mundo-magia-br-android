@@ -52,6 +52,9 @@ class Homologation62Activity : ComponentActivity() {
     private var reviewKeys:List<String> = emptyList()
     private val lines=mutableListOf<String>()
     private val reviews=linkedMapOf<String,String>()
+    private val resumePrefs get()=getSharedPreferences("resume7608646913",Context.MODE_PRIVATE)
+    private val priorKeys by lazy { assets.open("homolog62/owner-confirmed-47.txt").bufferedReader().use{it.readLines().toSet()}.also{check(it.size==47)} }
+    private var resumeMode=false
     private val directory get()=File(filesDir,"homolog62-narration")
     private val spellPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->
         if(uri!=null) importFile(uri,false)
@@ -77,9 +80,10 @@ class Homologation62Activity : ComponentActivity() {
                     Button(enabled=!busy,onClick={narrationPicker.launch(arrayOf("*/*"))}){
                         Text(if(narrationReady)"Narração 275 verificada (reimportar)" else "Importar ZIP das 275 narrações")
                     }
-                    Button(enabled=!busy&&spellReady&&narrationReady,onClick={startCampaign()}){
-                        Text("Executar testes integrados")
+                    Button(enabled=!busy&&narrationReady,onClick={resumeNarrations()}){
+                        Text("Retomar somente narrações pendentes")
                     }
+                    Text("62 gestos e 47 narrações anteriores preservados. As novas conclusões são salvas a cada clipe.")
                     OutlinedButton(enabled=busy,onClick={task?.cancel();player?.stop()}){
                         Text("Interromper")
                     }
@@ -181,6 +185,55 @@ class Homologation62Activity : ComponentActivity() {
             if(!stage.renameTo(directory)){if(previous.exists())check(previous.renameTo(directory));error("Falha de armazenamento privado")}
             if(previous.exists())previous.deleteRecursively()
         }finally{temp.delete();if(stage.exists())stage.deleteRecursively()}
+    }
+
+    private fun resumeNarrations(){
+        if(busy)return
+        resumeMode=true;busy=true;reviewAvailable=false;reviewCanAnswer=false;reviewText="";reviewIndex=0;reviews.clear()
+        lines.clear()
+        lines+="MMBR62 retomada seletiva API "+Build.VERSION.SDK_INT+"; package="+packageName
+        lines+="evidencia_anterior=Issue #2 7608646913; 62 gestos e 47 narracoes reportados pelo titular; nao repetidos"
+        task=lifecycleScope.launch{
+            try{
+                requireOffline();check(narrationReady)
+                val texts=NarrationContent.texts().values.associateBy(NarrationContent::key)
+                check(texts.size==275&&texts.keys.containsAll(priorKeys))
+                val saved=resumePrefs.getStringSet("completed",emptySet()).orEmpty().toMutableSet()
+                check(texts.keys.containsAll(saved)&&saved.intersect(priorKeys).isEmpty())
+                for(key in priorKeys)lines+="NARRACAO_HERDADA "+key+" OK_REPORTADO"
+                for(key in saved)lines+="NARRACAO "+key+" OK_SALVO_LOCAL"
+                publish()
+                player?.close();authority.bindProfile(profile)
+                val lab=LocalSpeechLab(this@Homologation62Activity,authority,directory)
+                player=lab;lab.applyPreferences(LocalPreferences(sound=true))
+                check(ParentPinVault(this@Homologation62Activity).audioCeiling()>0){"Áudio bloqueado pelo limite parental"}
+                for((key,text) in texts){
+                    if(key in priorKeys||key in saved)continue
+                    requireOffline();status="Narração "+(priorKeys.size+saved.size+1)+"/275"
+                    playNarration(lab,text)
+                    saved.add(key)
+                    check(resumePrefs.edit().putStringSet("completed",saved.toSet()).commit()){"Falha ao salvar progresso"}
+                    lines+="NARRACAO "+key+" OK";publish()
+                }
+                check(priorKeys.size+saved.size==275)
+                lines+="NARRACOES_DIGITAIS_CONSOLIDADAS=275/275; HERDADAS=47; RETOMADA="+saved.size
+                val allReview=directory.resolve("review.txt").readLines()
+                check(allReview.size==86&&allReview.distinct().size==86&&texts.keys.containsAll(allReview))
+                for(key in allReview){
+                    val verdict=resumePrefs.getString("review_"+key,null)
+                    if(verdict=="OK"||verdict=="REVISAR"){if(resumeMode&&!resumePrefs.edit().putString("review_"+key,verdict).commit()){
+            reviewIndex--;status="Falha ao salvar revisão. Tente novamente.";return
+        }
+        reviews[key]=verdict;lines+="REVISAO "+key+" "+verdict}
+                }
+                reviewKeys=allReview.filterNot{it in reviews}
+                reviewAvailable=true
+                lines+="LATENCIA_ACUSTICA=PENDENTE; VIBRACAO_FISICA=PENDENTE; UI_PRODUCAO=PENDENTE; CERTIFICADO=NAO"
+                status="Reprodução concluída. Revise as narrações novas ou copie o relatório."
+            }catch(e:CancellationException){lines+="INTERROMPIDO_COM_PROGRESSO_SALVO";status="Retome sem repetir clipes concluídos.";throw e}
+            catch(e:Exception){lines+="FALHA: "+(e.message?:e.javaClass.simpleName);status="Copie o relatório e retome os itens restantes."}
+            finally{player?.stop();busy=false;publish()}
+        }
     }
 
     private fun startCampaign(){
