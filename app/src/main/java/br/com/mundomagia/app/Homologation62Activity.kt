@@ -221,10 +221,7 @@ class Homologation62Activity : ComponentActivity() {
                 check(allReview.size==86&&allReview.distinct().size==86&&texts.keys.containsAll(allReview))
                 for(key in allReview){
                     val verdict=resumePrefs.getString("review_"+key,null)
-                    if(verdict=="OK"||verdict=="REVISAR"){if(resumeMode&&!resumePrefs.edit().putString("review_"+key,verdict).commit()){
-            reviewIndex--;status="Falha ao salvar revisão. Tente novamente.";return
-        }
-        reviews[key]=verdict;lines+="REVISAO "+key+" "+verdict}
+                    if(verdict=="OK"||verdict=="REVISAR"){reviews[key]=verdict;lines+="REVISAO "+key+" "+verdict}
                 }
                 reviewKeys=allReview.filterNot{it in reviews}
                 reviewAvailable=true
@@ -402,7 +399,11 @@ class Homologation62Activity : ComponentActivity() {
     }
     private fun recordReview(verdict:String){
         if(!reviewCanAnswer||reviewIndex>=reviewKeys.size)return
-        val key=reviewKeys[reviewIndex++]
+        val key=reviewKeys[reviewIndex]
+        if(resumeMode&&!resumePrefs.edit().putString("review_"+key,verdict).commit()){
+            status="Falha ao salvar revisão. Tente novamente.";return
+        }
+        reviewIndex++
         reviews[key]=verdict;lines+="REVISAO "+key+" "+verdict
         reviewCanAnswer=false;reviewText="";publish()
     }
