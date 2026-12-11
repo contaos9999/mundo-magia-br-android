@@ -134,8 +134,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                if (current == null || current == MagicSection.SCHOOL) {
-                                    MagicSceneHeader(current?.title ?: "Mundo Magia BR")
+                                if (current == null) {
+                                    MagicSceneHeader("Mundo Magia BR")
                                 } else {
                                     AccessibleSectionTitle(current.title)
                                 }
