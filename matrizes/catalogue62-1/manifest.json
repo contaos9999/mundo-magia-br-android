@@ -333,12 +333,12 @@
       "certified": false
     },
     "currentAdjudication": {
-      "favorable": 19,
-      "partial": 7,
+      "favorable": 21,
+      "partial": 5,
       "blocked": 1,
       "scope": "Material evidence favorable within test scopes; not final certification",
       "sourceCheckpoint": 7616706561,
-      "latestEvidence": "ownerApi37EditorialReview"
+      "latestEvidence": "virtualGateReconciliation20261211"
     },
     "ownerApi37NarrationResume": {
       "scope": "Owner report of complete offline editorial playback in the separate resume APK",
@@ -420,6 +420,93 @@
       "visualImplementation": "IN_AUTONOMOUS_DEVELOPMENT_BEFORE_FINAL_APK",
       "physicalAndVisualAcceptance": "docs/CAMPANHA_CONSOLIDADA_HOMOLOGACAO.md",
       "sourceCheckpoint": 7621453767
+    },
+    "virtualGateReconciliation20261211": {
+      "scope": "Evidence reconciliation and determination of outstanding virtual gates",
+      "reviewedHead": "36b1cf277521a845b047bf0d868e7cb0fffabf3e",
+      "cumulativeBase": "2b8c7caff68701339c580cbd355bdfc621674edf",
+      "equivalentAndroidCheckout": "c028655e45469812785df8d6bbdb677bf2f6c200",
+      "sourceCheckpoints": [
+        7600826418,
+        7616706561,
+        7618025263,
+        7621453767,
+        7621582412
+      ],
+      "runsReused": [
+        {
+          "run": 48528013129,
+          "artifact": 16403074441,
+          "sha256": "1611da2e703d0f05b1eab2b1b789b73c3d86b2c6bb7174bbefba5111833a6614",
+          "crcVerified": true
+        },
+        {
+          "run": 48550192072,
+          "artifact": 16408905720,
+          "sha256": "f365668ea1c963df3c6a4e71dedd272dc7bc324867c9e6f03a2a61453f952eaa",
+          "crcVerified": true
+        },
+        {
+          "run": 48558222846,
+          "artifact": 16412401210,
+          "sha256": "c76ae462b49feb9f27f5c86fce7d8971d344d5a30fa65ebe10a5c49b0b7391d0",
+          "crcVerified": true
+        },
+        {
+          "run": 48588578091,
+          "artifact": 16426895457,
+          "sha256": "1d6d73446494c164939c5207d053d48a441ddfcfb469301ef5fa01192a0657f1",
+          "crcVerified": true
+        },
+        {
+          "run": 48652294044,
+          "artifact": 16459413432,
+          "sha256": "405db2994b29d3c8a0454c4ef536f2bc63dfcc8c9dc02d7f332e9fcd613f1188",
+          "crcVerified": true
+        }
+      ],
+      "ownerReportedPlayback": 275,
+      "ownerReportedGestureCases": 62,
+      "ownerApprovedNewNarrations": 86,
+      "verifiedPrivateDebugPackaging": {
+        "apkSha256": "ad1456887f16751be55ed57634ae5dacda38e0276d5d2d8de0c2c42d040d493c",
+        "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+        "compiledInventorySha256": "1fce582585f2a5a22005edc1fb0d63268d0bc650ac31c9d460a7b5d83d9322a1",
+        "exactPackagedNarrations": 275,
+        "exactF04BytesReused": 189,
+        "approvedPrivateDelta": 86,
+        "canonicalSpellArchiveSha256": "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b",
+        "productionReleaseProven": false
+      },
+      "currentCICause": "The cumulative narration producer restores only the F04 archive and fails when editorial differences exist, before release packaging. It has no approved private bundle input.",
+      "classesChangedWithoutDirectedJvmXml": [
+        "CanonicalAdventureRestrictionTest",
+        "CanonicalGestureRejectionTest",
+        "CanonicalSpell62Test",
+        "CanonicalSpellPolicyTest",
+        "Catalogue62MigrationTest",
+        "IndependentV1Test",
+        "MiniGameTest",
+        "NarrationContentTest",
+        "SpellAudioEventGateTest"
+      ],
+      "localToolingTestsPassed": 20,
+      "baselineMatricesVerified": 7,
+      "gestureFirstMatricesVerified": 7,
+      "catalogueOverlaysVerified": 7,
+      "newlyAdjudicatedWithinCurrentScope": [
+        "C20",
+        "C22"
+      ],
+      "virtualGatesPending": [
+        "C10",
+        "C23",
+        "C25"
+      ],
+      "virtualCertification": "PENDING",
+      "physicalCampaignAfterAutonomousPhase": 20,
+      "newWorkflows": 0,
+      "report": "docs/auditoria/CATALOGO62_GATES_VIRTUAIS_20261211.md"
     }
   }
 }
