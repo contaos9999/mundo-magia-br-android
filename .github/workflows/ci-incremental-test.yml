@@ -7,7 +7,7 @@ permissions:
   actions: read
 jobs:
   test-routing:
-    if: github.ref != 'refs/heads/staging/ci-impact-f07-f10-directed'
+    if: github.ref != 'refs/heads/staging/ci-impact-f07-f10-lan-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -264,8 +264,7 @@ jobs:
           if-no-files-found: error
 
   f07-f10-regression:
-    if: github.ref == 'refs/heads/staging/ci-impact-f07-f10-directed'
-    needs: f07-f10-build
+    if: github.ref == 'refs/heads/staging/ci-impact-f07-f10-lan-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     strategy:
@@ -285,33 +284,39 @@ jobs:
         with:
           name: f07-f10-cumulative-public-apk-pair
           path: f07-f10-pair
+          run-id: 48869288411
+          github-token: ${{ github.token }}
       - name: Authenticate shared inputs and define applicable exact methods
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$CANDIDATE"
           (cd f07-f10-pair && sha256sum -c SHA256SUMS)
           grep -Fx "candidate=$CANDIDATE" f07-f10-pair/provenance.txt
-          grep -Fx "producer_run=$GITHUB_RUN_ID" f07-f10-pair/provenance.txt
+          grep -Fx 'producer_run=48869288411' f07-f10-pair/provenance.txt
+          grep -Fx 'f56953ec2c294c51cde27f5d0ff5c5b8f86c8c0ba7aeba9f1c9ca052a5eef126  app-debug.apk' f07-f10-pair/SHA256SUMS
+          grep -Fx '298276a3ae243547b18654f14e6ec8e49c0c7185469858fd93047995eadd6065  app-debug-androidTest.apk' f07-f10-pair/SHA256SUMS
           mkdir -p f07-f10-results
           cp f07-f10-pair/{SHA256SUMS,provenance.txt} f07-f10-results/
           cat > f07-f10-results/expected.txt <<'TESTS'
-          br.com.mundomagia.app.MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable
-          br.com.mundomagia.app.ResidentialSafetyMaterialTest#actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay
           br.com.mundomagia.app.HueRevocationTest#unavailablePrimaryRoutesDoNotPreventExplicitDirectHueAndNeverReplay
-          br.com.mundomagia.app.SceneEditorCapabilityTest#m27ConsumesDirectHueAndBrandRegistryCapabilitiesWithoutSubstitution
-          br.com.mundomagia.app.ResidentialDiagnosticTest#onlyReadEndpointsAndMatchingCapabilities
-          br.com.mundomagia.app.ResidentialDiagnosticTest#climateOnlyConfirmsConsistentTemperatureLimits
           TESTS
           cat > f07-f10-run.sh <<'RUNNER'
           set -euo pipefail
           actual="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
           test "$actual" = "$API"
           printf 'api=%s\ncandidate=%s\n' "$actual" "$CANDIDATE" > f07-f10-results/runtime.txt
-          adb shell cmd connectivity airplane-mode enable
-          adb shell svc wifi disable
+          adb shell cmd connectivity airplane-mode disable
+          adb shell svc wifi enable
           adb shell svc data disable
-          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-          printf 'airplane_mode=1\n' >> f07-f10-results/runtime.txt
+          private_address_ready() {
+            adb shell ip -o -4 addr show scope global | grep -Eq 'inet (10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'
+          }
+          for attempt in $(seq 1 30); do
+            if private_address_ready; then break; fi
+            sleep 1
+          done
+          private_address_ready
+          printf 'private_ipv4_ready=1\n' >> f07-f10-results/runtime.txt
           adb install -r f07-f10-pair/app-debug.apk
           adb install -r -t f07-f10-pair/app-debug-androidTest.apk
           exact="$(paste -sd, f07-f10-results/expected.txt)"
@@ -373,6 +378,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: f07-f10-cumulative-android-${{ matrix.api }}
+          name: f07-f10-lan-android-${{ matrix.api }}
           path: f07-f10-results/
           if-no-files-found: error
