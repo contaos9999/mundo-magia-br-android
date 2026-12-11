@@ -658,6 +658,14 @@ class MainNavigationTest {
         }
     }
 
+    @Test fun homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable() {
+        compose.onNodeWithText("Abrir Livro de Feitiços").performScrollTo().performClick()
+        compose.waitForIdle()
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        compose.onNode(heading.and(hasText("Livro de feitiços"))).assertIsDisplayed()
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().assertHasClickAction()
+    }
+
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
         val school = "Perfis, livro e escola"
         val stop = "Parar tudo, inclusive programação"
