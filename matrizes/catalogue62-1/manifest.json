@@ -338,7 +338,7 @@
       "blocked": 1,
       "scope": "Material evidence favorable within test scopes; not final certification",
       "sourceCheckpoint": 7616706561,
-      "latestEvidence": "virtualGateReconciliation20261211"
+      "latestEvidence": "privateReleaseAndJvm20261211"
     },
     "ownerApi37NarrationResume": {
       "scope": "Owner report of complete offline editorial playback in the separate resume APK",
@@ -507,6 +507,130 @@
       "physicalCampaignAfterAutonomousPhase": 20,
       "newWorkflows": 0,
       "report": "docs/auditoria/CATALOGO62_GATES_VIRTUAIS_20261211.md"
+    },
+    "privateReleaseAndJvm20261211": {
+      "reviewedHead": "b0a092247d399afdbadf51afee8ab326f03658ab",
+      "scope": "Verified local unsigned release packaging and the nine JVM classes missing from directed XML",
+      "packaging": {
+        "candidate": "b0a092247d399afdbadf51afee8ab326f03658ab",
+        "variant": "release unsigned",
+        "packaging": "PASS",
+        "lintVitalRelease": "PASS",
+        "apkSha256": "706903b5f6aa0a8e9fb8e9cd0086618b846778036468013a33c35c7cb928ad4f",
+        "apkSizeBytes": 58522502,
+        "narrationsVerified": 275,
+        "historicalBytesPreserved": 189,
+        "approvedEditorialClips": 86,
+        "narrationZipSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+        "nativePinProducerArtifact": 16395673115,
+        "recordAudioPermission": false,
+        "debuggable": false,
+        "cleartextTraffic": false,
+        "allowBackup": false,
+        "compileSdk": 35,
+        "manifestToolBuildTools": "34.0.0",
+        "minSdk": 31,
+        "targetSdk": 35,
+        "privateIndividualSpellArchiveBundled": false,
+        "releaseLogSha256": "ab518d3a19f53adcf34d2fd6f28a1e834062e688b176caf6e1d4a2609a3fd1dc",
+        "dependencyManifestSha256": "1b52f46693f97f0c55be3a062b7c63d791eaf26d6587be536b12147fbe7c550d",
+        "jvm": {
+          "jvm": [
+            {
+              "cls": "CanonicalAdventureRestrictionTest",
+              "tests": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "1300d942bfc14d8a99afd2be5c70c80b411c38b98f3f927aa5410d0064c098be"
+            },
+            {
+              "cls": "CanonicalGestureRejectionTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "c79adb191a075139b6754ee36972225f7baae2ff72f150476ccc5620fb8ae66c"
+            },
+            {
+              "cls": "CanonicalSpell62Test",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "1f071822a576d04e917f928d0960e8d11fc5a88fc4c42eb257d6a37d5bbf3919"
+            },
+            {
+              "cls": "CanonicalSpellPolicyTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "443b1823d4d2b8c70f995d887e9f2d1d08aa22868d79259e2c994dca8fed9342"
+            },
+            {
+              "cls": "Catalogue62MigrationTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "da6134effcbfb7d9d55ae7babdff943c0e68ac8e4e2424ffa4f9220d7244d314"
+            },
+            {
+              "cls": "IndependentV1Test",
+              "tests": 3,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "a0c1d1445be1f64a0e0b8304085f0ce872f675d0b2788fb5065c7c8fe2499f05"
+            },
+            {
+              "cls": "MiniGameTest",
+              "tests": 3,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "452d0ca105d47c389f5dd72c7bd322dc9066cb731e8fbbf4809d8cff07a774bd"
+            },
+            {
+              "cls": "NarrationContentTest",
+              "tests": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "05dc848a927f2423a28ea6b94ef70060c2439a92f9df9538f621274ddc38efc3"
+            },
+            {
+              "cls": "SpellAudioEventGateTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "e4b9779495baf6ce5318e71c84a9c76a5475361a7cb40c6585384832e3a1a083"
+            }
+          ],
+          "total": 18,
+          "compiledInventorySha256": "1fce582585f2a5a22005edc1fb0d63268d0bc650ac31c9d460a7b5d83d9322a1"
+        }
+      },
+      "apkProofArchiveSha256": "4ca135fe018ef9e319cc8371e72c28dafe45c4889f8f3faaed43871bb7a25fe3",
+      "manifestBuildTools35CrossCheck": {
+        "executableVersion": "35.0.0",
+        "runtimeLibraryFromBuildTools": "34.0.0",
+        "manifestSha256": "f669396f6d36a9c1d0f936d45206af3c4e53de465503aa9464968bf030cbee4e",
+        "badgingSha256": "7203315e1ca17a6136bebc13750addf855b5c8dde9fc20df1c80d8653c823667"
+      },
+      "runtimeRegressions": {
+        "exactCandidateDebugAndTestApksBuilt": true,
+        "localApi35": "BOOT_NOT_READY",
+        "localApi35InstrumentedMethods": 0,
+        "officialCumulativeEvidence": "PENDING",
+        "existingDirectedApi35Preserved": 5,
+        "ownerApi37EvidenceUnchanged": true
+      },
+      "officialCiNarrationInput": "F04_ONLY_UNCHANGED",
+      "virtualCertification": "PENDING_APPLICABLE_ANDROID_REGRESSIONS",
+      "newWorkflows": 0
     }
   }
 }
