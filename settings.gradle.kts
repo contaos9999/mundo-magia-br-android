@@ -1,7 +1,8 @@
 pluginManagement {
     repositories {
         // KSP is published to Central. Resolve its exact implementation, not a portal mirror marker.
-        mavenCentral { name = "KspCentral"; content { includeGroup("com.google.devtools.ksp") } }
+        maven { name = "KspCentralMirror"; url = uri("https://maven-central.storage-download.googleapis.com/maven2/"); content { includeGroup("com.google.devtools.ksp") } }
+        maven { name = "CentralMirror"; url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         google(); mavenCentral(); gradlePluginPortal()
     }
     resolutionStrategy {
@@ -19,7 +20,7 @@ dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_P
             filter { includeModule("com.google.android.gms", "play-services-home"); includeModule("com.google.android.gms", "play-services-home-types") }
         }
     }
-    google(); mavenCentral()
+    google(); maven { name = "CentralMirror"; url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }; mavenCentral()
 } }
 rootProject.name = "MundoMagiaBR"
 include(":app", ":core:domain")

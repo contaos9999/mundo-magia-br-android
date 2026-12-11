@@ -2,7 +2,7 @@ name: APK isolado homologacao 62 sem midia
 on:
   push:
     branches: ['staging/homolog62-device-lab']
-    paths: ['.github/workflows/homolog62-device-lab.yml']
+    paths: ['.github/workflows/homolog62-device-lab.yml', 'settings.gradle.kts', 'app/src/main/java/br/com/mundomagia/app/Homologation62Activity.kt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +22,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Recover authenticated PIN producer only
