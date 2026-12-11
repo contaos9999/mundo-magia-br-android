@@ -31,7 +31,7 @@ internal data class SpellPlaybackObservation(
 )
 
 /** Local playback only. This component has no recognition input or spell callback. */
-class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority) {
+class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority,private val privateNarrationDir:java.io.File?=null) {
     private val main=Handler(Looper.getMainLooper())
     private val parentAudio=ParentPinVault(context)
     private var tts:TextToSpeech?=null
@@ -90,7 +90,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         }
     }
     private val prerecorded=runCatching{
-        context.assets.open("narration/inventory.txt").bufferedReader().use{reader->
+        (privateNarrationDir?.resolve("inventory.txt")?.inputStream() ?: context.assets.open("narration/inventory.txt")).bufferedReader().use{reader->
             val rows=reader.readLines()
             require(rows.size in 200..275&&rows.distinct().size==rows.size&&rows.all{it.matches(Regex("[0-9a-f]{64}"))})
             rows.toSet()
@@ -270,7 +270,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             val audio=MediaPlayer();player=audio
             audio.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             audio.setVolume(gain,gain)
-            context.assets.openFd("narration/"+key+".ogg").use{fd->audio.setDataSource(fd.fileDescriptor,fd.startOffset,fd.length)}
+            if(privateNarrationDir!=null) audio.setDataSource(privateNarrationDir.resolve(key+".ogg").absolutePath)
+            else context.assets.openFd("narration/"+key+".ogg").use{fd->audio.setDataSource(fd.fileDescriptor,fd.startOffset,fd.length)}
             audio.setOnPreparedListener{
                 if(player===audio&&live(token)&&soundAllowed){
                     val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))

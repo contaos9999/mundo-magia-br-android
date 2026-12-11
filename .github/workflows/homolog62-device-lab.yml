@@ -1,0 +1,55 @@
+name: APK isolado homologacao 62 sem midia
+on:
+  push:
+    branches: ['staging/homolog62-device-lab']
+    paths: ['.github/workflows/homolog62-device-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover authenticated PIN producer only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/contaos9999/mundo-magia-br-android/actions/artifacts/16395673115/zip > "$RUNNER_TEMP/pin.zip"
+          echo "9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca  $RUNNER_TEMP/pin.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/mmb-pin-native"
+          unzip -q "$RUNNER_TEMP/pin.zip" -d "$RUNNER_TEMP/mmb-pin-native"
+          python3 scripts/verify_pin_kdf.py "$RUNNER_TEMP/mmb-pin-native" --checkout bf4d7ae3a6da6d56086695e3c440bae99efa24b6
+          echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
+      - name: Compile isolated lab only
+        run: bash scripts/run_gradle_checked.sh :app:assembleDebug --no-daemon
+      - name: Verify binary and exclude private media
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep "package: name='br.com.mundomagia.app.homolog62'"
+          python3 -c 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; assert not any(n.startswith(("assets/narration/","assets/private-spell-audio/")) for n in z.namelist())' "$apk"
+          mkdir -p lab-output
+          cp "$apk" lab-output/MMBR62_HOMOLOGACAO_SEM_MIDIA.apk
+          git rev-parse HEAD > lab-output/checkout.txt
+          (cd lab-output && sha256sum MMBR62_HOMOLOGACAO_SEM_MIDIA.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mmbr62-homologacao-sem-midia
+          path: lab-output/
+          if-no-files-found: error
