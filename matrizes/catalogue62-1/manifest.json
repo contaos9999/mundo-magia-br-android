@@ -50,7 +50,7 @@
   },
   "proposedExtensions": 8,
   "certificationCriteria": 27,
-  "status": "CANDIDATE_NOT_CERTIFIED",
+  "status": "CANDIDATE_VIRTUAL_CERTIFIED",
   "rules": [
     "Apply baseline then gesture-first-1 then this specific addendum. Preserved rows do not supersede earlier revisions.",
     "No baseline counts changed; extensions provisional until material review.",
@@ -333,12 +333,12 @@
       "certified": false
     },
     "currentAdjudication": {
-      "favorable": 21,
-      "partial": 5,
+      "favorable": 24,
+      "partial": 2,
       "blocked": 1,
-      "scope": "Material evidence favorable within test scopes; not final certification",
+      "scope": "Virtual Catalogue 62 certification at the exact technical candidate; physical, final presentation and protected integration pending",
       "sourceCheckpoint": 7616706561,
-      "latestEvidence": "privateReleaseAndJvm20261211"
+      "latestEvidence": "virtualCertification20261211C62"
     },
     "ownerApi37NarrationResume": {
       "scope": "Owner report of complete offline editorial playback in the separate resume APK",
@@ -631,6 +631,76 @@
       "officialCiNarrationInput": "F04_ONLY_UNCHANGED",
       "virtualCertification": "PENDING_APPLICABLE_ANDROID_REGRESSIONS",
       "newWorkflows": 0
+    },
+    "virtualCertification20261211C62": {
+      "state": "CERTIFICADO_VIRTUAL",
+      "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+      "productionProofEquivalentAt": "b0a092247d399afdbadf51afee8ab326f03658ab",
+      "postF06Reference": "2b8c7caff68701339c580cbd355bdfc621674edf",
+      "criteria": {
+        "favorable": 24,
+        "partial": 2,
+        "blocked": 1
+      },
+      "certifiedCriteria": [
+        "C10",
+        "C23",
+        "C25"
+      ],
+      "jvm": {
+        "previous18": 18,
+        "complementary187": 187,
+        "selective3": 3,
+        "total": 208,
+        "observedLedgerSha256": "82644d9502ce75640314a5707a0b47a9f0853d13d22f051a6a1f080a99408367",
+        "corpusTranscriptions": 349,
+        "corpusHits": 0
+      },
+      "android": {
+        "ledger": "docs/auditoria/CATALOGO62_REGRESSAO_ANDROID_20261211.json",
+        "byApi": {
+          "31": 16,
+          "33": 16,
+          "34": 16,
+          "35": 16
+        },
+        "total": 64,
+        "reusedFromFirstRun": 25,
+        "reusedDirectedApi35": 5,
+        "recovered": 34,
+        "finalRun": 48858981166
+      },
+      "privateRelease": {
+        "narrations": 275,
+        "sha256": "706903b5f6aa0a8e9fb8e9cd0086618b846778036468013a33c35c7cb928ad4f"
+      },
+      "layout": {
+        "branch": "feat/mmbr-catalogue62-cinematic",
+        "candidate": "0b3986416f248b5b0c238ee76ceb4aa79a4be4e9",
+        "api": 35,
+        "navigationPassed": 2,
+        "contrastPassedByEquivalence": 1,
+        "integrated": false
+      },
+      "protectedIntegration": {
+        "branch": "main",
+        "requiredChecks": [
+          "build",
+          "android-instrumented (31)",
+          "android-instrumented (35)"
+        ],
+        "requiredIndependentApprovals": 1,
+        "state": "PENDING"
+      },
+      "finalPhysicalCampaignAfterAutonomousPhase": 20,
+      "certificate": "docs/auditoria/CATALOGO62_CERTIFICACAO_VIRTUAL_20261211.md",
+      "workflows": [
+        48847799018,
+        48849875684,
+        48850878964,
+        48857549595,
+        48858981166
+      ]
     }
   }
 }
