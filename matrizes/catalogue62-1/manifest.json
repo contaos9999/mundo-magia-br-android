@@ -267,8 +267,8 @@
       "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
       "personalApkSha256": "ad1456887f16751be55ed57634ae5dacda38e0276d5d2d8de0c2c42d040d493c",
       "sourceCheckpoint": 7600826418,
-      "editorialListeningReview": "PENDING",
-      "runtimePlayback": "PENDING",
+      "editorialListeningReview": "OWNER_REPORTED_APPROVED_86_OF_86",
+      "runtimePlayback": "OWNER_REPORTED_COMPLETE_275_OF_275",
       "publicMedia": false
     },
     "ownerApi37Diagnostic": {
@@ -338,7 +338,7 @@
       "blocked": 1,
       "scope": "Material evidence favorable within test scopes; not final certification",
       "sourceCheckpoint": 7616706561,
-      "latestEvidence": "ownerApi37ParentalProof"
+      "latestEvidence": "ownerApi37EditorialReview"
     },
     "ownerApi37NarrationResume": {
       "scope": "Owner report of complete offline editorial playback in the separate resume APK",
@@ -379,6 +379,24 @@
       "externalAcousticVolumeCaptured": false,
       "runtimeBinaryIndependentlyAuthenticated": false,
       "equivalence": "Identical confirmation and playback-guard code; matching ProtectedSessionAuthority, ParentPinVault and AudioSafetyPolicy blobs",
+      "certified": false
+    },
+    "ownerApi37EditorialReview": {
+      "scope": "Owner-reported listening review of the 86 newly synthesized Brazilian Portuguese editorial clips, in the isolated API 37 resume APK",
+      "sourceDate": "2026-12-11",
+      "playbackCheckpoint": 7616706561,
+      "api": 37,
+      "package": "br.com.mundomagia.app.homolog62.resume",
+      "labBuildHead": "239264e3d456d112432c3583766bff6dba52b029",
+      "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+      "reviewRowsSha256": "731da484c7ae4e1f54686af46579806c5119965fdd8e2bf716da0f5b1df0f3b3",
+      "reviewRowsFormat": "Sorted UTF-8 lines REVISAO <inventory-key> OK, LF including the final newline",
+      "editorialClipsExpected": 86,
+      "editorialClipsApproved": 86,
+      "editorialClipsPending": 0,
+      "correctionsRequested": 0,
+      "identityCheck": "86 distinct full review keys matched exactly to the Piper-origin set in the SHA-256 and CRC verified archive",
+      "runtimeBinaryIndependentlyAuthenticated": false,
       "certified": false
     }
   }
