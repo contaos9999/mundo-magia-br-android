@@ -257,6 +257,57 @@
       "metricsSha256": "7ff39cd1019287f90f76b983e829babccf5d0ea98268113b82135d4a01b29bf4",
       "virtualOutputBytes": 0,
       "privateMediaPublished": false
+    },
+    "narrationCompletion": {
+      "scope": "Private personal editorial package, not runtime playback",
+      "preserved": 189,
+      "authorizedGenerated": 86,
+      "total": 275,
+      "missing": 0,
+      "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+      "personalApkSha256": "ad1456887f16751be55ed57634ae5dacda38e0276d5d2d8de0c2c42d040d493c",
+      "sourceCheckpoint": 7600826418,
+      "editorialListeningReview": "PENDING",
+      "runtimePlayback": "PENDING",
+      "publicMedia": false
+    },
+    "ownerApi37Diagnostic": {
+      "scope": "Independent personal diagnostic, not integrated production gesture flow",
+      "sourceCheckpoints": [
+        7604518942,
+        7604641568,
+        7604656897
+      ],
+      "device": "Samsung S25 Ultra",
+      "api": 37,
+      "diagnosticApkRecoveredSha256": "c19e4682d92fca5797577627dd0f7506e70b4c4a419daf470fb4a24d5b9bea91",
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "reproductionReported": 62,
+      "audibleConfirmedByOwner": 62,
+      "requestMedianMs": 20,
+      "requestP95Ms": 47,
+      "progressMedianMs": 158,
+      "progressP95Ms": 187,
+      "acousticMedianMs": null,
+      "acousticP95Ms": null,
+      "offlineIndependentlyVerified": false,
+      "individualAdjudication": "matrizes/catalogue62-1/adjudicacao_individual_62.csv",
+      "certificationCriteria": {
+        "favorable": 13,
+        "partial": 12,
+        "blocked": 2
+      },
+      "publicMedia": false
+    },
+    "finalDirected": {
+      "candidate": "c028655e45469812785df8d6bbdb677bf2f6c200",
+      "run": 48652294044,
+      "job": 149530642913,
+      "artifact": 16459413432,
+      "archiveSha256": "405db2994b29d3c8a0454c4ef536f2bc63dfcc8c9dc02d7f332e9fcd613f1188",
+      "androidApi35Pass": 5,
+      "scope": "Directed UI, backup and no-microphone regression; no private media",
+      "sourceCheckpoint": 7600826418
     }
   }
 }
