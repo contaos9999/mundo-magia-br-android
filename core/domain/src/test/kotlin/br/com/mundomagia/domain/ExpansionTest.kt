@@ -19,6 +19,12 @@ class ExpansionTest {
     q.pause();assertFalse(q.advance("reparo"));q.resume()
     assertFalse(q.advance("nox"));assertEquals(QuestStage.BRIDGE,q.stage)
     assertTrue(q.advance("reparo"));assertFalse(q.advance("reparo"))
-    val g=BranchingQuest();g.advance("start");g.advance("garden");assertTrue(g.advance("orchideous"))
+    val garden = BranchingQuest()
+    assertTrue(garden.advance("start"))
+    assertTrue(garden.advance("garden"))
+    assertFalse(garden.advance("orchideous"))
+    assertEquals(QuestStage.GARDEN, garden.stage)
+    assertTrue(garden.advance("aguamenti"))
+    assertEquals(QuestStage.COMPLETE, garden.stage)
  }
 }

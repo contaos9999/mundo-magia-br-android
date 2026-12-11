@@ -12,7 +12,7 @@ class ClosedVocabularyTest {
     assertNull(ClosedVocabulary.match("nox e lumos",0.99f))
  }
  @Test fun everyEditorialEntryIsUniqueAfterNormalization(){
-    assertEquals(52,SpellBook.entries.map{ClosedVocabulary.normalize(it.name)}.toSet().size)
+    assertEquals(62, SpellBook.entries.map { ClosedVocabulary.normalize(it.name) }.toSet().size)
  }
     @Test fun alternativesWithSimilarConfidenceAndDifferentTextAreRejected() {
         val name = "Estrela Serena"
