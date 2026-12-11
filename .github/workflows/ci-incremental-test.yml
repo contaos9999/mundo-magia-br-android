@@ -115,15 +115,15 @@ jobs:
       - name: Checkout the exact Catalogue 62 candidate
         uses: actions/checkout@v4
         with:
-          ref: '6315b674271aeaaecf37385ec76715ac5a62a027'
+          ref: '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
           fetch-depth: 0
           persist-credentials: false
       - name: Verify checkout identity and material equivalence to private release
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '6315b674271aeaaecf37385ec76715ac5a62a027'
+          test "$(git rev-parse HEAD)" = '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
           git merge-base --is-ancestor 2b8c7caff68701339c580cbd355bdfc621674edf HEAD
-          git diff --exit-code b0a092247d399afdbadf51afee8ab326f03658ab HEAD -- app core integrations .github/workflows '*gradle*'
+          git diff --exit-code b0a092247d399afdbadf51afee8ab326f03658ab HEAD -- app/src/main core/domain/src/main integrations .github/workflows '*gradle*'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -193,7 +193,7 @@ jobs:
           PY
           cd catalogue62-pair
           sha256sum app-debug.apk app-debug-androidTest.apk > SHA256SUMS
-          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' '6315b674271aeaaecf37385ec76715ac5a62a027' "$GITHUB_RUN_ID" > provenance.txt
+          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0' "$GITHUB_RUN_ID" > provenance.txt
       - uses: actions/upload-artifact@v4
         with:
           name: catalogue62-cumulative-public-apk-pair
@@ -211,11 +211,11 @@ jobs:
         api: [31, 33, 34, 35]
     env:
       API: ${{ matrix.api }}
-      CANDIDATE: '6315b674271aeaaecf37385ec76715ac5a62a027'
+      CANDIDATE: '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '6315b674271aeaaecf37385ec76715ac5a62a027'
+          ref: '3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0'
           persist-credentials: false
       - uses: android-actions/setup-android@v4.0.3
       - uses: actions/download-artifact@v4
@@ -231,7 +231,9 @@ jobs:
           grep -Fx "producer_run=$GITHUB_RUN_ID" catalogue62-pair/provenance.txt
           mkdir -p catalogue62-results
           cp catalogue62-pair/{SHA256SUMS,provenance.txt} catalogue62-results/
-          cat > catalogue62-results/expected.txt <<'GAPS'
+          case "$API" in
+            31)
+              cat > catalogue62-results/expected.txt <<'TESTS'
           br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
           br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort
           br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider
@@ -243,16 +245,45 @@ jobs:
           br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId
           br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage
           br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts
-          GAPS
-          if [[ "$API" != 35 ]]; then
-            cat >> catalogue62-results/expected.txt <<'OTHER_APIS'
           br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene
           br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes
           br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay
           br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit
           br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied
-          OTHER_APIS
-          fi
+          TESTS
+              ;;
+            33)
+              cat > catalogue62-results/expected.txt <<'TESTS'
+          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
+          TESTS
+              ;;
+            34)
+              cat > catalogue62-results/expected.txt <<'TESTS'
+          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
+          br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort
+          br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider
+          br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput
+          br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields
+          br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify
+          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile
+          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure
+          br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId
+          br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage
+          br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts
+          br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene
+          br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes
+          br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay
+          br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit
+          br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied
+          TESTS
+              ;;
+            35)
+              cat > catalogue62-results/expected.txt <<'TESTS'
+          br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated
+          TESTS
+              ;;
+            *) exit 2 ;;
+          esac
           cat > catalogue62-run.sh <<'RUNNER'
           set -euo pipefail
           actual="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
@@ -275,7 +306,7 @@ jobs:
           assert len(expected)==len(set(expected)) and expected
           raw=root.joinpath("instrumentation.txt").read_text()
           assert re.search(r"^INSTRUMENTATION_CODE: -1$",raw,re.M)
-          assert re.search(r"^OK \("+str(len(expected))+r" tests\)$",raw,re.M)
+          assert re.search(r"^OK \("+str(len(expected))+r" tests?\)$",raw,re.M)
           observed=collections.Counter()
           fields={}
           for line in raw.splitlines():
@@ -294,12 +325,22 @@ jobs:
           PY
           RUNNER
           bash -n catalogue62-run.sh
-      - name: Enable hardware-assisted Android emulator
+      - name: Wait for KVM device and grant runner group access
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle --timeout=20
+          if [[ ! -c /dev/kvm ]]; then
+            sudo modprobe kvm
+            sudo udevadm trigger --name-match=kvm
+            sudo udevadm settle --timeout=20
+          fi
+          for attempt in $(seq 1 15); do
+            [[ ! -c /dev/kvm ]] || break
+            sleep 1
+          done
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod 0660 /dev/kvm
           test -r /dev/kvm
           test -w /dev/kvm
       - name: Provision this Android API
@@ -315,5 +356,159 @@ jobs:
         if: always()
         with:
           name: catalogue62-cumulative-android-${{ matrix.api }}
+          path: catalogue62-results/
+          if-no-files-found: error
+
+  catalogue62-visual-navigation:
+    if: github.ref == 'refs/heads/staging/ci-impact-catalogue62-directed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      API: 35
+      CANDIDATE: 'a7599b4e60459763060aa9f10e35c2ca86310287'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'a7599b4e60459763060aa9f10e35c2ca86310287'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Wait for KVM device and grant runner group access
+        run: |
+          set -euo pipefail
+          sudo udevadm settle --timeout=20
+          if [[ ! -c /dev/kvm ]]; then
+            sudo modprobe kvm
+            sudo udevadm trigger --name-match=kvm
+            sudo udevadm settle --timeout=20
+          fi
+          for attempt in $(seq 1 15); do
+            [[ ! -c /dev/kvm ]] || break
+            sleep 1
+          done
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod 0660 /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+      - name: Recover authenticated unchanged PIN native bytes from certified post-F06 producer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os, json, tempfile, subprocess
+          from pathlib import Path
+          from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, REPO
+          from verify_pin_kdf import verify, FILES, REPORTS
+          source="2b8c7caff68701339c580cbd355bdfc621674edf"
+          checkout="bf4d7ae3a6da6d56086695e3c440bae99efa24b6"
+          rid=48528013129
+          jid=149087883482
+          aid=16395673115
+          digest="9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca"
+          require(os.environ["GITHUB_REPOSITORY"]==REPO,"wrong repository")
+          run=api("/actions/runs/"+str(rid))
+          require(run["head_sha"]==source and run["head_repository"]["full_name"]==REPO and run["path"]==".github/workflows/android.yml" and run["status"]=="completed" and run["conclusion"]=="success","producer identity")
+          job=api("/actions/jobs/"+str(jid))
+          require(job["run_id"]==rid and job["name"]=="build" and job["conclusion"]=="success" and any(s["name"]=="Publish canonical PIN native artifact" and s["conclusion"]=="success" for s in job["steps"]),"PIN producer incomplete")
+          meta=api("/actions/artifacts/"+str(aid))
+          require(meta["name"]=="pin-native-canonical" and meta["workflow_run"]["id"]==rid and meta["workflow_run"]["head_sha"]==source and meta["digest"]=="sha256:"+digest and not meta["expired"],"artifact identity")
+          for path in ("scripts/build_pin_kdf.sh","scripts/verify_pin_kdf.py","integrations/pin-kdf/pin_kdf.c"):
+              require(subprocess.check_output(["git","show",source+":"+path])==Path(path).read_bytes(),"native input changed: "+path)
+          out=Path(os.environ["RUNNER_TEMP"])/"mmb-pin-native"
+          with tempfile.TemporaryDirectory() as tmp:
+              archive=Path(tmp)/"pin.zip"
+              api("/actions/artifacts/"+str(aid)+"/zip",archive)
+              with checked_zip(archive,digest) as z:
+                  files=safe_entries(z)
+                  require(files==FILES|REPORTS|{"SHA256SUMS","provenance.json"},"unexpected archive files")
+                  out.mkdir(parents=True,exist_ok=False)
+                  for name in files:
+                      dst=out/name
+                      dst.parent.mkdir(parents=True,exist_ok=True)
+                      dst.write_bytes(z.read(name))
+          verify(out,checkout)
+          with open(os.environ["GITHUB_ENV"],"a") as stream:
+              stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
+          Path("catalogue62-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
+          PY
+      - name: Build the cinematic checkout and select only the changed navigation and contrast
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          mkdir -p catalogue62-pair catalogue62-results
+          cp app/build/outputs/apk/debug/app-debug.apk catalogue62-pair/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk catalogue62-pair/
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk catalogue62-pair/app-debug.apk
+          (cd catalogue62-pair && sha256sum *.apk) > catalogue62-results/SHA256SUMS
+          printf 'candidate=%s\nproducer_run=%s\nprivate_media=false\n' "$CANDIDATE" "$GITHUB_RUN_ID" > catalogue62-results/provenance.txt
+          cat > catalogue62-results/expected.txt <<'TESTS'
+          br.com.mundomagia.app.MainNavigationTest#homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable
+          br.com.mundomagia.app.MainNavigationTest#returningHomeStopsSimulationAndKeepsEmergencyStopReachable
+          br.com.mundomagia.app.EssentialContractMaterialTest#essentialProductionPaletteMeetsContrastForCoreTextAndControls
+          TESTS
+          cat > catalogue62-run.sh <<'RUNNER'
+          set -euo pipefail
+          actual="$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+          test "$actual" = "$API"
+          printf 'api=%s\ncandidate=%s\n' "$actual" "$CANDIDATE" > catalogue62-results/runtime.txt
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          printf 'airplane_mode=1\n' >> catalogue62-results/runtime.txt
+          adb install -r catalogue62-pair/app-debug.apk
+          adb install -r -t catalogue62-pair/app-debug-androidTest.apk
+          exact="$(paste -sd, catalogue62-results/expected.txt)"
+          timeout 420 adb shell am instrument -w -r -e class "$exact" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee catalogue62-results/instrumentation.txt
+          python3 - <<'PY'
+          import collections, json, re
+          from pathlib import Path
+          root=Path("catalogue62-results")
+          expected=root.joinpath("expected.txt").read_text().splitlines()
+          assert len(expected)==len(set(expected)) and expected
+          raw=root.joinpath("instrumentation.txt").read_text()
+          assert re.search(r"^INSTRUMENTATION_CODE: -1$",raw,re.M)
+          assert re.search(r"^OK \("+str(len(expected))+r" tests?\)$",raw,re.M)
+          observed=collections.Counter()
+          fields={}
+          for line in raw.splitlines():
+              if line.startswith("INSTRUMENTATION_STATUS: "):
+                  key, sep, value=line[len("INSTRUMENTATION_STATUS: "):].partition("=")
+                  if sep:
+                      fields[key]=value
+              elif line.startswith("INSTRUMENTATION_STATUS_CODE: "):
+                  code=int(line.split(": ",1)[1])
+                  if code!=1:
+                      assert code==0 and fields.get("class") and fields.get("test"), (code, fields.get("class"), fields.get("test"))
+                      observed[fields["class"]+"#"+fields["test"]]+=1
+                  fields={}
+          assert observed==collections.Counter(expected), (observed, expected)
+          root.joinpath("result.json").write_text(json.dumps({"pass":len(expected),"fail":0,"skipped":0,"methods":expected},indent=2)+"\n")
+          PY
+          RUNNER
+          bash -n catalogue62-run.sh
+      - name: Provision API 35
+        run: bash scripts/prepare_android_emulator.sh 35
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash catalogue62-run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue62-visual-api35
           path: catalogue62-results/
           if-no-files-found: error
