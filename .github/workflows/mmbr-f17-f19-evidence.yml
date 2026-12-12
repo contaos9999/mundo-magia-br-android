@@ -1,0 +1,561 @@
+name: F17–F19 cumulative evidence
+'on':
+  push:
+    branches:
+    - staging/mmbr-lab-f17-f19
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-versions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    env:
+      MMB_HISTORICAL_CURRENT_ONLY: 'true'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+        ref: 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+    - id: matrix
+      shell: bash
+      run: |
+        args=()
+        if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
+        echo "matrix=$(python3 scripts/historical_upgrade.py matrix "${args[@]}")" >> "$GITHUB_OUTPUT"
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.9'
+    - uses: android-actions/setup-android@v4.0.3
+    - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+    - name: Recover authenticated unchanged PIN native bytes from certified post-F06 producer
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        PYTHONPATH=scripts python3 - <<'PY'
+        import os, json, tempfile, subprocess
+        from pathlib import Path
+        from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, REPO
+        from verify_pin_kdf import verify, FILES, REPORTS
+        source="2b8c7caff68701339c580cbd355bdfc621674edf"
+        checkout="bf4d7ae3a6da6d56086695e3c440bae99efa24b6"
+        rid=48528013129
+        jid=149087883482
+        aid=16395673115
+        digest="9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca"
+        require(os.environ["GITHUB_REPOSITORY"]==REPO,"wrong repository")
+        run=api("/actions/runs/"+str(rid))
+        require(run["head_sha"]==source and run["head_repository"]["full_name"]==REPO and run["path"]==".github/workflows/android.yml" and run["status"]=="completed" and run["conclusion"]=="success","producer identity")
+        job=api("/actions/jobs/"+str(jid))
+        require(job["run_id"]==rid and job["name"]=="build" and job["conclusion"]=="success" and any(s["name"]=="Publish canonical PIN native artifact" and s["conclusion"]=="success" for s in job["steps"]),"PIN producer incomplete")
+        meta=api("/actions/artifacts/"+str(aid))
+        require(meta["name"]=="pin-native-canonical" and meta["workflow_run"]["id"]==rid and meta["workflow_run"]["head_sha"]==source and meta["digest"]=="sha256:"+digest and not meta["expired"],"artifact identity")
+        for path in ("scripts/build_pin_kdf.sh","scripts/verify_pin_kdf.py","integrations/pin-kdf/pin_kdf.c"):
+            require(subprocess.check_output(["git","show",source+":"+path])==Path(path).read_bytes(),"native input changed: "+path)
+        out=Path(os.environ["RUNNER_TEMP"])/"mmb-pin-native"
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)/"pin.zip"
+            api("/actions/artifacts/"+str(aid)+"/zip",archive)
+            with checked_zip(archive,digest) as z:
+                files=safe_entries(z)
+                require(files==FILES|REPORTS|{"SHA256SUMS","provenance.json"},"unexpected archive files")
+                out.mkdir(parents=True,exist_ok=False)
+                for name in files:
+                    dst=out/name
+                    dst.parent.mkdir(parents=True,exist_ok=True)
+                    dst.write_bytes(z.read(name))
+        verify(out,checkout)
+        with open(os.environ["GITHUB_ENV"],"a") as stream:
+            stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
+        Path("f13-f14-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
+        PY
+    - name: Seed only the hash-pinned KSP dependencies from a public Maven mirror
+      run: |
+        set -euo pipefail
+        export MMB_KSP_SEED="$RUNNER_TEMP/mmb-ksp-seed"
+        python3 - <<'PY'
+        import concurrent.futures, hashlib, json, os, urllib.request
+        from pathlib import Path
+        pins=json.loads(r'''[["com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.jar","055154273db28809e98797ca6af910e7bf343c9da16e22d6b70348c004fde7cc"],["com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.pom","d3aa0a259210c4374f9280dac2229173afba0e2a78196f6e4ddd4a3d46507ae8"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.module","8324a417e092ca2728732edb8281ee91ad0861c1c6c694a4dd2e9d4e79f4e270"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.pom","cd5138a086c2d1e579467f6a172b99c3ffc018347061fa543a87aba0d5a7ed80"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.jar","e38dd8199c65aae4bce9929bf39a563bf7658c600be5066c7e042cdd8de3137c"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.jar","df5e17b3443f2530c941cb871bc835a897c63699b7b6f20435996bbcc7d76ae9"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.pom","1f5516f4427f757b62e61468a90a3f7c72c19a4b1fc8e6785c4a963a2b23e072"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.module","320680916f281b42f46f7361d40ed6011af5c14d31ff2651750bf9e2ed351f3a"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.module","3d54a0179bd22417a4ec1568038c17bd717865413aaceb58db4a3f3e1830fdbe"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.pom","1aae5d534cd9c6c8e56be7e99ab02f2868bf27f9ff09d55340c5093df7735646"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.jar","516eccca213995b76502c98d049643c26fc426ae309866d6a063f094a7a6fae6"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.pom","4528fe798fefeec095a73e861c1206fa825496a0e7b652272f40ffc960814e62"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.jar","dd7dde070be54de66c7bdd4de04c43fb429e0c62bb132a6448cfa33653afb229"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.module","bfc3a2147136a07c3920fda619eba073cb9381c5657fefb161cfd589948f9952"]]''')
+        root=Path(os.environ["MMB_KSP_SEED"])
+        def copy(item):
+            rel, expected = item
+            with urllib.request.urlopen("https://maven-central.storage-download.googleapis.com/maven2/"+rel, timeout=25) as response:
+                raw=response.read()
+            assert hashlib.sha256(raw).hexdigest()==expected, rel
+            file=root/rel
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.write_bytes(raw)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(copy,pins))
+        PY
+        echo "MMB_KSP_SEED=$MMB_KSP_SEED" >> "$GITHUB_ENV"
+        cat > "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" <<'GRADLE'
+        def seed = new File(System.getenv("MMB_KSP_SEED"))
+        def restrictKsp = { repositories ->
+            repositories.exclusiveContent {
+                forRepository {
+                    repositories.maven {
+                        name = "PinVerifiedKspCentral"
+                        url = seed.toURI()
+                    }
+                }
+                filter {
+                includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.10-1.0.24")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-common-deps", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-gradle-plugin", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing", "2.0.21-1.0.28")
+            }
+            }
+        }
+        gradle.beforeSettings { settings ->
+            restrictKsp(settings.pluginManagement.repositories)
+        }
+        gradle.settingsEvaluated { settings ->
+            restrictKsp(settings.dependencyResolutionManagement.repositories)
+        }
+        def routeCentral = { repos ->
+            repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                    repo.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+                }
+            }
+        }
+        gradle.beforeSettings { settings ->
+            routeCentral(settings.pluginManagement.repositories)
+        }
+        gradle.settingsEvaluated { settings ->
+            routeCentral(settings.dependencyResolutionManagement.repositories)
+        }
+        GRADLE
+    - name: Verify restricted historical offline dependency recovery
+      run: python3 scripts/test_historical_offline_recovery.py
+    - name: Build real historical APKs on one runner with the same ephemeral debug signing identity
+      shell: bash
+      run: |
+        set -euo pipefail
+        root="$PWD"
+        mkdir -p historical-apks
+        args=()
+        test "$(git rev-parse HEAD)" = 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+        if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
+        while read -r key sha schema version; do
+          if [ "$sha" = CHECKOUT ]; then sha="$(git rev-parse HEAD)"; fi
+          git cat-file -e "$sha^{commit}"
+          dir="$RUNNER_TEMP/historical-$key"
+          git worktree add --detach "$dir" "$sha"
+          test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+          dest="$root/historical-apks/$key"
+          mkdir -p "$dest"
+          # Add only the instrumented test harness, never change production sources.
+          target="$dir/app/src/androidTest/java/br/com/mundomagia/app/HistoricalUpgradeTest.kt"
+          mkdir -p "$(dirname "$target")"
+          python3 "$root/scripts/historical_upgrade.py" emit --key "$key" --output "$target"
+          git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
+          # Resolve the same historical KSP implementation directly from the start.
+          # For the exact F06 dependency seed, try the cached artifacts first.
+          # Never refresh valid cached metadata or retry compilation/test failures.
+          log="$RUNNER_TEMP/historical-$key-gradle.log"
+          init=()
+          if ! grep -Fq 'useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28")' "$dir/settings.gradle.kts"; then
+            init=(-I "$root/scripts/current-destination-ksp-resolution.init.gradle")
+          fi
+          offline=()
+          if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
+            offline=(--offline)
+          fi
+          if ! (cd "$dir"; gradle --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
+            if [ "${#offline[@]}" -eq 1 ] &&
+               python3 "$root/scripts/historical_offline_recovery.py" "$log"; then
+              echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
+              (cd "$dir"; gradle --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+            else
+              exit 1
+            fi
+          fi
+          if [ "$key" = current ]; then
+            (cd "$dir"; gradle --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" :core:domain:test --no-daemon)
+            mkdir -p domain-results
+            cp "$dir"/core/domain/build/test-results/test/TEST-*.xml domain-results/
+          fi
+          cp "$dir/app/build/outputs/apk/debug/app-debug.apk" "$dest/app.apk"
+          cp "$dir/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" "$dest/test.apk"
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump badging "$dest/app.apk" | head -n 1 > "$dest/package.txt"
+          grep -F "versionCode='$version'" "$dest/package.txt"
+          printf 'commit=%s\nschema=%s\n' "$sha" "$schema" > "$dest/provenance.txt"
+          cat "$dest/package.txt" >> "$dest/provenance.txt"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$dest/app.apk" | grep 'certificate SHA-256 digest:' >> "$dest/provenance.txt"
+          git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
+          git worktree remove --force "$dir"
+        done < <(python3 scripts/historical_upgrade.py versions "${args[@]}")
+        (cd historical-apks; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+        test "$(grep 'certificate SHA-256 digest:' historical-apks/*/provenance.txt | cut -d: -f3- | sort -u | wc -l)" = 1
+    - uses: actions/upload-artifact@v4
+      with:
+        name: historical-test-apks-not-for-distribution
+        path: historical-apks/
+        if-no-files-found: error
+        retention-days: 3
+    - uses: actions/upload-artifact@v4
+      with:
+        name: f19-cumulative-domain
+        path: domain-results/
+        if-no-files-found: error
+  upgrade:
+    needs: build-versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.build-versions.outputs.matrix) }}
+    env:
+      PAIR_ID: ${{ matrix.id }}
+      ORIGIN: ${{ matrix.from }}
+      DESTINATION: ${{ matrix.to }}
+      ORIGIN_SCHEMA: ${{ matrix.schema }}
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        ref: 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+        fetch-depth: 0
+    - uses: actions/download-artifact@v4
+      with:
+        name: historical-test-apks-not-for-distribution
+        path: historical-apks
+    - uses: android-actions/setup-android@v4.0.3
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Provision Android emulator before any instrumentation
+      shell: bash
+      run: bash scripts/prepare_android_emulator.sh 35
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        disable-animations: true
+        script: adb shell cmd connectivity airplane-mode enable && adb shell svc wifi disable && test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1 && bash scripts/run_historical_pair.sh
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: historical-upgrade-${{ matrix.id }}
+        path: historical-results/
+        if-no-files-found: error
+  diagnostic:
+    needs: build-versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        ref: 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+        fetch-depth: 0
+    - uses: actions/download-artifact@v4
+      with:
+        name: historical-test-apks-not-for-distribution
+        path: historical-apks
+    - uses: android-actions/setup-android@v4.0.3
+    - name: Enable KVM
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+    - name: Provision Android emulator before any instrumentation
+      shell: bash
+      run: bash scripts/prepare_android_emulator.sh 35
+    - uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 35
+        target: google_apis
+        arch: x86_64
+        disable-animations: true
+        script: bash -euo pipefail -c 'mkdir -p f19-diagnostic; adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell settings get global airplane_mode_on > f19-diagnostic/airplane.txt; test "$(tr -d "\r\n" <
+          f19-diagnostic/airplane.txt)" = 1; (cd historical-apks; sha256sum -c SHA256SUMS); adb install historical-apks/current/app.apk; adb install historical-apks/current/test.apk; adb shell am instrument -w -r -e class br.com.mundomagia.app.DiagnosticEnvelopeTest
+          br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee f19-diagnostic/instrumentation.txt; grep -Fx "OK (3 tests)" f19-diagnostic/instrumentation.txt; ! grep -Eq "FAILURES|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED"
+          f19-diagnostic/instrumentation.txt; cp historical-apks/current/provenance.txt f19-diagnostic/'
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: f19-diagnostic-api35
+        path: f19-diagnostic/
+        if-no-files-found: error
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+        ref: 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+    - name: Scan tracked history without printing secrets
+      run: |
+        mkdir -p security-results
+        docker run --rm --platform linux/amd64 -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" -v "$PWD/security-results:/reports" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb git --redact=100 --gitleaks-ignore-path /repo/.gitleaksignore --report-format json --report-path /reports/gitleaks.json /repo
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: security-secret-report
+        path: security-results/gitleaks.json
+        if-no-files-found: error
+  dependency-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        ref: 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+        fetch-depth: 0
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.9'
+    - uses: android-actions/setup-android@v4.0.3
+    - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+    - name: Seed only the hash-pinned KSP dependencies from a public Maven mirror
+      run: |
+        set -euo pipefail
+        export MMB_KSP_SEED="$RUNNER_TEMP/mmb-ksp-seed"
+        python3 - <<'PY'
+        import concurrent.futures, hashlib, json, os, urllib.request
+        from pathlib import Path
+        pins=json.loads(r'''[["com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.jar","055154273db28809e98797ca6af910e7bf343c9da16e22d6b70348c004fde7cc"],["com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.pom","d3aa0a259210c4374f9280dac2229173afba0e2a78196f6e4ddd4a3d46507ae8"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.module","8324a417e092ca2728732edb8281ee91ad0861c1c6c694a4dd2e9d4e79f4e270"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.pom","cd5138a086c2d1e579467f6a172b99c3ffc018347061fa543a87aba0d5a7ed80"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.jar","e38dd8199c65aae4bce9929bf39a563bf7658c600be5066c7e042cdd8de3137c"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.jar","df5e17b3443f2530c941cb871bc835a897c63699b7b6f20435996bbcc7d76ae9"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.pom","1f5516f4427f757b62e61468a90a3f7c72c19a4b1fc8e6785c4a963a2b23e072"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.module","320680916f281b42f46f7361d40ed6011af5c14d31ff2651750bf9e2ed351f3a"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.module","3d54a0179bd22417a4ec1568038c17bd717865413aaceb58db4a3f3e1830fdbe"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.pom","1aae5d534cd9c6c8e56be7e99ab02f2868bf27f9ff09d55340c5093df7735646"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.jar","516eccca213995b76502c98d049643c26fc426ae309866d6a063f094a7a6fae6"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.pom","4528fe798fefeec095a73e861c1206fa825496a0e7b652272f40ffc960814e62"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.jar","dd7dde070be54de66c7bdd4de04c43fb429e0c62bb132a6448cfa33653afb229"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.module","bfc3a2147136a07c3920fda619eba073cb9381c5657fefb161cfd589948f9952"]]''')
+        root=Path(os.environ["MMB_KSP_SEED"])
+        def copy(item):
+            rel, expected = item
+            with urllib.request.urlopen("https://maven-central.storage-download.googleapis.com/maven2/"+rel, timeout=25) as response:
+                raw=response.read()
+            assert hashlib.sha256(raw).hexdigest()==expected, rel
+            file=root/rel
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.write_bytes(raw)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(copy,pins))
+        PY
+        echo "MMB_KSP_SEED=$MMB_KSP_SEED" >> "$GITHUB_ENV"
+        cat > "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" <<'GRADLE'
+        def seed = new File(System.getenv("MMB_KSP_SEED"))
+        def restrictKsp = { repositories ->
+            repositories.exclusiveContent {
+                forRepository {
+                    repositories.maven {
+                        name = "PinVerifiedKspCentral"
+                        url = seed.toURI()
+                    }
+                }
+                filter {
+                includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.10-1.0.24")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-common-deps", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-gradle-plugin", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing", "2.0.21-1.0.28")
+            }
+            }
+        }
+        gradle.beforeSettings { settings ->
+            restrictKsp(settings.pluginManagement.repositories)
+        }
+        gradle.settingsEvaluated { settings ->
+            restrictKsp(settings.dependencyResolutionManagement.repositories)
+        }
+        def routeCentral = { repos ->
+            repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                    repo.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+                }
+            }
+        }
+        gradle.beforeSettings { settings ->
+            routeCentral(settings.pluginManagement.repositories)
+        }
+        gradle.settingsEvaluated { settings ->
+            routeCentral(settings.dependencyResolutionManagement.repositories)
+        }
+        GRADLE
+    - run: python3 scripts/test_security_osv.py
+    - run: bash scripts/run_gradle_checked.sh --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" -I scripts/security_inventory.init.gradle mmbSecurityInventory --no-daemon
+    - run: python3 scripts/security_osv.py security-inventory.json security-osv.json
+    - name: Audit pinned upstream OpenSSL source revision
+      run: python3 scripts/audit_pin_openssl.py pin-openssl-osv.json
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: security-dependency-report
+        path: |
+          security-inventory.json
+          security-osv.json
+          pin-openssl-osv.json
+        if-no-files-found: error
+  codeql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - language: java-kotlin
+          mode: manual
+        - language: python
+          mode: none
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        ref: 44d7b07e12147a8bb1450b2c073d6b864eda2cb1
+        fetch-depth: 0
+    - uses: actions/setup-java@v4
+      if: matrix.mode == 'manual'
+      with:
+        distribution: temurin
+        java-version: '17'
+    - uses: gradle/actions/setup-gradle@v4
+      if: matrix.mode == 'manual'
+      with:
+        gradle-version: '8.9'
+    - uses: android-actions/setup-android@v4.0.3
+      if: matrix.mode == 'manual'
+    - if: matrix.mode == 'manual'
+      run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+    - name: Recover authenticated unchanged PIN native bytes from certified post-F06 producer
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        PYTHONPATH=scripts python3 - <<'PY'
+        import os, json, tempfile, subprocess
+        from pathlib import Path
+        from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, REPO
+        from verify_pin_kdf import verify, FILES, REPORTS
+        source="2b8c7caff68701339c580cbd355bdfc621674edf"
+        checkout="bf4d7ae3a6da6d56086695e3c440bae99efa24b6"
+        rid=48528013129
+        jid=149087883482
+        aid=16395673115
+        digest="9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca"
+        require(os.environ["GITHUB_REPOSITORY"]==REPO,"wrong repository")
+        run=api("/actions/runs/"+str(rid))
+        require(run["head_sha"]==source and run["head_repository"]["full_name"]==REPO and run["path"]==".github/workflows/android.yml" and run["status"]=="completed" and run["conclusion"]=="success","producer identity")
+        job=api("/actions/jobs/"+str(jid))
+        require(job["run_id"]==rid and job["name"]=="build" and job["conclusion"]=="success" and any(s["name"]=="Publish canonical PIN native artifact" and s["conclusion"]=="success" for s in job["steps"]),"PIN producer incomplete")
+        meta=api("/actions/artifacts/"+str(aid))
+        require(meta["name"]=="pin-native-canonical" and meta["workflow_run"]["id"]==rid and meta["workflow_run"]["head_sha"]==source and meta["digest"]=="sha256:"+digest and not meta["expired"],"artifact identity")
+        for path in ("scripts/build_pin_kdf.sh","scripts/verify_pin_kdf.py","integrations/pin-kdf/pin_kdf.c"):
+            require(subprocess.check_output(["git","show",source+":"+path])==Path(path).read_bytes(),"native input changed: "+path)
+        out=Path(os.environ["RUNNER_TEMP"])/"mmb-pin-native"
+        with tempfile.TemporaryDirectory() as tmp:
+            archive=Path(tmp)/"pin.zip"
+            api("/actions/artifacts/"+str(aid)+"/zip",archive)
+            with checked_zip(archive,digest) as z:
+                files=safe_entries(z)
+                require(files==FILES|REPORTS|{"SHA256SUMS","provenance.json"},"unexpected archive files")
+                out.mkdir(parents=True,exist_ok=False)
+                for name in files:
+                    dst=out/name
+                    dst.parent.mkdir(parents=True,exist_ok=True)
+                    dst.write_bytes(z.read(name))
+        verify(out,checkout)
+        with open(os.environ["GITHUB_ENV"],"a") as stream:
+            stream.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
+        Path("f13-f14-pin-reuse.json").write_text(json.dumps({"producer_run":rid,"producer_job":jid,"producer_head":source,"producer_checkout":checkout,"artifact":aid,"sha256":digest,"native_recompiled":False,"new_material_pass":False},indent=2)+"\n")
+        PY
+      if: matrix.mode == 'manual'
+    - name: Seed only the hash-pinned KSP dependencies from a public Maven mirror
+      run: |
+        set -euo pipefail
+        export MMB_KSP_SEED="$RUNNER_TEMP/mmb-ksp-seed"
+        python3 - <<'PY'
+        import concurrent.futures, hashlib, json, os, urllib.request
+        from pathlib import Path
+        pins=json.loads(r'''[["com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.jar","055154273db28809e98797ca6af910e7bf343c9da16e22d6b70348c004fde7cc"],["com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.pom","d3aa0a259210c4374f9280dac2229173afba0e2a78196f6e4ddd4a3d46507ae8"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.module","8324a417e092ca2728732edb8281ee91ad0861c1c6c694a4dd2e9d4e79f4e270"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.pom","cd5138a086c2d1e579467f6a172b99c3ffc018347061fa543a87aba0d5a7ed80"],["com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.jar","e38dd8199c65aae4bce9929bf39a563bf7658c600be5066c7e042cdd8de3137c"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.jar","df5e17b3443f2530c941cb871bc835a897c63699b7b6f20435996bbcc7d76ae9"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.pom","1f5516f4427f757b62e61468a90a3f7c72c19a4b1fc8e6785c4a963a2b23e072"],["com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.module","320680916f281b42f46f7361d40ed6011af5c14d31ff2651750bf9e2ed351f3a"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.module","3d54a0179bd22417a4ec1568038c17bd717865413aaceb58db4a3f3e1830fdbe"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.pom","1aae5d534cd9c6c8e56be7e99ab02f2868bf27f9ff09d55340c5093df7735646"],["com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.jar","516eccca213995b76502c98d049643c26fc426ae309866d6a063f094a7a6fae6"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.pom","4528fe798fefeec095a73e861c1206fa825496a0e7b652272f40ffc960814e62"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.jar","dd7dde070be54de66c7bdd4de04c43fb429e0c62bb132a6448cfa33653afb229"],["com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.module","bfc3a2147136a07c3920fda619eba073cb9381c5657fefb161cfd589948f9952"]]''')
+        root=Path(os.environ["MMB_KSP_SEED"])
+        def copy(item):
+            rel, expected = item
+            with urllib.request.urlopen("https://maven-central.storage-download.googleapis.com/maven2/"+rel, timeout=25) as response:
+                raw=response.read()
+            assert hashlib.sha256(raw).hexdigest()==expected, rel
+            file=root/rel
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.write_bytes(raw)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(copy,pins))
+        PY
+        echo "MMB_KSP_SEED=$MMB_KSP_SEED" >> "$GITHUB_ENV"
+        cat > "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" <<'GRADLE'
+        def seed = new File(System.getenv("MMB_KSP_SEED"))
+        def restrictKsp = { repositories ->
+            repositories.exclusiveContent {
+                forRepository {
+                    repositories.maven {
+                        name = "PinVerifiedKspCentral"
+                        url = seed.toURI()
+                    }
+                }
+                filter {
+                includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.10-1.0.24")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-common-deps", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing-gradle-plugin", "2.0.21-1.0.28")
+                includeVersion("com.google.devtools.ksp", "symbol-processing", "2.0.21-1.0.28")
+            }
+            }
+        }
+        gradle.beforeSettings { settings ->
+            restrictKsp(settings.pluginManagement.repositories)
+        }
+        gradle.settingsEvaluated { settings ->
+            restrictKsp(settings.dependencyResolutionManagement.repositories)
+        }
+        def routeCentral = { repos ->
+            repos.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).all { repo ->
+                if (repo.url?.host in ['repo.maven.apache.org', 'repo1.maven.org']) {
+                    repo.url = new URI('https://maven-central.storage-download.googleapis.com/maven2/')
+                }
+            }
+        }
+        gradle.beforeSettings { settings ->
+            routeCentral(settings.pluginManagement.repositories)
+        }
+        gradle.settingsEvaluated { settings ->
+            routeCentral(settings.dependencyResolutionManagement.repositories)
+        }
+        GRADLE
+      if: matrix.mode == 'manual'
+    - uses: github/codeql-action/init@v4
+      with:
+        languages: ${{ matrix.language }}
+        build-mode: ${{ matrix.mode }}
+        queries: security-extended
+    - if: matrix.mode == 'manual'
+      run: bash scripts/run_gradle_checked.sh --init-script "$RUNNER_TEMP/mmb-ksp-seed.init.gradle" :app:assembleDebug :core:domain:classes --no-daemon
+    - uses: github/codeql-action/analyze@v4
+      with:
+        upload: never
+        output: security-results/codeql
+    - name: Summarize actual SARIF findings (not a certification)
+      run: python3 scripts/summarize_sarif.py security-results/codeql security-results/codeql/summary.json
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: security-codeql-${{ matrix.language }}
+        path: |
+          security-results/codeql/*.sarif
+          security-results/codeql/summary.json
+        if-no-files-found: error
