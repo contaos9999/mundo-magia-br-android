@@ -31,7 +31,8 @@ class CumulativeStorageTest {
                 "CREATE INDEX index_personal_spells_profileId ON personal_spells(profileId)",
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_normalizedName ON personal_spells(profileId,normalizedName)",
                 "CREATE UNIQUE INDEX index_personal_spells_profileId_firstGesture_secondGesture ON personal_spells(profileId,firstGesture,secondGesture)"),
-            listOf("CREATE TABLE profile_practice_preferences (profileId TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, modality TEXT NOT NULL, sensitivity TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            listOf("CREATE TABLE profile_practice_preferences (profileId TEXT NOT NULL PRIMARY KEY, version INTEGER NOT NULL, modality TEXT NOT NULL, sensitivity TEXT NOT NULL, FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)"),
+            listOf("ALTER TABLE profile_practice_preferences ADD COLUMN sound INTEGER NOT NULL DEFAULT 1")
     )
     @Test fun backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
@@ -122,7 +123,8 @@ class CumulativeStorageTest {
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val p=UUID.randomUUID().toString()
         val a=UUID.randomUUID().toString();val m=UUID.randomUUID().toString()
-        for(version in 1..9){
+        // Preserve the historical method ID used by the cumulative evidence matrix.
+        for(version in 1..10){
             val name="history-"+UUID.randomUUID()+".db"
             try{
                 ctx.openOrCreateDatabase(name,Context.MODE_PRIVATE,null).use{old->
@@ -136,7 +138,7 @@ class CumulativeStorageTest {
                     if(version>=6)old.execSQL("INSERT INTO adventure_progress VALUES (?, 'library', 1, 'end', 0)",arrayOf(p))
                     if(version>=7)old.execSQL("INSERT INTO mini_game_progress VALUES (?, 'MEMORY', 3, 0)",arrayOf(p))
                     if(version>=8)old.execSQL("INSERT INTO personal_spells VALUES (?, ?, 'Brilho Antigo', 'brilho antigo', 'DOWN', 'LEFT', 'STAR')",arrayOf("00000000-0000-4000-8000-000000000096",p))
-                    if(version>=9)old.execSQL("INSERT INTO profile_practice_preferences VALUES (?, 1, 'VOICE', 'STRICT')",arrayOf(p))
+                    if(version>=9)old.execSQL("INSERT INTO profile_practice_preferences (profileId,version,modality,sensitivity) VALUES (?, 1, 'VOICE', 'STRICT')",arrayOf(p))
                     old.version=version
                 }
                 val db=Room.databaseBuilder(ctx,LocalDatabase::class.java,name)
@@ -148,6 +150,7 @@ class CumulativeStorageTest {
                     assertEquals(if(version>=3)listOf("lumos") else emptyList<String>(),dao.favorites(p))
                     assertEquals(if(version>=4)1 else 0,dao.schoolCredits(p).size)
                     assertEquals(if(version>=5)1 else 0,dao.allDuels().size)
+                    assertTrue(dao.allDuels().none { it.confirmedLocally })
                     assertEquals(if(version>=6)"end" else null,dao.adventure(p,"library")?.node)
                     assertEquals(if(version>=7)1 else 0,dao.miniGames(p).size)
                     assertEquals(if(version>=8)1 else 0,dao.personalSpells(p).size)
@@ -161,6 +164,8 @@ class CumulativeStorageTest {
                     assertEquals(if(version>=2)1 else 0,facts.acceptedPractices)
                     assertEquals(if(version>=6)1 else 0,facts.completedAdventures)
                     assertEquals(if(version>=7)1 else 0,facts.completedGames)
+                    assertEquals(0, facts.completedDuels)
+                    assertEquals(if(version>=5)1 else 0, facts.archivedWins)
                     if (version == 4) {
                         val expected = CompanionRewards.evaluate(facts)
                         assertTrue(expected.medals.any { it.id == "school.first" })

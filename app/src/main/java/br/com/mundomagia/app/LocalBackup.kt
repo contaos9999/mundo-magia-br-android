@@ -127,7 +127,8 @@ object LocalBackup {
             data.attempts.forEach{dao.recordAttempt(it)}
             data.favorites.forEach{check(dao.addFavorite(it)!=-1L)}
             data.school.forEach{dao.recordSchoolCredit(it)}
-            data.duels.forEach{dao.recordDuel(it)}
+            // The portable archive preserves the match, but cannot attest to its origin.
+            data.duels.forEach { dao.recordDuel(it.copy(confirmedLocally = false)) }
             data.adventures.forEach{check(dao.importLegacyAdventure(it)!=-1L)}
             data.games.forEach{dao.importMiniGame(it)}
             data.spells.forEach{dao.insertPersonalSpell(it)}

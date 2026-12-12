@@ -4,6 +4,11 @@ import androidx.room.withTransaction
 import br.com.mundomagia.domain.*
 import java.util.UUID
 
+internal data class DuelRankings(
+    val confirmed: List<Pair<String, Int>>,
+    val archived: List<Pair<String, Int>>,
+)
+
 /** Derive scores from completed local matches; no API accepts a score or arbitrary outcome. */
 internal object DuelResultStore{
     suspend fun record(db:LocalDatabase,game:VirtualDuel,profile:String,completedAt:Long,active:()->Boolean):Boolean{
@@ -16,12 +21,16 @@ internal object DuelResultStore{
             val profiles=dao.profiles().map{it.id}.toSet()
             if(!active()||profile !in profiles||(state.second.id!="virtual-bot"&&state.second.id !in profiles)||
                 dao.allDuels().any{it.matchId==game.matchId})return@withTransaction false
-            dao.recordDuel(DuelResultRow(game.matchId,state.first.id,state.second.id,outcome.name,completedAt))
+            dao.recordDuel(DuelResultRow(game.matchId,state.first.id,state.second.id,outcome.name,completedAt,confirmedLocally=true))
             check(active())
             true
         }
     }
-    suspend fun ranking(db:LocalDatabase)=db.withTransaction{
-        FamilyRanking.scores(db.dao().allDuels().map{CompletedDuel(it.matchId,it.firstId,it.secondId,DuelOutcome.valueOf(it.outcome))})
+    suspend fun rankings(db: LocalDatabase): DuelRankings = db.withTransaction {
+        val (confirmed, archived) = db.dao().allDuels().partition { it.confirmedLocally }
+        fun scores(rows: List<DuelResultRow>) = FamilyRanking.scores(rows.map {
+            CompletedDuel(it.matchId, it.firstId, it.secondId, DuelOutcome.valueOf(it.outcome))
+        })
+        DuelRankings(scores(confirmed), scores(archived))
     }
 }

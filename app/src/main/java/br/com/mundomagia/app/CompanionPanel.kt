@@ -31,7 +31,12 @@ import kotlinx.coroutines.CancellationException
         LinearProgressIndicator(progress={p.medals.size.toFloat()/CompanionRewards.catalog.size})
         OutlinedButton(onClick={show=!show}){Text(if(show)"Ocultar medalhas" else "Ver medalhas")}
         if(show)for(m in CompanionRewards.catalog){
-            Text((if(p.medals.any{it.id==m.id})"Conquistada: " else "Ainda não conquistada: ")+m.title)
+            val label = when (m) {
+                in p.medals -> "Conquistada"
+                in p.archivedMedals -> "No histórico"
+                else -> "Ainda não conquistada"
+            }
+            Text("$label: ${m.title}")
             Text(m.description)
         }
     }

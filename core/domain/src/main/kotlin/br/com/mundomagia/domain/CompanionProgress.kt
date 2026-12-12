@@ -3,16 +3,20 @@ package br.com.mundomagia.domain
 /** Versioned, local-only, derived rewards. No mutable points balance or external account. */
 data class CompanionFacts(
     val acceptedPractices:Int,val completedLessons:Int,val completedAdventures:Int,
-    val completedGames:Int,val completedDuels:Int,val wins:Int
+    val completedGames:Int,val completedDuels:Int,val wins:Int,
+    val archivedDuels:Int=0,val archivedWins:Int=0,
 ){
     init{
         require(acceptedPractices>=0&&completedLessons in 0..SchoolBook.allLessons.size&&
             completedAdventures in 0..AdventureBook.stories.size&&completedGames in 0..MiniGameKind.entries.size&&
-            completedDuels>=0&&wins in 0..completedDuels)
+            completedDuels>=0&&wins in 0..completedDuels&&archivedDuels>=0&&archivedWins in 0..archivedDuels)
     }
 }
 data class LocalMedal(val id:String,val title:String,val description:String)
-data class CompanionProgress(val version:Int,val level:Int,val stage:String,val message:String,val medals:List<LocalMedal>)
+data class CompanionProgress(
+    val version:Int,val level:Int,val stage:String,val message:String,val medals:List<LocalMedal>,
+    val archivedMedals:List<LocalMedal> = emptyList(),
+)
 object CompanionRewards{
     const val rulesVersion=1
     val catalog=listOf(
@@ -33,6 +37,13 @@ object CompanionRewards{
             f.completedAdventures==AdventureBook.stories.size,f.completedGames>=1,
             f.completedGames==MiniGameKind.entries.size,f.completedDuels>=1,f.wins>=1)
         val medals=catalog.filterIndexed{i,_->unlocked[i]}
+        val archivedMedals = catalog.filter { medal ->
+            when (medal.id) {
+                "duel.first" -> f.archivedDuels > 0 && f.completedDuels == 0
+                "duel.win" -> f.archivedWins > 0 && f.wins == 0
+                else -> false
+            }
+        }
         val level=1+medals.size/2
         val (stage,message)=when(level){
             1->"Filhote curioso" to "Aurora está pronta para aprender com você."
@@ -42,6 +53,6 @@ object CompanionRewards{
             5->"Guardiã das estrelas" to "Aurora celebra seus avanços. Você pode revisar as missões quando quiser."
             else->"Mestra dos caminhos" to "Aurora concluiu esta jornada com você."
         }
-        return CompanionProgress(rulesVersion,level,stage,message,medals)
+        return CompanionProgress(rulesVersion,level,stage,message,medals,archivedMedals)
     }
 }

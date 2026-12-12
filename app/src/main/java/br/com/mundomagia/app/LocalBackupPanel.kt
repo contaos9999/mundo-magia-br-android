@@ -37,7 +37,7 @@ import java.io.ByteArrayOutputStream
         message=if(uri==null)"Importação cancelada" else "Arquivo selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
-    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
+    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
         try{create.launch("mundo-magia.mmb")}catch(_:Exception){busy=false;message="Seletor indisponível"}

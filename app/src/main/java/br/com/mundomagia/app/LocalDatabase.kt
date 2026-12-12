@@ -14,7 +14,14 @@ data class FavoriteRow(val profileId:String,val spellId:String)
 @Entity(tableName="school_credits",primaryKeys=["profileId","lessonId"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
 data class SchoolCreditRow(val profileId:String,val lessonId:String,val rulesVersion:Int,val completedAt:Long)
 @Entity(tableName="duel_results")
-data class DuelResultRow(@PrimaryKey val matchId:String,val firstId:String,val secondId:String,val outcome:String,val completedAt:Long)
+data class DuelResultRow(
+    @PrimaryKey val matchId: String,
+    val firstId: String,
+    val secondId: String,
+    val outcome: String,
+    val completedAt: Long,
+    @ColumnInfo(defaultValue = "0") val confirmedLocally: Boolean = false,
+)
 @Entity(tableName="adventure_progress",primaryKeys=["profileId","story"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
 data class AdventureProgressRow(val profileId:String,val story:String,val version:Int,val node:String,val paused:Boolean)
 @Entity(tableName="mini_game_progress",primaryKeys=["profileId","kind"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
@@ -41,8 +48,10 @@ data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,v
         (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND rulesVersion=1) AS completedLessons,
         (SELECT COUNT(*) FROM adventure_progress WHERE profileId=:profileId AND version=1 AND node IN ('end','end_alt')) AS completedAdventures,
         (SELECT COUNT(*) FROM mini_game_progress WHERE profileId=:profileId AND rounds=3) AS completedGames,
-        (SELECT COUNT(*) FROM duel_results WHERE firstId=:profileId OR secondId=:profileId) AS completedDuels,
-        (SELECT COUNT(*) FROM duel_results WHERE (firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS')) AS wins
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=1 AND (firstId=:profileId OR secondId=:profileId)) AS completedDuels,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=1 AND ((firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS'))) AS wins,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=0 AND (firstId=:profileId OR secondId=:profileId)) AS archivedDuels,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=0 AND ((firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS'))) AS archivedWins
         FROM profiles WHERE id=:profileId""")
     fun companionFacts(profileId:String):kotlinx.coroutines.flow.Flow<br.com.mundomagia.domain.CompanionFacts?>
 
@@ -72,7 +81,7 @@ data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,v
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1") suspend fun attempts(profileId:String):Int
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1") suspend fun successes(profileId:String):Int
 }
-@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=10,exportSchema=true)
+@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=11,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
     abstract fun dao():LocalDao
     companion object {
@@ -129,8 +138,13 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("ALTER TABLE profile_practice_preferences ADD COLUMN sound INTEGER NOT NULL DEFAULT 1")
             }
         }
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE duel_results ADD COLUMN confirmedLocally INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         /** The complete non-destructive migration chain; production and tests use the same registry. */
-        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9,MIGRATION_9_10)
+        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9,MIGRATION_9_10,MIGRATION_10_11)
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")

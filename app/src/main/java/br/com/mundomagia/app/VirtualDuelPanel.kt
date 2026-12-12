@@ -26,8 +26,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     var session by remember(profile.id){mutableStateOf<Int?>(null)}
     var gameContext by remember(profile.id){mutableStateOf<SecurityContext?>(null)}
     var saving by remember(profile.id){mutableStateOf(false)}
-    var scores by remember(profile.id){mutableStateOf<List<Pair<String,Int>>>(emptyList())}
-    suspend fun reloadRanking(){scores=DuelResultStore.ranking(db)}
+    var rankings by remember(profile.id){mutableStateOf(DuelRankings(emptyList(),emptyList()))}
+    suspend fun reloadRanking(){rankings=DuelResultStore.rankings(db)}
     LaunchedEffect(profile.id){try{reloadRanking()}catch(e:CancellationException){throw e}catch(_:Exception){message="Ranking indisponível"}}
     DisposableEffect(profile.id){onDispose{game?.stop();handoff?.stop()}}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){game?.stop();handoff?.stop();game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin=""}}
@@ -100,6 +100,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     DuelExternalDisplay(state,stopEpoch,activity,authority,pinVault)
     TvLanPanel(state,stopEpoch,activity,authority,pinVault)
     OptionalCastPanel(state,stopEpoch,activity,authority,pinVault)
-    AccessibleSectionTitle("Ranking familiar local persistente",large=false)
-    for((id,score) in scores)Text(name(id)+": "+score+" pontos")
+    AccessibleSectionTitle("Ranking familiar confirmado neste aparelho",large=false)
+    for((id,score) in rankings.confirmed)Text(name(id)+": "+score+" pontos")
+    if (rankings.archived.isNotEmpty()) {
+        AccessibleSectionTitle("Histórico de pontuação de duelos", large = false)
+        for ((id, score) in rankings.archived) Text(name(id)+": "+score+" pontos no histórico")
+    }
 }

@@ -47,9 +47,9 @@ class DuelRankingMaterialTest{
             assertTrue(DuelResultStore.record(db,three,a,1002){true})
             val fake=game(a,"unknown-player")
             assertFalse(DuelResultStore.record(db,fake,a,1003){true})
-            assertEquals(listOf(a to 4,b to 4,c to 0),DuelResultStore.ranking(db))
+            assertEquals(DuelRankings(listOf(a to 4,b to 4,c to 0), emptyList()), DuelResultStore.rankings(db))
             db.close();db=open()
-            assertEquals(listOf(a to 4,b to 4,c to 0),DuelResultStore.ranking(db))
+            assertEquals(DuelRankings(listOf(a to 4,b to 4,c to 0), emptyList()), DuelResultStore.rankings(db))
             assertFalse(DuelResultStore.record(db,one,a,1004){true})
             assertEquals(3,db.dao().allDuels().size)
         }finally{db.close();ctx.deleteDatabase(name)}
