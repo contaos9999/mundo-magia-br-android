@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 import android.content.Context
+import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -72,8 +73,14 @@ class PhysicalModelVault(context:Context,profile:String){
             .put("gravity", JSONArray(calibration.gravity))
             .put("intervalMs", calibration.intervalMs)
 
-    internal fun saveCalibration(calibration: PhysicalImuCalibration): Boolean =
-        prefs.edit().putString("stationary_calibration", seal(calibrationJson(calibration), "$id/calibration/1")).commit()
+    private fun publish(editor: SharedPreferences.Editor, authorize: ((() -> Unit) -> Boolean)?): Boolean =
+        if (authorize == null) editor.commit() else authorize { editor.apply() }
+
+    internal fun saveCalibration(calibration: PhysicalImuCalibration, authorize: ((() -> Unit) -> Boolean)? = null): Boolean =
+        synchronized(storeLock) {
+            val sealed = seal(calibrationJson(calibration), "$id/calibration/1")
+            publish(prefs.edit().putString("stationary_calibration", sealed), authorize)
+        }
 
     internal fun readCalibration(): PhysicalImuCalibration? {
         val stored = prefs.getString("stationary_calibration", null) ?: return null
@@ -89,15 +96,15 @@ class PhysicalModelVault(context:Context,profile:String){
         return PhysicalImuCalibration(axes("gyro"), axes("gravity"), json.getDouble("intervalMs"))
     }
     fun read():PhysicalTemplateModel?=prefs.getString("active",null)?.let(::decode)
-    fun save(m: PhysicalTemplateModel): Boolean = synchronized(storeLock) {
+    internal fun save(m: PhysicalTemplateModel, authorize: ((() -> Unit) -> Boolean)? = null): Boolean = synchronized(storeLock) {
         val current = read()
         require(current?.version != Int.MAX_VALUE && m.version == (current?.version ?: 0) + 1)
-        prefs.edit().putString("previous", prefs.getString("active", null)).putString("active", encode(m)).commit()
+        publish(prefs.edit().putString("previous", prefs.getString("active", null)).putString("active", encode(m)), authorize)
     }
-    fun rollback(): Boolean = synchronized(storeLock) {
+    internal fun rollback(authorize: ((() -> Unit) -> Boolean)? = null): Boolean = synchronized(storeLock) {
         val previous = prefs.getString("previous", null) ?: return@synchronized false
         decode(previous)
-        prefs.edit().putString("active", previous).remove("previous").commit()
+        publish(prefs.edit().putString("active", previous).remove("previous"), authorize)
     }
 
     private companion object {

@@ -50,6 +50,20 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
         Button(enabled=commands,onClick=lab::startImu){Text("Iniciar captura IMU")}
         OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
         Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate){Text("Testar um pulso de vibração")}
+        if (lab.ledProbeAccepted && lab.authorized) {
+            FilterChip(
+                selected = lab.effectCapabilities.led,
+                onClick = { lab.setLedObserved(!lab.effectCapabilities.led) },
+                label = { Text("LED observado · habilitar retorno de feitiços") },
+            )
+            if (lab.effectCapabilities.led && lab.motorProbeAccepted) {
+                FilterChip(
+                    selected = lab.effectCapabilities.vibration,
+                    onClick = { lab.setMotorObserved(!lab.effectCapabilities.vibration) },
+                    label = { Text("Vibração observada · incluir pulso") },
+                )
+            }
+        }
         val binding=WandBindingPanel(lab,vault,stopEpoch)
         if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech,vault)}
     } else {

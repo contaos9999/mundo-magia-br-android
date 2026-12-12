@@ -148,7 +148,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         Text(lab.state)
                                         lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
                                         if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
-                                        OutlinedButton(onClick={lab.disconnect()}){Text("Desconectar")}
+                                        OutlinedButton(onClick=lab::requestDisconnect){Text("Desconectar")}
                                         lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                                         HorizontalDivider()
                                         CasterPanel(lab.caster,pinVault,stopEpoch,speech)

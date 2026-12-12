@@ -6,7 +6,7 @@ data class DriverDescriptor(val id:String,val schemaVersion:Int,val kind:CasterK
     init { require(id.isNotBlank()&&schemaVersion==1&&service!=command&&service!=notification&&command!=notification) }
     fun supports(action: LabAction): Boolean = when (action) {
         LabAction.HOME, LabAction.VOLUME -> false
-        LabAction.IMU_START, LabAction.IMU_STOP, LabAction.VIBRATION -> kind == CasterKind.WAND
+        LabAction.IMU_START, LabAction.IMU_STOP, LabAction.VIBRATION, LabAction.SPELL_EFFECT -> kind == CasterKind.WAND
         LabAction.BOX_STATUS -> kind == CasterKind.BOX
         else -> true
     }

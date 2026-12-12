@@ -48,7 +48,6 @@ import java.util.Locale
             personalSpells = rows
         }
     }
-    val currentEpoch by rememberUpdatedState(stopEpoch)
     var busy by remember{mutableStateOf(false)}
     var message by remember{mutableStateOf("Modelo físico experimental, somente diagnóstico.")}
     var recognizedOfficialId by remember(connection){mutableStateOf<String?>(null)}
@@ -112,19 +111,20 @@ import java.util.Locale
         } else message = "Calibração recusada."
     }) { Text("Iniciar calibração imóvel") }
     OutlinedButton(enabled = canCapture && lab.capturing && calibrating && lab.capturedCount >= 32, onClick = {
+        val authorize = lab.modelWriteGate(selected.id, connection) ?: return@OutlinedButton
         val current = lab.finishCalibration()
         calibrating = false
         if (current == null) {
             message = "Calibração rejeitada. Confira a posição, os contatos e a estabilidade da captura."
             return@OutlinedButton
         }
-        val connection = lab.connectionToken
-        val epoch = currentEpoch
         busy = true
         scope.launch {
             try {
-                val saved = withContext(Dispatchers.IO) { vault.saveCalibration(current) }
-                if (connection == lab.connectionToken && epoch == currentEpoch && lab.authorized) {
+                val saved = withContext(Dispatchers.IO) {
+                    vault.saveCalibration(current) { enqueue -> authorize { ensureActive(); enqueue() } }
+                }
+                if (lab.gestureLinkActive(selected.id, connection)) {
                     if (saved) {
                         val previous = batchCalibration
                         val replaced = previous != null && !previous.accepts(current)
@@ -164,13 +164,36 @@ import java.util.Locale
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))
     Button(enabled=ready&&!lab.capturing&&training.size>=18&&validation.size>=18&&batchCalibration!=null,onClick={
         val reference=batchCalibration ?: return@Button
+        val authorize=lab.modelWriteGate(selected.id,connection) ?: return@Button
         lab.discardSceneIntent();busy=true;val tr=training;val va=validation;val old=model;training=emptyList();validation=emptyList()
         scope.launch{try{
-            val next=withContext(Dispatchers.IO){PhysicalTemplateLearning.propose(old,tr,va,reference)?.takeIf{vault.save(it)}}
-            if(next!=null){model=next;message="Modelo diagnóstico salvo; validação reservada aprovada localmente. Sem homologação física."}else message="Modelo recusado: evidência insuficiente ou degradação."
+            val next=withContext(Dispatchers.IO) {
+                PhysicalTemplateLearning.propose(old,tr,va,reference)?.takeIf {
+                    vault.save(it) { enqueue -> authorize { ensureActive(); enqueue() } }
+                }
+            }
+            if (lab.gestureLinkActive(selected.id, connection)) {
+                if(next!=null){model=next;message="Modelo diagnóstico aceito pela validação local."}
+                else message="Modelo recusado: evidência insuficiente ou degradação."
+            }
         }catch(e:CancellationException){throw e}catch(_:Exception){message="Falha de armazenamento seguro."}finally{busy=false}}
     }){Text("Treinar, validar e salvar modelo")}
-    OutlinedButton(enabled=!busy&&!lab.capturing&&sequence==null,onClick={lab.discardSceneIntent();busy=true;scope.launch{try{withContext(Dispatchers.IO){check(vault.rollback())};model=withContext(Dispatchers.IO){vault.read()};message="Modelo revertido."}catch(e:CancellationException){throw e}catch(_:Exception){message="Reversão indisponível."}finally{busy=false}}}){Text("Reverter modelo físico")}
+    OutlinedButton(enabled=canCapture&&!lab.capturing,onClick={
+        val authorize=lab.modelWriteGate(selected.id,connection) ?: return@OutlinedButton
+        lab.discardSceneIntent()
+        busy=true
+        scope.launch {
+            try {
+                val restored=withContext(Dispatchers.IO) {
+                    check(vault.rollback { enqueue -> authorize { ensureActive(); enqueue() } })
+                    vault.read()
+                }
+                if(lab.gestureLinkActive(selected.id,connection)){model=restored;message="Modelo revertido."}
+            } catch(e:CancellationException){throw e}
+            catch(_:Exception){message="Reversão indisponível."}
+            finally{busy=false}
+        }
+    }){Text("Reverter modelo físico")}
     HorizontalDivider()
     AccessibleSectionTitle("Reconhecimento gestual da varinha")
     Text("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")

@@ -242,5 +242,6 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             timeout=Runnable{if(gatt===connection&&connecting){closeGatt();canReconnect=previous!=null;state="Tempo de conexão/descoberta excedido"}};main.postDelayed(timeout!!,15000)
         }catch(_:SecurityException){closeGatt();state="Permissão revogada"}
     }
+    fun requestDisconnect(){if(!caster.closeGracefully())disconnect()}
     fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();state="Desconectado"}
 }

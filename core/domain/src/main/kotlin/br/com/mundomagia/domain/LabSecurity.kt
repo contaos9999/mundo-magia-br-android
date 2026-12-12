@@ -1,6 +1,6 @@
 package br.com.mundomagia.domain
 
-enum class LabAction { SUBSCRIBE, BATTERY, FIRMWARE, IMU_START, IMU_STOP, BOX_STATUS, LED_PROBE, LED_CLEAR, VIBRATION, HOME, VOLUME }
+enum class LabAction { SUBSCRIBE, BATTERY, FIRMWARE, IMU_START, IMU_STOP, BOX_STATUS, LED_PROBE, LED_CLEAR, VIBRATION, SPELL_EFFECT, HOME, VOLUME }
 class LabSecurity {
     private var epoch=0L
     private var device:CasterKind?=null
@@ -22,9 +22,9 @@ class LabSecurity {
         if(source!=Source.REAL || !active(now))return false
         if(action==LabAction.HOME || action==LabAction.VOLUME)return false
         if(action !in setOf(LabAction.SUBSCRIBE,LabAction.BATTERY) && !subscribed)return false
-        if(action in setOf(LabAction.IMU_START,LabAction.IMU_STOP,LabAction.VIBRATION) && kind!=CasterKind.WAND)return false
+        if(action in setOf(LabAction.IMU_START,LabAction.IMU_STOP,LabAction.VIBRATION,LabAction.SPELL_EFFECT) && kind!=CasterKind.WAND)return false
         if(action==LabAction.BOX_STATUS && kind!=CasterKind.BOX)return false
-        if(action in setOf(LabAction.LED_PROBE,LabAction.VIBRATION)){
+        if(action in setOf(LabAction.LED_PROBE,LabAction.VIBRATION,LabAction.SPELL_EFFECT)){
             val previous=lastEffect
             if(previous!=null && (now<previous || now-previous<2500))return false
             lastEffect=now
