@@ -1,2 +1,10 @@
 # Adjudicação específica de hash público de blob Git, não de segredo. Ver docs/auditoria/SEGURANCA.md.
 e7b9854dc1e6b0dbc29c69beff912389bfd9c9f2:scripts/matter_virtual_fixture.py:generic-api-key:83
+
+# SHA-256 de artefatos KSP públicos do Maven, conferidos nos seis pontos do histórico.
+2593e8395920140e5230a777741182952c0cb730:.github/workflows/ci-incremental-test.yml:generic-api-key:184
+2593e8395920140e5230a777741182952c0cb730:.github/workflows/ci-incremental-test.yml:generic-api-key:497
+d4318589f420d338abc7456159c3514c821d7ba7:.github/workflows/ci-incremental-test.yml:generic-api-key:184
+9f737b266a85a4ef5e0b0ab264ab7cda7085e898:.github/workflows/mmbr-f17-f19-evidence.yml:generic-api-key:86
+9f737b266a85a4ef5e0b0ab264ab7cda7085e898:.github/workflows/mmbr-f17-f19-evidence.yml:generic-api-key:341
+9f737b266a85a4ef5e0b0ab264ab7cda7085e898:.github/workflows/mmbr-f17-f19-evidence.yml:generic-api-key:487

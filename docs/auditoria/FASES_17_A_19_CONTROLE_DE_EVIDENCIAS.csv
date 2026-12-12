@@ -1,517 +1,517 @@
-ID;Tipo;Vínculo;Rota existente;Resultado histórico 16403074441;Prova dirigida 16570636352;Situação do recorte
-M01;Módulo;Dependências M12,M32,M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M02;Módulo;Dependências ;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M03;Módulo;Dependências M02;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M04;Módulo;Dependências M02,M03;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M05;Módulo;Dependências M02;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M06;Módulo;Dependências M04,M14,M38;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M07;Módulo;Dependências M01,M03,M04,M06,M13,M14,M15;F19A;;;Vínculos conferidos. 3/4 referências do inventário anterior presentes. Referência histórica desatualizada.
-M08;Módulo;Dependências M04,M15,M22,M25,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M09;Módulo;Dependências M07,M15,M25,M32;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M10;Módulo;Dependências M15,M27,M29,M31,M32,M33;F19A;;;Vínculos conferidos. 3/4 referências do inventário anterior presentes. Referência histórica desatualizada.
-M11;Módulo;Dependências M04,M06,M13,M15,M32;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M12;Módulo;Dependências ;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M13;Módulo;Dependências M12,M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M14;Módulo;Dependências M12,M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M15;Módulo;Dependências M04,M13;F19A;;;Vínculos conferidos. 3/4 referências do inventário anterior presentes. Referência histórica desatualizada.
-M16;Módulo;Dependências M01,M03,M04,M07,M13;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M17;Módulo;Dependências M07,M09,M25,M26;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M18;Módulo;Dependências M09,M15,M17,M25;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M19;Módulo;Dependências M01,M18,M25;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M20;Módulo;Dependências M09,M15,M18,M32,M38;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M21;Módulo;Dependências M09,M18,M22,M32;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M22;Módulo;Dependências M01,M02,M15,M32,M33;F19A;;;Vínculos conferidos. 5/5 referências do inventário anterior presentes.
-M23;Módulo;Dependências M22,M32,M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M24;Módulo;Dependências M08,M22,M25;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M25;Módulo;Dependências M01,M07;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M26;Módulo;Dependências M07,M14,M15,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M27;Módulo;Dependências M12,M29,M31,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M28;Módulo;Dependências M27,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M29;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M30;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M31;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 5/5 referências do inventário anterior presentes.
-M32;Módulo;Dependências M12,M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M33;Módulo;Dependências ;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M34;Módulo;Dependências M02,M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M35;Módulo;Dependências M01,M33,M37;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M36;Módulo;Dependências ;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M37;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M38;Módulo;Dependências M12;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.
-M39;Módulo;Dependências M02,M05;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-M40;Módulo;Dependências M02,M04,M05,M37;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.
-RF-01-01;Requisito;M01 | T-RF-01-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-01-02;Requisito;M01 | T-RF-01-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-02-01;Requisito;M02 | T-RF-02-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-02-02;Requisito;M02 | T-RF-02-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-03-01;Requisito;M03 | T-RF-03-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-03-02;Requisito;M03 | T-RF-03-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-04-01;Requisito;M04 | T-RF-04-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-04-02;Requisito;M04 | T-RF-04-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-05-01;Requisito;M05 | T-RF-05-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-05-02;Requisito;M05 | T-RF-05-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-06-01;Requisito;M06 | T-RF-06-01;REVIEW;;;Consultar a linha de evidência do caso.
-RF-06-02;Requisito;M06 | T-RF-06-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-07-01;Requisito;M07 | T-RF-07-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-07-02;Requisito;M07 | T-RF-07-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-08-01;Requisito;M08 | T-RF-08-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-08-02;Requisito;M08 | T-RF-08-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-09-01;Requisito;M09 | T-RF-09-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-09-02;Requisito;M09 | T-RF-09-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-10-01;Requisito;M10 | T-RF-10-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-10-02;Requisito;M10 | T-RF-10-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-11-01;Requisito;M11 | T-RF-11-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-11-02;Requisito;M11 | T-RF-11-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-12-01;Requisito;M12 | T-RF-12-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-12-02;Requisito;M12 | T-RF-12-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-13-01;Requisito;M13 | T-RF-13-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-13-02;Requisito;M13 | T-RF-13-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-14-01;Requisito;M14 | T-RF-14-01;REVIEW;;;Consultar a linha de evidência do caso.
-RF-14-02;Requisito;M14 | T-RF-14-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-15-01;Requisito;M15 | T-RF-15-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-15-02;Requisito;M15 | T-RF-15-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-16-01;Requisito;M16 | T-RF-16-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-16-02;Requisito;M16 | T-RF-16-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RF-17-01;Requisito;M17 | T-RF-17-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-17-02;Requisito;M17 | T-RF-17-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-18-01;Requisito;M18 | T-RF-18-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-18-02;Requisito;M18 | T-RF-18-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-19-01;Requisito;M19 | T-RF-19-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-19-02;Requisito;M19 | T-RF-19-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-20-01;Requisito;M20 | T-RF-20-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-20-02;Requisito;M20 | T-RF-20-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-21-01;Requisito;M21 | T-RF-21-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-21-02;Requisito;M21 | T-RF-21-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-22-01;Requisito;M22 | T-RF-22-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-22-02;Requisito;M22 | T-RF-22-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-23-01;Requisito;M23 | T-RF-23-01;AUTHORIZED_ENVIRONMENT;;;Consultar a linha de evidência do caso.
-RF-23-02;Requisito;M23 | T-RF-23-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-24-01;Requisito;M24 | T-RF-24-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-24-02;Requisito;M24 | T-RF-24-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-25-01;Requisito;M25 | T-RF-25-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-25-02;Requisito;M25 | T-RF-25-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-26-01;Requisito;M26 | T-RF-26-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-26-02;Requisito;M26 | T-RF-26-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-27-01;Requisito;M27 | T-RF-27-01;AUTHORIZED_ENVIRONMENT;;;Consultar a linha de evidência do caso.
-RF-27-02;Requisito;M27 | T-RF-27-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-28-01;Requisito;M28 | T-RF-28-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-28-02;Requisito;M28 | T-RF-28-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-29-01;Requisito;M29 | T-RF-29-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-29-02;Requisito;M29 | T-RF-29-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-30-01;Requisito;M30 | T-RF-30-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-30-02;Requisito;M30 | T-RF-30-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-31-01;Requisito;M31 | T-RF-31-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-31-02;Requisito;M31 | T-RF-31-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-32-01;Requisito;M32 | T-RF-32-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-32-02;Requisito;M32 | T-RF-32-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-33-01;Requisito;M33 | T-RF-33-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-33-02;Requisito;M33 | T-RF-33-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-34-01;Requisito;M34 | T-RF-34-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-34-02;Requisito;M34 | T-RF-34-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-35-01;Requisito;M35 | T-RF-35-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-35-02;Requisito;M35 | T-RF-35-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-36-01;Requisito;M36 | T-RF-36-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-36-02;Requisito;M36 | T-RF-36-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-37-01;Requisito;M37 | T-RF-37-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-37-02;Requisito;M37 | T-RF-37-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-38-01;Requisito;M38 | T-RF-38-01;REVIEW;;;Consultar a linha de evidência do caso.
-RF-38-02;Requisito;M38 | T-RF-38-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-39-01;Requisito;M39 | T-RF-39-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-39-02;Requisito;M39 | T-RF-39-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RF-40-01;Requisito;M40 | T-RF-40-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RF-40-02;Requisito;M40 | T-RF-40-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RNF-01;Requisito;TRANSVERSAL | T-RNF-01;CI_FIRST;;;Consultar a linha de evidência do caso.
-RNF-02;Requisito;TRANSVERSAL | T-RNF-02;CI_FIRST;;;Consultar a linha de evidência do caso.
-RNF-03;Requisito;TRANSVERSAL | T-RNF-03;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RNF-04;Requisito;TRANSVERSAL | T-RNF-04;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RNF-05;Requisito;TRANSVERSAL | T-RNF-05;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RNF-06;Requisito;TRANSVERSAL | T-RNF-06;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RNF-07;Requisito;TRANSVERSAL | T-RNF-07;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.
-RNF-08;Requisito;TRANSVERSAL | T-RNF-08;REVIEW;;;Consultar a linha de evidência do caso.
-RNF-09;Requisito;TRANSVERSAL | T-RNF-09;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RNF-10;Requisito;TRANSVERSAL | T-RNF-10;CI_FIRST;;;Consultar a linha de evidência do caso.
-RNF-11;Requisito;TRANSVERSAL | T-RNF-11;REVIEW;;;Consultar a linha de evidência do caso.
-RNF-12;Requisito;TRANSVERSAL | T-RNF-12;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RNF-13;Requisito;TRANSVERSAL | T-RNF-13;CI_FIRST;;;Consultar a linha de evidência do caso.
-RNF-14;Requisito;TRANSVERSAL | T-RNF-14;CI_FIRST;;;Consultar a linha de evidência do caso.
-RNF-15;Requisito;TRANSVERSAL | T-RNF-15;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.
-RNF-16;Requisito;TRANSVERSAL | T-RNF-16;CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-001;Contrato;M12 → M01 | T-INT-001;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-002;Contrato;M32 → M01 | T-INT-002;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-003;Contrato;M33 → M01 | T-INT-003;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-004;Contrato;M02 → M03 | T-INT-004;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-005;Contrato;M02 → M04 | T-INT-005;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-006;Contrato;M03 → M04 | T-INT-006;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-007;Contrato;M02 → M05 | T-INT-007;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-008;Contrato;M04 → M06 | T-INT-008;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-009;Contrato;M14 → M06 | T-INT-009;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-010;Contrato;M38 → M06 | T-INT-010;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-011;Contrato;M01 → M07 | T-INT-011;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-012;Contrato;M03 → M07 | T-INT-012;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-013;Contrato;M04 → M07 | T-INT-013;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-014;Contrato;M06 → M07 | T-INT-014;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-015;Contrato;M13 → M07 | T-INT-015;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-016;Contrato;M14 → M07 | T-INT-016;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-017;Contrato;M15 → M07 | T-INT-017;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-018;Contrato;M04 → M08 | T-INT-018;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-019;Contrato;M15 → M08 | T-INT-019;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-020;Contrato;M22 → M08 | T-INT-020;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-021;Contrato;M25 → M08 | T-INT-021;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-022;Contrato;M32 → M08 | T-INT-022;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-023;Contrato;M07 → M09 | T-INT-023;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-024;Contrato;M15 → M09 | T-INT-024;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-025;Contrato;M25 → M09 | T-INT-025;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-026;Contrato;M32 → M09 | T-INT-026;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-027;Contrato;M15 → M10 | T-INT-027;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-028;Contrato;M27 → M10 | T-INT-028;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-029;Contrato;M29 → M10 | T-INT-029;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-030;Contrato;M31 → M10 | T-INT-030;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-031;Contrato;M32 → M10 | T-INT-031;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-032;Contrato;M33 → M10 | T-INT-032;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-033;Contrato;M04 → M11 | T-INT-033;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-034;Contrato;M06 → M11 | T-INT-034;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-035;Contrato;M13 → M11 | T-INT-035;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-036;Contrato;M15 → M11 | T-INT-036;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-037;Contrato;M32 → M11 | T-INT-037;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-038;Contrato;M12 → M13 | T-INT-038;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-039;Contrato;M33 → M13 | T-INT-039;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-040;Contrato;M12 → M14 | T-INT-040;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-041;Contrato;M33 → M14 | T-INT-041;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-042;Contrato;M04 → M15 | T-INT-042;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-043;Contrato;M13 → M15 | T-INT-043;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-044;Contrato;M01 → M16 | T-INT-044;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-045;Contrato;M03 → M16 | T-INT-045;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-046;Contrato;M04 → M16 | T-INT-046;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-047;Contrato;M07 → M16 | T-INT-047;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-048;Contrato;M13 → M16 | T-INT-048;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-049;Contrato;M07 → M17 | T-INT-049;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-050;Contrato;M09 → M17 | T-INT-050;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-051;Contrato;M25 → M17 | T-INT-051;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-052;Contrato;M26 → M17 | T-INT-052;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-053;Contrato;M09 → M18 | T-INT-053;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-054;Contrato;M15 → M18 | T-INT-054;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-055;Contrato;M17 → M18 | T-INT-055;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-056;Contrato;M25 → M18 | T-INT-056;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-057;Contrato;M01 → M19 | T-INT-057;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-058;Contrato;M18 → M19 | T-INT-058;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-059;Contrato;M25 → M19 | T-INT-059;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-060;Contrato;M09 → M20 | T-INT-060;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-061;Contrato;M15 → M20 | T-INT-061;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-062;Contrato;M18 → M20 | T-INT-062;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-063;Contrato;M32 → M20 | T-INT-063;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-064;Contrato;M38 → M20 | T-INT-064;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-065;Contrato;M09 → M21 | T-INT-065;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-066;Contrato;M18 → M21 | T-INT-066;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-067;Contrato;M22 → M21 | T-INT-067;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-068;Contrato;M32 → M21 | T-INT-068;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-069;Contrato;M01 → M22 | T-INT-069;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-070;Contrato;M02 → M22 | T-INT-070;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-071;Contrato;M15 → M22 | T-INT-071;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-072;Contrato;M32 → M22 | T-INT-072;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-073;Contrato;M33 → M22 | T-INT-073;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-074;Contrato;M22 → M23 | T-INT-074;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-075;Contrato;M32 → M23 | T-INT-075;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-076;Contrato;M33 → M23 | T-INT-076;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-077;Contrato;M08 → M24 | T-INT-077;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-078;Contrato;M22 → M24 | T-INT-078;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-079;Contrato;M25 → M24 | T-INT-079;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-080;Contrato;M01 → M25 | T-INT-080;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-081;Contrato;M07 → M25 | T-INT-081;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-082;Contrato;M07 → M26 | T-INT-082;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-083;Contrato;M14 → M26 | T-INT-083;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-084;Contrato;M15 → M26 | T-INT-084;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-085;Contrato;M32 → M26 | T-INT-085;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-086;Contrato;M12 → M27 | T-INT-086;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-087;Contrato;M29 → M27 | T-INT-087;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-088;Contrato;M31 → M27 | T-INT-088;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-089;Contrato;M32 → M27 | T-INT-089;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-090;Contrato;M27 → M28 | T-INT-090;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-091;Contrato;M32 → M28 | T-INT-091;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-092;Contrato;M33 → M29 | T-INT-092;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-093;Contrato;M33 → M30 | T-INT-093;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-094;Contrato;M33 → M31 | T-INT-094;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-095;Contrato;M12 → M32 | T-INT-095;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-096;Contrato;M33 → M32 | T-INT-096;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-097;Contrato;M02 → M34 | T-INT-097;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-098;Contrato;M33 → M34 | T-INT-098;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-099;Contrato;M01 → M35 | T-INT-099;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-100;Contrato;M33 → M35 | T-INT-100;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-101;Contrato;M37 → M35 | T-INT-101;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-102;Contrato;M33 → M37 | T-INT-102;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-103;Contrato;M12 → M38 | T-INT-103;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-104;Contrato;M02 → M39 | T-INT-104;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-105;Contrato;M05 → M39 | T-INT-105;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-106;Contrato;M02 → M40 | T-INT-106;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-107;Contrato;M04 → M40 | T-INT-107;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-108;Contrato;M05 → M40 | T-INT-108;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-109;Contrato;M37 → M40 | T-INT-109;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-110;Contrato;M30 → M10 | T-INT-110;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-111;Contrato;M10 → M18 | T-INT-111;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-112;Contrato;M10 → M21 | T-INT-112;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-113;Contrato;M20 → M18 | T-INT-113;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-114;Contrato;M23 → M24 | T-INT-114;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-115;Contrato;M16 → M04 | T-INT-115;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-116;Contrato;M16 → M13 | T-INT-116;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-117;Contrato;M40 → M02 | T-INT-117;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-118;Contrato;M28 → M10 | T-INT-118;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-119;Contrato;M11 → M06 | T-INT-119;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-120;Contrato;M11 → M04 | T-INT-120;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-121;Contrato;M11 → M13 | T-INT-121;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-122;Contrato;M11 → M10 | T-INT-122;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-INT-123;Contrato;M35 → M37 | T-INT-123;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.
-T-RF-01-01;Caso;RF-01-01;CI_FIRST;COMPLETE_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-01-02;Caso;RF-01-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-02-01;Caso;RF-02-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-02-02;Caso;RF-02-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-03-01;Caso;RF-03-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-03-02;Caso;RF-03-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-04-01;Caso;RF-04-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-04-02;Caso;RF-04-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-05-01;Caso;RF-05-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-05-02;Caso;RF-05-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-06-01;Caso;RF-06-01;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-06-02;Caso;RF-06-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-07-01;Caso;RF-07-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-07-02;Caso;RF-07-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-08-01;Caso;RF-08-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-08-02;Caso;RF-08-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-09-01;Caso;RF-09-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-09-02;Caso;RF-09-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-10-01;Caso;RF-10-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-10-02;Caso;RF-10-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-11-01;Caso;RF-11-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-11-02;Caso;RF-11-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-12-01;Caso;RF-12-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-12-02;Caso;RF-12-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-13-01;Caso;RF-13-01;CORPUS_AUDIO;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RF-13-02;Caso;RF-13-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-14-01;Caso;RF-14-01;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-14-02;Caso;RF-14-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-15-01;Caso;RF-15-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-15-02;Caso;RF-15-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-16-01;Caso;RF-16-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-16-02;Caso;RF-16-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-17-01;Caso;RF-17-01;CI_FIRST;COMPLETE_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-17-02;Caso;RF-17-02;CI_FIRST;COMPLETE_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-18-01;Caso;RF-18-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-18-02;Caso;RF-18-02;CI_FIRST;NO_MAPPED_EXECUTION;OfflineProgressMaterialTest#localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-19-01;Caso;RF-19-01;CI_FIRST;COMPLETE_PASS;CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-19-02;Caso;RF-19-02;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RF-20-01;Caso;RF-20-01;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RF-20-02;Caso;RF-20-02;CI_FIRST;COMPLETE_PASS;MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-21-01;Caso;RF-21-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-21-02;Caso;RF-21-02;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame | MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-22-01;Caso;RF-22-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;LanDuelLinkTest#rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-22-02;Caso;RF-22-02;CI_FIRST;PARTIAL_PASS;LanDuelLinkTest#rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-23-01;Caso;RF-23-01;AUTHORIZED_ENVIRONMENT;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-23-02;Caso;RF-23-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-24-01;Caso;RF-24-01;CI_FIRST;COMPLETE_PASS;DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults | LanDuelLinkTest#rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen;Pendente na origem do resultado importado ou no consumo de recompensa.
-T-RF-24-02;Caso;RF-24-02;CI_FIRST;COMPLETE_PASS;DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults | LanDuelLinkTest#rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof;Pendente na origem do resultado importado ou no consumo de recompensa.
-T-RF-25-01;Caso;RF-25-01;CI_FIRST;COMPLETE_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange | CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;Pendente na origem do resultado importado ou no consumo de recompensa.
-T-RF-25-02;Caso;RF-25-02;CI_FIRST;COMPLETE_PASS;CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-26-01;Caso;RF-26-01;CI_FIRST;PARTIAL_PASS;TutorAccessibilityTest#retryGuidanceDisplayedAtDoubleFontScale;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-26-02;Caso;RF-26-02;CI_FIRST;PARTIAL_PASS;TutorAccessibilityTest#m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-27-01;Caso;RF-27-01;AUTHORIZED_ENVIRONMENT;PARTIAL_PASS;ResidentialSafetyMaterialTest#savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-27-02;Caso;RF-27-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-28-01;Caso;RF-28-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-28-02;Caso;RF-28-02;CI_FIRST;PARTIAL_PASS;MainNavigationTest#actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-29-01;Caso;RF-29-01;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RF-29-02;Caso;RF-29-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-30-01;Caso;RF-30-01;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RF-30-02;Caso;RF-30-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-31-01;Caso;RF-31-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-31-02;Caso;RF-31-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-32-01;Caso;RF-32-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-32-02;Caso;RF-32-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-33-01;Caso;RF-33-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-33-02;Caso;RF-33-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-34-01;Caso;RF-34-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-34-02;Caso;RF-34-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-35-01;Caso;RF-35-01;CI_FIRST;PARTIAL_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-35-02;Caso;RF-35-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-36-01;Caso;RF-36-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-36-02;Caso;RF-36-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-37-01;Caso;RF-37-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-37-02;Caso;RF-37-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-38-01;Caso;RF-38-01;REVIEW;PARTIAL_PASS;TutorAccessibilityTest#retryGuidanceDisplayedAtDoubleFontScale;Método conferido no candidato. Consultar cobertura e reservas por fase.
-T-RF-38-02;Caso;RF-38-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-39-01;Caso;RF-39-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-39-02;Caso;RF-39-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-40-01;Caso;RF-40-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RF-40-02;Caso;RF-40-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-01;Caso;RNF-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-02;Caso;RNF-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-03;Caso;RNF-03;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-04;Caso;RNF-04;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-05;Caso;RNF-05;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-06;Caso;RNF-06;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-07;Caso;RNF-07;CORPUS_AUDIO;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-08;Caso;RNF-08;REVIEW;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-09;Caso;RNF-09;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-10;Caso;RNF-10;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-11;Caso;RNF-11;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-12;Caso;RNF-12;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-13;Caso;RNF-13;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-14;Caso;RNF-14;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-RNF-15;Caso;RNF-15;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-RNF-16;Caso;RNF-16;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-E2E-001;Caso E2E;M02,M03,M04,M05,M12,M32,M33,M34;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-002;Caso E2E;M02,M34,M36,M39;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-003;Caso E2E;M02,M05,M32,M33,M36;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-004;Caso E2E;M01,M04,M06,M07,M13,M14,M15;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-005;Caso E2E;M01,M12,M32,M35,M37;CI_FIRST;COMPLETE_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-006;Caso E2E;M13,M14,M15,M32,M33;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-007;Caso E2E;M06,M07,M38;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-008;Caso E2E;M04,M10,M15,M27,M29,M32;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-009;Caso E2E;M10,M27,M31,M32;HARDWARE_OR_DEVICE;PARTIAL_PASS;ResidentialSafetyMaterialTest#savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-010;Caso E2E;M10,M28,M32,M33;CI_FIRST;PARTIAL_PASS;MainNavigationTest#actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-011;Caso E2E;M10,M11,M13,M15,M32;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-012;Caso E2E;M10,M29,M30,M31;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-013;Caso E2E;M10,M15,M32,M36;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-014;Caso E2E;M07,M09,M17,M18,M19,M25,M26;CI_FIRST;PARTIAL_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange | CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;Pendente na origem do resultado importado ou no consumo de recompensa.
-E2E-015;Caso E2E;M04,M07,M13,M16;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-016;Caso E2E;M10,M18,M32;CI_FIRST;PARTIAL_PASS;OfflineProgressMaterialTest#localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-017;Caso E2E;M02,M08,M15,M22,M24,M25;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-E2E-018;Caso E2E;M09,M18,M21,M22;HARDWARE_OR_DEVICE;PARTIAL_PASS;AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-019;Caso E2E;M10,M21,M27,M32;CI_FIRST;PARTIAL_PASS;MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-020;Caso E2E;M18,M20,M32,M38;CI_FIRST;COMPLETE_PASS;MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback;Método conferido no candidato. Consultar cobertura e reservas por fase.
-E2E-021;Caso E2E;M22,M23,M24,M32,M33;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-022;Caso E2E;M02,M04,M05,M37,M40;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-E2E-023;Caso E2E;M01,M06,M10,M35,M37;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-001;Caso;INT-001;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-002;Caso;INT-002;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-003;Caso;INT-003;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-004;Caso;INT-004;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-005;Caso;INT-005;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-006;Caso;INT-006;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-007;Caso;INT-007;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-008;Caso;INT-008;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-009;Caso;INT-009;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-010;Caso;INT-010;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-011;Caso;INT-011;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-012;Caso;INT-012;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-013;Caso;INT-013;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-014;Caso;INT-014;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-015;Caso;INT-015;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-016;Caso;INT-016;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-017;Caso;INT-017;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-018;Caso;INT-018;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-019;Caso;INT-019;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-020;Caso;INT-020;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-021;Caso;INT-021;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-022;Caso;INT-022;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-023;Caso;INT-023;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-024;Caso;INT-024;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-025;Caso;INT-025;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-026;Caso;INT-026;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-027;Caso;INT-027;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-028;Caso;INT-028;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-029;Caso;INT-029;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-030;Caso;INT-030;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-031;Caso;INT-031;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-032;Caso;INT-032;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-033;Caso;INT-033;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-034;Caso;INT-034;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-035;Caso;INT-035;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-036;Caso;INT-036;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-037;Caso;INT-037;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-038;Caso;INT-038;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-039;Caso;INT-039;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-040;Caso;INT-040;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-041;Caso;INT-041;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-042;Caso;INT-042;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-043;Caso;INT-043;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-044;Caso;INT-044;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-045;Caso;INT-045;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-046;Caso;INT-046;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-047;Caso;INT-047;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-048;Caso;INT-048;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-049;Caso;INT-049;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-050;Caso;INT-050;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-051;Caso;INT-051;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-052;Caso;INT-052;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-053;Caso;INT-053;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-054;Caso;INT-054;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-055;Caso;INT-055;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-056;Caso;INT-056;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-057;Caso;INT-057;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-058;Caso;INT-058;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-059;Caso;INT-059;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-060;Caso;INT-060;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-061;Caso;INT-061;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-062;Caso;INT-062;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-063;Caso;INT-063;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-064;Caso;INT-064;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-065;Caso;INT-065;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-066;Caso;INT-066;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-067;Caso;INT-067;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-068;Caso;INT-068;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-069;Caso;INT-069;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-070;Caso;INT-070;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-071;Caso;INT-071;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-072;Caso;INT-072;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-073;Caso;INT-073;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-074;Caso;INT-074;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-075;Caso;INT-075;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-076;Caso;INT-076;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-077;Caso;INT-077;CONTRACT_CI_FIRST;PARTIAL_PASS;;Pendente na origem do resultado importado ou no consumo de recompensa.
-T-INT-078;Caso;INT-078;CONTRACT_CI_FIRST;PARTIAL_PASS;;Pendente na origem do resultado importado ou no consumo de recompensa.
-T-INT-079;Caso;INT-079;CONTRACT_CI_FIRST;PARTIAL_PASS;;Pendente na origem do resultado importado ou no consumo de recompensa.
-T-INT-080;Caso;INT-080;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-081;Caso;INT-081;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-082;Caso;INT-082;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-083;Caso;INT-083;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-084;Caso;INT-084;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-085;Caso;INT-085;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-086;Caso;INT-086;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-087;Caso;INT-087;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-088;Caso;INT-088;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-089;Caso;INT-089;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-090;Caso;INT-090;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-091;Caso;INT-091;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-092;Caso;INT-092;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-093;Caso;INT-093;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-094;Caso;INT-094;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-095;Caso;INT-095;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-096;Caso;INT-096;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-097;Caso;INT-097;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-098;Caso;INT-098;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-099;Caso;INT-099;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-100;Caso;INT-100;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-101;Caso;INT-101;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-102;Caso;INT-102;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-103;Caso;INT-103;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-104;Caso;INT-104;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-105;Caso;INT-105;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-106;Caso;INT-106;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-107;Caso;INT-107;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-108;Caso;INT-108;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-109;Caso;INT-109;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-110;Caso;INT-110;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-111;Caso;INT-111;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-112;Caso;INT-112;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-113;Caso;INT-113;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-114;Caso;INT-114;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-115;Caso;INT-115;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-116;Caso;INT-116;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-INT-117;Caso;INT-117;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-118;Caso;INT-118;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-119;Caso;INT-119;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-120;Caso;INT-120;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-121;Caso;INT-121;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-122;Caso;INT-122;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-INT-123;Caso;INT-123;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.
-T-CV-01;Caso;CV-01;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-02;Caso;CV-02;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-03;Caso;CV-03;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-04;Caso;CV-04;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-05;Caso;CV-05;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-06;Caso;CV-06;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-07;Caso;CV-07;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-08;Caso;CV-08;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-09;Caso;CV-09;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-10;Caso;CV-10;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-11;Caso;CV-11;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-12;Caso;CV-12;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-13;Caso;CV-13;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-14;Caso;CV-14;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
-T-CV-15;Caso;CV-15;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.
+ID;Tipo;Vínculo;Rota existente;Resultado histórico 16403074441;Prova dirigida 16570636352;Situação do recorte;Provas complementares verificadas
+M01;Módulo;Dependências M12,M32,M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M02;Módulo;Dependências ;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M03;Módulo;Dependências M02;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M04;Módulo;Dependências M02,M03;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M05;Módulo;Dependências M02;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M06;Módulo;Dependências M04,M14,M38;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M07;Módulo;Dependências M01,M03,M04,M06,M13,M14,M15;F19A;;;Vínculos conferidos. 3/4 referências do inventário anterior presentes. Referência histórica desatualizada.;
+M08;Módulo;Dependências M04,M15,M22,M25,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M09;Módulo;Dependências M07,M15,M25,M32;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M10;Módulo;Dependências M15,M27,M29,M31,M32,M33;F19A;;;Vínculos conferidos. 3/4 referências do inventário anterior presentes. Referência histórica desatualizada.;
+M11;Módulo;Dependências M04,M06,M13,M15,M32;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M12;Módulo;Dependências ;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M13;Módulo;Dependências M12,M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M14;Módulo;Dependências M12,M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M15;Módulo;Dependências M04,M13;F19A;;;Vínculos conferidos. 3/4 referências do inventário anterior presentes. Referência histórica desatualizada.;
+M16;Módulo;Dependências M01,M03,M04,M07,M13;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M17;Módulo;Dependências M07,M09,M25,M26;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M18;Módulo;Dependências M09,M15,M17,M25;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M19;Módulo;Dependências M01,M18,M25;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M20;Módulo;Dependências M09,M15,M18,M32,M38;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M21;Módulo;Dependências M09,M18,M22,M32;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M22;Módulo;Dependências M01,M02,M15,M32,M33;F19A;;;Vínculos conferidos. 5/5 referências do inventário anterior presentes.;
+M23;Módulo;Dependências M22,M32,M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M24;Módulo;Dependências M08,M22,M25;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M25;Módulo;Dependências M01,M07;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M26;Módulo;Dependências M07,M14,M15,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M27;Módulo;Dependências M12,M29,M31,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M28;Módulo;Dependências M27,M32;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M29;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M30;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M31;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 5/5 referências do inventário anterior presentes.;
+M32;Módulo;Dependências M12,M33;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M33;Módulo;Dependências ;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M34;Módulo;Dependências M02,M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M35;Módulo;Dependências M01,M33,M37;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M36;Módulo;Dependências ;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M37;Módulo;Dependências M33;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M38;Módulo;Dependências M12;F19A;;;Vínculos conferidos. 4/4 referências do inventário anterior presentes.;
+M39;Módulo;Dependências M02,M05;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+M40;Módulo;Dependências M02,M04,M05,M37;F19A;;;Vínculos conferidos. 3/3 referências do inventário anterior presentes.;
+RF-01-01;Requisito;M01 | T-RF-01-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-01-02;Requisito;M01 | T-RF-01-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-02-01;Requisito;M02 | T-RF-02-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-02-02;Requisito;M02 | T-RF-02-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-03-01;Requisito;M03 | T-RF-03-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-03-02;Requisito;M03 | T-RF-03-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-04-01;Requisito;M04 | T-RF-04-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-04-02;Requisito;M04 | T-RF-04-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-05-01;Requisito;M05 | T-RF-05-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-05-02;Requisito;M05 | T-RF-05-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-06-01;Requisito;M06 | T-RF-06-01;REVIEW;;;Consultar a linha de evidência do caso.;
+RF-06-02;Requisito;M06 | T-RF-06-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-07-01;Requisito;M07 | T-RF-07-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-07-02;Requisito;M07 | T-RF-07-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-08-01;Requisito;M08 | T-RF-08-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-08-02;Requisito;M08 | T-RF-08-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-09-01;Requisito;M09 | T-RF-09-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-09-02;Requisito;M09 | T-RF-09-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-10-01;Requisito;M10 | T-RF-10-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-10-02;Requisito;M10 | T-RF-10-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-11-01;Requisito;M11 | T-RF-11-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-11-02;Requisito;M11 | T-RF-11-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-12-01;Requisito;M12 | T-RF-12-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-12-02;Requisito;M12 | T-RF-12-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-13-01;Requisito;M13 | T-RF-13-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-13-02;Requisito;M13 | T-RF-13-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-14-01;Requisito;M14 | T-RF-14-01;REVIEW;;;Consultar a linha de evidência do caso.;
+RF-14-02;Requisito;M14 | T-RF-14-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-15-01;Requisito;M15 | T-RF-15-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-15-02;Requisito;M15 | T-RF-15-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-16-01;Requisito;M16 | T-RF-16-01;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-16-02;Requisito;M16 | T-RF-16-02;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RF-17-01;Requisito;M17 | T-RF-17-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-17-02;Requisito;M17 | T-RF-17-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-18-01;Requisito;M18 | T-RF-18-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-18-02;Requisito;M18 | T-RF-18-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-19-01;Requisito;M19 | T-RF-19-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-19-02;Requisito;M19 | T-RF-19-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-20-01;Requisito;M20 | T-RF-20-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-20-02;Requisito;M20 | T-RF-20-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-21-01;Requisito;M21 | T-RF-21-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-21-02;Requisito;M21 | T-RF-21-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-22-01;Requisito;M22 | T-RF-22-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-22-02;Requisito;M22 | T-RF-22-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-23-01;Requisito;M23 | T-RF-23-01;AUTHORIZED_ENVIRONMENT;;;Consultar a linha de evidência do caso.;
+RF-23-02;Requisito;M23 | T-RF-23-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-24-01;Requisito;M24 | T-RF-24-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-24-02;Requisito;M24 | T-RF-24-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-25-01;Requisito;M25 | T-RF-25-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-25-02;Requisito;M25 | T-RF-25-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-26-01;Requisito;M26 | T-RF-26-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-26-02;Requisito;M26 | T-RF-26-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-27-01;Requisito;M27 | T-RF-27-01;AUTHORIZED_ENVIRONMENT;;;Consultar a linha de evidência do caso.;
+RF-27-02;Requisito;M27 | T-RF-27-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-28-01;Requisito;M28 | T-RF-28-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-28-02;Requisito;M28 | T-RF-28-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-29-01;Requisito;M29 | T-RF-29-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-29-02;Requisito;M29 | T-RF-29-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-30-01;Requisito;M30 | T-RF-30-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-30-02;Requisito;M30 | T-RF-30-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-31-01;Requisito;M31 | T-RF-31-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-31-02;Requisito;M31 | T-RF-31-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-32-01;Requisito;M32 | T-RF-32-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-32-02;Requisito;M32 | T-RF-32-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-33-01;Requisito;M33 | T-RF-33-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-33-02;Requisito;M33 | T-RF-33-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-34-01;Requisito;M34 | T-RF-34-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-34-02;Requisito;M34 | T-RF-34-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-35-01;Requisito;M35 | T-RF-35-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-35-02;Requisito;M35 | T-RF-35-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-36-01;Requisito;M36 | T-RF-36-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-36-02;Requisito;M36 | T-RF-36-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-37-01;Requisito;M37 | T-RF-37-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-37-02;Requisito;M37 | T-RF-37-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-38-01;Requisito;M38 | T-RF-38-01;REVIEW;;;Consultar a linha de evidência do caso.;
+RF-38-02;Requisito;M38 | T-RF-38-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-39-01;Requisito;M39 | T-RF-39-01;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-39-02;Requisito;M39 | T-RF-39-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RF-40-01;Requisito;M40 | T-RF-40-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RF-40-02;Requisito;M40 | T-RF-40-02;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RNF-01;Requisito;TRANSVERSAL | T-RNF-01;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RNF-02;Requisito;TRANSVERSAL | T-RNF-02;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RNF-03;Requisito;TRANSVERSAL | T-RNF-03;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RNF-04;Requisito;TRANSVERSAL | T-RNF-04;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RNF-05;Requisito;TRANSVERSAL | T-RNF-05;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RNF-06;Requisito;TRANSVERSAL | T-RNF-06;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RNF-07;Requisito;TRANSVERSAL | T-RNF-07;CORPUS_AUDIO;;;Consultar a linha de evidência do caso.;
+RNF-08;Requisito;TRANSVERSAL | T-RNF-08;REVIEW;;;Consultar a linha de evidência do caso.;
+RNF-09;Requisito;TRANSVERSAL | T-RNF-09;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RNF-10;Requisito;TRANSVERSAL | T-RNF-10;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RNF-11;Requisito;TRANSVERSAL | T-RNF-11;REVIEW;;;Consultar a linha de evidência do caso.;
+RNF-12;Requisito;TRANSVERSAL | T-RNF-12;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RNF-13;Requisito;TRANSVERSAL | T-RNF-13;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RNF-14;Requisito;TRANSVERSAL | T-RNF-14;CI_FIRST;;;Consultar a linha de evidência do caso.;
+RNF-15;Requisito;TRANSVERSAL | T-RNF-15;HARDWARE_OR_DEVICE;;;Consultar a linha de evidência do caso.;
+RNF-16;Requisito;TRANSVERSAL | T-RNF-16;CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-001;Contrato;M12 → M01 | T-INT-001;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-002;Contrato;M32 → M01 | T-INT-002;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-003;Contrato;M33 → M01 | T-INT-003;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-004;Contrato;M02 → M03 | T-INT-004;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-005;Contrato;M02 → M04 | T-INT-005;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-006;Contrato;M03 → M04 | T-INT-006;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-007;Contrato;M02 → M05 | T-INT-007;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-008;Contrato;M04 → M06 | T-INT-008;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-009;Contrato;M14 → M06 | T-INT-009;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-010;Contrato;M38 → M06 | T-INT-010;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-011;Contrato;M01 → M07 | T-INT-011;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-012;Contrato;M03 → M07 | T-INT-012;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-013;Contrato;M04 → M07 | T-INT-013;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-014;Contrato;M06 → M07 | T-INT-014;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-015;Contrato;M13 → M07 | T-INT-015;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-016;Contrato;M14 → M07 | T-INT-016;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-017;Contrato;M15 → M07 | T-INT-017;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-018;Contrato;M04 → M08 | T-INT-018;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-019;Contrato;M15 → M08 | T-INT-019;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-020;Contrato;M22 → M08 | T-INT-020;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-021;Contrato;M25 → M08 | T-INT-021;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-022;Contrato;M32 → M08 | T-INT-022;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-023;Contrato;M07 → M09 | T-INT-023;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-024;Contrato;M15 → M09 | T-INT-024;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-025;Contrato;M25 → M09 | T-INT-025;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-026;Contrato;M32 → M09 | T-INT-026;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-027;Contrato;M15 → M10 | T-INT-027;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-028;Contrato;M27 → M10 | T-INT-028;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-029;Contrato;M29 → M10 | T-INT-029;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-030;Contrato;M31 → M10 | T-INT-030;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-031;Contrato;M32 → M10 | T-INT-031;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-032;Contrato;M33 → M10 | T-INT-032;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-033;Contrato;M04 → M11 | T-INT-033;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-034;Contrato;M06 → M11 | T-INT-034;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-035;Contrato;M13 → M11 | T-INT-035;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-036;Contrato;M15 → M11 | T-INT-036;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-037;Contrato;M32 → M11 | T-INT-037;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-038;Contrato;M12 → M13 | T-INT-038;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-039;Contrato;M33 → M13 | T-INT-039;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-040;Contrato;M12 → M14 | T-INT-040;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-041;Contrato;M33 → M14 | T-INT-041;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-042;Contrato;M04 → M15 | T-INT-042;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-043;Contrato;M13 → M15 | T-INT-043;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-044;Contrato;M01 → M16 | T-INT-044;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-045;Contrato;M03 → M16 | T-INT-045;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-046;Contrato;M04 → M16 | T-INT-046;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-047;Contrato;M07 → M16 | T-INT-047;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-048;Contrato;M13 → M16 | T-INT-048;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-049;Contrato;M07 → M17 | T-INT-049;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-050;Contrato;M09 → M17 | T-INT-050;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-051;Contrato;M25 → M17 | T-INT-051;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-052;Contrato;M26 → M17 | T-INT-052;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-053;Contrato;M09 → M18 | T-INT-053;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-054;Contrato;M15 → M18 | T-INT-054;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-055;Contrato;M17 → M18 | T-INT-055;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-056;Contrato;M25 → M18 | T-INT-056;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-057;Contrato;M01 → M19 | T-INT-057;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-058;Contrato;M18 → M19 | T-INT-058;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-059;Contrato;M25 → M19 | T-INT-059;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-060;Contrato;M09 → M20 | T-INT-060;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-061;Contrato;M15 → M20 | T-INT-061;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-062;Contrato;M18 → M20 | T-INT-062;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-063;Contrato;M32 → M20 | T-INT-063;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-064;Contrato;M38 → M20 | T-INT-064;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-065;Contrato;M09 → M21 | T-INT-065;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-066;Contrato;M18 → M21 | T-INT-066;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-067;Contrato;M22 → M21 | T-INT-067;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-068;Contrato;M32 → M21 | T-INT-068;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-069;Contrato;M01 → M22 | T-INT-069;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-070;Contrato;M02 → M22 | T-INT-070;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-071;Contrato;M15 → M22 | T-INT-071;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-072;Contrato;M32 → M22 | T-INT-072;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-073;Contrato;M33 → M22 | T-INT-073;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-074;Contrato;M22 → M23 | T-INT-074;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-075;Contrato;M32 → M23 | T-INT-075;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-076;Contrato;M33 → M23 | T-INT-076;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-077;Contrato;M08 → M24 | T-INT-077;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-078;Contrato;M22 → M24 | T-INT-078;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-079;Contrato;M25 → M24 | T-INT-079;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-080;Contrato;M01 → M25 | T-INT-080;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-081;Contrato;M07 → M25 | T-INT-081;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-082;Contrato;M07 → M26 | T-INT-082;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-083;Contrato;M14 → M26 | T-INT-083;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-084;Contrato;M15 → M26 | T-INT-084;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-085;Contrato;M32 → M26 | T-INT-085;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-086;Contrato;M12 → M27 | T-INT-086;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-087;Contrato;M29 → M27 | T-INT-087;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-088;Contrato;M31 → M27 | T-INT-088;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-089;Contrato;M32 → M27 | T-INT-089;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-090;Contrato;M27 → M28 | T-INT-090;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-091;Contrato;M32 → M28 | T-INT-091;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-092;Contrato;M33 → M29 | T-INT-092;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-093;Contrato;M33 → M30 | T-INT-093;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-094;Contrato;M33 → M31 | T-INT-094;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-095;Contrato;M12 → M32 | T-INT-095;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-096;Contrato;M33 → M32 | T-INT-096;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-097;Contrato;M02 → M34 | T-INT-097;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-098;Contrato;M33 → M34 | T-INT-098;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-099;Contrato;M01 → M35 | T-INT-099;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-100;Contrato;M33 → M35 | T-INT-100;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-101;Contrato;M37 → M35 | T-INT-101;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-102;Contrato;M33 → M37 | T-INT-102;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-103;Contrato;M12 → M38 | T-INT-103;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-104;Contrato;M02 → M39 | T-INT-104;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-105;Contrato;M05 → M39 | T-INT-105;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-106;Contrato;M02 → M40 | T-INT-106;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-107;Contrato;M04 → M40 | T-INT-107;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-108;Contrato;M05 → M40 | T-INT-108;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-109;Contrato;M37 → M40 | T-INT-109;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-110;Contrato;M30 → M10 | T-INT-110;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-111;Contrato;M10 → M18 | T-INT-111;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-112;Contrato;M10 → M21 | T-INT-112;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-113;Contrato;M20 → M18 | T-INT-113;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-114;Contrato;M23 → M24 | T-INT-114;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-115;Contrato;M16 → M04 | T-INT-115;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-116;Contrato;M16 → M13 | T-INT-116;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-117;Contrato;M40 → M02 | T-INT-117;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-118;Contrato;M28 → M10 | T-INT-118;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-119;Contrato;M11 → M06 | T-INT-119;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-120;Contrato;M11 → M04 | T-INT-120;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-121;Contrato;M11 → M13 | T-INT-121;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-122;Contrato;M11 → M10 | T-INT-122;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+INT-123;Contrato;M35 → M37 | T-INT-123;CONTRACT_CI_FIRST;;;Consultar a linha de evidência do caso.;
+T-RF-01-01;Caso;RF-01-01;CI_FIRST;COMPLETE_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
+T-RF-01-02;Caso;RF-01-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-02-01;Caso;RF-02-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-02-02;Caso;RF-02-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-03-01;Caso;RF-03-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-03-02;Caso;RF-03-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-04-01;Caso;RF-04-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-04-02;Caso;RF-04-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-05-01;Caso;RF-05-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-05-02;Caso;RF-05-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-06-01;Caso;RF-06-01;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-06-02;Caso;RF-06-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-07-01;Caso;RF-07-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-07-02;Caso;RF-07-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-08-01;Caso;RF-08-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-08-02;Caso;RF-08-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-09-01;Caso;RF-09-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-09-02;Caso;RF-09-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-10-01;Caso;RF-10-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-10-02;Caso;RF-10-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-11-01;Caso;RF-11-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-11-02;Caso;RF-11-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-12-01;Caso;RF-12-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-12-02;Caso;RF-12-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-13-01;Caso;RF-13-01;CORPUS_AUDIO;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RF-13-02;Caso;RF-13-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-14-01;Caso;RF-14-01;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-14-02;Caso;RF-14-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-15-01;Caso;RF-15-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-15-02;Caso;RF-15-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-16-01;Caso;RF-16-01;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-16-02;Caso;RF-16-02;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-17-01;Caso;RF-17-01;CI_FIRST;COMPLETE_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange
+T-RF-17-02;Caso;RF-17-02;CI_FIRST;COMPLETE_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange
+T-RF-18-01;Caso;RF-18-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-18-02;Caso;RF-18-02;CI_FIRST;NO_MAPPED_EXECUTION;OfflineProgressMaterialTest#localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-19-01;Caso;RF-19-01;CI_FIRST;COMPLETE_PASS;CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup
+T-RF-19-02;Caso;RF-19-02;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RF-20-01;Caso;RF-20-01;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RF-20-02;Caso;RF-20-02;CI_FIRST;COMPLETE_PASS;MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-21-01;Caso;RF-21-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-21-02;Caso;RF-21-02;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame | MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-22-01;Caso;RF-22-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;LanDuelLinkTest#rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-22-02;Caso;RF-22-02;CI_FIRST;PARTIAL_PASS;LanDuelLinkTest#rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-23-01;Caso;RF-23-01;AUTHORIZED_ENVIRONMENT;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-23-02;Caso;RF-23-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-24-01;Caso;RF-24-01;CI_FIRST;COMPLETE_PASS;DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults | LanDuelLinkTest#rankedTlsPeersPersistTheSameConfirmedMatchAcrossVaultReopen;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults
+T-RF-24-02;Caso;RF-24-02;CI_FIRST;COMPLETE_PASS;DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults | LanDuelLinkTest#rankedPeersReconcileSignedHistoryOnlyAfterFreshKeyProof;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults
+T-RF-25-01;Caso;RF-25-01;CI_FIRST;COMPLETE_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange | CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup | SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange
+T-RF-25-02;Caso;RF-25-02;CI_FIRST;COMPLETE_PASS;CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup
+T-RF-26-01;Caso;RF-26-01;CI_FIRST;PARTIAL_PASS;TutorAccessibilityTest#retryGuidanceDisplayedAtDoubleFontScale;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-26-02;Caso;RF-26-02;CI_FIRST;PARTIAL_PASS;TutorAccessibilityTest#m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-27-01;Caso;RF-27-01;AUTHORIZED_ENVIRONMENT;PARTIAL_PASS;ResidentialSafetyMaterialTest#savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-27-02;Caso;RF-27-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-28-01;Caso;RF-28-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-28-02;Caso;RF-28-02;CI_FIRST;PARTIAL_PASS;MainNavigationTest#actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-29-01;Caso;RF-29-01;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RF-29-02;Caso;RF-29-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-30-01;Caso;RF-30-01;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RF-30-02;Caso;RF-30-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-31-01;Caso;RF-31-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-31-02;Caso;RF-31-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-32-01;Caso;RF-32-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-32-02;Caso;RF-32-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-33-01;Caso;RF-33-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-33-02;Caso;RF-33-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-34-01;Caso;RF-34-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-34-02;Caso;RF-34-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-35-01;Caso;RF-35-01;CI_FIRST;PARTIAL_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips | CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
+T-RF-35-02;Caso;RF-35-02;CI_FIRST;COMPLETE_PASS;;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips | CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
+T-RF-36-01;Caso;RF-36-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-36-02;Caso;RF-36-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-37-01;Caso;RF-37-01;CI_FIRST;COMPLETE_PASS;;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows
+T-RF-37-02;Caso;RF-37-02;CI_FIRST;COMPLETE_PASS;;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows | CumulativeStorageTest#everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips
+T-RF-38-01;Caso;RF-38-01;REVIEW;PARTIAL_PASS;TutorAccessibilityTest#retryGuidanceDisplayedAtDoubleFontScale;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+T-RF-38-02;Caso;RF-38-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-39-01;Caso;RF-39-01;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-39-02;Caso;RF-39-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-40-01;Caso;RF-40-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-40-02;Caso;RF-40-02;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-01;Caso;RNF-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-02;Caso;RNF-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-03;Caso;RNF-03;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-04;Caso;RNF-04;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-05;Caso;RNF-05;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-06;Caso;RNF-06;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-07;Caso;RNF-07;CORPUS_AUDIO;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-08;Caso;RNF-08;REVIEW;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-09;Caso;RNF-09;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-10;Caso;RNF-10;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-11;Caso;RNF-11;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-12;Caso;RNF-12;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-13;Caso;RNF-13;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-14;Caso;RNF-14;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RNF-15;Caso;RNF-15;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-RNF-16;Caso;RNF-16;CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+E2E-001;Caso E2E;M02,M03,M04,M05,M12,M32,M33,M34;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-002;Caso E2E;M02,M34,M36,M39;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-003;Caso E2E;M02,M05,M32,M33,M36;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-004;Caso E2E;M01,M04,M06,M07,M13,M14,M15;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-005;Caso E2E;M01,M12,M32,M35,M37;CI_FIRST;COMPLETE_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows | CumulativeStorageTest#everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips | CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
+E2E-006;Caso E2E;M13,M14,M15,M32,M33;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-007;Caso E2E;M06,M07,M38;REVIEW;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-008;Caso E2E;M04,M10,M15,M27,M29,M32;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-009;Caso E2E;M10,M27,M31,M32;HARDWARE_OR_DEVICE;PARTIAL_PASS;ResidentialSafetyMaterialTest#savedMixedSceneReopensAndExecutesBothConfirmedFixtureActions;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+E2E-010;Caso E2E;M10,M28,M32,M33;CI_FIRST;PARTIAL_PASS;MainNavigationTest#actualEmergencyButtonRevokesPersistedScheduleAndDisablesSimulation;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+E2E-011;Caso E2E;M10,M11,M13,M15,M32;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-012;Caso E2E;M10,M29,M30,M31;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-013;Caso E2E;M10,M15,M32,M36;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-014;Caso E2E;M07,M09,M17,M18,M19,M25,M26;CI_FIRST;PARTIAL_PASS;SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange | CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · SchoolMaterialTest#completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange | CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup
+E2E-015;Caso E2E;M04,M07,M13,M16;CORPUS_AUDIO;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-016;Caso E2E;M10,M18,M32;CI_FIRST;PARTIAL_PASS;OfflineProgressMaterialTest#localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+E2E-017;Caso E2E;M02,M08,M15,M22,M24,M25;HARDWARE_OR_DEVICE;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+E2E-018;Caso E2E;M09,M18,M21,M22;HARDWARE_OR_DEVICE;PARTIAL_PASS;AdvancedLocalTest#authenticatedLocalSocketTransfersActualFrame;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+E2E-019;Caso E2E;M10,M21,M27,M32;CI_FIRST;PARTIAL_PASS;MainNavigationTest#sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+E2E-020;Caso E2E;M18,M20,M32,M38;CI_FIRST;COMPLETE_PASS;MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback;Método conferido no candidato. Consultar cobertura e reservas por fase.;
+E2E-021;Caso E2E;M22,M23,M24,M32,M33;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-022;Caso E2E;M02,M04,M05,M37,M40;HARDWARE_OR_DEVICE;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+E2E-023;Caso E2E;M01,M06,M10,M35,M37;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-001;Caso;INT-001;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-002;Caso;INT-002;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-003;Caso;INT-003;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-004;Caso;INT-004;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-005;Caso;INT-005;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-006;Caso;INT-006;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-007;Caso;INT-007;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-008;Caso;INT-008;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-009;Caso;INT-009;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-010;Caso;INT-010;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-011;Caso;INT-011;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-012;Caso;INT-012;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-013;Caso;INT-013;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-014;Caso;INT-014;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-015;Caso;INT-015;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Dependência acústica substituída pelo aditamento Gesture First. Validar o comportamento gestual vigente.;
+T-INT-016;Caso;INT-016;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-017;Caso;INT-017;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-018;Caso;INT-018;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-019;Caso;INT-019;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-020;Caso;INT-020;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-021;Caso;INT-021;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-022;Caso;INT-022;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-023;Caso;INT-023;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-024;Caso;INT-024;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-025;Caso;INT-025;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-026;Caso;INT-026;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-027;Caso;INT-027;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-028;Caso;INT-028;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-029;Caso;INT-029;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-030;Caso;INT-030;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-031;Caso;INT-031;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-032;Caso;INT-032;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-033;Caso;INT-033;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-034;Caso;INT-034;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-035;Caso;INT-035;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-036;Caso;INT-036;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-037;Caso;INT-037;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-038;Caso;INT-038;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-039;Caso;INT-039;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-040;Caso;INT-040;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-041;Caso;INT-041;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-042;Caso;INT-042;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-043;Caso;INT-043;CONTRACT_CI_FIRST;PARTIAL_PASS;;Dependência acústica substituída pelo aditamento Gesture First. Validar o comportamento gestual vigente.;
+T-INT-044;Caso;INT-044;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-045;Caso;INT-045;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-046;Caso;INT-046;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-047;Caso;INT-047;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-048;Caso;INT-048;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Dependência acústica substituída pelo aditamento Gesture First. Validar o comportamento gestual vigente.;
+T-INT-049;Caso;INT-049;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Consumo direto pelo currículo sem evidência. Adjudicação material em aberto.;
+T-INT-050;Caso;INT-050;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Consumo direto pelo currículo sem evidência. Adjudicação material em aberto.;
+T-INT-051;Caso;INT-051;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Consumo direto pelo currículo sem evidência. Adjudicação material em aberto.;
+T-INT-052;Caso;INT-052;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Consumo direto pelo currículo sem evidência. Adjudicação material em aberto.;
+T-INT-053;Caso;INT-053;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-054;Caso;INT-054;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-055;Caso;INT-055;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-056;Caso;INT-056;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-057;Caso;INT-057;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-058;Caso;INT-058;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-059;Caso;INT-059;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-060;Caso;INT-060;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-061;Caso;INT-061;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-062;Caso;INT-062;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-063;Caso;INT-063;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-064;Caso;INT-064;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-065;Caso;INT-065;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-066;Caso;INT-066;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-067;Caso;INT-067;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-068;Caso;INT-068;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-069;Caso;INT-069;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-070;Caso;INT-070;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-071;Caso;INT-071;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-072;Caso;INT-072;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-073;Caso;INT-073;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-074;Caso;INT-074;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-075;Caso;INT-075;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-076;Caso;INT-076;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-077;Caso;INT-077;CONTRACT_CI_FIRST;PARTIAL_PASS;;"Reaproveitamento parcial; validar versão e indisponibilidade para fechar o contrato.";48912234942 · APIs 31/33/34/35 · DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults
+T-INT-078;Caso;INT-078;CONTRACT_CI_FIRST;PARTIAL_PASS;;"Reaproveitamento parcial; validar versão e indisponibilidade para fechar o contrato.";48912234942 · APIs 31/33/34/35 · DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults
+T-INT-079;Caso;INT-079;CONTRACT_CI_FIRST;PARTIAL_PASS;;"Reaproveitamento parcial; validar versão e indisponibilidade para fechar o contrato.";48912234942 · APIs 31/33/34/35 · DuelRankingMaterialTest#actualTournamentPersistsAndRejectsForgedOrRepeatedResults | CompanionProgressTest#profileRewardsRecomputedExactlyAfterEncryptedBackup
+T-INT-080;Caso;INT-080;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-081;Caso;INT-081;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-082;Caso;INT-082;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-083;Caso;INT-083;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-084;Caso;INT-084;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-085;Caso;INT-085;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-086;Caso;INT-086;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-087;Caso;INT-087;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-088;Caso;INT-088;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-089;Caso;INT-089;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-090;Caso;INT-090;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-091;Caso;INT-091;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-092;Caso;INT-092;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-093;Caso;INT-093;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-094;Caso;INT-094;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-095;Caso;INT-095;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-096;Caso;INT-096;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-097;Caso;INT-097;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-098;Caso;INT-098;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-099;Caso;INT-099;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-100;Caso;INT-100;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-101;Caso;INT-101;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-102;Caso;INT-102;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-103;Caso;INT-103;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-104;Caso;INT-104;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-105;Caso;INT-105;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-106;Caso;INT-106;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-107;Caso;INT-107;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-108;Caso;INT-108;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-109;Caso;INT-109;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-110;Caso;INT-110;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-111;Caso;INT-111;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-112;Caso;INT-112;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-113;Caso;INT-113;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-114;Caso;INT-114;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
+T-INT-115;Caso;INT-115;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-116;Caso;INT-116;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Dependência acústica substituída pelo aditamento Gesture First. Validar o comportamento gestual vigente.;
+T-INT-117;Caso;INT-117;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-118;Caso;INT-118;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-119;Caso;INT-119;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-120;Caso;INT-120;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-121;Caso;INT-121;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-122;Caso;INT-122;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-123;Caso;INT-123;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-CV-01;Caso;CV-01;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490792 · ZIP 16205968379
+T-CV-02;Caso;CV-02;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753491011 · ZIP 16205673818
+T-CV-03;Caso;CV-03;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753491061 · ZIP 16207927699
+T-CV-04;Caso;CV-04;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490718 · ZIP 16207732924
+T-CV-05;Caso;CV-05;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490797 · ZIP 16208597129
+T-CV-06;Caso;CV-06;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753491037 · ZIP 16207237388
+T-CV-07;Caso;CV-07;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490791 · ZIP 16207307566
+T-CV-08;Caso;CV-08;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490934 · ZIP 16207172358
+T-CV-09;Caso;CV-09;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490830 · ZIP 16205969114
+T-CV-10;Caso;CV-10;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490686 · ZIP 16206284060
+T-CV-11;Caso;CV-11;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490833 · ZIP 16208383922
+T-CV-12;Caso;CV-12;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490954 · ZIP 16205934248
+T-CV-13;Caso;CV-13;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490689 · ZIP 16208788873
+T-CV-14;Caso;CV-14;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753490819 · ZIP 16206274245
+T-CV-15;Caso;CV-15;UPGRADE_CI_FIRST;NO_MAPPED_EXECUTION;;"Troca real de APK histórico autenticada; cobertura parcial do critério original.";48142221921 · job 147753494246 · ZIP 16207894556
