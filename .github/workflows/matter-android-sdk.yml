@@ -238,6 +238,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Fail early if the canonical narration needs the private producer
+        run: |
+          python3 scripts/test_ci_public_input_policy.py
+          python3 scripts/ci_public_input_policy.py
       - name: Reuse exact approved SDK binaries and verify provenance
         if: env.REUSE_MATTER_EVIDENCE == 'true'
         env:

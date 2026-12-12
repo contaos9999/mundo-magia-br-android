@@ -18,7 +18,7 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     env:
-      MMB_HISTORICAL_CURRENT_ONLY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      MMB_HISTORICAL_CURRENT_ONLY: ${{ github.event_name == 'pull_request' && github.repository == 'contaos9999/mundo-magia-br-android' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (((github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport') || (github.event.pull_request.number == 27 && github.event.pull_request.head.ref == 'staging/mmbr-f11-f19a' && github.event.pull_request.base.ref == 'main')) && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,9 @@ jobs:
         if: ${{ env.MMB_HISTORICAL_CURRENT_ONLY == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/verify_historical_cv_reuse.py historical-reused-cv.json
+        run: |
+          python3 scripts/test_ci_public_input_policy.py
+          python3 scripts/verify_historical_cv_reuse.py historical-reused-cv.json
       - uses: actions/upload-artifact@v4
         if: ${{ env.MMB_HISTORICAL_CURRENT_ONLY == 'true' }}
         with:

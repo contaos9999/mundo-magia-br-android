@@ -11,6 +11,7 @@ import sys
 import tempfile
 from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, REPO
 from narration_delta import assemble, compiled_inventory, plan, CURRENT_ENTRIES
+from ci_public_input_policy import require_public_legacy_narration
 
 RUN = 48173682339
 JOB = 147858089977
@@ -62,6 +63,7 @@ def restore(editorial, out):
     require(os.environ.get("GITHUB_REPOSITORY") == REPO, "unexpected repository")
     count=len(editorial.read_text(encoding="utf-8").splitlines())
     require(count in (255,CURRENT_ENTRIES),"unexpected compiled editorial count")
+    require_public_legacy_narration(Path(__file__).resolve().parents[1], count)
     event_name=os.environ.get("GITHUB_EVENT_NAME")
     event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     if event_name=="pull_request":

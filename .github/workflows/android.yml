@@ -81,6 +81,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Fail early if the canonical narration needs the private producer
+        run: |
+          python3 scripts/test_ci_public_input_policy.py
+          python3 scripts/ci_public_input_policy.py
       - name: Testar roteamento conservador do CI
         run: python3 scripts/test_ci_scope.py
       - name: Verificar decisão de repetição restrita do Gradle
