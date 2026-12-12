@@ -2,8 +2,10 @@
 """Structural audit and campaign inventory; deliberately does not certify runtime behavior."""
 import csv
 import pathlib
+import re
 import sys
 from collections import Counter
+from case_binding_revision import active_bindings
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SIZES = {"modulos":40,"requisitos":96,"integracoes":123,"testes":257,
@@ -18,15 +20,20 @@ for name, expected in SIZES.items():
     assert len(table) == len(rows), ("duplicate ID", name)
     tables[name] = table
 m, r, i, t = (tables[n] for n in ("modulos","requisitos","integracoes","testes"))
+dependencies = set()
 for ident, row in m.items():
     for dep in filter(None, row["Dependências obrigatórias"].split(",")):
         assert dep in m and int(m[dep]["Ordem topológica"]) < int(row["Ordem topológica"]), (ident, dep)
+        dependencies.add((dep, ident))
 for ident, row in r.items():
     assert row["Módulo"] in m or row["Módulo"] == "TRANSVERSAL", ident
     assert row["Teste"] in t and t[row["Teste"]]["Rastreio"] == ident, ident
 for ident, row in i.items():
     assert row["Provedor"] in m and row["Consumidor"] in m, ident
     assert "T-"+ident in t and t["T-"+ident]["Rastreio"] == ident, ident
+    assert row["Contrato"] == m[row["Provedor"]]["Contrato publicado"], ident
+required_contracts = {(row["Provedor"], row["Consumidor"]) for row in i.values() if row["Tipo"] == "Obrigatória"}
+assert required_contracts == dependencies, (dependencies - required_contracts, required_contracts - dependencies)
 for ident, row in tables["fluxos_e2e"].items():
     assert ident in t and all(dep in m for dep in row["Módulos"].split(",")), ident
 for ident in tables["compatibilidade_versoes"]:
@@ -35,6 +42,18 @@ expected_tests = {row["Teste"] for row in r.values()} | {"T-"+key for key in i} 
 assert set(t) == expected_tests, (set(t)-expected_tests,expected_tests-set(t))
 print("PASS: inventory counts, unique IDs and structural references only.")
 print("Case types:", dict(Counter(row["Tipo"] for row in t.values())))
+
+# Check active bindings against the actual Kotlin test sources. Historical
+# bindings retired by the approved revision remain available for traceability.
+sources = {}
+for source_root in (ROOT / "app/src", ROOT / "core/domain/src"):
+    for path in source_root.rglob("*.kt"):
+        sources.setdefault(path.stem, []).append(path.read_text(encoding="utf-8"))
+for binding in active_bindings():
+    assert binding["caseId"] in t, binding
+    class_name = binding["classname"].rsplit(".", 1)[-1]
+    method = re.escape(binding["method"])
+    assert any(re.search(r"\bfun\s+" + method + r"\s*\(", source) for source in sources.get(class_name, [])), binding
 
 # Audit a versioned overlay without replacing the canonical tables or their statuses.
 overlay = ROOT / "matrizes" / "gesture-first-1"
