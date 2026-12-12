@@ -23,6 +23,63 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private enum class ImuStream { STOPPED,STARTING,RUNNING,STOPPING }
     private var imuStream=ImuStream.STOPPED
     private var imuWrite:LabAction?=null
+    private val keepalive = CasterKeepalive()
+    private val watchdog = ImuStreamWatchdog()
+    private var streamReadyAt = 0L
+    private var resumeAfterStop = false
+    private var stopAfterRecovery = false
+    private var startingRecovery = false
+    private var recoveryTask: Runnable? = null
+    private val streamWatch = object : Runnable {
+        override fun run() {
+            if (imuStream != ImuStream.RUNNING || !authorized || !centralActive()) return
+            val silence = if (busy) ImuSilence.WAIT else watchdog.poll(now())
+            when (silence) {
+                ImuSilence.WAIT -> main.postDelayed(this, 200)
+                ImuSilence.CLOSE -> {
+                    dropCapture(ImuRejection.TIMEOUT)
+                    abort()
+                    status = "IMU sem notificações após recuperação; reconecte e autorize"
+                }
+                ImuSilence.RECOVER -> {
+                    val wasCapturing = capturing
+                    dropCapture(ImuRejection.TIMEOUT)
+                    discardSceneIntent()
+                    stopAfterRecovery = wasCapturing
+                    resumeAfterStop = true
+                    if (!requestStop()) {
+                        abort()
+                        status = "IMU interrompida; reconecte e autorize"
+                    }
+                }
+            }
+        }
+    }
+
+    private fun clearStreamTimers() {
+        watchdog.stop()
+        main.removeCallbacks(streamWatch)
+        recoveryTask?.let(main::removeCallbacks)
+        recoveryTask = null
+        resumeAfterStop = false
+        stopAfterRecovery = false
+        startingRecovery = false
+    }
+
+    private fun scheduleRecovery() {
+        val origin = connectionToken
+        val task = Runnable {
+            recoveryTask = null
+            if (origin != connectionToken || !authorized || !centralActive()) return@Runnable
+            if (!requestStart(recovery = true)) {
+                abort()
+                status = "Reinício de IMU recusado; reconecte e autorize"
+            }
+        }
+        recoveryTask = task
+        main.postDelayed(task, 250)
+        status = "IMU interrompida; preparando uma tentativa de recuperação"
+    }
     internal var pendingSceneIntent by mutableStateOf<PhysicalGestureIntent?>(null); private set
     private var pendingBinding:WandBinding?=null
     private var pendingModelVersion:Int?=null
@@ -130,16 +187,26 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private fun cancelCaptureDeadline(){captureDeadline?.let(main::removeCallbacks);captureDeadline=null}
     var capturedCount by mutableIntStateOf(0);private set
     var capturing by mutableStateOf(false);private set
+    var negotiatedMtu by mutableStateOf<Int?>(null); private set
+    var lastCaptureMetrics by mutableStateOf<ImuCaptureMetrics?>(null); private set
+    var streamRecoveries by mutableIntStateOf(0); private set
     private var contacts=false
     fun beginExample():Boolean{
         discardSceneIntent()
-        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||capturing||imuStream!=ImuStream.STOPPED||!(centralActive()&&security.active(now())))return false
+        if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||capturing||recoveryTask!=null||
+            imuStream!=ImuStream.STOPPED||!(centralActive()&&security.active(now())))return false
         capture=IndexedImuCapture();captureStart=now();capturedCount=0;capturing=true;startImu()
         // A synchronous failure may reset the link; do not advertise a capture
         // when the start command was not accepted by the Android transport.
         if(!busy||!authorized||!subscribed||!capturing){capture=null;capturing=false;capturedCount=0;return false}
-        val task=Runnable{if(capturing){if(busy)abort() else discardExample();status="Captura encerrada por tempo excedido"}}
-        captureDeadline=task;main.postDelayed(task,10000);return true
+        val task=Runnable {
+            if (capturing) {
+                dropCapture(ImuRejection.TIMEOUT)
+                if (busy) abort() else stopImu()
+                status="Captura encerrada por tempo excedido"
+            }
+        }
+        captureDeadline=task;main.postDelayed(task,IndexedImuCapture.MAX_DURATION_MS);return true
     }
     fun finishExample(calibration: PhysicalImuCalibration): ImuFeature? =
         finishCapture { it.finish(calibration) }
@@ -152,17 +219,24 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private fun <T> finishCapture(consume: (IndexedImuCapture) -> T?): T? {
         if(!capturing)return null
         cancelCaptureDeadline()
-        val eligible=capturing&&authorized&&subscribed&&contacts&&!busy&&imuStream==ImuStream.RUNNING&&(centralActive()&&security.active(now()))&&now()-captureStart in 0..10000
+        val eligible=authorized&&subscribed&&contacts&&!busy&&imuStream==ImuStream.RUNNING&&
+            (centralActive()&&security.active(now()))&&now()-captureStart in 0..IndexedImuCapture.MAX_DURATION_MS
         val f=if(eligible)capture?.let(consume) else null
+        if (!eligible) capture?.invalidate()
+        lastCaptureMetrics = capture?.metrics()
         capture=null;capturing=false;capturedCount=0
         // A pending GATT write cannot be followed by a reliable stop command.
         // Tear down the lab session rather than leave an unowned IMU stream.
         if(busy||!authorized||!(centralActive()&&security.active(now()))){if(gatt!=null)abort()}else stopImu()
         return f
     }
+    private fun dropCapture(reason: ImuRejection) {
+        capture?.let { it.invalidate(reason); lastCaptureMetrics = it.metrics() }
+        cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0
+    }
     fun discardExample(){
         val wasCapturing=capturing
-        cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0
+        dropCapture(ImuRejection.CANCELLED)
         if(!wasCapturing)return
         if(busy||!authorized||!subscribed||!(centralActive()&&security.active(now()))){
             if(gatt!=null)abort()
@@ -181,16 +255,19 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     var lid by mutableStateOf("Desconhecida"); private set
     var presence by mutableStateOf("Desconhecida"); private set
     var usb by mutableStateOf("Desconhecido"); private set
-    internal fun acquisitionIdle()=!capturing&&capture==null&&captureDeadline==null&&imuStream==ImuStream.STOPPED&&imuWrite==null&&!busy&&gatt==null
+    internal fun acquisitionIdle()=!capturing&&capture==null&&captureDeadline==null&&recoveryTask==null&&imuStream==ImuStream.STOPPED&&imuWrite==null&&!busy&&gatt==null
     private fun clearPending() { pending?.let(main::removeCallbacks); pending=null; operationSlot.clear(); busy=false }
     fun reset() {
         clearCentral();connectionContext=null
+        clearStreamTimers()
+        keepalive.reset()
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); observedLink?.fence?.lose();observedLink=null;gatt=null;imuStream=ImuStream.STOPPED;imuWrite=null; command=null; notify=null; battery=null; kind=null; driver=null
         cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
         lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
+        negotiatedMtu = null; lastCaptureMetrics = null; streamRecoveries = 0
     }
-    fun attach(g: BluetoothGatt,context:SecurityContext?) {
+    fun attach(g: BluetoothGatt,context:SecurityContext?, mtu: Int? = null) {
         reset()
         if(!transportLive()||authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY){status="Contexto Bluetooth indisponível";return}
         connectionContext=context
@@ -204,6 +281,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             status="Características incompatíveis; nenhum comando permitido";return
         }
         gatt=g;observedLink=ObservedLink(g,PhysicalLinkFence(authority)); this.driver=driver; kind=k; connectionToken=security.bind(k); command=c; notify=n
+        negotiatedMtu = mtu
         battery=g.getService(CasterProtocol.batteryService)?.getCharacteristic(CasterProtocol.batteryCharacteristic)?.takeIf {
             (it.properties and BluetoothGattCharacteristic.PROPERTY_READ)!=0
         }
@@ -267,10 +345,17 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         finish(code==BluetoothGatt.GATT_SUCCESS,"Bateria: "+(batteryPercent?.let{"$it%"}?:"formato não reconhecido"))
     }
     private fun send(action:LabAction,boxOpcode:Int?=null):Boolean {
-        val g=gatt?:return false;val c=command?:return false
         val p=driver?.payload(action,boxOpcode)
         if(busy || !subscribed || p==null || !permitted(action))return false
-        return start(GattOperation.WRITE_COMMAND,"Enviando comando de laboratório") {
+        return writePayload(p,"Enviando comando de laboratório")
+    }
+    private fun writePayload(p: ByteArray, message: String): Boolean {
+        val g=gatt?:return false;val c=command?:return false
+        if (p.size !in 1..CasterAtt.payload(negotiatedMtu ?: CasterAtt.DEFAULT_MTU)) {
+            status = "Comando acima do limite do MTU"
+            return false
+        }
+        return start(GattOperation.WRITE_COMMAND,message) {
             if(Build.VERSION.SDK_INT>=33) g.writeCharacteristic(c,p,BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)==BluetoothStatusCodes.SUCCESS
             else { @Suppress("DEPRECATION") c.writeType=BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE; @Suppress("DEPRECATION") c.value=p; @Suppress("DEPRECATION") g.writeCharacteristic(c) }
         }
@@ -278,25 +363,52 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     fun onWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,code:Int) {
         if(g!==gatt || !centralActive() || !busy || c!==command||!operationSlot.complete(g,GattOperation.WRITE_COMMAND))return
         val success=code==BluetoothGatt.GATT_SUCCESS
-        if(success){
-            when(imuWrite){
-                LabAction.IMU_START->imuStream=ImuStream.RUNNING
-                LabAction.IMU_STOP->imuStream=ImuStream.STOPPED
-                else->Unit
-            }
-        }
+        val completed = imuWrite
         imuWrite=null
         finish(success,"Envio concluído no Android; efeito físico não confirmado")
+        if (!success) return
+        when (completed) {
+            LabAction.IMU_START -> {
+                imuStream = ImuStream.RUNNING
+                streamReadyAt = now()
+                watchdog.start(streamReadyAt, startingRecovery)
+                startingRecovery = false
+                main.removeCallbacks(streamWatch)
+                main.postDelayed(streamWatch, 200)
+            }
+            LabAction.IMU_STOP -> {
+                imuStream = ImuStream.STOPPED
+                if (resumeAfterStop) {
+                    resumeAfterStop = false
+                    streamRecoveries++
+                    scheduleRecovery()
+                }
+            }
+            else -> Unit
+        }
     }
     fun firmwareQuery(){send(LabAction.FIRMWARE)}
     fun startImu(){
         discardSceneIntent()
-        if(imuStream!=ImuStream.STOPPED)return
-        if(send(LabAction.IMU_START)){imuStream=ImuStream.STARTING;imuWrite=LabAction.IMU_START}
+        if (recoveryTask == null) requestStart()
+    }
+    private fun requestStart(recovery: Boolean = false): Boolean {
+        if (imuStream != ImuStream.STOPPED || !send(LabAction.IMU_START)) return false
+        imuStream = ImuStream.STARTING
+        imuWrite = LabAction.IMU_START
+        startingRecovery = recovery
+        return true
     }
     fun stopImu(){
-        if(imuStream!=ImuStream.RUNNING)return
-        if(send(LabAction.IMU_STOP)){imuStream=ImuStream.STOPPING;imuWrite=LabAction.IMU_STOP}
+        clearStreamTimers()
+        if (imuStream == ImuStream.STARTING) { abort(); return }
+        if (imuStream == ImuStream.RUNNING && !requestStop()) abort()
+    }
+    private fun requestStop(): Boolean {
+        if (imuStream != ImuStream.RUNNING || !send(LabAction.IMU_STOP)) return false
+        imuStream = ImuStream.STOPPING
+        imuWrite = LabAction.IMU_STOP
+        return true
     }
     fun boxQuery(op:Int){send(LabAction.BOX_STATUS,op)}
     fun ledProbe(){send(LabAction.LED_PROBE)}
@@ -305,14 +417,34 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     fun onNotification(g:BluetoothGatt,c:BluetoothGattCharacteristic,p:ByteArray,receivedAt:Long=now()) {
         if(g!==gatt || c!==notify || !subscribed || !authorized || !(centralActive()&&security.active(now())))return
         val codec=driver?:return
-        when(val report=codec.decode(p)){
+        val limit = CasterAtt.payload(negotiatedMtu ?: CasterAtt.DEFAULT_MTU)
+        val packet = if (p.size <= limit) codec.decode(p) else null
+        when(val report=packet){
             is CasterReport.Firmware -> firmware=report.version
-            is CasterReport.Touch -> {contacts=report.all;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0)capture?.invalidate()}
+            is CasterReport.Touch -> {contacts=report.all;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0){capture?.invalidate(ImuRejection.CONTACT);capturedCount=0}}
             is CasterReport.NativeSpell -> spell=report.label+" (nativo, somente diagnóstico)"
-            is CasterReport.Imu -> {imu="Índice "+report.firstIndex+"; "+report.samples.size+" amostra(s); "+report.samples.last();capture?.let{if(receivedAt<captureStart||imuStream!=ImuStream.RUNNING)return@let;if(receivedAt>now()||receivedAt-captureStart>10000){it.invalidate()}else if(contacts||capturedCount>0){it.append(report,contacts,receivedAt)};capturedCount=it.count()}}
+            is CasterReport.Imu -> {
+                if (imuStream != ImuStream.RUNNING || receivedAt < streamReadyAt || receivedAt > now()) return
+                watchdog.packet(receivedAt)
+                imu = "${report.samples.size} amostra(s) por notificação"
+                if (stopAfterRecovery && !busy) { stopImu(); return }
+                capture?.let {
+                    if (receivedAt < captureStart) return@let
+                    if (receivedAt-captureStart > IndexedImuCapture.MAX_DURATION_MS) it.invalidate(ImuRejection.TIMEOUT)
+                    else if (contacts || capturedCount > 0) it.append(report,contacts,receivedAt)
+                    capturedCount=it.count()
+                }
+            }
+            CasterReport.KeepaliveChallenge -> {
+                // The reply is maintenance of this link only. A busy write is never replayed.
+                if (!busy && recoveryTask == null && keepalive.shouldReply(report,receivedAt,now())) {
+                    CasterProtocol.keepalive(codec.kind)?.let { writePayload(it,"Confirmando conexão da varinha") }
+                }
+            }
+            CasterReport.ChallengeResponse, CasterReport.KeepalivePong -> Unit
             is CasterReport.BoxStatus -> {report.lidRemoved?.let{lid=if(it)"Aberta" else "Fechada"};report.wandPresent?.let{presence=if(it)"Presente" else "Ausente"};report.usbConnected?.let{usb=if(it)"Conectado" else "Desconectado"}}
             null -> if (p.firstOrNull()?.toInt() == 0x2c && capturing && receivedAt >= captureStart) {
-                capture?.invalidate()
+                capture?.invalidate(ImuRejection.MALFORMED)
                 capturedCount=0
             } else Unit
         }

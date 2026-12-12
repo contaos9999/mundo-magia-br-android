@@ -13,6 +13,36 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class SchoolMaterialTest{
+    @Test fun studyContextReadsScopedTrainingGamesAndAwardsWithoutGrantingSchoolCredit() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(ctx, LocalDatabase::class.java).build()
+        val pupil = UUID.randomUUID().toString()
+        val peer = UUID.randomUUID().toString()
+        try {
+            val dao = db.dao()
+            assertNull(SchoolProgressRepository.studyContext(db, pupil))
+            dao.createProfile(ProfileRow(pupil, "Aprendiz", "RIGHT"))
+            dao.createProfile(ProfileRow(peer, "Outro", "LEFT"))
+            dao.recordAttempt(PracticeRow(UUID.randomUUID().toString(), pupil, "lab.line.up", true, true, 1))
+            dao.saveMiniGame(MiniGameProgressRow(pupil, MiniGameKind.entries.first().name, 3, false))
+            val study = checkNotNull(SchoolProgressRepository.studyContext(db, pupil))
+            assertEquals(1, study.trainingCompleted)
+            assertEquals(1, study.gamesCompleted)
+            assertEquals(setOf("practice.first","game.first"), study.medals.map { it.id }.toSet())
+            val isolated = checkNotNull(SchoolProgressRepository.studyContext(db, peer))
+            assertTrue(isolated.medals.isEmpty())
+            assertEquals(0, isolated.trainingCompleted)
+            assertEquals(0, isolated.gamesCompleted)
+            assertTrue(dao.schoolCredits(pupil).isEmpty())
+            val lesson = SchoolBook.allLessons.first().id
+            val prompt = checkNotNull(LocalTutor.schoolPrompt(lesson))
+            assertTrue(prompt.appliesTo(lesson))
+            assertFalse(prompt.copy(schemaVersion = 0).appliesTo(lesson))
+            assertFalse(prompt.appliesTo(SchoolBook.allLessons.last().id))
+            assertNull(LocalTutor.schoolPrompt("ausente"))
+        } finally { db.close() }
+    }
+
     @Test fun completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange()=runBlocking{
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val db=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()

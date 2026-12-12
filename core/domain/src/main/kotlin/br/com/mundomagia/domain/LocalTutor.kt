@@ -2,7 +2,14 @@ package br.com.mundomagia.domain
 
 enum class TutorVerdict { RETRY, INCORRECT, ACCEPTED }
 data class TutorFeedback(val verdict:TutorVerdict,val text:String)
+data class TutorStudyPrompt(val lessonId: String, val text: String, val schemaVersion: Int = 1) {
+    fun appliesTo(lesson: String): Boolean =
+        schemaVersion == 1 && lessonId == lesson && text.isNotBlank() && text.length <= 500
+}
 object LocalTutor{
+    fun schoolPrompt(lessonId: String): TutorStudyPrompt? =
+        SchoolStudyContent.guidance(lessonId)?.let { TutorStudyPrompt(lessonId, it) }
+
     fun guidance(target:LabGesture)=when(target){
         LabGesture.UP->"Comece na parte de baixo e suba em linha reta."
         LabGesture.DOWN->"Comece no alto e desça em linha reta."

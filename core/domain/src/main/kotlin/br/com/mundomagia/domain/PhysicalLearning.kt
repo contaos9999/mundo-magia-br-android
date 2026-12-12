@@ -54,38 +54,104 @@ private fun stableRest(data: List<ImuSample>, bias: List<Double>, reference: Lis
     }
 }
 
+enum class ImuRejection(val message: String) {
+    CONTACT("contatos insuficientes"),
+    MALFORMED("notificação inválida"),
+    CAPACITY("limite de amostras"),
+    SATURATION("sensor saturado"),
+    GAP("lacuna de sequência"),
+    DUPLICATE("pacote repetido"),
+    OUT_OF_ORDER("pacote atrasado ou fora de ordem"),
+    TIMING("tempos inconsistentes"),
+    TIMEOUT("tempo de captura excedido"),
+    CANCELLED("captura cancelada"),
+}
+
+data class ImuCaptureMetrics(
+    val packets: Int,
+    val samples: Int,
+    val missingSamples: Int,
+    val duplicates: Int,
+    val observedHz: Int?,
+    val largestGapMs: Long?,
+    val arrivalJitterMs: Long?,
+    val rejection: ImuRejection?,
+)
+
 class IndexedImuCapture{
+    companion object {
+        const val MAX_SAMPLES = 2400
+        const val MAX_DURATION_MS = 10_000L
+    }
     private val samples=mutableListOf<ImuSample>()
     private var next:Int?=null
-    private var invalid=false
+    private var previousFirst: Int? = null
+    private var rejection: ImuRejection? = null
     private var finished=false
     private var firstArrival: Long? = null
     private var lastArrival: Long? = null
     private var firstPacketSize = 0
     private var timedPackets = 0
     private val receiptGaps = mutableListOf<Pair<Long, Int>>()
-    fun invalidate(){invalid=true;samples.clear()}
-    private fun unsaturated(s:ImuSample)=listOf(s.gx,s.gy,s.gz,s.ax,s.ay,s.az).all{it in -32767..32766}
+    private var packets = 0
+    private var acceptedSamples = 0
+    private var missingSamples = 0
+    private var duplicates = 0
+
+    fun invalidate(reason: ImuRejection = ImuRejection.CANCELLED) {
+        if (rejection == null) rejection = reason
+        samples.clear()
+    }
+
+    fun metrics(): ImuCaptureMetrics {
+        val interval = estimatedInterval()
+        val jitter = interval?.let { sampleInterval ->
+            receiptGaps.map { (gap, count) -> abs(gap - sampleInterval * count) }.average().roundToLong()
+        }
+        return ImuCaptureMetrics(packets, acceptedSamples, missingSamples, duplicates,
+            interval?.let { (1000 / it).roundToInt() }, receiptGaps.maxOfOrNull { it.first }, jitter, rejection)
+    }
+
+    private fun unsaturated(s: ImuSample): Boolean =
+        s.gx in -32767..32766 && s.gy in -32767..32766 && s.gz in -32767..32766 &&
+            s.ax in -32767..32766 && s.ay in -32767..32766 && s.az in -32767..32766
+
     fun append(packet:CasterReport.Imu,allContacts:Boolean,receivedAtMs:Long?=null){
-        if(invalid||finished)return
+        if(rejection!=null||finished)return
+        packets++
         // The wire format is signed 16-bit. At either rail the actual motion is
         // indeterminate; normalizing a clipped value would make it look valid.
-        if(!allContacts||packet.firstIndex !in 0..65535||packet.samples.isEmpty()||samples.size+packet.samples.size>512||
-            (next!=null&&next!=packet.firstIndex)||packet.samples.any{!unsaturated(it)}){invalidate();return}
+        if (!allContacts) return invalidate(ImuRejection.CONTACT)
+        if (packet.firstIndex !in 0..65535 || packet.samples.isEmpty()) return invalidate(ImuRejection.MALFORMED)
+        if (packet.samples.size > MAX_SAMPLES - samples.size) return invalidate(ImuRejection.CAPACITY)
+        val expected = next
+        if (expected != null && expected != packet.firstIndex) {
+            if (packet.firstIndex == previousFirst) {
+                duplicates++
+                return invalidate(ImuRejection.DUPLICATE)
+            }
+            // Model the header as a first-sample index. Do not fall back to a
+            // packet counter when data is missing or arrives out of order.
+            val delta = (packet.firstIndex - expected) and 65535
+            if (delta >= 32768) return invalidate(ImuRejection.OUT_OF_ORDER)
+            missingSamples += delta
+            return invalidate(ImuRejection.GAP)
+        }
+        if (packet.samples.any { !unsaturated(it) }) return invalidate(ImuRejection.SATURATION)
         // A capture is either wholly timed or wholly untimed (diagnostic fixtures).
         if (samples.isNotEmpty() && (receivedAtMs != null) != (firstArrival != null)) {
-            invalidate()
+            invalidate(ImuRejection.TIMING)
             return
         }
         if (receivedAtMs != null) {
             val previous = lastArrival
             if (receivedAtMs < 0 || (previous != null && receivedAtMs < previous)) {
-                invalidate()
+                invalidate(ImuRejection.TIMING)
                 return
             }
             if (previous != null) {
-                if (receivedAtMs - checkNotNull(firstArrival) > 10_000) {
-                    invalidate()
+                if (receivedAtMs - checkNotNull(firstArrival) > MAX_DURATION_MS) {
+                    invalidate(ImuRejection.TIMEOUT)
                     return
                 }
                 receiptGaps += (receivedAtMs - previous) to packet.samples.size
@@ -97,15 +163,18 @@ class IndexedImuCapture{
             lastArrival = receivedAtMs
             timedPackets++
         }
-        samples.addAll(packet.samples);next=(packet.firstIndex+packet.samples.size) and 65535
+        samples.addAll(packet.samples)
+        acceptedSamples += packet.samples.size
+        previousFirst = packet.firstIndex
+        next = (packet.firstIndex + packet.samples.size) and 65535
     }
     fun count()=samples.size
 
     private fun estimatedInterval(): Double? {
         val start = firstArrival ?: return null
         val end = lastArrival ?: return null
-        if (timedPackets < 3 || end - start < 120 || samples.size <= firstPacketSize) return null
-        val interval = (end - start).toDouble() / (samples.size - firstPacketSize)
+        if (timedPackets < 3 || end - start < 120 || acceptedSamples <= firstPacketSize) return null
+        val interval = (end - start).toDouble() / (acceptedSamples - firstPacketSize)
         // Receipt timing is not a hardware sampling clock. Permit batching and
         // conservative jitter, but reject a long stall hidden by the mean.
         return interval.takeIf { it in 1.0..100.0 && receiptGaps.all { (gap, size) -> gap <= 100 + 3 * interval * size } }
@@ -114,7 +183,7 @@ class IndexedImuCapture{
     private fun consume(minimum: Int): List<ImuSample>? {
         if (finished) return null
         finished = true
-        val data = samples.takeIf { !invalid && it.size in minimum..512 }?.toList()
+        val data = samples.takeIf { rejection == null && it.size >= minimum }?.toList()
         samples.clear()
         return data
     }

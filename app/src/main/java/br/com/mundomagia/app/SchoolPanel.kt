@@ -3,7 +3,7 @@ package br.com.mundomagia.app
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import br.com.mundomagia.domain.SchoolBook
-import br.com.mundomagia.domain.SchoolStudyContent
+import br.com.mundomagia.domain.LocalTutor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -29,7 +29,7 @@ import kotlinx.coroutines.launch
     OutlinedButton(onClick={review=!review}){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
     if(review)for(old in SchoolBook.allLessons.filter{it.id in completed}){
         Text(old.title);Text(old.question+" "+old.options[old.answer])
-        val explanation=SchoolStudyContent.guidance(old.id).orEmpty()
+        val explanation=LocalTutor.schoolPrompt(old.id)?.takeIf { it.appliesTo(old.id) }?.text.orEmpty()
         Text(explanation)
         OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((old.title+". "+old.options[old.answer]+". "+explanation).take(500))}){Text("Ouvir revisão")}
     }
@@ -43,9 +43,20 @@ import kotlinx.coroutines.launch
     var study by remember(lesson.id){mutableStateOf(false)}
     OutlinedButton(onClick={study=!study}){Text(if(study)"Fechar orientação" else "Consultar orientação de estudo")}
     if(study){
-        val explanation=SchoolStudyContent.guidance(lesson.id).orEmpty()
-        Text(explanation)
-        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(explanation)}){Text("Ouvir orientação")}
+        val prompt = LocalTutor.schoolPrompt(lesson.id)?.takeIf { it.appliesTo(lesson.id) }
+        if (prompt != null) {
+            Text(prompt.text)
+            OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt.text)}){Text("Ouvir orientação")}
+        } else Text("Orientação indisponível para esta lição.")
+        var studyContext by remember(profile.id) { mutableStateOf<SchoolStudyContext?>(null) }
+        LaunchedEffect(profile.id, completed) {
+            try { studyContext = SchoolProgressRepository.studyContext(db, profile.id) }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { studyContext = null }
+        }
+        studyContext?.let {
+            Text("Atividades concluídas no perfil: ${it.trainingCompleted} treinos, ${it.gamesCompleted} jogos e ${it.medals.size} conquistas.")
+        }
     }
     Text(lesson.question)
     OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((lesson.question+". "+lesson.options.joinToString(". ")).take(500))}){Text("Ouvir pergunta e alternativas")}

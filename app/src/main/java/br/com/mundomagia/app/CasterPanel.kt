@@ -20,8 +20,18 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
     val commands=ready&&lab.subscribed&&!lab.capturing
     OutlinedButton(enabled=commands,onClick=lab::firmwareQuery){Text("Consultar firmware")}
     Text("Firmware: "+lab.firmware)
+    Text("MTU: " + (lab.negotiatedMtu?.toString() ?: "Não confirmado"))
     if(kind==CasterKind.WAND) {
         Text("Toque: "+lab.touch);Text("Feitiço: "+lab.spell);Text("IMU: "+lab.imu)
+        lab.lastCaptureMetrics?.let { metrics ->
+            Text("Captura anterior: ${metrics.packets} pacotes, ${metrics.samples} amostras; " +
+                "${metrics.missingSamples} ausências e ${metrics.duplicates} duplicidades.")
+            metrics.observedHz?.let { Text("Frequência estimada pelo recebimento: $it Hz") }
+            metrics.largestGapMs?.let { Text("Maior intervalo entre pacotes: $it ms") }
+            metrics.arrivalJitterMs?.let { Text("Variação média na chegada: $it ms") }
+            metrics.rejection?.let { Text("Captura descartada por ${it.message}.") }
+        }
+        if (lab.streamRecoveries > 0) Text("Tentativas de recuperação nesta conexão: ${lab.streamRecoveries}")
         Button(enabled=commands,onClick=lab::startImu){Text("Iniciar captura IMU")}
         OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
         Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate){Text("Testar um pulso de vibração")}

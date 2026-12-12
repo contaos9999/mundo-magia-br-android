@@ -19,8 +19,12 @@ sealed interface CasterReport {
     data class Imu(val firstIndex: Int, val samples: List<ImuSample>): CasterReport
     data class Firmware(val version: String): CasterReport
     data class BoxStatus(val lidRemoved: Boolean?, val wandPresent: Boolean?, val usbConnected: Boolean?): CasterReport
+    data object KeepaliveChallenge : CasterReport
+    data object ChallengeResponse : CasterReport
+    data object KeepalivePong : CasterReport
 }
 object CasterProtocol {
+    const val MAX_ATTRIBUTE_BYTES = 512
     val batteryService: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
     val batteryCharacteristic: UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
     val cccd: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
@@ -29,7 +33,7 @@ object CasterProtocol {
     private fun ByteArray.s16(i: Int) = u16(i).toShort().toInt()
     fun battery(p: ByteArray): Int? = p.singleOrNull()?.u()?.takeIf { it <= 100 }
     fun decode(kind: CasterKind, p: ByteArray): CasterReport? {
-        if (p.isEmpty() || p.size > 512) return null
+        if (p.isEmpty() || p.size > MAX_ATTRIBUTE_BYTES) return null
         if (p[0].u() == 0) return if (p.size in 2..9)
             CasterReport.Firmware(p.drop(1).joinToString(".") { it.u().toString() }) else null
         if (kind == CasterKind.BOX) {
@@ -44,6 +48,12 @@ object CasterProtocol {
             }
         }
         return when(p[0].u()) {
+            0x01 -> when (p.size) {
+                1 -> CasterReport.KeepaliveChallenge
+                3 -> CasterReport.ChallengeResponse
+                else -> null
+            }
+            0x02 -> CasterReport.KeepalivePong.takeIf { p.size == 1 }
             0x10 -> if(p.size==2) CasterReport.Touch(p[1].u() and 15) else null
             0x24 -> {
                 if(p.size<5) return null
@@ -67,12 +77,19 @@ object CasterProtocol {
         }
     }
     fun firmware()=byteArrayOf(0)
+    fun keepalive(kind: CasterKind): ByteArray? =
+        if (kind == CasterKind.WAND) byteArrayOf(0x01) else null
     fun startImu(kind: CasterKind): ByteArray? = if(kind==CasterKind.WAND) byteArrayOf(0x30,0,0x80.toByte()) else null
     fun stopImu(kind: CasterKind): ByteArray? = if(kind==CasterKind.WAND) byteArrayOf(0x31) else null
     fun boxRequest(kind: CasterKind, opcode: Int): ByteArray? = if(kind==CasterKind.BOX && opcode in 0x10..0x13) byteArrayOf(opcode.toByte()) else null
     fun clear()=byteArrayOf(0x40)
     // One bounded on-device sequence, TIP only, conservative intensity, no loops.
-    fun ledProbe()=byteArrayOf(0x68,0x22,0,32,32,32,0,0,0x10,0xf4.toByte(),1,0x20)
+    fun ledProbe() = CasterMacro.frames(listOf(
+        CasterMacroCommand.Led(0, 32, 32, 32, 0),
+        CasterMacroCommand.Wait(500),
+        CasterMacroCommand.Clear,
+    ), CasterAtt.DEFAULT_PAYLOAD).single()
     // One motor pulse; firmware may impose approximately 800 ms.
-    fun vibrate(kind: CasterKind): ByteArray? = if(kind==CasterKind.WAND) byteArrayOf(0x68,0x50,0x20,0x03) else null
+    fun vibrate(kind: CasterKind): ByteArray? = if (kind == CasterKind.WAND)
+        CasterMacro.frames(listOf(CasterMacroCommand.Vibrate(800)), CasterAtt.DEFAULT_PAYLOAD).single() else null
 }

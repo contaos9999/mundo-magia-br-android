@@ -11,15 +11,15 @@ import android.os.Looper
 import androidx.compose.runtime.*
 import br.com.mundomagia.domain.*
 
-// Read-only GATT laboratory: no unverified vendor UUIDs, writes or firmware changes.
+// GATT discovery and explicitly authorized laboratory commands.
 @SuppressLint("MissingPermission")
 class BleLab(private val context: Context,private val authority:ProtectedSessionAuthority) {
-    val caster = CasterLab(authority,{contextLive()&&allowed()}) { disconnect() }
+    val caster = CasterLab(authority,{contextLive()&&allowed()&&bluetoothReady()}) { disconnect() }
     private var linkContext:SecurityContext?=null
     private fun contextLive()=authority.decisionForLocalContext(linkContext)==PolicyDecision.LOCAL_ONLY
     private val guard=object:Runnable{
         override fun run(){
-            if(!contextLive()||!allowed()){disconnect();state="Contexto Bluetooth revogado";return}
+            if(!contextLive()||!allowed()||!bluetoothReady()){disconnect();state="Bluetooth indisponível ou contexto revogado";return}
             if(scanning||gatt!=null||retryTask!=null)main.postDelayed(this,100)
         }
     }
@@ -27,9 +27,12 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     data class Peripheral(val label: String, val device: BluetoothDevice)
     private val main = Handler(Looper.getMainLooper())
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
+    private fun bluetoothReady() = runCatching { adapter?.isEnabled == true }.getOrDefault(false)
     private var scanner: BluetoothLeScanner? = null
     private var gatt: BluetoothGatt? = null
     private var discovering = false
+    private var negotiatingMtu = false
+    private val negotiation = GattOperationSlot()
     private var timeout: Runnable? = null
     private var scanTimeout: Runnable? = null
     private val seen = mutableSetOf<String>()
@@ -48,7 +51,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     var lastScanError: Int? by mutableStateOf(null); private set
     var lastGattStatus: Int? by mutableStateOf(null); private set
     fun hasPermissions() = allowed()
-    internal fun acquisitionIdle()=!scanning&&!connecting&&!discovering&&scanner==null&&activeCallback==null&&
+    internal fun acquisitionIdle()=!scanning&&!connecting&&!discovering&&!negotiatingMtu&&scanner==null&&activeCallback==null&&
         gatt==null&&retryTask==null&&scanTimeout==null&&timeout==null&&caster.acquisitionIdle()
     private fun failScan(callback: ScanCallback, errorCode: Int) {
         if(activeCallback !== callback||!contextLive()||!allowed()) return
@@ -115,7 +118,23 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         if(old!=null && callback!=null)try{old.stopScan(callback)}catch(_:SecurityException){}catch(_:IllegalStateException){}
     }
     private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
-    private fun closeGatt(){connecting=false;discovering=false;caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+    private fun closeGatt(){connecting=false;discovering=false;negotiatingMtu=false;negotiation.clear();caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+
+    private fun attachDiscovered(g: BluetoothGatt, mtu: Int?) {
+        if (gatt !== g || !connecting) return
+        if (!contextLive() || !allowed() || !bluetoothReady()) { disconnect(); return }
+        cancelTimeout()
+        discovering = false
+        negotiatingMtu = false
+        connecting = false
+        inventory = g.services.flatMap { service ->
+            listOf("Serviço ${service.uuid}") + service.characteristics.map {
+                "  Característica ${it.uuid} | propriedades ${it.properties}"
+            }
+        }
+        caster.attach(g, linkContext, mtu)
+        state = if (mtu == null) "GATT descoberto · MTU não confirmado" else "GATT descoberto · MTU $mtu"
+    }
     // The selected device belongs to the original scan/connection context.
     // Cleanup may revoke a Caster grant and advance the central generation.
     internal fun resetLinkForConnection(selectedContext:SecurityContext?):Boolean{
@@ -136,6 +155,31 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         state="Conectando ao dispositivo selecionado"
         try {
             val connection=peripheral.device.connectGatt(context,false,object:BluetoothGattCallback(){
+                private val notificationBudget = CasterNotificationBudget()
+
+                private fun postNotification(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
+                    val received = android.os.SystemClock.elapsedRealtime()
+                    when (notificationBudget.enter()) {
+                        CasterNotificationAdmission.CLOSED -> Unit
+                        CasterNotificationAdmission.OVERFLOW -> {
+                            caster.onTransportLost(g)
+                            main.post {
+                                if (gatt !== g) return@post
+                                closeGatt()
+                                canReconnect = previous != null
+                                state = "Notificações acima do limite; conexão encerrada"
+                            }
+                        }
+                        CasterNotificationAdmission.ACCEPT -> {
+                            val packet = value.copyOf(value.size.coerceAtMost(CasterProtocol.MAX_ATTRIBUTE_BYTES + 1))
+                            val posted = main.post {
+                                try { if (gatt === g) caster.onNotification(g,c,packet,received) }
+                                finally { notificationBudget.leave() }
+                            }
+                            if (!posted) notificationBudget.leave()
+                        }
+                    }
+                }
                 override fun onConnectionStateChange(g:BluetoothGatt,status:Int,newState:Int){
                     if(status!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED)caster.onTransportLost(g)
                     main.post{
@@ -143,21 +187,54 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     if(!contextLive()||!allowed()){disconnect();return@post}
                     lastGattStatus=status
                     if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){closeGatt();canReconnect=previous!=null;state="Conexão encerrada (status $status); reconexão manual sem repetir comandos";return@post}
-                    if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering){discovering=true;state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
+                    if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering&&!negotiatingMtu){discovering=true;state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
                 }}
                 override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
                 override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
                 override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,status:Int){val p=value.copyOf();main.post{caster.onRead(g,c,p,status)}}
                 @Suppress("DEPRECATION") override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onRead(g,c,p,status)}}}
-                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray){val received=android.os.SystemClock.elapsedRealtime();val p=value.copyOf();main.post{caster.onNotification(g,c,p,received)}}
-                @Suppress("DEPRECATION") override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){if(android.os.Build.VERSION.SDK_INT<33){val received=android.os.SystemClock.elapsedRealtime();val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onNotification(g,c,p,received)}}}
+                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray) {
+                    postNotification(g,c,value)
+                }
+                @Suppress("DEPRECATION")
+                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic) {
+                    if(android.os.Build.VERSION.SDK_INT<33)postNotification(g,c,c.value?:byteArrayOf())
+                }
+                override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
+                    main.post {
+                        if (gatt !== g || !negotiation.complete(g, GattOperation.NEGOTIATE_MTU)) return@post
+                        attachDiscovered(g, CasterAtt.effectiveMtu(mtu, status == BluetoothGatt.GATT_SUCCESS))
+                    }
+                }
                 override fun onServicesDiscovered(g:BluetoothGatt,status:Int){main.post{
                     if(gatt!==g||!connecting||!discovering)return@post
                     if(!contextLive()||!allowed()){disconnect();return@post}
-                    cancelTimeout();connecting=false;discovering=false
+                    cancelTimeout();discovering=false
                     if(status!=BluetoothGatt.GATT_SUCCESS){closeGatt();canReconnect=previous!=null;state="Falha na descoberta ($status)";return@post}
-                    inventory=g.services.flatMap{s->listOf("Serviço ${s.uuid}")+s.characteristics.map{c->"  Característica ${c.uuid} | propriedades ${c.properties}"}}
-                    state="GATT descoberto · compatibilidade física pendente";caster.attach(g,linkContext)
+                    if (DriverRegistry.builtIn.resolve(g.services.map { it.uuid }.toSet()) == null) {
+                        attachDiscovered(g, null); return@post
+                    }
+                    // Android 14+ may request 517; the callback is the only source of the effective MTU.
+                    val ticket = negotiation.begin(g, GattOperation.NEGOTIATE_MTU) ?: run { disconnect(); return@post }
+                    val accepted = try { g.requestMtu(CasterAtt.IMU_BATCH_MTU) }
+                    catch (_: SecurityException) { disconnect(); return@post }
+                    catch (_: IllegalStateException) { false }
+                    if (!accepted) {
+                        negotiation.expire(ticket)
+                        attachDiscovered(g, null)
+                        return@post
+                    }
+                    negotiatingMtu = true
+                    state = "Aguardando MTU efetivo"
+                    val task = Runnable {
+                        if (gatt === g && negotiation.expire(ticket)) {
+                            closeGatt()
+                            canReconnect = previous != null
+                            state = "Negociação MTU excedeu o prazo; reconecte"
+                        }
+                    }
+                    timeout = task
+                    main.postDelayed(task, 4000)
                 }}
             },BluetoothDevice.TRANSPORT_LE)
             gatt=connection;watch()

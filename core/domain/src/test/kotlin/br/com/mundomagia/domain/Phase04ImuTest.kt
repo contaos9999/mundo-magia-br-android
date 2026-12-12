@@ -77,7 +77,7 @@ class Phase04ImuTest {
             IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(if(i==2)36 else i*12,p),true,1000+i*120L)}},
             IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(i*12,p),true,if(i==2)1050L else 1000+i*120L)}},
             IndexedImuCapture().apply{rows.chunked(12).forEachIndexed{i,p->append(CasterReport.Imu(i*12,p),true,1000+i*5000L)}},
-            capture(List(528){rows[it%rows.size]})
+            capture(List(IndexedImuCapture.MAX_SAMPLES+12){rows[it%rows.size]},interval=1)
         )
         assertTrue(rejected.all{it.finish(c)==null})
         for(frame in listOf(byteArrayOf(0x2c,0,0,1),byteArrayOf(0x2c,0,0,0),byteArrayOf(0x2c,0,0,1,2,3))){

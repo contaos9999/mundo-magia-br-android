@@ -1,6 +1,6 @@
 package br.com.mundomagia.domain
 
-enum class GattOperation { SUBSCRIBE, READ_BATTERY, WRITE_COMMAND }
+enum class GattOperation { NEGOTIATE_MTU, SUBSCRIBE, READ_BATTERY, WRITE_COMMAND }
 
 /** Main-thread operation slot. Android callbacks identify a GATT link and kind,
  * not a unique write ID. After timeout the owner must close the link. */
