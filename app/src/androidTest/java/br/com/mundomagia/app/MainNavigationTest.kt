@@ -658,6 +658,14 @@ class MainNavigationTest {
         }
     }
 
+    @Test fun homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable() {
+        compose.onNodeWithText("Abrir Livro de Feitiços").performScrollTo().performClick()
+        compose.waitForIdle()
+        val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        compose.onNode(heading.and(hasText("Livro de feitiços"))).assertIsDisplayed()
+        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().assertHasClickAction()
+    }
+
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
         val school = "Perfis, livro e escola"
         val stop = "Parar tudo, inclusive programação"
@@ -670,7 +678,10 @@ class MainNavigationTest {
         assertHeading("Mundo Magia BR")
         openSchool()
         assertHeading(school)
-        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitUntil(5000) {
+            compose.onAllNodes(hasText("Sessão simulada iniciada")).fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Sessão simulada iniciada").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(stop).assertIsDisplayed()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }

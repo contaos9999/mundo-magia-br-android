@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
@@ -86,6 +85,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
             var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
+            var schoolDestination by rememberSaveable { mutableStateOf<SchoolDestination?>(null) }
             fun selectProfile(next:String?) {
                 val changed=protectedSessions.securityContext().profileId!=next
                 if(changed){
@@ -107,15 +107,16 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             SideEffect {
                 if(protectedSessions.securityContext().profileId!=selectedProfileId)selectProfile(selectedProfileId)
             }
-            fun open(next: MagicSection?) {
+            fun open(next: MagicSection?, destination: SchoolDestination? = null) {
                 stopAll()
+                schoolDestination = destination
                 section = next
             }
 
             fun goBack() = open(if (section == MagicSection.ADVENTURE_SCENES) MagicSection.SCHOOL else null)
 
             BackHandler(enabled = section != null) { goBack() }
-            MaterialTheme(colorScheme = essentialColorScheme()) {
+            MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().padding(20.dp)) {
                         AccessibleEmergencyStop(::emergencyStop)
@@ -133,9 +134,21 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                AccessibleSectionTitle(current?.title ?: "Mundo Magia BR")
+                                if (current == null) {
+                                    MagicSceneHeader("Mundo Magia BR")
+                                } else {
+                                    AccessibleSectionTitle(current.title)
+                                }
                                 when (current) {
                                     null -> {
+                                        MagicRoomSurface {
+                                            for (destination in SchoolDestination.entries) {
+                                                Button(
+                                                    onClick = { open(MagicSection.SCHOOL, destination) },
+                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                                ) { Text(destination.label) }
+                                            }
+                                        }
                                         for (item in MagicSection.entries.filterNot { it == MagicSection.ADVENTURE_SCENES }) {
                                             OutlinedButton(
                                                 onClick = { open(item) },
@@ -172,6 +185,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                                 adventureStoryId = storyId
                                                 open(MagicSection.ADVENTURE_SCENES)
                                             },
+                                            destination = schoolDestination,
+                                            onDestinationReached = { schoolDestination = null },
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {
@@ -218,9 +233,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                                     }
                                     MagicSection.SETTINGS -> {
-                                        ParentPinSetupPanel(pinVault,::stopAll)
-                                        HorizontalDivider()
-                                        PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
+                                        MagicRoomSurface {
+                                            ParentPinSetupPanel(pinVault,::stopAll)
+                                            HorizontalDivider()
+                                            PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
+                                        }
                                         HorizontalDivider()
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
                                         Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
