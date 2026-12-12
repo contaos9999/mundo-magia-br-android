@@ -1,5 +1,7 @@
 # Auditoria cumulativa das Fases 17 a 19A
 
+Atualização de 12/12/2026 no [parecer virtual das Fases 17, 18 e 19](FASES_17_A_19_CERTIFICACAO_VIRTUAL.md). Este documento preserva a triagem anterior à rodada dirigida.
+
 11/12/2026, horário da Bahia. A [matriz de continuidade](FASES_17_A_19_CONTROLE_DE_EVIDENCIAS.csv) preserva as origens do consolidado histórico e a rodada dirigida inicial. A [certificação das Fases 11 a 16](FASES_11_A_16_CERTIFICACAO_VIRTUAL.md) confirma o fechamento funcional das Fases 13 e 14. Os casos de contrato INT-077/078/079 aproveitam as respectivas provas de ranking local, LAN e conquistas como evidência parcial; ainda precisam da adjudicação por contrato, incluindo versão e indisponibilidade.
 
 | Etapa | Resultado e critério de fechamento |

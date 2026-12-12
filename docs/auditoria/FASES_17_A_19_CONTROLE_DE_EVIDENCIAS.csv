@@ -324,8 +324,8 @@ T-RF-32-01;Caso;RF-32-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura an
 T-RF-32-02;Caso;RF-32-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-RF-33-01;Caso;RF-33-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-RF-33-02;Caso;RF-33-02;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
-T-RF-34-01;Caso;RF-34-01;CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
-T-RF-34-02;Caso;RF-34-02;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-RF-34-01;Caso;RF-34-01;CI_FIRST;PARTIAL_PASS;;Diagnóstico sanitizado e distinção entre origem real declarada e simulada confirmados no envelope. A exibição de telemetria física mantém seu próprio ensaio.;48914876597 · job 150444439664 · ZIP 16592105462 · Android API 35
+T-RF-34-02;Caso;RF-34-02;CI_FIRST;COMPLETE_PASS;;Exportação real para arquivo em emulador, opt-in protegido, integridade, proveniência e sanitização. Candidato atual verificado na API 35.;48914876597 · job 150444439664 · ZIP 16592105462 · Android API 35
 T-RF-35-01;Caso;RF-35-01;CI_FIRST;PARTIAL_PASS;CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips | CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
 T-RF-35-02;Caso;RF-35-02;CI_FIRST;COMPLETE_PASS;;"Regressão dirigida aprovada; escopo funcional e limites em FASES_11_A_16_CERTIFICACAO_VIRTUAL.md.";48912234942 · APIs 31/33/34/35 · CumulativeStorageTest#everyLegacyEncryptedBackupSchemaRestoresAndRoundTrips | CumulativeStorageTest#backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials
 T-RF-36-01;Caso;RF-36-01;CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
@@ -473,8 +473,8 @@ T-INT-093;Caso;INT-093;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cober
 T-INT-094;Caso;INT-094;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-095;Caso;INT-095;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-096;Caso;INT-096;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
-T-INT-097;Caso;INT-097;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
-T-INT-098;Caso;INT-098;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-097;Caso;INT-097;CONTRACT_CI_FIRST;PARTIAL_PASS;;Identidade, bateria, firmware, falhas e compatibilidade do envelope verificados em emulador. Telemetria de varinha física tem prova própria.;48914876597 · job 150444439664 · ZIP 16592105462 · Android API 35
+T-INT-098;Caso;INT-098;CONTRACT_CI_FIRST;COMPLETE_PASS;;Prova do uso de contexto autorizado na exportação, recusa de contexto inválido e zero bytes escritos. Prova anterior em quatro APIs e regressão atual na API 35.;48914876597 · job 150444439664 · ZIP 16592105462 · Android API 35
 T-INT-099;Caso;INT-099;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-100;Caso;INT-100;CONTRACT_CI_FIRST;COMPLETE_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-101;Caso;INT-101;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
@@ -485,7 +485,7 @@ T-INT-105;Caso;INT-105;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cober
 T-INT-106;Caso;INT-106;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-107;Caso;INT-107;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-108;Caso;INT-108;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
-T-INT-109;Caso;INT-109;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
+T-INT-109;Caso;INT-109;CONTRACT_CI_FIRST;PARTIAL_PASS;;Esquema 1 preservado, esquema 2 e capacidades verificados. Migração de driver físico tem prova própria.;48914876597 · job 150444439664 · ZIP 16592105462 · Android API 35
 T-INT-110;Caso;INT-110;CONTRACT_CI_FIRST;PARTIAL_PASS;;Verificar insumos e cobertura antes de reaproveitar.;
 T-INT-111;Caso;INT-111;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
 T-INT-112;Caso;INT-112;CONTRACT_CI_FIRST;NO_MAPPED_EXECUTION;;Sem execução mapeada neste consolidado histórico.;
