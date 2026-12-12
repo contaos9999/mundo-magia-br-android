@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import br.com.mundomagia.domain.CasterKind
@@ -32,6 +33,20 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             metrics.rejection?.let { Text("Captura descartada por ${it.message}.") }
         }
         if (lab.streamRecoveries > 0) Text("Tentativas de recuperação nesta conexão: ${lab.streamRecoveries}")
+        if (lab.authorized && lab.lastStreamHeaders.isNotEmpty()) {
+            var showHeaders by remember(lab.connectionToken) { mutableStateOf(false) }
+            TextButton(onClick = { showHeaders = !showHeaders }) {
+                Text(if (showHeaders) "Ocultar índices IMU" else "Ver índices IMU da última captura")
+            }
+            if (showHeaders) {
+                if (lab.lastStreamHeadersTruncated) Text("Registro limitado aos primeiros 128 pacotes.")
+                SelectionContainer {
+                    Text(lab.lastStreamHeaders.joinToString("\n", prefix = "Tempo relativo (ms) · Índice · Amostras\n") {
+                        "${it.elapsedMs} · ${it.firstIndex} · ${it.sampleCount}"
+                    })
+                }
+            }
+        }
         Button(enabled=commands,onClick=lab::startImu){Text("Iniciar captura IMU")}
         OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
         Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate){Text("Testar um pulso de vibração")}

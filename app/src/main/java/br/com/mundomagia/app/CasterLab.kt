@@ -25,6 +25,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private var imuWrite:LabAction?=null
     private val keepalive = CasterKeepalive()
     private val watchdog = ImuStreamWatchdog()
+    private val headerTrace = ImuHeaderTrace()
     private var streamReadyAt = 0L
     private var resumeAfterStop = false
     private var stopAfterRecovery = false
@@ -189,6 +190,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     var capturing by mutableStateOf(false);private set
     var negotiatedMtu by mutableStateOf<Int?>(null); private set
     var lastCaptureMetrics by mutableStateOf<ImuCaptureMetrics?>(null); private set
+    var lastStreamHeaders by mutableStateOf<List<ImuReceiptHeader>>(emptyList()); private set
+    var lastStreamHeadersTruncated by mutableStateOf(false); private set
     var streamRecoveries by mutableIntStateOf(0); private set
     private var contacts=false
     fun beginExample():Boolean{
@@ -261,11 +264,13 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         clearCentral();connectionContext=null
         clearStreamTimers()
         keepalive.reset()
+        headerTrace.reset()
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); observedLink?.fence?.lose();observedLink=null;gatt=null;imuStream=ImuStream.STOPPED;imuWrite=null; command=null; notify=null; battery=null; kind=null; driver=null
         cancelCaptureDeadline();capture=null;capturing=false;capturedCount=0;contacts=false;subscribed=false; authorized=false; batteryPercent=null; firmware="Não consultado"
         touch="Sem amostra"; spell="Sem evento"; imu="Sem amostra"
         lid="Desconhecida"; presence="Desconhecida"; usb="Desconhecido"; status="Protocolo não identificado"
         negotiatedMtu = null; lastCaptureMetrics = null; streamRecoveries = 0
+        lastStreamHeaders = emptyList(); lastStreamHeadersTruncated = false
     }
     fun attach(g: BluetoothGatt,context:SecurityContext?, mtu: Int? = null) {
         reset()
@@ -371,6 +376,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             LabAction.IMU_START -> {
                 imuStream = ImuStream.RUNNING
                 streamReadyAt = now()
+                headerTrace.reset(streamReadyAt)
                 watchdog.start(streamReadyAt, startingRecovery)
                 startingRecovery = false
                 main.removeCallbacks(streamWatch)
@@ -378,6 +384,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             }
             LabAction.IMU_STOP -> {
                 imuStream = ImuStream.STOPPED
+                lastStreamHeaders = headerTrace.snapshot()
+                lastStreamHeadersTruncated = headerTrace.truncated
                 if (resumeAfterStop) {
                     resumeAfterStop = false
                     streamRecoveries++
@@ -426,6 +434,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             is CasterReport.Imu -> {
                 if (imuStream != ImuStream.RUNNING || receivedAt < streamReadyAt || receivedAt > now()) return
                 watchdog.packet(receivedAt)
+                headerTrace.record(report, receivedAt)
                 imu = "${report.samples.size} amostra(s) por notificação"
                 if (stopAfterRecovery && !busy) { stopImu(); return }
                 capture?.let {

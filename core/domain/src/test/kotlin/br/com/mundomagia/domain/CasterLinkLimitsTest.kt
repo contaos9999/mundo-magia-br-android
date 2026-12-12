@@ -103,6 +103,22 @@ class CasterLinkLimitsTest {
         assertEquals(0, broken.count())
     }
 
+    @Test fun diagnosticHeadersExposeCounterEvidenceWithoutKeepingVectorsOrStaleReceipts() {
+        val trace = ImuHeaderTrace()
+        val batch = List(19) { ImuSample(1, 2, 3, 4, 5, 6) }
+        trace.reset(1000)
+        trace.record(CasterReport.Imu(65535, batch), 999)
+        trace.record(CasterReport.Imu(65535, batch), 1000)
+        trace.record(CasterReport.Imu(0, batch), 1087)
+        assertEquals(listOf(ImuReceiptHeader(0, 65535, 19), ImuReceiptHeader(87, 0, 19)), trace.snapshot())
+        repeat(200) { trace.record(CasterReport.Imu(it, batch), 1100 + it.toLong()) }
+        assertEquals(128, trace.snapshot().size)
+        assertTrue(trace.truncated)
+        trace.reset(2000)
+        assertEquals(emptyList(), trace.snapshot())
+        assertFalse(trace.truncated)
+    }
+
     @Test fun prolongedTrafficRespectsTheSameBoundsAcrossDiscardedLinks() {
         val slot = GattOperationSlot()
         val keepalive = CasterKeepalive()

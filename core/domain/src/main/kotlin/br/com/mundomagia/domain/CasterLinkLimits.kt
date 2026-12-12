@@ -90,3 +90,34 @@ class ImuStreamWatchdog {
         return ImuSilence.RECOVER
     }
 }
+
+data class ImuReceiptHeader(val elapsedMs: Long, val firstIndex: Int, val sampleCount: Int)
+
+/** Keeps header facts even when the recognizer rejects the sequence. No samples or IDs. */
+class ImuHeaderTrace {
+    private val headers = ArrayList<ImuReceiptHeader>(128)
+    private var startedAt = 0L
+    var truncated: Boolean = false
+        private set
+
+    fun reset(streamStartedAt: Long = 0) {
+        headers.clear()
+        truncated = false
+        startedAt = streamStartedAt
+    }
+
+    fun record(packet: CasterReport.Imu, receivedAt: Long) {
+        if (receivedAt < startedAt || packet.firstIndex !in 0..65535 ||
+            packet.samples.size !in 1..(CasterProtocol.MAX_ATTRIBUTE_BYTES - 4) / 12
+        ) return
+        if (headers.size == 128) {
+            truncated = true
+            return
+        }
+        val elapsedMs = receivedAt - startedAt
+        if (elapsedMs < (headers.lastOrNull()?.elapsedMs ?: 0)) return
+        headers.add(ImuReceiptHeader(elapsedMs, packet.firstIndex, packet.samples.size))
+    }
+
+    fun snapshot(): List<ImuReceiptHeader> = headers.toList()
+}
