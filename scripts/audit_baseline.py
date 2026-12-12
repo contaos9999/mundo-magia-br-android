@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Structural audit and campaign inventory; deliberately does not certify runtime behavior."""
 import csv
+import json
 import pathlib
 import re
 import sys
@@ -54,6 +55,15 @@ for binding in active_bindings():
     class_name = binding["classname"].rsplit(".", 1)[-1]
     method = re.escape(binding["method"])
     assert any(re.search(r"\bfun\s+" + method + r"\s*\(", source) for source in sources.get(class_name, [])), binding
+
+history = json.loads((ROOT / "docs/auditoria/historical_versions.json").read_text(encoding="utf-8"))
+destination = next(version for version in history["versions"] if version["key"] == "current")
+database = (ROOT / "app/src/main/java/br/com/mundomagia/app/LocalDatabase.kt").read_text(encoding="utf-8")
+app_gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
+schema = re.search(r"@Database\s*\([\s\S]*?\bversion\s*=\s*(\d+)", database)
+version_code = re.search(r"\bversionCode\s*=\s*(\d+)", app_gradle)
+assert schema and int(schema[1]) == destination["schema"], "Historical upgrade target has a stale Room schema"
+assert version_code and int(version_code[1]) == destination["versionCode"], "Historical upgrade target has a stale APK version code"
 
 # Audit a versioned overlay without replacing the canonical tables or their statuses.
 overlay = ROOT / "matrizes" / "gesture-first-1"
