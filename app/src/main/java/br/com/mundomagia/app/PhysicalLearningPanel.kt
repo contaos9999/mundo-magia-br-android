@@ -11,7 +11,8 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.Locale
 
-@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab,pinVault:ParentPinVault){
+@Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab,
+    pinVault:ParentPinVault,duelTurn:Int?=null,duelSubmit:((PhysicalGestureIntent,Int)->Boolean)?=null){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val view = LocalView.current
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
@@ -29,11 +30,13 @@ import java.util.Locale
     var sequence by remember(connection, selected?.id) { mutableStateOf<GestureSpellSession?>(null) }
     var takingPart by remember(connection) { mutableStateOf(false) }
     var parts by remember(connection) { mutableIntStateOf(0) }
+    var capturedTurn by remember(connection) { mutableStateOf<Int?>(null) }
     var personalMode by remember(selected?.id) { mutableStateOf(false) }
     var personalSpells by remember(selected?.id) { mutableStateOf<List<PersonalSpell>?>(null) }
     fun closeGesture() {
         sequence?.cancel()
         sequence = null
+        capturedTurn = null
         parts = 0
         if (takingPart && lab.connectionToken == connection) lab.discardExample()
         takingPart = false
@@ -89,6 +92,9 @@ import java.util.Locale
             closeGesture()
             message = "Tempo da sequência encerrado."
         }
+    }
+    LaunchedEffect(duelTurn) {
+        if(duelSubmit!=null&&sequence!=null&&capturedTurn!=duelTurn)closeGesture()
     }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
     Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
@@ -201,17 +207,18 @@ import java.util.Locale
     val linked = lab.gestureLinkActive(profileId, connection)
     val confirmationBusy = speech.gestureConfirmationBusy
     if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
-    FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
+    if(duelSubmit==null)FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
         label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") })
     val compatibleModel = model?.compatibleWith(calibration) == true
     if(model!=null && calibration!=null && !compatibleModel)
         Text("Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
     Button(enabled = ready && linked && !lab.capturing && compatibleModel && !confirmationBusy &&
-        (!personalMode || !personalSpells.isNullOrEmpty()), onClick = {
+        (!personalMode || !personalSpells.isNullOrEmpty()) && (duelSubmit==null||duelTurn!=null), onClick = {
         if (speech.gestureConfirmationBusy) return@Button
         val rows = if (personalMode) personalSpells ?: return@Button else null
         val currentModel = model?.takeIf { it.compatibleWith(calibration) } ?: return@Button
         sequence = lab.openGestureSession(binding, currentModel, rows)
+        capturedTurn = duelTurn.takeIf { sequence!=null }
         parts = 0
         message = if (sequence != null) "Sessão iniciada. Capture o primeiro movimento." else "Sessão recusada."
     }) { Text("Iniciar feitiço por gesto") }
@@ -245,11 +252,20 @@ import java.util.Locale
             recognizedOfficialId=null;recognizedGeneration=null
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {
-                model?.let { current -> lab.finishOfficialGesture(attempt,binding,current.version){receipt->
+                model?.let { current ->
+                    val feedback:(GestureAudioReceipt)->Unit={receipt->
                     recognizedOfficialId=receipt.spellId;recognizedGeneration=receipt.context.generation
                     speech.confirmGesture(receipt){lab.connectionToken==connection&&lab.kind==CasterKind.WAND&&lab.subscribed}
                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                } }
+                    }
+                    if(duelSubmit==null)lab.finishOfficialGesture(attempt,binding,current.version,feedback)
+                    else {
+                        val turn=capturedTurn
+                        if(turn!=null&&turn==duelTurn)
+                            lab.finishDuelGesture(attempt,binding,current.version,{duelSubmit(it,turn)},feedback)
+                        recognizedOfficialId
+                    }
+                }
             }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)
             val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name
@@ -264,5 +280,5 @@ import java.util.Locale
     Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
         recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
-    ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)
+    if(duelSubmit==null)ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)
 }

@@ -88,6 +88,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private var pendingBinding:WandBinding?=null
     private var pendingModelVersion:Int?=null
     private var sceneGrant:ProtectedSessionAuthority.Grant?=null
+    private var duelCapture=false
     fun authorizationContext()=authority.securityContext()
     internal fun gestureLinkActive(profile: String, connection: Long): Boolean =
         kind == CasterKind.WAND && connectionToken == connection && subscribed && authorized &&
@@ -134,15 +135,27 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     }
 
     internal fun finishOfficialGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int,
-        onRecognized:(GestureAudioReceipt)->Unit={}):String?{
+        onRecognized:(GestureAudioReceipt)->Unit={}):String? =
+        finishGestureIntent(attempt,binding,modelVersion,null,onRecognized)
+
+    internal fun finishDuelGesture(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int,
+        submit:(PhysicalGestureIntent)->Boolean,onRecognized:(GestureAudioReceipt)->Unit):Boolean =
+        finishGestureIntent(attempt,binding,modelVersion,submit,onRecognized)!=null
+
+    private fun finishGestureIntent(attempt:GestureSpellSession,binding:WandBinding,modelVersion:Int,
+        duelSubmit:((PhysicalGestureIntent)->Boolean)?,onRecognized:(GestureAudioReceipt)->Unit):String?{
         discardSceneIntent()
+        if(duelCapture!=(duelSubmit!=null))return null
         val context=gestureLinkContext(binding.profileId,connectionToken)?:return null
         if(busy||capturing||imuStream!=ImuStream.STOPPED||imuWrite!=null)return null
         val intent=attempt.finishPhysical(now())?:return null
         if(!intent.matchesLink(context,connectionToken,binding.modelScope,modelVersion)){
             authority.discardPhysicalGesture(intent);return null
         }
-        if(intent.spellId in SceneSpellPolicy.supported||intent.personalSpell!=null){
+        if(duelSubmit!=null){
+            val accepted=try { duelSubmit(intent) } finally { authority.discardPhysicalGesture(intent) }
+            if(!accepted)return null
+        }else if(intent.spellId in SceneSpellPolicy.supported||intent.personalSpell!=null){
             pendingBinding=binding;pendingModelVersion=modelVersion;pendingSceneIntent=intent
         }else authority.discardPhysicalGesture(intent)
         // Sound is local feedback; neither its absence nor its failure changes intent authorization.
@@ -191,7 +204,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private fun centralActive()=observedLink?.let{it.port===port&&it.fence.live()}==true&&transportLive()&&centralTarget?.let{authority.decisionForContext(centralGrant,ProtectedScope.CASTER_LAB,it,centralContext)==PolicyDecision.ALLOW}==true
     private fun clearCentral(){
         discardSceneIntent()
-        val grant=centralGrant;centralGrant=null;centralTarget=null;centralContext=null;sceneGrant=null
+        val grant=centralGrant;centralGrant=null;centralTarget=null;centralContext=null;sceneGrant=null;duelCapture=false
         centralWatch?.close();centralWatch=null;authority.revoke(grant)
     }
     private var expiry:Runnable?=null
@@ -334,15 +347,20 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
 
     internal fun wandAddress(): String? =
         if (kind == CasterKind.WAND) runCatching { port?.address() }.getOrNull() else null
-    fun grant(token:Long,verified:Boolean,context:SecurityContext?):Boolean {
+    fun grant(token:Long,verified:Boolean,context:SecurityContext?):Boolean = grant(token,verified,context,null)
+
+    internal fun grant(token:Long,verified:Boolean,context:SecurityContext?,duel:ProtectedSessionAuthority.Grant?):Boolean {
         val device=port?:return false
         val link=observedLink?.takeIf{it.port===device&&it.fence.live()}?:return false
         if(authorized||sceneGrant!=null||token!=connectionToken||!transportLive()||context!=connectionContext||authority.decisionForLocalContext(context)!=PolicyDecision.LOCAL_ONLY)return false
         val expectedGeneration=checkNotNull(context).generation
         val target=protectedActionTarget("caster",device.address(),token.toString(),kind?.name.orEmpty())
-        val grant=authority.issue(expectedGeneration,ProtectedScope.CASTER_LAB,target,verified,true)?:return false
+        if(duel!=null&&kind!=CasterKind.WAND)return false
+        val grant=if(duel==null)authority.issue(expectedGeneration,ProtectedScope.CASTER_LAB,target,verified,true)
+            else authority.issueDuelCaster(duel,target,context,verified)
+        if(grant==null)return false
         if(!link.fence.bind(grant)||!security.grant(token,verified,now())){authority.revoke(grant);return false}
-        centralGrant=grant;centralTarget=target;centralContext=context
+        centralGrant=grant;centralTarget=target;centralContext=context;duelCapture=duel!=null
         centralWatch=authority.watchForContext(grant,ProtectedScope.CASTER_LAB,target,context){main.post{if(centralGrant===grant)revoke()}}
         if(centralWatch==null||!link.fence.live()){clearCentral();security.revoke();return false}
         authorized=true;expiry?.let(main::removeCallbacks)
@@ -352,6 +370,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     fun revoke(){clearCentral();security.revoke();authorized=false;if(port!=null)abort()}
     private fun permitted(action:LabAction):Boolean {
         if(!(centralActive()&&security.active(now()))){if(authorized)revoke();return false}
+        if(duelCapture&&action!=LabAction.SUBSCRIBE&&action!=LabAction.IMU_START&&action!=LabAction.IMU_STOP)return false
         return driver?.supports(action)==true && security.allow(action,Source.REAL,now(),subscribed)
     }
     private fun start(type:GattOperation, message:String, operation:()->Boolean):Boolean {

@@ -67,6 +67,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     private var epoch=0
     private var profileId:String?=null
     private var current:Grant?=null
+    private var duelCaster:Grant?=null
     /** M32 consumes the current M12 contract. Legacy storage must be decoded
      * by PreferencesSchema first; an unknown or absent contract fails closed. */
     fun settingsPolicy(version:Int?,settings:LocalPreferences?):LocalFeaturePolicy =
@@ -87,10 +88,13 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         if(!preserveLocalDuel)duelMarker=Any()
         val revoked=current
         current=null
+        val cancelCaster=discardDuelCasterLocked()
         epoch=if(epoch==Int.MAX_VALUE)0 else epoch+1
         val callback=revoked?.onRevoked
         if(revoked!=null){revoked.onRevoked=null;revoked.physicalMarker=null;revoked.physicalIntent=null}
-        return epoch to callback
+        return epoch to if(cancelCaster==null)callback else {
+            { try { cancelCaster() } finally { callback?.invoke() } }
+        }
     }
     fun revokeAll():Int{
         val (next,cancel)=synchronized(this){invalidateLocked()}
@@ -113,6 +117,47 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         if(expected!=epoch||current!=null||!pinVerified||!explicit||target.isBlank()||target.length>512||
             target.any{it.isISOControl()}||durationMs !in 1..scope.maximumMs||now<0||now>Long.MAX_VALUE-durationMs)return null
         return Grant(securityContext(),scope,target,now,now+durationMs).also{current=it}
+    }
+
+    /** One capture-only Caster connection per authenticated LAN participant. */
+    @Synchronized fun issueDuelCaster(parent:Grant,target:String,context:SecurityContext,
+        pinVerified:Boolean):Grant? {
+        if(!pinVerified||duelCaster!=null||context.profileId==null||!target.matches(Regex("[0-9a-f]{64}"))||
+            decisionForContext(parent,ProtectedScope.LAN_DUEL,parent.target,context)!=PolicyDecision.ALLOW)return null
+        val now=monotonic()
+        if(now<parent.issued||now>=parent.expires||now>Long.MAX_VALUE-ProtectedScope.CASTER_LAB.maximumMs)return null
+        return Grant(context,ProtectedScope.CASTER_LAB,target,now,
+            minOf(parent.expires,now+ProtectedScope.CASTER_LAB.maximumMs)).also{duelCaster=it}
+    }
+
+    private fun discardDuelCasterLocked(): (()->Unit)? {
+        val grant=duelCaster?:return null
+        duelCaster=null
+        grant.physicalMarker=null
+        grant.physicalIntent=null
+        val cancel=grant.onRevoked
+        grant.onRevoked=null
+        return cancel
+    }
+
+    /** Admit only a fresh IMU intent from this participant's current bound link. */
+    @Synchronized fun submitDuelGesture(parent:Grant,intent:PhysicalGestureIntent,submit:(DuelMove,()->Boolean)->Boolean):Boolean {
+        val origin=intent.origin
+        if(origin.grant!==duelCaster||origin.grant.physicalIntent!==intent||origin.personalSpells!=null||
+            decisionForContext(parent,ProtectedScope.LAN_DUEL,parent.target,origin.context)!=PolicyDecision.ALLOW||
+            decisionForContext(origin.grant,ProtectedScope.CASTER_LAB,origin.target,origin.context)!=PolicyDecision.ALLOW)return false
+        origin.grant.physicalIntent=null
+        val now=monotonic()
+        if(now<intent.issuedAt||now-intent.issuedAt>=5000)return false
+        val move=when(intent.spellId){
+            "stupefy"->DuelMove.ATTACK
+            "protego"->DuelMove.DEFEND
+            "episkey"->DuelMove.REST
+            else->return false
+        }
+        return submit(move) {
+            decisionForContext(origin.grant,ProtectedScope.CASTER_LAB,origin.target,origin.context)==PolicyDecision.ALLOW
+        }
     }
     @Synchronized internal fun bindPhysicalLink(grant:Grant,fence:PhysicalLinkFence):Boolean{
         if(grant.physicalLink!=null||!fence.live()||
@@ -208,7 +253,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     fun revokePhysicalOrigin(origin:Grant?){
         val cancel=synchronized(this){
             val active=current
-            if(origin!=null&&origin.scope==ProtectedScope.CASTER_LAB&&
+            if(origin!=null&&origin===duelCaster)discardDuelCasterLocked()
+            else if(origin!=null&&origin.scope==ProtectedScope.CASTER_LAB&&
                 (active===origin||active?.physicalOrigin===origin))invalidateLocked().second else null
         }
         cancel?.invoke()
@@ -220,7 +266,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         val cancel=synchronized(this){
             fence.markLost()
             val active=current
-            if(active?.physicalLink===fence)invalidateLocked().second else null
+            if(duelCaster?.physicalLink===fence)discardDuelCasterLocked()
+            else if(active?.physicalLink===fence)invalidateLocked().second else null
         }
         cancel?.invoke()
     }
@@ -235,7 +282,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         val local=decisionForLocalContext(context)
         if(local!=PolicyDecision.LOCAL_ONLY)return local
         if(grant==null)return PolicyDecision.NO_GRANT
-        if(grant!==current||grant.context!=context||grant.physicalLink?.live()==false)return PolicyDecision.STALE_CONTEXT
+        if((grant!==current&&grant!==duelCaster)||grant.context!=context||grant.physicalLink?.live()==false)return PolicyDecision.STALE_CONTEXT
         if(grant.scope!=scope)return PolicyDecision.WRONG_SCOPE
         if(grant.target!=target)return PolicyDecision.WRONG_TARGET
         val now=monotonic()
@@ -300,7 +347,8 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     }
     fun revoke(grant:Grant?){
         val cancel=synchronized(this){
-            if(grant!=null&&grant===current)invalidateLocked(grant.scope in setOf(ProtectedScope.TV_LAN_DISPLAY,ProtectedScope.CAST_DISPLAY,ProtectedScope.TV_EXTERNAL_DISPLAY)).second else null
+            if(grant!=null&&grant===duelCaster)discardDuelCasterLocked()
+            else if(grant!=null&&grant===current)invalidateLocked(grant.scope in setOf(ProtectedScope.TV_LAN_DISPLAY,ProtectedScope.CAST_DISPLAY,ProtectedScope.TV_EXTERNAL_DISPLAY)).second else null
         }
         cancel?.invoke()
     }

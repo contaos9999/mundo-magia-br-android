@@ -183,7 +183,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.MULTIPLAYER -> {
                                         LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile)
                                         HorizontalDivider()
-                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile)
+                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech){
+                                            permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
+                                        }
                                         HorizontalDivider()
                                         PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions)
                                     }

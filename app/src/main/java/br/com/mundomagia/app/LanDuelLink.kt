@@ -69,7 +69,8 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
     private val used=AtomicBoolean(false)
     private val snapshot=AtomicReference<DuelState?>(null)
     private val submitted=AtomicInteger(-1)
-    private val moves=ArrayBlockingQueue<DuelMove>(1)
+    private data class QueuedMove(val turn:Int,val move:DuelMove,val stillAllowed:()->Boolean)
+    private val moves=ArrayBlockingQueue<QueuedMove>(1)
     private val listener=AtomicReference<SSLServerSocket?>(null)
     private val socket=AtomicReference<Socket?>(null)
     private fun now()=android.os.SystemClock.elapsedRealtime()
@@ -147,13 +148,22 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             }
         }catch(_:InterruptedException){Thread.currentThread().interrupt()}
     }
-    fun submit(move:DuelMove):Boolean{
+    fun submit(move:DuelMove):Boolean = submit(move,null){true}
+
+    fun submitPhysical(move:DuelMove,turn:Int,stillAllowed:()->Boolean):Boolean = submit(move,turn,stillAllowed)
+
+    private fun submit(move:DuelMove,expectedTurn:Int?,stillAllowed:()->Boolean):Boolean{
         val state=snapshot.get()?:return false
-        if(!permitted()||state.outcome!=null||state.turn%2!=role)return false
+        if(!permitted()||!stillAllowed()||state.outcome!=null||state.turn%2!=role||
+            (expectedTurn!=null&&expectedTurn!=state.turn))return false
         while(true){
             val old=submitted.get()
             if(old>=state.turn)return false
-            if(submitted.compareAndSet(old,state.turn))return permitted()&&moves.offer(move)
+            if(submitted.compareAndSet(old,state.turn)){
+                if(permitted()&&stillAllowed()&&moves.offer(QueuedMove(state.turn,move,stillAllowed)))return true
+                submitted.compareAndSet(state.turn,old)
+                return false
+            }
         }
     }
     private fun publish(state:DuelState){check(permitted());snapshot.set(state);onState(state)}
@@ -230,10 +240,13 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             }finally{invite.secret.fill(0)}
         }
     }
-    private fun nextMove(deadline:Long):DuelMove{
+    private fun nextMove(deadline:Long,turn:Int):QueuedMove{
         val turnDeadline=minOf(deadline,phaseDeadline.get())
         while(permitted()&&now()<turnDeadline){
-            moves.poll(250,TimeUnit.MILLISECONDS)?.let{check(permitted());return it}
+            val pending=moves.poll(250,TimeUnit.MILLISECONDS)?:continue
+            check(permitted()&&pending.turn==turn)
+            if(pending.stillAllowed())return pending
+            submitted.compareAndSet(turn,turn-1)
         }
         error("turn expired")
     }
@@ -318,12 +331,13 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         while(permitted()&&game.state.outcome==null&&now()<deadline){
             armDeadline(minOf(deadline,now()+limits.turnMs))
             val turn=game.state.turn
-            val move=if(turn%2==0)nextMove(deadline)else{
+            val local=if(turn%2==0)nextMove(deadline,turn)else null
+            val move=local?.move?:run{
                 val wireTurn=input.readUnsignedByte();val ordinal=input.readUnsignedByte()
                 require(wireTurn==turn&&ordinal in DuelMove.entries.indices)
                 DuelMove.entries[ordinal]
             }
-            check(now()<deadline);apply(game,move);transcript.add(move);send(out,game.state,move)
+            check(now()<deadline&&(local?.stillAllowed()?:true));apply(game,move);transcript.add(move);send(out,game.state,move)
         }
         if(game.state.outcome!=null)onStatus(rankFinish(input,out,ranked,transcript,game.state))
         else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
@@ -337,8 +351,8 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         while(permitted()&&game.state.outcome==null&&now()<deadline){
             armDeadline(minOf(deadline,now()+limits.turnMs))
             val pending=if(game.state.turn%2==1){
-                val move=nextMove(deadline);check(permitted())
-                out.writeByte(game.state.turn);out.writeByte(move.ordinal);out.flush();move
+                val pending=nextMove(deadline,game.state.turn);check(permitted()&&pending.stillAllowed())
+                out.writeByte(game.state.turn);out.writeByte(pending.move.ordinal);out.flush();pending.move
             }else null
             val frame=receive(input);val ordinal=frame[5].toInt() and 255
             require(ordinal in DuelMove.entries.indices&&now()<deadline)

@@ -54,6 +54,12 @@ if(interopDir!=null){
     require(expected.all{public.resolve(it).isFile&&public.resolve(it).length() in 1..8192})
 }
 if(narrationDir!=null){
+    val provenance = narrationDir.resolve("narration-provenance.json")
+    if (provenance.isFile && provenance.readText().contains("private-personal-noncommercial")) {
+        require(providers.environmentVariable("GITHUB_ACTIONS").orNull != "true") {
+            "Personal narration must stay in the private build environment"
+        }
+    }
     val rows=narrationDir.resolve("SHA256SUMS").readLines().filter{it.isNotBlank()}.associate{line->
         require(line.matches(Regex("[0-9a-f]{64}  assets/narration/([0-9a-f]{64}\\.ogg|inventory.txt)")))
         line.substring(66) to line.substring(0,64)

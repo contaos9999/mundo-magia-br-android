@@ -37,7 +37,8 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     }
 }
 
-@Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,onSelectedProfile:(String?)->Unit){
+@Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,
+    onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,requestBluetooth:()->Unit){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val main=remember{Handler(Looper.getMainLooper())}
@@ -114,7 +115,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")
-    Text("Mesma rede Wi-Fi privada, sem internet ou servidor externo. O anfitrião cria um convite temporário que contém o certificado público e uma chave secreta. Transfira-o pessoalmente ao convidado; não publique o convite. Cada aparelho exige seu PIN e perfil local. Resultados confirmados pelos dois aparelhos são assinados e guardados neste perfil, sem transmitir nome. O ranking é privado, por adversário; ao reencontrar a mesma identidade, recupera comprovantes já assinados pelos dois aparelhos. Partidas interrompidas antes das duas assinaturas não valem pontos. Sem identidade física de varinha.")
+    Text("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
     if(link==null){
         if(profiles.isEmpty())Text("Crie um perfil local antes de iniciar.")
         for(profile in profiles)FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)})
@@ -122,6 +123,42 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}){Text("Criar partida Wi-Fi")}
         OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3)
         OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}){Text("Entrar na partida Wi-Fi")}
+    }
+    val participant=link
+    val participantGrant=grant
+    val profile=selected
+    if(participant!=null&&participantGrant!=null&&profile!=null&&session==epoch&&state?.outcome==null){
+        val caster=ble.caster
+        DisposableEffect(participant){onDispose{ble.disconnect()}}
+        AccessibleSectionTitle("Varinha do jogador local")
+        Text("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
+        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}){Text("Buscar varinha Bluetooth")}
+        Text(ble.state)
+        ble.devices.forEach{device->OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}){Text(device.label)}}
+        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect){Text("Desconectar Bluetooth")}
+        if(caster.kind==CasterKind.WAND){
+            val address=caster.wandAddress()
+            val binding by produceState<WandBinding?>(null,participant,caster.connectionToken,address,profile){
+                value=null
+                if(address!=null)value=withContext(Dispatchers.IO){
+                    runCatching{WandBindingVault(context).read(address)}.getOrNull()?.takeIf{it.profileId==profile}
+                }
+            }
+            if(binding==null)Text("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
+            else {
+                ParentPinPanel(caster,vault,participantGrant)
+                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe){Text("Habilitar movimentos")}
+                val turn=state?.takeIf{it.turn%2==role&&sentTurn!=it.turn}?.turn
+                val wand=checkNotNull(binding)
+                key(participant,caster.connectionToken,wand.modelScope){
+                    PhysicalLearningPanel(caster,stopEpoch,wand,speech,vault,turn){intent,capturedTurn->
+                        authority.submitDuelGesture(participantGrant,intent){move,stillAllowed->
+                            participant.submitPhysical(move,capturedTurn,stillAllowed)
+                        }
+                    }
+                }
+            }
+        }
     }
     if(invitation.isNotEmpty())SelectionContainer{Text(invitation)}
     state?.let{s->

@@ -10,6 +10,70 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class LanDuelLinkTest{
+    @Test fun linkedWandGesturesAreAttributedToTheirTlsPeersAndTurn(){
+        class Participant(profile:String){
+            var clock=1_000L
+            val authority=ProtectedSessionAuthority{clock}.apply{bindProfile(profile)}
+            val context=authority.securityContext()
+            val target=protectedActionTarget("lan-duel",profile)
+            val parent=checkNotNull(authority.issue(context.generation,ProtectedScope.LAN_DUEL,target,true,true))
+            val casterTarget=protectedActionTarget("caster",profile)
+            val caster=checkNotNull(authority.issueDuelCaster(parent,casterTarget,context,true))
+            val link=PhysicalLinkFence(authority).apply{check(bind(caster))}
+            val calibration=PhysicalImuCalibration(listOf(0.0,0.0,0.0),listOf(0.0,0.0,1000.0),10.0)
+
+            fun protego():PhysicalGestureIntent{
+                val session=checkNotNull(GestureSpellSession.physicalOfficial(authority,context,clock,.85,
+                    caster,casterTarget,1,"local-wand",1))
+                val capture=IndexedImuCapture()
+                List(36){i->ImuSample((i-4).coerceAtLeast(0)*100,0,0,0,0,1000)}.chunked(12)
+                    .forEachIndexed{index,samples->capture.append(CasterReport.Imu(index*12,samples),true,clock+50+index*120)}
+                val feature=checkNotNull(capture.finishTimed(calibration))
+                val model=PhysicalTemplateModel(1,LabGesture.entries.associateWith{
+                    if(it==LabGesture.CIRCLE)feature.feature else ImuFeature(List(96){-.9})
+                },calibration)
+                clock+=500
+                assertEquals(LabGesture.CIRCLE,session.imu(feature,model,clock))
+                return checkNotNull(session.finishPhysical(clock)).also{assertEquals("protego",it.spellId)}
+            }
+
+            fun submit(transport:LanDuelLink,intent:PhysicalGestureIntent,turn:Int)=
+                authority.submitDuelGesture(parent,intent){move,live->transport.submitPhysical(move,turn,live)}
+
+            fun gate()=LanDuelSecurity(authority,parent,checkNotNull(context.profileId),target,context){true}
+        }
+        val first=Participant("first")
+        val second=Participant("second")
+        val invites=LinkedBlockingQueue<String>()
+        val hostStates=LinkedBlockingQueue<DuelState>()
+        val guestStates=LinkedBlockingQueue<DuelState>()
+        val host=LanDuelLink(0,first.gate(),{hostStates.offer(it)},{})
+        val guest=LanDuelLink(1,second.gate(),{guestStates.offer(it)},{})
+        fun state():DuelState{
+            val received=checkNotNull(hostStates.poll(12,TimeUnit.SECONDS))
+            assertEquals(received,guestStates.poll(12,TimeUnit.SECONDS))
+            return received
+        }
+        try{
+            host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
+            guest.guest(checkNotNull(LanDuelInvite.parse(checkNotNull(invites.poll(12,TimeUnit.SECONDS)),true))){}
+            assertEquals(0,state().turn)
+            val hostGesture=first.protego()
+            assertFalse(second.submit(guest,hostGesture,0))
+            assertFalse(second.submit(guest,second.protego(),0))
+            assertTrue(first.submit(host,hostGesture,0))
+            assertFalse(first.submit(host,hostGesture,0))
+            val moved=state()
+            assertTrue(moved.first.shield)
+            assertFalse(moved.second.shield)
+            first.link.lose()
+            assertTrue(second.submit(guest,second.protego(),1))
+            val defended=state()
+            assertEquals(2,defended.turn)
+            assertTrue(defended.second.shield)
+        }finally{host.stop();guest.stop();first.authority.revokeAll();second.authority.revokeAll()}
+    }
+
     @Test fun twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns(){
         val invites=LinkedBlockingQueue<String>()
         val first=LinkedBlockingQueue<DuelState>();val second=LinkedBlockingQueue<DuelState>()

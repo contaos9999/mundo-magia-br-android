@@ -22,6 +22,21 @@ Em 10/12/2026, o titular autorizou a síntese apenas das 86 narrações editoria
 
 Para a compilação privada debug, `mmbNarrationDir` aponta para o inventário de narração verificado. `mmbPrivateSpellAudioDir` aponta para uma pasta privada que contém somente `private-spell-audio/catalogue62.zip`, com o SHA-256 aprovado. O aplicativo importa essa cópia autenticada em armazenamento interno. Builds públicos convencionais não recebem o arquivo. A importação manual continua disponível. Nenhuma mídia é publicada com o código.
 
+Restaure o ZIP aprovado em um diretório novo do ambiente privado. Compile o inventário do próprio checkout e verifique o APK com o verificador existente:
+
+```sh
+gradle :core:domain:exportNarration --no-daemon
+python3 scripts/prepare_private_narration.py \
+  /privado/MMBR62_NARRACAO_PRIVADA_275.zip \
+  core/domain/build/narration/source.tsv /privado/narracao-verificada
+gradle -PmmbNarrationDir=/privado/narracao-verificada \
+  :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+python3 scripts/verify_packaged_narration.py \
+  app/build/outputs/apk/debug/app-debug.apk /privado/narracao-verificada
+```
+
+O restaurador confere o SHA-256 do ZIP original, a identidade dos textos compilados, o conteúdo OGG e o manifesto de hashes, sem modificar os clipes. O APK resultante e os arquivos restaurados são privados. A conferência de empacotamento é evidência local. Os checks obrigatórios da PR precisam do produtor autorizado para a suíte de narração e dos respectivos XMLs.
+
 O candidato cumulativo prepara a inclusão das 275 narrações e dos 62 sons no mesmo APK pessoal de produção. No ambiente privado da campanha, use `:app:assembleRelease` com `-PmmbPrivateRelease=true` e os dois diretórios aprovados. A opção exige o inventário completo e o SHA-256 canônico da biblioteca. Confirme os bytes do APK assinado com `python3 scripts/verify_packaged_narration.py APK RAIZ_NARRACAO --personal-release` e registre o hash do APK e do certificado. A compilação privada desse candidato e a prova de empacotamento ficam para a campanha após a F19A.
 
 Por decisão do titular, treino guiado, gesto na tela e reconhecimento oficial da varinha aguardam o término da confirmação atual antes de admitir nova sequência. A interface sinaliza a espera e verifica novamente o estado antes da aceitação. Encerramento de sessão, emergência, revogação e preferências de áudio continuam aplicáveis. A espera antecede o reconhecimento e não modifica as metas de latência após o gesto aceito.

@@ -8,8 +8,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
+import br.com.mundomagia.domain.ProtectedSessionAuthority
 
-@Composable fun ParentPinPanel(lab:CasterLab,vault:ParentPinVault) {
+@Composable fun ParentPinPanel(lab:CasterLab,vault:ParentPinVault,duel:ProtectedSessionAuthority.Grant?=null) {
     var enrolled by remember(vault){mutableStateOf(vault.enrolled())}
     var pin by remember(lab.connectionToken){mutableStateOf("")}
     var confirm by remember(lab.connectionToken){mutableStateOf("")}
@@ -33,7 +34,7 @@ import kotlinx.coroutines.CancellationException
                 val ok=withContext(Dispatchers.IO){if(creating)vault.enroll(first,second) else vault.verify(first)}
                 enrolled=vault.enrolled()
                 if(ok && creating)message="PIN criado. Digite novamente para autorizar a conexão."
-                else if(ok && lab.grant(token,true,expected))message="Sessão autorizada"
+                else if(ok && lab.grant(token,true,expected,duel))message="Sessão autorizada"
                 else if(ok)message="PIN válido, mas a conexão mudou ou está ausente."
                 else message="PIN inválido ou temporariamente bloqueado."
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Proteção indisponível; comandos bloqueados."}finally{first.fill('\u0000');second.fill('\u0000');working=false}
