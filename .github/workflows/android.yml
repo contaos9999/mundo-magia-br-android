@@ -81,10 +81,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Fail early if the canonical narration needs the private producer
-        run: |
-          python3 scripts/test_ci_public_input_policy.py
-          python3 scripts/ci_public_input_policy.py
       - name: Testar roteamento conservador do CI
         run: python3 scripts/test_ci_scope.py
       - name: Verificar decisão de repetição restrita do Gradle
@@ -172,7 +168,32 @@ jobs:
           if-no-files-found: error
       - name: Validate narration package verifier
         run: python3 scripts/test_verify_packaged_narration.py
+      - name: Build public Android binaries without private catalogue media
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --no-daemon
+          python3 scripts/test_narration_delta.py
+          python3 scripts/test_private_media_receipt.py
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "$apk"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > release-manifest.txt
+          grep -Eq 'android:allowBackup\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
+          grep -Eq 'android:usesCleartextTraffic\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
+          ! grep -Eq 'android:debuggable\([^)]*\)=\(type 0x12\)0xffffffff$' release-manifest.txt
+          "$sdk/aapt" dump badging "$apk" > release-badging.txt
+          ! grep -Fq 'android.permission.RECORD_AUDIO' release-badging.txt
+          {
+            printf 'head=%s\nbase=%s\ncheckout=%s\nrun=%s\n' "$MMB_PR_HEAD" "$MMB_PR_BASE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|uses-permission:)" release-badging.txt
+            sha256sum "$apk"
+          } > unsigned-release-provenance.txt
       - name: Reuse authenticated canonical editorial recordings without synthesis
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -183,6 +204,7 @@ jobs:
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Build and verify the app with canonical offline narration
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -190,11 +212,13 @@ jobs:
           python3 scripts/verify_packaged_narration.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mmb-voice"
           python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         with:
           name: canonical-narration-assets
           path: ${{ runner.temp }}/mmb-voice
           if-no-files-found: error
       - name: Conferir empacotamento release sem assinatura de distribuição
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -252,6 +276,33 @@ jobs:
             app/schemas/**
             app/build/outputs/apk/androidTest/debug/*.apk
           if-no-files-found: error
+      - name: Restore administrator-pinned receipt verifier
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed private media receipt
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-build.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        with:
+          name: private-media-build
+          path: private-media-build.json
+          if-no-files-found: error
+
   android-instrumented:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' }}
@@ -313,10 +364,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: actions/download-artifact@v4
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         with:
           name: canonical-narration-assets
           path: ${{ runner.temp }}/mmb-voice
       - name: Verify the current build narration artifact
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -343,7 +396,8 @@ jobs:
           GRADLE
           log="$RUNNER_TEMP/mmb-utp-preflight.log"
           headers="$RUNNER_TEMP/mmb-utp-preflight.headers"
-          args=(--init-script "$init" "-PmmbNarrationDir=$RUNNER_TEMP/mmb-voice" :app:mmbResolveUtpDeviceProvider --no-daemon)
+          args=(--init-script "$init" :app:mmbResolveUtpDeviceProvider --no-daemon)
+          if [[ -f "$RUNNER_TEMP/mmb-voice/SHA256SUMS" ]]; then args+=("-PmmbNarrationDir=$RUNNER_TEMP/mmb-voice"); fi
           set +e
           bash scripts/run_gradle_checked.sh "${args[@]}" 2>&1 | tee "$log"
           rc=${PIPESTATUS[0]}
@@ -366,17 +420,46 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           MMB_GRADLE_OFFLINE: ${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}
-          MMB_NARRATION_DIR: ${{ runner.temp }}/mmb-voice
+          MMB_NARRATION_DIR: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && format('{0}/mmb-voice', runner.temp) || '' }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_android_instrumented.sh
+      - name: Restore administrator-pinned receipt verifier
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed private media receipt
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-api-${{ matrix.api }}.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        with:
+          name: private-media-api-${{ matrix.api }}
+          path: private-media-api-${{ matrix.api }}.json
+          if-no-files-found: error
       - name: Vincular evidências instrumentadas a casos originais
         if: always()
         env:
           MMB_API: ${{ matrix.api }}
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PUBLIC_CASES_ONLY: ${{ github.event_name != 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+          MMB_SIGNED_CASE_RECEIPT: ${{ (github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '') && format('private-media-api-{0}.json', matrix.api) || '' }}
         run: python3 scripts/collect_case_evidence.py android app/build/outputs/androidTest-results/connected case-evidence-android.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -400,6 +483,7 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
 
+
   case-audit:
     needs: [ci-scope, build, android-instrumented]
     if: ${{ always() && !((github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') && needs.build.result == 'skipped' && needs.android-instrumented.result == 'skipped') }}
@@ -422,7 +506,31 @@ jobs:
         env:
           MMB_ACTIONS_TOKEN: ${{ github.token }}
         run: python3 scripts/fetch_case_evidence.py evidence
+      - name: Restore administrator-pinned receipt verifier
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed private media receipt
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-case-audit.json
       - name: Consolidar evidências individuais por caso, SHA e XML
+        env:
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PUBLIC_CASES_ONLY: ${{ github.event_name != 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+          MMB_SIGNED_CASE_RECEIPT: ${{ (github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '') && 'private-media-case-audit.json' || '' }}
         run: |
           python3 scripts/consolidate_case_evidence.py evidence consolidated-case-evidence.json
           python3 scripts/build_adjudication.py consolidated-case-evidence.json material-adjudication.json
@@ -433,4 +541,5 @@ jobs:
             consolidated-case-evidence.json
             material-adjudication.json
             evidence/producer-provenance.json
+            private-media-case-audit.json
           if-no-files-found: error

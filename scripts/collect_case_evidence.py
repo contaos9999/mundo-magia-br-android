@@ -2,6 +2,7 @@
 """Record exact executed JUnit methods against canonical case IDs. Never certify a case from partial evidence."""
 import csv, hashlib, json, os, pathlib, subprocess, sys, xml.etree.ElementTree as ET
 from case_binding_revision import active_bindings
+from private_media_receipt import ROUTINE_MEDIA_METHODS, signed_routine_observations
 root=pathlib.Path(__file__).resolve().parents[1]
 stage, result_dir, output = sys.argv[1:4]
 assert stage in {"jvm","android"}
@@ -9,6 +10,10 @@ with (root/"matrizes/testes.csv").open(encoding="utf-8-sig",newline="") as f:
     cases=list(csv.DictReader(f,delimiter=";"))
 assert len(cases)==257 and len({c["ID"] for c in cases})==257
 bindings=active_bindings()
+public_only = os.environ.get("MMB_PUBLIC_CASES_ONLY") == "true"
+if public_only:
+    assert os.environ.get("GITHUB_EVENT_NAME") in {"push", "workflow_dispatch"}, "PRs require the full evidence"
+    bindings = [b for b in bindings if (b["classname"], b["method"]) not in ROUTINE_MEDIA_METHODS]
 assert all(b["caseId"] in {c["ID"] for c in cases} and b["coverage"] in {"PARTIAL","COMPLETE"} for b in bindings)
 assert len({(b["caseId"],b["stage"],b["classname"],b["method"]) for b in bindings})==len(bindings)
 tests={}
@@ -21,6 +26,15 @@ for path in sorted(pathlib.Path(result_dir).rglob("*.xml")):
         ident=(t.get("classname",""),t.get("name",""))
         status="FAIL" if t.find("failure") is not None or t.find("error") is not None else "SKIPPED" if t.find("skipped") is not None else "PASS"
         tests.setdefault(ident,[]).append({"result":status,"xml":str(path.relative_to(root)) if path.is_relative_to(root) else str(path),"sha256":digest})
+if stage == "android" and (receipt := os.environ.get("MMB_SIGNED_CASE_RECEIPT")):
+    head = os.environ["MMB_PR_HEAD"]
+    tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=root, text=True).strip()
+    verified = signed_routine_observations(pathlib.Path(receipt).read_bytes(),
+        os.environ["MMB_PRIVATE_MEDIA_PRODUCER_PEM"].encode("ascii"), head, os.environ["MMB_PR_BASE"],
+        tree, int(os.environ["MMB_API"]))
+    for ident, result in verified.items():
+        assert ident not in tests, "Duplicate signed/public observation"
+        tests[ident] = [result]
 out=[]
 missing=[]
 nonpassing=[]

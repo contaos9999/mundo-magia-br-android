@@ -7,6 +7,9 @@ on:
 concurrency:
   group: offline-narration-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+env:
+  MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+  MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
 permissions:
   contents: read
   actions: read
@@ -19,17 +22,40 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Fail early if the canonical narration needs the private producer
+      - name: Restore administrator-pinned receipt verifier
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed private media receipt
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
         run: |
-          python3 scripts/test_ci_public_input_policy.py
-          python3 scripts/ci_public_input_policy.py
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-offline-narration.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        with:
+          name: offline-narration-evidence
+          path: private-media-offline-narration.json
+          if-no-files-found: error
       - uses: actions/setup-java@v4
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         with:
           distribution: temurin
           java-version: '17'
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
-        if: ${{ (((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && ((((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -38,16 +64,16 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
       - name: Reject non-exact PR23 consumer cache
-        if: ${{ (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-matched-key != '' && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-matched-key != '' && steps.shared-deps.outputs.cache-hit != 'true') }}
         run: exit 1
       - name: Wait only for current API 35 instrumentation to publish complete dependency cache
-        if: ${{ (((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true') || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && ((((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true') || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/wait_android_dependency_cache.py
       - name: Restore complete cache produced by successful API 35 instrumentation
         id: published-deps
-        if: ${{ (((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true') || ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true') }}
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && ((((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true') || ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true')) }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -57,22 +83,27 @@ jobs:
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
           fail-on-cache-miss: true
       - name: Reject missing or non-exact PR23 published cache
-        if: ${{ (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' && steps.published-deps.outputs.cache-hit != 'true' }}
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' && steps.published-deps.outputs.cache-hit != 'true') }}
         run: exit 1
       - name: Require offline Gradle resolution from exact cache
-        if: ${{ (((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && ((((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         run: echo 'MMB_GRADLE_OFFLINE=true' >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         with:
           gradle-version: '8.9'
           cache-disabled: ${{ (((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')))) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
       - uses: android-actions/setup-android@v4.0.3
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
       - name: Recover exact canonical PIN native artifact without recompiling
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/prepare_pin_kdf_ci.py consume
       - name: Reuse authenticated canonical editorial recordings without synthesis
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -83,18 +114,22 @@ jobs:
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Compile app with verified clips
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         run: |
           bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
           python3 scripts/verify_packaged_narration.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mmb-voice"
       - name: Enable KVM
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Provision Android emulator before any instrumentation
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         shell: bash
         run: bash scripts/prepare_android_emulator.sh 35
       - uses: reactivecircus/android-emulator-runner@v2
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         with:
           api-level: 35
           target: google_apis
@@ -102,7 +137,7 @@ jobs:
           disable-animations: true
           script: bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" -Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.PackagedNarrationTest :app:connectedDebugAndroidTest --no-daemon
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && (always()) }}
         with:
           name: offline-narration-evidence
           path: |

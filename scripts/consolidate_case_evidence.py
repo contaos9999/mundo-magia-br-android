@@ -3,6 +3,7 @@
 import collections, csv, hashlib, json, os, pathlib, subprocess, sys, xml.etree.ElementTree as ET
 from fetch_case_evidence import receipt_attempt
 from case_binding_revision import active_bindings, binding_revision
+from private_media_receipt import ROUTINE_MEDIA_METHODS, signed_routine_observations
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 source=pathlib.Path(sys.argv[1])
 output=pathlib.Path(sys.argv[2])
@@ -16,6 +17,10 @@ review={c["ID"]:c for c in triage}
 assert len(cases)==len(canonical)==len(triage)==len(review)==257 and canonical.keys()==review.keys()
 original_bindings=json.loads((ROOT/"docs/auditoria/executable_bindings.json").read_text())
 bindings=active_bindings()
+public_only = os.environ.get("MMB_PUBLIC_CASES_ONLY") == "true"
+if public_only:
+    assert os.environ.get("GITHUB_EVENT_NAME") in {"push", "workflow_dispatch"}, "PRs require the full evidence"
+    bindings = [b for b in bindings if (b["classname"], b["method"]) not in ROUTINE_MEDIA_METHODS]
 key=lambda b:(b["caseId"],b["stage"],b["classname"],b["method"])
 by_key={key(b):b for b in bindings}
 assert len(by_key)==len(bindings)
@@ -47,6 +52,11 @@ run=os.environ.get("GITHUB_RUN_ID","local")
 attempt=os.environ.get("GITHUB_RUN_ATTEMPT","local")
 identity={"head":head,"base":base,"testedCheckout":checkout,"eventSha":checkout,"run":run,"attempt":attempt}
 provenance=json.loads((source/"producer-provenance.json").read_text()) if os.environ.get("GITHUB_ACTIONS")=="true" else None
+signed_path = os.environ.get("MMB_SIGNED_CASE_RECEIPT")
+signed = pathlib.Path(signed_path).read_bytes() if signed_path else None
+if signed is not None:
+    tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
+    pem = os.environ["MMB_PRIVATE_MEDIA_PRODUCER_PEM"].encode("ascii")
 all_observations=collections.defaultdict(list)
 for artifact,(stage,api) in environments.items():
     folder=source/artifact
@@ -70,6 +80,11 @@ for artifact,(stage,api) in environments.items():
             result="FAIL" if t.find("failure") is not None or t.find("error") is not None else "SKIPPED" if t.find("skipped") is not None else "PASS"
             xmls.setdefault(digest,set()).add((ident,result))
             observed_status[ident].append(result)
+    if signed is not None and stage == "android":
+        for ident, obs in signed_routine_observations(signed, pem, head, base, tree, int(api)).items():
+            assert ident not in observed_status, "Duplicate signed/public observation"
+            observed_status[ident] = ["PASS"]
+            xmls.setdefault(obs["sha256"], set()).add((ident, "PASS"))
     seen=set()
     rows=receipt["cases"]
     assert len(rows)==257 and {c["caseId"] for c in rows}==canonical.keys()
@@ -103,6 +118,8 @@ for cid,c in canonical.items():
 report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":sum(r["materialVerdict"]=="PASS" for r in rows),"materialPending":sum(r["materialVerdict"]=="PENDING" for r in rows),"cases":rows}
 report["dedicatedPhase02Evidence"]={"status":"SEPARATE_ADJUDICATION_REQUIRED","bindingCount":len(special),"manifestSha256":hashlib.sha256((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_bytes()).hexdigest(),"bindings":[{"caseId":b["caseId"],"classname":b["classname"],"method":b["method"],"route":b["executionRoute"],"referenceStatus":b["receiptStatus"],"applicability":"HISTORICAL" if b["executionRoute"] in binding_revision()["historicalDedicatedRoutes"] else "CURRENT","materialVerdict":"PENDING"} for b in special]}
 report["bindingRevision"] = binding_revision()["revision"]
+if public_only:
+    report["mediaEvidence"] = "SEPARATE_PR_CERTIFICATION_REQUIRED"
 if provenance is not None: report["producerProvenance"]=provenance
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Validated 257 original cases:",report["partialCases"],"with authenticated XML links;",report["materialPass"],"material PASS;",report["materialPending"],"pending material adjudication.")

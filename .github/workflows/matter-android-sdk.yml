@@ -11,6 +11,8 @@ permissions:
   contents: read
   actions: read
 env:
+  MMB_PR_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+  MMB_PR_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
   CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
   REUSE_MATTER_EVIDENCE: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
 jobs:
@@ -238,10 +240,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Fail early if the canonical narration needs the private producer
-        run: |
-          python3 scripts/test_ci_public_input_policy.py
-          python3 scripts/ci_public_input_policy.py
       - name: Reuse exact approved SDK binaries and verify provenance
         if: env.REUSE_MATTER_EVIDENCE == 'true'
         env:
@@ -307,13 +305,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/prepare_pin_kdf_ci.py consume
+      - name: Compile public Android with the native SDK
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --no-daemon
+          python3 - <<'PYTHON'
+          import zipfile
+          with zipfile.ZipFile('app/build/outputs/apk/debug/app-debug.apk') as apk:
+              for abi in ('arm64-v8a', 'x86_64'):
+                  for lib in ('libCHIPController.so', 'libc++_shared.so'):
+                      assert apk.getinfo(f'lib/{abi}/{lib}').file_size > 0
+          PYTHON
       - name: Restore already approved canonical Portuguese narration
-        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && (env.REUSE_MATTER_EVIDENCE == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/reuse_verified_matter_artifact.py voice "$RUNNER_TEMP/mmb-voice"
       - name: Reuse authenticated editorial audio without synthesis
-        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && (env.REUSE_MATTER_EVIDENCE != 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -323,6 +334,7 @@ jobs:
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Compile actual Mundo Magia with the native SDK and offline audio
+        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -380,4 +392,30 @@ jobs:
             ${{ runner.temp }}/mmb-voice/asset-reuse-provenance.json
             ${{ runner.temp }}/mmb-voice/reused-reference.json
             ${{ runner.temp }}/mmb-matter-virtual-native/reused-reference.json
+          if-no-files-found: error
+      - name: Restore administrator-pinned receipt verifier
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed private media receipt
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-matter.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        with:
+          name: private-media-matter
+          path: private-media-matter.json
           if-no-files-found: error
