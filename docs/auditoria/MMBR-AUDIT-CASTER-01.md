@@ -111,3 +111,28 @@ O teste JVM executou **37 casos aprovados**, com 35 no lote dirigido e dois adic
 O auditor estrutural confirmou as quantidades e os vínculos canônicos. Matrizes originais, dependências, manifesto e mídia foram preservados. No manifesto mesclado, `RECORD_AUDIO` segue ausente e backup e tráfego em claro seguem desativados. A projeção oficial confirmou novamente a equivalência dos insumos de Matter nativo. Android, segurança e os laboratórios de aplicação, narração e atualizações requerem adjudicação pela diferença de insumos. A publicação na branch existente é um checkpoint, sem disparo manual ou merge.
 
 **Retomada exata.** Executar em uma única rodada Android os cinco métodos da classe `CasterLabMaterialTest` e o método da Escola indicado. Verificar os contratos consumidores, completar a adjudicação dos insumos alterados e preservar as evidências rejeitadas ou dependentes do firmware. A campanha da F20 reúne negociação no rádio, latência, vibração, caixa, energia, visual e revisão humana quando a 19A estiver certificada.
+
+## Adjudicação das 14 pendências · 12/12/2026
+
+**Parecer assistido por IA. O recorte técnico das 14 frentes foi adjudicado.** Partida em `b9b3a50d00953560a04352acfe15da9987488e93`. Código e testes em `493e47b6efd0d0c26ebd979fb838ecd6f8862e77`, árvore `b7afb5727f19844ef9629bc4b1f6149e88be464d`. Das 14 frentes, 11 receberam `PASS_VIRTUAL`, duas receberam `PASS_ARQUITETURAL` e uma depende de dados físicos para estimar limiares. Na matriz completa de 24 frentes há 16 aprovações virtuais, três por equivalência, duas arquiteturais, duas pendências físicas e um candidato experimental reprovado. O parecer se restringe às evidências obtidas. A certificação integral da Fase 19A depende da adjudicação cumulativa e dos gates protegidos.
+
+| Frentes | Resultado e fronteira do teste |
+|---|---|
+| EXT-01, EXT-02 e EXT-06 | O Android aprovou Challenge limitado, descarte de callbacks antigos e limite de 232 bytes sob MTU 234 e 235. O watchdog descartou a captura e a revogação bloqueou o reinício. O rádio e a cadência reais dependem da F20. |
+| EXT-07 e EXT-19 | A fila tipada permite um quadro pendente por vez e encerra por erro ou cancelamento. A liberação multiframe exige evidência expressa de continuidade por firmware. A exploração do prefixo 0x60 permanece restrita à F20. O Android confirmou parada seguida de limpeza, fechamento por falha e ausência de repetição. |
+| EXT-09 e EXT-10 | O Android rejeitou a gravação de calibração após revogação. A prova JVM integra velocidade angular no tempo com gravidade, referência de pegada e lateralidade sintéticas. Os parâmetros do sensor real e eventual promoção dependem da F20. |
+| EXT-12 | O ajuste experimental por ID recusa grupos compartilhados, lacunas de cobertura e erros no conjunto reservado. A definição de novos limiares depende do corpus físico separado para ajuste e validação. O reconhecedor e os limiares atuais permanecem em produção. |
+| EXT-17, EXT-18 e EXT-21 | Os 62 planos preservam o ID de áudio canônico. O Android verificou adesão após probe, motor separado, um recibo e uma macro de Lumos por gesto concluído. O teste capturou o recibo de áudio e o envio virtual. A escuta, a atuação, a sincronização e a tabela por firmware ficam na F20. |
+| EXT-20, EXT-22 e EXT-24 | O diagnóstico guarda motivos e contagens voláteis limitadas. O ensaio alternou 32 vínculos e dois perfis, com descarte dos dados e sem transferência de autorização. O limite canônico é de uma varinha física autorizada por vez. O firmware, a estabilidade e a autonomia ficam na F20. |
+
+**Provas desta rodada.** Seis testes JVM passaram no JDK 17. Gradle 8.9 e SDK 35 compilaram e montaram o APK debug e o APK instrumentado. Um AOSP ATD API 31 x86_64 com emulação de CPU executou **oito testes aprovados**, sete de CasterLab e um da Escola. A Escola consumiu as origens de treino, jogos, conquistas e tutoria por perfil sem conceder crédito indevido, com prova para INT-049 a INT-052. BLE e IMU foram entradas controladas do teste e não houve APK de produção nem uso de mídia privada. [Recibo instrumentado](MMBR-AUDIT-CASTER-01-API31.txt)
+
+| Recibo | SHA-256 |
+|---|---|
+| APK debug | `874d5ad5a69de034ab9fe5e77347a64de4c4eff6770e114f005378a9a4dbbe37` |
+| APK instrumentado | `ac32abbd72ff8bfd80dee9fb7e5873d05aadba16d0d18d4a385a425bd5ca2e2c` |
+| Saída do AndroidJUnitRunner | `43a3dba0eff941397e7a734a549512f2033ecb194854a33e678ce1f2495fbe9b` |
+| Log do Gradle | `f6913221c624263c9d4a9b5ac26fb542f9331c8006894ca1093ff21e7042ebda` |
+| Saída JVM | `79e1fd8cc0b400dab0c5cac6ec20db923054f933573b8404bdc8905e14b47716` |
+
+As matrizes canônicas, o catálogo, o reconhecimento de produção e as dependências declaradas foram preservados. Sem novo workflow, PR ou merge nesta rodada. Para o certificado integral da Fase 19A, usar o seletor nos caminhos impactados e autenticar as regressões cumulativas ainda aplicáveis à árvore publicada. Preservar as provas anteriores sem impacto e manter as medições físicas e a revisão humana na campanha única da F20.
