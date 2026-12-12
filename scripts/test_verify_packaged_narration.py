@@ -3,8 +3,9 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
-from verify_packaged_narration import verify
+from verify_packaged_narration import PRIVATE_SPELL_ASSET, verify
 
 
 class PackagedNarrationVerifierTest(unittest.TestCase):
@@ -14,7 +15,10 @@ class PackagedNarrationVerifierTest(unittest.TestCase):
         self.root = Path(self.temp.name) / "voice"
         self.audio = self.root / "assets" / "narration"
         self.audio.mkdir(parents=True)
-        keys = [f"{index:064x}" for index in range(200)]
+        self.write_narrations(200)
+
+    def write_narrations(self, count):
+        keys = [f"{index:064x}" for index in range(count)]
         (self.audio / "inventory.txt").write_text("\n".join(keys) + "\n", encoding="utf-8")
         for key in keys:
             (self.audio / (key + ".ogg")).write_bytes(key.encode())
@@ -49,6 +53,30 @@ class PackagedNarrationVerifierTest(unittest.TestCase):
         self.files[0].write_bytes(b"tampered")
         with self.assertRaises(ValueError):
             verify(apk, self.root)
+
+    def test_personal_release_requires_full_narration_and_exact_spell_library(self):
+        with self.assertRaisesRegex(ValueError, "275 narration"):
+            verify(self.package(), self.root, personal_release=True)
+
+        self.write_narrations(275)
+        apk = self.package()
+        with self.assertRaisesRegex(ValueError, "spell library only"):
+            verify(apk, self.root, personal_release=True)
+
+        sample = b"spell archive fixture"
+        with zipfile.ZipFile(apk, "a") as archive:
+            archive.writestr(PRIVATE_SPELL_ASSET, sample)
+        with self.assertRaisesRegex(ValueError, "checksum mismatch"):
+            verify(apk, self.root, personal_release=True)
+
+        approved = hashlib.sha256(sample).hexdigest()
+        with patch("verify_packaged_narration.PRIVATE_SPELL_DIGEST", approved):
+            self.assertEqual(verify(apk, self.root, personal_release=True), 275)
+
+        with zipfile.ZipFile(apk, "a") as archive:
+            archive.writestr("assets/private-spell-audio/extra.zip", sample)
+        with self.assertRaisesRegex(ValueError, "spell library only"):
+            verify(apk, self.root, personal_release=True)
 
 
 if __name__ == "__main__":

@@ -6,8 +6,11 @@ import re
 import zipfile
 from pathlib import Path
 
+PRIVATE_SPELL_ASSET = "assets/private-spell-audio/catalogue62.zip"
+PRIVATE_SPELL_DIGEST = "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b"
 
-def verify(apk, root):
+
+def verify(apk, root, *, personal_release=False):
     inventory_path = "assets/narration/inventory.txt"
     prefix = "assets/narration/"
     keys = (root / inventory_path).read_text(encoding="utf-8").splitlines()
@@ -29,6 +32,18 @@ def verify(apk, root):
         if not source.is_file() or source.stat().st_size == 0 or hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise ValueError("Narration source checksum mismatch: " + name)
     with zipfile.ZipFile(apk) as archive:
+        if personal_release:
+            if len(keys) != 275:
+                raise ValueError("Personal release requires 275 narration clips")
+            spell_files = [entry for entry in archive.infolist()
+                           if entry.filename.startswith("assets/private-spell-audio/") and not entry.is_dir()]
+            if len(spell_files) != 1 or spell_files[0].filename != PRIVATE_SPELL_ASSET:
+                raise ValueError("Personal release must contain the approved spell library only")
+            spell_asset = spell_files[0]
+            if not 1 <= spell_asset.file_size <= 6 * 1024 * 1024:
+                raise ValueError("Invalid packaged spell library size")
+            if hashlib.sha256(archive.read(spell_asset)).hexdigest() != PRIVATE_SPELL_DIGEST:
+                raise ValueError("Packaged spell library checksum mismatch")
         files = [entry for entry in archive.infolist() if entry.filename.startswith(prefix) and not entry.is_dir()]
         if len(files) != len(expected) or {entry.filename for entry in files} != expected:
             raise ValueError("APK narration inventory mismatch")
@@ -44,5 +59,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("apk", type=Path)
     parser.add_argument("root", type=Path)
+    parser.add_argument("--personal-release", action="store_true")
     args = parser.parse_args()
-    print(f"Verified {verify(args.apk, args.root)} packaged offline narration clips")
+    count = verify(args.apk, args.root, personal_release=args.personal_release)
+    print(f"Verified {count} packaged offline narration clips")
+    if args.personal_release:
+        print("Verified the approved private library of 62 spell sounds")

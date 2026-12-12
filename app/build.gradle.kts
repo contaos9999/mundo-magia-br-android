@@ -29,6 +29,11 @@ val matterSdkDir=providers.gradleProperty("mmbMatterAndroidSdkDir").orNull?.let 
 val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
 val narrationDir=providers.gradleProperty("mmbNarrationDir").orNull?.let{file(it)}
 val privateSpellAudioDir=providers.gradleProperty("mmbPrivateSpellAudioDir").orNull?.let{file(it)}
+val privateRelease=providers.gradleProperty("mmbPrivateRelease").map{it.toBooleanStrict()}.orElse(false).get()
+if(privateRelease){
+    require(providers.environmentVariable("GITHUB_ACTIONS").orNull!="true") { "Personal release requires the private build environment" }
+    require(privateSpellAudioDir!=null&&narrationDir!=null) { "Personal release requires the approved spell and narration directories" }
+}
 if(privateSpellAudioDir!=null){
     val archivePath="private-spell-audio/catalogue62.zip"
     require(privateSpellAudioDir.walkTopDown().filter{it.isFile}
@@ -55,6 +60,7 @@ if(narrationDir!=null){
     }
     val inventory=narrationDir.resolve("assets/narration/inventory.txt").readLines()
     require(inventory.size in 200..275&&inventory.distinct().size==inventory.size&&inventory.all{it.matches(Regex("[0-9a-f]{64}"))})
+    if(privateRelease)require(inventory.size==275) { "Personal release requires exactly 275 narration clips" }
     require(rows.keys==inventory.map{"assets/narration/"+it+".ogg"}.toSet()+"assets/narration/inventory.txt")
     rows.forEach{(path,expected)->
         val source=narrationDir.resolve(path);require(source.isFile&&source.length()>0)
@@ -116,6 +122,10 @@ android {
     if(privateSpellAudioDir!=null){
         sourceSets.getByName("debug").assets.srcDir(privateSpellAudioDir)
         buildTypes.getByName("debug").buildConfigField("boolean","PRIVATE_SPELL_AUDIO_BUNDLED","true")
+        if(privateRelease){
+            sourceSets.getByName("release").assets.srcDir(privateSpellAudioDir)
+            buildTypes.getByName("release").buildConfigField("boolean","PRIVATE_SPELL_AUDIO_BUNDLED","true")
+        }
     }
     // The producer strips the library before computing its hash. Preserve the
     // exact reviewed bytes when AGP assembles either release or debug.
