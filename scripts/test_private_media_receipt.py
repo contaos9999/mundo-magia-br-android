@@ -6,6 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 import private_media_receipt as media
+import publish_private_media_check as publisher
 
 
 class PrivateMediaReceiptTest(unittest.TestCase):
@@ -93,6 +94,43 @@ class PrivateMediaReceiptTest(unittest.TestCase):
         suite.append(copy.deepcopy(last)); ET.ElementTree(suite).write(path)
         with self.assertRaises(ValueError):
             media.junit(stage, self.root)
+
+
+    def test_independent_check_requires_exact_signed_tree_and_is_idempotent(self):
+        head, base, tree, _ = self.identity
+        merge = "f" * 40
+        repo = {"full_name": media.REPO}
+        pr = {"number": 27, "state": "open", "merged": False, "merge_commit_sha": merge,
+              "head": {"repo": repo, "sha": head}, "base": {"repo": repo, "ref": "main", "sha": base}}
+        merges = {"sha": merge, "tree": {"sha": tree}, "parents": [{"sha": base}, {"sha": head}]}
+        checks = {"total_count": 0, "check_runs": []}
+        path = f"/repos/{media.REPO}"
+        reads = {path + "/pulls/27": pr, path + f"/git/commits/{merge}": merges,
+                 path + f"/git/commits/{head}": {"sha": head, "tree": {"sha": tree}},
+                 path + "/git/ref/heads/main": {"object": {"sha": base}},
+                 path + f"/commits/{merge}/check-runs?app_id=123&per_page=100": checks}
+        writes = []
+        def request(url, payload, method):
+            writes.append((url, method))
+            self.assertEqual(merge, payload["head_sha"])
+            self.assertEqual("success", payload["conclusion"])
+            result = {**payload, "id": 1, "app": {"id": 123}, "html_url": "https://github.com/check"}
+            checks.update(total_count=1, check_runs=[result])
+            return result
+
+        signed = media.sign({**self.payload, "checkout": head}, self.key)
+        invalid = signed.replace(b'"lintDebug":true', b'"lintDebug":null')
+        with self.assertRaises(ValueError):
+            publisher.publish(27, invalid, self.pub, 123, reads.__getitem__, request)
+        self.assertFalse(writes)
+        result = publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request)
+        self.assertEqual("https://github.com/check", result)
+        self.assertEqual(result, publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request))
+        self.assertEqual([(path + "/check-runs", "POST")], writes)
+        merges["tree"]["sha"] = "e" * 40
+        with self.assertRaisesRegex(ValueError, "tree and parents"):
+            publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request)
+        self.assertEqual(1, len(writes))
 
 
 if __name__ == "__main__":
