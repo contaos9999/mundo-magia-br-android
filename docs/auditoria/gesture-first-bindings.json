@@ -82,8 +82,8 @@
       "caseId": "T-RF-15-01",
       "stage": "jvm",
       "classname": "br.com.mundomagia.domain.GestureSpellSessionTest",
-      "method": "all52SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization",
-      "scope": "Identificação gestual local e recusa por contexto em fixtures. Revisão Gesture First.",
+      "method": "all62SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization",
+      "scope": "Identificação gestual local do Catálogo 62 em duas velocidades de teste, com emissão apenas na finalização.",
       "coverage": "PARTIAL"
     },
     {
@@ -1204,6 +1204,78 @@
       "classname": "br.com.mundomagia.app.MainNavigationTest",
       "method": "unavailableEmbeddedMatterLeavesLocalTrainingUsable",
       "scope": "APK sem SDK informa ausência e permite treino local na mesma jornada; não prova perda de hub físico.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-18-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+      "method": "localAdventureCompletesWithoutGrantAndRejectsForeignOrRevokedProgress",
+      "scope": "Aventura conclui no celular sem concessão para uma integração e recusa progressos de contexto externo ou revogado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-19-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.CompanionProgressTest",
+      "method": "profileRewardsRecomputedExactlyAfterEncryptedBackup",
+      "scope": "Conquistas calculadas e restauradas por perfil com fontes locais. A prova não mede tráfego externo em modo infantil.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-21-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.AdvancedLocalTest",
+      "method": "authenticatedLocalSocketTransfersActualFrame",
+      "scope": "Perda do receptor TCP autenticado mantém o estado do duelo e permite o turno seguinte no celular; efeito em TV física fica separado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-RF-21-02",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.MainNavigationTest",
+      "method": "sceneReviewRequiresSpecificConsentBeforeAuthorizingTvShutdown",
+      "scope": "A tela exige confirmação específica antes de autorizar desligamento de TV em cena.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-015",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.Phase02PrivacyMaterialTest",
+      "method": "gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "scope": "Manifesto sem microfone e sessão gestual que recusa narração como entrada, conforme o aceite Gesture First.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-019",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+      "method": "m08DuelConsumesCentralPolicyWithValidInvalidAbsentAndOldContext",
+      "scope": "Duelo exige evento no contexto local, recusa origem incompatível e mantém a decisão fora da execução física.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-024",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.GestureGameJourneyTest",
+      "method": "quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "scope": "Jogo exige gesto correspondente e contexto vigente para avançar no quiz com microfone negado.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-035",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+      "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+      "scope": "Cadastro pessoal confirma sequências gestuais e aplica autorização; nome é rótulo persistido.",
+      "coverage": "PARTIAL"
+    },
+    {
+      "caseId": "T-INT-038",
+      "stage": "android",
+      "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+      "method": "legacyPreferencesMigrateOnceAndBackupRestoresAtomically",
+      "scope": "Leitura e restauração de preferências históricas por perfil. A ausência de reconhecimento ativo é verificada separadamente.",
       "coverage": "PARTIAL"
     }
   ]
