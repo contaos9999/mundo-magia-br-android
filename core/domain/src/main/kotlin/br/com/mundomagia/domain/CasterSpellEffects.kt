@@ -13,13 +13,20 @@ class CasterSpellEffect internal constructor(
     fun frame(capabilities: CasterEffectCapabilities, attPayload: Int): ByteArray? {
         if (localOnly || !capabilities.led || attPayload !in CasterAtt.DEFAULT_PAYLOAD..CasterProtocol.MAX_ATTRIBUTE_BYTES) return null
         if (spellId == "nox") return CasterProtocol.clear()
+        return sequence(capabilities, attPayload)?.next()
+    }
+
+    fun sequence(capabilities: CasterEffectCapabilities, attPayload: Int): CasterMacroSequence? {
+        if (localOnly || spellId == "nox" || !capabilities.led ||
+            attPayload !in CasterAtt.DEFAULT_PAYLOAD..CasterProtocol.MAX_ATTRIBUTE_BYTES) return null
         val commands = buildList {
             add(color)
             if (capabilities.vibration && vibrationMs > 0) add(CasterMacroCommand.Vibrate(vibrationMs))
             add(CasterMacroCommand.Wait(holdMs))
             add(CasterMacroCommand.Clear)
         }
-        return CasterMacro.frames(commands, attPayload).singleOrNull()
+        // The observed single-frame probe does not establish firmware continuation.
+        return CasterMacro.sequence(commands, attPayload)
     }
 }
 

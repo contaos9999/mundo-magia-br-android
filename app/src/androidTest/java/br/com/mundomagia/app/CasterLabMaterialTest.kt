@@ -37,9 +37,9 @@ class CasterLabMaterialTest {
             lab.reset()
         }
 
-        fun bind(link: Link, mtu: Int) {
+        fun bind(link: Link, mtu: Int, profileId: String = profile) {
             lab.reset()
-            authority.bindProfile(profile)
+            authority.bindProfile(profileId)
             val context = authority.securityContext()
             lab.attach(link, context, mtu)
             assertTrue(lab.grant(lab.connectionToken, true, context))
@@ -205,5 +205,80 @@ class CasterLabMaterialTest {
             lab.onNotification(link, byteArrayOf(1))
             assertEquals(1, link.writes.size)
         } finally { lab.reset() }
+    }
+
+    @Test fun finalizedGestureQueuesCanonicalReceiptAndOneAuthorizedEffect() {
+        val fixture = Fixture()
+        val link = Link()
+        val lab = fixture.lab
+        val calibration = PhysicalImuCalibration(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 1000.0), 10.0)
+        val start = SystemClock.elapsedRealtime()
+        val binding = WandBinding(fixture.profile, UUID.randomUUID().toString())
+        lateinit var attempt: GestureSpellSession
+        lateinit var model: PhysicalTemplateModel
+        lateinit var feature: TimedImuFeature
+        onMain {
+            fixture.bind(link, 235)
+            lab.onNotification(link, byteArrayOf(0, 1, 2))
+            lab.ledProbe()
+            lab.onWritten(link, true)
+            lab.setLedObserved(true)
+            val raw = List(36) { index -> ImuSample((index - 4).coerceAtLeast(0) * 100, 0, 0, 0, 0, 1000) }
+            val capture = IndexedImuCapture()
+            val base = SystemClock.elapsedRealtime() + 3_000
+            raw.chunked(12).forEachIndexed { index, packet ->
+                capture.append(CasterReport.Imu(index * 12, packet), true, base + index * 120)
+            }
+            feature = checkNotNull(capture.finishTimed(calibration))
+            model = PhysicalTemplateModel(1, LabGesture.entries.associateWith {
+                if (it == LabGesture.UP) feature.feature else ImuFeature(List(96) { -.9 })
+            }, calibration)
+            attempt = checkNotNull(lab.openGestureSession(binding, model, null))
+        }
+        try {
+            awaitOnMain(20_000) { SystemClock.elapsedRealtime() >= feature.lastPacketAt && SystemClock.elapsedRealtime() - start >= 2_500 }
+            onMain {
+                assertEquals(LabGesture.UP, attempt.imu(feature, model, SystemClock.elapsedRealtime()))
+                val receipts = mutableListOf<String>()
+                assertEquals("lumos", lab.finishOfficialGesture(attempt, binding, model.version) { receipts.add(it.spellId) })
+                assertEquals(listOf("lumos"), receipts)
+                assertEquals(2, link.writes.size)
+                assertEquals(0x68, link.writes[1].first().toInt())
+                lab.onWritten(link, true)
+                assertNull(lab.finishOfficialGesture(attempt, binding, model.version) { receipts.add(it.spellId) })
+                assertEquals(1, receipts.size)
+                assertEquals(2, link.writes.size)
+            }
+        } finally { onMain { lab.reset() } }
+    }
+
+    @Test fun repeatedProfileAndLinkChangesNeverTransferGrantsOrCaptureHeaders() {
+        val fixture = Fixture()
+        val other = UUID.randomUUID().toString()
+        var retired: Link? = null
+        var oldGate: ((() -> Unit) -> Boolean)? = null
+        repeat(32) { i ->
+            onMain {
+                val link = Link()
+                val profile = if (i % 2 == 0) fixture.profile else other
+                fixture.bind(link, 235, profile)
+                val lab = fixture.lab
+                retired?.let { lab.onNotification(it, byteArrayOf(1)) }
+                oldGate?.let { assertFalse(it { fail("Uma sessão aposentada não pode enfileirar gravação") }) }
+                assertTrue(link.writes.isEmpty())
+                assertTrue(lab.lastStreamHeaders.isEmpty())
+                lab.startImu()
+                lab.onWritten(link, true)
+                lab.onNotification(link, byteArrayOf(0x2c, 0, 0, 1) + ByteArray(12))
+                lab.stopImu()
+                lab.onWritten(link, true)
+                assertEquals(1, lab.lastStreamHeaders.single().sampleCount)
+                oldGate = checkNotNull(lab.modelWriteGate(profile, lab.connectionToken))
+                retired = link
+                lab.reset()
+                assertTrue(lab.acquisitionIdle())
+                assertTrue(lab.lastStreamHeaders.isEmpty())
+            }
+        }
     }
 }

@@ -26,6 +26,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private val watchdog = ImuStreamWatchdog()
     private val headerTrace = ImuHeaderTrace()
     private var probeInFlight: LabAction? = null
+    private var activeMacro: CasterMacroSequence? = null
     private var effectWindowEndsAt = 0L
     private var closing = false
     private var streamReadyAt = 0L
@@ -287,6 +288,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         keepalive.reset()
         headerTrace.reset()
         resetEffectCapabilities()
+        activeMacro?.cancel()
+        activeMacro = null
         effectWindowEndsAt = 0
         closing = false
         expiry?.let(main::removeCallbacks);expiry=null;connectionToken=security.bind(null);clearPending(); observedLink?.fence?.lose();observedLink=null;port=null;imuStream=ImuStream.STOPPED;imuWrite=null; kind=null; driver=null
@@ -409,9 +412,13 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     private fun physicalFeedback(spellId: String) {
         if (!effectCapabilities.led || busy || closing) return
         val effect = CasterSpellEffects.find(spellId) ?: return
-        val frame = effect.frame(effectCapabilities, CasterAtt.payload(negotiatedMtu ?: CasterAtt.DEFAULT_MTU)) ?: return
+        val mtuPayload = CasterAtt.payload(negotiatedMtu ?: CasterAtt.DEFAULT_MTU)
+        val sequence = effect.sequence(effectCapabilities, mtuPayload)
+        val frame = if (spellId == "nox") effect.frame(effectCapabilities, mtuPayload) else sequence?.next()
+        if (frame == null) return
         val action = if (spellId == "nox") LabAction.LED_CLEAR else LabAction.SPELL_EFFECT
         if (permitted(action) && writePayload(frame, "Enviando retorno físico da varinha")) {
+            activeMacro = sequence
             effectWindowEndsAt = if (action == LabAction.LED_CLEAR) 0 else now() + 2_500
         }
     }
@@ -469,10 +476,21 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         if (!complete(link, GattOperation.WRITE_COMMAND)) return
         val completed = imuWrite
         val probe = probeInFlight
+        val sequence = activeMacro
         imuWrite=null
         probeInFlight = null
         finish(success,"Envio concluído no Android; efeito físico não confirmado")
         if (!success) return
+        if (sequence != null) {
+            if (sequence.acknowledge(true) && now() < effectWindowEndsAt && !closing &&
+                effectCapabilities.led && centralActive() && security.active(now())
+            ) {
+                val next = sequence.next()
+                if (next != null && writePayload(next, "Continuando retorno físico")) return
+            }
+            sequence.cancel()
+            activeMacro = null
+        }
         if (probe != null && firmware != "Não consultado" && kind == CasterKind.WAND) {
             if (probe == LabAction.LED_PROBE) ledProbeAccepted = true
             if (probe == LabAction.VIBRATION) motorProbeAccepted = true

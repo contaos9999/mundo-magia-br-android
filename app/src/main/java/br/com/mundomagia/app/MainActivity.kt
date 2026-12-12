@@ -146,6 +146,12 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.WAND -> {
                                         Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                                         Text(lab.state)
+                                        if (lab.diagnostics.reconnectAttempts > 0) {
+                                            Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
+                                        }
+                                        for ((cause, total) in lab.diagnostics.failures) {
+                                            Text("${cause.title}: $total")
+                                        }
                                         lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
                                         if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
                                         OutlinedButton(onClick=lab::requestDisconnect){Text("Desconectar")}

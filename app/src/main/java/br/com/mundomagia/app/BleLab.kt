@@ -19,7 +19,14 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     private fun contextLive()=authority.decisionForLocalContext(linkContext)==PolicyDecision.LOCAL_ONLY
     private val guard=object:Runnable{
         override fun run(){
-            if(!contextLive()||!allowed()||!bluetoothReady()){disconnect();state="Bluetooth indisponível ou contexto revogado";return}
+            if(!contextLive()){disconnect();state="Contexto Bluetooth revogado";return}
+            if(!allowed()||!bluetoothReady()){
+                val observed = diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE)
+                disconnect()
+                diagnostics = observed
+                state="Bluetooth indisponível"
+                return
+            }
             if(scanning||gatt!=null||retryTask!=null)main.postDelayed(this,100)
         }
     }
@@ -47,7 +54,8 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     private var previous:Peripheral?=null
     var canReconnect by mutableStateOf(false); private set
     var connecting by mutableStateOf(false); private set
-    fun reconnect(){val p=previous?:return;if(canReconnect && !connecting)connect(p)}
+    fun reconnect(){val p=previous?:return;if(canReconnect && !connecting)connect(p,isRetry=true)}
+    var diagnostics by mutableStateOf(CasterConnectionDiagnostics()); private set
     var lastScanError: Int? by mutableStateOf(null); private set
     var lastGattStatus: Int? by mutableStateOf(null); private set
     fun hasPermissions() = allowed()
@@ -138,19 +146,23 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     // The selected device belongs to the original scan/connection context.
     // Cleanup may revoke a Caster grant and advance the central generation.
     internal fun resetLinkForConnection(selectedContext:SecurityContext?):Boolean{
+        val observed = diagnostics.takeIf { linkContext == selectedContext } ?: CasterConnectionDiagnostics()
         disconnect()
         if(authority.decisionForLocalContext(selectedContext)!=PolicyDecision.LOCAL_ONLY){
             state="Seleção Bluetooth expirada; busque novamente.";return false
         }
+        diagnostics = observed
         linkContext=selectedContext
         return true
     }
-    fun connect(peripheral: Peripheral){
+    fun connect(peripheral: Peripheral) = connect(peripheral, isRetry = false)
+    private fun connect(peripheral: Peripheral, isRetry: Boolean){
         if(connecting)return
         val selectedContext=linkContext
         if(!contextLive()||!allowed()||(peripheral !in devices&&peripheral!==previous)){state="Seleção Bluetooth expirada; busque novamente.";return}
         if(!resetLinkForConnection(selectedContext))return
         if(!contextLive()||!allowed()){disconnect();state="Permissão revogada";return}
+        if(isRetry) diagnostics = diagnostics.reconnected()
         previous=peripheral;connecting=true;canReconnect=false
         state="Conectando ao dispositivo selecionado"
         try {
@@ -165,8 +177,10 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                             caster.onTransportLost(g)
                             main.post {
                                 if (gatt !== g) return@post
+                                diagnostics = diagnostics.failed(CasterLinkFailure.NOTIFICATION_OVERFLOW)
                                 closeGatt()
-                                canReconnect = previous != null
+                                canReconnect = contextLive() && previous != null
+                                if (!canReconnect) main.removeCallbacks(guard)
                                 state = "Notificações acima do limite; conexão encerrada"
                             }
                         }
@@ -184,10 +198,23 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     if(status!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED)caster.onTransportLost(g)
                     main.post{
                     if(gatt!==g)return@post
-                    if(!contextLive()||!allowed()){disconnect();return@post}
                     lastGattStatus=status
-                    if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){closeGatt();canReconnect=previous!=null;state="Conexão encerrada (status $status); reconexão manual sem repetir comandos";return@post}
-                    if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering&&!negotiatingMtu){discovering=true;state="Descobrindo serviços GATT";try{if(!g.discoverServices()){closeGatt();state="Descoberta recusada"}}catch(_:SecurityException){closeGatt();state="Permissão revogada"}}
+                    if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){
+                        val reason = if (status == BluetoothGatt.GATT_SUCCESS) CasterLinkFailure.LINK_LOST else CasterLinkFailure.GATT_ERROR
+                        diagnostics = diagnostics.failed(reason)
+                        closeGatt()
+                        canReconnect=contextLive()&&previous!=null
+                        if(!canReconnect)main.removeCallbacks(guard)
+                        state=if(canReconnect) "Conexão encerrada; reconexão manual disponível" else "Conexão encerrada; inicie nova busca"
+                        return@post
+                    }
+                    if(!contextLive()||!allowed()){disconnect();return@post}
+                    if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering&&!negotiatingMtu){
+                        discovering=true;state="Descobrindo serviços GATT"
+                        try {
+                            if(!g.discoverServices()){diagnostics=diagnostics.failed(CasterLinkFailure.DISCOVERY_FAILED);closeGatt();state="Descoberta recusada"}
+                        } catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);closeGatt();state="Permissão revogada"}
+                    }
                 }}
                 override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
                 override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
@@ -210,7 +237,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     if(gatt!==g||!connecting||!discovering)return@post
                     if(!contextLive()||!allowed()){disconnect();return@post}
                     cancelTimeout();discovering=false
-                    if(status!=BluetoothGatt.GATT_SUCCESS){closeGatt();canReconnect=previous!=null;state="Falha na descoberta ($status)";return@post}
+                    if(status!=BluetoothGatt.GATT_SUCCESS){diagnostics=diagnostics.failed(CasterLinkFailure.DISCOVERY_FAILED);closeGatt();canReconnect=contextLive()&&previous!=null;state="Falha na descoberta ($status)";return@post}
                     if (DriverRegistry.builtIn.resolve(g.services.map { it.uuid }.toSet()) == null) {
                         attachDiscovered(g, null); return@post
                     }
@@ -228,6 +255,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     state = "Aguardando MTU efetivo"
                     val task = Runnable {
                         if (gatt === g && negotiation.expire(ticket)) {
+                            diagnostics = diagnostics.failed(CasterLinkFailure.MTU_TIMEOUT)
                             closeGatt()
                             canReconnect = previous != null
                             state = "Negociação MTU excedeu o prazo; reconecte"
@@ -238,10 +266,10 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                 }}
             },BluetoothDevice.TRANSPORT_LE)
             gatt=connection;watch()
-            if(connection==null){connecting=false;canReconnect=previous!=null;state="Não foi possível conectar";return}
-            timeout=Runnable{if(gatt===connection&&connecting){closeGatt();canReconnect=previous!=null;state="Tempo de conexão/descoberta excedido"}};main.postDelayed(timeout!!,15000)
-        }catch(_:SecurityException){closeGatt();state="Permissão revogada"}
+            if(connection==null){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_REFUSED);connecting=false;canReconnect=previous!=null;state="Não foi possível conectar";return}
+            timeout=Runnable{if(gatt===connection&&connecting){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_TIMEOUT);closeGatt();canReconnect=contextLive()&&previous!=null;state="Tempo de conexão/descoberta excedido"}};main.postDelayed(timeout!!,15000)
+        }catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);closeGatt();state="Permissão revogada"}
     }
     fun requestDisconnect(){if(!caster.closeGracefully())disconnect()}
-    fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();state="Desconectado"}
+    fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();diagnostics=CasterConnectionDiagnostics();state="Desconectado"}
 }

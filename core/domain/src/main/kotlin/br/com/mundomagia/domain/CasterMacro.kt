@@ -9,6 +9,15 @@ sealed interface CasterMacroCommand {
 
 /** Bounded candidate frames. A transport must validate its firmware before queuing multiple frames. */
 object CasterMacro {
+    fun sequence(
+        commands: List<CasterMacroCommand>,
+        attPayload: Int,
+        verifiedContinuation: Boolean = false,
+    ): CasterMacroSequence? {
+        val packets = frames(commands, attPayload)
+        return if (packets.size == 1 || verifiedContinuation) CasterMacroSequence(packets) else null
+    }
+
     fun frames(commands: List<CasterMacroCommand>, attPayload: Int): List<ByteArray> {
         require(commands.size in 1..16 && attPayload in CasterAtt.DEFAULT_PAYLOAD..CasterProtocol.MAX_ATTRIBUTE_BYTES)
         var totalMs = 0
@@ -46,5 +55,30 @@ object CasterMacro {
     private fun duration(opcode: Byte, durationMs: Int): Pair<ByteArray, Int> {
         require(durationMs in 1..1000)
         return byteArrayOf(opcode, durationMs.toByte(), (durationMs shr 8).toByte()) to durationMs
+    }
+}
+
+/** A connection owner sends one packet at a time and discards this sequence when its grant ends. */
+class CasterMacroSequence internal constructor(private val frames: List<ByteArray>) {
+    private var cursor = 0
+    private var waiting = false
+    private var cancelled = false
+
+    fun next(): ByteArray? {
+        if (cancelled || waiting || cursor >= frames.size) return null
+        waiting = true
+        return frames[cursor++].copyOf()
+    }
+
+    fun acknowledge(success: Boolean): Boolean {
+        if (!waiting || cancelled) return false
+        waiting = false
+        if (!success) cancel()
+        return success && cursor < frames.size
+    }
+
+    fun cancel() {
+        cancelled = true
+        waiting = false
     }
 }
