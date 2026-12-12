@@ -1,0 +1,192 @@
+name: Historical APK upgrade laboratory
+on:
+  push:
+    branches: ['ci/full/**']
+  workflow_call:
+  workflow_dispatch:
+concurrency:
+  group: historical-upgrade-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-versions:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    env:
+      MMB_HISTORICAL_CURRENT_ONLY: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify unchanged original CV-01 through CV-15 material receipts
+        if: ${{ env.MMB_HISTORICAL_CURRENT_ONLY == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/verify_historical_cv_reuse.py historical-reused-cv.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.MMB_HISTORICAL_CURRENT_ONLY == 'true' }}
+        with:
+          name: historical-reused-cv-provenance
+          path: historical-reused-cv.json
+          if-no-files-found: error
+      - id: matrix
+        shell: bash
+        run: |
+          args=()
+          if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
+          echo "matrix=$(python3 scripts/historical_upgrade.py matrix "${args[@]}")" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Restore exact F06 instrumented dependency cache as a seed
+        id: shared-deps
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+      - name: Wait for current API 35 cache producer
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/wait_android_dependency_cache.py
+      - name: Restore completed exact F06 cache
+        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/**/*.lock
+            !~/.gradle/caches/modules-2/**/gc.properties
+          key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
+          fail-on-cache-miss: true
+      - name: Mark verified exact F06 dependency seed
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        run: echo 'MMB_F06_EXACT_SEED=true' >> "$GITHUB_ENV"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover exact canonical PIN native artifact without recompiling
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/prepare_pin_kdf_ci.py consume
+      - name: Verify restricted historical offline dependency recovery
+        run: python3 scripts/test_historical_offline_recovery.py
+      - name: Build real historical APKs on one runner with the same ephemeral debug signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD"
+          mkdir -p historical-apks
+          args=()
+          if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
+          while read -r key sha schema version; do
+            if [ "$sha" = CHECKOUT ]; then sha="$(git rev-parse HEAD)"; fi
+            git cat-file -e "$sha^{commit}"
+            dir="$RUNNER_TEMP/historical-$key"
+            git worktree add --detach "$dir" "$sha"
+            test "$(git -C "$dir" rev-parse HEAD)" = "$sha"
+            dest="$root/historical-apks/$key"
+            mkdir -p "$dest"
+            # Add only the instrumented test harness, never change production sources.
+            target="$dir/app/src/androidTest/java/br/com/mundomagia/app/HistoricalUpgradeTest.kt"
+            mkdir -p "$(dirname "$target")"
+            python3 "$root/scripts/historical_upgrade.py" emit --key "$key" --output "$target"
+            git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
+            # Resolve the same historical KSP implementation directly from the start.
+            # For the exact F06 dependency seed, try the cached artifacts first.
+            # Never refresh valid cached metadata or retry compilation/test failures.
+            log="$RUNNER_TEMP/historical-$key-gradle.log"
+            init=()
+            if ! grep -Fq 'useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28")' "$dir/settings.gradle.kts"; then
+              init=(-I "$root/scripts/current-destination-ksp-resolution.init.gradle")
+            fi
+            offline=()
+            if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
+              offline=(--offline)
+            fi
+            if ! (cd "$dir"; gradle "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
+              if [ "${#offline[@]}" -eq 1 ] &&
+                 python3 "$root/scripts/historical_offline_recovery.py" "$log"; then
+                echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
+                (cd "$dir"; gradle "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+              else
+                exit 1
+              fi
+            fi
+            cp "$dir/app/build/outputs/apk/debug/app-debug.apk" "$dest/app.apk"
+            cp "$dir/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" "$dest/test.apk"
+            aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+            "$aapt" dump badging "$dest/app.apk" | head -n 1 > "$dest/package.txt"
+            grep -F "versionCode='$version'" "$dest/package.txt"
+            printf 'commit=%s\nschema=%s\n' "$sha" "$schema" > "$dest/provenance.txt"
+            cat "$dest/package.txt" >> "$dest/provenance.txt"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$dest/app.apk" | grep 'certificate SHA-256 digest:' >> "$dest/provenance.txt"
+            git -C "$dir" diff --exit-code -- app/src/main core/domain/src/main app/build.gradle.kts
+            git worktree remove --force "$dir"
+          done < <(python3 scripts/historical_upgrade.py versions "${args[@]}")
+          (cd historical-apks; find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          test "$(grep 'certificate SHA-256 digest:' historical-apks/*/provenance.txt | cut -d: -f3- | sort -u | wc -l)" = 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: historical-test-apks-not-for-distribution
+          path: historical-apks/
+          if-no-files-found: error
+          retention-days: 3
+  upgrade:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    needs: build-versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.build-versions.outputs.matrix) }}
+    env:
+      PAIR_ID: ${{ matrix.id }}
+      ORIGIN: ${{ matrix.from }}
+      DESTINATION: ${{ matrix.to }}
+      ORIGIN_SCHEMA: ${{ matrix.schema }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: historical-test-apks-not-for-distribution
+          path: historical-apks
+      - uses: android-actions/setup-android@v4.0.3
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Provision Android emulator before any instrumentation
+        shell: bash
+        run: bash scripts/prepare_android_emulator.sh 35
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_historical_pair.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: historical-upgrade-${{ matrix.id }}
+          path: historical-results/
+          if-no-files-found: error

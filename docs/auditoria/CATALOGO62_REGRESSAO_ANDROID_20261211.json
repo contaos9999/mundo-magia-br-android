@@ -1,0 +1,375 @@
+{
+  "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+  "apiPass": {
+    "31": 16,
+    "33": 16,
+    "34": 16,
+    "35": 16
+  },
+  "total": 64,
+  "actualMethodsByApi": {
+    "31": [
+      "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+      "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+      "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+      "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields"
+    ],
+    "33": [
+      "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+      "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+      "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+      "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields"
+    ],
+    "34": [
+      "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+      "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+      "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+      "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields"
+    ],
+    "35": [
+      "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+      "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+      "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+      "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+      "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+      "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields"
+    ]
+  },
+  "previousRun": [
+    {
+      "artifact": 16557473952,
+      "sha256": "14cd853b78966ca4e148d5af182cf87a0a7b132af291fbeba21ec96fbaf2fb28",
+      "candidate": "6315b674271aeaaecf37385ec76715ac5a62a027",
+      "run": 48847799018,
+      "api": 33,
+      "methods": {
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated": -2,
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields": 0,
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage": 0,
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts": 0,
+        "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes": 0,
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit": 0,
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay": 0,
+        "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied": 0
+      },
+      "inputs": [
+        "678e9f6423d01add04e100026b470663e3081cf7661b1755738a42d9ab71f7ff  app-debug.apk",
+        "05a0151973fc1dea27c353a7a359383766facea92617bc20e2adbc161206fe1d  app-debug-androidTest.apk"
+      ],
+      "expected": [
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+        "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+        "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied"
+      ]
+    },
+    {
+      "artifact": 16556379057,
+      "sha256": "cba950e6acdcdfb0fae4f75dd443c984e44d3b7d580556d2624296070ab35b47",
+      "candidate": "6315b674271aeaaecf37385ec76715ac5a62a027",
+      "run": 48847799018,
+      "api": 35,
+      "methods": {
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated": -2,
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields": 0,
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage": 0,
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts": 0
+      },
+      "inputs": [
+        "678e9f6423d01add04e100026b470663e3081cf7661b1755738a42d9ab71f7ff  app-debug.apk",
+        "05a0151973fc1dea27c353a7a359383766facea92617bc20e2adbc161206fe1d  app-debug-androidTest.apk"
+      ],
+      "expected": [
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts"
+      ]
+    }
+  ],
+  "directedApi35": {
+    "artifact": 16459413432,
+    "digest": "sha256:405db2994b29d3c8a0454c4ef536f2bc63dfcc8c9dc02d7f332e9fcd613f1188",
+    "run": 48652294044,
+    "job": 149530642913,
+    "candidate": "c028655e45469812785df8d6bbdb677bf2f6c200",
+    "api": 35,
+    "methods": [
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+      "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+      "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+      "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+      "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene"
+    ]
+  },
+  "currentRun": [
+    {
+      "artifact": 16562233024,
+      "sha256": "fa5fcc23ed226c072485967812748afc09799aeca7747c4f020379a9c2ef491f",
+      "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+      "run": 48858981166,
+      "api": 31,
+      "methods": {
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated": 0,
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields": 0,
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage": 0,
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts": 0,
+        "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes": 0,
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit": 0,
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay": 0,
+        "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied": 0
+      },
+      "inputs": [
+        "f69fef95b3f982183ac45da34c90bee77817a1d88aff23c8196973128005b60e  app-debug.apk",
+        "842673c9a421069cd880a2d5bcca15d8e462882665116f3154a04996b4be45e1  app-debug-androidTest.apk"
+      ],
+      "expected": [
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+        "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+        "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied"
+      ]
+    },
+    {
+      "artifact": 16561667861,
+      "sha256": "085f0f4ae9f98a3cdcafe64adf1ca5e3cda9cfbab9c86027260e661f5c3b74ec",
+      "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+      "run": 48858981166,
+      "api": 35,
+      "methods": {
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated": 0
+      },
+      "inputs": [
+        "f69fef95b3f982183ac45da34c90bee77817a1d88aff23c8196973128005b60e  app-debug.apk",
+        "842673c9a421069cd880a2d5bcca15d8e462882665116f3154a04996b4be45e1  app-debug-androidTest.apk"
+      ],
+      "expected": [
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated"
+      ]
+    },
+    {
+      "artifact": 16561054159,
+      "sha256": "2ff2c97e4d293ef8ab81c0e1c3b4ca7fea6d4e081fc0ce8a8859ed32b714372a",
+      "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+      "run": 48858981166,
+      "api": 33,
+      "methods": {
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated": 0
+      },
+      "inputs": [
+        "f69fef95b3f982183ac45da34c90bee77817a1d88aff23c8196973128005b60e  app-debug.apk",
+        "842673c9a421069cd880a2d5bcca15d8e462882665116f3154a04996b4be45e1  app-debug-androidTest.apk"
+      ],
+      "expected": [
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated"
+      ]
+    },
+    {
+      "artifact": 16560974237,
+      "sha256": "d3e8f73ca39f0e67a287ee507f2e98afb9a9bfd70122390381a1d388b8be6d35",
+      "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+      "run": 48858981166,
+      "api": 34,
+      "methods": {
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated": 0,
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider": 0,
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields": 0,
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure": 0,
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId": 0,
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage": 0,
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts": 0,
+        "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes": 0,
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit": 0,
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay": 0,
+        "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied": 0
+      },
+      "inputs": [
+        "f69fef95b3f982183ac45da34c90bee77817a1d88aff23c8196973128005b60e  app-debug.apk",
+        "842673c9a421069cd880a2d5bcca15d8e462882665116f3154a04996b4be45e1  app-debug-androidTest.apk"
+      ],
+      "expected": [
+        "br.com.mundomagia.app.OfflineMaterialTest#catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+        "br.com.mundomagia.app.OfflineMaterialTest#simulatedGestureThroughRealPolicyAndFakeEffectPort",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#m14NarrationRejectsInvalidAbsentOldAndRevokedContextBeforeProvider",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput",
+        "br.com.mundomagia.app.Phase02PrivacyMaterialTest#persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",
+        "br.com.mundomagia.app.CanonicalSpellVisualFeedbackTest#everyCanonicalIdHasItsOwnAccessibleFeedbackAndRestrictedSpellsOnlyIdentify",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#authorizationConflictIsolationAndStableBackupId",
+        "br.com.mundomagia.app.PersonalSpellStorageTest#actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+        "br.com.mundomagia.app.LocalDatabaseTest#preservesVersionOneProfileAndIsolatesAttempts",
+        "br.com.mundomagia.app.PersonalCatalogueIntegrationTest#catalogue62DormantPersonalAndRetiredFavoritesSurviveBackupWithoutBlockingValidPersonalScene",
+        "br.com.mundomagia.app.LocalGestureContinuationJourneyTest#consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+        "br.com.mundomagia.app.CatalogueLumosJourneyTest#explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+        "br.com.mundomagia.app.GestureGameJourneyTest#quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied"
+      ]
+    }
+  ],
+  "sharedApks": {
+    "digest": "sha256:e917b22b5b291cb92bbd86db1b7072825f2a06fc9d72abbff177ae1440f8928a",
+    "id": 16561977621,
+    "run": 48858981166,
+    "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+    "apks": {
+      "app-debug.apk": "f69fef95b3f982183ac45da34c90bee77817a1d88aff23c8196973128005b60e",
+      "app-debug-androidTest.apk": "842673c9a421069cd880a2d5bcca15d8e462882665116f3154a04996b4be45e1"
+    },
+    "pin": {
+      "producer_run": 48528013129,
+      "producer_job": 149087883482,
+      "producer_head": "2b8c7caff68701339c580cbd355bdfc621674edf",
+      "producer_checkout": "bf4d7ae3a6da6d56086695e3c440bae99efa24b6",
+      "artifact": 16395673115,
+      "sha256": "9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca",
+      "native_recompiled": false,
+      "new_material_pass": false
+    }
+  },
+  "visual": {
+    "artifact": 16561467532,
+    "sha256": "7ee3d7ea3c65c3866cfba6d60b0ae051fb73bfebfd4a6b2c374921e545714f10",
+    "candidate": "0b3986416f248b5b0c238ee76ceb4aa79a4be4e9",
+    "run": 48857549595,
+    "api": 35,
+    "methods": {
+      "br.com.mundomagia.app.MainNavigationTest#returningHomeStopsSimulationAndKeepsEmergencyStopReachable": 0,
+      "br.com.mundomagia.app.MainNavigationTest#homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable": 0
+    },
+    "inputs": [
+      "3a0d8eaa2fd562e351bcf4b7027b942ec44194ecd3172bdae9543ea0693148c9  app-debug-androidTest.apk",
+      "f35526c81de42b96c04948cce88fb03f466c0529b30a037f31d7c67e28aea206  app-debug.apk"
+    ],
+    "expected": [
+      "br.com.mundomagia.app.MainNavigationTest#homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable",
+      "br.com.mundomagia.app.MainNavigationTest#returningHomeStopsSimulationAndKeepsEmergencyStopReachable"
+    ]
+  },
+  "visualContrastInherited": {
+    "artifact": 16556614857,
+    "sha256": "d997debce42d5128cfaa3fc3c70e66c1ea61d9467f8960080bd73aba56c5a432",
+    "candidate": "a7599b4e60459763060aa9f10e35c2ca86310287",
+    "run": 48849875684,
+    "api": 35,
+    "methods": {
+      "br.com.mundomagia.app.MainNavigationTest#returningHomeStopsSimulationAndKeepsEmergencyStopReachable": -2,
+      "br.com.mundomagia.app.MainNavigationTest#homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable": 0,
+      "br.com.mundomagia.app.EssentialContractMaterialTest#essentialProductionPaletteMeetsContrastForCoreTextAndControls": 0
+    },
+    "inputs": [
+      "b87029ac88251f2370067d150d316848d49438aa44443067b0ff4120d0a0d58e  app-debug-androidTest.apk",
+      "6614513e271bb3f654c2ac2e7b6f82c94ba46d9cd075e69e6beafb7fc8e192bc  app-debug.apk"
+    ],
+    "expected": [
+      "br.com.mundomagia.app.MainNavigationTest#homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable",
+      "br.com.mundomagia.app.MainNavigationTest#returningHomeStopsSimulationAndKeepsEmergencyStopReachable",
+      "br.com.mundomagia.app.EssentialContractMaterialTest#essentialProductionPaletteMeetsContrastForCoreTextAndControls"
+    ]
+  }
+}

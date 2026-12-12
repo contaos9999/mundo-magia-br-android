@@ -1,0 +1,15 @@
+// CI-only resolution of the identical module referenced by the historical KSP marker POM.
+// No historical code, dependency version, or signing identity is modified.
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        mavenCentral {
+            name = 'HistoricalKspCentral'
+            content { includeGroup('com.google.devtools.ksp') }
+        }
+    }
+    settings.pluginManagement.resolutionStrategy.eachPlugin {
+        if (requested.id.id == 'com.google.devtools.ksp' && requested.version == '2.0.21-1.0.28') {
+            useModule('com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28')
+        }
+    }
+}

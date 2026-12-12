@@ -1,0 +1,3 @@
+# V1.0 — prévia independente
+
+Branch descendente da V0.1 F04 para desenvolver sem aguardar hardware. M01: criar, editar, selecionar perfis locais com lateralidade e progresso separado, encerrando sessão anterior. M06: catálogo parcial de seis verbetes editoriais próprios, pesquisa e dificuldade; ainda não é a meta 52, sem favoritos/gestos oficiais/áudio. M07: treino por fixtures sintéticas e persistência de tentativas por perfil, sem comandos físicos. M15: núcleo de fusão temporal de candidatos tipados, isolamento por perfil/sessão/origem e bloqueio de narração/replay; não está ligado a microfone, não comprova voz PT-BR. Sem gravações ou serviço externo. Não habilita automação residencial. Sem certificação V1.0.

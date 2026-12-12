@@ -1,0 +1,347 @@
+package br.com.mundomagia.app
+
+import android.Manifest
+import android.os.Bundle
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import br.com.mundomagia.domain.*
+import java.util.UUID
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+
+private enum class MagicSection(val title: String) {
+    WAND("Varinha e caixa"),
+    SCHOOL("Perfis, livro e escola"),
+    MULTIPLAYER("Sala privada"),
+    HOME("Casa encantada"),
+    ADVENTURE_SCENES("Cena opcional da aventura"),
+    TV("Televisões"),
+    VISUAL("Efeitos e realidade aumentada"),
+    SETTINGS("Configurações e diagnóstico"),
+}
+
+class MainActivity: androidx.fragment.app.FragmentActivity() {
+    private lateinit var lab: BleLab
+    private var stopEpoch by mutableIntStateOf(0)
+    private val protectedSessions=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
+    private lateinit var speech:LocalSpeechLab
+    private lateinit var pinVault:ParentPinVault
+    private var nativeHome:NativeHomeLightAccess?=null
+    private val policy=SessionPolicy()
+    private val fake=SimulatedWand()
+    private lateinit var preferenceStore: LocalPreferencesStore
+    private var preferences by mutableStateOf(LocalPreferences())
+    private var preferencesReady by mutableStateOf(false)
+    private var audioProfileId:String?=null
+    private var audioProfilePreferences:ProfilePracticePreferences?=null
+    private var audioProfileJob:kotlinx.coroutines.Job?=null
+    private fun featurePolicy()=protectedSessions.settingsPolicy(if(preferencesReady)PreferencesSchema.VERSION else null,preferences.takeIf{preferencesReady})
+    private var saving by mutableStateOf(false)
+    private var preferenceStatus by mutableStateOf("Carregando configurações...")
+    private var exportStatus by mutableStateOf("Nenhum relatório exportado")
+    private var pendingReport: String? by mutableStateOf(null)
+    private var pendingReportUri:android.net.Uri? by mutableStateOf(null)
+    private var diagnosticWriting by mutableStateOf(false)
+    private var tone: ToneGenerator?=null
+    private val exportDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
+        if(uri==null||pendingReport==null){
+            pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"
+        }else{
+            pendingReportUri=uri
+            exportStatus="Destino selecionado. Confirme a exportação dentro do aplicativo."
+        }
+    }
+    private var syntheticCalibration:MotionCalibration? by mutableStateOf(null)
+    private var session: String? by mutableStateOf(null)
+    private var result by mutableStateOf("Nenhuma tentativa")
+    private var emergencyStatus by mutableStateOf<String?>(null)
+    private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
+        result=if(lab.hasPermissions())"Permissões concedidas. Toque novamente para buscar." else "Permissões Bluetooth negadas"
+    }
+    override fun onCreate(savedInstanceState: Bundle?){
+        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
+        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
+        setContent {
+            var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
+            var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+            var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
+            fun selectProfile(next:String?) {
+                val changed=protectedSessions.securityContext().profileId!=next
+                if(changed){
+                    pendingReport=null;pendingReportUri=null
+                    val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this@MainActivity),::closeLocalSessions)
+                    if(!stopped.local||!stopped.schedule){
+                        emergencyStatus="Troca de perfil recusada: revogação não confirmada. Confira os equipamentos e a programação."
+                        selectedProfileId=protectedSessions.securityContext().profileId
+                        adventureStoryId=null
+                        return
+                    }
+                    stopEpoch=protectedSessions.bindProfile(next)
+                }
+                if(changed||audioProfileId!=next||(next!=null&&audioProfilePreferences==null&&audioProfileJob?.isActive!=true))loadProfileAudio(next)
+                if (selectedProfileId != next) adventureStoryId = null
+                selectedProfileId=next
+            }
+            // Synchronize the restored selection, including activity recreation.
+            SideEffect {
+                if(protectedSessions.securityContext().profileId!=selectedProfileId)selectProfile(selectedProfileId)
+            }
+            fun open(next: MagicSection?) {
+                stopAll()
+                section = next
+            }
+
+            fun goBack() = open(if (section == MagicSection.ADVENTURE_SCENES) MagicSection.SCHOOL else null)
+
+            BackHandler(enabled = section != null) { goBack() }
+            MaterialTheme(colorScheme = essentialColorScheme()) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.safeDrawingPadding().padding(20.dp)) {
+                        AccessibleEmergencyStop(::emergencyStop)
+                        emergencyStatus?.let {
+                            Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        }
+                        val current = section
+                        if (current != null) {
+                            OutlinedButton(onClick = ::goBack) {
+                                Text(if (current == MagicSection.ADVENTURE_SCENES) "Voltar à aventura" else "Voltar ao início")
+                            }
+                        }
+                        key(current) {
+                            Column(
+                                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                AccessibleSectionTitle(current?.title ?: "Mundo Magia BR")
+                                when (current) {
+                                    null -> {
+                                        for (item in MagicSection.entries.filterNot { it == MagicSection.ADVENTURE_SCENES }) {
+                                            OutlinedButton(
+                                                onClick = { open(item) },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                            ) { Text(item.title) }
+                                        }
+                                    }
+                                    MagicSection.WAND -> {
+                                        Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
+                                        Text(lab.state)
+                                        if (lab.diagnostics.reconnectAttempts > 0) {
+                                            Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
+                                        }
+                                        for ((cause, total) in lab.diagnostics.failures) {
+                                            Text("${cause.title}: $total")
+                                        }
+                                        lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
+                                        if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
+                                        OutlinedButton(onClick=lab::requestDisconnect){Text("Desconectar")}
+                                        lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                                        HorizontalDivider()
+                                        CasterPanel(lab.caster,pinVault,stopEpoch,speech)
+                                    }
+                                    MagicSection.SCHOOL -> {
+                                        AccessibleSectionTitle("Simulador isolado",large=true)
+                                        Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
+                                        Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
+                                        for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+                                        OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
+                                        Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                                        key(stopEpoch){VirtualCasterPanel()}
+                                        LocalSpeechPanel(speech)
+                                        HorizontalDivider()
+                                        IndependentV1Panel(
+                                            ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
+                                            selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
+                                            onProfilePreferences=::acceptProfileAudio,
+                                            adventureStoryId = adventureStoryId,
+                                            onOpenAdventureScenes = { storyId ->
+                                                adventureStoryId = storyId
+                                                open(MagicSection.ADVENTURE_SCENES)
+                                            },
+                                        )
+                                    }
+                                    MagicSection.MULTIPLAYER -> {
+                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile)
+                                        HorizontalDivider()
+                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech){
+                                            permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
+                                        }
+                                        HorizontalDivider()
+                                        PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions)
+                                    }
+                                    MagicSection.HOME -> {
+                                        VirtualHomePanel(::stopAll,protectedSessions,stopEpoch)
+                                        HorizontalDivider()
+                                        HomeIntegrationPanel(pinVault,stopEpoch,protectedSessions,::stopAll)
+                                        HorizontalDivider()
+                                        ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                        HorizontalDivider()
+                                        ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        HorizontalDivider()
+                                        MatterCommissionPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        HorizontalDivider()
+                                        IndependentMatterPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        HorizontalDivider()
+                                        EmbeddedMatterPanel(pinVault, protectedSessions, stopEpoch, ::stopAll)
+                                        HorizontalDivider()
+                                        NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        HorizontalDivider()
+                                        LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                    }
+                                    MagicSection.ADVENTURE_SCENES -> {
+                                        ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                    }
+                                    MagicSection.TV -> {
+                                        NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        HorizontalDivider()
+                                        LgWakePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        HorizontalDivider()
+                                        AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                    }
+                                    MagicSection.VISUAL -> {
+                                        LocalVisualPanel(::stopAll, protectedSessions, arEnabled = featurePolicy().motion)
+                                        HorizontalDivider()
+                                        if(featurePolicy().motion){
+                                            CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)
+                                        }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
+                                    }
+                                    MagicSection.SETTINGS -> {
+                                        ParentPinSetupPanel(pinVault,::stopAll)
+                                        HorizontalDivider()
+                                        PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
+                                        HorizontalDivider()
+                                        AccessibleSectionTitle("Diagnóstico técnico",large=true)
+                                        Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
+                                        Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
+                                        OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")}
+                                        if(pendingReportUri!=null){
+                                            Button(enabled=!diagnosticWriting,onClick={confirmDiagnosticExport()}){Text("Confirmar gravação do diagnóstico")}
+                                            OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar diagnóstico")}
+                                        }
+                                        Text(exportStatus)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun effectiveAudioAllowed()=ProfileAudioPolicy.allows(featurePolicy().audio,
+        protectedSessions.securityContext().profileId,audioProfileId,audioProfilePreferences)
+    private fun refreshAudioPolicy(){speech.applyPreferences(preferences.takeIf{effectiveAudioAllowed()})}
+    private fun loadProfileAudio(id:String?){
+        audioProfileJob?.cancel()
+        audioProfileId=id;audioProfilePreferences=null
+        refreshAudioPolicy() // A new or unavailable profile remains silent until its data is validated.
+        if(id==null)return
+        val original=protectedSessions.securityContext()
+        audioProfileJob=lifecycleScope.launch{
+            try{
+                val repo=ProfilePracticeRepository(LocalDatabase.get(this@MainActivity),ProfilePracticeStore(this@MainActivity))
+                val value=repo.read(id){original.profileId==id&&protectedSessions.decisionForLocalContext(original)==PolicyDecision.LOCAL_ONLY}
+                if(audioProfileId==id&&original.profileId==id&&protectedSessions.decisionForLocalContext(original)==PolicyDecision.LOCAL_ONLY){
+                    audioProfilePreferences=value;refreshAudioPolicy()
+                }
+            }catch(e:CancellationException){throw e}catch(_:Exception){/* Keep the selected profile silent. */}
+        }
+    }
+    private fun acceptProfileAudio(id:String,value:ProfilePracticePreferences,original:SecurityContext){
+        if(audioProfileId!=id||original.profileId!=id||protectedSessions.decisionForLocalContext(original)!=PolicyDecision.LOCAL_ONLY)return
+        audioProfileJob?.cancel()
+        audioProfilePreferences=value;refreshAudioPolicy()
+    }
+
+    private fun simulate(gesture:LabGesture,contacts:Boolean=true){
+        speech.stop()
+        val id=session?:return
+        val t=SystemClock.elapsedRealtime();val trace=TrajectoryRecognizer.fixture(gesture,"local",t,contacts)
+        val candidate=TrajectoryRecognizer.recognize(trace,syntheticCalibration,t,preferences.sensitivity.minConfidence)
+        val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
+        val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
+        result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
+        if(fake.lastEffect!=null && effectiveAudioAllowed()){
+            val volume=AudioSafetyPolicy.allowedPercent(pinVault.audioCeiling(),20)
+            if(volume>0)try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,volume);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}
+        }
+        fake.stop()
+    }
+    private fun savePreferences(next:LocalPreferences){
+        if(!preferencesReady || saving)return
+        saving=true
+        if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound))stopAll()
+        lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;refreshAudioPolicy();preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
+    }
+    internal fun prepareDiagnosticExport(mode: DiagnosticMode): String? {
+        val c = lab.caster
+        val report = DiagnosticReport.create(mode, Build.VERSION.SDK_INT, c.kind, c.subscribed, c.batteryPercent,
+            c.firmware, lab.lastScanError, lab.lastGattStatus)
+        return DiagnosticEnvelope.encodeAuthorized(report, protectedSessions, protectedSessions.securityContext())
+    }
+
+    private fun exportReport(mode:DiagnosticMode){
+        if(pendingReport!=null)return
+        val raw=prepareDiagnosticExport(mode)
+        if(raw==null){exportStatus="Contexto de diagnóstico indisponível";return}
+        pendingReport=raw
+        try{exportDocument.launch("mundo-magia-diagnostico.json")}catch(_:Exception){
+            pendingReport=null;pendingReportUri=null;exportStatus="Seletor indisponível"
+        }
+    }
+    private fun confirmDiagnosticExport(){
+        val report=pendingReport?:return
+        val uri=pendingReportUri?:return
+        if(diagnosticWriting)return
+        pendingReport=null;pendingReportUri=null;diagnosticWriting=true
+        val security=protectedSessions.securityContext()
+        lifecycleScope.launch{
+            try{
+                val ok=withContext(Dispatchers.IO){
+                    check(protectedSessions.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)
+                    contentResolver.openOutputStream(uri,"wt")?.use{
+                        DiagnosticEnvelope.writeAuthorized(it,report,protectedSessions,security)
+                    }?:false
+                }
+                exportStatus=if(ok)"Relatório sanitizado salvo" else "Gravação não confirmada; confira o destino."
+            }catch(e:CancellationException){throw e}catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
+            finally{diagnosticWriting=false}
+        }
+    }
+    private fun emergencyStop() {
+        pendingReport=null;pendingReportUri=null
+        val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this),::closeLocalSessions)
+        emergencyStatus=when{
+            stopped.local&&stopped.schedule->"Sessões encerradas. Confira se os efeitos físicos cessaram."
+            !stopped.schedule->"Revogação da programação não confirmada; confira os equipamentos."
+            else->"Programação revogada; encerramento de uma sessão local não confirmado."
+        }
+    }
+    private fun stopAll(){closeLocalSessions(protectedSessions.revokeAll())}
+    private fun closeLocalSessions(epoch:Int){stopEpoch=epoch;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    /** Read-only virtual evidence of acquisition ownership, not a hardware energy measurement. */
+    internal fun essentialAcquisitionIdle()=lab.acquisitionIdle()&&speech.acquisitionIdle()&&tone==null
+    override fun onStop(){stopAll();super.onStop()}
+    override fun onDestroy(){speech.close();super.onDestroy()}
+}
