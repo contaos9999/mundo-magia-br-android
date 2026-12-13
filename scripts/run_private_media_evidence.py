@@ -16,6 +16,7 @@ from private_media_receipt import (APIS, ARCHIVES, APP, MATTER_SDK_SUMS, PIN_CHE
 from run_catalogue62_private_lab import APP as PACKAGE, TEST, parse as spell_results
 from verify_packaged_narration import verify
 from verify_pin_kdf import verify as verify_pin
+from run_opencaster_material import validate_archive as validate_opencaster_archive, run_stage as run_opencaster_stage
 
 
 def run(*args, env=None):
@@ -52,6 +53,9 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("narration", "spells", "pin", "matter-sdk", "results", "out"):
         p.add_argument("--" + name, type=Path, required=True)
+    p.add_argument("--opencaster", type=Path, help="Authorized local ZIP; supplemental material stage")
+    p.add_argument("--opencaster-sha256", help="Independently adjudicated full archive hash")
+    p.add_argument("--opencaster-media-count", type=int, help="Adjudicated routed file count")
     p.add_argument("--base", required=True)
     p.add_argument("--checkout", required=True, help="Exact PR head checkout to test")
     p.add_argument("--head", required=True, help="Exact PR head associated with the tested tree")
@@ -71,6 +75,11 @@ def main():
             resolved = path.resolve()
             require(not resolved.is_relative_to(repo), "Keep private inputs and receipts outside the worktree")
             setattr(a, name, resolved)
+    require(all(x is None for x in (a.opencaster, a.opencaster_sha256, a.opencaster_media_count)) or
+            all(x is not None for x in (a.opencaster, a.opencaster_sha256, a.opencaster_media_count)),
+            "Provide all three OpenCaster inputs or none")
+    if a.opencaster is not None:
+        validate_opencaster_archive(a.opencaster, a.opencaster_sha256, a.opencaster_media_count)
     a.results.mkdir(mode=0o700)
     require(digest(a.narration) == ARCHIVES["narration"] and digest(a.spells) == ARCHIVES["spells"], "Unapproved media")
     pin_checkout = verify_pin(a.pin)
@@ -152,6 +161,16 @@ def main():
                 staged["spells"] = {"api": 35, "instrumentation": hashlib.sha256(log).hexdigest(),
                     "metrics": hashlib.sha256(tagged.encode()).hexdigest(),
                     "methods": [APP+"PrivateSpellAudioMaterialTest#all62ApprovedRecordingsFollowValidatedLocalGestureExactlyOnceOffline"]}
+                if a.opencaster is not None:
+                    proof = run_opencaster_stage(serial, a.opencaster, a.opencaster_sha256,
+                                                 a.opencaster_media_count, a.results)
+                    require(digest(app) == apk_hashes["debug"] and digest(test) == apk_hashes["test"],
+                            "APK changed during OpenCaster proof")
+                    # No schema-1 signed PASS is conferred on the supplemental scope.
+                    proof.update(head=head, base=a.base, tree=tree, checkout=checkout,
+                                 debug=apk_hashes["debug"], test=apk_hashes["test"])
+                    with (a.results / "opencaster-evidence.json").open("xb") as output:
+                        output.write(canonical(proof) + b"\n")
                 adb(serial, "uninstall", TEST)
                 adb(serial, "uninstall", PACKAGE)
             finally:
