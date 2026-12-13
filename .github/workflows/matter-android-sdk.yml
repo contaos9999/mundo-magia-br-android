@@ -404,6 +404,7 @@ jobs:
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
         env:
           MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_OPENCASTER_RECEIPT_POLICY: ${{ vars.MMB_OPENCASTER_RECEIPT_POLICY }}
           MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
         shell: bash
         run: |

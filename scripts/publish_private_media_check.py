@@ -13,6 +13,7 @@ import urllib.error
 import urllib.request
 
 from private_media_receipt import MAX_BYTES, REPO, canonical, fingerprint, hex_value, require, verify
+from opencaster_receipt_scope import parse_policy
 
 CHECK = "MMBR / signed media receipts"
 SLUG = "mmbr-receipt-verification"
@@ -77,9 +78,10 @@ def pull_identity(pull, get):
     return head, base, tree, merge
 
 
-def publish(pull, raw, public_key, app_id, get, request):
+def publish(pull, raw, public_key, app_id, get, request, opencaster_policy=None):
+    require(opencaster_policy is not None, "Official check requires trusted expanded-scope policy")
     head, base, tree, merge = identity = pull_identity(pull, get)
-    verify(raw, public_key, head, base, tree, head)
+    verify(raw, public_key, head, base, tree, head, opencaster_policy)
     digest = hashlib.sha256(raw).hexdigest()
     path = f"/repos/{REPO}/check-runs"
     runs = get(f"/repos/{REPO}/commits/{merge}/check-runs?app_id={app_id}&per_page=100")
@@ -118,7 +120,11 @@ def main():
                         help="Expected fingerprint from trusted configuration, outside the PR")
     parser.add_argument("--pull", type=int, required=True)
     parser.add_argument("--receipt", type=Path, required=True)
+    parser.add_argument("--opencaster-policy", type=Path, required=True,
+                        help="Trusted configuration enrolled outside the candidate")
     args = parser.parse_args()
+    with args.opencaster_policy.open("rb") as source:
+        policy = parse_policy(source.read(16385))
     key = args.producer_public_key.read_bytes()
     require(fingerprint(key) == args.producer_fingerprint, "Producer key is not enrolled")
     require(args.pull > 0 and args.app_id > 0, "Invalid PR or App ID")
@@ -149,7 +155,7 @@ def main():
     require(installed["total_count"] == 1 and [r["full_name"] for r in installed["repositories"]] == [REPO],
             "Unexpected repository in the scoped token")
     print(publish(args.pull, raw, key, args.app_id, get,
-                  lambda path, payload, method: api(path, token, payload, method)))
+                  lambda path, payload, method: api(path, token, payload, method), policy))
 
 
 if __name__ == "__main__":

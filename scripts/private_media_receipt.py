@@ -11,6 +11,12 @@ import subprocess
 import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
+import sys
+
+# Python -I omits the script directory. Load the adjacent module from the
+# independently pinned verifier checkout, never from the current worktree.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from opencaster_receipt_scope import validate_scope, parse_policy, policy_from_env
 
 REPO = "contaos9999/mundo-magia-br-android"
 ARCHIVES = {
@@ -110,7 +116,8 @@ def verify_stage(stage, report):
     require(seen == methods(expected), "Missing required methods")
 
 
-def validate(receipt, head, base, tree, checkout):
+def validate(receipt, head, base, tree, checkout, opencaster_policy=None):
+    receipt = validate_scope(receipt, opencaster_policy)
     require(set(receipt) == {"schema", "repo", "head", "base", "tree", "checkout", "producer",
         "archives", "inputs", "apks", "stages", "build", "pinCheckout"}, "Unexpected receipt fields")
     require(receipt["schema"] == 1 and receipt["repo"] == REPO, "Wrong receipt schema or repository")
@@ -149,7 +156,7 @@ def sign(payload, key):
     return canonical({"receipt": payload, "signature": base64.b64encode(sig).decode("ascii")}) + b"\n"
 
 
-def verify(raw, pem, head, base, tree, checkout):
+def verify(raw, pem, head, base, tree, checkout, opencaster_policy=None):
     require(len(raw) <= MAX_BYTES, "Oversized receipt")
     envelope = json.loads(raw)
     require(set(envelope) == {"receipt", "signature"} and raw == canonical(envelope) + b"\n", "Invalid canonical receipt")
@@ -164,13 +171,13 @@ def verify(raw, pem, head, base, tree, checkout):
         result = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-rawin", "-inkey", files["key"],
             "-in", files["data"], "-sigfile", files["signature"]], capture_output=True)
         require(result.returncode == 0, "Invalid receipt signature")
-    validate(receipt, head, base, tree, checkout)
+    validate(receipt, head, base, tree, checkout, opencaster_policy)
     return receipt
 
 
 
 def signed_routine_observations(raw, pem, head, base, tree, api):
-    receipt = verify(raw, pem, head, base, tree, head)
+    receipt = verify(raw, pem, head, base, tree, head, policy_from_env())
     require(api in APIS, "Unsupported routine Android API")
     return {tuple(method.split("#", 1)): {"result": "PASS", "xml": "private-media-receipt.json",
                                           "sha256": row["xml"]}
@@ -188,10 +195,16 @@ def main():
     parser.add_argument("--checkout")
     parser.add_argument("--unsigned", type=Path)
     parser.add_argument("--signing-key", type=Path)
+    parser.add_argument("--opencaster-policy", type=Path, help="Trusted candidate-specific expanded-scope policy")
     args = parser.parse_args()
+    policy = None
+    if args.opencaster_policy:
+        with args.opencaster_policy.open("rb") as source:
+            policy = parse_policy(source.read(16385))
     if args.unsigned or args.signing_key:
         require(all((args.unsigned, args.signing_key, args.out, args.head, args.base, args.tree, args.checkout)),
                 "Signing requires explicit candidate identity and protected inputs")
+        require(policy is not None, "Production signing requires trusted expanded-scope policy")
         require(args.signing_key.stat().st_mode & 0o077 == 0, "Signing key must be owner-only")
         with args.unsigned.open("rb") as source:
             raw = source.read(MAX_BYTES + 1)
@@ -199,16 +212,16 @@ def main():
         result = json.loads(raw)
         require(raw == canonical(result) + b"\n" and "producer" not in result, "Invalid producer result")
         payload = {**result, "producer": fingerprint(pub_from_private(args.signing_key))}
-        validate(payload, args.head, args.base, args.tree, args.checkout)
+        validate(payload, args.head, args.base, args.tree, args.checkout, policy)
         signed = sign(payload, args.signing_key)
-        verify(signed, pub_from_private(args.signing_key), args.head, args.base, args.tree, args.checkout)
+        verify(signed, pub_from_private(args.signing_key), args.head, args.base, args.tree, args.checkout, policy)
         with args.out.open("xb") as output:
             output.write(signed)
         return
     if args.receipt or args.public_key or args.head or args.base or args.tree or args.checkout:
         require(all((args.receipt, args.public_key, args.head, args.base, args.tree, args.checkout)), "All offline verification inputs required")
         with args.receipt.open("rb") as source:
-            verify(source.read(MAX_BYTES + 1), args.public_key.read_bytes(), args.head, args.base, args.tree, args.checkout)
+            verify(source.read(MAX_BYTES + 1), args.public_key.read_bytes(), args.head, args.base, args.tree, args.checkout, policy)
         print("Signed receipt verified offline.")
         return
     require(args.out is not None, "Missing output path")
@@ -225,9 +238,9 @@ def main():
     official_tree = git("rev-parse", "HEAD^{tree}")
     actual_head_tree = git("rev-parse", head + "^{tree}")
     require(actual_head_tree == official_tree, "Official merge tree differs from the tested PR head")
-    verify(raw, pem, head, base, official_tree, head)
+    verify(raw, pem, head, base, official_tree, head, policy_from_env(required=True))
     args.out.write_bytes(raw)
-    print("Verified signed build, narration, spell and Matter receipts for the exact checkout tree.")
+    print("Verified signed build, narration, spell, Matter and supplemental OpenCaster receipts for the exact checkout tree.")
 
 
 if __name__ == "__main__":

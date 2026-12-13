@@ -6,6 +6,7 @@ import unittest
 import xml.etree.ElementTree as ET
 
 import private_media_receipt as media
+import opencaster_receipt_scope as scope
 import publish_private_media_check as publisher
 
 
@@ -96,6 +97,40 @@ class PrivateMediaReceiptTest(unittest.TestCase):
             media.junit(stage, self.root)
 
 
+    def expanded_fixture(self):
+        head, base, tree, _ = self.identity
+        policy = {"schema": 1, "head": head, "base": base, "tree": tree,
+                  "archive_sha256": "1" * 64, "manifest_sha256": scope.MANIFEST_PIN,
+                  "prior_report_sha256": "2" * 64, "decode_log_sha256": "3" * 64,
+                  "entries": 3, "manifest_files": 2, "routed_media": 2, "decoded_media": 2,
+                  "min_video_samples": 1, "min_audio_samples": 1}
+        evidence = {**{k: policy[k] for k in scope.HASHES},
+                    "policy_sha256": scope.sha(scope.canonical(policy)),
+                    "head": head, "base": base, "tree": tree, "checkout": head,
+                    "debug": self.payload["apks"]["debug"], "test": self.payload["apks"]["test"],
+                    "entries": 3, "routed_media": 2, "metadata_inspected": 2,
+                    "video_frame_samples": 1, "audio_progress_samples": 1, "import_elapsed_ms": 10,
+                    "instrumentation_sha256": "4" * 64, "metrics_sha256": "5" * 64,
+                    "method": scope.METHOD, "api": 35, "scope": "supplemental_unsigned"}
+        return {**self.payload, "schema": 2, "checkout": head, "opencaster": evidence}, policy
+
+    def test_signed_expanded_scope_cannot_downgrade_or_skip_original_stages(self):
+        payload, policy = self.expanded_fixture()
+        head, base, tree, _ = self.identity
+        signed = media.sign(payload, self.key)
+        self.assertEqual(payload, media.verify(signed, self.pub, head, base, tree, head, policy))
+        with self.assertRaises(ValueError):
+            media.verify(signed, self.pub, head, base, tree, head)
+        old = media.sign({**self.payload, "checkout": head}, self.key)
+        with self.assertRaises(ValueError):
+            media.verify(old, self.pub, head, base, tree, head, policy)
+        changed = copy.deepcopy(payload)
+        del changed["stages"]["matter"]
+        with self.assertRaises(ValueError):
+            media.verify(media.sign(changed, self.key), self.pub, head, base, tree, head, policy)
+        with self.assertRaises(ValueError):
+            media.verify(signed, self.pub, head, base, tree, head, {**policy, "archive_sha256": "e" * 64})
+
     def test_independent_check_requires_exact_signed_tree_and_is_idempotent(self):
         head, base, tree, _ = self.identity
         merge = "f" * 40
@@ -118,18 +153,23 @@ class PrivateMediaReceiptTest(unittest.TestCase):
             checks.update(total_count=1, check_runs=[result])
             return result
 
-        signed = media.sign({**self.payload, "checkout": head}, self.key)
+        payload, policy = self.expanded_fixture()
+        signed = media.sign(payload, self.key)
+        old = media.sign({**self.payload, "checkout": head}, self.key)
         invalid = signed.replace(b'"lintDebug":true', b'"lintDebug":null')
+        for raw in (invalid, old):
+            with self.assertRaises(ValueError):
+                publisher.publish(27, raw, self.pub, 123, reads.__getitem__, request, policy)
         with self.assertRaises(ValueError):
-            publisher.publish(27, invalid, self.pub, 123, reads.__getitem__, request)
+            publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request)
         self.assertFalse(writes)
-        result = publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request)
+        result = publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request, policy)
         self.assertEqual("https://github.com/check", result)
-        self.assertEqual(result, publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request))
+        self.assertEqual(result, publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request, policy))
         self.assertEqual([(path + "/check-runs", "POST")], writes)
         merges["tree"]["sha"] = "e" * 40
         with self.assertRaisesRegex(ValueError, "tree and parents"):
-            publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request)
+            publisher.publish(27, signed, self.pub, 123, reads.__getitem__, request, policy)
         self.assertEqual(1, len(writes))
 
 

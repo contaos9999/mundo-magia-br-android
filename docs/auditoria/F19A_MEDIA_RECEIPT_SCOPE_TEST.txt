@@ -1,0 +1,11 @@
+test_expanded_scope_rejects_downgrade_and_missing_policy (test_opencaster_receipt_scope.OpenCasterReceiptScopeTest.test_expanded_scope_rejects_downgrade_and_missing_policy) ... ok
+test_full_binding_and_historical_projection (test_opencaster_receipt_scope.OpenCasterReceiptScopeTest.test_full_binding_and_historical_projection) ... ok
+test_no_failed_routed_media_or_relabelled_proof (test_opencaster_receipt_scope.OpenCasterReceiptScopeTest.test_no_failed_routed_media_or_relabelled_proof) ... ok
+test_policy_requires_exact_fields_and_independent_hashes (test_opencaster_receipt_scope.OpenCasterReceiptScopeTest.test_policy_requires_exact_fields_and_independent_hashes) ... ok
+test_prior_inventory_and_logs_cannot_be_replaced (test_opencaster_receipt_scope.OpenCasterReceiptScopeTest.test_prior_inventory_and_logs_cannot_be_replaced) ... ok
+test_wrong_candidate_archive_apk_and_coverage_rejected (test_opencaster_receipt_scope.OpenCasterReceiptScopeTest.test_wrong_candidate_archive_apk_and_coverage_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.008s
+
+OK
