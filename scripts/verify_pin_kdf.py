@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 ABIS={"armeabi-v7a":(1,40),"arm64-v8a":(2,183),"x86":(1,3),"x86_64":(2,62)}
 LIBS={f"jni/{abi}/libmmb_pin_kdf.so" for abi in ABIS}
+APK_ABIS={"conventional":frozenset(ABIS),"matter":frozenset(("arm64-v8a","x86_64")),"matter-virtual":frozenset(("x86_64",))}
 LICENSE="notices/META-INF/MMBR-OPENSSL-LICENSE.txt"
 FILES=LIBS|{LICENSE}
 REPORTS={f"elf-{abi}.txt" for abi in ABIS}
@@ -52,7 +53,9 @@ def verify_elf(raw,abi):
                     row[offset_index]%align==row[virtual_index]%align,"ELF load segment not 16KiB aligned")
     require(loads>0,"no ELF load segments")
 
-def verify(out,expected_checkout=None,apk=None):
+def verify(out,expected_checkout=None,apk=None,apk_mode="conventional"):
+    require(apk_mode in APK_ABIS,"unknown APK mode")
+    require(apk is not None or apk_mode=="conventional","APK mode requires APK")
     require(out.is_dir() and not out.is_symlink(),"native bundle absent")
     paths=list(out.rglob("*"))
     require(not any(p.is_symlink() for p in paths),"symlink in bundle")
@@ -75,8 +78,9 @@ def verify(out,expected_checkout=None,apk=None):
         require("BIND_NOW" in report,"missing immediate binding")
     if apk is not None:
         with zipfile.ZipFile(apk) as z:
-            expected={p.replace("jni/","lib/",1) for p in LIBS}
-            require({p for p in z.namelist() if p.endswith("/libmmb_pin_kdf.so")}==expected,"APK native ABI mismatch")
+            expected={f"lib/{abi}/libmmb_pin_kdf.so" for abi in APK_ABIS[apk_mode]}
+            actual=[p for p in z.namelist() if p.endswith("/libmmb_pin_kdf.so")]
+            require(set(actual)==expected and len(actual)==len(expected),"APK native ABI mismatch: "+apk_mode)
             for p in expected:
                 require(hashlib.sha256(z.read(p)).hexdigest()==sums[p.replace("lib/","jni/",1)],"APK native bytes changed")
             require(z.read("META-INF/MMBR-OPENSSL-LICENSE.txt")== (out/LICENSE).read_bytes(),"APK license missing or changed")
@@ -88,9 +92,10 @@ if __name__=="__main__":
     parser.add_argument("--record",action="store_true")
     parser.add_argument("--checkout")
     parser.add_argument("--apk",type=Path)
+    parser.add_argument("--apk-mode",choices=sorted(APK_ABIS),default="conventional")
     args=parser.parse_args()
     if args.record:
         p=args.out/"provenance.json"
         require(not p.exists(),"refuse replacing native provenance")
         p.write_text(json.dumps({**inputs(),"checkout":checkout()},sort_keys=True)+"\n")
-    print("Verified native PIN source/ABIs:",verify(args.out,args.checkout,args.apk))
+    print("Verified native PIN source/ABIs:",verify(args.out,args.checkout,args.apk,args.apk_mode))
