@@ -13,7 +13,8 @@ import zipfile
 from prepare_private_narration import restore
 from private_media_receipt import (APIS, ARCHIVES, APP, MATTER_SDK_SUMS, PIN_CHECKOUT, PIN_SUMS,
                                   stage_methods, canonical, digest, git, junit, require, validate)
-from run_catalogue62_private_lab import APP as PACKAGE, TEST, parse as spell_results
+from run_catalogue62_private_lab import APP as PACKAGE, TEST
+from verify_spell_evidence import trusted_ids, verify_spell_logs
 from verify_packaged_narration import verify
 from verify_pin_kdf import verify as verify_pin
 from run_opencaster_material import validate_archive as validate_opencaster_archive, run_stage as run_opencaster_stage
@@ -163,8 +164,8 @@ def main():
                 tagged = adb(serial, "logcat", "-d", "-s", "MMBR62_PRIVATE:I", "*:S", capture=True)
                 with zipfile.ZipFile(a.spells) as archive:
                     ids = {Path(n).stem for n in archive.namelist() if re.fullmatch(r"spell_audio/[a-z_]+\.ogg", n)}
-                require("INSTRUMENTATION_CODE: -1" in log.decode() and
-                        spell_results(tagged, ids, log.decode())["private_instrumentation_pass"], "62-sound proof failed")
+                require(ids == trusted_ids(), "Private sounds differ from the canonical catalogue")
+                verify_spell_logs(log, tagged.encode(), ids)
                 (a.results / "spells-instrumentation.txt").write_bytes(log)
                 (a.results / "spells-metrics.txt").write_text(tagged)
                 staged["spells"] = {"api": 35, "instrumentation": hashlib.sha256(log).hexdigest(),

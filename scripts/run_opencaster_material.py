@@ -20,7 +20,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def parse_instrumentation(text):
+def parse_instrumentation(text, expected_class=CLASS, expected_method=METHOD):
     # Associate identities with status bundles instead of accepting substrings
     # anywhere in the transcript. This is consistency checking, not provenance.
     statuses, result, bundle = [], [], {}
@@ -36,7 +36,7 @@ def parse_instrumentation(text):
             code = int(match[1])
             require(code in (0, 1), "Instrumentação incompleta ou reprovada")
             if code == 1 or "class" in bundle or "test" in bundle:
-                require(bundle.get("class") == CLASS and bundle.get("test") == METHOD,
+                require(bundle.get("class") == expected_class and bundle.get("test") == expected_method,
                         "Identidade de método divergente")
             require(all(bundle.get(k, "1") == "1" for k in ("numtests", "current")),
                     "Quantidade de testes divergente")

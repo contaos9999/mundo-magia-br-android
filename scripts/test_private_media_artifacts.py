@@ -10,6 +10,7 @@ import opencaster_receipt_scope as scope
 import private_media_receipt as receipt
 import private_media_artifacts as artifacts
 from run_opencaster_material import CLASS, METHOD, parse_proof
+from test_verify_spell_evidence import IDS, fixture
 
 
 class PrivateMediaArtifactsTest(unittest.TestCase):
@@ -51,8 +52,12 @@ class PrivateMediaArtifactsTest(unittest.TestCase):
             ET.ElementTree(suite).write(folder / "result.xml")
             self.original["stages"][stage] = {"api": api, "reports": receipt.junit(stage, folder, True)}
         self.original["stages"]["spells"] = {}
-        for name, field in (("spells-instrumentation.txt", "instrumentation"), ("spells-metrics.txt", "metrics")):
-            path = self.results / name; path.write_bytes(name.encode())
+        raw_spells, spell_metrics = fixture()
+        trusted = patch.object(artifacts, "trusted_ids", return_value=IDS)
+        trusted.start(); self.addCleanup(trusted.stop)
+        for name, field, content in (("spells-instrumentation.txt", "instrumentation", raw_spells),
+                                     ("spells-metrics.txt", "metrics", spell_metrics)):
+            path = self.results / name; path.write_bytes(content)
             self.original["stages"]["spells"][field] = artifacts.digest_file(path)
         self.policy = {"schema": 1, **{k: self.original[k] for k in scope.IDENTITY}, "archive_sha256": archive,
             "manifest_sha256": pin, "prior_report_sha256": artifacts.digest_file(self.prior),
@@ -106,6 +111,17 @@ class PrivateMediaArtifactsTest(unittest.TestCase):
         with self.assertRaises(ValueError): artifacts.preserve_apk(src, self.apks, "debug", "f" * 64)
         self.assertFalse(p.exists())
         artifacts.preserve_apk(src, self.apks, "debug", self.apk_hashes["debug"])
+        self.assertTrue(self.verify())
+
+    def test_rehashed_incomplete_spell_report_is_rejected(self):
+        path = self.results / "spells-metrics.txt"
+        raw = path.read_bytes()
+        path.write_bytes(b"\n".join(raw.splitlines()[1:]))
+        changed = copy.deepcopy(self.payload)
+        changed["stages"]["spells"]["metrics"] = artifacts.digest_file(path)
+        with self.assertRaisesRegex(ValueError, "Incomplete 62-sound"):
+            self.verify(changed)
+        path.write_bytes(raw)
         self.assertTrue(self.verify())
 
     def test_public_permissions_or_changed_summary_rejected(self):
