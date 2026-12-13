@@ -1,4 +1,4 @@
-name: F19A directed Matter KSP recovery
+name: F19A remaining virtual Matter interoperability
 on:
   push:
     branches: ['staging/mmbr-f19a-actions-bootstrap-01']
@@ -44,7 +44,7 @@ jobs:
           ref: cd62a46db5158e51ae21682bd2b30ca2e5bf974f
           path: abi-verifier-source
           persist-credentials: false
-      - name: Apply exact verifier delta and test ABI contracts
+      - name: Authenticate previously approved ABI verifier delta
         shell: bash
         run: |
           set -euo pipefail
@@ -52,61 +52,7 @@ jobs:
           cp abi-verifier-source/scripts/verify_pin_kdf.py scripts/verify_pin_kdf.py
           rm -rf abi-verifier-source
           test "$(git diff --name-only)" = scripts/verify_pin_kdf.py
-          python3 -m py_compile scripts/verify_pin_kdf.py
-          python3 - <<'PY'
-          import sys, tempfile, zipfile, hashlib, json
-          from pathlib import Path
-          from unittest.mock import patch
-          sys.path.insert(0,"scripts")
-          import verify_pin_kdf as v
-          assert v.APK_ABIS["conventional"] == frozenset(v.ABIS)
-          assert v.APK_ABIS["matter"] == {"arm64-v8a","x86_64"}
-          assert v.APK_ABIS["matter-virtual"] == {"x86_64"}
-          with tempfile.TemporaryDirectory() as td:
-              root=Path(td)/"bundle"
-              for name in v.SIGNED:
-                  p=root/name
-                  p.parent.mkdir(parents=True,exist_ok=True)
-                  p.write_bytes((b"license"*200) if name==v.LICENSE else (b"NEEDED [libc.so] BIND_NOW" if name in v.REPORTS else name.encode()))
-              (root/"provenance.json").write_text(json.dumps({**v.inputs(),"checkout":"a"*40}))
-              (root/"SHA256SUMS").write_text("".join(f"{v.digest(root/n)}  {n}\n" for n in sorted(v.SIGNED)))
-              apk=Path(td)/"fixture.apk"
-              def build(abis, corrupt=False, duplicate=False):
-                  with zipfile.ZipFile(apk,"w") as z:
-                      z.writestr("META-INF/MMBR-OPENSSL-LICENSE.txt",(root/v.LICENSE).read_bytes())
-                      for abi in sorted(abis):
-                          p=f"lib/{abi}/libmmb_pin_kdf.so"
-                          raw=(root/f"jni/{abi}/libmmb_pin_kdf.so").read_bytes()
-                          z.writestr(p,b"corrupt" if corrupt else raw)
-                          if duplicate:
-                              z.writestr(p,raw)
-              def reject(mode, expected):
-                  try:
-                      v.verify(root,apk=apk,apk_mode=mode)
-                  except ValueError as e:
-                      assert expected in str(e),str(e)
-                  else:
-                      raise AssertionError("invalid APK accepted")
-              # Synthetic fixtures isolate APK policy; real bundle ELF checks remain active in the laboratory.
-              with patch.object(v,"verify_elf"):
-                  for mode,abis in v.APK_ABIS.items():
-                      build(abis)
-                      v.verify(root,apk=apk,apk_mode=mode)
-                      build(abis,corrupt=True)
-                      reject(mode,"APK native bytes changed")
-                      build(abis,duplicate=True)
-                      reject(mode,"APK native ABI mismatch")
-                  build(v.APK_ABIS["matter"])
-                  reject("conventional","APK native ABI mismatch")
-                  build(v.APK_ABIS["conventional"])
-                  reject("matter","APK native ABI mismatch")
-                  build(v.APK_ABIS["matter"])
-                  reject("matter-virtual","APK native ABI mismatch")
-                  build(v.APK_ABIS["matter-virtual"])
-                  reject("matter","APK native ABI mismatch")
-          print("13/13 directed ABI policy cases PASS (synthetic APKs)")
-          PY
-          printf 'verifier_commit=cd62a46db5158e51ae21682bd2b30ca2e5bf974f\nverifier_blob=ccb442801facf7774455d13d5db8f6c3642a5bbd\n' >> "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
+          printf 'verifier_commit=cd62a46db5158e51ae21682bd2b30ca2e5bf974f\nprior_run=49120725980\nprior_job=151101203959\nprior_evidence=16679599770\n' >> "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -239,55 +185,15 @@ jobs:
           PY
           python3 scripts/assemble_matter_android_sdk.py "$RUNNER_TEMP/sdk-arm" "$RUNNER_TEMP/sdk-x64" "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
           (cd "$RUNNER_TEMP/mmb-matter" && sha256sum -c SHA256SUMS)
-      - name: Build public Matter APKs and verify native packaging
+      - name: Provision Android API35 and require working KVM before expensive work
         shell: bash
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/mmbr-remaining-public"
-          bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon 2>&1 | tee "$out/matter-build.log"
-          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk --apk-mode matter
-          python3 - <<'PY'
-          import zipfile
-          with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
-              for abi in ("arm64-v8a", "x86_64"):
-                  for lib in ("libCHIPController.so", "libc++_shared.so"):
-                      assert apk.getinfo(f"lib/{abi}/{lib}").file_size>0
-              assert not any(n.startswith(("assets/private-spell-audio/", "assets/narration/")) for n in apk.namelist())
-          PY
-          sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > "$out/matter-apk-sha256.txt"
-      - name: Provision Android API35 for Matter only
-        run: bash scripts/prepare_android_emulator.sh 35
-      - name: Prepare exact 14-method Matter instrumented runner
-        shell: bash
-        run: |
-          cat > "$RUNNER_TEMP/mmbr-matter-directed.sh" <<'BASH'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
-          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          adb shell am instrument -w -r -e class br.com.mundomagia.app.EmbeddedMatterSdkTest,br.com.mundomagia.app.NativeMatterLightTest,br.com.mundomagia.app.MatterProductionTrustTest br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner > "$RUNNER_TEMP/mmbr-remaining-public/matter-instrumentation.txt"
-          python3 - "$RUNNER_TEMP/mmbr-remaining-public/matter-instrumentation.txt" <<'PY'
-          import re, sys
-          from pathlib import Path
-          s=Path(sys.argv[1]).read_text()
-          expected={"EmbeddedMatterSdkTest":9,"NativeMatterLightTest":2,"MatterProductionTrustTest":3}
-          starts=re.findall(r"^INSTRUMENTATION_STATUS: class=br\.com\.mundomagia\.app\.(\w+)\s*$",s,re.M)
-          codes=re.findall(r"^INSTRUMENTATION_STATUS_CODE: (-?\d+)\s*$",s,re.M)
-          assert len(codes)==28 and codes.count("1")==codes.count("0")==14
-          assert set(starts)==set(expected) and all(starts.count(k)==2*v for k,v in expected.items()),starts
-          assert re.search(r"^INSTRUMENTATION_CODE: -1\s*$",s,re.M) and re.search(r"^OK \(14 tests\)\s*$",s,re.M)
-          print("14/14 existing Matter functional methods PASS")
-          PY
-          BASH
-          bash -n "$RUNNER_TEMP/mmbr-matter-directed.sh"
-      - name: Execute 14 existing Matter functional methods
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash "$RUNNER_TEMP/mmbr-matter-directed.sh"
+          bash scripts/prepare_android_emulator.sh 35
+          test -c /dev/kvm
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$RUNNER_TEMP/mmbr-remaining-public/kvm-before.log"
       - name: Build only the missing pinned Linux software-light and chip-cert
         id: light
         shell: bash
@@ -296,7 +202,60 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon python3-cryptography
           sudo systemctl start dbus avahi-daemon
-          bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light" 2>&1 | tee "$RUNNER_TEMP/mmbr-remaining-public/light-build.log"
+          # Do not propagate the transient Pigweed checkout environment into Android steps.
+          GITHUB_ENV="$RUNNER_TEMP/light-builder.env" GITHUB_PATH="$RUNNER_TEMP/light-builder.path" bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light" 2>&1 | tee "$RUNNER_TEMP/mmbr-remaining-public/light-build.log"
+          (
+            cd "$RUNNER_TEMP/mmb-virtual-light"
+            sha256sum -c lab-binaries.sha256
+            for bin in chip-lighting-app chip-cert; do
+              ldd "$bin" | tee -a "$RUNNER_TEMP/mmbr-remaining-public/light-runtime-libs.txt"
+            done
+            ! grep -F 'not found' "$RUNNER_TEMP/mmbr-remaining-public/light-runtime-libs.txt"
+            mkdir -p "$RUNNER_TEMP/mmbr-public-light-bin"
+            cp chip-lighting-app chip-cert "$RUNNER_TEMP/mmbr-public-light-bin/"
+          )
+          (
+            cd "$RUNNER_TEMP/mmbr-public-light-bin"
+            sha256sum chip-lighting-app chip-cert > SHA256SUMS
+            printf 'candidate=%s\nupstream=3bcdd56ba54fb88b2afb4bfef575014671df7aa7\nrun=%s\n' "$CANDIDATE" "$GITHUB_RUN_ID" > provenance.txt
+          )
+      - name: Preserve only public Linux executables for bounded recovery
+        uses: actions/upload-artifact@v4
+        with:
+          name: matter-public-linux-tools
+          path: ${{ runner.temp }}/mmbr-public-light-bin/
+          retention-days: 14
+          if-no-files-found: error
+      - name: Revalidate KVM after package and native tooling changes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          ls -l /dev/kvm | tee "$RUNNER_TEMP/mmbr-remaining-public/kvm-after.log"
+          sudo chmod 0666 /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -accel-check | tee -a "$RUNNER_TEMP/mmbr-remaining-public/kvm-after.log"
+          df -h | tee "$RUNNER_TEMP/mmbr-remaining-public/disk.txt"
+          free -m | tee "$RUNNER_TEMP/mmbr-remaining-public/memory.txt"
+      - name: Add authenticated virtual APK check before fixture cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("scripts/run_matter_virtual_android.sh")
+          s=p.read_text()
+          old='echo "Virtual Android interoperability test executed; inspect instrumented XML for proof."'
+          assert s.count(old)==1
+          new='''mapfile -t apks < <(find app/build/matter-virtual-lab/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f)
+          test "${#apks[@]}" = 1
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "${apks[0]}" --apk-mode matter-virtual
+          sha256sum "${apks[0]}" > "$RUNNER_TEMP/mmbr-remaining-public/virtual-apk-sha256.txt"
+          '''+old
+          p.write_text(s.replace(old,new))
+          PY
+          bash -n scripts/run_matter_virtual_android.sh
+          git diff -- scripts/run_matter_virtual_android.sh > "$RUNNER_TEMP/mmbr-remaining-public/virtual-verifier.patch"
       - name: Execute existing virtual Matter interop
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -304,6 +263,11 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 240
+          avd-name: mmbr-interop-api35
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+          pre-emulator-launch-script: test -c /dev/kvm && sudo chmod 0666 /dev/kvm && "$ANDROID_HOME/emulator/emulator" -accel-check
           script: bash scripts/run_matter_virtual_android.sh "$RUNNER_TEMP/mmb-matter" "$RUNNER_TEMP/mmb-virtual-light/chip-lighting-app" "$RUNNER_TEMP/mmb-virtual-light/chip-cert" "$RUNNER_TEMP/mmb-matter-virtual-native"
       - name: Verify interop XML without claiming private narration
         shell: bash
