@@ -1,0 +1,11 @@
+test_exact_prior_record_reconciles_without_claiming_material_pass (test_reconcile_opencaster_inventory.InventoryTest.test_exact_prior_record_reconciles_without_claiming_material_pass) ... ok
+test_failed_and_not_run_records_remain_visible (test_reconcile_opencaster_inventory.InventoryTest.test_failed_and_not_run_records_remain_visible) ... ok
+test_manifest_requires_pinned_hash_and_safe_unique_paths (test_reconcile_opencaster_inventory.InventoryTest.test_manifest_requires_pinned_hash_and_safe_unique_paths) ... ok
+test_missing_duplicate_wrong_hash_or_wrong_status_rejected (test_reconcile_opencaster_inventory.InventoryTest.test_missing_duplicate_wrong_hash_or_wrong_status_rejected) ... ok
+test_modified_report_or_missing_independent_hash_rejected (test_reconcile_opencaster_inventory.InventoryTest.test_modified_report_or_missing_independent_hash_rejected) ... ok
+test_summary_separates_unrouted_and_noncanonical_media (test_reconcile_opencaster_inventory.InventoryTest.test_summary_separates_unrouted_and_noncanonical_media) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.003s
+
+OK
