@@ -30,6 +30,18 @@ class OpenCasterMediaCatalog(installed: OpenCasterMediaPack.Installed, namesById
         }
         return Page(candidates.drop(offset).take(limit), candidates.size, offset)
     }
+    /** Exact book route, not a substring search or a spell execution. */
+    fun browseSpell(spellId: String, kind: OpenCasterMediaPack.Kind? = null, query: String = "",
+                    offset: Int = 0, limit: Int = 30): Page {
+        require(offset >= 0 && limit in 1..100 && query.length <= 128)
+        if (spellId !in ids) return Page(emptyList(), 0, offset)
+        val linked = bySpell[spellId].orEmpty() + if (spellId == "expecto_patronum")
+            patronuses.map { Item(it, null) } else emptyList()
+        val q = normalize(query)
+        val candidates = linked.filter { (kind == null || it.media.kind == kind) &&
+            (q.isEmpty() || normalize(it.media.subject).contains(q) || normalize(it.spellId.orEmpty()).contains(q)) }
+        return Page(candidates.drop(offset).take(limit), candidates.size, offset)
+    }
     fun variants(spellId: String): List<OpenCasterMediaPack.Media> = bySpell[spellId].orEmpty()
         .filter { it.media.kind == OpenCasterMediaPack.Kind.SPELL_SOUND }.map { it.media }
     /** A duplicate payoff or ambiguous spell never wins by arbitrary file order. */

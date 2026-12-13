@@ -1,0 +1,7 @@
+PASS crossThreadUseFailsClosed
+PASS equalAndLowerPriorityCannotInterrupt
+PASS failedStopBlocksReplacement
+PASS priorityPreemptsOnlyAfterSynchronousStop
+PASS reentrantAcquireDuringStopIsRejected
+PASS staleReleaseCannotEndNewLease
+6/6 standalone JVM tests passed

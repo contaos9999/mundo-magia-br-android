@@ -32,6 +32,7 @@ internal fun OpenCasterMediaPanel(
     motionAllowed: Boolean,
     storageRoot: File? = null,
     speech: LocalSpeechLab? = null,
+    initialSpellId: String? = null,
 ) {
     val context = LocalContext.current
     val root = storageRoot ?: File(context.noBackupFilesDir, "opencaster_media_v1")
@@ -39,6 +40,7 @@ internal fun OpenCasterMediaPanel(
     val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
     val scope = rememberCoroutineScope()
     var installed by remember(pack) { mutableStateOf<OpenCasterMediaPack.Installed?>(null) }
+    var diagnostics by remember(pack) { mutableStateOf<OpenCasterLibraryMaintenance.Diagnostics?>(null) }
     var loading by remember(pack) { mutableStateOf(true) }
     var refresh by remember(pack) { mutableIntStateOf(0) }
     val profileId = authority.securityContext().profileId
@@ -51,6 +53,7 @@ internal fun OpenCasterMediaPanel(
     var notice by remember { mutableStateOf("") }
     val progress = remember { AtomicLong(0L) }
     var processed by remember { mutableLongStateOf(0L) }
+    var spellFilter by remember(initialSpellId) { mutableStateOf(initialSpellId) }
     var category by remember { mutableStateOf<OpenCasterMediaPack.Kind?>(null) }
     var query by remember { mutableStateOf("") }
     var offset by remember { mutableIntStateOf(0) }
@@ -64,7 +67,9 @@ internal fun OpenCasterMediaPanel(
 
     LaunchedEffect(pack, refresh) {
         loading = true
-        installed = withContext(Dispatchers.IO) { pack.installed() }
+        val result = withContext(Dispatchers.IO) { pack.installed() to pack.diagnostics() }
+        installed = result.first
+        diagnostics = result.second
         loading = false
     }
     LaunchedEffect(profileId, stopEpoch) {
@@ -116,6 +121,7 @@ internal fun OpenCasterMediaPanel(
                         }
                         if (local(security)) {
                             installed = result
+                            diagnostics = withContext(Dispatchers.IO) { pack.diagnostics() }
                             notice = if (request.repair) "Pacote reparado e autenticado. Biblioteca disponível offline."
                                 else "Pacote autenticado. Biblioteca disponível offline."
                         } else notice = "Sessão encerrada. Atualize a biblioteca para conferir a instalação."
@@ -192,8 +198,18 @@ internal fun OpenCasterMediaPanel(
     }
 
     AccessibleSectionTitle("Central Multimídia Magic Caster", large = true)
+    spellFilter?.let { id ->
+        Text("Mídias do verbete: " + id.replace('_', ' '))
+        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }) { Text("Mostrar biblioteca completa") }
+    }
     Text("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
-    Text("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub.")
+    Text("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
+    diagnostics?.let { info ->
+        Text("Armazenamento livre: " + info.freeBytes / (1024L * 1024L) + " MiB")
+        Text("Mídias locais: " + info.presentBytes / (1024L * 1024L) + " MiB; ausentes: " + info.missing + "; inválidas por estrutura/tamanho: " + info.invalid)
+        if (info.state == OpenCasterLibraryMaintenance.State.MANIFEST_INVALID || info.state == OpenCasterLibraryMaintenance.State.INCOMPLETE)
+            Text("Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
+    }
     if (loading) Text("Consultando biblioteca local…")
     else {
         if (installed == null) Text("Nenhum pacote adicional disponível.")
@@ -277,7 +293,10 @@ internal fun OpenCasterMediaPanel(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        val page = remember(catalog, category, query, offset) { catalog.browse(category, query, offset, 20) }
+        val page = remember(catalog, category, query, offset, spellFilter) {
+            spellFilter?.let { catalog.browseSpell(it, category, query, offset, 20) }
+                ?: catalog.browse(category, query, offset, 20)
+        }
         Text("Resultados: " + page.total)
         page.items.forEach { item ->
             val title = item.media.subject.replace('_', ' ')
@@ -321,13 +340,16 @@ private fun mediaKindTitle(kind: OpenCasterMediaPack.Kind) = when (kind) {
     OpenCasterMediaPack.Kind.SUPPLEMENTAL -> "Suplementares"
 }
 
-/** Explicit, silent educational preview only; no second confirmation-audio path. */
+private val optionalVideoArbiter by lazy { OpenCasterVideoArbiter() }
+
+/** Silent presentation only; no second confirmation-audio path. */
 @Composable
 private fun MutedMediaPreview(
     request: MediaPreviewRequest,
     authority: ProtectedSessionAuthority,
     motionAllowed: Boolean,
     heightDp: Int = 220,
+    priority: OpenCasterVideoArbiter.Priority = OpenCasterVideoArbiter.Priority.PREVIEW,
     stillAllowed: () -> Boolean = { true },
     onFinish: (String, Boolean) -> Unit,
 ) {
@@ -338,13 +360,18 @@ private fun MutedMediaPreview(
     val permitted by rememberUpdatedState(stillAllowed)
     val view = remember(request, context) { VideoView(context) }
     val ended = remember(request, view) { AtomicBoolean(false) }
-    fun live() = !ended.get() && motion &&
+    val lease = remember(request, view) { arrayOfNulls<OpenCasterVideoArbiter.Lease>(1) }
+    fun stopRenderer() {
+        view.stopPlayback()
+        optionalVideoArbiter.release(lease[0])
+    }
+    fun live() = !ended.get() && optionalVideoArbiter.current(lease[0]) && motion &&
         owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
         authority.decisionForLocalContext(request.security) == PolicyDecision.LOCAL_ONLY &&
         runCatching { permitted() }.getOrDefault(false)
     fun finish(message: String, completed: Boolean = false) {
         if (ended.compareAndSet(false, true)) {
-            runCatching { view.stopPlayback() }
+            runCatching { stopRenderer() }
             finishCallback(message, completed)
         }
     }
@@ -355,6 +382,12 @@ private fun MutedMediaPreview(
         }
         owner.lifecycle.addObserver(observer)
         try {
+            lease[0] = optionalVideoArbiter.acquire(priority) {
+                stopRenderer()
+                if (ended.compareAndSet(false, true)) finishCallback("Apresentação substituída por outra prioritária.", false)
+            }
+            if (lease[0] == null) finish("Outra apresentação tem prioridade.")
+            else {
             view.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
             view.setOnPreparedListener { player ->
                 if (live()) {
@@ -368,6 +401,7 @@ private fun MutedMediaPreview(
             view.setOnCompletionListener { finish("Demonstração concluída.", true) }
             view.setOnErrorListener { _, _, _ -> finish("Vídeo incompatível ou indisponível."); true }
             if (live()) view.setVideoPath(request.media.file.absolutePath) else finish("Demonstração indisponível.")
+            }
         } catch (_: RuntimeException) {
             finish("Não foi possível preparar a demonstração.")
         }
@@ -377,7 +411,7 @@ private fun MutedMediaPreview(
             view.setOnPreparedListener(null)
             view.setOnCompletionListener(null)
             view.setOnErrorListener(null)
-            runCatching { view.stopPlayback() }
+            runCatching { stopRenderer() }
         }
     }
     LaunchedEffect(view, request) {
@@ -438,7 +472,7 @@ internal fun OpenCasterAutomaticFeedback(
     key(cue.serial, item.member) {
         Text("Apresentação opcional: " + item.subject.replace('_', ' '))
         MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
-            heightDp = 140, stillAllowed = { live() }) { _, completed ->
+            heightDp = 140, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }) { _, completed ->
             if (completed && live() && position + 1 < queue.size) position++ else dismiss(cue.serial)
         }
         OutlinedButton(onClick = { dismiss(cue.serial) }) { Text("Dispensar vídeo") }
@@ -488,7 +522,7 @@ internal fun OpenCasterDuelFeedback(
     key(cue, security) {
         Text("Apresentação opcional do duelo")
         MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
-            heightDp = 140, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
+            heightDp = 140, priority = OpenCasterVideoArbiter.Priority.DUEL, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
         OutlinedButton(onClick = { dismiss(cue) }) { Text("Dispensar vídeo do duelo") }
     }
 }

@@ -134,6 +134,7 @@ class OpenCasterMediaPack(private val root: File) {
                 removeTree(rollback)
             }
         }
+        OpenCasterLibraryMaintenance.cleanup(root, expected)
         // Only transaction directories created by this importer; never follow symbolic links.
         root.listFiles()?.filter { STAGING.matches(it.name) }?.forEach(::removeTree)
     }
@@ -143,6 +144,43 @@ class OpenCasterMediaPack(private val root: File) {
         Files.walk(file.toPath()).use { paths ->
             paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
         }
+    }
+
+    fun diagnostics(): OpenCasterLibraryMaintenance.Diagnostics = diagnosticsPinned(MANIFEST_SHA256)
+
+    internal fun diagnosticsPinned(expected: String): OpenCasterLibraryMaintenance.Diagnostics = synchronized(LOCK) {
+        val maintenance = OpenCasterLibraryMaintenance
+        val invalid = OpenCasterLibraryMaintenance.State.MANIFEST_INVALID
+        val absent = OpenCasterLibraryMaintenance.State.ABSENT
+        if (!HEX.matches(expected)) return@synchronized maintenance.unavailable(invalid)
+        if (!Files.exists(root.toPath(), NOFOLLOW_LINKS))
+            return@synchronized maintenance.unavailable(absent, root.parentFile?.usableSpace ?: 0L)
+        if (!Files.isDirectory(root.toPath(), NOFOLLOW_LINKS)) return@synchronized maintenance.unavailable(invalid)
+        runCatching {
+            recover(expected)
+            val active = File(root, expected)
+            if (!Files.exists(active.toPath(), NOFOLLOW_LINKS)) return@synchronized maintenance.unavailable(absent, root.usableSpace)
+            require(Files.isDirectory(active.toPath(), NOFOLLOW_LINKS))
+            val mf = File(active, MANIFEST)
+            require(Files.isRegularFile(mf.toPath(), NOFOLLOW_LINKS) && mf.length() in 1..MAX_MANIFEST.toLong())
+            val raw = mf.readBytes()
+            require(hash(raw) == expected)
+            val names = parse(raw).keys.filter { route(it) != null }.map(::storageName).toSet()
+            val info = maintenance.inspect(root, expected, names)
+            if (info.state == OpenCasterLibraryMaintenance.State.PRESENT && installedPinned(expected) == null)
+                info.copy(state = invalid) else info
+        }.getOrElse { maintenance.unavailable(invalid, root.usableSpace) }
+    }
+
+    /** The caller must obtain the existing parent/session authorization and stop optional playback. */
+    fun remove(allowed: () -> Boolean): OpenCasterLibraryMaintenance.Removal = removePinned(MANIFEST_SHA256, allowed)
+
+    internal fun removePinned(expected: String, allowed: () -> Boolean): OpenCasterLibraryMaintenance.Removal = synchronized(LOCK) {
+        require(HEX.matches(expected))
+        if (!allowed() || !Files.exists(root.toPath(), NOFOLLOW_LINKS))
+            return@synchronized OpenCasterLibraryMaintenance.Removal(false, false)
+        recover(expected)
+        OpenCasterLibraryMaintenance.remove(root, expected, allowed)
     }
 
     /** Reopen only the pinned installed version. Availability is not a new integrity proof. */

@@ -87,6 +87,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
             var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
             var schoolDestination by rememberSaveable { mutableStateOf<SchoolDestination?>(null) }
+            var mediaSpellFilter by rememberSaveable { mutableStateOf<String?>(null) }
             fun selectProfile(next:String?) {
                 val changed=protectedSessions.securityContext().profileId!=next
                 if(changed){
@@ -111,6 +112,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
                 stopAll()
                 schoolDestination = destination
+                mediaSpellFilter = null
                 section = next
             }
 
@@ -193,6 +195,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                             },
                                             destination = schoolDestination,
                                             onDestinationReached = { schoolDestination = null },
+                                            onOpenSpellMedia = { id -> open(MagicSection.VISUAL); mediaSpellFilter = id },
                                             motionAllowed = featurePolicy().motion,
                                         )
                                     }
@@ -237,7 +240,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.VISUAL -> {
                                         LocalVisualPanel(::stopAll, protectedSessions, arEnabled = featurePolicy().motion)
                                         HorizontalDivider()
-                                        OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech)
+                                        OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech, initialSpellId = mediaSpellFilter)
                                         HorizontalDivider()
                                         if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)

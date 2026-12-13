@@ -1,0 +1,6 @@
+PASS cleanupAfterInterruptedRemovalNeverRestoresOrFollowsLinks
+PASS forgedPathsAndDirectoryLinksAreRejected
+PASS missingAndInvalidFilesAreCountedWithoutClaimingHashProof
+PASS removalOnlyTouchesPinnedDirectoryAndPreservesOtherFiles
+PASS revocationBeforeCommitPreservesPack
+5/5 standalone JVM tests passed
