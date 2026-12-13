@@ -1,0 +1,6 @@
+PASS ambiguousAliasesAndDuplicatePayoffsFailClosed
+PASS ambiguousPatronusIsNotAnAutomaticSelection
+PASS browseIsBoundedAndIncludesSupplementalMedia
+PASS exactMappingSeparatesVariantsAndRetiredSpells
+PASS patronusIsOnlyAttachedToExpectoPatronum
+5/5 standalone JVM tests passed
