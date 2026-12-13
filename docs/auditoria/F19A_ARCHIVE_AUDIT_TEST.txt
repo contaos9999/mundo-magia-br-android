@@ -1,0 +1,11 @@
+test_archive_and_decode_log_identity_are_required (test_audit_opencaster_archive.ArchiveAuditTest.test_archive_and_decode_log_identity_are_required) ... ok
+test_case_collision_and_file_parent_are_rejected (test_audit_opencaster_archive.ArchiveAuditTest.test_case_collision_and_file_parent_are_rejected) ... ok
+test_failed_decode_and_unknown_id_are_not_approved (test_audit_opencaster_archive.ArchiveAuditTest.test_failed_decode_and_unknown_id_are_not_approved) ... ok
+test_full_inventory_includes_nonmedia_directory_and_duplicate (test_audit_opencaster_archive.ArchiveAuditTest.test_full_inventory_includes_nonmedia_directory_and_duplicate) ... ok
+test_missing_unlisted_or_executable_member_is_rejected (test_audit_opencaster_archive.ArchiveAuditTest.test_missing_unlisted_or_executable_member_is_rejected) ... ok
+test_symlink_and_unsafe_paths_are_rejected (test_audit_opencaster_archive.ArchiveAuditTest.test_symlink_and_unsafe_paths_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.024s
+
+OK
