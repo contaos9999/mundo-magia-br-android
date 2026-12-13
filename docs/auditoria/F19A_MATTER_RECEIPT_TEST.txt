@@ -1,0 +1,13 @@
+test_complete_envelope_passes (test_private_media_receipt.PrivateMediaReceiptTest.test_complete_envelope_passes) ... ok
+test_expanded_matter_requires_functional_methods_and_rejects_historical_only (test_private_media_receipt.PrivateMediaReceiptTest.test_expanded_matter_requires_functional_methods_and_rejects_historical_only) ... ok
+test_independent_check_requires_exact_signed_tree_and_is_idempotent (test_private_media_receipt.PrivateMediaReceiptTest.test_independent_check_requires_exact_signed_tree_and_is_idempotent) ... ok
+test_producer_rejects_failed_skipped_or_duplicate_methods (test_private_media_receipt.PrivateMediaReceiptTest.test_producer_rejects_failed_skipped_or_duplicate_methods) ... ok
+test_rejects_each_cross_candidate_identity (test_private_media_receipt.PrivateMediaReceiptTest.test_rejects_each_cross_candidate_identity) ... ok
+test_rejects_incomplete_or_incorrect_stage_and_insums (test_private_media_receipt.PrivateMediaReceiptTest.test_rejects_incomplete_or_incorrect_stage_and_insums) ... ok
+test_rejects_tampered_payload_and_unregistered_key (test_private_media_receipt.PrivateMediaReceiptTest.test_rejects_tampered_payload_and_unregistered_key) ... ok
+test_signed_expanded_scope_cannot_downgrade_or_skip_original_stages (test_private_media_receipt.PrivateMediaReceiptTest.test_signed_expanded_scope_cannot_downgrade_or_skip_original_stages) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.498s
+
+OK

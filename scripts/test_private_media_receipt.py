@@ -112,7 +112,9 @@ class PrivateMediaReceiptTest(unittest.TestCase):
                     "video_frame_samples": 1, "audio_progress_samples": 1, "import_elapsed_ms": 10,
                     "instrumentation_sha256": "4" * 64, "metrics_sha256": "5" * 64,
                     "method": scope.METHOD, "api": 35, "scope": "supplemental_unsigned"}
-        return {**self.payload, "schema": 2, "checkout": head, "opencaster": evidence}, policy
+        result = {**copy.deepcopy(self.payload), "schema": 2, "checkout": head, "opencaster": evidence}
+        result["stages"]["matter"]["reports"][0]["methods"] = sorted(media.methods(media.NARRATION | media.MATTER_FUNCTIONAL))
+        return result, policy
 
     def test_signed_expanded_scope_cannot_downgrade_or_skip_original_stages(self):
         payload, policy = self.expanded_fixture()
@@ -130,6 +132,39 @@ class PrivateMediaReceiptTest(unittest.TestCase):
             media.verify(media.sign(changed, self.key), self.pub, head, base, tree, head, policy)
         with self.assertRaises(ValueError):
             media.verify(signed, self.pub, head, base, tree, head, {**policy, "archive_sha256": "e" * 64})
+
+    def test_expanded_matter_requires_functional_methods_and_rejects_historical_only(self):
+        payload, policy = self.expanded_fixture()
+        head, base, tree, _ = self.identity
+        self.assertEqual(14, len(media.methods(media.MATTER_FUNCTIONAL)))
+        self.assertEqual(16, len(media.methods(media.stage_methods("matter", True)[1])))
+        self.assertEqual(2, len(media.methods(media.stage_methods("matter")[1])))
+        for methods in (sorted(media.methods(media.NARRATION)),
+                        sorted(media.methods(media.NARRATION | media.MATTER_FUNCTIONAL))[1:]):
+            changed = copy.deepcopy(payload)
+            changed["stages"]["matter"]["reports"][0]["methods"] = methods
+            with self.assertRaises(ValueError):
+                media.verify(media.sign(changed, self.key), self.pub, head, base, tree, head, policy)
+        intermediate = {k: v for k, v in payload.items() if k != "opencaster"}
+        intermediate.update(schema=1, producer="0" * 64)
+        media.validate(intermediate, head, base, tree, head, unsigned_expansion=True)
+        with self.assertRaises(ValueError):
+            media.validate(intermediate, head, base, tree, head)
+        with self.assertRaises(ValueError):
+            media.validate({**intermediate, "producer": media.fingerprint(self.pub)}, head, base, tree, head,
+                           unsigned_expansion=True)
+        suite = ET.Element("testsuite")
+        for cls, names in media.stage_methods("matter", True)[1].items():
+            for name in sorted(names):
+                ET.SubElement(suite, "testcase", classname=cls, name=name)
+        ET.ElementTree(suite).write(self.root / "matter.xml")
+        self.assertEqual(16, len(media.junit("matter", self.root, True)[0]["methods"]))
+        with self.assertRaises(ValueError):
+            media.junit("matter", self.root)
+        ET.SubElement(suite[-1], "skipped")
+        ET.ElementTree(suite).write(self.root / "matter.xml")
+        with self.assertRaises(ValueError):
+            media.junit("matter", self.root, True)
 
     def test_independent_check_requires_exact_signed_tree_and_is_idempotent(self):
         head, base, tree, _ = self.identity

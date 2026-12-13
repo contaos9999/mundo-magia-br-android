@@ -36,6 +36,30 @@ JOURNEY = {APP + "PackagedGestureJourneyTest": {"packagedAndIndependentPlaybackC
 STAGES = {f"android-{api}": (api, NARRATION | JOURNEY) for api in APIS} | {
     "spells": (35, SPELLS), "matter": (35, NARRATION),
 }
+# Expanded material stage: the exact production-SDK test methods, in addition
+# to the two historical packaged narration methods. Keep schema 1 readable.
+MATTER_FUNCTIONAL = {
+    APP + "EmbeddedMatterSdkTest": {
+        "nativeMatterConsumesOriginalContextAndRejectsUnavailableBeforeFabric",
+        "nativeControllerLibraryLoadsInsideMundoMagia",
+        "opensAndroidFabricOnlyWhenAuthorized",
+        "bleProvisioningDeniesBeforeNativeSubmission",
+        "nativeSceneRouteRequiresGrantAndNeverFallsBack",
+        "trustStoreWithoutExplicitRevocationEvidenceDeniesByDefault",
+        "discoveryRequiresAuthorizationEvenWhenFabricAlreadyExists",
+        "fabricCredentialsAreEncryptedPersistentAndBoundToTheRecord",
+        "pendingPairIsEncryptedDurableAndRequiresExactConfirmation",
+    },
+    APP + "NativeMatterLightTest": {
+        "descriptorAllowsOnlyRecognizedLightingEndpoints",
+        "levelPayloadUsesExactProtocolFields",
+    },
+    APP + "MatterProductionTrustTest": {
+        "directPointRequiresExactIssuerAndCompleteHttpsScope",
+        "publicNetworkPolicyRejectsLocalAndReservedIpv4",
+        "authenticatedCrlHighWaterPersistsAndRejectsConflictingNumber",
+    },
+}
 APK_NAMES = {"debug", "test", "release", "matter-debug", "matter-test"}
 PIN_CHECKOUT = "b9cec26ba6c3db120a12f5cf81daa793faae616a"
 PIN_SUMS = "b3eed10d97f43dff75d7bbed3970e0d4a828b9443f987478329c1e7e1785dbbe"
@@ -72,8 +96,15 @@ def methods(expected):
     return {f"{name}#{method}" for name, names in expected.items() for method in names}
 
 
-def junit(stage, folder):
+def stage_methods(stage, expanded_matter=False):
     api, expected = STAGES[stage]
+    if stage == "matter" and expanded_matter:
+        expected = expected | MATTER_FUNCTIONAL
+    return api, expected
+
+
+def junit(stage, folder, expanded_matter=False):
+    api, expected = stage_methods(stage, expanded_matter)
     files = sorted(Path(folder).rglob("*.xml"))
     require(0 < len(files) <= 64, "Unexpected XML count")
     reports = []
@@ -90,12 +121,12 @@ def junit(stage, folder):
             tests.append(test.get("classname", "") + "#" + test.get("name", ""))
         require(tests and set(tests) <= methods(expected), "Unexpected XML methods")
         reports.append({"xml": hashlib.sha256(raw).hexdigest(), "methods": sorted(tests)})
-    verify_stage(stage, {"api": api, "reports": reports})
+    verify_stage(stage, {"api": api, "reports": reports}, expanded_matter)
     return reports
 
 
-def verify_stage(stage, report):
-    api, expected = STAGES[stage]
+def verify_stage(stage, report, expanded_matter=False):
+    api, expected = stage_methods(stage, expanded_matter)
     if stage == "spells":
         require(set(report) == {"api", "methods", "instrumentation", "metrics"} and report["api"] == api and
                 report["methods"] == sorted(methods(expected)) and
@@ -116,7 +147,12 @@ def verify_stage(stage, report):
     require(seen == methods(expected), "Missing required methods")
 
 
-def validate(receipt, head, base, tree, checkout, opencaster_policy=None):
+def validate(receipt, head, base, tree, checkout, opencaster_policy=None, *, unsigned_expansion=False):
+    # The producer may preflight its unsigned intermediate before independent
+    # OpenCaster binding. Signed verification never passes unsigned_expansion.
+    require(not unsigned_expansion or (opencaster_policy is None and receipt.get("schema") == 1 and
+            receipt.get("producer") == "0" * 64), "Invalid unsigned expansion preflight")
+    expanded_matter = opencaster_policy is not None or unsigned_expansion
     receipt = validate_scope(receipt, opencaster_policy)
     require(set(receipt) == {"schema", "repo", "head", "base", "tree", "checkout", "producer",
         "archives", "inputs", "apks", "stages", "build", "pinCheckout"}, "Unexpected receipt fields")
@@ -132,7 +168,7 @@ def validate(receipt, head, base, tree, checkout, opencaster_policy=None):
     require(receipt["pinCheckout"] in (PIN_CHECKOUT, checkout), "Wrong PIN producer checkout")
     require(set(receipt["stages"]) == set(STAGES), "Missing or extra execution stages")
     for stage, report in receipt["stages"].items():
-        verify_stage(stage, report)
+        verify_stage(stage, report, expanded_matter)
     require(receipt["build"] == {"lintDebug": True, "narrationClips": 275, "spellSounds": 62,
         "matterAbis": ["arm64-v8a", "x86_64"], "releasePolicy": True}, "Packaging checks not passed")
 

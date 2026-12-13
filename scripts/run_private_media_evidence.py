@@ -12,7 +12,7 @@ import zipfile
 
 from prepare_private_narration import restore
 from private_media_receipt import (APIS, ARCHIVES, APP, MATTER_SDK_SUMS, PIN_CHECKOUT, PIN_SUMS,
-                                  STAGES, canonical, digest, git, junit, require, validate)
+                                  stage_methods, canonical, digest, git, junit, require, validate)
 from run_catalogue62_private_lab import APP as PACKAGE, TEST, parse as spell_results
 from verify_packaged_narration import verify
 from verify_pin_kdf import verify as verify_pin
@@ -115,13 +115,15 @@ def main():
             run("bash", "scripts/run_gradle_checked.sh", *options, *args, "--no-daemon", env=config)
 
         def instrument(stage, *args):
-            api, classes = STAGES[stage]
+            expanded_matter = a.opencaster is not None
+            api, classes = stage_methods(stage, expanded_matter)
             serial = serials[api]
             require_clean_emulator(serial, api)
             shutil.rmtree(results, ignore_errors=True)
-            gradle(*args, "-Pandroid.testInstrumentationRunnerArguments.class=" + ",".join(classes),
+            selection = ",".join(cls + "#" + name for cls, names in sorted(classes.items()) for name in sorted(names))
+            gradle(*args, "-Pandroid.testInstrumentationRunnerArguments.class=" + selection,
                    ":app:connectedDebugAndroidTest", serial=serial)
-            staged[stage] = {"api": api, "reports": junit(stage, results)}
+            staged[stage] = {"api": api, "reports": junit(stage, results, expanded_matter)}
             shutil.copytree(results, a.results / stage, ignore=shutil.ignore_patterns("*.log", "*.pb"))
             for name in (TEST, PACKAGE):
                 adb(serial, "uninstall", name)
@@ -193,7 +195,8 @@ def main():
                     "matter-sdk": digest(a.matter_sdk/"SHA256SUMS")},
                 "apks": apk_hashes, "stages": staged, "build": {"lintDebug": True, "narrationClips": 275,
                     "spellSounds": 62, "matterAbis": ["arm64-v8a", "x86_64"], "releasePolicy": True}}
-            validate({**payload, "producer": "0" * 64}, head, a.base, tree, checkout)
+            validate({**payload, "producer": "0" * 64}, head, a.base, tree, checkout,
+                     unsigned_expansion=a.opencaster is not None)
             with a.out.open("xb") as output:
                 output.write(canonical(payload) + b"\n")
         finally:
