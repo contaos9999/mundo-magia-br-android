@@ -17,6 +17,7 @@ from run_catalogue62_private_lab import APP as PACKAGE, TEST, parse as spell_res
 from verify_packaged_narration import verify
 from verify_pin_kdf import verify as verify_pin
 from run_opencaster_material import validate_archive as validate_opencaster_archive, run_stage as run_opencaster_stage
+from private_media_artifacts import preserve_apk
 
 
 def run(*args, env=None):
@@ -81,6 +82,9 @@ def main():
     if a.opencaster is not None:
         validate_opencaster_archive(a.opencaster, a.opencaster_sha256, a.opencaster_media_count)
     a.results.mkdir(mode=0o700)
+    apk_evidence = a.results / "apks"
+    if a.opencaster is not None:
+        apk_evidence.mkdir(mode=0o700)
     require(digest(a.narration) == ARCHIVES["narration"] and digest(a.spells) == ARCHIVES["spells"], "Unapproved media")
     pin_checkout = verify_pin(a.pin)
     require(pin_checkout in (PIN_CHECKOUT, checkout) and digest(a.pin/"SHA256SUMS") == PIN_SUMS,
@@ -136,6 +140,9 @@ def main():
             verify_pin(a.pin, pin_checkout, apk=release)
             release_policy(release)
             apk_hashes.update(debug=digest(app), test=digest(test), release=digest(release))
+            if a.opencaster is not None:
+                for name, path in (("debug", app), ("test", test), ("release", release)):
+                    preserve_apk(path, apk_evidence, name, apk_hashes[name])
             for api in APIS:
                 instrument(f"android-{api}")
                 require(digest(app) == apk_hashes["debug"] and digest(test) == apk_hashes["test"], "APK changed between APIs")
@@ -188,6 +195,9 @@ def main():
             apk_hashes.update({"matter-debug": digest(app), "matter-test": digest(test)})
             instrument("matter", sdk_option)
             require(digest(app) == apk_hashes["matter-debug"] and digest(test) == apk_hashes["matter-test"], "Matter APK changed")
+            if a.opencaster is not None:
+                for name, path in (("matter-debug", app), ("matter-test", test)):
+                    preserve_apk(path, apk_evidence, name, apk_hashes[name])
             require(git("rev-parse", "HEAD") == checkout and not git("diff", "--name-only", "HEAD"), "Checkout changed during tests")
             payload = {"schema": 1, "repo": "contaos9999/mundo-magia-br-android", "head": head, "base": a.base,
                 "tree": tree, "checkout": checkout, "archives": ARCHIVES, "pinCheckout": pin_checkout,

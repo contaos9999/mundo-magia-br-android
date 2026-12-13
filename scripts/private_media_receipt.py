@@ -232,6 +232,8 @@ def main():
     parser.add_argument("--unsigned", type=Path)
     parser.add_argument("--signing-key", type=Path)
     parser.add_argument("--opencaster-policy", type=Path, help="Trusted candidate-specific expanded-scope policy")
+    for name in ("evidence-dir", "manifest", "prior-report", "decode-log"):
+        parser.add_argument("--" + name, type=Path, help="Original private evidence for independent signing")
     args = parser.parse_args()
     policy = None
     if args.opencaster_policy:
@@ -241,6 +243,8 @@ def main():
         require(all((args.unsigned, args.signing_key, args.out, args.head, args.base, args.tree, args.checkout)),
                 "Signing requires explicit candidate identity and protected inputs")
         require(policy is not None, "Production signing requires trusted expanded-scope policy")
+        require(all((args.evidence_dir, args.manifest, args.prior_report, args.decode_log)),
+                "Production signing requires original private artifacts")
         require(args.signing_key.stat().st_mode & 0o077 == 0, "Signing key must be owner-only")
         with args.unsigned.open("rb") as source:
             raw = source.read(MAX_BYTES + 1)
@@ -249,6 +253,8 @@ def main():
         require(raw == canonical(result) + b"\n" and "producer" not in result, "Invalid producer result")
         payload = {**result, "producer": fingerprint(pub_from_private(args.signing_key))}
         validate(payload, args.head, args.base, args.tree, args.checkout, policy)
+        from private_media_artifacts import verify_artifacts
+        verify_artifacts(result, policy, args.evidence_dir, args.manifest, args.prior_report, args.decode_log)
         signed = sign(payload, args.signing_key)
         verify(signed, pub_from_private(args.signing_key), args.head, args.base, args.tree, args.checkout, policy)
         with args.out.open("xb") as output:

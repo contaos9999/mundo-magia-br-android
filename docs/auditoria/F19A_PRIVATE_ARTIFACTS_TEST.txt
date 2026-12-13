@@ -1,0 +1,10 @@
+test_exact_private_bytes_and_raw_reports_pass (test_private_media_artifacts.PrivateMediaArtifactsTest.test_exact_private_bytes_and_raw_reports_pass) ... ok
+test_missing_changed_apk_or_symlink_rejected (test_private_media_artifacts.PrivateMediaArtifactsTest.test_missing_changed_apk_or_symlink_rejected) ... ok
+test_preservation_refuses_overwrite_and_cleans_mismatch (test_private_media_artifacts.PrivateMediaArtifactsTest.test_preservation_refuses_overwrite_and_cleans_mismatch) ... ok
+test_public_permissions_or_changed_summary_rejected (test_private_media_artifacts.PrivateMediaArtifactsTest.test_public_permissions_or_changed_summary_rejected) ... ok
+test_xml_spell_logs_and_original_decode_log_are_rechecked (test_private_media_artifacts.PrivateMediaArtifactsTest.test_xml_spell_logs_and_original_decode_log_are_rechecked) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.036s
+
+OK
