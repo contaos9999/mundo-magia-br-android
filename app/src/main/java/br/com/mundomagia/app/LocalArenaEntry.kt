@@ -6,7 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import br.com.mundomagia.domain.ProtectedSessionAuthority
 
-@Composable internal fun LocalArenaEntry(pinVault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,activity:ComponentActivity,authority:ProtectedSessionAuthority,onSelectedProfile:(String?)->Unit){
+@Composable internal fun LocalArenaEntry(pinVault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,activity:ComponentActivity,authority:ProtectedSessionAuthority,onSelectedProfile:(String?)->Unit,motionAllowed:Boolean=false){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
@@ -20,5 +20,5 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     Text("Dois jogadores no mesmo aparelho, ou treino contra o guardião virtual. Não comprova identidade física de cada pessoa.")
     Text(status)
     for(profile in profiles)FilterChip(selected=profile.id==chosen,onClick={onStopAll();onSelectedProfile(profile.id);chosen=profile.id},label={Text(profile.nickname)})
-    profiles.singleOrNull{it.id==chosen}?.let{profile->key(profile.id){VirtualDuelPanel(db,profile,profiles,true,onStopAll,stopEpoch,activity,pinVault,authority)}}
+    profiles.singleOrNull{it.id==chosen}?.let{profile->key(profile.id){VirtualDuelPanel(db,profile,profiles,true,onStopAll,stopEpoch,activity,pinVault,authority,motionAllowed)}}
 }

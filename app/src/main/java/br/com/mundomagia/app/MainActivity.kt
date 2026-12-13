@@ -183,9 +183,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {
-                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile)
+                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile,featurePolicy().motion)
                                         HorizontalDivider()
-                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech){
+                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech,motionAllowed=featurePolicy().motion){
                                             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
                                         }
                                         HorizontalDivider()

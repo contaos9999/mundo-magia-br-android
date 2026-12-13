@@ -59,10 +59,12 @@ internal class LanDuelSecurity(
         authority.decisionForContext(grant,ProtectedScope.LAN_DUEL,target,context)==PolicyDecision.ALLOW&&network()
 }
 internal class LanDuelLink(private val role:Int,private val active:()->Boolean,private val onState:(DuelState)->Unit,private val onStatus:(String)->Unit,
-    private val limits:LanDuelLimits=LanDuelLimits(),private val rank:LanRankingVault?=null){
+    private val limits:LanDuelLimits=LanDuelLimits(),private val rank:LanRankingVault?=null,
+    private val onPresentation:(DuelState,DuelMove?)->Unit={_,_->},private val onFinalPresentation:(DuelState)->Unit={}){
 
-    constructor(role:Int,security:LanDuelSecurity,onState:(DuelState)->Unit,onStatus:(String)->Unit,rank:LanRankingVault?=null):
-        this(role,security::allowed,onState,onStatus,rank=rank)
+    constructor(role:Int,security:LanDuelSecurity,onState:(DuelState)->Unit,onStatus:(String)->Unit,rank:LanRankingVault?=null,
+        onPresentation:(DuelState,DuelMove?)->Unit={_,_->},onFinalPresentation:(DuelState)->Unit={}):
+        this(role,security::allowed,onState,onStatus,rank=rank,onPresentation=onPresentation,onFinalPresentation=onFinalPresentation)
 
     init{require(role in 0..1)}
     private val running=AtomicBoolean(false)
@@ -166,7 +168,11 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             }
         }
     }
-    private fun publish(state:DuelState){check(permitted());snapshot.set(state);onState(state)}
+    private fun publish(state:DuelState,move:DuelMove?=null){
+        check(permitted());snapshot.set(state);onState(state)
+        // Presentation is advisory only; failures must never change the game or its transport.
+        runCatching{onPresentation(state,move)}
+    }
     private fun start(work:()->Unit){
         require(used.compareAndSet(false,true));running.set(true)
         val watchdog=Thread({watch()},"mmb-lan-watch").apply{isDaemon=true;start()}
@@ -318,7 +324,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         (state.outcome?.let{it.ordinal+1}?:0).toByte(),(move?.ordinal?:255).toByte()
     )
     private fun send(out:DataOutputStream,state:DuelState,move:DuelMove?){
-        check(permitted());out.write(stateBytes(state,move));out.flush();publish(state)
+        check(permitted());out.write(stateBytes(state,move));out.flush();publish(state,move)
     }
     private fun receive(input:DataInputStream):ByteArray{
         val bytes=ByteArray(6);input.readFully(bytes);check(permitted());return bytes
@@ -339,7 +345,11 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             }
             check(now()<deadline&&(local?.stillAllowed()?:true));apply(game,move);transcript.add(move);send(out,game.state,move)
         }
-        if(game.state.outcome!=null)onStatus(rankFinish(input,out,ranked,transcript,game.state))
+        if(game.state.outcome!=null){
+            val message=rankFinish(input,out,ranked,transcript,game.state)
+            if(permitted())runCatching{onFinalPresentation(game.state)}
+            onStatus(message)
+        }
         else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
     private fun playGuest(input:DataInputStream,out:DataOutputStream){
@@ -360,9 +370,13 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             apply(game,move)
             // Both clients independently reproduce the real local engine.
             require(frame.contentEquals(stateBytes(game.state,move)))
-            transcript.add(move);publish(game.state)
+            transcript.add(move);publish(game.state,move)
         }
-        if(game.state.outcome!=null)onStatus(rankFinish(input,out,ranked,transcript,game.state))
+        if(game.state.outcome!=null){
+            val message=rankFinish(input,out,ranked,transcript,game.state)
+            if(permitted())runCatching{onFinalPresentation(game.state)}
+            onStatus(message)
+        }
         else if(running.get())onStatus("Partida encerrada por tempo ou indisponibilidade da rede.")
     }
 }

@@ -38,7 +38,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
 }
 
 @Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,
-    onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,requestBluetooth:()->Unit){
+    onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,motionAllowed:Boolean=false,requestBluetooth:()->Unit){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
     val main=remember{Handler(Looper.getMainLooper())}
@@ -52,6 +52,8 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     var session by remember{mutableStateOf<Int?>(null)}
     var busy by remember{mutableStateOf(false)}
     var sentTurn by remember{mutableIntStateOf(-1)}
+    var mediaCue by remember{mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
+    var mediaSecurity by remember{mutableStateOf<SecurityContext?>(null)}
     var status by remember{mutableStateOf("Nenhuma partida Wi-Fi iniciada.")}
     val epoch by rememberUpdatedState(stopEpoch)
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
@@ -71,7 +73,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         catch(e:CancellationException){throw e}
         catch(_:Exception){rankingError=true}
     }
-    fun clear(){authority.revoke(grant);grant=null;link?.stop();link=null;invitation="";entered="";pin="";state=null;role=-1;session=null;sentTurn=-1}
+    fun clear(){authority.revoke(grant);grant=null;link?.stop();link=null;invitation="";entered="";pin="";state=null;role=-1;session=null;sentTurn=-1;mediaCue=null;mediaSecurity=null}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)clear()}
     DisposableEffect(Unit){onDispose{authority.revoke(grant);link?.stop()}}
     LaunchedEffect(link){
@@ -83,7 +85,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         val wifi=LanWifiScope.current(context)?:run{status="Rede Wi-Fi privada única indisponível; use a arena no mesmo aparelho.";return}
         val invite=if(host)null else LanDuelInvite.parse(entered)
         if(!host&&(invite==null||!wifi.peer(InetAddress.getByName(invite.host)))){invite?.secret?.fill(0);status="Convite inválido ou fora da mesma rede.";return}
-        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";busy=true;onStopAll();onSelectedProfile(profile);val expected=authority.generation();session=expected
+        val pass=pin.toCharArray();entered="";pin="";state=null;invitation="";mediaCue=null;mediaSecurity=null;busy=true;onStopAll();onSelectedProfile(profile);val expected=authority.generation();session=expected
         scope.launch{
             try{
                 val authorized=withContext(Dispatchers.IO){vault.verify(pass)}
@@ -101,11 +103,29 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
                 if(security.profileId!=profile){authority.revoke(issued);status="Perfil de segurança divergente.";return@launch}
                 grant=issued
                 role=if(host)0 else 1;sentTurn=-1
+                mediaSecurity=security
+                val presentation=OpenCasterDuelMediaCursor()
                 var created:LanDuelLink?=null
                 val gate=LanDuelSecurity(authority,issued,profile,bound,security,wifi::active)
                 val next=LanDuelLink(role,gate,{s->main.post{if(link===created&&gate.allowed()){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
-                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){authority.revoke(issued);grant=null;link=null;invitation="";refresh++}}
-                }},rank=rank)
+                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){
+                        if(message.startsWith("Partida encerrada")){presentation.cancel();mediaCue=null;mediaSecurity=null}
+                        authority.revoke(issued);grant=null;link=null;invitation="";refresh++
+                    }}
+                }},rank=rank,onPresentation={s,move->main.post{
+                    if(link===created&&gate.allowed()){
+                        val cue=if(s.turn==0) presentation.start()
+                            else move?.let{presentation.round(s.turn,duelMediaEvent(it),s.outcome!=null)}
+                        // The local physical cast already owns its confirmation and optional payoff.
+                        val localPhysical=s.turn>0&&(s.turn-1)%2==role&&sentTurn!=s.turn-1
+                        mediaCue=cue.takeUnless{localPhysical}
+                    }
+                }},onFinalPresentation={s->main.post{
+                    if(link===created&&gate.allowed()){
+                        val won=(role==0&&s.outcome==DuelOutcome.FIRST_WINS)||(role==1&&s.outcome==DuelOutcome.SECOND_WINS)
+                        mediaCue=presentation.finish(won)
+                    }
+                }})
                 created=next;link=next
                 if(host)next.host(wifi.local,peerAllowed=wifi::peer,onInvite={code->main.post{if(link===created)invitation=code}})
                 else next.guest(checkNotNull(invite),wifi::bind)
@@ -160,6 +180,11 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
             }
         }
     }
+    OpenCasterDuelFeedback(mediaCue,mediaSecurity,authority,motionAllowed,stillAllowed={
+        session==epoch&&selected==mediaSecurity?.profileId&&!speech.speaking&&speech.optionalVisualCue==null&&
+            (if(mediaCue?.event==OpenCasterEventMedia.Event.DUEL_VICTORY)state?.outcome!=null
+                else link?.networkAvailable()==true&&grant!=null)
+    }){cue->if(mediaCue==cue)mediaCue=null}
     if(invitation.isNotEmpty())SelectionContainer{Text(invitation)}
     state?.let{s->
         Text("Jogador 1: "+s.first.life+" · Jogador 2: "+s.second.life+" · Turno "+s.turn)

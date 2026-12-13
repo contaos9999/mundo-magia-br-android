@@ -77,8 +77,15 @@ class LanDuelLinkTest{
     @Test fun twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns(){
         val invites=LinkedBlockingQueue<String>()
         val first=LinkedBlockingQueue<DuelState>();val second=LinkedBlockingQueue<DuelState>()
-        val host=LanDuelLink(0,{true},{first.offer(it)},{})
-        val guest=LanDuelLink(1,{true},{second.offer(it)},{})
+        val hostCues=LinkedBlockingQueue<Pair<DuelState,DuelMove?>>()
+        val guestCues=LinkedBlockingQueue<Pair<DuelState,DuelMove?>>()
+        val hostEnd=LinkedBlockingQueue<DuelState>();val guestEnd=LinkedBlockingQueue<DuelState>()
+        val host=LanDuelLink(0,{true},{first.offer(it)},{},
+            onPresentation={state,move->hostCues.offer(state to move);error("Optional renderer failure")},
+            onFinalPresentation={hostEnd.offer(it)})
+        val guest=LanDuelLink(1,{true},{second.offer(it)},{},
+            onPresentation={state,move->guestCues.offer(state to move)},
+            onFinalPresentation={guestEnd.offer(it)})
         try{
             host.host("127.0.0.1",0,{it.isLoopbackAddress},{invites.offer(it)})
             val code=checkNotNull(invites.poll(12,TimeUnit.SECONDS))
@@ -87,6 +94,9 @@ class LanDuelLinkTest{
             guest.guest(invite){}
             var a=checkNotNull(first.poll(12,TimeUnit.SECONDS));var b=checkNotNull(second.poll(12,TimeUnit.SECONDS))
             assertEquals(a,b)
+            assertEquals(a to null,hostCues.poll(12,TimeUnit.SECONDS))
+            assertEquals(b to null,guestCues.poll(12,TimeUnit.SECONDS))
+            assertTrue(hostEnd.isEmpty());assertTrue(guestEnd.isEmpty())
             while(a.outcome==null){
                 val current=if(a.turn%2==0)host else guest
                 val other=if(a.turn%2==0)guest else host
@@ -94,8 +104,13 @@ class LanDuelLinkTest{
                 assertTrue(current.submit(DuelMove.ATTACK))
                 a=checkNotNull(first.poll(12,TimeUnit.SECONDS));b=checkNotNull(second.poll(12,TimeUnit.SECONDS))
                 assertEquals(a,b)
+                assertEquals(a to DuelMove.ATTACK,hostCues.poll(12,TimeUnit.SECONDS))
+                assertEquals(b to DuelMove.ATTACK,guestCues.poll(12,TimeUnit.SECONDS))
+                if(a.outcome==null){assertTrue(hostEnd.isEmpty());assertTrue(guestEnd.isEmpty())}
             }
             assertEquals(DuelOutcome.FIRST_WINS,a.outcome)
+            assertEquals(a,hostEnd.poll(12,TimeUnit.SECONDS));assertEquals(b,guestEnd.poll(12,TimeUnit.SECONDS))
+            assertTrue(hostCues.isEmpty());assertTrue(guestCues.isEmpty())
             assertFalse(host.submit(DuelMove.ATTACK));assertFalse(guest.submit(DuelMove.ATTACK))
         }finally{host.stop();guest.stop()}
     }

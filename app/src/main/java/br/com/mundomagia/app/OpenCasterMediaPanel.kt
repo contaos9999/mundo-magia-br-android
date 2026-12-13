@@ -444,3 +444,51 @@ internal fun OpenCasterAutomaticFeedback(
         OutlinedButton(onClick = { dismiss(cue.serial) }) { Text("Dispensar vídeo") }
     }
 }
+
+/** Only already-accepted game presentation events arrive here; no scoring, transport or effects. */
+internal fun duelMediaEvent(move: DuelMove) = when (move) {
+    DuelMove.ATTACK -> OpenCasterEventMedia.Event.DUEL_ATTACK
+    DuelMove.DEFEND -> OpenCasterEventMedia.Event.DUEL_DEFEND
+    DuelMove.REST -> OpenCasterEventMedia.Event.DUEL_REST
+}
+
+@Composable
+internal fun OpenCasterDuelFeedback(
+    cue: OpenCasterEventMedia.Cue?,
+    security: SecurityContext?,
+    authority: ProtectedSessionAuthority,
+    motionAllowed: Boolean,
+    stillAllowed: () -> Boolean,
+    onDismiss: (OpenCasterEventMedia.Cue) -> Unit,
+) {
+    if (cue == null || security == null) return
+    val permission by rememberUpdatedState(stillAllowed)
+    val dismiss by rememberUpdatedState(onDismiss)
+    val motion by rememberUpdatedState(motionAllowed)
+    val profile = security.profileId
+    fun live() = profile != null && motion &&
+        authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY &&
+        runCatching { permission() }.getOrDefault(false)
+    val context = LocalContext.current
+    val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
+    val store = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
+    var media by remember(cue, security) { mutableStateOf<OpenCasterMediaPack.Media?>(null) }
+    LaunchedEffect(cue, security) {
+        if (!live() || profile == null) { dismiss(cue); return@LaunchedEffect }
+        val item = withContext(Dispatchers.IO) {
+            if (!store.read(profile).spellVideos) return@withContext null
+            val installed = pack.installed() ?: return@withContext null
+            OpenCasterEventMedia.select(OpenCasterMediaCatalog(installed, names), cue.event)
+                ?.takeIf { it.file.extension == "mp4" && pack.verify(it) }
+        }
+        if (!live() || item == null) dismiss(cue) else media = item
+    }
+    val selected = media ?: return
+    key(cue, security) {
+        Text("Apresentação opcional do duelo")
+        MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
+            heightDp = 140, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
+        OutlinedButton(onClick = { dismiss(cue) }) { Text("Dispensar vídeo do duelo") }
+    }
+}
