@@ -1,0 +1,77 @@
+name: MMBR P02 and P03 protected identity enrollment
+on:
+  push:
+    branches: ['security/mmbr-receipt-signer']
+    paths: ['.github/workflows/mmbr-p02-p03-identity.yml', 'trust/mmbr-ed25519-public.pem']
+permissions: {}
+concurrency:
+  group: mmbr-protected-identity
+  cancel-in-progress: false
+jobs:
+  identity-first:
+    name: P02 live authentication and P03 first proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: mmbr-receipt-signing
+    outputs:
+      proof: ${{ steps.probe.outputs.proof }}
+      boot: ${{ steps.probe.outputs.boot }}
+      fingerprint: ${{ steps.probe.outputs.fingerprint }}
+    steps:
+      - &fetch-trusted
+        name: Retrieve only the exact reviewed signer reference
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = contaos9999/mundo-magia-br-android
+          test "$GITHUB_REF" = refs/heads/security/mmbr-receipt-signer
+          test "$GITHUB_EVENT_NAME" = push
+          test "$REF_PROTECTED" = true
+          umask 077
+          d="$RUNNER_TEMP/mmbr-trusted-signer"
+          mkdir "$d"
+          git -C "$d" init -q
+          git -C "$d" remote add origin https://github.com/contaos9999/mundo-magia-br-android.git
+          git -C "$d" -c protocol.file.allow=never fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -C "$d" checkout --detach FETCH_HEAD
+          test "$(git -C "$d" rev-parse HEAD)" = "$GITHUB_SHA"
+          cd "$d"
+          test "$(git hash-object trusted/probe_p02_app_auth.py)" = bdee6f60e21b85ecf9dcb89f2545a469a2ef4852
+          test "$(git hash-object trusted/publish_private_media_check.py)" = fac01b8c535893b4d771541aabd2880e815fe184
+          test "$(git hash-object trusted/private_media_receipt.py)" = 06161717d53793164ba84e1804ea2f585c05fb13
+          test "$(git hash-object trusted/opencaster_receipt_scope.py)" = fed8d7dfaad0e65e965fd8e0f57694eb7a1f6a30
+          test -f trust/mmbr-ed25519-public.pem && test ! -L trust/mmbr-ed25519-public.pem
+          python3 -I trusted/enroll_identity.py preflight
+      - name: Authenticate official App and prove enrolled key
+        id: probe
+        env:
+          MMBR_P01_CANARY: ${{ secrets.MMBR_P01_CANARY }}
+          MMBR_APP_PRIVATE_KEY: ${{ secrets.MMBR_APP_PRIVATE_KEY }}
+          MMBR_ED25519_PRIVATE_KEY: ${{ secrets.MMBR_ED25519_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mmbr-trusted-signer"
+          python3 -I trusted/enroll_identity.py first
+  identity-second:
+    name: P03 independent runner verifies persistent identity
+    needs: identity-first
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: mmbr-receipt-signing
+    steps:
+      - *fetch-trusted
+      - name: Verify first proof and sign second distinct challenge
+        env:
+          MMBR_P01_CANARY: ${{ secrets.MMBR_P01_CANARY }}
+          MMBR_ED25519_PRIVATE_KEY: ${{ secrets.MMBR_ED25519_PRIVATE_KEY }}
+          FIRST_PROOF: ${{ needs.identity-first.outputs.proof }}
+          FIRST_BOOT: ${{ needs.identity-first.outputs.boot }}
+          FIRST_FINGERPRINT: ${{ needs.identity-first.outputs.fingerprint }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mmbr-trusted-signer"
+          python3 -I trusted/enroll_identity.py second
