@@ -1,4 +1,4 @@
-name: F19A remaining public APIs and Matter
+name: F19A directed Matter KSP recovery
 on:
   push:
     branches: ['staging/mmbr-f19a-actions-bootstrap-01']
@@ -16,192 +16,6 @@ env:
   CANDIDATE_TREE: 62d5da3cd154423662bbbe3bbbd176840b834d49
   CANDIDATE_BASE: baef8ec2d4d8225eece362680fb2458e3512d307
 jobs:
-  remaining-apis:
-    name: Directed public APIs 31 33 34
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 4b254a171a29ae0a668953bf3c4581085a125f96
-          persist-credentials: false
-      - name: Confirm exact public candidate and KVM
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$CANDIDATE"
-          test "$(git rev-parse HEAD^{tree})" = "$CANDIDATE_TREE"
-          test "$GITHUB_ACTIONS" = true
-          test -c /dev/kvm
-          sudo chmod 0666 /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          mkdir -p "$RUNNER_TEMP/mmbr-remaining-public"
-          printf 'head=%s\ntree=%s\nbase=%s\nrun=%s\nKVM=available\nscope=PUBLIC_ONLY\n' "$CANDIDATE" "$CANDIDATE_TREE" "$CANDIDATE_BASE" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
-          printf 'KVM accessible; no protected media or signing secrets.\n'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-          cache-read-only: true
-      - uses: android-actions/setup-android@v4.0.3
-      - name: Ensure API 35 platform and build tools
-        shell: bash
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Reuse immutable PIN native producer
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import os, sys, tempfile
-          from pathlib import Path
-          sys.path.insert(0, "scripts")
-          from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
-          from verify_pin_kdf import FILES, REPORTS, verify
-          run_id, artifact_id = 48995540163, 16625339599
-          expected = "3a2561c56a13cc8907e7db94b74667947a6582231dd919e6b00e98e157427282"
-          rows = api(f"/actions/runs/{run_id}/artifacts?name=pin-native-canonical&per_page=100")["artifacts"]
-          require(len(rows) == 1, "PIN producer ambiguous")
-          meta = rows[0]
-          require(meta["id"] == artifact_id and not meta["expired"] and meta["digest"] == "sha256:" + expected and meta["workflow_run"]["id"] == run_id and meta["workflow_run"]["head_sha"] == "f2c9684f5f059b64233e236285e9a7a6b432db0d", "PIN artifact provenance differs")
-          out = Path(os.environ["RUNNER_TEMP"]) / "mmb-pin-native"
-          with tempfile.TemporaryDirectory() as temp:
-              archive = Path(temp) / "pin.zip"
-              api(f"/actions/artifacts/{artifact_id}/zip", archive)
-              with checked_zip(archive, expected) as package:
-                  names = {name for name in safe_entries(package) if not name.endswith("/")}
-                  require(names == FILES | REPORTS | {"SHA256SUMS", "provenance.json"}, "Unexpected PIN entries")
-                  out.mkdir(exist_ok=False)
-                  for name in names:
-                      target = out / name
-                      target.parent.mkdir(parents=True, exist_ok=True)
-                      target.write_bytes(package.read(name))
-          producer = verify(out)
-          with open(os.environ["GITHUB_ENV"], "a") as stream:
-              stream.write(f"MMB_PIN_NATIVE_DIR={out}\n")
-          with (Path(os.environ["RUNNER_TEMP"])/"mmbr-remaining-public/provenance.txt").open("a") as stream:
-              stream.write(f"pin_run={run_id}\npin_artifact={artifact_id}\npin_zip_sha256={expected}\npin_producer_checkout={producer}\n")
-          print("PIN source recipe, archive digest, manifest and four ABIs verified; no native rebuild.")
-          PY
-      - name: Compile shared public test APKs once
-        id: public_build
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/mmbr-remaining-public"
-          bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon 2>&1 | tee "$out/build.log"
-          debug=app/build/outputs/apk/debug/app-debug.apk
-          tests=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "$debug"
-          python3 - "$debug" "$tests" <<'PY'
-          import sys, zipfile
-          for path in sys.argv[1:]:
-              with zipfile.ZipFile(path) as z:
-                  assert not any(n.startswith(("assets/private-spell-audio/", "assets/narration/")) for n in z.namelist())
-          PY
-          sha256sum "$debug" "$tests" > "$out/apk-sha256.txt"
-      - name: Prepare bounded directed public instrumentation
-        if: ${{ !cancelled() && steps.public_build.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/mmbr-bootstrap-directed.sh" <<'BASH'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          out="$RUNNER_TEMP/mmbr-remaining-public/api-${MMBR_API}"
-          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$MMBR_API"
-          mkdir -p "$out"
-          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
-          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          tests=(
-            'MainNavigationTest#homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable'
-            'MainNavigationTest#returningHomeStopsSimulationAndKeepsEmergencyStopReachable'
-            'OpenCasterMediaPanelTest#emptyLibraryIsOptionalAndImportRequiresExplicitAuthorization'
-            'OpenCasterSupplementalPreviewTest#disabledRevokedAndUntrustedAudioNeverCreatesConfirmation'
-            'OpenCasterSupplementalPreviewTest#reducedMotionDismissesCueWithoutStartingVideo'
-            'LanDuelLinkTest#twoRealTlsPeersAgreeWithEngineAndRejectWrongTurns'
-          )
-          rc=0
-          for selected in "${tests[@]}"; do
-            name="${selected##*#}"
-            cls="br.com.mundomagia.app.${selected%%#*}"
-            adb shell pm clear br.com.mundomagia.app >/dev/null
-            if timeout 150s adb shell am instrument -w -r -e class "$cls#$name" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner > "$out/$name.txt" 2>&1 &&
-               python3 - "$out/$name.txt" "$cls" "$name" <<'PY'
-          import re, sys
-          from pathlib import Path
-          sys.path.insert(0, "scripts")
-          from run_opencaster_material import parse_instrumentation
-          text = Path(sys.argv[1]).read_text()
-          parse_instrumentation(text, sys.argv[2], sys.argv[3])
-          assert len(re.findall(r"\bOK \(1 test\)", text)) == 1
-          PY
-            then
-              printf '%s PASS\n' "$selected" | tee -a "$out/directed-results.txt"
-            else
-              printf '%s FAIL\n' "$selected" | tee -a "$out/directed-results.txt"
-              rc=1
-            fi
-          done
-          exit "$rc"
-          BASH
-          bash -n "$RUNNER_TEMP/mmbr-bootstrap-directed.sh"
-      - name: Provision Android API 31
-        if: ${{ !cancelled() && steps.public_build.outcome == 'success' }}
-        id: provision_31
-        run: bash scripts/prepare_android_emulator.sh 31
-      - name: Directed public instrumentation API 31
-        if: ${{ !cancelled() && steps.provision_31.outcome == 'success' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          MMBR_API: '31'
-        with:
-          api-level: 31
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash "$RUNNER_TEMP/mmbr-bootstrap-directed.sh"
-      - name: Provision Android API 33
-        if: ${{ !cancelled() && steps.public_build.outcome == 'success' }}
-        id: provision_33
-        run: bash scripts/prepare_android_emulator.sh 33
-      - name: Directed public instrumentation API 33
-        if: ${{ !cancelled() && steps.provision_33.outcome == 'success' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          MMBR_API: '33'
-        with:
-          api-level: 33
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash "$RUNNER_TEMP/mmbr-bootstrap-directed.sh"
-      - name: Provision Android API 34
-        if: ${{ !cancelled() && steps.public_build.outcome == 'success' }}
-        id: provision_34
-        run: bash scripts/prepare_android_emulator.sh 34
-      - name: Directed public instrumentation API 34
-        if: ${{ !cancelled() && steps.provision_34.outcome == 'success' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          MMBR_API: '34'
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: bash "$RUNNER_TEMP/mmbr-bootstrap-directed.sh"
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
-        with:
-          name: remaining-apis-public
-          path: ${{ runner.temp }}/mmbr-remaining-public/
-          retention-days: 14
-          if-no-files-found: error
   matter-public:
     name: Public Matter JNI and interop
     runs-on: ubuntu-24.04
@@ -231,11 +45,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          cache-read-only: true
+          cache-disabled: true
       - uses: android-actions/setup-android@v4.0.3
       - name: Ensure API 35 platform and build tools
         shell: bash
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore exact public Gradle dependency cache
+        id: deps
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: mmbr-f19a-ksp-v1-linux-x64-gradle89-jdk17-4b254a171a29ae0a668953bf3c4581085a125f96
+      - name: Resolve pinned KSP and prove offline configuration before native downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/mmbr-remaining-public"
+          if ! gradle --offline help --no-daemon > "$out/ksp-offline-initial.log" 2>&1; then
+            url="https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.pom"
+            curl --proto '=https' --fail --silent --show-error --connect-timeout 10 --max-time 30 "$url" -o "$out/ksp.pom"
+            sha256sum "$out/ksp.pom" > "$out/ksp-pom-sha256.txt"
+            gradle help --no-daemon 2>&1 | tee "$out/ksp-online.log"
+          fi
+          gradle --offline help --no-daemon 2>&1 | tee "$out/ksp-offline-confirmed.log"
+          test -n "$(find "$HOME/.gradle/caches/modules-2/files-2.1/com.google.devtools.ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28" -name '*.jar' -type f -print -quit)"
+          echo "Pinned KSP offline configuration confirmed"
+      - name: Save verified public plugin dependency cache
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: mmbr-f19a-ksp-v1-linux-x64-gradle89-jdk17-4b254a171a29ae0a668953bf3c4581085a125f96
       - name: Reuse immutable PIN native producer
         env:
           GH_TOKEN: ${{ github.token }}
