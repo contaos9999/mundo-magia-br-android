@@ -41,7 +41,9 @@ internal fun OpenCasterMediaPanel(
     var installed by remember(pack) { mutableStateOf<OpenCasterMediaPack.Installed?>(null) }
     var loading by remember(pack) { mutableStateOf(true) }
     var refresh by remember(pack) { mutableIntStateOf(0) }
-    var authorized by remember { mutableStateOf(false) }
+    val profileId = authority.securityContext().profileId
+    var authorized by remember(profileId) { mutableStateOf(false) }
+    var pickerRequest by remember { mutableStateOf<MediaImportRequest?>(null) }
     var busy by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var operation by remember { mutableStateOf<Job?>(null) }
@@ -56,7 +58,6 @@ internal fun OpenCasterMediaPanel(
     val currentMotion by rememberUpdatedState(motionAllowed)
     val index = remember(installed, names) { installed?.let { OpenCasterMediaCatalog(it, names) } }
     val preferenceStore = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
-    val profileId = authority.securityContext().profileId
     var profilePreference by remember(profileId, stopEpoch) { mutableStateOf<OpenCasterMediaPreferences.Value?>(null) }
 
     fun local(security: SecurityContext?) = authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY
@@ -88,7 +89,11 @@ internal fun OpenCasterMediaPanel(
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && authorized && !busy && !loading && installed == null) {
+        val request = pickerRequest
+        pickerRequest = null
+        if (uri != null && request != null && authorized && !busy && !loading &&
+            request.profileId == authority.securityContext().profileId &&
+            (request.repair || installed == null) && preview == null && speech?.speaking != true) {
             val security = authority.securityContext()
             if (!local(security)) {
                 notice = "Contexto local indisponível."
@@ -104,12 +109,15 @@ internal fun OpenCasterMediaPanel(
                         val job = checkNotNull(currentCoroutineContext()[Job])
                         val result = withContext(Dispatchers.IO) {
                             context.contentResolver.openInputStream(uri)?.use { input ->
-                                pack.install(input, { !job.isActive || !local(security) }, progress::set)
+                                val cancelled = { !job.isActive || !local(security) }
+                                if (request.repair) pack.repair(input, cancelled, progress::set)
+                                else pack.install(input, cancelled, progress::set)
                             } ?: error("Arquivo indisponível")
                         }
                         if (local(security)) {
                             installed = result
-                            notice = "Pacote autenticado. Biblioteca disponível offline."
+                            notice = if (request.repair) "Pacote reparado e autenticado. Biblioteca disponível offline."
+                                else "Pacote autenticado. Biblioteca disponível offline."
                         } else notice = "Sessão encerrada. Atualize a biblioteca para conferir a instalação."
                     } catch (e: CancellationException) {
                         notice = "Importação interrompida. Atualize a biblioteca antes de tentar novamente."
@@ -187,14 +195,27 @@ internal fun OpenCasterMediaPanel(
     Text("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
     Text("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub.")
     if (loading) Text("Consultando biblioteca local…")
-    else if (installed == null) {
-        Text("Nenhum pacote adicional disponível.")
-        AccessibleCheckbox("Tenho autorização de uso dos arquivos que vou importar", authorized, !busy, { authorized = it })
-        OutlinedButton(
-            enabled = authorized && !busy,
+    else {
+        if (installed == null) Text("Nenhum pacote adicional disponível.")
+        val canSelect = !busy && preview == null && speech?.speaking != true && pickerRequest == null
+        AccessibleCheckbox("Tenho autorização de uso dos arquivos que vou importar", authorized, canSelect, { authorized = it })
+        if (installed == null) OutlinedButton(
+            enabled = authorized && canSelect,
             modifier = Modifier.testTag("opencaster-import"),
-            onClick = { picker.launch(arrayOf("application/zip", "application/octet-stream")) },
+            onClick = {
+                pickerRequest = MediaImportRequest(false, authority.securityContext().profileId)
+                picker.launch(arrayOf("application/zip", "application/octet-stream"))
+            },
         ) { Text("Importar ZIP autorizado") }
+        OutlinedButton(
+            enabled = authorized && canSelect,
+            modifier = Modifier.testTag("opencaster-repair"),
+            onClick = {
+                pickerRequest = MediaImportRequest(true, authority.securityContext().profileId)
+                picker.launch(arrayOf("application/zip", "application/octet-stream"))
+            },
+        ) { Text("Reparar biblioteca com ZIP autorizado") }
+        Text("A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
     }
     OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }) { Text("Atualizar biblioteca") }
     if (importing) {
@@ -282,6 +303,8 @@ internal fun OpenCasterMediaPanel(
         }
     }
 }
+
+private data class MediaImportRequest(val repair: Boolean, val profileId: String?)
 
 private data class MediaPreviewRequest(val media: OpenCasterMediaPack.Media, val security: SecurityContext)
 

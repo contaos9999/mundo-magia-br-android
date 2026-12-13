@@ -22,14 +22,30 @@ class OpenCasterMediaPack(private val root: File) {
     fun install(input: InputStream, cancelled: () -> Boolean = { false }, progress: (Long) -> Unit = {}): Installed =
         installPinned(input, MANIFEST_SHA256, cancelled, progress)
 
+    /** Explicit repair of the same authenticated package; never silently replace a library. */
+    fun repair(input: InputStream, cancelled: () -> Boolean = { false }, progress: (Long) -> Unit = {}): Installed =
+        repairPinned(input, MANIFEST_SHA256, cancelled, progress)
+
+    internal fun repairPinned(input: InputStream, expected: String, cancelled: () -> Boolean = { false },
+                              progress: (Long) -> Unit = {}): Installed =
+        installInternal(input, expected, true, cancelled, progress)
+
     // The production entry point always pins the audited manifest. Internal override is for fixtures.
     internal fun installPinned(input: InputStream, expected: String, cancelled: () -> Boolean = { false },
-                               progress: (Long) -> Unit = {}): Installed = synchronized(LOCK) {
+                               progress: (Long) -> Unit = {}): Installed =
+        installInternal(input, expected, false, cancelled, progress)
+
+    private fun installInternal(input: InputStream, expected: String, replaceExisting: Boolean,
+                                cancelled: () -> Boolean, progress: (Long) -> Unit): Installed = synchronized(LOCK) {
         require(HEX.matches(expected))
-        require(root.mkdirs() || root.isDirectory)
-        require(!Files.isSymbolicLink(root.toPath()))
+        require(root.mkdirs() || Files.isDirectory(root.toPath(), NOFOLLOW_LINKS))
+        require(Files.isDirectory(root.toPath(), NOFOLLOW_LINKS))
+        recover(expected)
         val active = File(root, expected)
-        require(!Files.exists(active.toPath(), NOFOLLOW_LINKS)) { "Pacote já instalado; preserve a versão existente" }
+        val existing = Files.exists(active.toPath(), NOFOLLOW_LINKS)
+        require(!existing || (replaceExisting && Files.isDirectory(active.toPath(), NOFOLLOW_LINKS))) {
+            "Pacote já instalado; preserve a versão existente"
+        }
         val stage = Files.createTempDirectory(root.toPath(), ".import-").toFile()
         try {
             val archive = File(stage, "input.zip")
@@ -85,20 +101,59 @@ class OpenCasterMediaPack(private val root: File) {
                 File(content, "entry-count.txt").writeText(count.toString() + "\n")
             }
             if (cancelled()) throw Cancelled()
-            // No copy fallback: failed promotion leaves no partially installed version.
-            Files.move(content.toPath(), active.toPath(), ATOMIC_MOVE)
+            // No copy fallback. The rollback directory represents the previously committed version.
+            // All writes are inside the app's storage; the process-wide lock excludes concurrent imports.
+            val rollback = File(root, ".rollback-" + expected)
+            if (existing) Files.move(active.toPath(), rollback.toPath(), ATOMIC_MOVE)
+            try {
+                Files.move(content.toPath(), active.toPath(), ATOMIC_MOVE)
+            } catch (e: Exception) {
+                if (existing && !Files.exists(active.toPath(), NOFOLLOW_LINKS)) {
+                    try { Files.move(rollback.toPath(), active.toPath(), ATOMIC_MOVE) }
+                    catch (restore: Exception) { e.addSuppressed(restore) }
+                }
+                throw e
+            }
+            // A failed cleanup is recoverable at the next open, not a failed commit.
+            if (existing) runCatching { removeTree(rollback) }
             Installed(archiveSha, count, media.toList())
-        } finally { stage.deleteRecursively() }
+        } finally { runCatching { removeTree(stage) } }
+    }
+
+    /** Recover process interruption only; not a guarantee against device/storage power loss. */
+    private fun recover(expected: String) {
+        require(Files.isDirectory(root.toPath(), NOFOLLOW_LINKS))
+        val active = File(root, expected)
+        val rollback = File(root, ".rollback-" + expected)
+        if (Files.exists(rollback.toPath(), NOFOLLOW_LINKS)) {
+            require(Files.isDirectory(rollback.toPath(), NOFOLLOW_LINKS))
+            if (!Files.exists(active.toPath(), NOFOLLOW_LINKS)) {
+                Files.move(rollback.toPath(), active.toPath(), ATOMIC_MOVE)
+            } else {
+                require(Files.isDirectory(active.toPath(), NOFOLLOW_LINKS))
+                removeTree(rollback)
+            }
+        }
+        // Only transaction directories created by this importer; never follow symbolic links.
+        root.listFiles()?.filter { STAGING.matches(it.name) }?.forEach(::removeTree)
+    }
+
+    private fun removeTree(file: File) {
+        if (!Files.exists(file.toPath(), NOFOLLOW_LINKS)) return
+        Files.walk(file.toPath()).use { paths ->
+            paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
+        }
     }
 
     /** Reopen only the pinned installed version. Availability is not a new integrity proof. */
     fun installed(): Installed? = installedPinned(MANIFEST_SHA256)
 
     internal fun installedPinned(expected: String): Installed? = synchronized(LOCK) {
-        if (!HEX.matches(expected) || Files.isSymbolicLink(root.toPath())) return@synchronized null
+        if (!HEX.matches(expected) || !Files.isDirectory(root.toPath(), NOFOLLOW_LINKS)) return@synchronized null
         val active = File(root, expected)
-        if (!Files.isDirectory(active.toPath(), NOFOLLOW_LINKS)) return@synchronized null
         runCatching {
+            recover(expected)
+            require(Files.isDirectory(active.toPath(), NOFOLLOW_LINKS))
             val mf = File(active, MANIFEST)
             require(Files.isRegularFile(mf.toPath(), NOFOLLOW_LINKS) && mf.length() in 1..MAX_MANIFEST.toLong())
             val raw = mf.readBytes()
@@ -141,6 +196,7 @@ class OpenCasterMediaPack(private val root: File) {
         private const val MAX_EXPANDED = 2L * 1024 * 1024 * 1024
         private const val RESERVE = 32L * 1024 * 1024
         private val HEX = Regex("[0-9a-f]{64}")
+        private val STAGING = Regex("\\.import-[0-9]+")
         private val LOCK = Any()
         private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).hex()
         private fun ByteArray.hex() = joinToString("") { "%02x".format(it.toInt() and 255) }

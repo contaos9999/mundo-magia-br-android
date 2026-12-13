@@ -33,8 +33,10 @@ class OpenCasterMediaPanelTest {
                 compose.onAllNodesWithText("Nenhum pacote adicional disponível.").fetchSemanticsNodes().isNotEmpty()
             }
             compose.onNodeWithTag("opencaster-import").assertIsNotEnabled()
+            compose.onNodeWithTag("opencaster-repair").assertIsNotEnabled()
             compose.onNodeWithText("Tenho autorização de uso dos arquivos que vou importar").performScrollTo().performClick()
             compose.onNodeWithTag("opencaster-import").assertIsEnabled()
+            compose.onNodeWithTag("opencaster-repair").assertIsEnabled()
             compose.onNodeWithText("Movimento reduzido: prévias de vídeo desativadas.").performScrollTo().assertIsDisplayed()
         } finally {
             root.deleteRecursively()
