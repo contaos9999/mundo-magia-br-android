@@ -20,16 +20,48 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def parse_instrumentation(text):
+    # Associate identities with status bundles instead of accepting substrings
+    # anywhere in the transcript. This is consistency checking, not provenance.
+    statuses, result, bundle = [], [], {}
+    for line in text.splitlines():
+        if line.startswith("INSTRUMENTATION_STATUS: "):
+            key, sep, value = line.removeprefix("INSTRUMENTATION_STATUS: ").partition("=")
+            if key in ("class", "test", "numtests", "current"):
+                require(not result and sep and key not in bundle, "Identidade de método ambígua")
+                bundle[key] = value
+        elif line.startswith("INSTRUMENTATION_STATUS_CODE:"):
+            match = re.fullmatch(r"INSTRUMENTATION_STATUS_CODE: (-?\d+)", line)
+            require(match is not None and not result, "Estado de instrumentação inválido")
+            code = int(match[1])
+            require(code in (0, 1), "Instrumentação incompleta ou reprovada")
+            if code == 1 or "class" in bundle or "test" in bundle:
+                require(bundle.get("class") == CLASS and bundle.get("test") == METHOD,
+                        "Identidade de método divergente")
+            require(all(bundle.get(k, "1") == "1" for k in ("numtests", "current")),
+                    "Quantidade de testes divergente")
+            statuses.append(code)
+            bundle.clear()
+        elif line.startswith("INSTRUMENTATION_CODE:"):
+            require(line == "INSTRUMENTATION_CODE: -1" and not result and not bundle and statuses == [1, 0],
+                    "Finalização de instrumentação divergente")
+            result.append(-1)
+    require(statuses == [1, 0] and result == [-1] and not bundle,
+            "Instrumentação incompleta ou duplicada")
+    require(not any(marker in text for marker in ("FAILURES!!!", "INSTRUMENTATION_FAILED", "INSTRUMENTATION_ABORTED",
+                "INSTRUMENTATION_RESULT: shortMsg=", "INSTRUMENTATION_STATUS: stack=")), "Falha de instrumentação")
+
+
 def parse_proof(raw, tagged, expected_sha, expected_count):
-    text = raw.decode("utf-8", errors="strict")
-    require(text.count("INSTRUMENTATION_CODE: -1") == 1 and
-            len(re.findall(r"^INSTRUMENTATION_STATUS_CODE: 0\s*$", text, re.M)) == 1 and
-            not re.search(r"^INSTRUMENTATION_STATUS_CODE: -\d+\s*$", text, re.M) and
-            "INSTRUMENTATION_STATUS: class=" + CLASS in text and
-            "INSTRUMENTATION_STATUS: test=" + METHOD in text, "Instrumentação incompleta ou reprovada")
-    require("FAILURES!!!" not in text and "INSTRUMENTATION_FAILED" not in text and
-            "INSTRUMENTATION_ABORTED" not in text, "Falha de instrumentação")
-    rows = METRIC.findall(tagged)
+    parse_instrumentation(raw.decode("utf-8", errors="strict"))
+    rows = []
+    for line in tagged.splitlines():
+        if "archive_sha256=" not in line:
+            continue
+        prefix, _, message = line.partition("archive_sha256=")
+        match = METRIC.fullmatch("archive_sha256=" + message)
+        require(match is not None and (not prefix or TAG in prefix), "Métrica multimídia inválida")
+        rows.append(match.groups())
     require(len(rows) == 1, "Resultado multimídia ausente ou duplicado")
     digest, entries, media, metadata, videos, audios, elapsed = rows[0]
     entries, media, metadata, videos, audios, elapsed = map(int, (entries, media, metadata, videos, audios, elapsed))

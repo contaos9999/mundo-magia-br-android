@@ -32,6 +32,28 @@ class OpenCasterMaterialRunnerTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse_proof(self.raw, metrics, self.sha, 6)
 
+    def test_realistic_bundles_and_tagged_metric_are_accepted(self):
+        identity = "INSTRUMENTATION_STATUS: class=" + CLASS + "\nINSTRUMENTATION_STATUS: test=" + METHOD + "\n"
+        bundle = identity + "INSTRUMENTATION_STATUS: current=1\nINSTRUMENTATION_STATUS: numtests=1\n"
+        raw = (bundle + "INSTRUMENTATION_STATUS_CODE: 1\n" + bundle + "INSTRUMENTATION_STATUS_CODE: 0\n"
+               + "INSTRUMENTATION_RESULT: stream=\nOK (1 test)\nINSTRUMENTATION_CODE: -1\n").encode()
+        proof = parse_proof(raw, "12-12 10:00:00.000 123 123 I MMBR_OPENCASTER_PRIVATE: " + self.metrics, self.sha, 6)
+        self.assertEqual(6, proof["routed_media"])
+
+    def test_wrong_bundle_order_duplicate_start_and_partial_identity_rejected(self):
+        for raw in (self.raw.replace(b"STATUS_CODE: 1", b"STATUS_CODE: 1\nINSTRUMENTATION_STATUS_CODE: 1"),
+                    self.raw.replace(b"STATUS_CODE: 0", b"STATUS: class=other\nINSTRUMENTATION_STATUS_CODE: 0"),
+                    self.raw.replace(METHOD.encode(), METHOD.encode()+b"Other"),
+                    self.raw.replace(b"STATUS_CODE: 1", b"STATUS_CODE: 2"),
+                    self.raw.replace(b"STATUS_CODE: 0", b"STATUS_CODE: 0\nINSTRUMENTATION_STATUS_CODE: 1"),
+                    self.raw.replace(b"STATUS_CODE: 1", b"STATUS: numtests=2\nINSTRUMENTATION_STATUS_CODE: 1"),
+                    self.raw.replace(b"INSTRUMENTATION_CODE: -1", b"INSTRUMENTATION_RESULT: shortMsg=crash\nINSTRUMENTATION_CODE: -1")):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                parse_proof(raw, self.metrics, self.sha, 6)
+        for metrics in (self.metrics+"bad", "Other: "+self.metrics):
+            with self.assertRaises(ValueError):
+                parse_proof(self.raw, metrics, self.sha, 6)
+
     def test_archive_hash_and_stream_use_file_handle_without_buffering(self):
         with tempfile.TemporaryDirectory() as temp:
             archive = Path(temp) / "media.zip"
