@@ -2,6 +2,7 @@
 """Restore the pinned personal narration set for an offline private build."""
 
 import argparse
+from private_execution_boundary import private_execution_allowed
 import json
 import os
 import tempfile
@@ -13,7 +14,7 @@ from import_authorized_narration_delta import inventory, names, need, sha
 
 
 def restore(archive, tsv, output):
-    need(os.environ.get("GITHUB_ACTIONS") != "true", "Private media requires a local build")
+    need(private_execution_allowed(), "Private media requires authorized isolated build")
     need(not output.exists() and not output.is_symlink(), "Output already exists")
     need(archive.stat().st_size <= 64 * 1024 * 1024, "Archive too large")
     need(digest(archive) == ARCHIVE_SHA, "Private archive SHA-256 mismatch")

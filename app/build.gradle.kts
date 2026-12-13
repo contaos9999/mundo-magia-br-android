@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 plugins { id("com.android.application"); kotlin("android"); id("org.jetbrains.kotlin.plugin.compose"); id("com.google.devtools.ksp") }
 // The production PIN KDF is mandatory. CI provides one verified build for
@@ -30,11 +31,20 @@ val matterRevision="3bcdd56ba54fb88b2afb4bfef575014671df7aa7"
 val narrationDir=providers.gradleProperty("mmbNarrationDir").orNull?.let{file(it)}
 val privateSpellAudioDir=providers.gradleProperty("mmbPrivateSpellAudioDir").orNull?.let{file(it)}
 val privateRelease=providers.gradleProperty("mmbPrivateRelease").map{it.toBooleanStrict()}.orElse(false).get()
+fun requirePrivateExecution(){
+    if(providers.environmentVariable("GITHUB_ACTIONS").orNull=="true"){
+        val proc=ProcessBuilder("python3",rootProject.file("scripts/private_execution_boundary.py").absolutePath)
+            .directory(rootProject.projectDir).redirectErrorStream(true).start()
+        require(proc.waitFor(30,TimeUnit.SECONDS).also{if(!it)proc.destroyForcibly()} &&
+            proc.exitValue()==0) { "Personal media requires the authorized isolated private execution boundary" }
+    }
+}
 if(privateRelease){
-    require(providers.environmentVariable("GITHUB_ACTIONS").orNull!="true") { "Personal release requires the private build environment" }
+    requirePrivateExecution()
     require(privateSpellAudioDir!=null&&narrationDir!=null) { "Personal release requires the approved spell and narration directories" }
 }
 if(privateSpellAudioDir!=null){
+    requirePrivateExecution()
     val archivePath="private-spell-audio/catalogue62.zip"
     require(privateSpellAudioDir.walkTopDown().filter{it.isFile}
         .map{it.relativeTo(privateSpellAudioDir).invariantSeparatorsPath}.toList()==listOf(archivePath))
@@ -56,9 +66,7 @@ if(interopDir!=null){
 if(narrationDir!=null){
     val provenance = narrationDir.resolve("narration-provenance.json")
     if (provenance.isFile && provenance.readText().contains("private-personal-noncommercial")) {
-        require(providers.environmentVariable("GITHUB_ACTIONS").orNull != "true") {
-            "Personal narration must stay in the private build environment"
-        }
+        requirePrivateExecution()
     }
     val rows=narrationDir.resolve("SHA256SUMS").readLines().filter{it.isNotBlank()}.associate{line->
         require(line.matches(Regex("[0-9a-f]{64}  assets/narration/([0-9a-f]{64}\\.ogg|inventory.txt)")))

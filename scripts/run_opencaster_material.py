@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Private supplemental stage for the existing media producer, not a signed receipt."""
 import hashlib
+from private_execution_boundary import private_execution_allowed
 import os
 from pathlib import Path
 import re
@@ -77,7 +78,7 @@ def parse_proof(raw, tagged, expected_sha, expected_count):
 
 def validate_archive(archive, expected_sha, expected_count):
     archive = Path(archive)
-    require(os.environ.get("GITHUB_ACTIONS") != "true", "Executar somente em ambiente privado autorizado")
+    require(private_execution_allowed(), "Executar somente em ambiente privado autorizado")
     require(isinstance(expected_sha, str) and HEX.fullmatch(expected_sha) and
             type(expected_count) is int and 0 < expected_count < 4096, "Identidade do pacote não adjudicada")
     require(archive.is_file() and not archive.is_symlink() and 0 < archive.stat().st_size <= 640 * 1024 * 1024,
@@ -94,7 +95,7 @@ def stream_archive(serial, archive):
 
 
 def run_stage(serial, archive, expected_sha, expected_count, results):
-    require(os.environ.get("GITHUB_ACTIONS") != "true" and re.fullmatch(r"emulator-\d+", serial),
+    require(private_execution_allowed() and re.fullmatch(r"emulator-\d+", serial),
             "Emulador privado dedicado obrigatório")
     results = Path(results)
     require(results.is_dir() and not results.is_symlink(), "Pasta de evidências inválida")
