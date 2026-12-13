@@ -11,8 +11,11 @@ PERMISSIONS = {"checks": "write", "contents": "read", "pull_requests": "read", "
 
 def authenticate(app_token, request=api):
     app = request("/app", app_token)
-    require(app["id"] == APP_ID and app["slug"] == SLUG and app["public"] is False and
+    require(app["id"] == APP_ID and app["slug"] == SLUG and
             app["owner"]["login"] == REPO.split("/")[0], "Wrong private App registration")
+    # The documented GET /app example omits public. Never infer privacy from absence.
+    require("public" not in app or app["public"] is False, "App explicitly public or invalid visibility")
+    visibility = "private_confirmed" if "public" in app else "not_reported"
     installation = request(f"/repos/{REPO}/installation", app_token)
     require(installation["id"] == INSTALLATION_ID and installation["app_id"] == APP_ID and
             installation["repository_selection"] == "selected" and not installation.get("suspended_at"),
@@ -30,7 +33,8 @@ def authenticate(app_token, request=api):
     require(repo["full_name"] == REPO and repo["private"] is False, "Repository identity mismatch")
     # No checks, repo writes, deploys, or workflow dispatch. Never print tokens.
     return {"app_id": APP_ID, "installation_id": INSTALLATION_ID, "repository": REPO,
-            "scope": "P02 authentication only", "permissions": PERMISSIONS, "authenticated": True}
+            "scope": "P02 authentication only", "permissions": PERMISSIONS, "authenticated": True,
+            "app_visibility": visibility}
 
 if __name__ == "__main__":
     import json
