@@ -38,6 +38,75 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mmbr-remaining-public"
           printf 'head=%s\ntree=%s\nbase=%s\nrun=%s\nKVM=available\nscope=PUBLIC_ONLY\n' "$CANDIDATE" "$CANDIDATE_TREE" "$CANDIDATE_BASE" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
           printf 'KVM accessible; no protected media or signing secrets.\n'
+      - name: Checkout reviewed ABI verifier only
+        uses: actions/checkout@v4
+        with:
+          ref: cd62a46db5158e51ae21682bd2b30ca2e5bf974f
+          path: abi-verifier-source
+          persist-credentials: false
+      - name: Apply exact verifier delta and test ABI contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git hash-object abi-verifier-source/scripts/verify_pin_kdf.py)" = ccb442801facf7774455d13d5db8f6c3642a5bbd
+          cp abi-verifier-source/scripts/verify_pin_kdf.py scripts/verify_pin_kdf.py
+          rm -rf abi-verifier-source
+          test "$(git diff --name-only)" = scripts/verify_pin_kdf.py
+          python3 -m py_compile scripts/verify_pin_kdf.py
+          python3 - <<'PY'
+          import sys, tempfile, zipfile, hashlib, json
+          from pathlib import Path
+          from unittest.mock import patch
+          sys.path.insert(0,"scripts")
+          import verify_pin_kdf as v
+          assert v.APK_ABIS["conventional"] == frozenset(v.ABIS)
+          assert v.APK_ABIS["matter"] == {"arm64-v8a","x86_64"}
+          assert v.APK_ABIS["matter-virtual"] == {"x86_64"}
+          with tempfile.TemporaryDirectory() as td:
+              root=Path(td)/"bundle"
+              for name in v.SIGNED:
+                  p=root/name
+                  p.parent.mkdir(parents=True,exist_ok=True)
+                  p.write_bytes((b"license"*200) if name==v.LICENSE else (b"NEEDED [libc.so] BIND_NOW" if name in v.REPORTS else name.encode()))
+              (root/"provenance.json").write_text(json.dumps({**v.inputs(),"checkout":"a"*40}))
+              (root/"SHA256SUMS").write_text("".join(f"{v.digest(root/n)}  {n}\n" for n in sorted(v.SIGNED)))
+              apk=Path(td)/"fixture.apk"
+              def build(abis, corrupt=False, duplicate=False):
+                  with zipfile.ZipFile(apk,"w") as z:
+                      z.writestr("META-INF/MMBR-OPENSSL-LICENSE.txt",(root/v.LICENSE).read_bytes())
+                      for abi in sorted(abis):
+                          p=f"lib/{abi}/libmmb_pin_kdf.so"
+                          raw=(root/f"jni/{abi}/libmmb_pin_kdf.so").read_bytes()
+                          z.writestr(p,b"corrupt" if corrupt else raw)
+                          if duplicate:
+                              z.writestr(p,raw)
+              def reject(mode, expected):
+                  try:
+                      v.verify(root,apk=apk,apk_mode=mode)
+                  except ValueError as e:
+                      assert expected in str(e),str(e)
+                  else:
+                      raise AssertionError("invalid APK accepted")
+              # Synthetic fixtures isolate APK policy; real bundle ELF checks remain active in the laboratory.
+              with patch.object(v,"verify_elf"):
+                  for mode,abis in v.APK_ABIS.items():
+                      build(abis)
+                      v.verify(root,apk=apk,apk_mode=mode)
+                      build(abis,corrupt=True)
+                      reject(mode,"APK native bytes changed")
+                      build(abis,duplicate=True)
+                      reject(mode,"APK native ABI mismatch")
+                  build(v.APK_ABIS["matter"])
+                  reject("conventional","APK native ABI mismatch")
+                  build(v.APK_ABIS["conventional"])
+                  reject("matter","APK native ABI mismatch")
+                  build(v.APK_ABIS["matter"])
+                  reject("matter-virtual","APK native ABI mismatch")
+                  build(v.APK_ABIS["matter-virtual"])
+                  reject("matter","APK native ABI mismatch")
+          print("13/13 directed ABI policy cases PASS (synthetic APKs)")
+          PY
+          printf 'verifier_commit=cd62a46db5158e51ae21682bd2b30ca2e5bf974f\nverifier_blob=ccb442801facf7774455d13d5db8f6c3642a5bbd\n' >> "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -176,7 +245,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/mmbr-remaining-public"
           bash scripts/run_gradle_checked.sh -PmmbMatterAndroidSdkDir="$RUNNER_TEMP/mmb-matter" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon 2>&1 | tee "$out/matter-build.log"
-          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk --apk-mode matter
           python3 - <<'PY'
           import zipfile
           with zipfile.ZipFile("app/build/outputs/apk/debug/app-debug.apk") as apk:
