@@ -122,6 +122,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         emergencyStatus?.let {
                             Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         }
+                        OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
+                            speech::dismissOptionalVisual)
                         val current = section
                         if (current != null) {
                             OutlinedButton(onClick = ::goBack) {
@@ -221,7 +223,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.VISUAL -> {
                                         LocalVisualPanel(::stopAll, protectedSessions, arEnabled = featurePolicy().motion)
                                         HorizontalDivider()
-                                        OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion)
+                                        OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech)
                                         HorizontalDivider()
                                         if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)

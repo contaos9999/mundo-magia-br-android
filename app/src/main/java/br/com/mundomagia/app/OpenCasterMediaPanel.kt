@@ -31,6 +31,7 @@ internal fun OpenCasterMediaPanel(
     stopEpoch: Int,
     motionAllowed: Boolean,
     storageRoot: File? = null,
+    speech: LocalSpeechLab? = null,
 ) {
     val context = LocalContext.current
     val root = storageRoot ?: File(context.noBackupFilesDir, "opencaster_media_v1")
@@ -54,6 +55,9 @@ internal fun OpenCasterMediaPanel(
     var preview by remember { mutableStateOf<MediaPreviewRequest?>(null) }
     val currentMotion by rememberUpdatedState(motionAllowed)
     val index = remember(installed, names) { installed?.let { OpenCasterMediaCatalog(it, names) } }
+    val preferenceStore = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val profileId = authority.securityContext().profileId
+    var profilePreference by remember(profileId, stopEpoch) { mutableStateOf<OpenCasterMediaPreferences.Value?>(null) }
 
     fun local(security: SecurityContext?) = authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY
 
@@ -61,6 +65,13 @@ internal fun OpenCasterMediaPanel(
         loading = true
         installed = withContext(Dispatchers.IO) { pack.installed() }
         loading = false
+    }
+    LaunchedEffect(profileId, stopEpoch) {
+        val security = authority.securityContext()
+        profilePreference = if (profileId == null) null else {
+            val value = withContext(Dispatchers.IO) { preferenceStore.read(profileId) }
+            value.takeIf { local(security) }
+        }
     }
     LaunchedEffect(stopEpoch, motionAllowed) {
         if (operationContext?.let { !local(it) } == true) operation?.cancel()
@@ -118,23 +129,52 @@ internal fun OpenCasterMediaPanel(
         }
     }
 
-    fun startPreview(item: OpenCasterMediaPack.Media) {
+    fun savePreference(value: OpenCasterMediaPreferences.Value) {
         val security = authority.securityContext()
-        if (busy || preview != null || !currentMotion || !local(security) || item.file.extension != "mp4") return
+        val profile = security.profileId ?: return
+        if (busy || profilePreference == null || profile != profileId || !local(security)) return
         busy = true
         operationContext = security
-        notice = "Verificando o vídeo selecionado."
+        operation = scope.launch {
+            try {
+                val job = checkNotNull(currentCoroutineContext()[Job])
+                val saved = withContext(Dispatchers.IO) {
+                    preferenceStore.save(profile, value) { job.isActive && local(security) }
+                }
+                if (saved && local(security)) {
+                    profilePreference = value
+                    notice = "Preferência multimídia deste perfil atualizada."
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { notice = "Não foi possível salvar a preferência." }
+            finally { busy = false; operationContext = null; operation = null }
+        }
+    }
+
+    fun startPreview(item: OpenCasterMediaPack.Media) {
+        val security = authority.securityContext()
+        val video = item.file.extension == "mp4"
+        val audio = item.file.extension == "mp3"
+        if (busy || preview != null || speech?.speaking == true || !local(security)) return
+        if ((!video && !audio) || (video && !currentMotion) || (audio && speech?.spellAudioEnabled != true)) return
+        busy = true
+        operationContext = security
+        notice = "Verificando a mídia selecionada."
         operation = scope.launch {
             try {
                 val verified = withContext(Dispatchers.IO) { pack.verify(item) }
-                if (verified && local(security) && currentMotion) {
-                    preview = MediaPreviewRequest(item, security)
-                    notice = "Demonstração local sem som; não confirma um feitiço."
-                } else notice = "Vídeo indisponível, alterado ou não autorizado no contexto atual."
+                if (verified && local(security) && speech?.speaking != true) {
+                    if (video && currentMotion) {
+                        preview = MediaPreviewRequest(item, security)
+                        notice = "Demonstração local sem som; não confirma um feitiço."
+                    } else if (audio && speech?.previewSupplementalMedia(item, security) == true) {
+                        notice = "Áudio complementar solicitado; não confirma um feitiço."
+                    } else notice = "Apresentação bloqueada pelas preferências ou contexto."
+                } else notice = "Mídia indisponível, alterada ou não autorizada no contexto atual."
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                notice = "Não foi possível verificar o vídeo."
+                notice = "Não foi possível verificar a mídia."
             } finally {
                 busy = false
                 operationContext = null
@@ -167,14 +207,37 @@ internal fun OpenCasterMediaPanel(
     preview?.let { request ->
         key(request) {
             Text("Demonstração: " + request.media.subject.replace('_', ' '))
-            MutedMediaPreview(request, authority, motionAllowed) { message ->
+            MutedMediaPreview(request, authority, motionAllowed) { message, _ ->
                 preview = null
                 notice = message
             }
             OutlinedButton(onClick = { preview = null; notice = "Demonstração encerrada." }) { Text("Parar vídeo") }
         }
     }
+    if (speech?.supplementalPreviewActive == true) {
+        Text(speech.status)
+        OutlinedButton(onClick = { speech.stop(); notice = "Áudio complementar encerrado." }) { Text("Parar áudio complementar") }
+    }
     index?.let { catalog ->
+        val preference = profilePreference
+        if (profileId == null) Text("Selecione um perfil para personalizar vídeos e Patronos.")
+        else if (preference == null) Text("Consultando preferências deste perfil.")
+        else {
+            AccessibleCheckbox("Vídeos opcionais após confirmação sonora", preference.spellVideos, !busy,
+                { savePreference(preference.copy(spellVideos = it)) })
+            val selected = catalog.patronuses.singleOrNull { OpenCasterMediaPreferences.patronusKey(it) == preference.patronusKey }
+            Text(when (preference.patronusMode) {
+                OpenCasterMediaPreferences.PatronusMode.NONE -> "Patrono: não selecionado"
+                OpenCasterMediaPreferences.PatronusMode.RANDOM -> "Patrono: escolha aleatória"
+                OpenCasterMediaPreferences.PatronusMode.FIXED -> "Patrono: " + (selected?.subject?.replace('_', ' ') ?: "seleção indisponível")
+            })
+            OutlinedButton(enabled = !busy, onClick = {
+                savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.NONE, patronusKey = null))
+            }) { Text("Sem Patrono adicional") }
+            OutlinedButton(enabled = !busy && catalog.patronuses.isNotEmpty(), onClick = {
+                savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.RANDOM, patronusKey = null))
+            }) { Text("Patrono aleatório") }
+        }
         Text("Arquivos audiovisuais disponíveis: " + catalog.items.size)
         Text("Patronos com identificação inequívoca: " + catalog.patronuses.size)
         Text("A presença no catálogo não comprova decodificação em todos os dispositivos.")
@@ -200,9 +263,17 @@ internal fun OpenCasterMediaPanel(
             Text(title + " · " + mediaKindTitle(item.media.kind))
             item.spellId?.let { Text("Feitiço canônico: " + it) }
             if (item.media.file.extension == "mp4") {
-                OutlinedButton(enabled = motionAllowed && !busy && preview == null, onClick = { startPreview(item.media) }) {
-                    Text("Ver " + title)
-                }
+                OutlinedButton(enabled = motionAllowed && !busy && preview == null && speech?.speaking != true,
+                    onClick = { startPreview(item.media) }) { Text("Ver " + title) }
+            } else if (item.media.file.extension == "mp3" && speech != null) {
+                OutlinedButton(enabled = speech.spellAudioEnabled && !speech.speaking && !busy && preview == null,
+                    onClick = { startPreview(item.media) }) { Text("Ouvir " + title) }
+            }
+            if (preference != null && item.media.kind == OpenCasterMediaPack.Kind.PATRONUS && item.media in catalog.patronuses) {
+                OutlinedButton(enabled = !busy, onClick = {
+                    savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.FIXED,
+                        patronusKey = OpenCasterMediaPreferences.patronusKey(item.media)))
+                }) { Text("Escolher " + title + " como Patrono") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,21 +304,25 @@ private fun MutedMediaPreview(
     request: MediaPreviewRequest,
     authority: ProtectedSessionAuthority,
     motionAllowed: Boolean,
-    onFinish: (String) -> Unit,
+    heightDp: Int = 220,
+    stillAllowed: () -> Boolean = { true },
+    onFinish: (String, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val motion by rememberUpdatedState(motionAllowed)
     val finishCallback by rememberUpdatedState(onFinish)
+    val permitted by rememberUpdatedState(stillAllowed)
     val view = remember(request, context) { VideoView(context) }
     val ended = remember(request, view) { AtomicBoolean(false) }
     fun live() = !ended.get() && motion &&
         owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-        authority.decisionForLocalContext(request.security) == PolicyDecision.LOCAL_ONLY
-    fun finish(message: String) {
+        authority.decisionForLocalContext(request.security) == PolicyDecision.LOCAL_ONLY &&
+        runCatching { permitted() }.getOrDefault(false)
+    fun finish(message: String, completed: Boolean = false) {
         if (ended.compareAndSet(false, true)) {
             runCatching { view.stopPlayback() }
-            finishCallback(message)
+            finishCallback(message, completed)
         }
     }
     DisposableEffect(view, owner, request) {
@@ -260,12 +335,14 @@ private fun MutedMediaPreview(
             view.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
             view.setOnPreparedListener { player ->
                 if (live()) {
-                    player.setVolume(0f, 0f)
-                    player.isLooping = false
-                    view.start()
+                    try {
+                        player.setVolume(0f, 0f)
+                        player.isLooping = false
+                        view.start()
+                    } catch (_: RuntimeException) { finish("Vídeo indisponível.") }
                 } else finish("Demonstração revogada.")
             }
-            view.setOnCompletionListener { finish("Demonstração concluída.") }
+            view.setOnCompletionListener { finish("Demonstração concluída.", true) }
             view.setOnErrorListener { _, _, _ -> finish("Vídeo incompatível ou indisponível."); true }
             if (live()) view.setVideoPath(request.media.file.absolutePath) else finish("Demonstração indisponível.")
         } catch (_: RuntimeException) {
@@ -292,6 +369,55 @@ private fun MutedMediaPreview(
     }
     AndroidView(
         factory = { view },
-        modifier = Modifier.fillMaxWidth().height(220.dp).semantics { contentDescription = "Vídeo demonstrativo sem som" },
+        modifier = Modifier.fillMaxWidth().height(heightDp.dp).semantics { contentDescription = "Vídeo demonstrativo sem som" },
     )
+}
+
+/** Optional, silent feedback derived only from a started canonical confirmation.
+ * Verification runs after audio starts, never on the recognition or audio-start path. */
+@Composable
+internal fun OpenCasterAutomaticFeedback(
+    cue: OptionalSpellVisualCue?,
+    authority: ProtectedSessionAuthority,
+    motionAllowed: Boolean,
+    onDismiss: (Long) -> Unit,
+) {
+    if (cue == null) return
+    val dismiss by rememberUpdatedState(onDismiss)
+    val motion by rememberUpdatedState(motionAllowed)
+    val profile = cue.security.profileId
+    if (!motionAllowed || profile == null) {
+        LaunchedEffect(cue.serial, motionAllowed) { dismiss(cue.serial) }
+        return
+    }
+    val context = LocalContext.current
+    val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
+    val store = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
+    var queue by remember(cue.serial) { mutableStateOf<List<OpenCasterMediaPack.Media>>(emptyList()) }
+    var position by remember(cue.serial) { mutableIntStateOf(0) }
+    fun live() = motion && runCatching { cue.stillLive() }.getOrDefault(false) &&
+        authority.decisionForLocalContext(cue.security) == PolicyDecision.LOCAL_ONLY
+    LaunchedEffect(cue.serial) {
+        if (!live()) { dismiss(cue.serial); return@LaunchedEffect }
+        val selected = withContext(Dispatchers.IO) {
+            val preference = store.read(profile)
+            if (!preference.spellVideos) return@withContext emptyList()
+            val installed = pack.installed() ?: return@withContext emptyList()
+            val catalog = OpenCasterMediaCatalog(installed, names)
+            val randomIndex = if (catalog.patronuses.isEmpty()) -1 else kotlin.random.Random.nextInt(catalog.patronuses.size)
+            val plan = OpenCasterMediaPreferences.presentation(catalog, cue.spellId, preference, true, randomIndex)
+            listOfNotNull(plan.video, plan.patronus).filter(pack::verify)
+        }
+        if (!live() || selected.isEmpty()) dismiss(cue.serial) else queue = selected
+    }
+    val item = queue.getOrNull(position) ?: return
+    key(cue.serial, item.member) {
+        Text("Apresentação opcional: " + item.subject.replace('_', ' '))
+        MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
+            heightDp = 140, stillAllowed = { live() }) { _, completed ->
+            if (completed && live() && position + 1 < queue.size) position++ else dismiss(cue.serial)
+        }
+        OutlinedButton(onClick = { dismiss(cue.serial) }) { Text("Dispensar vídeo") }
+    }
 }
