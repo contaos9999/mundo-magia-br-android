@@ -191,7 +191,7 @@ import java.util.UUID
         val profile=active
         if(profile!=null){
             OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
-            if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence,authority){practice,id,security->
+            if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence,authority,motionAllowed){practice,id,security->
                 val saved=ProfileSnapshots.recordGuideAuthorized(db,practice,id,authority,security)
                 if(saved&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)refresh(profile.id,security)
                 saved

@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
 @Composable internal fun CataloguePracticePanel(spell:SpellEntry,profileId:String,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit,threshold:Double,
-    authority:ProtectedSessionAuthority,onSaveTrace:suspend (CataloguePractice,String,SecurityContext)->Boolean){
+    authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,onSaveTrace:suspend (CataloguePractice,String,SecurityContext)->Boolean){
     val guide=CatalogueGuides.entries.getValue(spell.id)
     val view = LocalView.current
     var input by remember(spell.id,profileId){mutableStateOf(CatalogueInput.TRACE)}
@@ -34,7 +34,9 @@ import kotlinx.coroutines.CancellationException
     var status by remember(spell.id,profileId){mutableStateOf("Escolha iniciar para praticar.")}
     val currentEpoch by rememberUpdatedState(stopEpoch)
     val confirmationBusy = speech.gestureConfirmationBusy
-    fun close(){practice?.cancel();practice=null;session=null;original=null;attemptId=null}
+    var mishapSerial by remember(spell.id,profileId){mutableIntStateOf(0)}
+    var mishapCue by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
+    fun close(){mishapCue=null;practice?.cancel();practice=null;session=null;original=null;attemptId=null}
     fun live(context:SecurityContext?)=context?.profileId==profileId&&
         authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
     fun saveCompleted(active:CataloguePractice,recognizedAt:Long){
@@ -91,7 +93,7 @@ import kotlinx.coroutines.CancellationException
     if(active!=null&&session==currentEpoch){
         val expected=active.expected
         if(expected!=null&&active.input==CatalogueInput.TRACE)key(progress){
-            TouchTrainingPad(expected,!confirmationBusy,onStart={},onComplete={points->
+            TouchTrainingPad(expected,!confirmationBusy,onStart={mishapCue=null},onComplete={points->
                 if(practice===active&&session==currentEpoch&&live(original)&&!speech.gestureConfirmationBusy){
                     val now=SystemClock.elapsedRealtime()
                     val calibration=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
@@ -100,7 +102,10 @@ import kotlinx.coroutines.CancellationException
                     status=when(result){
                         CataloguePracticeResult.STEP_ACCEPTED->"Etapa aceita. Continue."
                         CataloguePracticeResult.COMPLETED->{saveCompleted(active,now);status}
-                        CataloguePracticeResult.RETRY->"Traçado não aceito. Repita esta etapa, sem perder as anteriores."
+                        CataloguePracticeResult.RETRY->{
+                            if(motionAllowed&&!speech.speaking&&live(original)){mishapSerial++;mishapCue=mishapSerial}
+                            "Traçado não aceito. Repita esta etapa, sem perder as anteriores."
+                        }
                         CataloguePracticeResult.CLOSED->{close();"Sessão encerrada."}
                     }
                 }
@@ -122,6 +127,9 @@ import kotlinx.coroutines.CancellationException
         }
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}){Text("Cancelar prática do feitiço")}
     }
+    OpenCasterPracticeMishapFeedback(mishapCue, original, authority, motionAllowed,
+        stillAllowed={practice!=null&&session==currentEpoch&&live(original)&&!speech.speaking&&!speech.gestureConfirmationBusy},
+        onDismiss={if(mishapCue==it)mishapCue=null})
     Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     if(recognizedGeneration==stopEpoch)CanonicalSpellVisualFeedback(spell.id)
 }

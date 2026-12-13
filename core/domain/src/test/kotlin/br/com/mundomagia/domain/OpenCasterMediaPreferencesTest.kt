@@ -86,4 +86,29 @@ class OpenCasterMediaPreferencesTest {
         assertEquals(otter, OpenCasterMediaPreferences.presentation(c, "expecto_patronum", random, true, 0).patronus)
         assertNull(OpenCasterMediaPreferences.presentation(c, "expecto_patronum", random, true, 2).patronus)
     }
+
+    @Test fun versionOneRemainsReadableAndMishapOptInIsIndependentByProfile() = temp { root ->
+        val store = OpenCasterMediaPreferences(root)
+        assertTrue(store.save("ana", fixed(stag)))
+        val target = root.listFiles()!!.single()
+        target.writeText("1\n1\nFIXED\n${OpenCasterMediaPreferences.patronusKey(stag)}\n")
+        assertEquals(fixed(stag), store.read("ana"))
+        assertFalse(store.read("ana").mishapVideos)
+        assertTrue(store.save("ana", fixed(stag).copy(mishapVideos = true)))
+        assertTrue(OpenCasterMediaPreferences(root).read("ana").mishapVideos)
+        assertFalse(store.read("bia").mishapVideos)
+        assertTrue(store.read("ana").spellVideos)
+        assertEquals(fixed(stag).patronusKey, store.read("ana").patronusKey)
+        assertFalse(store.save("ana", fixed(stag)) { false })
+        assertTrue(store.read("ana").mishapVideos)
+    }
+    @Test fun practiceMishapRequiresSeparateOptInMotionAndExactCategory() {
+        val mishap = asset("spellcasting_mishap_01.mp4")
+        val c = catalog(mishap, asset("lumos_video_payoff.mp4"))
+        val enabled = OpenCasterMediaPreferences.Value(mishapVideos = true)
+        assertNull(OpenCasterMediaPreferences.practiceMishap(c, fixed(stag), true))
+        assertNull(OpenCasterMediaPreferences.practiceMishap(c, enabled, false))
+        assertEquals(mishap, OpenCasterMediaPreferences.practiceMishap(c, enabled, true))
+        assertNull(OpenCasterMediaPreferences.practiceMishap(catalog(stag), enabled, true))
+    }
 }

@@ -15,6 +15,7 @@ class OpenCasterMediaPreferences(private val root: File) {
         val spellVideos: Boolean = false,
         val patronusMode: PatronusMode = PatronusMode.NONE,
         val patronusKey: String? = null,
+        val mishapVideos: Boolean = false,
     ) {
         init { require(if (patronusMode == PatronusMode.FIXED) patronusKey?.matches(HEX) == true else patronusKey == null) }
     }
@@ -25,8 +26,13 @@ class OpenCasterMediaPreferences(private val root: File) {
         runCatching {
             require(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) && file.length() in 1L..256L)
             val rows = file.readLines(Charsets.UTF_8)
-            require(rows.size == 4 && rows[0] == "1" && rows[1] in setOf("0", "1"))
-            Value(rows[1] == "1", PatronusMode.valueOf(rows[2]), rows[3].takeUnless { it == "-" })
+            require(rows[1] in setOf("0", "1"))
+            val mishaps = when {
+                rows.size == 4 && rows[0] == "1" -> false
+                rows.size == 5 && rows[0] == "2" && rows[4] in setOf("0", "1") -> rows[4] == "1"
+                else -> error("Unsupported preference format")
+            }
+            Value(rows[1] == "1", PatronusMode.valueOf(rows[2]), rows[3].takeUnless { it == "-" }, mishaps)
         }.getOrDefault(Value())
     }
 
@@ -40,7 +46,7 @@ class OpenCasterMediaPreferences(private val root: File) {
         require(!Files.exists(target.toPath(), NOFOLLOW_LINKS) || Files.isRegularFile(target.toPath(), NOFOLLOW_LINKS))
         val temp = Files.createTempFile(root.toPath(), ".profile-", ".tmp")
         try {
-            val text = "1\n${if (value.spellVideos) 1 else 0}\n${value.patronusMode.name}\n${value.patronusKey ?: "-"}\n"
+            val text = "2\n${if (value.spellVideos) 1 else 0}\n${value.patronusMode.name}\n${value.patronusKey ?: "-"}\n${if (value.mishapVideos) 1 else 0}\n"
             FileOutputStream(temp.toFile()).use { stream ->
                 stream.write(text.toByteArray(Charsets.UTF_8))
                 stream.fd.sync()
@@ -64,6 +70,12 @@ class OpenCasterMediaPreferences(private val root: File) {
             require(media.kind == OpenCasterMediaPack.Kind.PATRONUS && HEX.matches(media.sha256))
             return digest(media.member + "\u0000" + media.sha256)
         }
+        /** Only a rejected trace in a live training session may request this optional presentation. */
+        fun practiceMishap(catalog: OpenCasterMediaCatalog, value: Value, motionAllowed: Boolean): OpenCasterMediaPack.Media? =
+            if (value.mishapVideos && motionAllowed)
+                OpenCasterEventMedia.select(catalog, OpenCasterEventMedia.Event.MISHAP, variant = 0)
+            else null
+
         /** No effects are emitted here. The caller must separately validate the actual session. */
         fun presentation(catalog: OpenCasterMediaCatalog, canonicalId: String, value: Value,
                          motionAllowed: Boolean, randomIndex: Int = -1): OpenCasterMediaCatalog.Payoff {

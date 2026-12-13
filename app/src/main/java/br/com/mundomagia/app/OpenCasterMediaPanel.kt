@@ -262,6 +262,8 @@ internal fun OpenCasterMediaPanel(
         else {
             AccessibleCheckbox("Vídeos opcionais após confirmação sonora", preference.spellVideos, !busy,
                 { savePreference(preference.copy(spellVideos = it)) })
+            AccessibleCheckbox("Vídeos opcionais de tentativas rejeitadas no treino", preference.mishapVideos, !busy,
+                { savePreference(preference.copy(mishapVideos = it)) })
             val selected = catalog.patronuses.singleOrNull { OpenCasterMediaPreferences.patronusKey(it) == preference.patronusKey }
             Text(when (preference.patronusMode) {
                 OpenCasterMediaPreferences.PatronusMode.NONE -> "Patrono: não selecionado"
@@ -524,5 +526,48 @@ internal fun OpenCasterDuelFeedback(
         MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
             heightDp = 140, priority = OpenCasterVideoArbiter.Priority.DUEL, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
         OutlinedButton(onClick = { dismiss(cue) }) { Text("Dispensar vídeo do duelo") }
+    }
+}
+
+/** A rejected trace is never a confirmation or progression event. Same silent renderer and arbiter. */
+@Composable
+internal fun OpenCasterPracticeMishapFeedback(
+    cue: Int?,
+    security: SecurityContext?,
+    authority: ProtectedSessionAuthority,
+    motionAllowed: Boolean,
+    stillAllowed: () -> Boolean,
+    onDismiss: (Int) -> Unit,
+) {
+    if (cue == null || security == null) return
+    val permission by rememberUpdatedState(stillAllowed)
+    val dismiss by rememberUpdatedState(onDismiss)
+    val motion by rememberUpdatedState(motionAllowed)
+    val profile = security.profileId
+    fun live() = profile != null && motion &&
+        authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY &&
+        runCatching { permission() }.getOrDefault(false)
+    val context = LocalContext.current
+    val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
+    val store = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
+    var media by remember(cue, security) { mutableStateOf<OpenCasterMediaPack.Media?>(null) }
+    LaunchedEffect(cue, security) {
+        if (!live() || profile == null) { dismiss(cue); return@LaunchedEffect }
+        val item = withContext(Dispatchers.IO) {
+            val preference = store.read(profile)
+            if (!preference.mishapVideos) return@withContext null
+            val installed = pack.installed() ?: return@withContext null
+            OpenCasterMediaPreferences.practiceMishap(OpenCasterMediaCatalog(installed, names), preference, true)
+                ?.takeIf { it.file.extension == "mp4" && pack.verify(it) }
+        }
+        if (!live() || item == null) dismiss(cue) else media = item
+    }
+    val selected = media ?: return
+    key(cue, security) {
+        Text("Tentativa não aceita. Vídeo opcional, sem avanço.")
+        MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
+            heightDp = 140, priority = OpenCasterVideoArbiter.Priority.PREVIEW, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
+        OutlinedButton(onClick = { dismiss(cue) }) { Text("Dispensar vídeo da tentativa") }
     }
 }

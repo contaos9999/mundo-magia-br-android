@@ -60,4 +60,23 @@ class OpenCasterSupplementalPreviewTest {
         compose.runOnIdle { assertEquals(7L, dismissed) }
         assertTrue(compose.onAllNodesWithText("Dispensar vídeo").fetchSemanticsNodes().isEmpty())
     }
+
+    @Test fun practiceRejectionRespectsReducedMotionWithoutConfirming() {
+        val authority = ProtectedSessionAuthority { 1000L }
+        authority.bindProfile("mishap-test-profile")
+        val security = authority.securityContext()
+        val cue = mutableStateOf<Int?>(1)
+        var dismissed: Int? = null
+        compose.setContent {
+            MaterialTheme {
+                OpenCasterPracticeMishapFeedback(cue.value, security, authority, false, { true }) {
+                    dismissed = it
+                    cue.value = null
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(1, dismissed) }
+        assertTrue(compose.onAllNodesWithText("Dispensar vídeo da tentativa").fetchSemanticsNodes().isEmpty())
+    }
 }

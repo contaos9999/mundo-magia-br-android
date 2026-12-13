@@ -1,0 +1,8 @@
+test_exact_installation_read_only_probe (test_probe_p02_app_auth.AppAuthProbeTest.test_exact_installation_read_only_probe) ... ok
+test_excess_permission_and_repository_are_rejected (test_probe_p02_app_auth.AppAuthProbeTest.test_excess_permission_and_repository_are_rejected) ... ok
+test_wrong_installation_refuses_token (test_probe_p02_app_auth.AppAuthProbeTest.test_wrong_installation_refuses_token) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+OK
