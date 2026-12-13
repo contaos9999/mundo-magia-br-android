@@ -1,0 +1,121 @@
+name: MMBR P01 protected signer isolation canary
+on:
+  push:
+    branches: ['security/mmbr-receipt-signer']
+    paths: ['.github/workflows/mmbr-p01-isolation.yml']
+permissions: {}
+concurrency:
+  group: mmbr-protected-signer-p01
+  cancel-in-progress: false
+jobs:
+  producer-boundary:
+    name: P01 producer boundary (no Environment)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      boot: ${{ steps.boundary.outputs.boot }}
+      handoff: ${{ steps.boundary.outputs.handoff }}
+    steps:
+      - name: Require reviewed protected ref and deny secret access
+        id: boundary
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+          MMBR_P01_CANARY: ${{ secrets.MMBR_P01_CANARY }}
+          PROBE_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, urllib.request, urllib.error
+          e=os.environ
+          assert e["GITHUB_REPOSITORY"]=="contaos9999/mundo-magia-br-android"
+          assert e["GITHUB_REF"]=="refs/heads/security/mmbr-receipt-signer"
+          assert e["GITHUB_EVENT_NAME"]=="push" and e["REF_PROTECTED"]=="true"
+          assert not e.get("MMBR_P01_CANARY"), "Environment canary leaked to producer"
+          assert not e.get("MMBR_APP_PRIVATE_KEY") and not e.get("MMBR_ED25519_PRIVATE_KEY")
+          # Valid, least-privileged token must not be able to enumerate secret stores.
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener=urllib.request.build_opener(NoRedirect())
+          def status(path):
+              req=urllib.request.Request("https://api.github.com/repos/"+e["GITHUB_REPOSITORY"]+path,
+                  headers={"Authorization":"Bearer "+e["PROBE_TOKEN"],"Accept":"application/vnd.github+json",
+                           "X-GitHub-Api-Version":"2022-11-28"})
+              try:
+                  with opener.open(req,timeout=15) as resp:
+                      return resp.status
+              except urllib.error.HTTPError as error:
+                  return error.code
+          assert e.get("PROBE_TOKEN"), "Missing producer token"
+          assert status("/actions/runs/"+e["GITHUB_RUN_ID"])==200, "Producer token baseline failed"
+          for path in ("/actions/secrets","/environments/mmbr-receipt-signing/secrets"):
+              assert status(path) in (403,404), "Producer has unexpected secret administration visibility"
+          boot=hashlib.sha256(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes()).hexdigest()
+          marker=pathlib.Path(e["RUNNER_TEMP"])/("mmbr-p01-"+e["GITHUB_RUN_ID"])
+          marker.write_text("synthetic producer marker")
+          handoff=hashlib.sha256(("mmbr-p01-v1:"+e["GITHUB_RUN_ID"]+":"+e["GITHUB_SHA"]).encode()).hexdigest()
+          with open(e["GITHUB_OUTPUT"],"a") as out:
+              out.write("boot="+boot+"\nhandoff="+handoff+"\n")
+          print("P01 producer: no canary, read-only token baseline valid, secret-store APIs denied; no candidate or secrets executed")
+          PY
+  protected-signer-boundary:
+    name: P01 protected signer boundary (approval required)
+    needs: producer-boundary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    environment: mmbr-receipt-signing
+    steps:
+      - name: Validate scoped canary and isolated execution
+        env:
+          REF_PROTECTED: ${{ github.ref_protected }}
+          MMBR_P01_CANARY: ${{ secrets.MMBR_P01_CANARY }}
+          PRODUCER_BOOT: ${{ needs.producer-boundary.outputs.boot }}
+          PRODUCER_HANDOFF: ${{ needs.producer-boundary.outputs.handoff }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re
+          e=os.environ
+          assert e["GITHUB_REPOSITORY"]=="contaos9999/mundo-magia-br-android"
+          assert e["GITHUB_REF"]=="refs/heads/security/mmbr-receipt-signer"
+          assert e["GITHUB_EVENT_NAME"]=="push" and e["REF_PROTECTED"]=="true"
+          assert len(e.get("MMBR_P01_CANARY",""))>=32, "Missing synthetic Environment canary (minimum 32 characters)"
+          boot=hashlib.sha256(pathlib.Path("/proc/sys/kernel/random/boot_id").read_bytes()).hexdigest()
+          assert re.fullmatch("[a-f0-9]{64}",e["PRODUCER_BOOT"]) and boot!=e["PRODUCER_BOOT"],"Runner kernel not distinct"
+          marker=pathlib.Path(e["RUNNER_TEMP"])/("mmbr-p01-"+e["GITHUB_RUN_ID"])
+          assert not marker.exists(), "Producer workspace leaked"
+          expected=hashlib.sha256(("mmbr-p01-v1:"+e["GITHUB_RUN_ID"]+":"+e["GITHUB_SHA"]).encode()).hexdigest()
+          assert e["PRODUCER_HANDOFF"]==expected,"Synthetic data handoff mismatch"
+          print("P01 protected runner: canary present, distinct kernel, no producer workspace, exact bounded synthetic handoff")
+          PY
+      - name: Validate Ed25519 runtime with disposable keys only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$(mktemp -d)"
+          trap 'rm -rf "$d"' EXIT
+          openssl genpkey -algorithm ED25519 -out "$d/test.pem"
+          openssl genpkey -algorithm ED25519 -out "$d/wrong.pem"
+          openssl pkey -in "$d/test.pem" -pubout -out "$d/test.pub"
+          openssl pkey -in "$d/wrong.pem" -pubout -out "$d/wrong.pub"
+          printf '%s' 'synthetic MMBR protected runtime test, not a material receipt' > "$d/message"
+          openssl pkeyutl -sign -rawin -inkey "$d/test.pem" -in "$d/message" -out "$d/signature"
+          openssl pkeyutl -verify -rawin -pubin -inkey "$d/test.pub" -in "$d/message" -sigfile "$d/signature"
+          if openssl pkeyutl -verify -rawin -pubin -inkey "$d/wrong.pub" -in "$d/message" -sigfile "$d/signature" >/dev/null 2>&1; then exit 1; fi
+          printf '%s' 'tampered' > "$d/message"
+          if openssl pkeyutl -verify -rawin -pubin -inkey "$d/test.pub" -in "$d/message" -sigfile "$d/signature" >/dev/null 2>&1; then exit 1; fi
+          echo "Ed25519 runtime 3/3 PASS (disposable keys, no enrollment or official signature)"
+      - name: Record limitations
+        shell: bash
+        run: |
+          echo "P01 scoped Environment boundary canary; actual protected branch rules and approval must be checked independently."
+          echo "No candidate code, artifact execution, cache, checkout, production credential or official receipt."
+          echo "P02 live authentication and P03 persistent identity remain gated; private media producer/handoff not homologated."
