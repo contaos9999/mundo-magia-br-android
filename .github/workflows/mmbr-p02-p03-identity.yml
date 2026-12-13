@@ -38,11 +38,12 @@ jobs:
           git -C "$d" checkout --detach FETCH_HEAD
           test "$(git -C "$d" rev-parse HEAD)" = "$GITHUB_SHA"
           cd "$d"
-          test "$(git hash-object trusted/probe_p02_app_auth.py)" = bdee6f60e21b85ecf9dcb89f2545a469a2ef4852
+          test "$(git hash-object trusted/probe_p02_app_auth.py)" = 5d9e7b1512444dba5b3ffdec5c53be10db4029fc
           test "$(git hash-object trusted/publish_private_media_check.py)" = fac01b8c535893b4d771541aabd2880e815fe184
           test "$(git hash-object trusted/private_media_receipt.py)" = 06161717d53793164ba84e1804ea2f585c05fb13
           test "$(git hash-object trusted/opencaster_receipt_scope.py)" = fed8d7dfaad0e65e965fd8e0f57694eb7a1f6a30
           test -f trust/mmbr-ed25519-public.pem && test ! -L trust/mmbr-ed25519-public.pem
+          python3 -I trusted/test_probe_p02_app_auth.py
           python3 -I trusted/enroll_identity.py preflight
       - name: Authenticate official App and prove enrolled key
         id: probe

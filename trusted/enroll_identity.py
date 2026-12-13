@@ -51,14 +51,29 @@ def write_key(path, value):
 def authenticate_and_revoke(key):
     issued = []
     def request(path, token, payload=None):
-        response = api(path, token, payload)
+        stages = {"/app": "app_registration", "/installation/repositories?per_page=2": "repository_inventory"}
+        label = stages.get(path)
         if path.endswith("/access_tokens"):
-            issued.append(response["token"])
+            label = "issue_installation_token"
+        elif path.endswith("/installation"):
+            label = "repository_installation"
+        elif label is None:
+            label = "repository_identity"
+        print("P02 request stage:", label, flush=True)
+        response = api(path, token, payload)
+        if label == "issue_installation_token":
+            value = response.get("token") if isinstance(response, dict) else None
+            require(isinstance(value, str) and bool(value), "Missing installation token")
+            issued.append(value)
+        print("P02 API response received:", label, flush=True)
         return response
     try:
         result = authenticate(jwt(APP_ID, key),request)
         require(result["authenticated"] is True,"App authentication failed")
         print("P02 live exact App/installation/repository permission scope PASS; no official check")
+        print("P02 App visibility evidence:", result["app_visibility"])
+        if result["app_visibility"] == "not_reported":
+            print("P02 App privacy requires separate administrative evidence; not inferred from missing API field")
     finally:
         for token in issued:
             req=urllib.request.Request("https://api.github.com/installation/token",method="DELETE",
@@ -90,6 +105,7 @@ def main():
         write_key(key,ed)
         derived=run(["openssl","pkey","-in",str(key),"-pubout"])
         require(fingerprint(derived)==fp,"Private key does not match independently reviewed public identity")
+        print("P03 protected private key matches reviewed public identity", flush=True)
         if stage=="first":
             ak=d/"app.pem"; write_key(ak,app)
             authenticate_and_revoke(ak)
@@ -118,5 +134,7 @@ if __name__=="__main__":
         main()
     except Exception as error:
         # Never print subprocess output or exception strings containing credentials.
-        print("Protected identity gate failed:",type(error).__name__,file=sys.stderr)
+        known_fields = {"id","slug","owner","login","public","app_id","repository_selection","permissions","token","total_count","repositories","full_name","private","authenticated","app_visibility","GITHUB_OUTPUT","FIRST_BOOT","FIRST_FINGERPRINT","FIRST_PROOF"}
+        detail = error.args[0] if isinstance(error, KeyError) and len(error.args) == 1 and isinstance(error.args[0],str) and error.args[0] in known_fields else "redacted"
+        print("Protected identity gate failed:",type(error).__name__,detail,file=sys.stderr)
         sys.exit(1)
