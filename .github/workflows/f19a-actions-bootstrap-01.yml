@@ -1,4 +1,4 @@
-name: F19A remaining virtual Matter interoperability
+name: F19A directed audiovisual delta and P02 fixture integration
 on:
   push:
     branches: ['staging/mmbr-f19a-actions-bootstrap-01']
@@ -12,18 +12,18 @@ concurrency:
   group: f19a-actions-bootstrap-01
   cancel-in-progress: false
 env:
-  CANDIDATE: 4b254a171a29ae0a668953bf3c4581085a125f96
-  CANDIDATE_TREE: 62d5da3cd154423662bbbe3bbbd176840b834d49
+  CANDIDATE: cd62a46db5158e51ae21682bd2b30ca2e5bf974f
+  CANDIDATE_TREE: 990015f5ffe8f100cecb643bbdc907a58905edca
   CANDIDATE_BASE: baef8ec2d4d8225eece362680fb2458e3512d307
 jobs:
-  matter-public:
-    name: Public Matter JNI and interop
+  audiovisual-delta:
+    name: Directed public audiovisual delta and P02 fixtures
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4b254a171a29ae0a668953bf3c4581085a125f96
+          ref: cd62a46db5158e51ae21682bd2b30ca2e5bf974f
           persist-credentials: false
       - name: Confirm exact public candidate and KVM
         shell: bash
@@ -38,21 +38,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mmbr-remaining-public"
           printf 'head=%s\ntree=%s\nbase=%s\nrun=%s\nKVM=available\nscope=PUBLIC_ONLY\n' "$CANDIDATE" "$CANDIDATE_TREE" "$CANDIDATE_BASE" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
           printf 'KVM accessible; no protected media or signing secrets.\n'
-      - name: Checkout reviewed ABI verifier only
-        uses: actions/checkout@v4
-        with:
-          ref: cd62a46db5158e51ae21682bd2b30ca2e5bf974f
-          path: abi-verifier-source
-          persist-credentials: false
-      - name: Authenticate previously approved ABI verifier delta
+      - name: Test P02 probe integrated with real publisher and receipt modules
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git hash-object abi-verifier-source/scripts/verify_pin_kdf.py)" = ccb442801facf7774455d13d5db8f6c3642a5bbd
-          cp abi-verifier-source/scripts/verify_pin_kdf.py scripts/verify_pin_kdf.py
-          rm -rf abi-verifier-source
-          test "$(git diff --name-only)" = scripts/verify_pin_kdf.py
-          printf 'verifier_commit=cd62a46db5158e51ae21682bd2b30ca2e5bf974f\nprior_run=49120725980\nprior_job=151101203959\nprior_evidence=16679599770\n' >> "$RUNNER_TEMP/mmbr-remaining-public/provenance.txt"
+          test "$(git hash-object scripts/probe_p02_app_auth.py)" = bdee6f60e21b85ecf9dcb89f2545a469a2ef4852
+          test "$(git hash-object scripts/test_probe_p02_app_auth.py)" = caa860c6a180cb62f5130d92cb558aa3557479c1
+          python3 -m unittest discover -s scripts -p test_probe_p02_app_auth.py -v 2>&1 | tee "$RUNNER_TEMP/mmbr-remaining-public/p02-fixtures.log"
+          echo 'P02 fixtures only; no real authentication, no credentials, no official check.'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -128,135 +121,68 @@ jobs:
               stream.write(f"pin_run={run_id}\npin_artifact={artifact_id}\npin_zip_sha256={expected}\npin_producer_checkout={producer}\n")
           print("PIN source recipe, archive digest, manifest and four ABIs verified; no native rebuild.")
           PY
-      - name: Recover three compatible Matter SDK artifacts without native rebuild
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CHIP_REV: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
+      - name: Execute only affected JVM preference tests and assemble public instrumentation
         shell: bash
         run: |
           set -euo pipefail
+          out="$RUNNER_TEMP/mmbr-remaining-public"
+          bash scripts/run_gradle_checked.sh :core:domain:test --tests 'br.com.mundomagia.domain.OpenCasterMediaPreferencesTest' --no-daemon 2>&1 | tee "$out/preferences-jvm.log"
           python3 - <<'PY'
-          import os, sys, tempfile
           from pathlib import Path
-          sys.path.insert(0, "scripts")
-          from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require, verify_virtual
-          from ci_incremental import sdk_files
-          from subprocess import check_output
-          source = "f2c9684f5f059b64233e236285e9a7a6b432db0d"
-          recipe = {
-              "scripts/prepare_matter_android_java_deps.py":"80a91578ef3f8579cd000d91e14b88d0c34197ed",
-              "scripts/matter-android-java-deps.sha256":"700abdef17e5f22cc7cab9ff6a22d47efb69ef82",
-              "scripts/build_matter_virtual_android_sdk.sh":"ec1b3d369f6942e1b69de0b6a3157f4a3d0acd7a",
-              "scripts/assemble_matter_android_sdk.py":"b1571ea6d8aab3bb51cabce0b0f6e7979fac9d6e",
-              "integrations/matter/android/commissioning-ipk.patch":"3087b619a934219a430408d9de15e01f635e057a",
-              "scripts/reuse_verified_matter_artifact.py":"e5f28bdae0d848089cc08f14dd2a1c5bd17540eb",
-          }
-          for path, digest in recipe.items():
-              require(check_output(["git","hash-object",path],text=True).strip()==digest, "Native recipe differs: "+path)
-          rows = [
-              ("arm64-v8a",16626685549,"matter-sdk-arm64-v8a","64bcc7569fac308e34527b5f446ca91a27ecfc78f8247931cfd4f50a6beac238","sdk-arm"),
-              ("x86_64",16626745671,"matter-sdk-x86_64","770ff2cc5a546961ebf755b4f53d220a18b241ae5b934f801959b3969a9af2dd","sdk-x64"),
-              ("virtual",16626062830,"matter-virtual-native-emulator-only","558c9e1ad5cb75b177ab887564101a87d9e61d6f705c8f018de8b06961438952","mmb-matter-virtual-native"),
-          ]
-          run_id=48995540186
-          jobs=api(f"/actions/runs/{run_id}/jobs?per_page=100")["jobs"]
-          root=Path(os.environ["RUNNER_TEMP"])
-          for mode, ident, name, digest, dest in rows:
-              job_name="virtual-sdk-x64" if mode=="virtual" else ("upstream (arm64, arm64-v8a)" if mode=="arm64-v8a" else "upstream (x64, x86_64)")
-              step_name="Build distinct emulator-only x64 SDK" if mode=="virtual" else "Build native SDK from the same pinned upstream revision"
-              require(any(j["name"].endswith(job_name) and j["conclusion"]=="success" and any(s["name"]==step_name and s["conclusion"]=="success" for s in j["steps"]) for j in jobs), "Native producer not approved")
-              metas=api(f"/actions/runs/{run_id}/artifacts?name={name}&per_page=100")["artifacts"]
-              require(len(metas)==1,"Native artifact ambiguous")
-              m=metas[0]
-              require(m["id"]==ident and not m["expired"] and m["digest"]=="sha256:"+digest and m["workflow_run"]["id"]==run_id and m["workflow_run"]["head_sha"]==source,"Native artifact identity mismatch")
-              target=root/dest
-              with tempfile.TemporaryDirectory(dir=root) as td:
-                  archive=Path(td)/"native.zip"
-                  api(f"/actions/artifacts/{ident}/zip",archive)
-                  with checked_zip(archive,digest) as z:
-                      names={n for n in safe_entries(z) if not n.endswith("/")}
-                      files=verify_virtual(z,names) if mode=="virtual" else sdk_files(z,names,mode)
-                      target.mkdir(exist_ok=False)
-                      for n,data in files.items():
-                          p=target/n
-                          p.parent.mkdir(parents=True,exist_ok=True)
-                          p.write_bytes(data)
-              print("VERIFIED NATIVE REUSE",mode,ident,digest)
+          import xml.etree.ElementTree as ET
+          expected={"versionOneRemainsReadableAndMishapOptInIsIndependentByProfile","practiceMishapRequiresSeparateOptInMotionAndExactCategory"}
+          rows=[]
+          for p in Path("core/domain/build/test-results/test").glob("TEST-*.xml"):
+              rows.extend(ET.parse(p).iter("testcase"))
+          assert rows and all(not any(list(r.iter(tag)) for tag in ("failure","error","skipped")) for r in rows)
+          assert expected <= {r.get("name") for r in rows}
+          print("New JVM audiovisual methods 2/2 PASS; affected class total:",len(rows))
           PY
-          python3 scripts/assemble_matter_android_sdk.py "$RUNNER_TEMP/sdk-arm" "$RUNNER_TEMP/sdk-x64" "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
-          (cd "$RUNNER_TEMP/mmb-matter" && sha256sum -c SHA256SUMS)
-      - name: Provision Android API35 and require working KVM before expensive work
+          cp -r core/domain/build/test-results/test "$out/jvm-results"
+          bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon 2>&1 | tee "$out/av-build.log"
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 - <<'PY'
+          import zipfile
+          for path in ("app/build/outputs/apk/debug/app-debug.apk","app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"):
+              with zipfile.ZipFile(path) as z:
+                  assert not any(n.startswith(("assets/private-spell-audio/","assets/narration/")) for n in z.namelist())
+          PY
+          sha256sum app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > "$out/av-apk-sha256.txt"
+      - name: Provision API35 and require KVM
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/prepare_android_emulator.sh 35
           test -c /dev/kvm
           sudo chmod 0666 /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check | tee "$RUNNER_TEMP/mmbr-remaining-public/kvm-before.log"
-      - name: Build only the missing pinned Linux software-light and chip-cert
-        id: light
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+      - name: Prepare exact new audiovisual Android test
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon python3-cryptography
-          sudo systemctl start dbus avahi-daemon
-          # Do not propagate the transient Pigweed checkout environment into Android steps.
-          GITHUB_ENV="$RUNNER_TEMP/light-builder.env" GITHUB_PATH="$RUNNER_TEMP/light-builder.path" bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light" 2>&1 | tee "$RUNNER_TEMP/mmbr-remaining-public/light-build.log"
-          (
-            cd "$RUNNER_TEMP/mmb-virtual-light"
-            sha256sum -c lab-binaries.sha256
-            for bin in chip-lighting-app chip-cert; do
-              ldd "$bin" | tee -a "$RUNNER_TEMP/mmbr-remaining-public/light-runtime-libs.txt"
-            done
-            ! grep -F 'not found' "$RUNNER_TEMP/mmbr-remaining-public/light-runtime-libs.txt"
-            mkdir -p "$RUNNER_TEMP/mmbr-public-light-bin"
-            cp chip-lighting-app chip-cert "$RUNNER_TEMP/mmbr-public-light-bin/"
-          )
-          (
-            cd "$RUNNER_TEMP/mmbr-public-light-bin"
-            sha256sum chip-lighting-app chip-cert > SHA256SUMS
-            printf 'candidate=%s\nupstream=3bcdd56ba54fb88b2afb4bfef575014671df7aa7\nrun=%s\n' "$CANDIDATE" "$GITHUB_RUN_ID" > provenance.txt
-          )
-      - name: Preserve only public Linux executables for bounded recovery
-        uses: actions/upload-artifact@v4
-        with:
-          name: matter-public-linux-tools
-          path: ${{ runner.temp }}/mmbr-public-light-bin/
-          retention-days: 14
-          if-no-files-found: error
-      - name: Revalidate KVM after package and native tooling changes
-        shell: bash
-        run: |
+          cat > "$RUNNER_TEMP/mmbr-av-directed.sh" <<'BASH'
+          #!/usr/bin/env bash
           set -euo pipefail
-          test -c /dev/kvm
-          ls -l /dev/kvm | tee "$RUNNER_TEMP/mmbr-remaining-public/kvm-after.log"
-          sudo chmod 0666 /dev/kvm
-          test -r /dev/kvm && test -w /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -accel-check | tee -a "$RUNNER_TEMP/mmbr-remaining-public/kvm-after.log"
-          df -h | tee "$RUNNER_TEMP/mmbr-remaining-public/disk.txt"
-          free -m | tee "$RUNNER_TEMP/mmbr-remaining-public/memory.txt"
-      - name: Add authenticated virtual APK check before fixture cleanup
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb install -r -t app/build/outputs/apk/debug/app-debug.apk
+          adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          cls=br.com.mundomagia.app.OpenCasterSupplementalPreviewTest
+          method=practiceRejectionRespectsReducedMotionWithoutConfirming
+          out="$RUNNER_TEMP/mmbr-remaining-public/av-instrumentation.txt"
+          timeout 180s adb shell am instrument -w -r -e class "$cls#$method" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner > "$out" 2>&1
+          python3 - "$out" "$cls" "$method" <<'PY'
+          import sys,re
           from pathlib import Path
-          p=Path("scripts/run_matter_virtual_android.sh")
-          s=p.read_text()
-          old='echo "Virtual Android interoperability test executed; inspect instrumented XML for proof."'
-          assert s.count(old)==1
-          new='''mapfile -t apks < <(find app/build/matter-virtual-lab/outputs/apk/debug -maxdepth 1 -name '*.apk' -type f)
-          test "${#apks[@]}" = 1
-          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "${apks[0]}" --apk-mode matter-virtual
-          sha256sum "${apks[0]}" > "$RUNNER_TEMP/mmbr-remaining-public/virtual-apk-sha256.txt"
-          '''+old
-          p.write_text(s.replace(old,new))
+          sys.path.insert(0,"scripts")
+          from run_opencaster_material import parse_instrumentation
+          s=Path(sys.argv[1]).read_text()
+          parse_instrumentation(s,sys.argv[2],sys.argv[3])
+          assert len(re.findall(r"\bOK \(1 test\)",s))==1
+          print("New Android audiovisual method 1/1 PASS")
           PY
-          bash -n scripts/run_matter_virtual_android.sh
-          git diff -- scripts/run_matter_virtual_android.sh > "$RUNNER_TEMP/mmbr-remaining-public/virtual-verifier.patch"
-      - name: Execute existing virtual Matter interop
+          BASH
+          bash -n "$RUNNER_TEMP/mmbr-av-directed.sh"
+      - name: Execute only new audiovisual instrumented method
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -265,31 +191,14 @@ jobs:
           disable-animations: true
           disable-linux-hw-accel: false
           emulator-boot-timeout: 240
-          avd-name: mmbr-interop-api35
+          avd-name: mmbr-av-delta-api35
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
           pre-emulator-launch-script: test -c /dev/kvm && sudo chmod 0666 /dev/kvm && "$ANDROID_HOME/emulator/emulator" -accel-check
-          script: bash scripts/run_matter_virtual_android.sh "$RUNNER_TEMP/mmb-matter" "$RUNNER_TEMP/mmb-virtual-light/chip-lighting-app" "$RUNNER_TEMP/mmb-virtual-light/chip-cert" "$RUNNER_TEMP/mmb-matter-virtual-native"
-      - name: Verify interop XML without claiming private narration
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-          roots=Path("app/build/matter-virtual-lab/outputs/androidTest-results/connected")
-          cases=[]
-          for p in roots.rglob("*.xml"):
-              cases.extend(ET.parse(p).iter("testcase"))
-          selected=[c for c in cases if c.get("name")=="commissionReadControlAndRemoveActualSoftwareLight"]
-          assert len(selected)==1 and not any(list(selected[0].iter(tag)) for tag in ("failure","error","skipped"))
-          print("Actual software-light interop PASS")
-          PY
+          script: bash "$RUNNER_TEMP/mmbr-av-directed.sh"
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
-          name: remaining-matter-public
-          path: |
-            ${{ runner.temp }}/mmbr-remaining-public/
-            app/build/matter-virtual-lab/outputs/androidTest-results/connected/
+          name: f19a-av-delta-public
+          path: ${{ runner.temp }}/mmbr-remaining-public/
           retention-days: 14
           if-no-files-found: error
