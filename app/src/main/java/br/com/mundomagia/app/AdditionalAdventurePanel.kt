@@ -34,7 +34,7 @@ import kotlinx.coroutines.*
             persisted=s;run=copy;current=copy.node;paused=copy.paused;status=feedback}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar; progresso anterior mantido."}finally{busy=false}}
     }
-    Text("Aventuras narradas adicionais",style=MaterialTheme.typography.titleMedium)
+    AccessibleSectionTitle("Aventuras narradas adicionais")
     Text("Quatro histórias originais, retomada por perfil e backup cifrado; sem atuação física.")
     for(s in AdventureBook.stories)FilterChip(selected=story.id==s.id,enabled=!busy,onClick={onStart();story=s},label={Text(s.title)})
     val n=current
