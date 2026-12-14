@@ -134,12 +134,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-java@v4
         if: matrix.mode == 'manual'
         with:
           distribution: temurin
           java-version: '17'
+      - name: Determine exact public KSP cache namespace
+        id: public-ksp-scope
+        if: matrix.mode == 'manual'
+        run: python3 scripts/ci_public_ksp_cache.py
+      - name: Restore only exact public KSP bytes (optional, never evidence)
+        id: public-ksp-restore
+        if: ${{ steps.public-ksp-scope.outputs.eligible == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/mmb-public-ksp
+          key: ${{ steps.public-ksp-scope.outputs.key }}
+      - name: Enable verification-only KSP recovery
+        if: matrix.mode == 'manual'
+        shell: bash
+        env:
+          EXACT_KSP_CACHE: ${{ steps.public-ksp-restore.outputs.cache-hit }}
+        run: |
+          echo 'MMB_KSP_PINNED_RECOVERY=true' >> "$GITHUB_ENV"
+          if [[ "$EXACT_KSP_CACHE" == true ]]; then
+            echo "MMB_KSP_SHARED_CACHE=$RUNNER_TEMP/mmb-public-ksp" >> "$GITHUB_ENV"
+          fi
       - name: Restore exact F06 instrumented dependency cache as a seed
         id: shared-deps
         if: ${{ matrix.mode == 'manual' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
@@ -185,6 +208,8 @@ jobs:
           build-mode: ${{ matrix.mode }}
           queries: security-extended
       - if: matrix.mode == 'manual'
+        env:
+          MMB_KSP_PINNED_RECOVERY: 'true'
         run: bash scripts/run_gradle_checked.sh :app:assembleDebug :core:domain:classes --no-daemon
       - uses: github/codeql-action/analyze@v4
         with:

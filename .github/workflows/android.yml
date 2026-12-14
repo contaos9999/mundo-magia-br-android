@@ -81,6 +81,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Testar roteamento conservador do CI
         run: python3 scripts/test_ci_scope.py
       - name: Verificar decisão de repetição restrita do Gradle
@@ -114,6 +117,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Determine exact public KSP cache namespace
+        id: public-ksp-scope
+        run: python3 scripts/ci_public_ksp_cache.py
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
         if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' && !(github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
@@ -242,6 +248,21 @@ jobs:
             grep -E "^(package:|sdkVersion:|targetSdkVersion:|uses-permission:)" release-badging.txt
             sha256sum "$apk"
           } > unsigned-release-provenance.txt
+      - name: Collect only hash-verified public KSP bytes already resolved
+        id: public-ksp-seed
+        if: ${{ success() && steps.public-ksp-scope.outputs.eligible == 'true' }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -m 700 "$RUNNER_TEMP/mmb-public-ksp"
+          python3 scripts/ksp_recovery.py --cache-only "$RUNNER_TEMP/mmb-public-ksp"
+      - name: Publish verified public KSP seed (not a test result)
+        if: ${{ success() && steps.public-ksp-seed.outputs.available == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/mmb-public-ksp
+          key: ${{ steps.public-ksp-scope.outputs.key }}
       - name: Publish exact Gradle dependency cache from successful build
         if: ${{ success() && env.MMB_TRUSTED_ANDROID_CACHE == 'true' && steps.shared-deps.outputs.cache-hit != 'true' && steps.pr23-build-deps.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v4
@@ -320,10 +341,33 @@ jobs:
         api: ${{ fromJSON((github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && '[35,31,33,34]' || '[31,33,34,35]') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - name: Determine exact public KSP cache namespace
+        id: public-ksp-scope
+        run: python3 scripts/ci_public_ksp_cache.py
+      - name: Restore only exact public KSP bytes (optional, never evidence)
+        id: public-ksp-restore
+        if: ${{ steps.public-ksp-scope.outputs.eligible == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/mmb-public-ksp
+          key: ${{ steps.public-ksp-scope.outputs.key }}
+      - name: Enable verification-only KSP recovery
+        shell: bash
+        env:
+          EXACT_KSP_CACHE: ${{ steps.public-ksp-restore.outputs.cache-hit }}
+        run: |
+          echo 'MMB_KSP_PINNED_RECOVERY=true' >> "$GITHUB_ENV"
+          if [[ "$EXACT_KSP_CACHE" == true ]]; then
+            echo "MMB_KSP_SHARED_CACHE=$RUNNER_TEMP/mmb-public-ksp" >> "$GITHUB_ENV"
+          fi
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
         if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}

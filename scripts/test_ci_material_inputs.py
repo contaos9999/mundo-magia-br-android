@@ -38,7 +38,9 @@ class Tests(unittest.TestCase):
             with self.subTest(lab=lab):
                 before=material_signature(ref,lab,allow)
                 after=material_signature("HEAD",lab,allow)
-                if os.getenv("MMB_PR23_CACHE_SCOPE")=="true":
+                if os.getenv("MMB_EXPECT_MATERIAL_CHANGE")=="true":
+                    self.assertNotEqual(before,after)
+                elif os.getenv("MMB_PR23_CACHE_SCOPE")=="true":
                     # Cache producer, consumer and dependency wait are material
                     # recipe changes, never an excuse to reuse old application PASS.
                     if lab in {"android", "offline-narration", "security"}:
@@ -162,6 +164,14 @@ class Tests(unittest.TestCase):
             self.assertEqual(dependency_entry(path,exact,path.encode()),expected)
             self.assertEqual(dependency_entry(path,code,path.encode()),code+b"\t"+path.encode())
 
+    def test_f19a_dependency_profile_exact_and_fail_closed(self):
+        from ci_material_inputs import F19A_DEPENDENCY_REVIEWED_INPUTS, reviewed_dependency_recipe
+        anchors={n:("100644 blob "+sha).encode() for n,sha in F19A_DEPENDENCY_REVIEWED_INPUTS.items()}
+        self.assertTrue(reviewed_dependency_recipe(anchors))
+        for name in anchors:
+            for meta in (b"100644 blob "+b"0"*40,b"120000 blob "+b"0"*40):
+                self.assertFalse(reviewed_dependency_recipe({**anchors,name:meta}),name)
+        self.assertFalse(reviewed_dependency_recipe({**anchors,"gradle/new.gradle":b"100644 blob "+b"0"*40}))
     def test_new_projection_does_not_remove_other_labs(self):
         from ci_material_inputs import SECURITY_REVIEWED_INPUTS,OTHER_REVIEWED_GRADLE
         from ci_incremental import same_material

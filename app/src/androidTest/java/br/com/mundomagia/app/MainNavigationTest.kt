@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
@@ -551,7 +552,7 @@ class MainNavigationTest {
         val first=java.util.UUID.randomUUID().toString();val second=java.util.UUID.randomUUID().toString()
         val firstName="Silencioso "+first.take(8);val secondName="Sonoro "+second.take(8)
         val initial=runBlocking{store.read()}
-        val soundLabel="Ouvir exemplo de Lumos"
+        val soundControl=hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos")
         fun choose(name:String){
             compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
             compose.onNodeWithText("Selecionar "+name).performScrollTo().performClick()
@@ -560,10 +561,12 @@ class MainNavigationTest {
         }
         fun audible(enabled:Boolean){
             compose.waitUntil(15000){
-                compose.onAllNodes(hasText(soundLabel) and isEnabled()).fetchSemanticsNodes().isNotEmpty()==enabled
+                compose.onAllNodes(soundControl).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(soundControl and isEnabled()).fetchSemanticsNodes().isNotEmpty()==enabled
             }
-            if(enabled)compose.onNodeWithText(soundLabel).performScrollTo().assertIsDisplayed()
-            else compose.onNodeWithText(soundLabel).performScrollTo().assertIsNotEnabled()
+            val control=compose.onNode(soundControl).performScrollTo().assertIsDisplayed()
+            if(enabled)control.assertIsEnabled().assertHasClickAction()
+            else control.assertIsNotEnabled()
         }
         try{
             runBlocking{
@@ -606,11 +609,27 @@ class MainNavigationTest {
         val previous=runBlocking{store.read()}
         val id=java.util.UUID.randomUUID().toString()
         val nickname="Acessível "+id.take(8)
+        fun present(label:String)=compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()
+        fun await(label:String,enabled:Boolean=false){
+            val matcher=if(enabled) hasText(label) and isEnabled() else hasText(label)
+            try{
+                compose.waitUntil(15000){compose.onAllNodes(matcher).fetchSemanticsNodes().size==1}
+            }catch(e:Exception){
+                val status=listOf("Ativo: "+nickname,"Carregando preferências do perfil.",
+                    "Preferências incompatíveis; treino configurável indisponível.","Falha ao carregar perfil",
+                    "Banco indisponível; dados preservados.","Preferências do perfil carregadas.")
+                    .filter(::present)
+                throw AssertionError("Controle esperado: "+label+"; estado do perfil: "+status.joinToString(),e)
+            }
+        }
         fun visible(label:String){
-            compose.waitUntil(15000){compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()}
+            await(label)
             compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
         }
-        fun click(label:String)=compose.onNodeWithText(label).performScrollTo().assertHasClickAction().performClick()
+        fun click(label:String){
+            await(label,enabled=true)
+            compose.onNodeWithText(label).performScrollTo().assertIsEnabled().assertHasClickAction().performClick()
+        }
         fun noCredit(){assertEquals(0,runBlocking{db.dao().attempts(id)})}
         try{
             runBlocking{
@@ -620,26 +639,52 @@ class MainNavigationTest {
             }
             compose.activityRule.scenario.recreate()
             click("Perfis, livro e escola")
-            visible("Selecionar "+nickname);click("Selecionar "+nickname)
+            // The profile list and its authorized Room snapshot load asynchronously.
+            click("Selecionar "+nickname)
+            visible("Ativo: "+nickname)
             visible("Preferências do perfil carregadas.")
             compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo()
                 .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithText("Ouvir exemplo de Lumos").performScrollTo().assertIsNotEnabled()
+            compose.onNode(hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos")).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             visible("Backup local cifrado")
             compose.onNodeWithText("Escolher arquivo para importar").performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp)
-            val search=compose.onNodeWithTag("catalogueSearch").performScrollTo()
-            search.performTextReplacement("lúmos")
+            val search=compose.onNodeWithTag("catalogueSearch")
             val heading=SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-            compose.onNode(heading.and(hasText("Lumos"))).performScrollTo().assertIsDisplayed()
+            fun spellHeading(name:String)=compose.onNode(heading.and(hasText(name)))
+            fun shown(name:String){
+                compose.waitUntil(15000){compose.onAllNodes(heading.and(hasText(name))).fetchSemanticsNodes().size==1}
+                spellHeading(name).performScrollTo().assertIsDisplayed()
+            }
+            fun searchFor(query:String){search.performScrollTo().performTextReplacement(query)}
+            searchFor("lúmos")
+            shown("Lumos")
+            shown("Lumos Maxima")
+            shown("Lumos Solem")
             click("Intermediário")
+            compose.onNodeWithText("Intermediário").assertIsSelected()
+            spellHeading("Lumos").assertDoesNotExist()
+            shown("Lumos Maxima")
+            shown("Lumos Solem")
+            // An empty result is a separate assertion, not an assumption about
+            // the former 52-spell inventory. Keep the accent and filter checks.
+            searchFor("mmbsemresultadocatalogo62")
             visible("Nenhum feitiço encontrado com estes filtros.")
+            spellHeading("Lumos Maxima").assertDoesNotExist()
+            spellHeading("Lumos Solem").assertDoesNotExist()
+            searchFor("lúmos")
+            shown("Lumos Maxima")
+            shown("Lumos Solem")
             click("Básico")
+            compose.onNodeWithText("Básico").assertIsSelected()
+            shown("Lumos")
+            spellHeading("Lumos Maxima").assertDoesNotExist()
+            spellHeading("Lumos Solem").assertDoesNotExist()
             visible("Adicionar Lumos aos favoritos")
             click("Adicionar Lumos aos favoritos")
             compose.waitUntil(15000){runBlocking{db.dao().favorites(id)==listOf("lumos")}}
             click("Favoritos do perfil")
             visible("Remover Lumos dos favoritos")
-            compose.onNodeWithText("Ouvir explicação de Lumos").performScrollTo().assertIsNotEnabled()
+            compose.onNode(hasTestTag("catalogueExplanation-lumos") and hasText("Ouvir explicação de Lumos")).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             click("Praticar Lumos")
             visible("Guia virtual: Lumos")
             click("Alternativa por botões (sem reconhecimento)")

@@ -1,7 +1,8 @@
 """Fail-closed incremental lab routing and verified native build reuse.
 
 No skipped lab becomes material PASS. A fresh cumulative campaign is mandatory
-under the canonical governance. Only same-repository intermediate PRs qualify.
+under the canonical governance. Main PRs require an exact merge-checkout proof;
+mandatory Android gates on main always execute.
 """
 from datetime import datetime, timezone, timedelta
 import hashlib
@@ -113,7 +114,8 @@ def context(diagnostics=None, native=False):
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
         return refused("REPOSITORY_MISMATCH")
     base_ref = base.get("ref", "")
-    if (not (base_ref == "feat/advanced-independent" or re.fullmatch(r"feat/mmbr-[a-z0-9][a-z0-9-]*", base_ref))
+    if (not (base_ref == "main" or base_ref == "feat/advanced-independent"
+             or re.fullmatch(r"feat/mmbr-[a-z0-9][a-z0-9-]*", base_ref))
             or "ci:full" in {x["name"] for x in pr.get("labels", [])}):
         return refused("BASE_OR_FULL_CAMPAIGN")
     hs, bs = head.get("sha", ""), base.get("sha", "")
@@ -123,6 +125,23 @@ def context(diagnostics=None, native=False):
         return refused("BASE_NOT_ANCESTOR")
     if git("rev-parse", "HEAD^{tree}") != git("rev-parse", hs+"^{tree}"):
         return refused("CHECKOUT_TREE_MISMATCH")
+    if base_ref == "main":
+        # A protected destination is not an intermediate-branch exemption.
+        # Bind the event to the immutable repository ID and actual two-parent
+        # merge checkout, not just a branch name or a caller-supplied SHA.
+        repo_id = 1476775999
+        repos = (event.get("repository"), head.get("repo"), base.get("repo"))
+        if (os.getenv("GITHUB_REPOSITORY_ID") != str(repo_id)
+            or any(not isinstance(r, dict) or r.get("id") != repo_id
+                   or r.get("full_name") != REPO for r in repos)
+            or type(pr.get("number")) is not int or pr["number"] <= 0
+            or pr.get("head", {}).get("ref") in (None, "", "main")):
+            return refused("MAIN_EVENT_IDENTITY_MISMATCH")
+        checkout = os.getenv("GITHUB_SHA", "")
+        actual = git("rev-parse", "HEAD").decode("ascii").strip()
+        parents = git("rev-list", "--parents", "-n", "1", "HEAD").decode("ascii").split()
+        if not SHA.fullmatch(checkout) or actual != checkout or parents != [checkout, bs, hs]:
+            return refused("MAIN_MERGE_CHECKOUT_MISMATCH")
     if diagnostics is not None: diagnostics["reason"]="CONTEXT_VERIFIED"
     return (pr["number"], head["ref"], base["ref"], hs, bs)
 def workflow_sources(lab):
@@ -880,6 +899,10 @@ def native_producers(ctx, diagnostics=None):
             or run.get("conclusion")!="success" or repo_name(run.get("head_repository"))!=REPO
             or not SHA.fullmatch(old) or old==ctx[3] or not is_ancestor(old,ctx[3])):
             continue
+        # For main, retain same-PR and exact-base provenance even for native
+        # binary reuse; historical cross-PR recovery stays intermediate-only.
+        if ctx[2] == "main" and not prior_identity(run,ctx,lab):
+            continue
         if run.get("event")=="pull_request":
             prs=[p for p in run.get("pull_requests",[]) if isinstance(p.get("number"),int)
                  and p.get("head",{}).get("ref")==run.get("head_branch")]
@@ -894,7 +917,8 @@ def native_producers(ctx, diagnostics=None):
         jobs=lab_jobs(run,lab,result["jobs"])
         if not material_jobs(lab,jobs):
             continue
-        if run.get("event")=="pull_request" and not checkout_proof(run,jobs,lab,prs[0]["number"]):
+        if run.get("event")=="pull_request" and not checkout_proof(
+            run,jobs,lab,prs[0]["number"],ctx[4] if ctx[2] == "main" else None):
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
         if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):
@@ -925,7 +949,9 @@ def route(lab):
     decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False,"reason":"CONTEXT_INELIGIBLE"}
     try:
         ctx = context()
-        if ctx and retry_material_failure(lab):
+        if ctx and ctx[2] == "main" and lab == "android":
+            decision.update(reason="MAIN_REQUIRED_ANDROID_EXECUTION",head=ctx[3],base=ctx[4])
+        elif ctx and retry_material_failure(lab):
             decision.update(reason="MATERIAL_RETRY_REQUIRED",head=ctx[3],base=ctx[4])
         elif ctx:
             decision.update(reason="NO_EQUIVALENT_PRODUCER",head=ctx[3],base=ctx[4])

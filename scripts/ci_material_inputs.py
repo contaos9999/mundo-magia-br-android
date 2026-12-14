@@ -206,23 +206,40 @@ OTHER_REVIEWED_GRADLE = {
     "scripts/current-destination-ksp-resolution.init.gradle": "3fb48fb5e0ae9a5494896571039fd488548a8900",
     "scripts/historical-ksp-resolution.init.gradle": "e6cefcfa0157be6d34f15ca91e387e377b347e96",
 }
+# Exact F19A inventory closure. Workflow changes outside dependency-scan
+# remain separately guarded; unknown Gradle files, modes or content disable
+# source projection. This is not a CodeQL/Gitleaks or application exemption.
+F19A_DEPENDENCY_REVIEWED_INPUTS = {
+    **SECURITY_REVIEWED_INPUTS,
+    **OTHER_REVIEWED_GRADLE,
+    ".github/workflows/security.yml": "8fe84cf5687f9615b4d6376965dee4f63ccdec1e",
+    "app/build.gradle.kts": "940dcc611831c38b2f690ff44157a5be83195339",
+    "scripts/verify_pin_kdf.py": "ccb442801facf7774455d13d5db8f6c3642a5bbd",
+    "scripts/run_gradle_checked.sh": "0ed00ef3b1ebf886a90549b9c9b1594f634c3446",
+    "scripts/wait_android_dependency_cache.py": "75a3814769ff6bea4954265f88b5ad1918d90329",
+    "scripts/ksp_recovery.init.gradle": "9831af4465b6bfb4f87ca6fedf14bd3e995de4e2",
+    "scripts/ksp_recovery.py": "f2e79236a2c0606fb814eb11101215e4a2fbf4cf",
+    "scripts/ksp_recovery.sha256": "5a72a4d78ce4be02a21a9dbccb41fd2952543197",
+    "scripts/ci_public_ksp_cache.py": "7eee65641fe6e81454d9563179e1e0a9928590be",
+}
 def security_source_path(name):
     return any(name.startswith(root) and
                re.fullmatch(r"(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.kt",name[len(root):])
                for root in SECURITY_KOTLIN_ROOTS)
 
 def reviewed_dependency_recipe(entries):
-    expected = {**SECURITY_REVIEWED_INPUTS, **OTHER_REVIEWED_GRADLE}
-    if any(entries.get(name) != ("100644 blob "+sha).encode()
-           for name,sha in expected.items()):
-        return False
-    for name in entries:
-        parts=name.split("/")
-        if (any(p in {"buildSrc","build-logic",".gradle","gradle"} for p in parts)
-            or name.endswith((".gradle",".gradle.kts","gradle.properties"))):
-            if name not in expected:
-                return False
-    return True
+    profiles=({**SECURITY_REVIEWED_INPUTS, **OTHER_REVIEWED_GRADLE},
+              F19A_DEPENDENCY_REVIEWED_INPUTS)
+    for expected in profiles:
+        if any(entries.get(name)!=("100644 blob "+sha).encode()
+               for name,sha in expected.items()):
+            continue
+        if any(name not in expected for name in entries
+               if (any(p in {"buildSrc","build-logic",".gradle","gradle"} for p in name.split("/"))
+                   or name.endswith((".gradle",".gradle.kts","gradle.properties")))):
+            continue
+        return True
+    return False
 
 def dependency_entry(name, meta, path):
     if security_source_path(name):
