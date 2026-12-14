@@ -1,0 +1,24 @@
+def seed = new File(System.getenv("MMB_KSP_SEED"))
+def restrictKsp = { repositories ->
+    repositories.exclusiveContent {
+        forRepository {
+            repositories.maven {
+                name = "PinVerifiedKspCentral"
+                url = seed.toURI()
+            }
+        }
+        filter {
+        includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.10-1.0.24")
+        includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.0.21-1.0.28")
+        includeVersion("com.google.devtools.ksp", "symbol-processing-common-deps", "2.0.21-1.0.28")
+        includeVersion("com.google.devtools.ksp", "symbol-processing-gradle-plugin", "2.0.21-1.0.28")
+        includeVersion("com.google.devtools.ksp", "symbol-processing", "2.0.21-1.0.28")
+    }
+    }
+}
+gradle.beforeSettings { settings ->
+    restrictKsp(settings.pluginManagement.repositories)
+}
+gradle.settingsEvaluated { settings ->
+    restrictKsp(settings.dependencyResolutionManagement.repositories)
+}

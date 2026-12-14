@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInput
@@ -551,7 +552,7 @@ class MainNavigationTest {
         val first=java.util.UUID.randomUUID().toString();val second=java.util.UUID.randomUUID().toString()
         val firstName="Silencioso "+first.take(8);val secondName="Sonoro "+second.take(8)
         val initial=runBlocking{store.read()}
-        val soundLabel="Ouvir exemplo de Lumos"
+        val soundControl=hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos")
         fun choose(name:String){
             compose.waitUntil(15000){compose.onAllNodes(hasText("Selecionar "+name)).fetchSemanticsNodes().size==1}
             compose.onNodeWithText("Selecionar "+name).performScrollTo().performClick()
@@ -560,10 +561,12 @@ class MainNavigationTest {
         }
         fun audible(enabled:Boolean){
             compose.waitUntil(15000){
-                compose.onAllNodes(hasText(soundLabel) and isEnabled()).fetchSemanticsNodes().isNotEmpty()==enabled
+                compose.onAllNodes(soundControl).fetchSemanticsNodes().size==1 &&
+                    compose.onAllNodes(soundControl and isEnabled()).fetchSemanticsNodes().isNotEmpty()==enabled
             }
-            if(enabled)compose.onNodeWithText(soundLabel).performScrollTo().assertIsDisplayed()
-            else compose.onNodeWithText(soundLabel).performScrollTo().assertIsNotEnabled()
+            val control=compose.onNode(soundControl).performScrollTo().assertIsDisplayed()
+            if(enabled)control.assertIsEnabled().assertHasClickAction()
+            else control.assertIsNotEnabled()
         }
         try{
             runBlocking{
@@ -624,7 +627,7 @@ class MainNavigationTest {
             visible("Preferências do perfil carregadas.")
             compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo()
                 .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
-            compose.onNodeWithText("Ouvir exemplo de Lumos").performScrollTo().assertIsNotEnabled()
+            compose.onNode(hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos")).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             visible("Backup local cifrado")
             compose.onNodeWithText("Escolher arquivo para importar").performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp)
             val search=compose.onNodeWithTag("catalogueSearch").performScrollTo()
@@ -639,7 +642,7 @@ class MainNavigationTest {
             compose.waitUntil(15000){runBlocking{db.dao().favorites(id)==listOf("lumos")}}
             click("Favoritos do perfil")
             visible("Remover Lumos dos favoritos")
-            compose.onNodeWithText("Ouvir explicação de Lumos").performScrollTo().assertIsNotEnabled()
+            compose.onNode(hasTestTag("catalogueExplanation-lumos") and hasText("Ouvir explicação de Lumos")).performScrollTo().assertIsDisplayed().assertIsNotEnabled()
             click("Praticar Lumos")
             visible("Guia virtual: Lumos")
             click("Alternativa por botões (sem reconhecimento)")

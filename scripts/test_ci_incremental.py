@@ -87,6 +87,54 @@ class ImpactTests(unittest.TestCase):
                 ancestor.return_value = True
                 git.side_effect = ["checkout-tree", "different-tree"]
                 self.assertIsNone(check(event))
+    def test_main_requires_exact_event_and_merge_identity(self):
+        from ci_incremental import context
+        repo={"full_name":REPO,"id":1476775999}
+        head,base,merge="a"*40,"b"*40,"c"*40
+        event={"action":"synchronize","repository":repo,"pull_request":{
+            "number":27,"labels":[],"head":{"ref":"staging/candidate","sha":head,"repo":repo},
+            "base":{"ref":"main","sha":base,"repo":repo}}}
+        def git_stub(*args):
+            if args == ("rev-parse","HEAD"): return (merge+"\n").encode()
+            if args == ("rev-list","--parents","-n","1","HEAD"):
+                return (" ".join((merge,base,head))+"\n").encode()
+            return b"tree\n"
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/"event.json"
+            env={"GITHUB_REPOSITORY":REPO,"GITHUB_REPOSITORY_ID":"1476775999",
+                 "GITHUB_EVENT_NAME":"pull_request","GITHUB_EVENT_PATH":str(path),"GITHUB_SHA":merge}
+            with patch.dict(os.environ,env), patch("ci_incremental.is_ancestor",return_value=True) as ancestor, patch("ci_incremental.git",side_effect=git_stub):
+                def check(candidate):
+                    path.write_text(json.dumps(candidate))
+                    return context()
+                self.assertEqual(check(event),(27,"staging/candidate","main",head,base))
+                for change in ("fork","repo_id","full","base","opened"):
+                    bad=copy.deepcopy(event)
+                    if change=="fork": bad["pull_request"]["head"]["repo"]={"full_name":"other/repo","id":7}
+                    elif change=="repo_id": bad["repository"]={"full_name":REPO,"id":7}
+                    elif change=="full": bad["pull_request"]["labels"]=[{"name":"ci:full"}]
+                    elif change=="base": bad["pull_request"]["base"]["sha"]="d"*40
+                    else: bad["action"]="opened"
+                    self.assertIsNone(check(bad),change)
+                ancestor.return_value=False
+                self.assertIsNone(check(event))
+                ancestor.return_value=True
+                with patch.dict(os.environ,{"GITHUB_SHA":"d"*40}):
+                    self.assertIsNone(check(event))
+                with patch.dict(os.environ,{"GITHUB_REPOSITORY_ID":"7"}):
+                    self.assertIsNone(check(event))
+    def test_main_android_never_omits_required_gates(self):
+        from ci_incremental import route
+        ctx=(27,"staging/candidate","main","a"*40,"b"*40)
+        with patch("ci_incremental.context",return_value=ctx), patch("ci_incremental.producers") as producers, patch("ci_incremental.retry_material_failure") as retry, patch("ci_incremental.Path.write_text") as write, patch("ci_incremental.output") as output, patch("ci_incremental.summary"):
+            route("android")
+            decision=json.loads(write.call_args.args[0])
+            self.assertEqual(decision["mode"],"EXECUTE")
+            self.assertFalse(decision["material_pass"])
+            self.assertEqual(decision["reason"],"MAIN_REQUIRED_ANDROID_EXECUTION")
+            output.assert_any_call("run_lab","true")
+            producers.assert_not_called()
+            retry.assert_not_called()
     def test_allowlist_exact_and_fail_closed(self):
         for lab in LABS:
             self.assertTrue(nonimpact(lab, ["README.md"]))
