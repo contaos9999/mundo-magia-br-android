@@ -7,6 +7,7 @@ permissions:
   actions: read
 jobs:
   test-routing:
+    if: github.ref != 'refs/heads/staging/ci-impact-f19a-navigation-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -109,3 +110,189 @@ jobs:
           name: native-restore-live-audit
           path: native-audit/
           if-no-files-found: error
+  navigation-build-directed:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.repository_id == '1476775999' && github.event_name == 'push' && github.ref == 'refs/heads/staging/ci-impact-f19a-navigation-directed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d6051b2555b359c0b892e3318c1240762d7a8c5
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind actual checked-out candidate before material analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5"
+          test "$(git rev-parse HEAD^{tree})" = "c138ec8b5b9e3e32db5bf067d89e589a558eaebd"
+          test "$(git rev-list --parents -n 1 HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5 225812a8963f85083f2c324cea9f53cf5f4f7ef1"
+          git merge-base --is-ancestor "baef8ec2d4d8225eece362680fb2458e3512d307" HEAD
+          test -z "$(git status --porcelain)"
+          echo "DIRECTED_MATERIAL_SUBJECT=1d6051b2555b359c0b892e3318c1240762d7a8c5"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Authenticate and reuse exact approved native PIN artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,sys,tempfile,subprocess
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from reuse_verified_matter_artifact import api,checked_zip,safe_entries,require
+          from verify_pin_kdf import verify,FILES,REPORTS
+          rid,jid,aid=49351338306,151873326591,16789776988
+          source="225812a8963f85083f2c324cea9f53cf5f4f7ef1"
+          checkout="3d3828965138bf6e2192205bc3943402082b92f3"
+          digest="83e300b970c8b45f02851bfb8f301cd3dc826657fdea5fc826cd43ef734e0770"
+          run=api("/actions/runs/"+str(rid))
+          require(run["id"]==rid and run["head_sha"]==source and run["head_repository"]["id"]==1476775999 and run["repository"]["id"]==1476775999 and run["path"]==".github/workflows/android.yml" and run["event"]=="pull_request","PIN run identity mismatch")
+          job=api("/actions/jobs/"+str(jid))
+          require(job["id"]==jid and job["run_id"]==rid and job["name"]=="build" and job["conclusion"]=="success" and any(s["name"]=="Publish canonical PIN native artifact" and s["conclusion"]=="success" for s in job["steps"]),"PIN producer mismatch")
+          commit=api("/git/commits/"+checkout)
+          require(commit["sha"]==checkout and [p["sha"] for p in commit["parents"]]==["baef8ec2d4d8225eece362680fb2458e3512d307",source] and commit["tree"]["sha"]=="c2a8efb5622875ca40355dcb32c918d4be1b6a3f","PIN producer checkout mismatch")
+          meta=api("/actions/artifacts/"+str(aid))
+          require(meta["id"]==aid and meta["name"]=="pin-native-canonical" and not meta["expired"] and meta["digest"]=="sha256:"+digest and meta["size_in_bytes"]==7357209 and meta["workflow_run"]["id"]==rid and meta["workflow_run"]["head_sha"]==source,"PIN archive metadata mismatch")
+          require(subprocess.run(["git","diff","--quiet",source,"HEAD","--","scripts/build_pin_kdf.sh","scripts/verify_pin_kdf.py","integrations/pin-kdf"],check=False).returncode==0,"PIN material inputs changed")
+          out=Path(os.environ["RUNNER_TEMP"])/"mmb-pin-native"
+          with tempfile.TemporaryDirectory() as tmp:
+              archive=Path(tmp)/"pin.zip"
+              api("/actions/artifacts/"+str(aid)+"/zip",archive)
+              require(archive.stat().st_size==meta["size_in_bytes"],"PIN archive size mismatch")
+              with checked_zip(archive,digest) as z:
+                  names={x for x in safe_entries(z) if not x.endswith("/")}
+                  require(names==FILES|REPORTS|{"SHA256SUMS","provenance.json"},"PIN archive closure mismatch")
+                  out.mkdir(mode=0o700,exist_ok=False)
+                  for name in names:
+                      target=out/name
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      target.write_bytes(z.read(name))
+          verify(out,checkout)
+          with open(os.environ["GITHUB_ENV"],"a") as f:f.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
+          print("EXACT_PIN_ORIGINAL_VERIFIED; NOT_REBUILT; artifact="+str(aid))
+          PY
+      - name: Build the exact public candidate and test APK once
+        env:
+          MMB_KSP_PINNED_RECOVERY: 'true'
+        run: bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Seal only the public APKs and candidate identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/navigation-apks"
+          mkdir "$d"
+          install -m 0600 app/build/outputs/apk/debug/app-debug.apk "$d/app.apk"
+          install -m 0600 app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$d/test.apk"
+          printf '%s\n' '1d6051b2555b359c0b892e3318c1240762d7a8c5' 'c138ec8b5b9e3e32db5bf067d89e589a558eaebd' > "$d/subject.txt"
+          (cd "$d"; sha256sum app.apk test.apk subject.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: directed-navigation-apks
+          path: ${{ runner.temp }}/navigation-apks/
+          retention-days: 1
+          if-no-files-found: error
+  navigation-instrumentation-directed:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.repository_id == '1476775999' && github.event_name == 'push' && github.ref == 'refs/heads/staging/ci-impact-f19a-navigation-directed'
+    needs: navigation-build-directed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 33, 34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d6051b2555b359c0b892e3318c1240762d7a8c5
+          persist-credentials: false
+      - name: Verify exact subject checkout
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '1d6051b2555b359c0b892e3318c1240762d7a8c5'
+          test "$(git rev-parse HEAD^{tree})" = 'c138ec8b5b9e3e32db5bf067d89e589a558eaebd'
+      - uses: actions/download-artifact@v4
+        with:
+          name: directed-navigation-apks
+          path: ${{ runner.temp }}/navigation-apks
+      - name: Verify build APKs and subject
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/navigation-apks"
+          test "$(sed -n '1p' subject.txt)" = '1d6051b2555b359c0b892e3318c1240762d7a8c5'
+          test "$(sed -n '2p' subject.txt)" = 'c138ec8b5b9e3e32db5bf067d89e589a558eaebd'
+          sha256sum -c SHA256SUMS
+      - uses: android-actions/setup-android@v4.0.3
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Provision original emulator target
+        run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
+      - name: Prepare exact two-case verifier
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/navigation-evidence"
+          cat > "$RUNNER_TEMP/navigation-test.sh" <<'BASH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          d="$RUNNER_TEMP/navigation-apks"
+          out="$RUNNER_TEMP/navigation-evidence"
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "${EXPECTED_API}"
+          adb install -t "$d/app.apk"
+          adb install -t "$d/test.apk"
+          adb shell pm list instrumentation | grep -F 'br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner'
+          cls=br.com.mundomagia.app.MainNavigationTest
+          tests="$cls#profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute,$cls#catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice"
+          adb shell am instrument -w -r -e class "$tests" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/instrumentation.txt"
+          python3 - "$out/instrumentation.txt" <<'PY'
+          import re,sys
+          from pathlib import Path
+          raw=Path(sys.argv[1]).read_text()
+          expected={"profileAudioFollowsPersistedSelectionAndNeverOverridesGlobalMute","catalogueAndAccessiblePracticeWithMutedStaticSettingsNeverCreditExplicitChoice"}
+          records=[]; fields={}
+          for line in raw.splitlines():
+              m=re.fullmatch(r"INSTRUMENTATION_STATUS: (class|test)=(.*)",line)
+              if m: fields[m.group(1)]=m.group(2)
+              m=re.fullmatch(r"INSTRUMENTATION_STATUS_CODE: (-?\d+)",line)
+              if m:
+                  code=int(m.group(1))
+                  if code!=1:
+                      assert code==0 and fields.get("class")=="br.com.mundomagia.app.MainNavigationTest" and fields.get("test") in expected, (code,fields)
+                      records.append(fields["test"])
+                  fields={}
+          assert len(records)==2 and set(records)==expected, records
+          assert re.search(r"OK \(2 tests\)",raw) and re.search(r"(?m)^INSTRUMENTATION_CODE: -1$",raw)
+          print("EXACT_TWO_NAVIGATION_TESTS_PASSED")
+          PY
+          cp "$d/SHA256SUMS" "$out/apk-SHA256SUMS"
+          printf 'subject=%s\ntree=%s\napi=%s\nrun=%s\nattempt=%s\n' '1d6051b2555b359c0b892e3318c1240762d7a8c5' 'c138ec8b5b9e3e32db5bf067d89e589a558eaebd' "$EXPECTED_API" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$out/provenance.txt"
+          BASH
+          chmod 0700 "$RUNNER_TEMP/navigation-test.sh"
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EXPECTED_API: ${{ matrix.api }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash "$RUNNER_TEMP/navigation-test.sh"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: directed-navigation-api-${{ matrix.api }}
+          path: ${{ runner.temp }}/navigation-evidence/
+          if-no-files-found: error
+          retention-days: 7
