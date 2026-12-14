@@ -1,0 +1,94 @@
+package br.com.mundomagia.app
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Modifier
+import br.com.mundomagia.domain.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Test
+import org.junit.Rule
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import java.security.KeyStore
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class ParentPinSetupTest{
+    @get:Rule val compose=createComposeRule()
+    @Test fun protectedSettingsRejectWrongPinWithoutChangingPolicy(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val namespace="policy-ui-"+UUID.randomUUID()
+        val vault=ParentPinVault(context,namespace)
+        val authority=ProtectedSessionAuthority{1000L}
+        authority.bindProfile("child-fixture")
+        val initialContext=authority.securityContext()
+        try{
+            assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
+            val limit=vault.audioCeiling()
+            compose.setContent{
+                androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())){
+                    ParentPinSetupPanel(vault,{authority.revokeAll()})
+                }
+            }
+            compose.onNodeWithText("Alterar PIN do responsável").performScrollTo().performClick()
+            compose.onNodeWithTag("parentChangeCurrent").performScrollTo().performTextInput("999999")
+            compose.onNodeWithTag("parentChangeNew").performScrollTo().performTextInput("654321")
+            compose.onNodeWithTag("parentChangeConfirmation").performScrollTo().performTextInput("654321")
+            compose.onNodeWithText("Confirmar alteração do PIN").performScrollTo().performClick()
+            compose.waitUntil(15000){compose.onAllNodesWithText("Alteração não confirmada. Confira os campos e o bloqueio temporário.").fetchSemanticsNodes().isNotEmpty()}
+            assertTrue(vault.verify("123456".toCharArray()))
+            assertFalse(vault.verify("654321".toCharArray()))
+            compose.onNodeWithText("Cancelar alteração").performScrollTo().performClick()
+            compose.onNodeWithText("Ajustar limite de áudio").performScrollTo().performClick()
+            val requested=if(limit==10)5 else 10
+            compose.onNodeWithTag("parentAudioLimit").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(requested.toFloat())}
+            compose.onNodeWithText("Novo limite: $requested%").assertExists()
+            compose.onNodeWithText("Confirmar limite de áudio").assertIsNotEnabled()
+            compose.onNodeWithTag("parentAudioPin").performScrollTo().performTextInput("999999")
+            compose.onNodeWithText("Confirmar limite de áudio").performScrollTo().performClick()
+            compose.waitUntil(15000){compose.onAllNodesWithText("Ajuste de áudio recusado.").fetchSemanticsNodes().isNotEmpty()}
+            assertEquals(limit,ParentPinVault(context,namespace).audioCeiling())
+            assertTrue(vault.verify("123456".toCharArray()))
+            assertEquals(PolicyDecision.LOCAL_ONLY,authority.decisionForLocalContext(authority.securityContext()))
+            assertNotEquals(PolicyDecision.LOCAL_ONLY,authority.decisionForLocalContext(initialContext))
+            assertNull(authority.issue(authority.generation(),ProtectedScope.CASTER_LAB,"fixture",false,true))
+        }finally{
+            context.deleteSharedPreferences(namespace)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
+            authority.revokeAll()
+        }
+    }
+
+    @Test fun standaloneSettingsEnrollsWithoutHardwareAndNeverOverwritesExistingPin(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val namespace="setup-"+UUID.randomUUID()
+        val vault=ParentPinVault(context,namespace)
+        try{
+            var stopped=0
+            compose.setContent{ParentPinSetupPanel(vault,{stopped++})}
+            compose.onNodeWithTag("parentSetupPin").performTextInput("123456")
+            compose.onNodeWithTag("parentSetupConfirmation").performTextInput("123457")
+            compose.onNodeWithText("Cadastrar PIN do responsável").performClick()
+            compose.waitUntil(10000){compose.onAllNodesWithText("PIN recusado. Confira os dois campos.").fetchSemanticsNodes().isNotEmpty()}
+            assertFalse(vault.enrolled())
+            compose.onNodeWithTag("parentSetupPin").performTextInput("123456")
+            compose.onNodeWithTag("parentSetupConfirmation").performTextInput("123456")
+            compose.onNodeWithText("Cadastrar PIN do responsável").performClick()
+            compose.waitUntil(15000){compose.onAllNodesWithText("PIN do responsável configurado.").fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithTag("parentSetupPin").assertDoesNotExist()
+            compose.runOnIdle{assertEquals(2,stopped)}
+            val reopened=ParentPinVault(context,namespace)
+            assertTrue(reopened.verify("123456".toCharArray()))
+            assertFalse(reopened.enroll("654321".toCharArray(),"654321".toCharArray()))
+            assertTrue(reopened.verify("123456".toCharArray()))
+        }finally{
+            context.deleteSharedPreferences(namespace)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
+        }
+    }
+}

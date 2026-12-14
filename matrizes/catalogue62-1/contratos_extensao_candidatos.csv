@@ -1,0 +1,9 @@
+ID provisório;Contrato;Implementação;Aceite;Rastreio;Situação
+"C62-INT-01";"Gesto finalizado → evento identificado";"GestureSpellSession/CataloguePractice";"ID ativo, sessão, perfil, contexto e unicidade";"C09,C12,C13,C14";"PENDENTE_VALIDACAO"
+"C62-INT-02";"Evento → registro de áudio";"CanonicalSpell62/SpellAudioEventGate";"ID exato, hash, rejeição de obsoleto/duplicado";"C11,C14";"PENDENTE_VALIDACAO"
+"C62-INT-03";"Registro → importação privada";"PrivateSpellAudioLibrary";"ZIP exato, 62 hashes, integridade e rollback";"C05,C15,C18";"PENDENTE_VALIDACAO"
+"C62-INT-04";"Registro → início de reprodução";"LocalSpeechLab";"Sem fallback; offline; início mediana <=100ms, P95 <=200ms";"C12,C15,C16";"PENDENTE_VALIDACAO"
+"C62-INT-05";"Política → reprodução";"LocalSpeechLab/ProtectedSessionAuthority";"Perfil, volume, foco, revogação, emergência e ausência de grant";"C20,C21";"PENDENTE_VALIDACAO"
+"C62-INT-06";"Evento → aventura/jogo/treino";"VirtualSpellInputPanel/CataloguePracticePanel";"Som de gesto separado de pontuação e ação residencial";"C17,C20";"PENDENTE_VALIDACAO"
+"C62-INT-07";"Catálogo v3 → migração";"Catalogue62Migration/LocalBackup";"IDs históricos dormentes; sem remapeamento ou perda";"C18";"PENDENTE_VALIDACAO"
+"C62-INT-08";"Narração editorial → reprodução didática";"narration_delta.py/LocalSpeechLab";"Reuso por hash; separado de áudio individual; sem nova voz não autorizada";"C07,C15";"PENDENTE_VALIDACAO"

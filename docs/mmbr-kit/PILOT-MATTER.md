@@ -1,0 +1,7 @@
+# Piloto após integração protegida
+
+Não executar automaticamente nem reabrir atividade comprovada. Reconsultar Issue #2, PR #20, PR #10, branches e checks para identificar o trabalho mais recente (SHAs históricos não autorizam implementação). Primeiro fazer uma missão de leitura e classificação, sem abrir novo workflow. Identificar a menor lacuna material em controlador Android, BLE Wi-Fi/Thread, CRLs indiretas/delegadas integradas ao caminho de confiança, laboratório virtual Android de pareamento/controle/remoção e homologação cumulativa. Verificar se já há PR ou commit para cada lacuna.
+
+Selecionar mmbr-matter e apenas Skills pertinentes; mmbr-seguranca e mmbr-testes para revisão de confiança e prova direcionada quando necessário. Antes de mudança, estabelecer baseline de consumo disponível, tentativas, runs, IDs materiais e falhas. Registrar evidência positiva e negativa, distinguir simulação, host CHIP, Android e hardware. Não reexecutar CI já válido sem impacto; gates cumulativos continuam obrigatórios. Solicitar Edivan5002 após evidências. Checkpoint de encerramento na Issue #2.
+
+Aceite do piloto: seleção/uso efetivo do perfil e Skills comprovados em sessão, lacuna real identificada e uma entrega ou bloqueio fundamentado com evidências. Comparar consumo e resultados com missão comparável somente quando houver métrica. Não alegar economia sem baseline. Não atribuir ao kit aprovação funcional do Matter.

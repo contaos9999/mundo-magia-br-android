@@ -1,0 +1,602 @@
+[
+  {
+    "caseId": "T-RF-35-02",
+    "criterion": "Importar arquivo corrompido e futuro incompatível; rollback sem perda",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "corruptAndFutureBackupPreserveAllExistingData",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-37-02",
+    "criterion": "Abrir fixture futura ou inválida; não apagar dados nem forçar migração",
+    "classname": "br.com.mundomagia.app.MaterialStorageTest",
+    "method": "futureAndInvalidRoomFixturesNeverEraseOrForceMigration",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-19-01",
+    "criterion": "Concluir objetivos e verificar mudanças do companheiro",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-25-01",
+    "criterion": "Completar requisito e verificar medalha uma única vez",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-119",
+    "criterion": "Teste de contrato com flag desligada, ativada e falha do provedor; Catálogo composto com magias personalizadas por perfil e IDs separados",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomProviderAndCatalogueConsumerRespectFlagAndProfile",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-09-01",
+    "criterion": "Concluir desafio e verificar desbloqueio e persistência",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-09-02",
+    "criterion": "Interromper jogo e retomar sem pontos duplicados",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "realGamesUnlockPersistAndRejectPausedOrRepeatedProgress",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-18-01",
+    "criterion": "Realizar missão com escolhas diferentes; verificar finais e persistência",
+    "classname": "br.com.mundomagia.app.OfflineProgressMaterialTest",
+    "method": "alternateAdventureEndingsPersistAndLocalModeCompletes",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-01-01",
+    "criterion": "Criar dois perfis, alternar e verificar isolamento de progresso",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "snapshotNeverMixesProfileProgressAndPreferences",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-06-02",
+    "criterion": "Buscar com e sem acentos, favoritar e verificar persistência por perfil",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "catalogueAccentedSearchFavoritesPersistAndRemainIsolated",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-17-01",
+    "criterion": "Concluir percurso e conferir desbloqueios previstos",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-17-02",
+    "criterion": "Repetir exame e restaurar progresso; resultado consistente",
+    "classname": "br.com.mundomagia.app.SchoolMaterialTest",
+    "method": "completeRealObjectivesAndObserveUniqueRewardsAndCompanionChange",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-36-01",
+    "criterion": "Executar fluxo gesto/efeito com fake determinístico",
+    "classname": "br.com.mundomagia.app.OfflineMaterialTest",
+    "method": "simulatedGestureThroughRealPolicyAndFakeEffectPort",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-37-01",
+    "criterion": "Migrar banco da versão anterior e verificar dados e esquema",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-11-01",
+    "criterion": "Criar feitiço, testar treino e salvar com ID estável",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-11-02",
+    "criterion": "Criar feitiço confundível com Lumos; exigir ajuste e autorização",
+    "classname": "br.com.mundomagia.app.PersonalSpellStorageTest",
+    "method": "actualEnrollmentRecognizesGesturesAndRequiresPinBeforeStableStorage",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-08-01",
+    "criterion": "Reproduzir sequência de eventos; ambos os participantes obtêm mesmo resultado",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-24-01",
+    "criterion": "Reproduzir campeonato e verificar ordenação e desempate",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-24-02",
+    "criterion": "Reenviar resultado de duelo e tentar alterar pontuação sem autorização",
+    "classname": "br.com.mundomagia.app.DuelRankingMaterialTest",
+    "method": "actualTournamentPersistsAndRejectsForgedOrRepeatedResults",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-34-02",
+    "criterion": "Exportar log e conferir proveniência, hash e remoção de segredos",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "realAndSimulatedExportsCarryHashAndSanitizedProvenance",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-27-02",
+    "criterion": "Falhar segunda ação; registrar primeiro sucesso e não declarar cena completa",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "actualSceneEngineAndUiSummaryKeepSecondFailurePartialAndNeverReplay",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-32-02",
+    "criterion": "Revogar autorização durante cena; bloquear todas as ações pendentes",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "revokedSceneBlocksPendingActionsAndDeniedPinOrWindowCannotDispatch",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-28-01",
+    "criterion": "Testar limites de horário e mudança de fuso",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "storedScheduleRespectsTimeZoneWindowAndSkipsAmbiguousOrMissingHours",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-120",
+    "criterion": "Teste de contrato com flag desligada, ativada e falha do provedor; Templates personalizados registrados via porta de modelos, sem acoplar o núcleo",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-121",
+    "criterion": "Teste de contrato com flag desligada, ativada e falha do provedor; Aliases personalizados registrados no vocabulário fechado e testados contra colisões",
+    "classname": "br.com.mundomagia.app.PersonalCatalogueIntegrationTest",
+    "method": "realRoomModelsAndVocabularyRespectOptionalFlagAndProviderFailure",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "E2E-021",
+    "criterion": "Sala remota, convite e desconexão → Isolamento, autenticação e retorno ao modo local",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "twoRealAndroidClientsAndPythonServerAgreeWithLocalDuelAndRejectReplay",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-25-02",
+    "criterion": "Reimportar eventos e migrar dados; nenhuma perda ou duplicação",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "everyHistoricalRoomSchemaMigratesToNineWithoutLosingRows",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-RF-20-02",
+    "criterion": "Negar câmera ou simular aparelho incompatível; experiência 2D disponível",
+    "classname": "br.com.mundomagia.app.VisualMissionTest",
+    "method": "cameraUnavailableKeepsAnAccessibleLocalMissionThatCanFinishAndReset",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-096",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M32 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m32ConsumesVersionedSecurityContextFromM33WithRealPinAndFailClosedDispatch",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-037",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M11 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m11VirtualSceneConsumesPolicyDecisionWithValidInvalidAbsentAndOldContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-022",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M08 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.Phase02CentralContractTest",
+    "method": "m08DuelConsumesCentralPolicyWithValidInvalidAbsentAndOldContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-002",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M01 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "m01ProfileConsumerUsesPolicyDecisionForRealRoomMutation",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-003",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M01 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ProfileScopeTest",
+    "method": "m01ProfileConsumerRejectsAbsentOldInvalidAndWrongProfileSecurityContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-026",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M09 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.MiniGamePersistenceTest",
+    "method": "m09MiniGamePolicyRejectsInvalidAbsentAndOldContextWithoutSavingProgress",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-085",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M26 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.TutorAccessibilityTest",
+    "method": "m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-031",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M10 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m10ScenePolicyRefusesWrongGrantAndRevokesPendingWrites",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-032",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M10 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m10SceneConsumerRejectsAbsentOldInvalidAndWrongContextBeforeAnyProviderCall",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-072",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M22 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanPolicyControlsRealListenerAndRevokesIt",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-073",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M22 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LanDuelLinkTest",
+    "method": "m22LanSecurityContextControlsTwoActualTlsPeers",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-075",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M23 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemotePolicyRejectsWrongScopeAndRoomWithActualServer",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-076",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M23 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.RemoteRoomIntegrationTest",
+    "method": "m23RemoteSecurityContextRejectsOldMissingInvalidAndRevokedVersionsWithActualServer",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-089",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M27 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m27SceneEditorConsumesCentralPolicyBeforeChangingRealDefinitions",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-091",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M28 consome contrato de M32; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ResidentialSafetyMaterialTest",
+    "method": "m28ScheduleRegistrationUsesCentralPolicyAndRejectsStaleContext",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-092",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M29 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.HomeAssistantIntegrationTest",
+    "method": "m29HomeAssistantTransportConsumesVersionedContextBeforeRealTlsRequest",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-100",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M35 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LocalBackupTest",
+    "method": "m35BackupConsumesVersionedContextBeforeRealEncryptedExportAndRestore",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-098",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M34 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.DiagnosticEnvelopeTest",
+    "method": "m34DiagnosticConsumerRequiresCurrentVersionedContextForRealExport",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-095",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M32 consome contrato de M12; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.LocalSecurityAndPreferencesTest",
+    "method": "m32ConsumesVersionedAppSettingsFromRealDataStoreWithoutPhysicalPermission",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "T-INT-102",
+    "criterion": "Teste de contrato: esquema válido, inválido, indisponibilidade e versão anterior; M37 consome contrato de M33; indisponibilidade não pode gerar sucesso fictício",
+    "classname": "br.com.mundomagia.app.ProfilePracticeBackupTest",
+    "method": "m37LegacyUpgradeConsumesCurrentContextAndPreservesRealDataOnRejection",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "E2E-005",
+    "criterion": "Backup e upgrade com perfis → Dados preservados, credenciais não exportadas",
+    "classname": "br.com.mundomagia.app.CumulativeStorageTest",
+    "method": "backupAndUpgradePreserveTwoProfilesAndExcludeActualStoredCredentials",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  },
+  {
+    "caseId": "E2E-020",
+    "criterion": "Missão AR sem câmera → Fallback 2D funcional; permissão recusada respeitada",
+    "classname": "br.com.mundomagia.app.MainNavigationTest",
+    "method": "spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback",
+    "requiredApis": [
+      "31",
+      "33",
+      "34",
+      "35"
+    ]
+  }
+]

@@ -1,0 +1,282 @@
+{
+  "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+  "harness": "628cde81d61209aeaa4d3f454c55e3e49e38dbc6",
+  "certifiedBase": "2b8c7caff68701339c580cbd355bdfc621674edf",
+  "run": 48588578091,
+  "job": 149301819052,
+  "artifacts": [
+    {
+      "id": 16426895457,
+      "sha256": "1d6d73446494c164939c5207d053d48a441ddfcfb469301ef5fa01192a0657f1",
+      "crcVerified": true
+    },
+    {
+      "id": 16426121817,
+      "sha256": "3c4b035ff3fba813fa5ef442a0b0d0182ddcbdfc67110312413c8110e1aaff6b",
+      "crcVerified": true
+    }
+  ],
+  "cases": {
+    "JVM": [
+      {
+        "class": "br.com.mundomagia.domain.CataloguePracticeTest",
+        "case": "everyEditorialSpellHasUniqueGuideAndCompletesOnlyInOrder",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.CataloguePracticeTest",
+        "case": "staleCancelledAndExpiredGuidesCannotAdvance",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.CataloguePracticeTest",
+        "case": "accessibleRehearsalIsExplicitAndCannotBeConfusedWithRecognition",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.CataloguePracticeTest",
+        "case": "versionedGestureCandidateCannotAdvanceGuideOrCreateCompletedTraceWhenUnsupported",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.CataloguePracticeTest",
+        "case": "guideConsumesOnlyCompatibleCalibrationAndExposesCompletedTrace",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureAudioReceiptTest",
+        "case": "guideButtonsCancellationAndPartialTraceCannotProduceReceipt",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureAudioReceiptTest",
+        "case": "eachFinalizedOfficialGestureProducesExactlyOneAuthorityBoundAudioReceipt",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureAudioReceiptTest",
+        "case": "staleRevokedAndAlteredEventsCannotConfirm",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "silenceIncompleteTouchLateAndWrongOriginDoNotIdentify",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "completeSimpleGestureIsNeverEmittedByAppendingPrefix",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "all62SequencesAreIdentifiedAtTwoFixtureSpeedsOnlyOnFinalization",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "revokedGameAnswerCannotUseAnUpdatedContext",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "validatesIdentityVersionRevocationAndExpiration",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "personalGestureIsExplicitlyFinalizedAndScopedToProfile",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.GestureSpellSessionTest",
+        "case": "physicalLabelsWithLatencyOrGapsCannotBeReplayed",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.LocalGestureContinuationTest",
+        "case": "physicalOrUnfinalizedReceiptCannotContinueLocalAttempt",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.LocalGestureContinuationTest",
+        "case": "sameProfileFinalizedLocalReceiptPermitsExactlyOneRetryWithoutGrant",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.LocalGestureContinuationTest",
+        "case": "protectedGrantRevocationOtherAuthorityAndExpiryNeverPermitRetry",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "lossBeforeFenceBindingCannotInstallLateAuthorization",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "touchAndUnboundDiagnosticCannotMintPhysicalIntent",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "oneGrantTransferBindsExactSceneAndTransportWatcher",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "nativeHandoffAdmitsOnlyStartedExactFabricDirectionOnce",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "failedConfirmationConsumesIntentAndNeverReusesIt",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "nativeFinalAdmissionRechecksAfterPreflightAndOrdersLoss",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "nativeAdmissionAndLinkLossShareTheAuthorityMonitor",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "lossConcurrentWithHandoffNeverLeavesAUsableSceneGrant",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "delayedLossOfOldConnectionDoesNotRevokeNewGrant",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.PhysicalGestureHandoffTest",
+        "case": "expirationProfileRevocationAndDiscardCannotBeRebound",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "profileChangeRevokesCurrentGrantAndCancelsPendingIssuance",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "onlyOneConcurrentOperationCanBeginForAGrant",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "cancellationCannotHoldTheAuthorityLock",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "centralGenerationBindsScopeTargetPinAndMonotonicExpiry",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "tvGrantCannotBeTransferredAcrossDeviceCertificateOrOperation",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "dispatchRejectsWrongTargetAndExpiredOrRevokedGrant",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "revokeWaitsForEnqueueAndDeniesSubsequentDispatch",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "individualRevocationInvalidatesDelayedIssuanceAndReportsDecision",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "socketInstallationAndRevocationAreOrdered",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "revocationCancelsOnlyTheWatchedGrantAndCanBeDetached",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "backgroundGrantIsRevokedBeforeUiRecomposition",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.domain.ProtectedSessionAuthorityTest",
+        "case": "revokingCentralGrantStopsRemainingResidentialActions",
+        "status": "PASS"
+      }
+    ],
+    "Android API 35": [
+      {
+        "class": "br.com.mundomagia.app.LocalGestureContinuationJourneyTest",
+        "case": "consecutiveFinalizedScreenGesturesDoNotStopAllButRevocationStillDoes",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+        "case": "explicitAccessibleGuideCompletesAtDoubleFontScaleWithoutAudioOrGestureCredit",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.app.CatalogueLumosJourneyTest",
+        "case": "lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay",
+        "status": "PASS"
+      },
+      {
+        "class": "br.com.mundomagia.app.GestureGameJourneyTest",
+        "case": "quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied",
+        "status": "PASS"
+      }
+    ]
+  },
+  "skippedJobs": [
+    149301821651,
+    149301822342
+  ],
+  "lint": {
+    "error": 0,
+    "fatal": 0,
+    "warning": 37,
+    "information": 4
+  },
+  "localGestureRejection": {
+    "productionSha": "2ce23151abe9c723bc4f02585d452201c3455a33",
+    "testPath": "core/domain/src/test/kotlin/br/com/mundomagia/domain/CanonicalGestureRejectionTest.kt",
+    "testBlob": "14469b488cf22366bd422029fa57b168df390555",
+    "compiler": "Kotlin JVM 2.0.21, target 17",
+    "runner": "JUnit 4.13.2",
+    "junitSha256": "d1e76b7a2ee6076fb54f0ea5076ab51be9c243b931770e8e7b278f6dc62abd9e",
+    "methods": [
+      {
+        "name": "everyUnassignedSequenceFinishesWithoutAnEventOrAudioReceipt",
+        "status": "PASS",
+        "fixtures": 196
+      },
+      {
+        "name": "everyAssignedSequenceIsRejectedByEveryOtherSingleSpellSelector",
+        "status": "PASS",
+        "fixtures": 3782
+      }
+    ],
+    "androidPlaybackClaim": false,
+    "physicalClaim": false
+  }
+}

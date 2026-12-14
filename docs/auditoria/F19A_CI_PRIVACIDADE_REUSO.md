@@ -1,0 +1,9 @@
+# F19A: reuso histórico e admissão de mídia no CI público
+
+Candidato de referência f2c9684f5f059b64233e236285e9a7a6b432db0d (PR 27). Correção preparada fora da branch da PR; não promover até haver rota privada autorizada e validação consolidada.
+
+- Reutilizar CV-01 a CV-15 mediante o verificador existente, para a PR 27 interna, branch staging/mmbr-f11-f19a, base main, sem ci:full. Mantêm-se as verificações de ancestralidade, manifesto, geração de testes, três insumos do executor, run/job, digest, ZIP, assinatura e instrumentação. Os oito destinos atuais permanecem executáveis quando necessários. Nenhum novo PASS decorre do reuso.
+- A política geral que exige gates cumulativos para main e ci:full não foi alterada. Não se habilita omissão integral dos laboratórios.
+- As três rotas públicas que consumiam F04 falham antecipadamente para o Catálogo 62. O restaurador antigo também recusa o inventário 275 antes de buscar o produtor antigo. A restauração privada existente permanece intacta. Não há substituição de clipes, upload de mídia, emissão de status manual, bypass de checks ou alteração de proteções.
+- O bloqueio permanece material: provisionar/confirmar produtor autorizado e isolado do repositório público para testar o APK privado e emitir recibos verificáveis sem mídia. Integrar essa rota aos checks obrigatórios, autenticar os XMLs e a procedência vinculada ao HEAD/árvore, mantendo a aprovação independente exigida. Não disparar CI da PR enquanto faltar essa condição. O guard não é um gate aprovado nem substitui a rota privada.
+- Validação local do novo módulo e seus testes: 5/5 unittest e py_compile; sem execução da suíte integral nem reautenticação de ZIPs nesta rodada. Metadados dos 15 artefatos originais consultados, todos não expirados; os três insumos históricos do executor têm blobs idênticos à origem. A verificação material existente deverá executar antes de qualquer omissão.

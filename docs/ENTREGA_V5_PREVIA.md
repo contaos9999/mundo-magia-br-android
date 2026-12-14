@@ -1,0 +1,3 @@
+# V5.0 — prévia local cumulativa
+
+M20: experiências geométricas originais em 2D, alternativa textual e fallback quando câmera/AR não disponíveis. M40: registro versionado de descritores BLE existentes e rejeição de serviço desconhecido/ambíguo; descoberta continua limitada à varinha/caixa documentadas, sem homologação de drivers futuros. Não há AR efetiva, câmera, multiplayer remoto, backend ou novo hardware certificado. Versão de compilação 5.0.0-dev-preview identifica prévia cumulativa e não versão 5.0 concluída. Manter campanha única de testes, desenvolvimento dos módulos pendentes e integração protegida.

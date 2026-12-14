@@ -1,0 +1,56 @@
+name: Brazilian Portuguese lexical corpus
+on:
+  push:
+    branches: ['ci/full/**']
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'core/domain/src/main/kotlin/br/com/mundomagia/domain/ClosedVocabulary.kt'
+      - 'core/domain/src/main/kotlin/br/com/mundomagia/domain/PersonalRecognition.kt'
+      - 'core/domain/src/test/kotlin/br/com/mundomagia/domain/PtBrNegativeCorpusTest.kt'
+      - '.github/workflows/voice-corpus.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+permissions:
+  contents: read
+jobs:
+  corpus:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Fetch public FLEURS release transcripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/pt_br/test.tsv"
+          curl --proto '=https' --fail --silent --show-error --location --retry 2 --max-time 60 --max-filesize 3000000 "$url" --output "$RUNNER_TEMP/fleurs-pt-br.tsv"
+          test -s "$RUNNER_TEMP/fleurs-pt-br.tsv"
+          printf '%s  %s\n' 4a7b8ae8ce07c355dcd2cf087a6486c7c3ab931d751b9a9218a9ee0cd798964b "$RUNNER_TEMP/fleurs-pt-br.tsv" | sha256sum -c -
+          printf 'source=%s\nlicense=CC-BY-4.0\ncheckout=%s\n' "$url" "$(git rev-parse HEAD)" > corpus-provenance.txt
+          sha256sum "$RUNNER_TEMP/fleurs-pt-br.tsv" >> corpus-provenance.txt
+      - name: Exercise the application's vocabulary filters
+        shell: bash
+        run: |
+          MMB_PT_BR_NEGATIVE_CORPUS="$RUNNER_TEMP/fleurs-pt-br.tsv" bash scripts/run_gradle_checked.sh :core:domain:test --no-daemon --configure-on-demand \
+            --tests br.com.mundomagia.domain.PtBrNegativeCorpusTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pt-br-lexical-corpus-evidence
+          path: |
+            corpus-provenance.txt
+            core/domain/build/test-results/test/TEST-br.com.mundomagia.domain.PtBrNegativeCorpusTest.xml
+          if-no-files-found: warn

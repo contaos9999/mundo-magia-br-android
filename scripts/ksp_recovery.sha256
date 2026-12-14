@@ -1,0 +1,14 @@
+055154273db28809e98797ca6af910e7bf343c9da16e22d6b70348c004fde7cc  com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.jar
+d3aa0a259210c4374f9280dac2229173afba0e2a78196f6e4ddd4a3d46507ae8  com/google/devtools/ksp/symbol-processing/2.0.21-1.0.28/symbol-processing-2.0.21-1.0.28.pom
+8324a417e092ca2728732edb8281ee91ad0861c1c6c694a4dd2e9d4e79f4e270  com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.module
+cd5138a086c2d1e579467f6a172b99c3ffc018347061fa543a87aba0d5a7ed80  com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.pom
+e38dd8199c65aae4bce9929bf39a563bf7658c600be5066c7e042cdd8de3137c  com/google/devtools/ksp/symbol-processing-api/2.0.21-1.0.28/symbol-processing-api-2.0.21-1.0.28.jar
+df5e17b3443f2530c941cb871bc835a897c63699b7b6f20435996bbcc7d76ae9  com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.jar
+1f5516f4427f757b62e61468a90a3f7c72c19a4b1fc8e6785c4a963a2b23e072  com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.pom
+320680916f281b42f46f7361d40ed6011af5c14d31ff2651750bf9e2ed351f3a  com/google/devtools/ksp/symbol-processing-common-deps/2.0.21-1.0.28/symbol-processing-common-deps-2.0.21-1.0.28.module
+3d54a0179bd22417a4ec1568038c17bd717865413aaceb58db4a3f3e1830fdbe  com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.module
+1aae5d534cd9c6c8e56be7e99ab02f2868bf27f9ff09d55340c5093df7735646  com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.pom
+516eccca213995b76502c98d049643c26fc426ae309866d6a063f094a7a6fae6  com/google/devtools/ksp/symbol-processing-gradle-plugin/2.0.21-1.0.28/symbol-processing-gradle-plugin-2.0.21-1.0.28.jar
+4528fe798fefeec095a73e861c1206fa825496a0e7b652272f40ffc960814e62  com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.pom
+dd7dde070be54de66c7bdd4de04c43fb429e0c62bb132a6448cfa33653afb229  com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.jar
+bfc3a2147136a07c3920fda619eba073cb9381c5657fefb161cfd589948f9952  com/google/devtools/ksp/symbol-processing-api/2.0.10-1.0.24/symbol-processing-api-2.0.10-1.0.24.module

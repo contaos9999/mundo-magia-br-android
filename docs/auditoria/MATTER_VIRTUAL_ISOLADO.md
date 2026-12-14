@@ -1,0 +1,9 @@
+# Laboratório virtual Matter isolado
+
+O logcat do run 47319726831 comprova PASE por UDP e rejeição da CD (601) pelo SDK produtivo. O patch de produção desabilita test-CD e chaves embutidas; não será alterado. Não é falha de rádio BLE, nem aprovação material de pareamento.
+
+O job virtual-sdk-x64 do workflow existente produz somente a derivação JNI x86_64 de laboratório, com a mesma revisão e o mesmo patch produtivo, alterando exclusivamente EnableCdTestKeySupport para true na cópia de compilação. As chaves embutidas continuam desabilitadas. O teste registra explicitamente o certificado de desenvolvimento pinado, valida a CD recebida e conserva verificação de assinatura, PAA/PAI/DAC, CRLs e continueCommissioning(..., false). Dependências Java verificadas pelos hashes originais; reutilização do artefato Java já existente no escopo PR #20. O SDK produtivo continua com ambas as ABIs e todos os gates anteriores.
+
+A derivação só pode ser empacotada com propriedade de laboratório e fixture de teste simultâneas; recebe package ID br.com.mundomagia.app.matterlab, diretório de build separado, somente ABI x86_64 e variante release desativada. O caminho normal de SDK rejeita diretório com purpose.txt. O runner exige emulador, remove APKs laboratoriais e desinstala os pacotes ao terminar. Não distribuir o artefato JNI de laboratório ou APK derivado. Apenas relatórios e metadados de proveniência entram na evidência do teste. Não confundir teste virtual com confiança CSA de produção, Bluetooth real ou homologação física.
+
+Critério: primeiro os testes padrão no SDK endurecido; depois PASE, atestação, CASE, leitura, controle, remoção remota e negação após remoção no laboratório isolado. Qualquer falha permanece FAIL. Não modificar regras de produção, nem autorizar dispositivo de VID de teste em produção. Validação Android e revisão independente obrigatórias.

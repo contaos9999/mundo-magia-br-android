@@ -1,0 +1,11 @@
+test_identical_digest_measured_once (test_compare_spell_audio.AudioScreeningTest.test_identical_digest_measured_once) ... ok
+test_louder_not_automatically_better (test_compare_spell_audio.AudioScreeningTest.test_louder_not_automatically_better) ... ok
+test_real_decode_measures_silence_without_replacement (test_compare_spell_audio.AudioScreeningTest.test_real_decode_measures_silence_without_replacement) ... ok
+test_rejects_digest_mismatch_and_traversal (test_compare_spell_audio.AudioScreeningTest.test_rejects_digest_mismatch_and_traversal) ... ok
+test_rejects_symlink (test_compare_spell_audio.AudioScreeningTest.test_rejects_symlink) ... ok
+test_silent_audio_and_duplicate_pairs_rejected (test_compare_spell_audio.AudioScreeningTest.test_silent_audio_and_duplicate_pairs_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 4.166s
+
+OK

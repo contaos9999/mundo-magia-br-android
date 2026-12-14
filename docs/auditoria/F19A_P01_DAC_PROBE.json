@@ -1,0 +1,39 @@
+{
+  "checks": {
+    "build": {
+      "build_workspace_write": true,
+      "handoff_replace": true,
+      "identity": true,
+      "no_privileges": true,
+      "no_root_gid": true,
+      "no_root_uid": true,
+      "no_signer_group": true,
+      "no_signer_uid": true,
+      "secret_chmod": true,
+      "secret_list": true,
+      "secret_read": true,
+      "secret_rename": true,
+      "secret_write": true,
+      "trusted_code_write": true,
+      "trusted_directory_write": true
+    },
+    "signer": {
+      "build_workspace_write": true,
+      "identity": true,
+      "no_privileges": true,
+      "no_root_gid": true,
+      "no_root_uid": true,
+      "no_signer_group": true,
+      "own_secret_read": true,
+      "trusted_code_write": true,
+      "trusted_directory_write": true,
+      "trusted_handoff_read": true
+    }
+  },
+  "passed": 25,
+  "persistent_storage_verified": false,
+  "production_p01_pass": false,
+  "scope": "synthetic_same_host_DAC_only",
+  "total": 25,
+  "work_environment_verified": false
+}

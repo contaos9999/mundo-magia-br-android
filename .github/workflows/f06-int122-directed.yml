@@ -1,0 +1,66 @@
+name: F06 INT-122 directed contract
+on:
+  push:
+    branches: ['staging/f06-int122-personal-residential']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  int122-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test changed domain and direct regressions
+        run: bash scripts/run_gradle_checked.sh :core:domain:test --tests '*PersonalResidentialAssociationTest' --tests '*PhysicalGestureHandoffTest' --tests '*SceneSpellPolicyTest' --tests '*ResidentialSceneTest' --tests '*LightingScheduleTest'
+      - name: Recover exact previously verified PIN artifact without recompilation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          candidate="$(git rev-parse HEAD)"
+          git fetch origin 201b12131562e1486dbd504ebdd0aa57bf51dbae
+          git diff --exit-code 201b12131562e1486dbd504ebdd0aa57bf51dbae "$candidate" -- integrations/pin-kdf scripts/build_pin_kdf.sh scripts/verify_pin_kdf.py scripts/prepare_pin_kdf_ci.py app/build.gradle.kts
+          git checkout --detach 201b12131562e1486dbd504ebdd0aa57bf51dbae
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from prepare_pin_kdf_ci import restore
+          restore(Path(os.environ['RUNNER_TEMP'])/'mmb-pin-native',(26,'1b8c5a2faed92df0ce5a0dd196bb5ebd973efb04','3a4399a040206a43a2cf736222f529f4a33855cb'))
+          PY
+          git checkout --detach "$candidate"
+          python3 scripts/verify_pin_kdf.py "$RUNNER_TEMP/mmb-pin-native"
+          echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_homeassistant_lab.sh --personal-association-only
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f06-int122-directed-evidence
+          path: |
+            core/domain/build/test-results/test/*.xml
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            homeassistant-provenance.txt
+          if-no-files-found: error

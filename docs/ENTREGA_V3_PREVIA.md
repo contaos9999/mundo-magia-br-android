@@ -1,0 +1,3 @@
+# V3.0 — prévia de escola local
+
+M17/M18/M19/M25/M26: sete anos introdutórios com uma missão de conhecimento por ano, regras/pré-requisitos versionados, avaliação real de resposta, progresso por perfil persistido em Room 4, medalhas e evolução de companheira original derivadas dos créditos, instruções do professor virtual, retomada de lição sem duplicar créditos. Backup v2 inclui créditos e aceita v1; migração 3→4 sem fallback destrutivo. Ainda não há currículo integral, aventuras ramificadas completas, jogos complexos, aprendizado adaptativo ou dados físicos; não certificar V3. Sem automação ou coleta externa. Campanha manual única mantida.

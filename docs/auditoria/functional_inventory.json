@@ -1,0 +1,787 @@
+{
+  "schema": 1,
+  "sourceHead": "840310c16b6c8522d894062e7ba068e956cd8f52",
+  "scope": "Triagem individual dos 40 módulos, confrontando IDs e fontes existentes; caminhos não constituem prova integral. As descrições se baseiam nos códigos e evidências consultados, sem declarar auditoria exaustiva de cada linha. Nenhuma matriz original foi alterada.",
+  "modules": [
+    {
+      "id": "M01",
+      "name": "Perfis de jogadores",
+      "version": "V1.0",
+      "requirements": [
+        "RF-01-01",
+        "RF-01-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/ProfileScope.kt",
+        "app/src/main/java/br/com/mundomagia/app/ProfilePracticeRepository.kt",
+        "app/src/main/java/br/com/mundomagia/app/WandBindingVault.kt",
+        "app/src/main/java/br/com/mundomagia/app/IndependentV1Panel.kt"
+      ],
+      "existing": "Perfis, progresso, preferências Room e vínculo local exclusivos implementados; associação não autentica criptograficamente a varinha.",
+      "gap": "Validar novos fluxos de troca/vínculo, persistência da seleção após reinício, eventual desvinculação sem varinha conectada e backup; autoria física reservada.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M02",
+      "name": "Comunicação Bluetooth",
+      "version": "V0.1",
+      "requirements": [
+        "RF-02-01",
+        "RF-02-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/BleLab.kt",
+        "app/src/main/java/br/com/mundomagia/app/CasterLab.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/ScanGuard.kt"
+      ],
+      "existing": "Busca BLE, negociação GATT, fila de uma operação e reconexão manual existem.",
+      "gap": "Testar controlador de callbacks e cancelamento, replay e concorrência com transporte real/fixture; conexão física e erro 2 dependem de dispositivo.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M03",
+      "name": "Calibração",
+      "version": "V0.1",
+      "requirements": [
+        "RF-03-01",
+        "RF-03-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/MotionTraining.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/PhysicalLearning.kt",
+        "app/src/main/java/br/com/mundomagia/app/PhysicalLearningPanel.kt"
+      ],
+      "existing": "Calibrador sintético e modelo IMU diagnóstico; vínculo por varinha/perfil recém integrado.",
+      "gap": "Calibração física específica de orientação, viés e intervalo por dispositivo ainda não integrada como fluxo produtivo; desenvolver pipeline e corpus.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M04",
+      "name": "Reconhecimento de movimentos",
+      "version": "V0.1",
+      "requirements": [
+        "RF-04-01",
+        "RF-04-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/MotionTraining.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/PhysicalLearning.kt",
+        "app/src/main/java/br/com/mundomagia/app/PhysicalLearningPanel.kt"
+      ],
+      "existing": "Classificador de toque e modelo IMU diagnóstico segregados.",
+      "gap": "Produzir classificador físico com rejeição e integração autorizada; medir recall/falsos positivos em corpus independente antes de habilitar atuação.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M05",
+      "name": "LEDs e vibração",
+      "version": "V0.1",
+      "requirements": [
+        "RF-05-01",
+        "RF-05-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/CasterLab.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/CasterProtocol.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LabSecurity.kt"
+      ],
+      "existing": "LED e vibração limitados, sessão com expiração e comandos específicos.",
+      "gap": "Provar duração/cancelamento e estado em trânsito; não alegar que envio GATT encerrou efeito físico.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M06",
+      "name": "Livro de feitiços",
+      "version": "V1.0",
+      "requirements": [
+        "RF-06-01",
+        "RF-06-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/IndependentV1.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/CataloguePractice.kt",
+        "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt"
+      ],
+      "existing": "52 verbetes e guias editoriais virtuais, busca/favoritos e TTS.",
+      "gap": "Revisão editorial, direitos de distribuição, gestos oficiais e pronúncia/gravações próprias não comprovados; não usar assets não licenciados.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M07",
+      "name": "Treinamento",
+      "version": "V1.0",
+      "requirements": [
+        "RF-07-01",
+        "RF-07-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/TouchTrainingPad.kt",
+        "app/src/main/java/br/com/mundomagia/app/MultimodalTrainingPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LocalTutor.kt"
+      ],
+      "existing": "Treino por toque e combinado, guia de 52 verbetes e escolha acessível.",
+      "gap": "Integrar registro de prática de guia completo ao histórico sem creditar simulação como reconhecimento físico; revisar demonstração e prova acústica.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M08",
+      "name": "Duelos",
+      "version": "V4.0",
+      "requirements": [
+        "RF-08-01",
+        "RF-08-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/VirtualDuel.kt",
+        "app/src/main/java/br/com/mundomagia/app/VirtualDuelPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/DuelResultStore.kt"
+      ],
+      "existing": "Motor determinístico, bot, arena por turnos, ranking derivado.",
+      "gap": "Validar fluxo completo de novo PIN/handoff, eventos de duas varinhas e integração entre partida LAN e resultado persistente sem confiar em pontuação fornecida.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M09",
+      "name": "Jogos interativos",
+      "version": "V3.0",
+      "requirements": [
+        "RF-09-01",
+        "RF-09-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/MiniGame.kt",
+        "app/src/main/java/br/com/mundomagia/app/MiniGamesPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/MiniGameProgressRepository.kt",
+        "app/src/main/java/br/com/mundomagia/app/VirtualSpellInputPanel.kt"
+      ],
+      "existing": "Três modalidades, progresso, respostas canônicas e narração recém integradas.",
+      "gap": "Testar UI de voz, pausa/retomada durante escuta, catálogo de desafios adicionais conforme Plano Diretor e erro sem penalidade.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M10",
+      "name": "Automação residencial",
+      "version": "V2.0",
+      "requirements": [
+        "RF-10-01",
+        "RF-10-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/SpellLightPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/ResidentialScenePanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/SceneSpellPolicy.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/SpellLight.kt"
+      ],
+      "existing": "Voz armada e cenas persistentes; Lumos/Nox Matter independente recém acrescentados.",
+      "gap": "Integração física de gesto ainda bloqueada, validar readback/provedor/expiração e isolamento treino/jogo; não atuar sem concessão individual.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M11",
+      "name": "Feitiços personalizados",
+      "version": "V2.0",
+      "requirements": [
+        "RF-11-01",
+        "RF-11-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/PersonalSpellPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/PersonalSpellStore.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/PersonalSpell.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/PersonalRecognition.kt"
+      ],
+      "existing": "Feitiços personalizados por perfil com prova de treino, PIN, edição/remoção, voz virtual.",
+      "gap": "Modelos físicos e associação residencial personalizada não habilitados; colisões acústicas/movimento real e revisão de permissões pendentes.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M12",
+      "name": "Configurações",
+      "version": "V0.1",
+      "requirements": [
+        "RF-12-01",
+        "RF-12-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LocalPreferencesStore.kt",
+        "app/src/main/java/br/com/mundomagia/app/ProfilePracticeRepository.kt",
+        "app/src/main/java/br/com/mundomagia/app/PreferencesPanel.kt"
+      ],
+      "existing": "Configuração PT-BR, som, sensibilidade, redução de movimento e preferências por perfil.",
+      "gap": "Validar consumo em todos fluxos, falha de esquema, backup e aplicação do limiar em modalidades específicas; não confundir configuração com autorização.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M13",
+      "name": "Reconhecimento de voz offline",
+      "version": "V1.0",
+      "requirements": [
+        "RF-13-01",
+        "RF-13-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/ClosedVocabulary.kt",
+        "app/src/main/java/br/com/mundomagia/app/VirtualSpellInputPanel.kt"
+      ],
+      "existing": "Reconhecedor Android on-device, filtro lexical fechado, escuta explícita.",
+      "gap": "Disponibilidade de modelo local PT-BR depende do aparelho; corpus acústico, latência, adversarial e cancelamento em UI precisam prova.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M14",
+      "name": "Narração e pronúncia",
+      "version": "V1.0",
+      "requirements": [
+        "RF-14-01",
+        "RF-14-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LocalSpeechLab.kt",
+        "app/src/main/java/br/com/mundomagia/app/SchoolPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/AdditionalAdventurePanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/MiniGamesPanel.kt"
+      ],
+      "existing": "Narração TTS offline de catálogo, guias, escola, jogos e aventuras.",
+      "gap": "Gravações próprias revisadas PT-BR e recursos de reprodução completos ainda faltam; licença e pronúncia não presumidas.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M15",
+      "name": "Sincronização de voz e movimento",
+      "version": "V1.0",
+      "requirements": [
+        "RF-15-01",
+        "RF-15-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/MixedTrainingFusion.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/PhysicalDiagnosticFusion.kt",
+        "app/src/main/java/br/com/mundomagia/app/MultimodalTrainingPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/PhysicalLearningPanel.kt"
+      ],
+      "existing": "Fusão toque/voz e combinação IMU/voz em diagnóstico.",
+      "gap": "Janela configurável e integração da fusão física em pipeline de evento autorizado ainda pendentes; proteger divergência, sessão e identidade.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M16",
+      "name": "Inteligência adaptativa",
+      "version": "V3.0",
+      "requirements": [
+        "RF-16-01",
+        "RF-16-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/AdaptiveThreshold.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/PhysicalLearning.kt",
+        "app/src/main/java/br/com/mundomagia/app/PhysicalModelVault.kt",
+        "app/src/main/java/br/com/mundomagia/app/PersonalThresholdStore.kt"
+      ],
+      "existing": "Limiar adaptativo local e modelos físicos diagnósticos, rollback e escopo por vínculo.",
+      "gap": "Validar separação treino/reserva, baseline física e rollback/escopo; backup de modelos físicos não autorizado; modelagem real depende de dados.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M17",
+      "name": "Escola de magia",
+      "version": "V3.0",
+      "requirements": [
+        "RF-17-01",
+        "RF-17-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/SchoolBook.kt",
+        "app/src/main/java/br/com/mundomagia/app/SchoolPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/SchoolProgressRepository.kt"
+      ],
+      "existing": "28 lições, sete anos, pré-requisitos, créditos, revisão e narração.",
+      "gap": "Expandir e revisar conteúdo pedagógico e integração com treino de feitiços; validar fluxo de exames e retomada no HEAD.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M18",
+      "name": "Missões e aventuras",
+      "version": "V3.0",
+      "requirements": [
+        "RF-18-01",
+        "RF-18-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/AdventureBook.kt",
+        "app/src/main/java/br/com/mundomagia/app/AdventureProgress.kt",
+        "app/src/main/java/br/com/mundomagia/app/AdditionalAdventurePanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/VirtualSpellInput.kt"
+      ],
+      "existing": "Quatro histórias com ramos, persistência, voz canônica e narração.",
+      "gap": "Testar todos ramos, cancelamento de voz e modo sem TV/AR; ampliar missões e gestos virtuais integrados se previstos.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M19",
+      "name": "Companheiro mágico",
+      "version": "V3.0",
+      "requirements": [
+        "RF-19-01",
+        "RF-19-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/CompanionProgress.kt",
+        "app/src/main/java/br/com/mundomagia/app/CompanionPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/LocalDatabase.kt"
+      ],
+      "existing": "Companheiro original, evolução/recompensas derivadas de fatos Room.",
+      "gap": "Revisar conteúdo apropriado, interações adicionais, evolução e comportamento offline de todo fluxo.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M20",
+      "name": "Realidade aumentada",
+      "version": "V5.0",
+      "requirements": [
+        "RF-20-01",
+        "RF-20-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/SpatialArActivity.kt",
+        "app/src/main/java/br/com/mundomagia/app/SpatialRenderer.kt",
+        "app/src/main/java/br/com/mundomagia/app/LocalVisualPanel.kt"
+      ],
+      "existing": "ARCore opcional e missão de três âncoras, fallback 2D.",
+      "gap": "Prova de tracking/ancoragem em hardware e segurança do espaço; persistência/integração com jogos e progressos conforme critério.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M21",
+      "name": "Transmissão para televisão",
+      "version": "V4.0",
+      "requirements": [
+        "RF-21-01",
+        "RF-21-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/DuelExternalDisplay.kt",
+        "app/src/main/java/br/com/mundomagia/app/TvLanLink.kt",
+        "app/src/main/java/br/com/mundomagia/app/OptionalCastPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/TvReceiverActivity.kt"
+      ],
+      "existing": "Display local e receptor autenticado Android TV, Cast opcional.",
+      "gap": "Registro/hospedagem Cast autorizado, transmissão para modelos reais, fallback em perda de conexão; integração de aventuras além de estado de duelo.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M22",
+      "name": "Multiplayer local",
+      "version": "V4.0",
+      "requirements": [
+        "RF-22-01",
+        "RF-22-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LocalArenaEntry.kt",
+        "app/src/main/java/br/com/mundomagia/app/LanDuelLink.kt",
+        "app/src/main/java/br/com/mundomagia/app/LanDuelPanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LocalDuelHandoff.kt",
+        "app/src/main/java/br/com/mundomagia/app/WandBindingVault.kt"
+      ],
+      "existing": "Arena compartilhada, novo duelo TLS direto entre celulares sem servidor e vínculo local de varinha.",
+      "gap": "Validar sockets e PIN/controle de ciclo de vida em CI, provar dois aparelhos Wi-Fi e duas varinhas; não confundir convite com autoria física.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M23",
+      "name": "Multiplayer remoto opcional",
+      "version": "V5.0",
+      "requirements": [
+        "RF-23-01",
+        "RF-23-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/PrivateRoomPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/PrivateRoomClient.kt",
+        "integrations/multiplayer/server.py"
+      ],
+      "existing": "Salas HTTPS privadas, convite, ranking opcional e laboratório real.",
+      "gap": "Provisionamento autorizado externo, expiração/revogação e teste de indisponibilidade no HEAD; não contratar servidor.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M24",
+      "name": "Campeonatos e rankings",
+      "version": "V4.0",
+      "requirements": [
+        "RF-24-01",
+        "RF-24-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/DuelResultStore.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/VirtualDuel.kt",
+        "integrations/multiplayer/ranking.py"
+      ],
+      "existing": "Ranking familiar e liga privada, resultado derivado de jogo real.",
+      "gap": "Torneios completos e persistência de ranking LAN entre celulares ainda não implementados; identidade/resultado não confiáveis exigem política específica.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M25",
+      "name": "Medalhas e conquistas",
+      "version": "V3.0",
+      "requirements": [
+        "RF-25-01",
+        "RF-25-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/CompanionProgress.kt",
+        "app/src/main/java/br/com/mundomagia/app/CompanionPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/LocalDatabase.kt"
+      ],
+      "existing": "Conquistas derivadas de fatos persistidos, sem duplicação declarada.",
+      "gap": "Verificar todas modalidades/versões e critérios de reprocessamento, integrar novas conquistas somente com eventos comprovados.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M26",
+      "name": "Professor virtual",
+      "version": "V3.0",
+      "requirements": [
+        "RF-26-01",
+        "RF-26-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LocalTutor.kt",
+        "app/src/main/java/br/com/mundomagia/app/AdaptiveAdventurePanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/IndependentExpansion.kt"
+      ],
+      "existing": "Professor adaptativo determinístico e instruções de toque.",
+      "gap": "Ampliar recomendações orientadas a feitiços e resposta contextual por jogo/escola; avaliar ausência de avaliação falsa.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M27",
+      "name": "Editor de cenas residenciais",
+      "version": "V2.0",
+      "requirements": [
+        "RF-27-01",
+        "RF-27-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/ResidentialScenePanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/ResidentialScene.kt",
+        "app/src/main/java/br/com/mundomagia/app/ResidentialSceneSummary.kt"
+      ],
+      "existing": "Editor persistente, janela, etapas, prévia e resultado parcial; Matter independente integrado.",
+      "gap": "Restaurar somente quando capacidade e consentimento explícitos; descoberta/capacidade multi-provider e revogação integral ainda precisam revisão.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M28",
+      "name": "Agendamento de automações",
+      "version": "V2.0",
+      "requirements": [
+        "RF-28-01",
+        "RF-28-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LightingSchedulePanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/LightingScheduleWorker.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LightingSchedule.kt"
+      ],
+      "existing": "Agendamento limitado a iluminação autorizada, janela, fuso, validade.",
+      "gap": "Provar WorkManager, reboot/relógio e revogação em trânsito; sem promessa de horário exato nem ampliação perigosa.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M29",
+      "name": "Home Assistant",
+      "version": "V2.0",
+      "requirements": [
+        "RF-29-01",
+        "RF-29-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/HomeAssistantTransport.kt",
+        "app/src/main/java/br/com/mundomagia/app/HomeIntegrationPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/ResidentialDiagnosticPanel.kt"
+      ],
+      "existing": "Transporte HA HTTPS e laboratório real, leitura e execução com readback.",
+      "gap": "Provar estado/capacidade por dispositivo, armazenamento protegido quando autorizado; integrações sensíveis permanecem restritas.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M30",
+      "name": "Matter",
+      "version": "V2.0",
+      "requirements": [
+        "RF-30-01",
+        "RF-30-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/MatterCommissionPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/IndependentMatterPanel.kt",
+        "integrations/matter/controller.py",
+        "integrations/matter/native_lab.py"
+      ],
+      "existing": "Controlador CHIP host Linux e laboratório virtual aprovados em HEAD anterior; app cliente, cenas; SDK opcional.",
+      "gap": "Controlador embarcado no Android sem Google ainda não concluído; hub/Thread e comissionamento físico, fabric e revogação reais.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M31",
+      "name": "Integrações com fabricantes",
+      "version": "V2.0",
+      "requirements": [
+        "RF-31-01",
+        "RF-31-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LgNativeRemote.kt",
+        "app/src/main/java/br/com/mundomagia/app/SamsungRemote.kt",
+        "app/src/main/java/br/com/mundomagia/app/AtvNative.kt",
+        "app/src/main/java/br/com/mundomagia/app/LightAdapters.kt",
+        "app/src/main/java/br/com/mundomagia/app/TvWake.kt"
+      ],
+      "existing": "Adaptadores nativos LG/Samsung/Android TV, Hue e wake; TLS revisado no HEAD anterior.",
+      "gap": "Compatibilidade por modelo, readback físico, certificados públicos verificados, climatização/tomadas em leitura segura; não liberar cargas de risco.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M32",
+      "name": "Controle parental",
+      "version": "V0.1",
+      "requirements": [
+        "RF-32-01",
+        "RF-32-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/ParentPinVault.kt",
+        "app/src/main/java/br/com/mundomagia/app/ParentPinSetupPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/MainActivity.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LabSecurity.kt"
+      ],
+      "existing": "Cadastro independente, PIN protegido, parada central e gates específicos.",
+      "gap": "Política única cobrindo operações, limite de volume e equipamento; prova de revogação em trânsito e recuperação/troca do PIN requer política específica.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M33",
+      "name": "Privacidade e segurança",
+      "version": "V0.1",
+      "requirements": [
+        "RF-33-01",
+        "RF-33-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/PinnedTvTrust.kt",
+        "app/src/main/java/br/com/mundomagia/app/TvCredentialVault.kt",
+        "app/src/main/java/br/com/mundomagia/app/WandBindingVault.kt",
+        "app/src/main/java/br/com/mundomagia/app/LanDuelLink.kt"
+      ],
+      "existing": "Keystore, segredos efêmeros e TLS; três achados anteriores tecnicamente examinados.",
+      "gap": "Auditar novos caminhos LAN e vínculo, armazenamento/log/tráfego e ciclo de vida; nenhuma conclusão automática de falso positivo em novo SHA.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M34",
+      "name": "Diagnóstico técnico",
+      "version": "V0.1",
+      "requirements": [
+        "RF-34-01",
+        "RF-34-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/DiagnosticExport.kt",
+        "app/src/main/java/br/com/mundomagia/app/MainActivity.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/LocalConfiguration.kt"
+      ],
+      "existing": "Envelope sanitizado, verificação e exportação explícita.",
+      "gap": "Provar firmware, bateria, códigos em dispositivo e garantir relatório não contém novos identificadores locais.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M35",
+      "name": "Backup e restauração",
+      "version": "V1.0",
+      "requirements": [
+        "RF-35-01",
+        "RF-35-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LocalBackup.kt",
+        "app/src/main/java/br/com/mundomagia/app/LocalBackupPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/ProfilePracticeRepository.kt"
+      ],
+      "existing": "Backup cifrado schema 7, Room 9, restauração transacional, preferências e dados de jogo.",
+      "gap": "Validar schemas 1–7, falha atômica e migração; modelos protegidos, credenciais e vínculo físico excluídos; avaliar preferências globais comuns.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M36",
+      "name": "Simulador de varinha",
+      "version": "V0.1",
+      "requirements": [
+        "RF-36-01",
+        "RF-36-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/Foundation.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/MotionTraining.kt",
+        "app/src/main/java/br/com/mundomagia/app/MainActivity.kt"
+      ],
+      "existing": "Simulador com sessões e fixtures, origem separada.",
+      "gap": "Paridade da interface de transporte real e fake e negativos em E2E ainda requerem prova/integração.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M37",
+      "name": "Atualizações e migrações",
+      "version": "V0.1",
+      "requirements": [
+        "RF-37-01",
+        "RF-37-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/LocalDatabase.kt",
+        "app/src/main/java/br/com/mundomagia/app/LocalBackup.kt",
+        "scripts/historical_upgrade.py"
+      ],
+      "existing": "Migrações explícitas Room 1–9, backup 1–7 e upgrades históricos.",
+      "gap": "Reexecutar testes do novo schema; versionar e validar contratos de eventos e modelos, sem alterar fontes históricas.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M38",
+      "name": "Acessibilidade",
+      "version": "V1.0",
+      "requirements": [
+        "RF-38-01",
+        "RF-38-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/AccessibleControls.kt",
+        "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/LocalVisualPanel.kt",
+        "app/src/main/java/br/com/mundomagia/app/PreferencesPanel.kt"
+      ],
+      "existing": "Cabeçalhos, parada, alternativa por botões e 2D, redução de movimento.",
+      "gap": "Auditoria completa de TalkBack, contraste, 200%, alvos e todos novos fluxos, alternativas de voz/texto.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M39",
+      "name": "Caixa original",
+      "version": "V0.1",
+      "requirements": [
+        "RF-39-01",
+        "RF-39-02"
+      ],
+      "paths": [
+        "app/src/main/java/br/com/mundomagia/app/CasterLab.kt",
+        "app/src/main/java/br/com/mundomagia/app/CasterPanel.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/CasterProtocol.kt"
+      ],
+      "existing": "Protocolo caixa e diagnóstico separado.",
+      "gap": "Hardware/firmware, tampa/presença/USB e efeitos; validar que ausência de caixa não impede núcleo.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    },
+    {
+      "id": "M40",
+      "name": "Futuras varinhas",
+      "version": "V5.0",
+      "requirements": [
+        "RF-40-01",
+        "RF-40-02"
+      ],
+      "paths": [
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/DriverRegistry.kt",
+        "app/src/main/java/br/com/mundomagia/app/CasterLab.kt",
+        "core/domain/src/main/kotlin/br/com/mundomagia/domain/CasterProtocol.kt"
+      ],
+      "existing": "Registro de driver por serviços/capacidades com recusa de desconhecido.",
+      "gap": "Integração de drivers futuros por versão, sem modificar núcleo; testes de contrato e dispositivos reais quando existentes.",
+      "status": "TRIAGEM_FUNCIONAL_SEM_CERTIFICACAO"
+    }
+  ],
+  "crosscutting": [
+    {
+      "id": "RNF-01",
+      "name": "Privacidade",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-02",
+      "name": "Segurança",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-03",
+      "name": "Reconhecimento",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-04",
+      "name": "Falsos positivos",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-05",
+      "name": "Latência",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-06",
+      "name": "Latência residencial",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-07",
+      "name": "Offline",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-08",
+      "name": "Idioma",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-09",
+      "name": "Compatibilidade",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-10",
+      "name": "Qualidade",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-11",
+      "name": "Acessibilidade",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-12",
+      "name": "Energia",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-13",
+      "name": "Resiliência",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-14",
+      "name": "Dados",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-15",
+      "name": "Multiplayer",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    },
+    {
+      "id": "RNF-16",
+      "name": "Portabilidade",
+      "status": "ADJUDICACAO_INTEGRAL_PENDENTE"
+    }
+  ]
+}

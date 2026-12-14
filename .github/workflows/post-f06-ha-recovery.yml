@@ -1,0 +1,71 @@
+name: Post-F06 Home Assistant selective recovery
+on:
+  push:
+    branches: ['staging/post-f06-ha-recovery']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ha-five-failures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify directed scope and shell syntax
+        run: |
+          set -euo pipefail
+          bash -n scripts/run_homeassistant_lab.sh
+          git diff --exit-code 2fb865c9d56d688b34db1e8bbbb3aaf05f4e2f25 HEAD -- app core integrations gradle settings.gradle.kts build.gradle.kts gradle.properties
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Recover verified PIN artifact from the successful exact PR23 build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          candidate="$(git rev-parse HEAD)"
+          producer=dab61ecf72e2070933414b88f5416f722ab61aa5
+          git cat-file -e "$producer^{commit}" || git fetch origin "$producer"
+          git diff --exit-code "$producer" "$candidate" -- integrations/pin-kdf scripts/build_pin_kdf.sh scripts/verify_pin_kdf.py scripts/prepare_pin_kdf_ci.py app/build.gradle.kts
+          git checkout --detach "$producer"
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from prepare_pin_kdf_ci import restore
+          restore(Path(os.environ['RUNNER_TEMP'])/'mmb-pin-native',(23,'2fb865c9d56d688b34db1e8bbbb3aaf05f4e2f25','468bc84edfe58e5afc7982a8a919fe921599886a'))
+          PY
+          git checkout --detach "$candidate"
+          python3 scripts/verify_pin_kdf.py "$RUNNER_TEMP/mmb-pin-native"
+          echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_homeassistant_lab.sh --post-f06-recovery-only
+      - name: Preserve evidence of exactly the selected five methods
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: post-f06-ha-selective-evidence
+          path: |
+            homeassistant-provenance.txt
+            homeassistant-rnf06.txt
+            app/build/outputs/androidTest-results/connected/**/*.xml
+          if-no-files-found: error

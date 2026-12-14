@@ -1,0 +1,706 @@
+{
+  "version": "catalogue62-1",
+  "baseline": "1.2",
+  "previousOverlay": "gesture-first-1",
+  "sourceHead": "79cbddfcca14a8bd59fa6ef8e3649b588fcc1770",
+  "authorization": "Issue #2 comment 7555380111",
+  "matrixCounts": {
+    "modulos": {
+      "original": 40,
+      "afetados": 17,
+      "preservados": 23,
+      "baseline_blob": "15957e940469b7c1b27035a9b4fcf255627cbc02"
+    },
+    "requisitos": {
+      "original": 96,
+      "afetados": 23,
+      "preservados": 73,
+      "baseline_blob": "4bf628db3d00796bd2e148cafe43c45ccef2e725"
+    },
+    "integracoes": {
+      "original": 123,
+      "afetados": 55,
+      "preservados": 68,
+      "baseline_blob": "3f6365682d38f565f10b140820e954d03d394258"
+    },
+    "testes": {
+      "original": 257,
+      "afetados": 104,
+      "preservados": 153,
+      "baseline_blob": "d5678a47757492b084fa74fd09ebaee936b03ead"
+    },
+    "fluxos_e2e": {
+      "original": 23,
+      "afetados": 11,
+      "preservados": 12,
+      "baseline_blob": "22ff0004e1018c4f7c2cc81697d3e1b386eafaea"
+    },
+    "riscos": {
+      "original": 14,
+      "afetados": 11,
+      "preservados": 3,
+      "baseline_blob": "4b2d5a137b35aeb1acdfcd9357e6fcea8a0069cf"
+    },
+    "compatibilidade_versoes": {
+      "original": 15,
+      "afetados": 15,
+      "preservados": 0,
+      "baseline_blob": "59d10515d7c2812d62f17fe779acb2531b486555"
+    }
+  },
+  "proposedExtensions": 8,
+  "certificationCriteria": 27,
+  "status": "CANDIDATE_VIRTUAL_CERTIFIED",
+  "rules": [
+    "Apply baseline then gesture-first-1 then this specific addendum. Preserved rows do not supersede earlier revisions.",
+    "No baseline counts changed; extensions provisional until material review.",
+    "No PASS inherited without exact material equivalence.",
+    "No synthetic individual recording or public media publication."
+  ],
+  "reconciledBase": "2b8c7caff68701339c580cbd355bdfc621674edf",
+  "reconciledCommit": "492dd44ad20c8f1d877ff4791ea85fd8d8747aa5",
+  "individualAdjudication": "matrizes/catalogue62-1/adjudicacao_individual_62.csv",
+  "evidence": {
+    "receipt": {
+      "head": "94faefdbf6eee139c3c29283887c73028f53b987",
+      "sha256": "9d7ae47259dcffe9a62aa0cb6d596b532de370454714c8b9e0a6d442e94a261d",
+      "checks": 1085,
+      "scope": "guided JVM; authority adapter; no Android"
+    },
+    "directed": {
+      "head": "7ccf3a1a9e47dec60a9ec1b400ff8845a68c0926",
+      "run": 48550192072,
+      "job": 149164812475,
+      "artifact": 16408905720,
+      "sha256": "f365668ea1c963df3c6a4e71dedd272dc7bc324867c9e6f03a2a61453f952eaa",
+      "jvmCorrected": 1,
+      "jvmPreviousEquivalent": 64,
+      "androidApi35": 8,
+      "gestureSamplesCorrect": 124,
+      "gestureSamplesTotal": 124,
+      "privateMedia": false
+    },
+    "narration": {
+      "sourceArtifact": 16224491341,
+      "sourceSha256": "07724c9587d8afd1e708eb035a0ad4e9e6909d8140f2d371111a0e326a3fd297",
+      "reused": 189,
+      "missing": 86,
+      "added": 60,
+      "changed": 26,
+      "retired": 40,
+      "generated": 0,
+      "partialZipSha256": "15f783d987e5e2e36c685a085e73388138161d776dc9e50d350705c16a73b444",
+      "deltaSha256": "9e47125bffb596cd1888872f4262e6b8e193c21a7530bcc648802552fecde745"
+    },
+    "decode": {
+      "librarySha256": "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b",
+      "decodePass": 62,
+      "sha256": "677d9c0089b6a9c626d5c2456e4d077aa5c363782c2364dde97bfa4f5b351176",
+      "pcmThresholdDbfs": -40,
+      "medianInitialMs": 54.635,
+      "p95InitialMs": 148.23,
+      "maxInitialMs": 216.67,
+      "medianDurationMs": 1423.685,
+      "maxDurationMs": 5120,
+      "androidLatencyClaim": false
+    },
+    "pendingDirected": {
+      "candidate": "33be2f8b45d216f45973358f83c909daf49a93d9",
+      "harness": "ce62cfa85d78bb1c8bef7ee3c5886df64d16bd8b",
+      "run": 48558222846,
+      "status": "SUCCESS_AUTHENTICATED",
+      "scope": "queue JVM, Android compile/lint and three UI classes; no private recordings",
+      "artifact": 16412401210,
+      "sha256": "c76ae462b49feb9f27f5c86fce7d8971d344d5a30fa65ebe10a5c49b0b7391d0",
+      "jvmPass": 3,
+      "androidPass": 4
+    },
+    "privateTools": {
+      "head": "57d6e28b4c53e4af22631c3e8d72a5c3ae17afa2",
+      "importerBlob": "680ad656ea27261e92b8167379e7538c33468119",
+      "launcherBlob": "da779ace231f4b58d9aaefbc72c1595395b3e789",
+      "testBlob": "fd8600db8f2ffb706e61e7bcf3d034b0e52e1ebf",
+      "intakeChecks": 12,
+      "contractParserTests": 10,
+      "scope": "local source/fixture tests; overlapping checks not additive; no Android",
+      "logSha256": "08c51b6b2467bfe87b960a114d93b3759364a5f3561eb51a73813ac71d44c1d6",
+      "kitSha256": "759b05c0ca819573a433bfab24ca2f15d40aeded4d3028fb4fd434be68094631"
+    },
+    "installablePair": {
+      "candidate": "33be2f8b45d216f45973358f83c909daf49a93d9",
+      "harness": "7ba093e89b0be71fde3a0ffdf8c0720bcf208f7c",
+      "run": 48580001630,
+      "status": "SUCCESS_AUTHENTICATED",
+      "scope": "recover missing APK files only; no tests repeated, no private media",
+      "job": 149270832684,
+      "artifact": 16422067666,
+      "archiveSha256": "7b59609ecc3304ebf96786a592eb969dc7070b18a2f39ee29de14622f69dd3c3",
+      "pairReceiptSha256": "5c19846f3bb8f406c251a037ede3d38f8307ea4bb3b9052b586024b868fd2053",
+      "appSha256": "6788b50629af4a9456a563f1cc7c46a37c0839e847943d25089329424287e8b9",
+      "testSha256": "227e4e6b88d16eb5579311c953744ab7ebb9f46544e7500b764c4e8dc1ead734",
+      "privateLabKitSha256": "eb851fbf819c561b03df34edea40c1f5bc277be98c7969172325758c4602dfd0",
+      "privateMedia": false,
+      "crcVerified": true,
+      "preflightReceiptVerified": true,
+      "newTestPass": false
+    },
+    "successiveGestureUiLimit": {
+      "status": "TARGETED_UI_AND_JVM_SUCCESS_PRIVATE_AUDIO_PENDING",
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "run": 48588578091,
+      "job": 149301819052,
+      "policy": "One retry after finalized simulated gesture, exact authority/profile/context, no protected grant, maximum 10s, single use. First attempt, invalid receipt, physical receipt, buttons, navigation, profile change and emergency retain normal stop.",
+      "limitation": "Continuation of local UI and retained revocation were tested. Playback completion and audible burst latency require independent private evidence."
+    },
+    "privatePairVerifier": {
+      "head": "dac347119b679531b1708bff684fd61541b04106",
+      "launcherBlob": "588ee6471c61a5220d532b5e5e8a4c6c069a7f83",
+      "testBlob": "2977b4c29ae436eb8df320bf66fbce747b68267d",
+      "tests": 2,
+      "logSha256": "8d95604772ba023ea0aad3731bb678a204741b839a7accbb8e38f9b99dfb72b4"
+    },
+    "continuationCampaign": {
+      "harness": "628cde81d61209aeaa4d3f454c55e3e49e38dbc6",
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "run": 48588578091,
+      "job": 149301819052,
+      "status": "SUCCESS_AUTHENTICATED",
+      "scope": "six affected JVM classes, three affected API35 journeys, same-build APK pair; no private media or Matter",
+      "artifact": 16426895457,
+      "archiveSha256": "1d6d73446494c164939c5207d053d48a441ddfcfb469301ef5fa01192a0657f1",
+      "crcVerified": true,
+      "jvmPass": 41,
+      "androidApi35Pass": 4,
+      "testFailures": 0,
+      "testErrors": 0,
+      "testSkips": 0,
+      "skippedJobs": [
+        149301821651,
+        149301822342
+      ],
+      "individualCases": "docs/auditoria/CATALOGO62_CONTINUIDADE_48588578091.json"
+    },
+    "continuationInstallablePair": {
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "harness": "628cde81d61209aeaa4d3f454c55e3e49e38dbc6",
+      "run": 48588578091,
+      "job": 149301819052,
+      "artifact": 16426121817,
+      "archiveSha256": "3c4b035ff3fba813fa5ef442a0b0d0182ddcbdfc67110312413c8110e1aaff6b",
+      "crcVerified": true,
+      "appSha256": "650e0858b1f8729f2dc8f645096baa5d247f2ed90dba13c778606b9a725d1d8f",
+      "testSha256": "812a4e4caad16a440ce90488198a959f02b41a9bfc311b7aa5570e74bf4bba70",
+      "pairReceiptSha256": "b12885ce3efdd0abbbb54f1f1ed52b5001c61bc684d2aa05d16e9d5ccf67c5e8",
+      "privateLabKitSha256": "a2ae11ac2c8d1b094f93415d00f0e402edb43114dca2b3e26e35e9c587cb6543",
+      "apkSignatureScheme": "v2 (debug)",
+      "privateMedia": false,
+      "PIN": {
+        "producer_run": 48528013129,
+        "producer_job": 149087883482,
+        "producer_head": "2b8c7caff68701339c580cbd355bdfc621674edf",
+        "producer_checkout": "bf4d7ae3a6da6d56086695e3c440bae99efa24b6",
+        "artifact": 16395673115,
+        "sha256": "9b2f02fb05b8c433117530888c5111ed0522a25fb99c2ba89da6590fb5ed40ca",
+        "native_recompiled": false,
+        "new_material_pass": false
+      }
+    },
+    "localGestureRejection": {
+      "individualCases": "docs/auditoria/CATALOGO62_CONTINUIDADE_48588578091.json",
+      "junitMethodsPass": 2,
+      "unassignedSequences": 196,
+      "crossSelectorRejections": 3782,
+      "physicalClaim": false
+    },
+    "hapticUi": {
+      "scope": "Neutral Android view haptic feedback after accepted gesture receipt, through platform preferences and no new permissions. Static sigils remain available.",
+      "gradleTask": ":app:compileDebugKotlin",
+      "environment": "Gradle 8.9, JDK 17, Android SDK 35, build-tools 34.0.0, Pin native reused from artifact 16395673115",
+      "sourceBlobs": {
+        "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt": "57a772f516123ed614b6e5927d0ae4705846b1bf",
+        "app/src/main/java/br/com/mundomagia/app/PhysicalLearningPanel.kt": "705a98d42c436ac5c88a03705c812076e33b18f1",
+        "app/src/main/java/br/com/mundomagia/app/VirtualSpellInputPanel.kt": "b79a1baa38cd93687af015e1f16df9e620eb2345"
+      },
+      "compileLogSha256": "67a6fc3168daa223ad29d4a27157edb86351008c7d919633c041afd699905ffb",
+      "compile": "PASS",
+      "androidInstrumentation": "PENDING_FOR_PATCH",
+      "physicalHapticsClaim": false
+    },
+    "privateInputsReadback": {
+      "canonicalArchiveSha256": "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b",
+      "v14ArchiveSha256": "f4c08305edcd4409e04f2f9546291cc1299b033ccab45778546371bd3e14ab1d",
+      "crcVerified": true,
+      "individualHashesMatched": 62,
+      "byteIdenticalToV14": 32,
+      "originalVirtualSequencesRetained": 32,
+      "added": 30,
+      "retired": 20,
+      "editorialClipsAuthenticated": 189,
+      "editorialClipsMissing": 86
+    },
+    "localAndroidPrivate": {
+      "candidate": "2ce23151abe9c723bc4f02585d452201c3455a33",
+      "apkArtifact": 16426121817,
+      "api": 35,
+      "emulator": "37.3.10, build 16970787, default x86_64, TCG",
+      "booted": true,
+      "airplaneMode": true,
+      "activeDefaultNetwork": false,
+      "installedBothApks": true,
+      "instrumentation": "PROCESS_CRASHED",
+      "reproductionsConfirmed": 0,
+      "probeMedianMs": null,
+      "probeP95Ms": null,
+      "audibleMedianMs": null,
+      "audibleP95Ms": null,
+      "instrumentationSha256": "cc376fcd260b55a01f82c04af5e0a9ead88516f600131a38bdea1a3e05b10a8d",
+      "metricsSha256": "7ff39cd1019287f90f76b983e829babccf5d0ea98268113b82135d4a01b29bf4",
+      "virtualOutputBytes": 0,
+      "privateMediaPublished": false
+    },
+    "narrationCompletion": {
+      "scope": "Private personal editorial package, not runtime playback",
+      "preserved": 189,
+      "authorizedGenerated": 86,
+      "total": 275,
+      "missing": 0,
+      "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+      "personalApkSha256": "ad1456887f16751be55ed57634ae5dacda38e0276d5d2d8de0c2c42d040d493c",
+      "sourceCheckpoint": 7600826418,
+      "editorialListeningReview": "OWNER_REPORTED_APPROVED_86_OF_86",
+      "runtimePlayback": "OWNER_REPORTED_COMPLETE_275_OF_275",
+      "publicMedia": false
+    },
+    "ownerApi37Diagnostic": {
+      "scope": "Independent personal diagnostic, not integrated production gesture flow",
+      "sourceCheckpoints": [
+        7604518942,
+        7604641568,
+        7604656897
+      ],
+      "device": "Samsung S25 Ultra",
+      "api": 37,
+      "diagnosticApkRecoveredSha256": "c19e4682d92fca5797577627dd0f7506e70b4c4a419daf470fb4a24d5b9bea91",
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "reproductionReported": 62,
+      "audibleConfirmedByOwner": 62,
+      "requestMedianMs": 20,
+      "requestP95Ms": 47,
+      "progressMedianMs": 158,
+      "progressP95Ms": 187,
+      "acousticMedianMs": null,
+      "acousticP95Ms": null,
+      "offlineIndependentlyVerified": false,
+      "individualAdjudication": "matrizes/catalogue62-1/adjudicacao_individual_62.csv",
+      "certificationCriteria": {
+        "favorable": 13,
+        "partial": 12,
+        "blocked": 2
+      },
+      "publicMedia": false
+    },
+    "finalDirected": {
+      "candidate": "c028655e45469812785df8d6bbdb677bf2f6c200",
+      "run": 48652294044,
+      "job": 149530642913,
+      "artifact": 16459413432,
+      "archiveSha256": "405db2994b29d3c8a0454c4ef536f2bc63dfcc8c9dc02d7f332e9fcd613f1188",
+      "androidApi35Pass": 5,
+      "scope": "Directed UI, backup and no-microphone regression; no private media",
+      "sourceCheckpoint": 7600826418
+    },
+    "ownerApi37Integrated": {
+      "sourceCheckpoint": 7608646913,
+      "device": "Samsung S25 Ultra",
+      "api": 37,
+      "labBuildHead": "cbe485d0658732cfd60dd26464989cdc9e289226",
+      "run": 48682070137,
+      "apkSha256": "2a6fd08b3b79ec02720ec4a360f63715ecdb12778516ff52414bfabc6b6d2852",
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "scope": "Owner report, integrated actual recognizer/consumer/authority/player, simulated fixtures, offline wrapper",
+      "gesturePass": 62,
+      "hapticApiAccepted": 62,
+      "requestMedianMs": 28.5,
+      "requestP95Ms": 37,
+      "progressMedianMs": 162,
+      "progressP95Ms": 178,
+      "acousticOnsetMeasured": false,
+      "narrationPassed": 47,
+      "narrationPending": 228,
+      "editorialReviewPending": 86,
+      "interrupted": true,
+      "uiProductionMeasured": false,
+      "certified": false
+    },
+    "currentAdjudication": {
+      "favorable": 24,
+      "partial": 2,
+      "blocked": 1,
+      "scope": "Virtual Catalogue 62 certification at the exact technical candidate; physical, final presentation and protected integration pending",
+      "sourceCheckpoint": 7616706561,
+      "latestEvidence": "virtualCertification20261211C62"
+    },
+    "ownerApi37NarrationResume": {
+      "scope": "Owner report of complete offline editorial playback in the separate resume APK",
+      "api": 37,
+      "package": "br.com.mundomagia.app.homolog62.resume",
+      "labBuildHead": "239264e3d456d112432c3583766bff6dba52b029",
+      "buildRun": 48706070418,
+      "apkSha256": "4dd1b48a5b1bb8ba6b1c871529c4680eb61763f3ccad50bfeb76917278d4ed6b",
+      "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+      "source": "Report supplied by the owner on 2026-12-11; prior checkpoint 7615419039",
+      "identityCheck": "All 275 eight-hex prefixes matched uniquely to the authenticated inventory; inherited set matched the pinned 47-key list",
+      "playbackReportedInherited": 47,
+      "playbackReportedResumed": 228,
+      "playbackReportedConsolidated": 275,
+      "editorialReviewsReported": 0,
+      "editorialReviewsPending": 86,
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "acousticOnsetMeasured": false,
+      "physicalVibrationVerified": false,
+      "uiProductionMeasured": false,
+      "certified": false
+    },
+    "ownerApi37ParentalProof": {
+      "scope": "Owner-reported in-playback parental blocking and revocation in the isolated Android lab",
+      "source": "Owner report supplied on 2026-12-11; prior delivery documented in Issue #2 comment 7615419039",
+      "device": "Samsung S25 Ultra",
+      "api": 37,
+      "package": "br.com.mundomagia.app.homolog62.proof",
+      "candidateBase": "c8219b57b1f3c4d8040d9faa4ce65b63c7450e24",
+      "labBuildHead": "283ceb1223803774cd844f785a75c1ec950cbe62",
+      "buildRun": 48749480568,
+      "buildJob": 149861344922,
+      "artifact": 16502786928,
+      "apkSha256": "50dd22c5184067e0ce46ec4dea5f8e6280cd5234181eb90ae070f8cc53af2a51",
+      "zeroCeilingAppliedWithPinDuringPlayback": true,
+      "newConfirmationAtZeroCeilingRefused": true,
+      "revocationDuringPlayback": true,
+      "externalAcousticVolumeCaptured": false,
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "equivalence": "Identical confirmation and playback-guard code; matching ProtectedSessionAuthority, ParentPinVault and AudioSafetyPolicy blobs",
+      "certified": false
+    },
+    "ownerApi37EditorialReview": {
+      "scope": "Owner-reported listening review of the 86 newly synthesized Brazilian Portuguese editorial clips, in the isolated API 37 resume APK",
+      "sourceDate": "2026-12-11",
+      "playbackCheckpoint": 7616706561,
+      "api": 37,
+      "package": "br.com.mundomagia.app.homolog62.resume",
+      "labBuildHead": "239264e3d456d112432c3583766bff6dba52b029",
+      "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+      "reviewRowsSha256": "731da484c7ae4e1f54686af46579806c5119965fdd8e2bf716da0f5b1df0f3b3",
+      "reviewRowsFormat": "Sorted UTF-8 lines REVISAO <inventory-key> OK, LF including the final newline",
+      "editorialClipsExpected": 86,
+      "editorialClipsApproved": 86,
+      "editorialClipsPending": 0,
+      "correctionsRequested": 0,
+      "identityCheck": "86 distinct full review keys matched exactly to the Piper-origin set in the SHA-256 and CRC verified archive",
+      "runtimeBinaryIndependentlyAuthenticated": false,
+      "certified": false
+    },
+    "autonomousReview20261211": {
+      "reviewedHead": "0c960ed12ae2940fc91c8852c05d06d0326d5cb3",
+      "androidProductionSourceHead": "c028655e45469812785df8d6bbdb677bf2f6c200",
+      "confirmedCodeEquivalence": "No Android source, Gradle settings, or workflow changes between the directed checkout and the reviewed head",
+      "directedRun": 48652294044,
+      "directedJob": 149530642913,
+      "directedArtifact": 16459413432,
+      "api35DirectedAndroidTestsPassed": 5,
+      "localEvidenceValidatorTestsPassed": 13,
+      "recordedChecksOnReviewedHead": 0,
+      "cumulativeScopePending": [
+        "C10",
+        "C23"
+      ],
+      "directedReview": "FAVORABLE_WITH_SCOPE_LIMITS",
+      "virtualCertification": "PENDING_APPLICABLE_CUMULATIVE_REGRESSIONS",
+      "finalCertification": "PENDING",
+      "physicalCampaignAfterAutonomousPhase": 20,
+      "visualImplementation": "IN_AUTONOMOUS_DEVELOPMENT_BEFORE_FINAL_APK",
+      "physicalAndVisualAcceptance": "docs/CAMPANHA_CONSOLIDADA_HOMOLOGACAO.md",
+      "sourceCheckpoint": 7621453767
+    },
+    "virtualGateReconciliation20261211": {
+      "scope": "Evidence reconciliation and determination of outstanding virtual gates",
+      "reviewedHead": "36b1cf277521a845b047bf0d868e7cb0fffabf3e",
+      "cumulativeBase": "2b8c7caff68701339c580cbd355bdfc621674edf",
+      "equivalentAndroidCheckout": "c028655e45469812785df8d6bbdb677bf2f6c200",
+      "sourceCheckpoints": [
+        7600826418,
+        7616706561,
+        7618025263,
+        7621453767,
+        7621582412
+      ],
+      "runsReused": [
+        {
+          "run": 48528013129,
+          "artifact": 16403074441,
+          "sha256": "1611da2e703d0f05b1eab2b1b789b73c3d86b2c6bb7174bbefba5111833a6614",
+          "crcVerified": true
+        },
+        {
+          "run": 48550192072,
+          "artifact": 16408905720,
+          "sha256": "f365668ea1c963df3c6a4e71dedd272dc7bc324867c9e6f03a2a61453f952eaa",
+          "crcVerified": true
+        },
+        {
+          "run": 48558222846,
+          "artifact": 16412401210,
+          "sha256": "c76ae462b49feb9f27f5c86fce7d8971d344d5a30fa65ebe10a5c49b0b7391d0",
+          "crcVerified": true
+        },
+        {
+          "run": 48588578091,
+          "artifact": 16426895457,
+          "sha256": "1d6d73446494c164939c5207d053d48a441ddfcfb469301ef5fa01192a0657f1",
+          "crcVerified": true
+        },
+        {
+          "run": 48652294044,
+          "artifact": 16459413432,
+          "sha256": "405db2994b29d3c8a0454c4ef536f2bc63dfcc8c9dc02d7f332e9fcd613f1188",
+          "crcVerified": true
+        }
+      ],
+      "ownerReportedPlayback": 275,
+      "ownerReportedGestureCases": 62,
+      "ownerApprovedNewNarrations": 86,
+      "verifiedPrivateDebugPackaging": {
+        "apkSha256": "ad1456887f16751be55ed57634ae5dacda38e0276d5d2d8de0c2c42d040d493c",
+        "archiveSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+        "compiledInventorySha256": "1fce582585f2a5a22005edc1fb0d63268d0bc650ac31c9d460a7b5d83d9322a1",
+        "exactPackagedNarrations": 275,
+        "exactF04BytesReused": 189,
+        "approvedPrivateDelta": 86,
+        "canonicalSpellArchiveSha256": "826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b",
+        "productionReleaseProven": false
+      },
+      "currentCICause": "The cumulative narration producer restores only the F04 archive and fails when editorial differences exist, before release packaging. It has no approved private bundle input.",
+      "classesChangedWithoutDirectedJvmXml": [
+        "CanonicalAdventureRestrictionTest",
+        "CanonicalGestureRejectionTest",
+        "CanonicalSpell62Test",
+        "CanonicalSpellPolicyTest",
+        "Catalogue62MigrationTest",
+        "IndependentV1Test",
+        "MiniGameTest",
+        "NarrationContentTest",
+        "SpellAudioEventGateTest"
+      ],
+      "localToolingTestsPassed": 20,
+      "baselineMatricesVerified": 7,
+      "gestureFirstMatricesVerified": 7,
+      "catalogueOverlaysVerified": 7,
+      "newlyAdjudicatedWithinCurrentScope": [
+        "C20",
+        "C22"
+      ],
+      "virtualGatesPending": [
+        "C10",
+        "C23",
+        "C25"
+      ],
+      "virtualCertification": "PENDING",
+      "physicalCampaignAfterAutonomousPhase": 20,
+      "newWorkflows": 0,
+      "report": "docs/auditoria/CATALOGO62_GATES_VIRTUAIS_20261211.md"
+    },
+    "privateReleaseAndJvm20261211": {
+      "reviewedHead": "b0a092247d399afdbadf51afee8ab326f03658ab",
+      "scope": "Verified local unsigned release packaging and the nine JVM classes missing from directed XML",
+      "packaging": {
+        "candidate": "b0a092247d399afdbadf51afee8ab326f03658ab",
+        "variant": "release unsigned",
+        "packaging": "PASS",
+        "lintVitalRelease": "PASS",
+        "apkSha256": "706903b5f6aa0a8e9fb8e9cd0086618b846778036468013a33c35c7cb928ad4f",
+        "apkSizeBytes": 58522502,
+        "narrationsVerified": 275,
+        "historicalBytesPreserved": 189,
+        "approvedEditorialClips": 86,
+        "narrationZipSha256": "216eb951bb6d94aaf300836eeda9f5a47de82992b9a714d4c3776dba0a28372b",
+        "nativePinProducerArtifact": 16395673115,
+        "recordAudioPermission": false,
+        "debuggable": false,
+        "cleartextTraffic": false,
+        "allowBackup": false,
+        "compileSdk": 35,
+        "manifestToolBuildTools": "34.0.0",
+        "minSdk": 31,
+        "targetSdk": 35,
+        "privateIndividualSpellArchiveBundled": false,
+        "releaseLogSha256": "ab518d3a19f53adcf34d2fd6f28a1e834062e688b176caf6e1d4a2609a3fd1dc",
+        "dependencyManifestSha256": "1b52f46693f97f0c55be3a062b7c63d791eaf26d6587be536b12147fbe7c550d",
+        "jvm": {
+          "jvm": [
+            {
+              "cls": "CanonicalAdventureRestrictionTest",
+              "tests": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "1300d942bfc14d8a99afd2be5c70c80b411c38b98f3f927aa5410d0064c098be"
+            },
+            {
+              "cls": "CanonicalGestureRejectionTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "c79adb191a075139b6754ee36972225f7baae2ff72f150476ccc5620fb8ae66c"
+            },
+            {
+              "cls": "CanonicalSpell62Test",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "1f071822a576d04e917f928d0960e8d11fc5a88fc4c42eb257d6a37d5bbf3919"
+            },
+            {
+              "cls": "CanonicalSpellPolicyTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "443b1823d4d2b8c70f995d887e9f2d1d08aa22868d79259e2c994dca8fed9342"
+            },
+            {
+              "cls": "Catalogue62MigrationTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "da6134effcbfb7d9d55ae7babdff943c0e68ac8e4e2424ffa4f9220d7244d314"
+            },
+            {
+              "cls": "IndependentV1Test",
+              "tests": 3,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "a0c1d1445be1f64a0e0b8304085f0ce872f675d0b2788fb5065c7c8fe2499f05"
+            },
+            {
+              "cls": "MiniGameTest",
+              "tests": 3,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "452d0ca105d47c389f5dd72c7bd322dc9066cb731e8fbbf4809d8cff07a774bd"
+            },
+            {
+              "cls": "NarrationContentTest",
+              "tests": 1,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "05dc848a927f2423a28ea6b94ef70060c2439a92f9df9538f621274ddc38efc3"
+            },
+            {
+              "cls": "SpellAudioEventGateTest",
+              "tests": 2,
+              "failures": 0,
+              "errors": 0,
+              "skipped": 0,
+              "sha256": "e4b9779495baf6ce5318e71c84a9c76a5475361a7cb40c6585384832e3a1a083"
+            }
+          ],
+          "total": 18,
+          "compiledInventorySha256": "1fce582585f2a5a22005edc1fb0d63268d0bc650ac31c9d460a7b5d83d9322a1"
+        }
+      },
+      "apkProofArchiveSha256": "4ca135fe018ef9e319cc8371e72c28dafe45c4889f8f3faaed43871bb7a25fe3",
+      "manifestBuildTools35CrossCheck": {
+        "executableVersion": "35.0.0",
+        "runtimeLibraryFromBuildTools": "34.0.0",
+        "manifestSha256": "f669396f6d36a9c1d0f936d45206af3c4e53de465503aa9464968bf030cbee4e",
+        "badgingSha256": "7203315e1ca17a6136bebc13750addf855b5c8dde9fc20df1c80d8653c823667"
+      },
+      "runtimeRegressions": {
+        "exactCandidateDebugAndTestApksBuilt": true,
+        "localApi35": "BOOT_NOT_READY",
+        "localApi35InstrumentedMethods": 0,
+        "officialCumulativeEvidence": "PENDING",
+        "existingDirectedApi35Preserved": 5,
+        "ownerApi37EvidenceUnchanged": true
+      },
+      "officialCiNarrationInput": "F04_ONLY_UNCHANGED",
+      "virtualCertification": "PENDING_APPLICABLE_ANDROID_REGRESSIONS",
+      "newWorkflows": 0
+    },
+    "virtualCertification20261211C62": {
+      "state": "CERTIFICADO_VIRTUAL",
+      "candidate": "3cd9c33a517b55c924ec4f9b4d8c0d7f478529b0",
+      "productionProofEquivalentAt": "b0a092247d399afdbadf51afee8ab326f03658ab",
+      "postF06Reference": "2b8c7caff68701339c580cbd355bdfc621674edf",
+      "criteria": {
+        "favorable": 24,
+        "partial": 2,
+        "blocked": 1
+      },
+      "certifiedCriteria": [
+        "C10",
+        "C23",
+        "C25"
+      ],
+      "jvm": {
+        "previous18": 18,
+        "complementary187": 187,
+        "selective3": 3,
+        "total": 208,
+        "observedLedgerSha256": "82644d9502ce75640314a5707a0b47a9f0853d13d22f051a6a1f080a99408367",
+        "corpusTranscriptions": 349,
+        "corpusHits": 0
+      },
+      "android": {
+        "ledger": "docs/auditoria/CATALOGO62_REGRESSAO_ANDROID_20261211.json",
+        "byApi": {
+          "31": 16,
+          "33": 16,
+          "34": 16,
+          "35": 16
+        },
+        "total": 64,
+        "reusedFromFirstRun": 25,
+        "reusedDirectedApi35": 5,
+        "recovered": 34,
+        "finalRun": 48858981166
+      },
+      "privateRelease": {
+        "narrations": 275,
+        "sha256": "706903b5f6aa0a8e9fb8e9cd0086618b846778036468013a33c35c7cb928ad4f"
+      },
+      "layout": {
+        "branch": "feat/mmbr-catalogue62-cinematic",
+        "candidate": "0b3986416f248b5b0c238ee76ceb4aa79a4be4e9",
+        "api": 35,
+        "navigationPassed": 2,
+        "contrastPassedByEquivalence": 1,
+        "integrated": false
+      },
+      "protectedIntegration": {
+        "branch": "main",
+        "requiredChecks": [
+          "build",
+          "android-instrumented (31)",
+          "android-instrumented (35)"
+        ],
+        "requiredIndependentApprovals": 1,
+        "state": "PENDING"
+      },
+      "finalPhysicalCampaignAfterAutonomousPhase": 20,
+      "certificate": "docs/auditoria/CATALOGO62_CERTIFICACAO_VIRTUAL_20261211.md",
+      "workflows": [
+        48847799018,
+        48849875684,
+        48850878964,
+        48857549595,
+        48858981166
+      ]
+    }
+  }
+}

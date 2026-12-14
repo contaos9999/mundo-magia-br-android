@@ -1,0 +1,94 @@
+name: Native Matter laboratory
+on:
+  push:
+    branches: ['ci/full/**']
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'integrations/matter/**'
+      - '.github/workflows/matter-native.yml'
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && 'routine' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'labeled' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+permissions:
+  contents: read
+  actions: read
+env:
+  REUSE_MATTER_EVIDENCE: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 20 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+jobs:
+  native-matter:
+    if: ${{ github.event_name != 'pull_request' || ((github.event.action != 'labeled' || github.event.label.name == 'ci:full') && (github.event.pull_request.number != 10 || github.event.pull_request.base.ref != 'main' || github.event.pull_request.head.ref != 'feat/advanced-independent' || contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
+    name: ${{ matrix.sdk == 'v1.4.2.0' && 'native-matter' || 'native-matter-candidate' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: v1.4.2.0
+            revision: 06523c22640ceb8b89f9a11ff2325a4481a178a3
+            runner: ubuntu-22.04
+          - sdk: v1.6.1.0
+            revision: 3bcdd56ba54fb88b2afb4bfef575014671df7aa7
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    env:
+      CHIP_TAG: ${{ matrix.sdk }}
+      CHIP_COMMIT: ${{ matrix.revision }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test strict parser and replay ledger
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        run: python3 -m unittest discover -s integrations/matter -p 'test_*.py'
+      - name: Install official Linux build prerequisites
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon
+          pkg-config --exists libevent
+          sudo systemctl start dbus avahi-daemon
+      - name: Build pinned CHIP tool and Linux software light
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        shell: bash
+        run: |
+          set -eo pipefail
+          git clone --depth 1 --branch "$CHIP_TAG" https://github.com/project-chip/connectedhomeip.git "$RUNNER_TEMP/chip"
+          cd "$RUNNER_TEMP/chip"
+          test "$(git rev-parse HEAD)" = "$CHIP_COMMIT"
+          python3 scripts/checkout_submodules.py --shallow --platform linux
+          scripts/examples/gn_build_example.sh examples/chip-tool "$RUNNER_TEMP/mmb-chip-tool"
+          scripts/examples/gn_build_example.sh examples/lighting-app/linux "$RUNNER_TEMP/mmb-light"
+      - name: Commission isolated software light and prove native control
+        if: env.REUSE_MATTER_EVIDENCE != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          fabric="$RUNNER_TEMP/mmb-lab-fabric"
+          mkdir -m 700 "$fabric"
+          tool="$RUNNER_TEMP/mmb-chip-tool/chip-tool"
+          light="$RUNNER_TEMP/mmb-light/chip-lighting-app"
+          "$light" --discriminator 3840 --passcode 20202021 --KVS "$RUNNER_TEMP/lab-light-kvs" > "$RUNNER_TEMP/lab-light.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$fabric" "$RUNNER_TEMP/lab-light-kvs"' EXIT
+          sleep 12
+          kill -0 "$pid"
+          (cd "$fabric"; HOME="$fabric" "$tool" pairing onnetwork-long 1 20202021 3840 --storage-directory "$fabric")
+          python3 integrations/matter/native_lab.py "$tool" "$fabric" --sdk-revision "$CHIP_COMMIT" --evidence matter-native-evidence.json
+      - name: Verify and reuse unchanged Linux native laboratory evidence
+        if: env.REUSE_MATTER_EVIDENCE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/reuse_verified_matter_artifact.py "native-${CHIP_TAG}" "$RUNNER_TEMP/mmb-native-reused"
+          cp "$RUNNER_TEMP/mmb-native-reused/matter-native-evidence.json" matter-native-evidence.json
+      - name: Publish sanitized native Matter observations
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-matter-https-evidence-${{ matrix.sdk }}
+          path: |
+            matter-native-evidence.json
+            ${{ runner.temp }}/mmb-native-reused/reused-reference.json
+          if-no-files-found: error

@@ -1,0 +1,97 @@
+﻿ID;Módulo;Nome;Versão;Prioridade;Requisito / critério;Teste;Status
+RF-01-01;M01;Perfis de jogadores;V1.0;Obrigatório;Criar, editar e alternar perfis locais com preferências e progresso separados;T-RF-01-01;Planejado
+RF-01-02;M01;Perfis de jogadores;V1.0;Obrigatório;Associar varinha, lateralidade e modo de conjuração ao perfil;T-RF-01-02;Planejado
+RF-02-01;M02;Comunicação Bluetooth;V0.1;Obrigatório;Descobrir, conectar e negociar serviços GATT sem internet;T-RF-02-01;Planejado
+RF-02-02;M02;Comunicação Bluetooth;V0.1;Obrigatório;Serializar operações GATT, recuperar conexão e descartar quadros inválidos;T-RF-02-02;Planejado
+RF-03-01;M03;Calibração;V0.1;Obrigatório;Calibrar orientação, viés e intervalo de amostragem por varinha e perfil;T-RF-03-01;Planejado
+RF-03-02;M03;Calibração;V0.1;Obrigatório;Detectar calibração inválida e suspender classificação até correção;T-RF-03-02;Planejado
+RF-04-01;M04;Reconhecimento de movimentos;V0.1;Obrigatório;Normalizar séries temporais e classificar gestos com confiança e opção desconhecido;T-RF-04-01;Planejado
+RF-04-02;M04;Reconhecimento de movimentos;V0.1;Obrigatório;Não classificar movimento casual, toque incompleto ou dados atrasados como feitiço;T-RF-04-02;Planejado
+RF-05-01;M05;LEDs e vibração;V0.1;Obrigatório;Executar cores e padrões suportados pelo firmware com limites seguros;T-RF-05-01;Planejado
+RF-05-02;M05;LEDs e vibração;V0.1;Obrigatório;Cancelar efeitos ao desconectar, parar sessão ou atingir limite;T-RF-05-02;Planejado
+RF-06-01;M06;Livro de feitiços;V1.0;Obrigatório;Exibir catálogo versionado com meta de 52 feitiços, gesto, significado e áudio PT-BR;T-RF-06-01;Planejado
+RF-06-02;M06;Livro de feitiços;V1.0;Obrigatório;Permitir pesquisa, filtro por dificuldade e favoritos por perfil;T-RF-06-02;Planejado
+RF-07-01;M07;Treinamento;V1.0;Obrigatório;Demonstrar gesto e pronúncia, praticar e apresentar retorno;T-RF-07-01;Planejado
+RF-07-02;M07;Treinamento;V1.0;Obrigatório;Separar sessão de treino de sessão residencial;T-RF-07-02;Planejado
+RF-08-01;M08;Duelos;V4.0;Obrigatório;Implementar regras determinísticas, vida, defesa, vitória e adversário virtual;T-RF-08-01;Planejado
+RF-08-02;M08;Duelos;V4.0;Obrigatório;Impedir eventos duplicados, atrasados e automação durante duelo;T-RF-08-02;Planejado
+RF-09-01;M09;Jogos interativos;V3.0;Obrigatório;Criar desafios com estados, objetivos e efeitos originais;T-RF-09-01;Planejado
+RF-09-02;M09;Jogos interativos;V3.0;Obrigatório;Tratar pausa, retomada e erro de reconhecimento sem penalização indevida;T-RF-09-02;Planejado
+RF-10-01;M10;Automação residencial;V2.0;Obrigatório;Mapear feitiço confirmado e contexto a comandos autorizados por dispositivo;T-RF-10-01;Planejado
+RF-10-02;M10;Automação residencial;V2.0;Obrigatório;Deduplicar, expirar e bloquear comandos sem autorização ou conexão;T-RF-10-02;Planejado
+RF-11-01;M11;Feitiços personalizados;V2.0;Obrigatório;Gravar exemplos de gesto e palavra, efeito e associação por perfil;T-RF-11-01;Planejado
+RF-11-02;M11;Feitiços personalizados;V2.0;Obrigatório;Detectar conflito de gesto/fala e impedir automação sem validação do responsável;T-RF-11-02;Planejado
+RF-12-01;M12;Configurações;V0.1;Obrigatório;Persistir idioma PT-BR, som, sensibilidade e preferências locais;T-RF-12-01;Planejado
+RF-12-02;M12;Configurações;V0.1;Obrigatório;Separar configurações sensíveis das preferências comuns;T-RF-12-02;Planejado
+RF-13-01;M13;Reconhecimento de voz offline;V1.0;Obrigatório;Reconhecer vocabulário fechado PT-BR localmente com alternativa desconhecido;T-RF-13-01;Planejado
+RF-13-02;M13;Reconhecimento de voz offline;V1.0;Obrigatório;Ativar microfone somente em sessão explícita e cessar ao sair;T-RF-13-02;Planejado
+RF-14-01;M14;Narração e pronúncia;V1.0;Obrigatório;Disponibilizar gravações próprias PT-BR, pronúncia revisada e controle de reprodução;T-RF-14-01;Planejado
+RF-14-02;M14;Narração e pronúncia;V1.0;Obrigatório;Impedir que a própria narração dispare reconhecimento;T-RF-14-02;Planejado
+RF-15-01;M15;Sincronização de voz e movimento;V1.0;Obrigatório;Conciliar candidatos em janela configurável com relógio monotônico e confiança;T-RF-15-01;Planejado
+RF-15-02;M15;Sincronização de voz e movimento;V1.0;Obrigatório;Rejeitar divergência, sessão expirada e candidatos de outro jogador;T-RF-15-02;Planejado
+RF-16-01;M16;Inteligência adaptativa;V3.0;Obrigatório;Aprender exemplos locais por perfil com versão de modelo e reversão;T-RF-16-01;Planejado
+RF-16-02;M16;Inteligência adaptativa;V3.0;Obrigatório;Impedir degradação abaixo da baseline e proteger dados;T-RF-16-02;Planejado
+RF-17-01;M17;Escola de magia;V3.0;Obrigatório;Organizar sete anos com pré-requisitos, lições e exames;T-RF-17-01;Planejado
+RF-17-02;M17;Escola de magia;V3.0;Obrigatório;Permitir retomada e revisão de lições sem duplicar créditos;T-RF-17-02;Planejado
+RF-18-01;M18;Missões e aventuras;V3.0;Obrigatório;Executar missões narradas, ramificadas e orientadas a feitiços;T-RF-18-01;Planejado
+RF-18-02;M18;Missões e aventuras;V3.0;Obrigatório;Manter experiência funcional sem TV, AR ou casa inteligente;T-RF-18-02;Planejado
+RF-19-01;M19;Companheiro mágico;V3.0;Obrigatório;Evoluir personagem original por conquistas e interações locais;T-RF-19-01;Planejado
+RF-19-02;M19;Companheiro mágico;V3.0;Obrigatório;Oferecer conteúdo apropriado e não exigir conta nem coleta externa;T-RF-19-02;Planejado
+RF-20-01;M20;Realidade aumentada;V5.0;Obrigatório;Exibir efeitos e objetos sobre ambiente com câmera autorizada;T-RF-20-01;Planejado
+RF-20-02;M20;Realidade aumentada;V5.0;Obrigatório;Oferecer modo 2D e orientar segurança física;T-RF-20-02;Planejado
+RF-21-01;M21;Transmissão para televisão;V4.0;Obrigatório;Transmitir estado do jogo a receptor compatível com sessão autenticada;T-RF-21-01;Planejado
+RF-21-02;M21;Transmissão para televisão;V4.0;Obrigatório;Retomar jogo no celular em perda de transmissão;T-RF-21-02;Planejado
+RF-22-01;M22;Multiplayer local;V4.0;Obrigatório;Associar varinhas a jogadores e sincronizar eventos locais autenticados;T-RF-22-01;Planejado
+RF-22-02;M22;Multiplayer local;V4.0;Obrigatório;Tratar entrada, saída, latência e mensagens inválidas;T-RF-22-02;Planejado
+RF-23-01;M23;Multiplayer remoto opcional;V5.0;Obrigatório;Estabelecer salas privadas autenticadas com consentimento responsável;T-RF-23-01;Planejado
+RF-23-02;M23;Multiplayer remoto opcional;V5.0;Obrigatório;Bloquear desconhecidos e preservar modo offline se servidor indisponível;T-RF-23-02;Planejado
+RF-24-01;M24;Campeonatos e rankings;V4.0;Obrigatório;Calcular pontuação a partir de resultados confirmados, com ranking familiar;T-RF-24-01;Planejado
+RF-24-02;M24;Campeonatos e rankings;V4.0;Obrigatório;Prevenir duplicação e manipulação de resultados;T-RF-24-02;Planejado
+RF-25-01;M25;Medalhas e conquistas;V3.0;Obrigatório;Desbloquear conquistas por regras versionadas e eventos confirmados;T-RF-25-01;Planejado
+RF-25-02;M25;Medalhas e conquistas;V3.0;Obrigatório;Preservar conquistas em atualização e reprocessamento;T-RF-25-02;Planejado
+RF-26-01;M26;Professor virtual;V3.0;Obrigatório;Oferecer instruções PT-BR locais, baseadas em erros e progresso;T-RF-26-01;Planejado
+RF-26-02;M26;Professor virtual;V3.0;Obrigatório;Não apresentar avaliação falsa nem ativar ações residenciais;T-RF-26-02;Planejado
+RF-27-01;M27;Editor de cenas residenciais;V2.0;Obrigatório;Criar sequência de ações, condições, limites e prévia por capacidade;T-RF-27-01;Planejado
+RF-27-02;M27;Editor de cenas residenciais;V2.0;Obrigatório;Exibir falha parcial e permitir cancelar/restaurar quando suportado;T-RF-27-02;Planejado
+RF-28-01;M28;Agendamento de automações;V2.0;Obrigatório;Definir janelas permitidas, expiração e fuso local por cena;T-RF-28-01;Planejado
+RF-28-02;M28;Agendamento de automações;V2.0;Obrigatório;"Não prometer execução exata em segundo plano; rejeitar tarefas vencidas";T-RF-28-02;Planejado
+RF-29-01;M29;Home Assistant;V2.0;Obrigatório;Configurar URL e credencial protegida, consultar capacidades e estados;T-RF-29-01;Planejado
+RF-29-02;M29;Home Assistant;V2.0;Obrigatório;Enviar comando e confirmar resultado por REST/WebSocket conforme capacidade;T-RF-29-02;Planejado
+RF-30-01;M30;Matter;V2.0;Obrigatório;Comissionar ou vincular dispositivo em fabric autorizado conforme SDK selecionado;T-RF-30-01;Planejado
+RF-30-02;M30;Matter;V2.0;Obrigatório;Tratar dependências de hub/Thread e revogação sem afetar magia offline;T-RF-30-02;Planejado
+RF-31-01;M31;Integrações com fabricantes;V2.0;Obrigatório;Implementar adaptadores locais priorizados para luz e TV, com negociação de capacidades;T-RF-31-01;Planejado
+RF-31-02;M31;Integrações com fabricantes;V2.0;Obrigatório;Tratar desligamento, wake suportado e autenticação sem falsos sucessos;T-RF-31-02;Planejado
+RF-32-01;M32;Controle parental;V0.1;Obrigatório;Autorizar sessão, equipamento, volume e operação via política central e PIN protegido;T-RF-32-01;Planejado
+RF-32-02;M32;Controle parental;V0.1;Obrigatório;Oferecer parada de emergência, revogação e bloqueio de ações de alto risco;T-RF-32-02;Planejado
+RF-33-01;M33;Privacidade e segurança;V0.1;Obrigatório;"Proteger segredos com Keystore e minimizar dados; sem áudio bruto persistido por padrão";T-RF-33-01;Planejado
+RF-33-02;M33;Privacidade e segurança;V0.1;Obrigatório;Negar permissões, conexão não confiável e tráfego externo não autorizado;T-RF-33-02;Planejado
+RF-34-01;M34;Diagnóstico técnico;V0.1;Obrigatório;Exibir conexão, firmware quando disponível, bateria e falhas sanitizadas;T-RF-34-01;Planejado
+RF-34-02;M34;Diagnóstico técnico;V0.1;Obrigatório;Exportar evidência opt-in com identificação de modo real/simulado;T-RF-34-02;Planejado
+RF-35-01;M35;Backup e restauração;V1.0;Obrigatório;Exportar dados locais com versão, integridade e sem credenciais;T-RF-35-01;Planejado
+RF-35-02;M35;Backup e restauração;V1.0;Obrigatório;Validar esquema e preservar dados em falha de importação;T-RF-35-02;Planejado
+RF-36-01;M36;Simulador de varinha;V0.1;Obrigatório;Reproduzir fixtures de sensores e eventos por interface idêntica ao hardware;T-RF-36-01;Planejado
+RF-36-02;M36;Simulador de varinha;V0.1;Obrigatório;Isolar modo simulado da automação física e rotular evidências;T-RF-36-02;Planejado
+RF-37-01;M37;Atualizações e migrações;V0.1;Obrigatório;Versionar banco, eventos, catálogo e modelos com migrações explícitas;T-RF-37-01;Planejado
+RF-37-02;M37;Atualizações e migrações;V0.1;Obrigatório;Manter compatibilidade por versão e interromper downgrade destrutivo;T-RF-37-02;Planejado
+RF-38-01;M38;Acessibilidade;V1.0;Obrigatório;Suportar TalkBack, contraste, escalonamento de fontes e alvos táteis;T-RF-38-01;Planejado
+RF-38-02;M38;Acessibilidade;V1.0;Obrigatório;Oferecer alternativas de áudio/visual e redução de movimento;T-RF-38-02;Planejado
+RF-39-01;M39;Caixa original;V0.1;Obrigatório;Detectar caixa e validar efeitos suportados sem modificar firmware;T-RF-39-01;Planejado
+RF-39-02;M39;Caixa original;V0.1;Obrigatório;Degradar sem caixa, sem travar varinha ou jogos;T-RF-39-02;Planejado
+RF-40-01;M40;Futuras varinhas;V5.0;Obrigatório;Registrar drivers versionados por capacidades, sem alterar núcleo;T-RF-40-01;Planejado
+RF-40-02;M40;Futuras varinhas;V5.0;Obrigatório;Recusar hardware desconhecido ou comandos incompatíveis;T-RF-40-02;Planejado
+RNF-01;TRANSVERSAL;Privacidade;V0.1;Obrigatório / meta proposta;"Sem áudio bruto ou credencial em logs; sem tráfego externo no modo offline";T-RNF-01;Planejado
+RNF-02;TRANSVERSAL;Segurança;V0.1;Obrigatório / meta proposta;"Bloqueio padrão de ações físicas e parada imediata de novos comandos; ações em trânsito reportadas";T-RNF-02;Planejado
+RNF-03;TRANSVERSAL;Reconhecimento;V1.0;Obrigatório / meta proposta;"Meta macro recall ≥95% em cada modalidade homologada; reportar por classe e por faixa etária";T-RNF-03;Planejado
+RNF-04;TRANSVERSAL;Falsos positivos;V1.0;Obrigatório / meta proposta;"Meta ≤1% por tentativa negativa em sessão ativa; fora de sessão, zero comandos";T-RNF-04;Planejado
+RNF-05;TRANSVERSAL;Latência;V1.0;Obrigatório / meta proposta;"Meta p95 ≤300 ms gesto após finalização; voz após fim de fala reportada separadamente";T-RNF-05;Planejado
+RNF-06;TRANSVERSAL;Latência residencial;V2.0;Obrigatório / meta proposta;"Meta p95 ≤1 s do SpellEvent ao estado confirmado na LAN para dispositivos homologados; wake TV separado";T-RNF-06;Planejado
+RNF-07;TRANSVERSAL;Offline;V1.0;Obrigatório / meta proposta;100% dos fluxos essenciais homologados sem internet, com BLE ativo;T-RNF-07;Planejado
+RNF-08;TRANSVERSAL;Idioma;V1.0;Obrigatório / meta proposta;100% das strings visíveis e conteúdo obrigatório em PT-BR, inclusive erros e áudio;T-RNF-08;Planejado
+RNF-09;TRANSVERSAL;Compatibilidade;V0.1;Obrigatório / meta proposta;"Meta minSdk 31 proposta; testar API 31, 33, 34 e versão estável mais recente no início da release";T-RNF-09;Planejado
+RNF-10;TRANSVERSAL;Qualidade;V0.1;Obrigatório / meta proposta;"Zero vulnerabilidade crítica conhecida sem correção; todos os testes obrigatórios aprovados";T-RNF-10;Planejado
+RNF-11;TRANSVERSAL;Acessibilidade;V1.0;Obrigatório / meta proposta;Contraste WCAG AA como meta, TalkBack e fonte 200% nos fluxos principais;T-RNF-11;Planejado
+RNF-12;TRANSVERSAL;Energia;V1.0;Obrigatório / meta proposta;"Medir consumo em sessão de 30 min e definir orçamento a partir da V0.1; sem captura inativa";T-RNF-12;Planejado
+RNF-13;TRANSVERSAL;Resiliência;V0.1;Obrigatório / meta proposta;Nenhuma repetição de ação física após restart, reconnect ou expiração;T-RNF-13;Planejado
+RNF-14;TRANSVERSAL;Dados;V1.0;Obrigatório / meta proposta;Migrações e importações atômicas, com backup e integridade verificável;T-RNF-14;Planejado
+RNF-15;TRANSVERSAL;Multiplayer;V4.0;Obrigatório / meta proposta;"Meta inicial duas varinhas físicas com autoria inequívoca; ampliar somente após medição";T-RNF-15;Planejado
+RNF-16;TRANSVERSAL;Portabilidade;V5.0;Obrigatório / meta proposta;"AR, remoto e novos drivers são opcionais; falha de qualquer expansão não impede núcleo";T-RNF-16;Planejado

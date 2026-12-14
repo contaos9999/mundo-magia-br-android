@@ -1,0 +1,79 @@
+package br.com.mundomagia.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import br.com.mundomagia.domain.CasterKind
+
+@Composable
+fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpeechLab) {
+    AccessibleSectionTitle("Laboratório da varinha e caixa",large=true)
+    Text(lab.status)
+    val kind=lab.kind ?: return
+    Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")
+    Text("Autorize somente dispositivo próprio.")
+    ParentPinPanel(lab,vault)
+    val ready=lab.authorized&&!lab.busy&&!lab.capturing
+    Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe){Text("Habilitar notificações")}
+    Button(enabled=ready,onClick=lab::readBattery){Text("Ler bateria")}
+    Text("Bateria: "+(lab.batteryPercent?.let{"$it%"}?:"Não confirmada"))
+    val commands=ready&&lab.subscribed&&!lab.capturing
+    OutlinedButton(enabled=commands,onClick=lab::firmwareQuery){Text("Consultar firmware")}
+    Text("Firmware: "+lab.firmware)
+    Text("MTU: " + (lab.negotiatedMtu?.toString() ?: "Não confirmado"))
+    if(kind==CasterKind.WAND) {
+        Text("Toque: "+lab.touch);Text("Feitiço: "+lab.spell);Text("IMU: "+lab.imu)
+        lab.lastCaptureMetrics?.let { metrics ->
+            Text("Captura anterior: ${metrics.packets} pacotes, ${metrics.samples} amostras; " +
+                "${metrics.missingSamples} ausências e ${metrics.duplicates} duplicidades.")
+            metrics.observedHz?.let { Text("Frequência estimada pelo recebimento: $it Hz") }
+            metrics.largestGapMs?.let { Text("Maior intervalo entre pacotes: $it ms") }
+            metrics.arrivalJitterMs?.let { Text("Variação média na chegada: $it ms") }
+            metrics.rejection?.let { Text("Captura descartada por ${it.message}.") }
+        }
+        if (lab.streamRecoveries > 0) Text("Tentativas de recuperação nesta conexão: ${lab.streamRecoveries}")
+        if (lab.authorized && lab.lastStreamHeaders.isNotEmpty()) {
+            var showHeaders by remember(lab.connectionToken) { mutableStateOf(false) }
+            TextButton(onClick = { showHeaders = !showHeaders }) {
+                Text(if (showHeaders) "Ocultar índices IMU" else "Ver índices IMU da última captura")
+            }
+            if (showHeaders) {
+                if (lab.lastStreamHeadersTruncated) Text("Registro limitado aos primeiros 128 pacotes.")
+                SelectionContainer {
+                    Text(lab.lastStreamHeaders.joinToString("\n", prefix = "Tempo relativo (ms) · Índice · Amostras\n") {
+                        "${it.elapsedMs} · ${it.firstIndex} · ${it.sampleCount}"
+                    })
+                }
+            }
+        }
+        Button(enabled=commands,onClick=lab::startImu){Text("Iniciar captura IMU")}
+        OutlinedButton(enabled=commands,onClick=lab::stopImu){Text("Parar captura IMU")}
+        Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate){Text("Testar um pulso de vibração")}
+        if (lab.ledProbeAccepted && lab.authorized) {
+            FilterChip(
+                selected = lab.effectCapabilities.led,
+                onClick = { lab.setLedObserved(!lab.effectCapabilities.led) },
+                label = { Text("LED observado · habilitar retorno de feitiços") },
+            )
+            if (lab.effectCapabilities.led && lab.motorProbeAccepted) {
+                FilterChip(
+                    selected = lab.effectCapabilities.vibration,
+                    onClick = { lab.setMotorObserved(!lab.effectCapabilities.vibration) },
+                    label = { Text("Vibração observada · incluir pulso") },
+                )
+            }
+        }
+        val binding=WandBindingPanel(lab,vault,stopEpoch)
+        if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech,vault)}
+    } else {
+        Text("Tampa: "+lab.lid+" · Varinha: "+lab.presence+" · USB: "+lab.usb)
+        Button(enabled=commands,onClick={lab.boxQuery(0x10)}){Text("Consultar tampa e presença")}
+        OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x11)}){Text("Habilitar aviso de tampa")}
+        OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x12)}){Text("Habilitar aviso de presença")}
+        OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x13)}){Text("Habilitar aviso USB")}
+    }
+    Button(enabled=commands,onClick=lab::ledProbe){Text("Testar LED breve")}
+    OutlinedButton(enabled=commands,onClick=lab::clearLed){Text("Apagar LEDs")}
+    Text("O envio BLE não comprova a atuação. Observe a luz, vibração e sensores reais. Pare a captura antes de desconectar.")
+}

@@ -1,0 +1,216 @@
+{
+  "versions": [
+    {
+      "key": "v0",
+      "version": "V0.1",
+      "commit": "a56b82fa0112bc18d6ae7e5f51b0f22d1bbac013",
+      "schema": 2,
+      "versionCode": 4,
+      "pr": 3
+    },
+    {
+      "key": "v1",
+      "version": "V1.0",
+      "commit": "a221f39a7be9335c4202507a06bf0912e0e921f6",
+      "schema": 3,
+      "versionCode": 5,
+      "pr": 4
+    },
+    {
+      "key": "v2",
+      "version": "V2.0",
+      "commit": "572cf720a39380bfbfea855709cc75e7dfb9c87b",
+      "schema": 3,
+      "versionCode": 5,
+      "pr": 5
+    },
+    {
+      "key": "v3",
+      "version": "V3.0",
+      "commit": "f26f819a381253ef76276bc4fe62741e9629fbae",
+      "schema": 4,
+      "versionCode": 5,
+      "pr": 6
+    },
+    {
+      "key": "v4",
+      "version": "V4.0",
+      "commit": "1a232c208d67fd806b798db1c7a1269de9598b67",
+      "schema": 4,
+      "versionCode": 5,
+      "pr": 7
+    },
+    {
+      "key": "v5",
+      "version": "V5.0",
+      "commit": "c1b3d415030570a0c388bf6e35077219189d199b",
+      "schema": 4,
+      "versionCode": 6,
+      "pr": 8
+    },
+    {
+      "key": "advanced",
+      "version": "Prévia avançada antes desta retomada",
+      "commit": "35bbac5e03fd5bffe4d039f1514d39beaf687f12",
+      "schema": 8,
+      "versionCode": 12,
+      "pr": 10
+    },
+    {
+      "key": "phase04",
+      "version": "Fase 04 integrada, baseline Fase 05",
+      "commit": "b357f8a1649ea3106687adb712860c37cce0bc75",
+      "schema": 9,
+      "versionCode": 12,
+      "pr": 24
+    },
+    {
+      "key": "current",
+      "version": "HEAD cumulativo experimental",
+      "commit": "CHECKOUT",
+      "schema": 11,
+      "versionCode": 12,
+      "pr": 10
+    }
+  ],
+  "pairs": [
+    {
+      "id": "CV-01",
+      "from": "v0",
+      "to": "v1",
+      "schema": 2
+    },
+    {
+      "id": "CV-02",
+      "from": "v0",
+      "to": "v2",
+      "schema": 2
+    },
+    {
+      "id": "CV-03",
+      "from": "v1",
+      "to": "v2",
+      "schema": 3
+    },
+    {
+      "id": "CV-04",
+      "from": "v0",
+      "to": "v3",
+      "schema": 2
+    },
+    {
+      "id": "CV-05",
+      "from": "v1",
+      "to": "v3",
+      "schema": 3
+    },
+    {
+      "id": "CV-06",
+      "from": "v2",
+      "to": "v3",
+      "schema": 3
+    },
+    {
+      "id": "CV-07",
+      "from": "v0",
+      "to": "v4",
+      "schema": 2
+    },
+    {
+      "id": "CV-08",
+      "from": "v1",
+      "to": "v4",
+      "schema": 3
+    },
+    {
+      "id": "CV-09",
+      "from": "v2",
+      "to": "v4",
+      "schema": 3
+    },
+    {
+      "id": "CV-10",
+      "from": "v3",
+      "to": "v4",
+      "schema": 4
+    },
+    {
+      "id": "CV-11",
+      "from": "v0",
+      "to": "v5",
+      "schema": 2
+    },
+    {
+      "id": "CV-12",
+      "from": "v1",
+      "to": "v5",
+      "schema": 3
+    },
+    {
+      "id": "CV-13",
+      "from": "v2",
+      "to": "v5",
+      "schema": 3
+    },
+    {
+      "id": "CV-14",
+      "from": "v3",
+      "to": "v5",
+      "schema": 4
+    },
+    {
+      "id": "CV-15",
+      "from": "v4",
+      "to": "v5",
+      "schema": 4
+    },
+    {
+      "id": "HEAD-0",
+      "from": "v0",
+      "to": "current",
+      "schema": 2
+    },
+    {
+      "id": "HEAD-1",
+      "from": "v1",
+      "to": "current",
+      "schema": 3
+    },
+    {
+      "id": "HEAD-2",
+      "from": "v2",
+      "to": "current",
+      "schema": 3
+    },
+    {
+      "id": "HEAD-3",
+      "from": "v3",
+      "to": "current",
+      "schema": 4
+    },
+    {
+      "id": "HEAD-4",
+      "from": "v4",
+      "to": "current",
+      "schema": 4
+    },
+    {
+      "id": "HEAD-5",
+      "from": "v5",
+      "to": "current",
+      "schema": 4
+    },
+    {
+      "id": "HEAD-ADVANCED",
+      "from": "advanced",
+      "to": "current",
+      "schema": 8
+    },
+    {
+      "id": "HEAD-PHASE04",
+      "from": "phase04",
+      "to": "current",
+      "schema": 9
+    }
+  ]
+}

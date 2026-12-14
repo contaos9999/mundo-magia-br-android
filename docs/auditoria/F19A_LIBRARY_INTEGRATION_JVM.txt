@@ -1,0 +1,3 @@
+PASS diagnosticUsesPinnedManifestAndReportsMissingMedia
+PASS removeAndReinstallWithoutRevivingRemovedDirectory
+2/2 standalone JVM tests passed

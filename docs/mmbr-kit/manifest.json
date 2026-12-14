@@ -1,0 +1,255 @@
+{
+  "version": "1.0.0",
+  "authority": "AGENTS.md",
+  "checkpoint": "https://github.com/contaos9999/mundo-magia-br-android/issues/2",
+  "upstream": "https://github.com/vudovn/ag-kit/tree/549ba3dc2eb1d40fccb5b6d792eba4101c80cd69",
+  "agents": [
+    {
+      "id": "mmbr-orquestrador",
+      "path": ".github/agents/mmbr-orquestrador.agent.md",
+      "skills": [
+        "mmbr-retomada-checkpoint",
+        "mmbr-antirretrabalho",
+        "mmbr-protocolo-anticiclo",
+        "mmbr-controle-orcamento"
+      ]
+    },
+    {
+      "id": "mmbr-governanca",
+      "path": ".github/agents/mmbr-governanca.agent.md",
+      "skills": [
+        "mmbr-retomada-checkpoint",
+        "mmbr-protocolo-anticiclo",
+        "mmbr-controle-orcamento",
+        "mmbr-merge-protegido"
+      ]
+    },
+    {
+      "id": "mmbr-arquiteto",
+      "path": ".github/agents/mmbr-arquiteto.agent.md",
+      "skills": [
+        "mmbr-android-nativo",
+        "mmbr-rastreabilidade-requisitos",
+        "mmbr-antirretrabalho"
+      ]
+    },
+    {
+      "id": "mmbr-android",
+      "path": ".github/agents/mmbr-android.agent.md",
+      "skills": [
+        "mmbr-android-nativo",
+        "mmbr-diagnostico-gradle",
+        "mmbr-validacao-kotlin"
+      ]
+    },
+    {
+      "id": "mmbr-matter",
+      "path": ".github/agents/mmbr-matter.agent.md",
+      "skills": [
+        "mmbr-matter-controlador",
+        "mmbr-matter-ble",
+        "mmbr-matter-wifi-thread",
+        "mmbr-matter-crls",
+        "mmbr-matter-atestacao",
+        "mmbr-controle-parental"
+      ]
+    },
+    {
+      "id": "mmbr-integracao-residencial",
+      "path": ".github/agents/mmbr-integracao-residencial.agent.md",
+      "skills": [
+        "mmbr-integracoes-residenciais",
+        "mmbr-controle-parental",
+        "mmbr-matter-controlador"
+      ]
+    },
+    {
+      "id": "mmbr-varinha",
+      "path": ".github/agents/mmbr-varinha.agent.md",
+      "skills": [
+        "mmbr-protocolo-varinha",
+        "mmbr-reconhecimento-feiticos",
+        "mmbr-validacao-kotlin"
+      ]
+    },
+    {
+      "id": "mmbr-jogos-aventuras",
+      "path": ".github/agents/mmbr-jogos-aventuras.agent.md",
+      "skills": [
+        "mmbr-multiplayer-local",
+        "mmbr-android-nativo",
+        "mmbr-rastreabilidade-requisitos"
+      ]
+    },
+    {
+      "id": "mmbr-inteligencia-adaptativa",
+      "path": ".github/agents/mmbr-inteligencia-adaptativa.agent.md",
+      "skills": [
+        "mmbr-reconhecimento-feiticos",
+        "mmbr-validacao-kotlin",
+        "mmbr-controle-parental"
+      ]
+    },
+    {
+      "id": "mmbr-interface",
+      "path": ".github/agents/mmbr-interface.agent.md",
+      "skills": [
+        "mmbr-android-nativo",
+        "mmbr-reconhecimento-feiticos",
+        "mmbr-rastreabilidade-requisitos"
+      ]
+    },
+    {
+      "id": "mmbr-seguranca",
+      "path": ".github/agents/mmbr-seguranca.agent.md",
+      "skills": [
+        "mmbr-auditoria-seguranca",
+        "mmbr-controle-parental",
+        "mmbr-matter-crls",
+        "mmbr-matter-atestacao"
+      ]
+    },
+    {
+      "id": "mmbr-testes",
+      "path": ".github/agents/mmbr-testes.agent.md",
+      "skills": [
+        "mmbr-validacao-kotlin",
+        "mmbr-testes-cumulativos",
+        "mmbr-rastreabilidade-requisitos",
+        "mmbr-actions-seletivo"
+      ]
+    },
+    {
+      "id": "mmbr-devops",
+      "path": ".github/agents/mmbr-devops.agent.md",
+      "skills": [
+        "mmbr-diagnostico-gradle",
+        "mmbr-actions-seletivo",
+        "mmbr-apk-cumulativo",
+        "mmbr-merge-protegido"
+      ]
+    },
+    {
+      "id": "mmbr-auditoria",
+      "path": ".github/agents/mmbr-auditoria.agent.md",
+      "skills": [
+        "mmbr-auditoria-seguranca",
+        "mmbr-rastreabilidade-requisitos",
+        "mmbr-revisao-independente",
+        "mmbr-testes-cumulativos"
+      ]
+    },
+    {
+      "id": "mmbr-eficiencia",
+      "path": ".github/agents/mmbr-eficiencia.agent.md",
+      "skills": [
+        "mmbr-controle-orcamento",
+        "mmbr-selecao-modelos",
+        "mmbr-antirretrabalho",
+        "mmbr-protocolo-anticiclo"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "id": "mmbr-retomada-checkpoint",
+      "path": ".github/skills/mmbr-retomada-checkpoint/SKILL.md"
+    },
+    {
+      "id": "mmbr-antirretrabalho",
+      "path": ".github/skills/mmbr-antirretrabalho/SKILL.md"
+    },
+    {
+      "id": "mmbr-protocolo-anticiclo",
+      "path": ".github/skills/mmbr-protocolo-anticiclo/SKILL.md"
+    },
+    {
+      "id": "mmbr-selecao-modelos",
+      "path": ".github/skills/mmbr-selecao-modelos/SKILL.md"
+    },
+    {
+      "id": "mmbr-controle-orcamento",
+      "path": ".github/skills/mmbr-controle-orcamento/SKILL.md"
+    },
+    {
+      "id": "mmbr-diagnostico-gradle",
+      "path": ".github/skills/mmbr-diagnostico-gradle/SKILL.md"
+    },
+    {
+      "id": "mmbr-android-nativo",
+      "path": ".github/skills/mmbr-android-nativo/SKILL.md"
+    },
+    {
+      "id": "mmbr-validacao-kotlin",
+      "path": ".github/skills/mmbr-validacao-kotlin/SKILL.md"
+    },
+    {
+      "id": "mmbr-matter-controlador",
+      "path": ".github/skills/mmbr-matter-controlador/SKILL.md"
+    },
+    {
+      "id": "mmbr-matter-ble",
+      "path": ".github/skills/mmbr-matter-ble/SKILL.md"
+    },
+    {
+      "id": "mmbr-matter-wifi-thread",
+      "path": ".github/skills/mmbr-matter-wifi-thread/SKILL.md"
+    },
+    {
+      "id": "mmbr-matter-crls",
+      "path": ".github/skills/mmbr-matter-crls/SKILL.md"
+    },
+    {
+      "id": "mmbr-matter-atestacao",
+      "path": ".github/skills/mmbr-matter-atestacao/SKILL.md"
+    },
+    {
+      "id": "mmbr-integracoes-residenciais",
+      "path": ".github/skills/mmbr-integracoes-residenciais/SKILL.md"
+    },
+    {
+      "id": "mmbr-protocolo-varinha",
+      "path": ".github/skills/mmbr-protocolo-varinha/SKILL.md"
+    },
+    {
+      "id": "mmbr-reconhecimento-feiticos",
+      "path": ".github/skills/mmbr-reconhecimento-feiticos/SKILL.md"
+    },
+    {
+      "id": "mmbr-multiplayer-local",
+      "path": ".github/skills/mmbr-multiplayer-local/SKILL.md"
+    },
+    {
+      "id": "mmbr-controle-parental",
+      "path": ".github/skills/mmbr-controle-parental/SKILL.md"
+    },
+    {
+      "id": "mmbr-auditoria-seguranca",
+      "path": ".github/skills/mmbr-auditoria-seguranca/SKILL.md"
+    },
+    {
+      "id": "mmbr-testes-cumulativos",
+      "path": ".github/skills/mmbr-testes-cumulativos/SKILL.md"
+    },
+    {
+      "id": "mmbr-rastreabilidade-requisitos",
+      "path": ".github/skills/mmbr-rastreabilidade-requisitos/SKILL.md"
+    },
+    {
+      "id": "mmbr-actions-seletivo",
+      "path": ".github/skills/mmbr-actions-seletivo/SKILL.md"
+    },
+    {
+      "id": "mmbr-revisao-independente",
+      "path": ".github/skills/mmbr-revisao-independente/SKILL.md"
+    },
+    {
+      "id": "mmbr-merge-protegido",
+      "path": ".github/skills/mmbr-merge-protegido/SKILL.md"
+    },
+    {
+      "id": "mmbr-apk-cumulativo",
+      "path": ".github/skills/mmbr-apk-cumulativo/SKILL.md"
+    }
+  ]
+}

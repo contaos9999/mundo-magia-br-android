@@ -1,0 +1,55 @@
+package br.com.mundomagia.app
+
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+
+@Composable fun AccessibleSectionTitle(label:String,large:Boolean=true){
+    Text(label,modifier=Modifier.semantics{heading()},style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+}
+@Composable fun AccessibleEmergencyStop(onStop:()->Unit){
+    Button(onClick=onStop,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        Text("Parar tudo, inclusive programação")
+    }
+}
+
+// One labeled target instead of an unlabeled control and a separate text node.
+@Composable fun AccessibleCheckbox(label:String,checked:Boolean,enabled:Boolean,onChange:(Boolean)->Unit,
+    modifier:Modifier=Modifier){
+    Row(modifier.fillMaxWidth().heightIn(min=48.dp).toggleable(
+        value=checked,enabled=enabled,role=Role.Checkbox,onValueChange=onChange),
+        verticalAlignment=Alignment.CenterVertically){
+        Checkbox(checked=checked,onCheckedChange=null,enabled=enabled)
+        Text(label)
+    }
+}
+@Composable fun AccessibleRadio(label:String,selected:Boolean,enabled:Boolean,onSelect:()->Unit,
+    modifier:Modifier=Modifier){
+    Row(modifier.fillMaxWidth().heightIn(min=48.dp).selectable(
+        selected=selected,enabled=enabled,role=Role.RadioButton,onClick=onSelect),
+        verticalAlignment=Alignment.CenterVertically){
+        RadioButton(selected=selected,onClick=null,enabled=enabled)
+        Text(label)
+    }
+}
+
+/** M38 -> M06: explicit, versioned accessible presentation requirements. */
+internal data class AccessibleUI(val schemaVersion:Int=1,val minimumTargetDp:Int=48,val headings:Boolean=true){
+    fun compatible()=schemaVersion==1&&minimumTargetDp==48&&headings
+}
+@Composable internal fun AccessibleCatalogueContent(delivery:AccessibleUI?,content:@Composable (Dp)->Unit){
+    if(delivery?.compatible()!=true){
+        Text("Catálogo acessível indisponível ou incompatível.")
+    }else content(delivery.minimumTargetDp.dp)
+}
