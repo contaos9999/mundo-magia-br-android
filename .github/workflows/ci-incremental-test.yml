@@ -7,6 +7,7 @@ permissions:
   actions: read
 jobs:
   test-routing:
+    if: github.ref != 'refs/heads/staging/ci-impact-f19a-security-directed'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -109,3 +110,165 @@ jobs:
           name: native-restore-live-audit
           path: native-audit/
           if-no-files-found: error
+  secret-scan-directed:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.repository_id == '1476775999' && github.event_name == 'push' && github.ref == 'refs/heads/staging/ci-impact-f19a-security-directed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d6051b2555b359c0b892e3318c1240762d7a8c5
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind actual checked-out candidate before material analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5"
+          test "$(git rev-parse HEAD^{tree})" = "c138ec8b5b9e3e32db5bf067d89e589a558eaebd"
+          test "$(git rev-list --parents -n 1 HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5 225812a8963f85083f2c324cea9f53cf5f4f7ef1"
+          git merge-base --is-ancestor "baef8ec2d4d8225eece362680fb2458e3512d307" HEAD
+          test -z "$(git status --porcelain)"
+          echo "DIRECTED_MATERIAL_SUBJECT=1d6051b2555b359c0b892e3318c1240762d7a8c5"
+      - name: Scan tracked history without printing secrets
+        run: |
+          mkdir -p security-results
+          docker run --rm --platform linux/amd64 -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo -v "$PWD:/repo:ro" -v "$PWD/security-results:/reports" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb git --redact=100 --gitleaks-ignore-path /repo/.gitleaksignore --report-format json --report-path /reports/gitleaks.json /repo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-secret-report
+          path: security-results/gitleaks.json
+          if-no-files-found: error
+      - name: Record exact subject and file hashes
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5"
+          test "$(git rev-parse HEAD^{tree})" = "c138ec8b5b9e3e32db5bf067d89e589a558eaebd"
+          mkdir -p security-results
+          {
+            printf 'subject=%s\ntree=%s\nbase=%s\nharness=%s\nrun=%s\nattempt=%s\njob=%s\n' "1d6051b2555b359c0b892e3318c1240762d7a8c5" "c138ec8b5b9e3e32db5bf067d89e589a558eaebd" "baef8ec2d4d8225eece362680fb2458e3512d307" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB"
+            if test -f security-results/gitleaks.json; then sha256sum security-results/gitleaks.json; else echo REPORT_MISSING; fi
+          } > security-results/directed-provenance.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gitleaks-directed-provenance
+          path: security-results/directed-provenance.txt
+          if-no-files-found: error
+
+  codeql-java-kotlin-directed:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.repository_id == '1476775999' && github.event_name == 'push' && github.ref == 'refs/heads/staging/ci-impact-f19a-security-directed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 1d6051b2555b359c0b892e3318c1240762d7a8c5
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind actual checked-out candidate before material analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5"
+          test "$(git rev-parse HEAD^{tree})" = "c138ec8b5b9e3e32db5bf067d89e589a558eaebd"
+          test "$(git rev-list --parents -n 1 HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5 225812a8963f85083f2c324cea9f53cf5f4f7ef1"
+          git merge-base --is-ancestor "baef8ec2d4d8225eece362680fb2458e3512d307" HEAD
+          test -z "$(git status --porcelain)"
+          echo "DIRECTED_MATERIAL_SUBJECT=1d6051b2555b359c0b892e3318c1240762d7a8c5"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Authenticate and reuse exact approved native PIN artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,sys,tempfile,subprocess
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from reuse_verified_matter_artifact import api,checked_zip,safe_entries,require
+          from verify_pin_kdf import verify,FILES,REPORTS
+          rid,jid,aid=49351338306,151873326591,16789776988
+          source="225812a8963f85083f2c324cea9f53cf5f4f7ef1"
+          checkout="3d3828965138bf6e2192205bc3943402082b92f3"
+          digest="83e300b970c8b45f02851bfb8f301cd3dc826657fdea5fc826cd43ef734e0770"
+          run=api("/actions/runs/"+str(rid))
+          require(run["id"]==rid and run["head_sha"]==source and run["head_repository"]["id"]==1476775999 and run["repository"]["id"]==1476775999 and run["path"]==".github/workflows/android.yml" and run["event"]=="pull_request","PIN run identity mismatch")
+          job=api("/actions/jobs/"+str(jid))
+          require(job["id"]==jid and job["run_id"]==rid and job["name"]=="build" and job["conclusion"]=="success" and any(s["name"]=="Publish canonical PIN native artifact" and s["conclusion"]=="success" for s in job["steps"]),"PIN producer mismatch")
+          commit=api("/git/commits/"+checkout)
+          require(commit["sha"]==checkout and [p["sha"] for p in commit["parents"]]==["baef8ec2d4d8225eece362680fb2458e3512d307",source] and commit["tree"]["sha"]=="c2a8efb5622875ca40355dcb32c918d4be1b6a3f","PIN producer checkout mismatch")
+          meta=api("/actions/artifacts/"+str(aid))
+          require(meta["id"]==aid and meta["name"]=="pin-native-canonical" and not meta["expired"] and meta["digest"]=="sha256:"+digest and meta["size_in_bytes"]==7357209 and meta["workflow_run"]["id"]==rid and meta["workflow_run"]["head_sha"]==source,"PIN archive metadata mismatch")
+          require(subprocess.run(["git","diff","--quiet",source,"HEAD","--","scripts/build_pin_kdf.sh","scripts/verify_pin_kdf.py","integrations/pin-kdf"],check=False).returncode==0,"PIN material inputs changed")
+          out=Path(os.environ["RUNNER_TEMP"])/"mmb-pin-native"
+          with tempfile.TemporaryDirectory() as tmp:
+              archive=Path(tmp)/"pin.zip"
+              api("/actions/artifacts/"+str(aid)+"/zip",archive)
+              require(archive.stat().st_size==meta["size_in_bytes"],"PIN archive size mismatch")
+              with checked_zip(archive,digest) as z:
+                  names={x for x in safe_entries(z) if not x.endswith("/")}
+                  require(names==FILES|REPORTS|{"SHA256SUMS","provenance.json"},"PIN archive closure mismatch")
+                  out.mkdir(mode=0o700,exist_ok=False)
+                  for name in names:
+                      target=out/name
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      target.write_bytes(z.read(name))
+          verify(out,checkout)
+          with open(os.environ["GITHUB_ENV"],"a") as f:f.write("MMB_PIN_NATIVE_DIR="+str(out)+"\n")
+          print("EXACT_PIN_ORIGINAL_VERIFIED; NOT_REBUILT; artifact="+str(aid))
+          PY
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          queries: security-extended
+      - name: Execute actual Java/Kotlin CodeQL build
+        env:
+          MMB_KSP_PINNED_RECOVERY: 'true'
+        run: bash scripts/run_gradle_checked.sh :app:assembleDebug :core:domain:classes --no-daemon
+      - uses: github/codeql-action/analyze@v4
+        with:
+          upload: never
+          output: security-results/codeql
+      - name: Summarize actual SARIF findings (not a certification)
+        run: python3 scripts/summarize_sarif.py security-results/codeql security-results/codeql/summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-codeql-java-kotlin
+          path: |
+            security-results/codeql/*.sarif
+            security-results/codeql/summary.json
+          if-no-files-found: error
+      - name: Record exact subject and file hashes
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "1d6051b2555b359c0b892e3318c1240762d7a8c5"
+          test "$(git rev-parse HEAD^{tree})" = "c138ec8b5b9e3e32db5bf067d89e589a558eaebd"
+          mkdir -p security-results
+          {
+            printf 'subject=%s\ntree=%s\nbase=%s\nharness=%s\nrun=%s\nattempt=%s\njob=%s\n' "1d6051b2555b359c0b892e3318c1240762d7a8c5" "c138ec8b5b9e3e32db5bf067d89e589a558eaebd" "baef8ec2d4d8225eece362680fb2458e3512d307" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB"
+            find security-results/codeql -maxdepth 1 -type f \( -name '*.sarif' -o -name 'summary.json' \) -print0 | sort -z | xargs -0 -r sha256sum
+          } > security-results/directed-provenance.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codeql-java-kotlin-directed-provenance
+          path: security-results/directed-provenance.txt
+          if-no-files-found: error
+
