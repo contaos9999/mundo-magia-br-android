@@ -16,8 +16,11 @@ jobs:
           persist-credentials: false
       - run: python3 scripts/test_ci_incremental.py
       - run: python3 scripts/test_ci_scope.py
+      - run: bash scripts/test_run_gradle_checked.sh
+      - run: python3 scripts/test_ksp_recovery.py
       - name: Prove material signatures on the real parent and staged candidate
         env:
+          MMB_EXPECT_MATERIAL_CHANGE: ${{ startsWith(github.ref, 'refs/heads/staging/ci-impact-material-') }}
           MMB_PR23_CACHE_SCOPE: ${{ github.ref == 'refs/heads/staging/ci-impact-pr23-cache-scope' }}
         run: MMB_MATERIAL_REFERENCE=$(git rev-parse HEAD^) python3 scripts/test_ci_material_inputs.py
       - name: Prove reviewed F04 scope against the previous official HEAD

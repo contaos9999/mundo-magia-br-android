@@ -38,7 +38,9 @@ class Tests(unittest.TestCase):
             with self.subTest(lab=lab):
                 before=material_signature(ref,lab,allow)
                 after=material_signature("HEAD",lab,allow)
-                if os.getenv("MMB_PR23_CACHE_SCOPE")=="true":
+                if os.getenv("MMB_EXPECT_MATERIAL_CHANGE")=="true":
+                    self.assertNotEqual(before,after)
+                elif os.getenv("MMB_PR23_CACHE_SCOPE")=="true":
                     # Cache producer, consumer and dependency wait are material
                     # recipe changes, never an excuse to reuse old application PASS.
                     if lab in {"android", "offline-narration", "security"}:

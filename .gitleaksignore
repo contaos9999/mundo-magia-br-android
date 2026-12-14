@@ -8,3 +8,9 @@ d4318589f420d338abc7456159c3514c821d7ba7:.github/workflows/ci-incremental-test.y
 9f737b266a85a4ef5e0b0ab264ab7cda7085e898:.github/workflows/mmbr-f17-f19-evidence.yml:generic-api-key:86
 9f737b266a85a4ef5e0b0ab264ab7cda7085e898:.github/workflows/mmbr-f17-f19-evidence.yml:generic-api-key:341
 9f737b266a85a4ef5e0b0ab264ab7cda7085e898:.github/workflows/mmbr-f17-f19-evidence.yml:generic-api-key:487
+
+# F19A: sanitized original report 16790252323 (run 49351338174).
+# Environment variable identifiers in a denylist, not credential values.
+225812a8963f85083f2c324cea9f53cf5f4f7ef1:scripts/private_execution_boundary.py:generic-api-key:20
+# Literal multimedia filenames in a deterministic unit-test fixture, not credentials.
+b61788188b2e731109c7687290c48a1e59a57531:core/domain/src/test/kotlin/br/com/mundomagia/domain/OpenCasterEventMediaTest.kt:generic-api-key:17
