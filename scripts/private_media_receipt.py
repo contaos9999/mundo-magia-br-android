@@ -192,7 +192,7 @@ def sign(payload, key):
     return canonical({"receipt": payload, "signature": base64.b64encode(sig).decode("ascii")}) + b"\n"
 
 
-def verify(raw, pem, head, base, tree, checkout, opencaster_policy=None):
+def verify_envelope(raw, pem):
     require(len(raw) <= MAX_BYTES, "Oversized receipt")
     envelope = json.loads(raw)
     require(set(envelope) == {"receipt", "signature"} and raw == canonical(envelope) + b"\n", "Invalid canonical receipt")
@@ -207,16 +207,26 @@ def verify(raw, pem, head, base, tree, checkout, opencaster_policy=None):
         result = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-rawin", "-inkey", files["key"],
             "-in", files["data"], "-sigfile", files["signature"]], capture_output=True)
         require(result.returncode == 0, "Invalid receipt signature")
-    validate(receipt, head, base, tree, checkout, opencaster_policy)
     return receipt
 
+
+def verify(raw, pem, head, base, tree, checkout, opencaster_policy=None):
+    require(len(raw) <= MAX_BYTES, "Oversized receipt")
+    if set(json.loads(raw)) == {"historical", "authorization"}:
+        from ci_private_media_equivalence import verify_historical
+        return verify_historical(raw, pem, head, base, tree, checkout, opencaster_policy)
+    receipt = verify_envelope(raw, pem)
+    validate(receipt, head, base, tree, checkout, opencaster_policy)
+    return receipt
 
 
 def signed_routine_observations(raw, pem, head, base, tree, api):
     receipt = verify(raw, pem, head, base, tree, head, policy_from_env())
     require(api in APIS, "Unsupported routine Android API")
+    from ci_private_media_equivalence import historical_marker
+    marker = historical_marker(raw)
     return {tuple(method.split("#", 1)): {"result": "PASS", "xml": "private-media-receipt.json",
-                                          "sha256": row["xml"]}
+                                          "sha256": row["xml"], **({"historicalSource":marker} if marker else {})}
             for row in receipt["stages"][f"android-{api}"]["reports"]
             for method in row["methods"] if tuple(method.split("#", 1)) in ROUTINE_MEDIA_METHODS}
 
@@ -282,7 +292,11 @@ def main():
     require(actual_head_tree == official_tree, "Official merge tree differs from the tested PR head")
     verify(raw, pem, head, base, official_tree, head, policy_from_env(required=True))
     args.out.write_bytes(raw)
-    print("Verified signed build, narration, spell, Matter and supplemental OpenCaster receipts for the exact checkout tree.")
+    from ci_private_media_equivalence import historical_marker
+    if historical_marker(raw):
+        print("Verified independently signed historical applicability; NO NEW MATERIAL PASS.")
+    else:
+        print("Verified signed build, narration, spell, Matter and supplemental OpenCaster receipts for the exact checkout tree.")
 
 
 if __name__ == "__main__":

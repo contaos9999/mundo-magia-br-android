@@ -82,6 +82,8 @@ def publish(pull, raw, public_key, app_id, get, request, opencaster_policy=None)
     require(opencaster_policy is not None, "Official check requires trusted expanded-scope policy")
     head, base, tree, merge = identity = pull_identity(pull, get)
     verify(raw, public_key, head, base, tree, head, opencaster_policy)
+    from ci_private_media_equivalence import historical_marker
+    marker = historical_marker(raw)
     digest = hashlib.sha256(raw).hexdigest()
     path = f"/repos/{REPO}/check-runs"
     runs = get(f"/repos/{REPO}/commits/{merge}/check-runs?app_id={app_id}&per_page=100")
@@ -97,8 +99,8 @@ def publish(pull, raw, public_key, app_id, get, request, opencaster_policy=None)
         check = prior
     else:
         payload = {"name": CHECK, "status": "completed", "conclusion": "success", "external_id": digest,
-                   "output": {"title": "Signed material evidence authenticated",
-                              "summary": f"PR head `{head}`\n\nBase `{base}`\n\nTree `{tree}`\n\nReceipt SHA-256 `{digest}`"}}
+                   "output": {"title": "Signed historical equivalence authenticated (no new material PASS)" if marker else "Signed material evidence authenticated",
+                              "summary": f"PR head `{head}`\n\nBase `{base}`\n\nTree `{tree}`\n\nReceipt SHA-256 `{digest}`" + (f"\n\nOriginal material HEAD `{marker['head']}`; no new material execution." if marker else "")}}
         if prior:
             check = request(f"{path}/{prior['id']}", payload, "PATCH")
         else:

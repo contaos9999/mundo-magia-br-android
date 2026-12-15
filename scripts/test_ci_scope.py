@@ -38,6 +38,8 @@ class ScopeTests(unittest.TestCase):
         scope = workflow.split("  ci-scope:\n", 1)[1].split("  build:\n", 1)[0]
         header = scope.split("    steps:\n", 1)[0]
         self.assertNotIn("\n    if:", header)
+        self.assertIn("Verify signed receipt before any material producer", scope)
+        self.assertIn("!cancelled() && needs.ci-scope.result == 'success'",workflow.split("  build:\n",1)[1].split("  android-instrumented:\n",1)[0])
         instrumented = workflow.split("  android-instrumented:\n", 1)[1].split("  case-audit:\n", 1)[0]
         self.assertIn("needs: build", instrumented)
         self.assertIn("!cancelled() && needs.build.result == 'success'", instrumented)

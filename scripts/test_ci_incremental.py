@@ -131,7 +131,7 @@ class ImpactTests(unittest.TestCase):
             decision=json.loads(write.call_args.args[0])
             self.assertEqual(decision["mode"],"EXECUTE")
             self.assertFalse(decision["material_pass"])
-            self.assertEqual(decision["reason"],"MAIN_REQUIRED_ANDROID_EXECUTION")
+            self.assertEqual(decision["reason"],"MAIN_REQUIRED_BUILD_AND_API_PROVENANCE")
             output.assert_any_call("run_lab","true")
             producers.assert_not_called()
             retry.assert_not_called()

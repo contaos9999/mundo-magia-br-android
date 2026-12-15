@@ -55,6 +55,10 @@ if os.environ.get("GITHUB_ACTIONS")=="true":
     assert checkout==event_sha,"Tested checkout differs from GitHub event SHA"
     assert all(len(s)==40 and all(c in "0123456789abcdef" for c in s) for s in (source_sha,base_sha,checkout))
 report={"head":source_sha,"testedCheckout":checkout,"eventSha":event_sha,"baseSha":base_sha,"run":os.environ.get("GITHUB_RUN_ID","local"),"attempt":os.environ.get("GITHUB_RUN_ATTEMPT","local"),"job":os.environ.get("GITHUB_JOB","local"),"api":os.environ.get("MMB_API",""),"stage":stage,"cases":out,"missing":missing,"nonpassing":nonpassing}
+if stage == "android" and pathlib.Path("ci-api-source.json").is_file():
+    report["publicXmlSource"] = json.loads(pathlib.Path("ci-api-source.json").read_text())
+if stage == "jvm" and pathlib.Path("ci-jvm-source.json").is_file():
+    report["historicalJvmSource"] = json.loads(pathlib.Path("ci-jvm-source.json").read_text())
 pathlib.Path(output).write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Canonical cases:",len(out),"partial bindings observed:",sum(bool(b["observations"]) for c in out for b in c["evidence"]),"missing:",len(missing))
 if missing:
