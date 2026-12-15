@@ -59,6 +59,7 @@ if signed is not None:
     pem = os.environ["MMB_PRIVATE_MEDIA_PRODUCER_PEM"].encode("ascii")
 all_observations=collections.defaultdict(list)
 equivalents = provenance.get("equivalentApis", {}) if provenance else {}
+jvm_equivalent = provenance.get("equivalentJvm") if provenance else None
 for artifact,(stage,api) in environments.items():
     folder=source/artifact
     candidates=list(folder.rglob("case-evidence-"+stage+".json"))
@@ -66,6 +67,7 @@ for artifact,(stage,api) in environments.items():
     receipt=json.loads(candidates[0].read_text())
     assert (receipt["stage"],receipt["api"])==(stage,api)
     assert receipt.get("publicXmlSource") == equivalents.get(api), "Unverified historical API marker"
+    assert receipt.get("historicalJvmSource") == (jvm_equivalent if stage == "jvm" else None), "Unverified historical JVM marker"
     verified_attempt=receipt_attempt(provenance,identity,artifact,stage,api) if provenance is not None else attempt
     assert (receipt["head"],receipt["baseSha"],receipt["testedCheckout"],receipt["eventSha"],receipt["run"],receipt["attempt"])==(head,base,checkout,checkout,run,verified_attempt)
     assert not receipt["missing"] and not receipt["nonpassing"]
@@ -107,6 +109,8 @@ for artifact,(stage,api) in environments.items():
             observation={"environment":artifact,"binding":by_key[k],"observations":b["observations"]}
             if api in equivalents and (b["classname"],b["method"]) not in ROUTINE_MEDIA_METHODS:
                 observation["historicalSource"]=equivalents[api]
+            if stage == "jvm" and jvm_equivalent:
+                observation["historicalSource"]=jvm_equivalent
             all_observations[cid].append(observation)
     assert seen=={k for k in by_key if k[1]==stage}
 rows=[]
@@ -126,8 +130,9 @@ report["bindingRevision"] = binding_revision()["revision"]
 if public_only:
     report["mediaEvidence"] = "SEPARATE_PR_CERTIFICATION_REQUIRED"
 if provenance is not None: report["producerProvenance"]=provenance
-if equivalents:
+if equivalents or jvm_equivalent:
     report["historicalEquivalentApis"]=sorted(equivalents)
+    report["historicalEquivalentJvm"]=bool(jvm_equivalent)
     report["historicalEquivalentCases"]=[r["caseId"] for r in rows if any(
         "historicalSource" in e for e in r["observations"])]
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")

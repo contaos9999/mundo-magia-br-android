@@ -909,14 +909,16 @@ def native_producers(ctx, diagnostics=None):
             or run.get("conclusion")!="success" or repo_name(run.get("head_repository"))!=REPO
             or not SHA.fullmatch(old) or old==ctx[3] or not is_ancestor(old,ctx[3])):
             continue
-        # For main, retain same-PR and exact-base provenance even for native
-        # binary reuse; historical cross-PR recovery stays intermediate-only.
-        if ctx[2] == "main" and not prior_identity(run,ctx,lab):
-            continue
+        # For main, historical binaries must come from an authenticated original
+        # internal PR checkout, even after GitHub removes the PR association.
+        if ctx[2] == "main":
+            from ci_selective_evidence import verified_repo
+            if not verified_repo(run,run["path"]):
+                continue
         if run.get("event")=="pull_request":
             prs=[p for p in run.get("pull_requests",[]) if isinstance(p.get("number"),int)
                  and p.get("head",{}).get("ref")==run.get("head_branch")]
-            if len(prs)!=1:
+            if len(prs)!=1 and ctx[2] != "main":
                 continue
         elif not (run.get("event")=="push" and run.get("head_branch","").startswith("ci/full/")):
             continue
@@ -927,8 +929,18 @@ def native_producers(ctx, diagnostics=None):
         jobs=lab_jobs(run,lab,result["jobs"])
         if not material_jobs(lab,jobs):
             continue
-        if run.get("event")=="pull_request" and not checkout_proof(
-            run,jobs,lab,prs[0]["number"],ctx[4] if ctx[2] == "main" else None):
+        if ctx[2] == "main":
+            from ci_selective_evidence import original_checkout
+            from fetch_case_evidence import client
+            try:
+                get=client(REPO,os.environ["GH_TOKEN"])
+                job=next(j for j in jobs if j["name"]=="package-and-load")
+                log=get(f"actions/jobs/{job['id']}/logs",binary=True).decode("utf-8","replace")
+                original_checkout(get,run,job,log)
+            except Exception:
+                continue
+        elif run.get("event")=="pull_request" and not checkout_proof(
+                run,jobs,lab,prs[0]["number"],None):
             continue
         artifacts=api(f"/actions/runs/{rid}/artifacts?per_page=100")
         if artifacts["total_count"]!=len(artifacts["artifacts"]) or not artifacts_valid(lab,artifacts["artifacts"],jobs):

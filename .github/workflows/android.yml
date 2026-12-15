@@ -80,6 +80,9 @@ jobs:
     needs: ci-scope
     if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}
     runs-on: ubuntu-24.04
+    outputs:
+      material: ${{ steps.build-reuse.outputs.execute }}
+      api_plan: ${{ steps.build-reuse.outputs.api_plan }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -114,16 +117,23 @@ jobs:
         run: python3 -m unittest discover -s integrations/multiplayer -p 'test_*.py'
       - name: Testar receptor Web (fixture CAF)
         run: node tv-receiver/receiver.test.cjs
+      - name: Resolve authenticated build evidence
+        id: build-reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_selective_evidence.py build
       - uses: actions/setup-java@v4
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           distribution: temurin
           java-version: '17'
       - name: Determine exact public KSP cache namespace
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         id: public-ksp-scope
         run: python3 scripts/ci_public_ksp_cache.py
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
-        if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' && !(github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (env.MMB_TRUSTED_ANDROID_CACHE == 'true' && !(github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -135,7 +145,7 @@ jobs:
             mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-
       - name: Restore exact PR23 build dependency cache
         id: pr23-build-deps
-        if: ${{ (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -144,12 +154,12 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
       - name: Reject non-exact PR23 build cache
-        if: ${{ (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.pr23-build-deps.outputs.cache-matched-key != '' && steps.pr23-build-deps.outputs.cache-hit != 'true' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.pr23-build-deps.outputs.cache-matched-key != '' && steps.pr23-build-deps.outputs.cache-hit != 'true') }}
         run: exit 1
       # The native-only Gradle change changes hashFiles, not Maven coordinates.
       # This exact previously verified cache is a resolution seed, never a PASS.
       - name: Seed new native build from the last verified F06 dependency cache
-        if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' && github.event.pull_request.number == 26 && github.event.pull_request.base.sha == '3a4399a040206a43a2cf736222f529f4a33855cb' && steps.shared-deps.outputs.cache-matched-key == '' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (env.MMB_TRUSTED_ANDROID_CACHE == 'true' && github.event.pull_request.number == 26 && github.event.pull_request.base.sha == '3a4399a040206a43a2cf736222f529f4a33855cb' && steps.shared-deps.outputs.cache-matched-key == '') }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -158,25 +168,32 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-Linux-X64-8.9-jdk17-89fa94be1b1a501713bb048af670856a23fbbaa4e85d9549e04bf5c95ebf6ec9-pr26-c37de9269838473c894f765d26ec8bff03d575a8-3a4399a040206a43a2cf736222f529f4a33855cb-utp-v1
       - uses: gradle/actions/setup-gradle@v4
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           gradle-version: '8.9'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
       - name: Test native bundle verification
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         run: python3 scripts/test_verify_pin_kdf.py
       - name: Build canonical multi-ABI PIN KDF once
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         run: python3 scripts/prepare_pin_kdf_ci.py produce
       - name: Publish canonical PIN native artifact
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: pin-native-canonical
           path: ${{ runner.temp }}/mmb-pin-native/
           if-no-files-found: error
       - name: Validate narration package verifier
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         run: python3 scripts/test_verify_packaged_narration.py
       - name: Build public Android binaries without private catalogue media
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -203,7 +220,7 @@ jobs:
             sha256sum "$apk"
           } > unsigned-release-provenance.txt
       - name: Reuse authenticated canonical editorial recordings without synthesis
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -214,7 +231,7 @@ jobs:
           python3 scripts/reuse_phase04_narration.py core/domain/build/narration/source.tsv "$RUNNER_TEMP/mmb-voice"
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Build and verify the app with canonical offline narration
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -222,13 +239,13 @@ jobs:
           python3 scripts/verify_packaged_narration.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mmb-voice"
           python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         with:
           name: canonical-narration-assets
           path: ${{ runner.temp }}/mmb-voice
           if-no-files-found: error
       - name: Conferir empacotamento release sem assinatura de distribuição
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -251,21 +268,21 @@ jobs:
           } > unsigned-release-provenance.txt
       - name: Collect only hash-verified public KSP bytes already resolved
         id: public-ksp-seed
-        if: ${{ success() && steps.public-ksp-scope.outputs.eligible == 'true' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (success() && steps.public-ksp-scope.outputs.eligible == 'true') }}
         continue-on-error: true
         shell: bash
         run: |
           mkdir -m 700 "$RUNNER_TEMP/mmb-public-ksp"
           python3 scripts/ksp_recovery.py --cache-only "$RUNNER_TEMP/mmb-public-ksp"
       - name: Publish verified public KSP seed (not a test result)
-        if: ${{ success() && steps.public-ksp-seed.outputs.available == 'true' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (success() && steps.public-ksp-seed.outputs.available == 'true') }}
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/mmb-public-ksp
           key: ${{ steps.public-ksp-scope.outputs.key }}
       - name: Publish exact Gradle dependency cache from successful build
-        if: ${{ success() && env.MMB_TRUSTED_ANDROID_CACHE == 'true' && steps.shared-deps.outputs.cache-hit != 'true' && steps.pr23-build-deps.outputs.cache-hit != 'true' }}
+        if: ${{ steps.build-reuse.outputs.execute == 'true' && (success() && env.MMB_TRUSTED_ANDROID_CACHE == 'true' && steps.shared-deps.outputs.cache-hit != 'true' && steps.pr23-build-deps.outputs.cache-hit != 'true') }}
         uses: actions/cache/save@v4
         with:
           path: |
@@ -274,6 +291,7 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
       - uses: actions/upload-artifact@v4
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           name: unsigned-release-provenance
           path: unsigned-release-provenance.txt
@@ -290,16 +308,25 @@ jobs:
             core/domain/build/test-results/test/*.xml
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           name: mundo-magia-br-debug-experimental
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           name: room-schemas-and-tests
           path: |
             app/schemas/**
             app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+      - name: Publish historical build reference
+        if: ${{ steps.build-reuse.outputs.execute == 'false' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-build-historical-reference
+          path: ci-jvm-source.json
           if-no-files-found: error
       - name: Restore administrator-pinned receipt verifier
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
@@ -349,6 +376,8 @@ jobs:
         id: api-reuse
         env:
           GH_TOKEN: ${{ github.token }}
+          MMB_BUILD_EXECUTED: ${{ needs.build.outputs.material }}
+          MMB_API_PLAN: ${{ needs.build.outputs.api_plan }}
         run: python3 scripts/ci_selective_evidence.py android ${{ matrix.api }}
       - uses: actions/setup-java@v4
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}

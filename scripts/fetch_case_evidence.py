@@ -186,6 +186,15 @@ def fetch(get, destination, identity, repo_id):
                 equivalents[str(api_level)] = result
     if equivalents:
         manifest["equivalentApis"] = equivalents
+    build_job = selected["build"]
+    if any(s.get("name") == "Resolve authenticated build evidence" for s in build_job.get("steps", [])):
+        from ci_selective_evidence import audit_build
+        folder = destination / "case-evidence-jvm"
+        receipts = list(folder.rglob("case-evidence-jvm.json"))
+        require(len(receipts) == 1, "Missing JVM receipt")
+        result = audit_build(get, json.loads(receipts[0].read_text()), build_job, folder)
+        if result is not None:
+            manifest["equivalentJvm"] = result
     (destination / "producer-provenance.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

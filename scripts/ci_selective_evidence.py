@@ -30,6 +30,8 @@ SDK = {
 }
 API_STEP = "Run reactivecircus/android-emulator-runner@v2"
 API_GATE = "Resolve authenticated API evidence"
+BUILD_GATE = "Resolve authenticated build evidence"
+BUILD_STEP = "Build public Android binaries without private catalogue media"
 NATIVE_GATE = "Resolve authenticated Linux Matter evidence"
 MATERIAL_NATIVE = (
     "Test strict parser and replay ledger",
@@ -77,8 +79,22 @@ def api_recipe(raw):
         if block[0] == "      - name: " + API_GATE:
             continue
         result.extend(strip_route_condition(block, "api-reuse"))
-    # checkout of the audit is not part of the instrumented material recipe.
-    return "\n".join(header + jobs["build"] + job + result)
+    # Normalize only the exact routing wrappers, not actual build/test commands.
+    build_header, build_blocks = step_blocks(jobs["build"])
+    build_header = [line for line in build_header if line not in (
+        "    outputs:",
+        "      material: " + EXPR + "steps.build-reuse.outputs.execute }}",
+        "      api_plan: " + EXPR + "steps.build-reuse.outputs.api_plan }}")]
+    build_result = []
+    for block in build_blocks:
+        if block[0] in ("      - name: " + BUILD_GATE,
+                        "      - name: Publish historical build reference"):
+            continue
+        build_result.extend(strip_route_condition(block, "build-reuse"))
+    result = [line for line in result if line not in (
+        "          MMB_BUILD_EXECUTED: " + EXPR + "needs.build.outputs.material }}",
+        "          MMB_API_PLAN: " + EXPR + "needs.build.outputs.api_plan }}")]
+    return "\n".join(header + build_header + ["    steps:"] + build_result + job + result)
 
 def native_recipe(raw):
     header, jobs = split_recipe(raw)
@@ -192,9 +208,9 @@ def source_upload(get, run, job, name, identifier, size):
                             run["head_sha"], REPO_ID)
     return data, {"id": identifier, "digest": digest}
 
-def native_upload(job, log, name):
+def native_upload(job, log, name, step_name="Publish sanitized native Matter observations"):
     windows = [(time(s["started_at"]), time(s["completed_at"]) + timedelta(seconds=1))
-               for s in job["steps"] if s["name"] == "Publish sanitized native Matter observations"
+               for s in job["steps"] if s["name"] == step_name
                and s["conclusion"] == "success"]
     pattern = re.compile(r"(\S+) Artifact " + re.escape(name) +
                          r" has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
@@ -210,7 +226,7 @@ def original(get, run, job, ctx, workflow, key, destination):
             and equivalent(run["head_sha"], ctx[3], workflow), "Ineligible original run")
     require(job["status"] == "completed" and job["conclusion"] == "success",
             "Original producer failed")
-    steps = (API_STEP,) if workflow == API_WORKFLOW else MATERIAL_NATIVE
+    steps = ((BUILD_STEP if key == "build" else API_STEP),) if workflow == API_WORKFLOW else MATERIAL_NATIVE
     require(all(passed_step(job, s) for s in steps), "Not an original material execution")
     log = get(f"actions/jobs/{job['id']}/logs", binary=True).decode("utf-8", "replace")
     checkout, base, number = original_checkout(get, run, job, log)
@@ -223,6 +239,31 @@ def original(get, run, job, ctx, workflow, key, destination):
         for name, (identifier, size) in uploads.items():
             data, records[name] = source_upload(get, run, job, name, identifier, size)
             extract(data, destination / name)
+        if key == "build":
+            name = "unsigned-release-provenance"
+            identifier, size = native_upload(job, log, name, "Run actions/upload-artifact@v4")
+            data, records[name] = source_upload(get, run, job, name, identifier, size)
+            extract(data, destination / name)
+            release = destination / name / "unsigned-release-provenance.txt"
+            lines = release.read_text().splitlines()
+            require(lines[:4] == [f"head={source['head']}", f"base={base}",
+                                  f"checkout={checkout}", f"run={run['id']}"]
+                    and any(re.fullmatch(r"[0-9a-f]{64}  .+\.apk", x) for x in lines),
+                    "Original release provenance mismatch")
+            folder = destination / "case-evidence-jvm"
+            receipts = list(folder.rglob("case-evidence-jvm.json"))
+            require(len(receipts) == 1, "Missing original JVM receipt")
+            receipt = json.loads(receipts[0].read_text())
+            require((receipt["head"], receipt["baseSha"], receipt["testedCheckout"],
+                     receipt["eventSha"], receipt["run"], receipt["attempt"],
+                     receipt["api"], receipt["stage"])
+                    == (source["head"], base, checkout, checkout, str(run["id"]),
+                        str(job["run_attempt"]), "", "jvm")
+                    and not receipt["missing"] and not receipt["nonpassing"]
+                    and "historicalJvmSource" not in receipt, "Original JVM receipt invalid")
+            require(any(folder.rglob("*.xml")), "Missing original JVM XML")
+            source["artifacts"] = records
+            return source
         receipt_name = f"case-evidence-android-{key}"
         receipt_files = list((destination / receipt_name).rglob("case-evidence-android.json"))
         require(len(receipt_files) == 1, "Missing original case receipt")
@@ -254,13 +295,18 @@ def original(get, run, job, ctx, workflow, key, destination):
     return source
 
 def choose(get, ctx, workflow, key, destination):
-    name = f"android-instrumented ({key})" if workflow == API_WORKFLOW else SDK[key][0]
+    name = ("build" if key == "build" else f"android-instrumented ({key})") if workflow == API_WORKFLOW else SDK[key][0]
     url = "actions/workflows/" + workflow.rsplit("/", 1)[-1] + "/runs?" + urlencode(
         {"event": "pull_request", "per_page": 15})
     runs = get(url)["workflow_runs"]
     for row in sorted(runs, key=lambda x: x["id"], reverse=True):
-        if (row["id"] == int(os.environ["GITHUB_RUN_ID"]) or not verified_repo(row, workflow)
-                or not equivalent(row["head_sha"], ctx[3], workflow)):
+        if row["id"] == int(os.environ["GITHUB_RUN_ID"]) or not verified_repo(row, workflow):
+            continue
+        try:
+            same = equivalent(row["head_sha"], ctx[3], workflow)
+        except Exception:
+            continue
+        if not same:
             continue
         if row["status"] != "completed":
             continue
@@ -273,10 +319,10 @@ def choose(get, ctx, workflow, key, destination):
         # A newer failed producer on equivalent inputs invalidates older proof.
         if job["conclusion"] != "success":
             return None
-        step = API_STEP if workflow == API_WORKFLOW else MATERIAL_NATIVE[-1]
+        step = (BUILD_STEP if key == "build" else API_STEP) if workflow == API_WORKFLOW else MATERIAL_NATIVE[-1]
         if not passed_step(job, step):
             # An already reused verification job is never a new source.
-            marker = API_GATE if workflow == API_WORKFLOW else NATIVE_GATE
+            marker = (BUILD_GATE if key == "build" else API_GATE) if workflow == API_WORKFLOW else NATIVE_GATE
             if passed_step(job, marker):
                 continue
             return None
@@ -310,7 +356,94 @@ def audit_api(get, key, receipt, current_job, folder):
                 "Reuploaded XML differs from original bytes")
     return actual
 
+def jvm_xml(folder):
+    files = list(folder.rglob("*.xml"))
+    require(files and len({p.name for p in files}) == len(files), "Missing or duplicate JVM XML")
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+
+def original_from_ref(get, ctx, workflow, key, source, root):
+    run = get(f"actions/runs/{source['run']}")
+    require(run["id"] == source["run"], "Original run ID mismatch")
+    name = "build" if key == "build" else f"android-instrumented ({key})"
+    job = latest_job(get, run, name)
+    require(job is not None, "Original producer disappeared")
+    actual = original(get, run, job, ctx, workflow, key, root)
+    require(actual == source, "Historical reference differs from authenticated source")
+    return actual
+
+def audit_build(get, receipt, job, folder):
+    source = receipt.get("historicalJvmSource")
+    if source is None:
+        if passed_step(job, BUILD_GATE):
+            require(passed_step(job, BUILD_STEP) or
+                    passed_step(job, "Build and verify the app with canonical offline narration"),
+                    "Missing actual build or historical proof")
+        return None
+    require(passed_step(job, BUILD_GATE) and not passed_step(job, BUILD_STEP),
+            "Ambiguous build provenance")
+    ctx = context(routine=True)
+    require(ctx is not None and ctx[2] == "main", "Invalid historical build context")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        actual = original_from_ref(get, ctx, API_WORKFLOW, "build", source, root)
+        require(jvm_xml(root / "case-evidence-jvm") == jvm_xml(folder),
+                "Reuploaded JVM XML differs from original bytes")
+        return actual
+
+def prior_material_failure(get, name):
+    attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
+    if attempt <= 1:
+        return False
+    run = get("actions/runs/" + os.environ["GITHUB_RUN_ID"])
+    previous = dict(run, run_attempt=attempt-1)
+    job = latest_job(get, previous, name)
+    return bool(job and job["conclusion"] != "success")
+
+def build_gate():
+    # A historical build never provides PIN/APK outputs to a real emulator.
+    # Only omit compilation if all four API sources are already authenticated.
+    plan = {}
+    marker = Path("ci-jvm-source.json")
+    dest = Path("core/domain/build/test-results/test")
+    source = None
+    require(not marker.exists() and not dest.exists(), "Unclean build evidence destination")
+    try:
+        ctx = context(routine=True)
+        if (ctx and ctx[2] == "main" and int(os.environ.get("GITHUB_RUN_ATTEMPT", "1")) == 1
+                and Path("matrizes/catalogue62-1/criterios_certificacao.csv").is_file()):
+            get = client(REPO, os.environ["GH_TOKEN"])
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for api in APIS:
+                    proof = choose(get, ctx, API_WORKFLOW, api, root / str(api))
+                    if not proof:
+                        break
+                    plan[str(api)] = proof
+                if set(plan) == {str(api) for api in APIS}:
+                    source = choose(get, ctx, API_WORKFLOW, "build", root / "build")
+                    if source:
+                        folder = root / "build" / "case-evidence-jvm"
+                        xmls = list(folder.rglob("*.xml"))
+                        require(len({p.name for p in xmls}) == len(xmls), "Duplicate JVM XML")
+                        dest.mkdir(parents=True)
+                        for file in xmls:
+                            shutil.copyfile(file, dest / file.name)
+                        marker.write_text(json.dumps(source, indent=2) + "\n")
+    except Exception as exc:
+        source = None
+        marker.unlink(missing_ok=True)
+        if dest.exists():
+            shutil.rmtree(dest)
+        print("Historical build unavailable; execute:", type(exc).__name__)
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
+        out.write("execute=" + ("false" if source else "true") + "\n")
+        out.write("api_plan=" + json.dumps(plan if source else {}, separators=(",", ":")) + "\n")
+    print(json.dumps(source or {"disposition": "EXECUTE", "new_material_pass": False}))
+
 def main():
+    if sys.argv[1:] == ["build"]:
+        build_gate()
+        return
     kind, key = sys.argv[1:]
     require(kind in ("android", "native"), "Unknown routing mode")
     if kind == "android":
@@ -330,7 +463,11 @@ def main():
             get = client(REPO, os.environ["GH_TOKEN"])
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                source = choose(get, ctx, workflow, key, root)
+                if kind == "android" and os.environ.get("MMB_BUILD_EXECUTED") == "false":
+                    plan = json.loads(os.environ["MMB_API_PLAN"])
+                    source = original_from_ref(get, ctx, workflow, key, plan[str(key)], root)
+                elif not (kind == "android" and prior_material_failure(get, f"android-instrumented ({key})")):
+                    source = choose(get, ctx, workflow, key, root)
                 if source:
                     if kind == "android":
                         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -347,6 +484,8 @@ def main():
         elif destination.exists():
             destination.unlink()
         print("Historical evidence unavailable; execute:", type(exc).__name__)
+    require(not (kind == "android" and os.environ.get("MMB_BUILD_EXECUTED") == "false" and not source),
+            "Historical build cannot supply a real emulator; source unavailable, re-run with material build")
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as out:
         out.write("execute=" + ("false" if source else "true") + "\n")
     print(json.dumps(source or {"disposition": "EXECUTE", "new_material_pass": False}))
