@@ -1,7 +1,7 @@
 name: ADJ-RF-08 API37 complementary evidence
 on:
   push:
-    branches: ['staging/adj-rf-08-api37-avd-recovery']
+    branches: ['staging/adj-rf-08-api37-avd-final']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,12 +12,9 @@ concurrency:
   cancel-in-progress: false
 jobs:
   api37:
-    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-avd-recovery'
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-avd-final'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    env:
-      ANDROID_AVD_HOME: ${{ runner.temp }}/mmbr-avds
-      ANDROID_USER_HOME: ${{ runner.temp }}/mmbr-android-user
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,7 +32,7 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="0fb1a0e43b6f070ffb6a9965d9e739f0fa77da03","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="3f95d2a0c23285707f8d671d196301b78c72ddca","unexpected parent")
           require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
@@ -76,6 +73,12 @@ jobs:
           pathlib.Path("adj-rf08-evidence/admission.json").write_text(json.dumps({"head":head,"main":main,"review":matches[0]["id"],"sourceArtifact":old.ARTIFACT,"sourceDigest":old.DIGEST,"appSha256":old.APP_SHA,"testSha256":old.TEST_SHA,"selectors":sels,"captureSelector":capture,"controlSelector":control,"api":37,"scope":"API37 directed subset only; no physical or full RNF certification"},indent=2))
           PY
       - uses: android-actions/setup-android@v4.0.3
+      - name: Establish shared AVD paths at runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/mmbr-avds" "$RUNNER_TEMP/mmbr-android-user"
+          printf 'ANDROID_AVD_HOME=%s\nANDROID_USER_HOME=%s\n' "$RUNNER_TEMP/mmbr-avds" "$RUNNER_TEMP/mmbr-android-user" >> "$GITHUB_ENV"
       - name: Provision only API 37
         shell: bash
         run: |
