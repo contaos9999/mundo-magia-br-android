@@ -217,6 +217,9 @@ def material_jobs(lab, jobs):
     if lab == "android":
         # A lightweight API verification is not an original material producer.
         for j in jobs:
+            if j["name"]=="build" and any(s.get("name")=="Resolve authenticated build evidence" for s in j.get("steps",[])):
+                if not any(s.get("name") in {"Build public Android binaries without private catalogue media","Build and verify the app with canonical offline narration"} and s.get("conclusion")=="success" for s in j["steps"]):
+                    return False
             if j["name"].startswith("android-instrumented (") and any(
                 s.get("name")=="Resolve authenticated API evidence" for s in j.get("steps",[])):
                 if not any(s.get("name")=="Run reactivecircus/android-emulator-runner@v2"

@@ -42,5 +42,35 @@ class Tests(unittest.TestCase):
              patch("ci_selective_evidence.git",return_value=Path(API_WORKFLOW).read_bytes()), \
              patch("ci_selective_evidence.changes",return_value={"app/src/main/Unknown.kt"}):
             self.assertFalse(equivalent("a"*40,"b"*40,API_WORKFLOW))
+
+    @unittest.skipUnless(os.getenv("MMB_SELECTIVE_LIVE")=="true", "read-only staging audit")
+    def test_live_merged_pr27_original_producers(self):
+        import tempfile
+        from fetch_case_evidence import client
+        from ci_selective_evidence import original, latest_job
+        head = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+        ctx = (27, "staging/ci-impact-material-root-cause-20261214", "main",
+               head, os.environ["MMB_SELECTIVE_PARENT"])
+        get = client(REPO, os.environ["GH_TOKEN"])
+        for rid, workflow, keys in (
+                (49413881149, API_WORKFLOW, ("build",31,33,34,35)),
+                (49413880969, NATIVE_WORKFLOW, ("v1.4.2.0","v1.6.1.0"))):
+            run=get(f"actions/runs/{rid}")
+            self.assertTrue(verified_repo(run, workflow))
+            self.assertTrue(equivalent(run["head_sha"],head,workflow))
+            for key in keys:
+                with self.subTest(key=key), tempfile.TemporaryDirectory() as tmp:
+                    if workflow == API_WORKFLOW:
+                        name="build" if key=="build" else f"android-instrumented ({key})"
+                    else:
+                        from ci_selective_evidence import SDK
+                        name=SDK[key][0]
+                    job=latest_job(get,run,name)
+                    self.assertIsNotNone(job)
+                    proof=original(get,run,job,ctx,workflow,key,Path(tmp))
+                    self.assertFalse(proof["new_material_pass"])
+                    self.assertEqual(proof["run"],rid)
+                    print("AUTHENTICATED ORIGINAL", key, proof["job"], proof["artifacts"])
+
 if __name__ == "__main__":
     unittest.main()
