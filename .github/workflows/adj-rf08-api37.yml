@@ -1,0 +1,92 @@
+name: ADJ-RF-08 API37 complementary evidence
+on:
+  push:
+    branches: ['staging/adj-rf-08-api37-run']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  issues: read
+concurrency:
+  group: adj-rf-08-api37
+  cancel-in-progress: false
+jobs:
+  api37:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-run'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify independent admission and authenticate existing APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p adj-rf08-evidence
+          PYTHONPATH=scripts python3 - <<'PY'
+          import os, json, collections, pathlib, tempfile, zipfile, re
+          import f19a_rf_resume as old
+          import f19a_rf_directed as directed
+          from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
+          head=directed.git("rev-parse","HEAD")
+          require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
+          require(directed.git("rev-parse","HEAD^")=="c958c8f9126e939c8d60a602b231bc53651797eb","unexpected parent")
+          require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
+          main=old.verify_main()
+          expected="MMBR_ADJ_RF08_API37_REVIEW_V1\nhead="+head+"\ndecision=APPROVE_DIRECTED_API37_ONLY"
+          matches=[]
+          for page in range(1,21):
+              rows=api("/issues/2/comments?per_page=100&page="+str(page))
+              matches.extend(x for x in rows if x.get("user",{}).get("id")==180300690 and x.get("user",{}).get("login")=="Edivan5002" and not x.get("performed_via_github_app") and x.get("body","").rstrip("\n")==expected)
+              if len(rows)<100: break
+          else: raise ValueError("incomplete reviewer inventory")
+          require(len(matches)==1,"independent admission missing or ambiguous")
+          meta=api("/actions/artifacts/"+str(old.ARTIFACT))
+          origin=meta["workflow_run"]
+          require(not meta["expired"] and meta["digest"]=="sha256:"+old.DIGEST and meta["size_in_bytes"]==old.SIZE and origin["id"]==old.SOURCE_RUN and origin["head_sha"]==old.PARENT and origin["repository_id"]==1476775999,"source identity mismatch")
+          with tempfile.TemporaryDirectory() as td:
+              zpath=pathlib.Path(td)/"source.zip"
+              api("/actions/artifacts/"+str(old.ARTIFACT)+"/zip",zpath)
+              require(zpath.stat().st_size==old.SIZE,"size mismatch")
+              with checked_zip(zpath,old.DIGEST) as z:
+                  require(safe_entries(z)==old.EXPECTED_FILES and z.testzip() is None,"archive mismatch")
+                  require(not old.SRC.exists(),"unexpected existing source")
+                  z.extractall(old.SRC)
+          require(old.sha(old.APP)==old.APP_SHA and old.sha(old.TEST)==old.TEST_SHA,"APK digest mismatch")
+          sels=directed.selectors()
+          sels+=["br.com.mundomagia.app.Phase02PrivacyMaterialTest#"+x for x in ("uidAttributionPositiveControl","gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput","persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields")]
+          sels+=["br.com.mundomagia.app.OfflineMaterialTest#"+x for x in ("catalogueAccentedSearchFavoritesPersistAndRemainIsolated","simulatedGestureThroughRealPolicyAndFakeEffectPort")]
+          require(len(sels)==len(set(sels)),"duplicate selectors")
+          counts=collections.Counter()
+          with zipfile.ZipFile(old.TEST) as z:
+              require(z.testzip() is None,"test APK corrupt")
+              for n in z.namelist():
+                  if re.fullmatch(r"classes(?:[0-9]+)?\.dex",n):
+                      counts.update(directed.declared_methods(z.read(n)))
+          require(all(counts[x]==1 for x in sels),"missing compiled selector: "+str([x for x in sels if counts[x]!=1]))
+          pathlib.Path("adj-rf08-evidence/admission.json").write_text(json.dumps({"head":head,"main":main,"review":matches[0]["id"],"sourceArtifact":old.ARTIFACT,"sourceDigest":old.DIGEST,"appSha256":old.APP_SHA,"testSha256":old.TEST_SHA,"selectors":sels,"api":37,"scope":"API37 directed subset only; no physical or full RNF certification"},indent=2))
+          PY
+      - uses: android-actions/setup-android@v4.0.3
+      - name: Provision only API 37
+        run: bash scripts/prepare_android_emulator.sh 37
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            PYTHONPATH=scripts python3 -c 'import f19a_rf_resume as o, json, pathlib, subprocess, re; p=pathlib.Path("adj-rf08-evidence"); r=json.loads((p/"admission.json").read_text()); serials=re.findall(r"^(emulator-\d+)\s+device\s*$",subprocess.check_output(["adb","devices"],text=True),re.M); o.require(len(serials)==1,"emulator count"); a=["adb","-s",serials[0]]; o.require(subprocess.check_output(a+["shell","getprop","ro.build.version.sdk"],text=True).strip()=="37","wrong API"); o.require(o.sha(o.APP)==o.APP_SHA and o.sha(o.TEST)==o.TEST_SHA,"APK changed"); [subprocess.run(a+["install","-r","-t",str(x)],check=True,timeout=120) for x in (o.APP,o.TEST)]; f=p/"instrumentation.txt"; h=f.open("wb"); q=subprocess.run(a+["shell","am","instrument","-w","-r","-e","class",",".join(r["selectors"]),"br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner"],stdout=h,stderr=subprocess.STDOUT,timeout=1200); h.close(); o.require(q.returncode==0,"instrumentation failed"); passed=o.parse_instrumentation(f.read_text(errors="replace"),r["selectors"]); (p/"result.json").write_text(json.dumps({"status":"DIRECTED_PASS_NOT_CERTIFICATION","passed":passed,"logSha256":o.sha(f),"provenance":r},indent=2))'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adj-rf08-api37-evidence
+          path: adj-rf08-evidence/
+          if-no-files-found: error
