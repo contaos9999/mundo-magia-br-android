@@ -283,9 +283,16 @@ def original(get, run, job, ctx, workflow, key, destination):
         data, record = source_upload(get, run, job, name, identifier, size)
         extract(data, destination / name)
         folder = destination / name
-        require({p.name for p in folder.iterdir()} == {"matter-native-evidence.json"},
+        # upload-artifact may retain the workspace path when its configured
+        # paths share only a higher-level ancestor. Require exactly one file;
+        # a reused-reference.json or any second payload is still forbidden.
+        files = [p for p in folder.rglob("*") if p.is_file()]
+        require(len(files) == 1 and files[0].name == "matter-native-evidence.json",
                 "Unexpected original Linux archive")
-        proof = json.loads((folder / "matter-native-evidence.json").read_text())
+        proof = json.loads(files[0].read_text())
+        target = folder / "matter-native-evidence.json"
+        if files[0] != target:
+            shutil.copyfile(files[0], target)
         require(proof.get("sdkRevision") == SDK[key][1]
                 and proof.get("device") == "connectedhomeip Linux software light"
                 and proof.get("transport") == "HTTPS with an isolated, ephemeral trust anchor"

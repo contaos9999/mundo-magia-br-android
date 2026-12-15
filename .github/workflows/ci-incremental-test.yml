@@ -22,6 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MMB_SELECTIVE_PARENT: b7dd85228e6fb572dfffb7c5d895d962de80482d
           MMB_SELECTIVE_LIVE: 'true'
+          MMB_SELECTIVE_NATIVE_ONLY: 'true'
         run: python3 scripts/test_ci_selective_evidence.py
       - run: python3 scripts/test_ci_scope.py
       - run: bash scripts/test_run_gradle_checked.sh

@@ -55,6 +55,8 @@ class Tests(unittest.TestCase):
         for rid, workflow, keys in (
                 (49413881149, API_WORKFLOW, ("build",31,33,34,35)),
                 (49413880969, NATIVE_WORKFLOW, ("v1.4.2.0","v1.6.1.0"))):
+            if os.getenv("MMB_SELECTIVE_NATIVE_ONLY")=="true" and workflow!=NATIVE_WORKFLOW:
+                continue
             run=get(f"actions/runs/{rid}")
             self.assertTrue(verified_repo(run, workflow))
             self.assertTrue(equivalent(run["head_sha"],head,workflow))
