@@ -1,7 +1,7 @@
 name: ADJ-RF-08 API37 complementary evidence
 on:
   push:
-    branches: ['staging/adj-rf-08-api37-signature-recovery']
+    branches: ['staging/adj-rf-08-api37-capture-only']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   api37:
-    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-signature-recovery'
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-capture-only'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -32,7 +32,7 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="f8bd0cf6d3ecc28a9a9a6030b155f5415f65e984","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="091277c2207743c3718ea59ec8989910cb6e8325","unexpected parent")
           require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
@@ -111,81 +111,26 @@ jobs:
           preserved=[s for s in sels if finished[s]==0]
           require(len(retry)==6 and len(preserved)==11,"unexpected residual inventory")
           pathlib.Path("adj-rf08-evidence/prior-recovery.json").write_text(json.dumps({"priorRun":49633192657,"priorArtifact":16924442532,"priorDigest":prior["digest"],"priorFingerprint":fingerprint,"preserved":preserved,"retry":retry,"reason":"Espresso InputManager.getInstance initialization failure; not a product assertion"},indent=2))
+          # Authenticate the completed six-method recovery; do not rebuild or re-run it.
+          meta=api("/actions/artifacts/16943760734")
+          require(not meta["expired"] and meta["size_in_bytes"]==10786526 and meta["digest"]=="sha256:0631c23244ae167e3764875d0576c7ccf94df178de3140d78e658ee72318d016" and meta["workflow_run"]["id"]==49673643929 and meta["workflow_run"]["head_sha"]=="091277c2207743c3718ea59ec8989910cb6e8325" and meta["workflow_run"]["repository_id"]==1476775999,"six-method evidence identity mismatch")
+          with tempfile.TemporaryDirectory() as td:
+              p=pathlib.Path(td)/"completed.zip"
+              api("/actions/artifacts/16943760734/zip",p)
+              require(p.stat().st_size==10786526,"completed artifact size mismatch")
+              with checked_zip(p,meta["digest"].split(":")[1]) as z:
+                  require(z.testzip() is None,"completed artifact CRC mismatch")
+                  result=json.loads(z.read("result.json"))
+                  corrected=json.loads(z.read("corrected-apks.json"))
+                  raw=z.read("residual-instrumentation.txt")
+                  require(__import__("hashlib").sha256(raw).hexdigest()==result["logSha256"],"residual log hash mismatch")
+                  require(set(old.parse_instrumentation(raw.decode(),retry))==set(retry),"residual methods mismatch")
+                  require(result["status"]=="DIRECTED_SUBSET_PASS_NOT_CERTIFICATION" and result["priorPasses"]==preserved and set(result["newPasses"])==set(retry) and result["provenance"]==corrected and corrected["appPayloadIdentical"] is True and corrected["appOriginalSha256"]==old.APP_SHA and corrected["testOriginalSha256"]==old.TEST_SHA and corrected["espresso"]=="3.7.0","completed receipt mismatch")
+                  require(z.read("build-fingerprint.txt").decode().strip()==fingerprint,"completed fingerprint mismatch")
+          pathlib.Path("adj-rf08-evidence/preserved-17.json").write_text(json.dumps({"artifact":16943760734,"digest":meta["digest"],"result":result},indent=2))
           pathlib.Path("adj-rf08-evidence/admission.json").write_text(json.dumps({"head":head,"main":main,"review":matches[0]["id"],"sourceArtifact":old.ARTIFACT,"sourceDigest":old.DIGEST,"appSha256":old.APP_SHA,"testSha256":old.TEST_SHA,"selectors":sels,"captureSelector":capture,"controlSelector":control,"api":37,"scope":"API37 directed subset only; no physical or full RNF certification"},indent=2))
           PY
       - uses: android-actions/setup-android@v4.0.3
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-          cache-read-only: true
-      - name: Build only the corrected instrumentation package
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-          mkdir -p f19a-directed-evidence
-          python3 scripts/f19a_rf_directed.py pin "$RUNNER_TEMP/mmb-pin-native"
-          export MMB_PIN_NATIVE_DIR="$RUNNER_TEMP/mmb-pin-native"
-          # Exact stable upstream fix, isolated to androidTest. No production dependency changes.
-          cat > "$RUNNER_TEMP/mmbr-espresso.init.gradle" <<'GRADLE'
-          gradle.projectsEvaluated {
-              def p = gradle.rootProject.project(':app')
-              p.dependencies.add('androidTestImplementation','androidx.test.espresso:espresso-core:3.7.0') {
-                  version { strictly '3.7.0' }
-              }
-          }
-          GRADLE
-          bash scripts/run_gradle_checked.sh -I "$RUNNER_TEMP/mmbr-espresso.init.gradle" :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency androidx.test.espresso:espresso-core --no-daemon | tee adj-rf08-evidence/espresso-resolution.txt
-          grep -Eq '^androidx.test.espresso:espresso-core:3[.]7[.]0([[:space:]]|$)' adj-rf08-evidence/espresso-resolution.txt
-          bash scripts/run_gradle_checked.sh -I "$RUNNER_TEMP/mmbr-espresso.init.gradle" :app:assembleDebugAndroidTest --no-daemon
-          test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          test -s "$test_apk" || { echo '::error::Expected test APK missing'; find app/build/outputs/apk -type f -name '*.apk' -print; exit 1; }
-          # Dedicated ephemeral laboratory key; never depend on AGP's default keystore path.
-          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          test -x "$signer" || { echo '::error::apksigner unavailable'; exit 1; }
-          key="$RUNNER_TEMP/mmbr-api37-lab.p12"
-          umask 077
-          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -keypass android -alias mmbrlab -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=MMBR API37 ephemeral laboratory'
-          test -s "$key"
-          "$signer" sign --ks "$key" --ks-key-alias mmbrlab --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/mmbr-original-resigned.apk" .f19a-recovery-source/app/build/outputs/apk/debug/app-debug.apk
-          "$signer" sign --ks "$key" --ks-key-alias mmbrlab --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/mmbr-test-resigned.apk" "$test_apk"
-          "$signer" verify --print-certs "$RUNNER_TEMP/mmbr-original-resigned.apk" > adj-rf08-evidence/app-signature.txt
-          "$signer" verify --print-certs "$RUNNER_TEMP/mmbr-test-resigned.apk" > adj-rf08-evidence/test-signature.txt
-          app_cert="$(grep 'certificate SHA-256 digest:' adj-rf08-evidence/app-signature.txt)"
-          test_cert="$(grep 'certificate SHA-256 digest:' adj-rf08-evidence/test-signature.txt)"
-          [[ "$app_cert" == "$test_cert" && "$app_cert" =~ [0-9a-fA-F]{64}$ ]] || { echo '::error::Laboratory certificates differ'; exit 1; }
-          mv "$RUNNER_TEMP/mmbr-test-resigned.apk" "$test_apk"
-          rm -f "$key"
-          echo 'Laboratory APK certificates verified'
-          PYTHONPATH=scripts python3 - <<'PY'
-          import collections,hashlib,json,os,pathlib,re,zipfile
-          import f19a_rf_resume as old
-          import f19a_rf_directed as directed
-          from reuse_verified_matter_artifact import require
-          out=pathlib.Path("adj-rf08-evidence")
-          app=pathlib.Path(os.environ["RUNNER_TEMP"])/"mmbr-original-resigned.apk"
-          test=pathlib.Path("app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
-          def payload(path):
-              with zipfile.ZipFile(path) as z:
-                  require(z.testzip() is None and len(z.namelist())==len(set(z.namelist())),"APK integrity failure")
-                  return {n:hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if not re.fullmatch(r"META-INF/(?:MANIFEST[.]MF|[^/]+[.](?:SF|RSA|DSA|EC))",n,re.I)}
-          require(old.sha(old.APP)==old.APP_SHA and old.sha(old.TEST)==old.TEST_SHA,"archived APK changed")
-          require(payload(old.APP)==payload(app),"application payload changed by re-signing")
-          expected=json.loads((out/"admission.json").read_text())["selectors"]
-          counts=collections.Counter()
-          with zipfile.ZipFile(test) as z:
-              require(z.testzip() is None,"new test APK corrupt")
-              for n in z.namelist():
-                  if re.fullmatch(r"classes(?:[0-9]+)?[.]dex",n): counts.update(directed.declared_methods(z.read(n)))
-          require(all(counts[x]==1 for x in expected),"missing or duplicate compiled method")
-          (out/"corrected-apks.json").write_text(json.dumps({"appPayloadIdentical":True,"appOriginalSha256":old.APP_SHA,"appResignedSha256":old.sha(app),"testOriginalSha256":old.TEST_SHA,"testCorrectedSha256":old.sha(test),"espresso":"3.7.0","nativeArtifact":directed.NATIVE_ID,"debugSignatureOnly":True},indent=2))
-          PY
       - name: Establish shared AVD paths at runtime
         shell: bash
         run: |
@@ -262,34 +207,34 @@ jobs:
           adb -s emulator-5554 shell settings put global animator_duration_scale 0
           PYTHONPATH=scripts python3 - <<'PY'
           import f19a_rf_resume as old
-          import json,os,pathlib,subprocess
+          import json,pathlib
           p=pathlib.Path("adj-rf08-evidence")
           prior=json.loads((p/"prior-recovery.json").read_text())
-          receipt=json.loads((p/"corrected-apks.json").read_text())
-          a=["adb","-s","emulator-5554"]
-          old.require(subprocess.check_output(a+["shell","getprop","ro.build.version.sdk"],text=True).strip()=="37","wrong API")
-          fingerprint=(p/"build-fingerprint.txt").read_text().strip()
-          old.require(fingerprint==prior["priorFingerprint"],"API37 image fingerprint changed; preserved evidence not equivalent")
-          app=pathlib.Path(os.environ["RUNNER_TEMP"])/"mmbr-original-resigned.apk"
-          test=pathlib.Path("app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk")
-          old.require(old.sha(app)==receipt["appResignedSha256"] and old.sha(test)==receipt["testCorrectedSha256"],"corrected APK changed")
-          for apk in (app,test): subprocess.run(a+["install","-r","-t",str(apk)],check=True,timeout=120)
-          log=p/"residual-instrumentation.txt"
-          with log.open("wb") as h:
-              q=subprocess.run(a+["shell","am","instrument","-w","-r","-e","class",",".join(prior["retry"]),"br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner"],stdout=h,stderr=subprocess.STDOUT,timeout=1200)
-          old.require(q.returncode==0,"residual instrumentation failed")
-          passed=old.parse_instrumentation(log.read_text(errors="replace"),prior["retry"])
-          (p/"result.json").write_text(json.dumps({"status":"DIRECTED_SUBSET_PASS_NOT_CERTIFICATION","priorPasses":prior["preserved"],"newPasses":passed,"logSha256":old.sha(log),"provenance":receipt,"priorEvidence":prior},indent=2))
+          old.require((p/"build-fingerprint.txt").read_text().strip()==prior["priorFingerprint"],"API37 image fingerprint changed")
+          old.require(old.sha(old.APP)==old.APP_SHA and old.sha(old.TEST)==old.TEST_SHA,"archived APK changed")
           PY
-          # Restore the original signed pair for the never-executed capture, not the re-signed app.
-          adb -s emulator-5554 uninstall br.com.mundomagia.app.test
-          adb -s emulator-5554 uninstall br.com.mundomagia.app
-          adb -s emulator-5554 install -r -t .f19a-recovery-source/app/build/outputs/apk/debug/app-debug.apk
-          adb -s emulator-5554 install -r -t .f19a-recovery-source/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb -s emulator-5554 install --no-incremental -r -t .f19a-recovery-source/app/build/outputs/apk/debug/app-debug.apk
+          adb -s emulator-5554 install --no-incremental -r -t .f19a-recovery-source/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          # Let boot/install traffic settle without disabling networking or excluding interfaces.
+          sleep 30
           serial="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
           [[ "$serial" =~ ^emulator-[0-9]+$ ]]
           bash scripts/prepare_offline_capture.sh "$serial" adj-rf08-evidence/capture-backend
-          bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput adj-rf08-evidence/privacy-capture adj-rf08-evidence/capture-backend/command.txt
+          # Use a dedicated copy; enlarge kernel buffer, retain full packets, all interfaces,
+          # both UID counter families, positive controls and mandatory zero-drop gate.
+          adb -s "$serial" shell tcpdump --help > adj-rf08-evidence/capture-backend/tcpdump-help.txt 2>&1 || true
+          adb -s "$serial" shell 'cat /proc/sys/net/core/rmem_max' > adj-rf08-evidence/capture-backend/rmem-max-before.txt
+          adb -s "$serial" shell 'sysctl -w net.core.rmem_max=67108864'
+          adb -s "$serial" shell 'cat /proc/sys/net/core/rmem_max' > adj-rf08-evidence/capture-backend/rmem-max-after.txt
+          python3 - <<'PY'
+          import pathlib
+          src=pathlib.Path("scripts/capture_offline_case.sh").read_text()
+          old="$capture --immediate-mode -i any -p -s 0 -U -w"
+          assert src.count(old)==1
+          pathlib.Path("adj-rf08-evidence/capture-residual.sh").write_text(src.replace(old,"$capture -B 32768 --immediate-mode -i any -p -s 0 -U -w"))
+          PY
+          bash -n adj-rf08-evidence/capture-residual.sh
+          bash adj-rf08-evidence/capture-residual.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput adj-rf08-evidence/privacy-capture adj-rf08-evidence/capture-backend/command.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
