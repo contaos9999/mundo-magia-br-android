@@ -1,7 +1,7 @@
 name: ADJ-RF-08 API37 complementary evidence
 on:
   push:
-    branches: ['staging/adj-rf-08-api37-capture-only']
+    branches: ['staging/adj-rf-08-api37-buffered-capture']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   api37:
-    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-capture-only'
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-buffered-capture'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -32,7 +32,7 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="091277c2207743c3718ea59ec8989910cb6e8325","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="c5daacec14ab675e3ab5ae60fdcc41619a73fa43","unexpected parent")
           require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
@@ -220,18 +220,25 @@ jobs:
           serial="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
           [[ "$serial" =~ ^emulator-[0-9]+$ ]]
           bash scripts/prepare_offline_capture.sh "$serial" adj-rf08-evidence/capture-backend
-          # Use a dedicated copy; enlarge kernel buffer, retain full packets, all interfaces,
-          # both UID counter families, positive controls and mandatory zero-drop gate.
-          adb -s "$serial" shell tcpdump --help > adj-rf08-evidence/capture-backend/tcpdump-help.txt 2>&1 || true
-          adb -s "$serial" shell 'cat /proc/sys/net/core/rmem_max' > adj-rf08-evidence/capture-backend/rmem-max-before.txt
-          adb -s "$serial" shell 'sysctl -w net.core.rmem_max=67108864'
+          # Buffered TPACKET capture, full packets and all interfaces. Immediate mode
+          # forced per-packet delivery during background bursts (709/1838 drops).
+          # Do not use -U: drain the ring in batches and flush the file on SIGINT.
+          # Positive control, both UID families and zero-drop gate remain mandatory.
+          adb -s "$serial" shell 'sysctl -w net.core.rmem_max=134217728'
           adb -s "$serial" shell 'cat /proc/sys/net/core/rmem_max' > adj-rf08-evidence/capture-backend/rmem-max-after.txt
           python3 - <<'PY'
           import pathlib
           src=pathlib.Path("scripts/capture_offline_case.sh").read_text()
-          old="$capture --immediate-mode -i any -p -s 0 -U -w"
-          assert src.count(old)==1
-          pathlib.Path("adj-rf08-evidence/capture-residual.sh").write_text(src.replace(old,"$capture -B 32768 --immediate-mode -i any -p -s 0 -U -w"))
+          replacements=[
+              ("$capture --immediate-mode -i any -p -s 0 -U -w", "$capture -B 65536 -i any -p -s 0 -w"),
+              ("for i in $(seq 1 40); do", "for i in $(seq 1 40); do"),
+              ("stop control\ngrep -E", "sleep 3\nstop control\ngrep -E"),
+              ("grep -Eq '^0 packets? dropped by kernel' \"$out/control-capture-stats.txt\"\nuid_snapshot control", "uid_snapshot control\ngrep -Eq '^0 packets? dropped by kernel' \"$out/control-capture-stats.txt\" || { echo 'UNADJUDICATED: positive control capture dropped packets' >&2; exit 1; }")
+          ]
+          for old,new in replacements:
+              assert src.count(old)==1,old
+              src=src.replace(old,new)
+          pathlib.Path("adj-rf08-evidence/capture-residual.sh").write_text(src)
           PY
           bash -n adj-rf08-evidence/capture-residual.sh
           bash adj-rf08-evidence/capture-residual.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput adj-rf08-evidence/privacy-capture adj-rf08-evidence/capture-backend/command.txt
