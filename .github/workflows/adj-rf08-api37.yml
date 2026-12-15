@@ -1,7 +1,7 @@
 name: ADJ-RF-08 API37 complementary evidence
 on:
   push:
-    branches: ['staging/adj-rf-08-api37-espresso-recovery']
+    branches: ['staging/adj-rf-08-api37-signature-recovery']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   api37:
-    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-espresso-recovery'
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-signature-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -32,7 +32,7 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="5270e7e49168bba9e93c181a7709ef73878e5d1b","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="f8bd0cf6d3ecc28a9a9a6030b155f5415f65e984","unexpected parent")
           require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
@@ -144,14 +144,25 @@ jobs:
           bash scripts/run_gradle_checked.sh -I "$RUNNER_TEMP/mmbr-espresso.init.gradle" :app:dependencyInsight --configuration debugAndroidTestRuntimeClasspath --dependency androidx.test.espresso:espresso-core --no-daemon | tee adj-rf08-evidence/espresso-resolution.txt
           grep -Eq '^androidx.test.espresso:espresso-core:3[.]7[.]0([[:space:]]|$)' adj-rf08-evidence/espresso-resolution.txt
           bash scripts/run_gradle_checked.sh -I "$RUNNER_TEMP/mmbr-espresso.init.gradle" :app:assembleDebugAndroidTest --no-daemon
-          test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          # Only a disposable debug signature changes; the archived application payload is preserved byte-for-byte.
+          test_apk=app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          test -s "$test_apk" || { echo '::error::Expected test APK missing'; find app/build/outputs/apk -type f -name '*.apk' -print; exit 1; }
+          # Dedicated ephemeral laboratory key; never depend on AGP's default keystore path.
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          test -s "$HOME/.android/debug.keystore"
-          "$signer" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/mmbr-original-resigned.apk" .f19a-recovery-source/app/build/outputs/apk/debug/app-debug.apk
+          test -x "$signer" || { echo '::error::apksigner unavailable'; exit 1; }
+          key="$RUNNER_TEMP/mmbr-api37-lab.p12"
+          umask 077
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -keypass android -alias mmbrlab -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=MMBR API37 ephemeral laboratory'
+          test -s "$key"
+          "$signer" sign --ks "$key" --ks-key-alias mmbrlab --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/mmbr-original-resigned.apk" .f19a-recovery-source/app/build/outputs/apk/debug/app-debug.apk
+          "$signer" sign --ks "$key" --ks-key-alias mmbrlab --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/mmbr-test-resigned.apk" "$test_apk"
           "$signer" verify --print-certs "$RUNNER_TEMP/mmbr-original-resigned.apk" > adj-rf08-evidence/app-signature.txt
-          "$signer" verify --print-certs app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk > adj-rf08-evidence/test-signature.txt
-          cmp <(grep 'certificate SHA-256 digest:' adj-rf08-evidence/app-signature.txt) <(grep 'certificate SHA-256 digest:' adj-rf08-evidence/test-signature.txt)
+          "$signer" verify --print-certs "$RUNNER_TEMP/mmbr-test-resigned.apk" > adj-rf08-evidence/test-signature.txt
+          app_cert="$(grep 'certificate SHA-256 digest:' adj-rf08-evidence/app-signature.txt)"
+          test_cert="$(grep 'certificate SHA-256 digest:' adj-rf08-evidence/test-signature.txt)"
+          [[ "$app_cert" == "$test_cert" && "$app_cert" =~ [0-9a-fA-F]{64}$ ]] || { echo '::error::Laboratory certificates differ'; exit 1; }
+          mv "$RUNNER_TEMP/mmbr-test-resigned.apk" "$test_apk"
+          rm -f "$key"
+          echo 'Laboratory APK certificates verified'
           PYTHONPATH=scripts python3 - <<'PY'
           import collections,hashlib,json,os,pathlib,re,zipfile
           import f19a_rf_resume as old
