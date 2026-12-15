@@ -1,7 +1,7 @@
 name: ADJ-RF-08 API37 complementary evidence
 on:
   push:
-    branches: ['staging/adj-rf-08-api37-run']
+    branches: ['staging/adj-rf-08-api37-recovery']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   api37:
-    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-run'
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -32,7 +32,7 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="03e1dafc3bdecad5cb0b27f8e95b8e8b3e84f6ee","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="8e516e3b224a14c9c7b35ba47970ccd8e8bdaf9b","unexpected parent")
           require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
@@ -74,7 +74,26 @@ jobs:
           PY
       - uses: android-actions/setup-android@v4.0.3
       - name: Provision only API 37
-        run: bash scripts/prepare_android_emulator.sh 37
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! ldconfig -p | grep -F 'libpulse.so.0 ' >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libpulse0
+          fi
+          sdkmanager --list --channel=0 > adj-rf08-evidence/sdk-inventory.txt
+          image=''
+          for candidate in 'system-images;android-37.0;google_apis;x86_64' 'system-images;android-37;google_apis;x86_64'; do
+            if awk -F'|' -v p="$candidate" '{gsub(/^[ \t]+|[ \t]+$/,"",$1);if($1==p)found=1} END{exit !found}' adj-rf08-evidence/sdk-inventory.txt; then
+              image="$candidate"
+              break
+            fi
+          done
+          test -n "$image" || { echo '::error::No stable API37 Google APIs x86_64 image listed; no alternate API or instrumentation attempted'; exit 1; }
+          printf '%s\n' "$image" > adj-rf08-evidence/sdk-image.txt
+          sdkmanager --install emulator "$image" --channel=0
+          printf 'no\n' | avdmanager create avd --force --name mmbr_api37 --package "$image"
+          test -x "$ANDROID_HOME/emulator/emulator"
       - name: Ensure packaged capture utility
         run: |
           if ! command -v tcpdump >/dev/null; then
@@ -86,18 +105,34 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 37
-          target: google_apis
-          arch: x86_64
-          disable-animations: true
-          script: |
-            PYTHONPATH=scripts python3 -c 'import f19a_rf_resume as o, json, pathlib, subprocess, re; p=pathlib.Path("adj-rf08-evidence"); r=json.loads((p/"admission.json").read_text()); serials=re.findall(r"^(emulator-\d+)\s+device\s*$",subprocess.check_output(["adb","devices"],text=True),re.M); o.require(len(serials)==1,"emulator count"); a=["adb","-s",serials[0]]; o.require(subprocess.check_output(a+["shell","getprop","ro.build.version.sdk"],text=True).strip()=="37","wrong API"); o.require(o.sha(o.APP)==o.APP_SHA and o.sha(o.TEST)==o.TEST_SHA,"APK changed"); [subprocess.run(a+["install","-r","-t",str(x)],check=True,timeout=120) for x in (o.APP,o.TEST)]; f=p/"instrumentation.txt"; h=f.open("wb"); q=subprocess.run(a+["shell","am","instrument","-w","-r","-e","class",",".join(r["selectors"]),"br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner"],stdout=h,stderr=subprocess.STDOUT,timeout=1200); h.close(); o.require(q.returncode==0,"instrumentation failed"); passed=o.parse_instrumentation(f.read_text(errors="replace"),r["selectors"]); (p/"result.json").write_text(json.dumps({"status":"DIRECTED_PASS_NOT_CERTIFICATION","passed":passed,"logSha256":o.sha(f),"provenance":r},indent=2))'
-            serial="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
-            [[ "$serial" =~ ^emulator-[0-9]+$ ]]
-            bash scripts/prepare_offline_capture.sh "$serial" adj-rf08-evidence/capture-backend
-            bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput adj-rf08-evidence/privacy-capture adj-rf08-evidence/capture-backend/command.txt
+      - name: Boot exact API37 image and execute directed evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd mmbr_api37 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > adj-rf08-evidence/emulator.log 2>&1 &
+          emulator_pid=$!
+          trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$emulator_pid" 2>/dev/null || true' EXIT
+          timeout 300 adb -s emulator-5554 wait-for-device
+          booted=false
+          for i in $(seq 1 120); do
+            kill -0 "$emulator_pid"
+            if [[ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+              booted=true
+              break
+            fi
+            sleep 3
+          done
+          [[ "$booted" == true ]]
+          [[ "$(adb -s emulator-5554 shell getprop ro.build.version.sdk | tr -d '\r')" == 37 ]]
+          adb -s emulator-5554 shell getprop ro.build.fingerprint > adj-rf08-evidence/build-fingerprint.txt
+          adb -s emulator-5554 shell settings put global window_animation_scale 0
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0
+          adb -s emulator-5554 shell settings put global animator_duration_scale 0
+          PYTHONPATH=scripts python3 -c 'import f19a_rf_resume as o, json, pathlib, subprocess, re; p=pathlib.Path("adj-rf08-evidence"); r=json.loads((p/"admission.json").read_text()); serials=re.findall(r"^(emulator-\d+)\s+device\s*$",subprocess.check_output(["adb","devices"],text=True),re.M); o.require(len(serials)==1,"emulator count"); a=["adb","-s",serials[0]]; o.require(subprocess.check_output(a+["shell","getprop","ro.build.version.sdk"],text=True).strip()=="37","wrong API"); o.require(o.sha(o.APP)==o.APP_SHA and o.sha(o.TEST)==o.TEST_SHA,"APK changed"); [subprocess.run(a+["install","-r","-t",str(x)],check=True,timeout=120) for x in (o.APP,o.TEST)]; f=p/"instrumentation.txt"; h=f.open("wb"); q=subprocess.run(a+["shell","am","instrument","-w","-r","-e","class",",".join(r["selectors"]),"br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner"],stdout=h,stderr=subprocess.STDOUT,timeout=1200); h.close(); o.require(q.returncode==0,"instrumentation failed"); passed=o.parse_instrumentation(f.read_text(errors="replace"),r["selectors"]); (p/"result.json").write_text(json.dumps({"status":"DIRECTED_PASS_NOT_CERTIFICATION","passed":passed,"logSha256":o.sha(f),"provenance":r},indent=2))'
+          serial="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
+          [[ "$serial" =~ ^emulator-[0-9]+$ ]]
+          bash scripts/prepare_offline_capture.sh "$serial" adj-rf08-evidence/capture-backend
+          bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput adj-rf08-evidence/privacy-capture adj-rf08-evidence/capture-backend/command.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
