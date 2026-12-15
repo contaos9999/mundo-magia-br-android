@@ -19,6 +19,10 @@ ROOT=Path(__file__).resolve().parent.parent
 PARENT="c1a8820bbff925abcb0f088ac21857759deddf85"
 CANDIDATE="d3da33dffd63f6b4a71b90d331b598327b840f39"
 BASE="b7dd85228e6fb572dfffb7c5d895d962de80482d"
+PREVIOUS_RECOVERY="a2de393daeb4816f68dea5224c71d3e043fa0794"
+APPROVED_MAIN="17212e0b9694198260e0803186b7b4fdcce29669"
+APPROVED_MAIN_TREE="cdca4cef23ea2499eb664d7393f4c3ab39a1d3e8"
+PR31_HEAD="843fc43a40e9c5bc627ff144ebcfe32ad180f933"
 SOURCE_RUN=49436392567
 SOURCE_JOB=152174358278
 ARTIFACT=16831531933
@@ -46,22 +50,39 @@ def read(path):
     return json.loads(path.read_text())
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+def verify_main():
+    current=api("/git/ref/heads/main")["object"]["sha"]
+    require(current==APPROVED_MAIN,"main differs from adjudicated PR31 merge")
+    merged=api("/git/commits/"+APPROVED_MAIN)
+    require(merged["sha"]==APPROVED_MAIN and merged["tree"]["sha"]==APPROVED_MAIN_TREE
+            and [p["sha"] for p in merged["parents"]]==[BASE,PR31_HEAD]
+            and merged["verification"]["verified"] is True,"PR31 merge identity mismatch")
+    return current
 def review():
     head=original.git("rev-parse","HEAD")
     require(os.environ.get("GITHUB_REF")=="refs/heads/staging/f19a-rf-complementary-recovery-run",
             "inactive recovery branch")
-    require(head==os.environ["GITHUB_SHA"] and original.git("rev-parse","HEAD^")==PARENT,
+    require(head==os.environ["GITHUB_SHA"]
+            and original.git("rev-list","--parents","-n","1",head).split()==[head,PREVIOUS_RECOVERY]
+            and original.git("rev-list","--parents","-n","1",PREVIOUS_RECOVERY).split()==[PREVIOUS_RECOVERY,PARENT],
             "recovery ancestry mismatch")
+    require(set(original.git("diff","--name-only",PREVIOUS_RECOVERY,head).splitlines())==
+            {"scripts/f19a_rf_resume.py"},"unexpected base-guard correction delta")
     require(set(original.git("diff","--name-only",PARENT,head).splitlines())==
             {"scripts/f19a_rf_resume.py",".github/workflows/f19a-rf-complementary-recovery.yml"},
             "unexpected recovery delta")
-    require(api("/git/ref/heads/main")["object"]["sha"]==BASE,"main advanced")
+    current_main=verify_main()
     old=api("/issues/comments/7719644837")
     old_expected=("MMBR_F19A_DIRECTED_REVIEW_V1\ncandidate="+CANDIDATE+"\nharness="+PARENT+
                   "\ndecision=APPROVE_PUBLIC_DIRECTED_VALIDATION")
     def human(row):
         return row.get("user",{}).get("id")==180300690 and row["user"]["login"]=="Edivan5002" and not row.get("performed_via_github_app")
     require(human(old) and old["body"].rstrip("\n")==old_expected,"original review mismatch")
+    previous=api("/issues/comments/7721498973")
+    previous_expected=("MMBR_F19A_RECOVERY_REVIEW_V1\nsource="+PARENT+"\nrecovery="+PREVIOUS_RECOVERY+
+                       "\ndecision=APPROVE_ANDROID_ONLY_RECOVERY")
+    require(human(previous) and previous["body"].rstrip("\n")==previous_expected,
+            "previous recovery review mismatch")
     expected=("MMBR_F19A_RECOVERY_REVIEW_V1\nsource="+PARENT+"\nrecovery="+head+
               "\ndecision=APPROVE_ANDROID_ONLY_RECOVERY")
     matches=[]
@@ -71,9 +92,9 @@ def review():
         if len(rows)<100:break
     else:raise ValueError("incomplete reviewer inventory")
     require(len(matches)==1,"recovery review absent or ambiguous")
-    return head,matches[0]["id"]
+    return head,matches[0]["id"],current_main
 def prepare():
-    head,review_id=review()
+    head,review_id,current_main=review()
     run=api("/actions/runs/"+str(SOURCE_RUN))
     job=api("/actions/jobs/"+str(SOURCE_JOB))
     require(run["head_sha"]==PARENT and run["head_branch"]=="staging/f19a-rf-complementary-directed"
@@ -125,6 +146,7 @@ def prepare():
     write("resume.json",{
         "status":"AUTHENTICATED_APKS_AND_JVM_REUSED_ANDROID_NOT_YET_EXECUTED",
         "candidate":CANDIDATE,"sourceHarness":PARENT,"recoveryHead":head,"reviewComment":review_id,
+        "historicalBase":BASE,"approvedMain":current_main,"previousRecoveryReview":7721498973,
         "sourceRun":SOURCE_RUN,"sourceJob":SOURCE_JOB,"sourceArtifact":ARTIFACT,"sourceDigest":DIGEST,
         "appSha256":APP_SHA,"testSha256":TEST_SHA,"jvmXml":jvm,"androidSelectors":expected,
         "run":os.environ["GITHUB_RUN_ID"],"attempt":os.environ["GITHUB_RUN_ATTEMPT"],"api":35})
