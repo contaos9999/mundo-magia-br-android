@@ -15,6 +15,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: python3 scripts/test_ci_incremental.py
+      - run: MMB_SELECTIVE_PARENT=$(git rev-parse HEAD^) python3 scripts/test_ci_selective_evidence.py
       - run: python3 scripts/test_ci_scope.py
       - run: bash scripts/test_run_gradle_checked.sh
       - run: python3 scripts/test_ksp_recovery.py

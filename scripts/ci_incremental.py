@@ -94,7 +94,7 @@ def nonimpact(lab, paths):
     return lab in LABS and bool(paths) and set(paths) <= allowed
 def repo_name(value):
     return value.get("full_name") if isinstance(value, dict) else value
-def context(diagnostics=None, native=False):
+def context(diagnostics=None, native=False, routine=False):
     def refused(reason):
         if diagnostics is not None: diagnostics["reason"]=reason
         return None
@@ -109,7 +109,9 @@ def context(diagnostics=None, native=False):
                           ("feat/mmbr-phase05-essential", "feat/mmbr-phase03-transport"),
                           ("feat/mmbr-phase06-home", "feat/mmbr-phase03-transport"),
                       })
-    if event.get("action") != "synchronize" and not initial_native:
+    initial_routine = ((routine or native) and base.get("ref") == "main"
+                       and event.get("action") in {"opened", "reopened"})
+    if event.get("action") != "synchronize" and not initial_native and not initial_routine:
         return refused("ACTION_NOT_SYNCHRONIZE")
     if repo_name(head.get("repo")) != REPO or repo_name(base.get("repo")) != REPO:
         return refused("REPOSITORY_MISMATCH")
@@ -212,6 +214,14 @@ def material_jobs(lab, jobs):
     if len(by_name) != len(jobs) or not all(
         name in by_name and by_name[name].get("conclusion") == "success" for name in required):
         return False
+    if lab == "android":
+        # A lightweight API verification is not an original material producer.
+        for j in jobs:
+            if j["name"].startswith("android-instrumented (") and any(
+                s.get("name")=="Resolve authenticated API evidence" for s in j.get("steps",[])):
+                if not any(s.get("name")=="Run reactivecircus/android-emulator-runner@v2"
+                           and s.get("conclusion")=="success" for s in j["steps"]):
+                    return False
     if lab == "historical-upgrade":
         pairs=json.loads(Path("docs/auditoria/historical_versions.json").read_text())["pairs"]
         expected={"upgrade ("+", ".join((p["id"],p["from"],p["to"],str(p["schema"])))+")" for p in pairs}
@@ -950,7 +960,9 @@ def route(lab):
     try:
         ctx = context()
         if ctx and ctx[2] == "main" and lab == "android":
-            decision.update(reason="MAIN_REQUIRED_ANDROID_EXECUTION",head=ctx[3],base=ctx[4])
+            # The build check and current signed-media audit remain mandatory.
+            # Each API now independently verifies original material evidence.
+            decision.update(reason="MAIN_REQUIRED_BUILD_AND_API_PROVENANCE",head=ctx[3],base=ctx[4])
         elif ctx and retry_material_failure(lab):
             decision.update(reason="MATERIAL_RETRY_REQUIRED",head=ctx[3],base=ctx[4])
         elif ctx:

@@ -58,12 +58,14 @@ if signed is not None:
     tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=ROOT, text=True).strip()
     pem = os.environ["MMB_PRIVATE_MEDIA_PRODUCER_PEM"].encode("ascii")
 all_observations=collections.defaultdict(list)
+equivalents = provenance.get("equivalentApis", {}) if provenance else {}
 for artifact,(stage,api) in environments.items():
     folder=source/artifact
     candidates=list(folder.rglob("case-evidence-"+stage+".json"))
     assert len(candidates)==1, f"Missing/duplicate {artifact}"
     receipt=json.loads(candidates[0].read_text())
     assert (receipt["stage"],receipt["api"])==(stage,api)
+    assert receipt.get("publicXmlSource") == equivalents.get(api), "Unverified historical API marker"
     verified_attempt=receipt_attempt(provenance,identity,artifact,stage,api) if provenance is not None else attempt
     assert (receipt["head"],receipt["baseSha"],receipt["testedCheckout"],receipt["eventSha"],receipt["run"],receipt["attempt"])==(head,base,checkout,checkout,run,verified_attempt)
     assert not receipt["missing"] and not receipt["nonpassing"]
@@ -102,7 +104,10 @@ for artifact,(stage,api) in environments.items():
             for obs in b["observations"]:
                 assert obs["result"]=="PASS"
                 assert ((b["classname"],b["method"]),"PASS") in xmls.get(obs["sha256"],set()), f"XML proof missing: {k}"
-            all_observations[cid].append({"environment":artifact,"binding":by_key[k],"observations":b["observations"]})
+            observation={"environment":artifact,"binding":by_key[k],"observations":b["observations"]}
+            if api in equivalents and (b["classname"],b["method"]) not in ROUTINE_MEDIA_METHODS:
+                observation["historicalSource"]=equivalents[api]
+            all_observations[cid].append(observation)
     assert seen=={k for k in by_key if k[1]==stage}
 rows=[]
 for cid,c in canonical.items():
@@ -113,7 +118,7 @@ for cid,c in canonical.items():
     if cid in rules_by_case and os.environ.get("GITHUB_ACTIONS")=="true":
         required={"case-evidence-android-"+api for api in rules_by_case[cid]["requiredApis"]}
         actual={e["environment"] for e in evidence if e["binding"]["coverage"]=="COMPLETE"}
-        if actual==required: material="PASS"
+        if actual==required and not any("historicalSource" in e for e in evidence): material="PASS"
     rows.append({"caseId":cid,"trace":c["Rastreio"],"version":c["Versão"],"type":c["Tipo"],"criterion":c["Procedimento / resultado esperado"],"environment":c["Ambiente"],"candidate":t["Código/teste candidato"],"gap":t["Lacuna"],"automatedEvidence":"COMPLETE_PASS" if material=="PASS" else "PARTIAL_PASS" if evidence else "NO_MAPPED_EXECUTION","materialVerdict":material,"observations":evidence})
 report={"head":head,"base":base,"testedCheckout":checkout,"run":run,"attempt":attempt,"caseCount":len(rows),"partialCases":sum(bool(r["observations"]) for r in rows),"materialPass":sum(r["materialVerdict"]=="PASS" for r in rows),"materialPending":sum(r["materialVerdict"]=="PENDING" for r in rows),"cases":rows}
 report["dedicatedPhase02Evidence"]={"status":"SEPARATE_ADJUDICATION_REQUIRED","bindingCount":len(special),"manifestSha256":hashlib.sha256((ROOT/"docs/auditoria/phase02_dedicated_bindings.json").read_bytes()).hexdigest(),"bindings":[{"caseId":b["caseId"],"classname":b["classname"],"method":b["method"],"route":b["executionRoute"],"referenceStatus":b["receiptStatus"],"applicability":"HISTORICAL" if b["executionRoute"] in binding_revision()["historicalDedicatedRoutes"] else "CURRENT","materialVerdict":"PENDING"} for b in special]}
@@ -121,5 +126,9 @@ report["bindingRevision"] = binding_revision()["revision"]
 if public_only:
     report["mediaEvidence"] = "SEPARATE_PR_CERTIFICATION_REQUIRED"
 if provenance is not None: report["producerProvenance"]=provenance
+if equivalents:
+    report["historicalEquivalentApis"]=sorted(equivalents)
+    report["historicalEquivalentCases"]=[r["caseId"] for r in rows if any(
+        "historicalSource" in e for e in r["observations"])]
 output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
 print("Validated 257 original cases:",report["partialCases"],"with authenticated XML links;",report["materialPass"],"material PASS;",report["materialPending"],"pending material adjudication.")

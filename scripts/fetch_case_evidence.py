@@ -171,6 +171,21 @@ def fetch(get, destination, identity, repo_id):
             extract(archive, destination / name)
             records[name] = {"job": job["name"], "jobId": job["id"], "attempt": str(job["run_attempt"]), "artifactId": identifier, "digest": digest}
     manifest = {**identity, "artifacts": records}
+    # Recheck the original ZIP and source run independently of the API job.
+    equivalents = {}
+    for api_level in (31, 33, 34, 35):
+        name = f"case-evidence-android-{api_level}"
+        job = selected[f"android-instrumented ({api_level})"]
+        if any(s.get("name") == "Resolve authenticated API evidence" for s in job.get("steps", [])):
+            from ci_selective_evidence import audit_api
+            receipts = list((destination / name).rglob("case-evidence-android.json"))
+            require(len(receipts) == 1, "Missing API receipt")
+            result = audit_api(get, api_level, json.loads(receipts[0].read_text()), job,
+                               destination / f"android-test-results-{api_level}")
+            if result is not None:
+                equivalents[str(api_level)] = result
+    if equivalents:
+        manifest["equivalentApis"] = equivalents
     (destination / "producer-provenance.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
 

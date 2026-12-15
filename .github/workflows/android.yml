@@ -45,6 +45,7 @@ jobs:
         run: |
           python3 scripts/test_ci_incremental.py
           python3 scripts/test_ci_material_inputs.py
+          python3 scripts/test_ci_selective_evidence.py
           python3 scripts/ci_incremental.py route android
       - id: select
         env:
@@ -344,22 +345,30 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Resolve authenticated API evidence
+        id: api-reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_selective_evidence.py android ${{ matrix.api }}
       - uses: actions/setup-java@v4
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         with:
           distribution: temurin
           java-version: '17'
       - name: Determine exact public KSP cache namespace
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         id: public-ksp-scope
         run: python3 scripts/ci_public_ksp_cache.py
       - name: Restore only exact public KSP bytes (optional, never evidence)
         id: public-ksp-restore
-        if: ${{ steps.public-ksp-scope.outputs.eligible == 'true' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && (steps.public-ksp-scope.outputs.eligible == 'true') }}
         continue-on-error: true
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/mmb-public-ksp
           key: ${{ steps.public-ksp-scope.outputs.key }}
       - name: Enable verification-only KSP recovery
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         shell: bash
         env:
           EXACT_KSP_CACHE: ${{ steps.public-ksp-restore.outputs.cache-hit }}
@@ -370,7 +379,7 @@ jobs:
           fi
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
-        if: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && (env.MMB_TRUSTED_ANDROID_CACHE == 'true') }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -380,11 +389,11 @@ jobs:
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && '-utp-v1' || '' }}
           fail-on-cache-miss: ${{ (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
       - name: Reject missing or non-exact PR23 instrumentation cache
-        if: ${{ (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true') }}
         run: exit 1
       - name: Restore exact candidate build cache if phase UTP cache is absent
         id: base-deps
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true') }}
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -394,36 +403,42 @@ jobs:
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
           fail-on-cache-miss: true
       - uses: gradle/actions/setup-gradle@v4
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         with:
           gradle-version: '8.9'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
       - name: Restore canonical PIN native artifact from the build job
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         uses: actions/download-artifact@v4
         with:
           name: pin-native-canonical
           path: ${{ runner.temp }}/mmb-pin-native
       - name: Verify and bind the exact native artifact
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         run: python3 scripts/prepare_pin_kdf_ci.py downloaded
       - name: Enable KVM
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: actions/download-artifact@v4
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         with:
           name: canonical-narration-assets
           path: ${{ runner.temp }}/mmb-voice
       - name: Verify the current build narration artifact
-        if: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         shell: bash
         run: |
           set -euo pipefail
           (cd "$RUNNER_TEMP/mmb-voice" && sha256sum -c SHA256SUMS)
       - name: Resolve the known UTP dependency before starting phase instrumentation
-        if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && (matrix.api == 35 || steps.shared-deps.outputs.cache-hit != 'true')) || ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && matrix.api == 35) }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && (matrix.api == 35 || steps.shared-deps.outputs.cache-hit != 'true')) || ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && matrix.api == 35)) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -463,9 +478,11 @@ jobs:
             bash scripts/run_gradle_checked.sh "${args[@]}"
           fi
       - name: Provision Android emulator before any instrumentation
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         shell: bash
         run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@v2
+        if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         env:
           MMB_GRADLE_OFFLINE: ${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}
           MMB_NARRATION_DIR: ${{ hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '' && format('{0}/mmb-voice', runner.temp) || '' }}
@@ -524,7 +541,7 @@ jobs:
           path: app/build/outputs/androidTest-results/connected/
           if-no-files-found: warn
       - name: Publish instrumented Gradle dependency cache after successful API 35 tests
-        if: ${{ success() && matrix.api == 35 && env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
+        if: ${{ steps.api-reuse.outputs.execute == 'true' && (success() && matrix.api == 35 && env.MMB_TRUSTED_ANDROID_CACHE == 'true') }}
         uses: actions/cache/save@v4
         with:
           path: |
@@ -545,6 +562,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Impedir certificação se qualquer job produtor não passou
         env:
