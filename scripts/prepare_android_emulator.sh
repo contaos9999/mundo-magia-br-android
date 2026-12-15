@@ -2,7 +2,7 @@
 # Bounded SDK provisioning, never rerun instrumentation or relax a test.
 set -euo pipefail
 api="${1:?Android API required}"
-[[ "$api" =~ ^(31|33|34|35)$ ]]
+[[ "$api" =~ ^(31|33|34|35|37)$ ]]
 : "${ANDROID_HOME:?Android SDK location required}"
 # The QEMU launcher needs the host PulseAudio runtime even for headless CI.
 # Install only when missing; never execute the emulator before checking it.
