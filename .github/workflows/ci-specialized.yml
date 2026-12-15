@@ -25,6 +25,27 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Restore administrator-pinned receipt verifier for preflight
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed receipt before any material producer
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MMB_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_OPENCASTER_RECEIPT_POLICY: ${{ vars.MMB_OPENCASTER_RECEIPT_POLICY }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out "$RUNNER_TEMP/mmbr-private-preflight.json"
       - run: python3 scripts/test_ci_incremental.py
       - run: python3 scripts/test_ci_material_inputs.py
       - run: mkdir -p ci-impact
@@ -57,7 +78,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - run: |
-          echo "::error::Equivalent material execution still active; no duplicate laboratory started."
+          echo "::error::Equivalent proof pending, active or unavailable; no duplicate laboratory started."
           exit 1
   matter-android-sdk:
     needs: scope

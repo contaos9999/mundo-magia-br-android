@@ -27,6 +27,27 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Restore administrator-pinned receipt verifier for preflight
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+          path: .mmbr-trusted-verifier
+          persist-credentials: false
+      - name: Verify signed receipt before any material producer
+        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
+        env:
+          MMB_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MMB_PR_BASE: ${{ github.event.pull_request.base.sha }}
+          MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
+          MMB_OPENCASTER_RECEIPT_POLICY: ${{ vars.MMB_OPENCASTER_RECEIPT_POLICY }}
+          MMB_PRIVATE_MEDIA_VERIFIER_SHA: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
+          python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out "$RUNNER_TEMP/mmbr-private-preflight.json"
       - name: Test conservative routing
         run: python3 scripts/test_ci_scope.py
       - name: Test evidence provenance and selective reexecution
@@ -78,7 +99,7 @@ jobs:
           exit 1
   build:
     needs: ci-scope
-    if: ${{ !cancelled() && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}
+    if: ${{ !cancelled() && needs.ci-scope.result == 'success' && !(github.event_name == 'pull_request' && github.event.pull_request.base.ref != 'main' && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.repo.full_name == github.repository && !contains(github.event.pull_request.labels.*.name, 'ci:full') && needs.ci-scope.result == 'success' && needs.ci-scope.outputs.run_android == 'false') }}
     runs-on: ubuntu-24.04
     outputs:
       material: ${{ steps.build-reuse.outputs.execute }}

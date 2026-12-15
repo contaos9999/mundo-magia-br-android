@@ -17,6 +17,7 @@ from urllib.parse import urlencode
 
 from ci_incremental import context, git, is_ancestor, changes, checkout_from_log, REPO, SHA
 from ci_material_inputs import split_recipe, ROUTING
+from ci_private_media_equivalence import CONTROL_PATHS
 from fetch_case_evidence import (client, require, time, signature, artifact_ids,
                                  verify_archive, extract)
 
@@ -41,7 +42,7 @@ MATERIAL_NATIVE = (
 )
 # Exact routing/evidence paths only; actual app, tests, dependencies, recipes,
 # manifests, bindings and unrecognized paths remain material.
-API_CONTROL = ROUTING | frozenset({
+API_CONTROL = ROUTING | CONTROL_PATHS | frozenset({
     API_WORKFLOW, NATIVE_WORKFLOW, "README.md", "docs/auditoria/AUDITORIA_FASE_01.md",
     "scripts/ci_selective_evidence.py", "scripts/test_ci_selective_evidence.py",
     "scripts/fetch_case_evidence.py", "scripts/collect_case_evidence.py",
@@ -81,6 +82,7 @@ def api_recipe(raw):
         result.extend(strip_route_condition(block, "api-reuse"))
     # Normalize only the exact routing wrappers, not actual build/test commands.
     build_header, build_blocks = step_blocks(jobs["build"])
+    build_header = [line.replace("!cancelled() && needs.ci-scope.result == 'success' && !(", "!cancelled() && !(") if line.startswith("    if: ") else line for line in build_header]
     build_header = [line for line in build_header if line not in (
         "    outputs:",
         "      material: " + EXPR + "steps.build-reuse.outputs.execute }}",

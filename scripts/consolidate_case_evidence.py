@@ -84,8 +84,10 @@ for artifact,(stage,api) in environments.items():
             result="FAIL" if t.find("failure") is not None or t.find("error") is not None else "SKIPPED" if t.find("skipped") is not None else "PASS"
             xmls.setdefault(digest,set()).add((ident,result))
             observed_status[ident].append(result)
+    verified_signed={}
     if signed is not None and stage == "android":
-        for ident, obs in signed_routine_observations(signed, pem, head, base, tree, int(api)).items():
+        verified_signed=signed_routine_observations(signed, pem, head, base, tree, int(api))
+        for ident, obs in verified_signed.items():
             assert ident not in observed_status, "Duplicate signed/public observation"
             observed_status[ident] = ["PASS"]
             xmls.setdefault(obs["sha256"], set()).add((ident, "PASS"))
@@ -109,6 +111,11 @@ for artifact,(stage,api) in environments.items():
             observation={"environment":artifact,"binding":by_key[k],"observations":b["observations"]}
             if api in equivalents and (b["classname"],b["method"]) not in ROUTINE_MEDIA_METHODS:
                 observation["historicalSource"]=equivalents[api]
+            signed_observation=verified_signed.get((b["classname"],b["method"]))
+            if signed_observation is not None:
+                assert b["observations"]==[signed_observation], "Signed observation was changed"
+                if signed_observation.get("historicalSource"):
+                    observation["historicalSource"]=signed_observation["historicalSource"]
             if stage == "jvm" and jvm_equivalent:
                 observation["historicalSource"]=jvm_equivalent
             all_observations[cid].append(observation)
@@ -130,7 +137,11 @@ report["bindingRevision"] = binding_revision()["revision"]
 if public_only:
     report["mediaEvidence"] = "SEPARATE_PR_CERTIFICATION_REQUIRED"
 if provenance is not None: report["producerProvenance"]=provenance
-if equivalents or jvm_equivalent:
+from ci_private_media_equivalence import historical_marker
+media_equivalence=historical_marker(signed) if signed is not None else None
+if media_equivalence:
+    report["historicalMediaEquivalence"]=media_equivalence
+if equivalents or jvm_equivalent or media_equivalence:
     report["historicalEquivalentApis"]=sorted(equivalents)
     report["historicalEquivalentJvm"]=bool(jvm_equivalent)
     report["historicalEquivalentCases"]=[r["caseId"] for r in rows if any(

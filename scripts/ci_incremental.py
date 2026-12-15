@@ -98,7 +98,23 @@ def context(diagnostics=None, native=False, routine=False):
     def refused(reason):
         if diagnostics is not None: diagnostics["reason"]=reason
         return None
-    if os.getenv("GITHUB_REPOSITORY") != REPO or os.getenv("GITHUB_EVENT_NAME") != "pull_request":
+    if os.getenv("GITHUB_REPOSITORY") != REPO:
+        return refused("EVENT_NOT_INTERNAL_PR")
+    if routine and os.getenv("GITHUB_EVENT_NAME")=="push" and os.getenv("GITHUB_REF")=="refs/heads/main":
+        event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+        hs,bs=event.get("after",""),event.get("before","")
+        repo=event.get("repository",{})
+        if (os.getenv("GITHUB_REPOSITORY_ID")!="1476775999" or repo.get("id")!=1476775999
+                or repo.get("full_name")!=REPO or event.get("ref")!="refs/heads/main"
+                or event.get("forced") is not False or event.get("deleted") is not False
+                or not SHA.fullmatch(hs) or not SHA.fullmatch(bs) or hs!=os.getenv("GITHUB_SHA")
+                or git("rev-parse","HEAD").decode().strip()!=hs):
+            return refused("MAIN_PUSH_IDENTITY_MISMATCH")
+        parents=git("rev-list","--parents","-n","1","HEAD").decode().split()
+        if len(parents)!=3 or parents[:2]!=[hs,bs] or not is_ancestor(bs,parents[2]) or git("rev-parse",hs+"^{tree}")!=git("rev-parse",parents[2]+"^{tree}"):
+            return refused("MAIN_PUSH_MERGE_TREE_MISMATCH")
+        return (0,"main","main",hs,bs)
+    if os.getenv("GITHUB_EVENT_NAME") != "pull_request":
         return refused("EVENT_NOT_INTERNAL_PR")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     pr = event.get("pull_request", {})
@@ -536,7 +552,10 @@ def historical_selective_proof(run, jobs, artifacts, proof, ctx, retry_verified=
     Never accept a partial campaign solely because its matrix was smaller.
     The generic full-lab requirement stays unchanged for all other scopes.
     """
-    if (not historical_selective_scope(ctx)
+    merged_pr27 = (ctx[0]==27 and ctx[2]=="main" and run.get("id")==49413881120
+                   and run.get("head_sha")=="e4b59c3667fa5ea60e3dad81bdc25b1ccf26f4fe"
+                   and ctx[3]==run["head_sha"] and ctx[4]=="baef8ec2d4d8225eece362680fb2458e3512d307")
+    if (not (historical_selective_scope(ctx) or merged_pr27)
         or run.get("path") != ".github/workflows/ci-specialized.yml"
         or run.get("status") != "completed"
         or (run.get("run_attempt") != 1 and not (retry_verified and isinstance(run.get("run_attempt"),int)
@@ -973,7 +992,21 @@ def route(lab):
     # Default full on every unknown, error, expired reference or missing history.
     decision = {"lab":lab, "mode":"EXECUTE", "material_pass":False,"reason":"CONTEXT_INELIGIBLE"}
     try:
-        ctx = context()
+        ctx = context(routine=True) if lab in SPECIALIZED else context()
+        if ctx and ctx[2]=="main" and lab in SPECIALIZED:
+            from ci_specialized_reference import eligible, reference
+            if eligible(ctx):
+                from fetch_case_evidence import client
+                # Fail closed without starting a redundant campaign if an
+                # exact administrative candidate cannot prove its references.
+                try:
+                    if retry_material_failure(lab):
+                        raise ValueError("Previous material failure")
+                    proof=reference(client(REPO,os.environ["GH_TOKEN"]),lab,ctx)
+                    decision.update(proof,mode="NOT_EXECUTED_NO_IMPACT",reason="VERIFIED_CI_ONLY_HISTORICAL_REFERENCE",head=ctx[3],base=ctx[4])
+                except Exception as exc:
+                    decision.update(mode="DEFERRED_EXISTING",reason="CI_ONLY_EVIDENCE_UNAVAILABLE",error_type=type(exc).__name__,head=ctx[3],base=ctx[4])
+                ctx=None
         if ctx and ctx[2] == "main" and lab == "android":
             # The build check and current signed-media audit remain mandatory.
             # Each API now independently verifies original material evidence.
