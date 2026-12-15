@@ -75,12 +75,21 @@ class VirtualCasterTransport(private val registry:DriverRegistry=DriverRegistry.
         }
         return VirtualCompletion.COMPLETED
     }
+    /** Same typed delivery contract as the physical notification boundary, never REAL. */
+    fun deliverFrame(epoch:Long,bytes:ByteArray,now:Long,consumer:CasterSensorConsumer):Boolean {
+        val d=driver?:return false
+        if(epoch!=connection||!subscribed||now<lastTime)return false
+        return CasterSensorDelivery.deliver(d,bytes,CasterProtocol.MAX_ATTRIBUTE_BYTES,Source.SIMULATED,
+            epoch,now,CasterSensorConsumer { event ->
+                lastTime=event.receivedAtMs
+                consumer.receive(event)
+            }) { report -> report !is CasterReport.Imu || imu }
+    }
     fun frame(epoch:Long,bytes:ByteArray,now:Long):VirtualCasterObservation? {
-        val d=driver?:return null
-        if(epoch!=connection||!subscribed||now<lastTime)return null
-        val report=d.decode(bytes)?:return null
-        if(report is CasterReport.Imu&&!imu)return null
-        lastTime=now
-        return VirtualCasterObservation(connection,report)
+        var observation:VirtualCasterObservation?=null
+        deliverFrame(epoch,bytes,now,CasterSensorConsumer { event ->
+            observation=VirtualCasterObservation(event.connection,event.report)
+        })
+        return observation
     }
 }

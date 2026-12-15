@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "campaign": "MMBR-F19A-RF-COMPLEMENTAR-01",
+  "status": "IMPLEMENTED_SOURCE_CHECKED_NOT_COMPILED_NOT_RUN",
+  "mainBaseline": "b7dd85228e6fb572dfffb7c5d895d962de80482d",
+  "mainBaselineTree": "e6bbd8bd766c9ccad8ca9d12bb4763201b0b07c0",
+  "planningParent": "3aa6808b8e31c03d948a44ad7d72131346541d16",
+  "planningDocument": "docs/auditoria/F19A_CAMPANHA_RF_COMPLEMENTAR_01.md",
+  "previousApprovalComment": 7718756446,
+  "proposedAdditionalReview": [
+    "RF-27-02",
+    "RF-32-02",
+    "RF-37-01"
+  ],
+  "publicInitialApi": 35,
+  "publicSelectors": [
+    {
+      "block": "C01",
+      "rf": [
+        "RF-08-01"
+      ],
+      "selector": "br.com.mundomagia.app.F19AComplementaryJourneyTest#virtualBotAutomaticallyPlaysItsOwnTurn",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/F19AComplementaryJourneyTest.kt",
+      "blob": "6d1ff3c07d7b03165371a005a4a66dd317c4c437",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    },
+    {
+      "block": "C02",
+      "rf": [
+        "RF-09-01",
+        "RF-09-02"
+      ],
+      "selector": "br.com.mundomagia.app.F19AComplementaryJourneyTest#memoryChallengeResumesAfterGestureRejection",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/F19AComplementaryJourneyTest.kt",
+      "blob": "6d1ff3c07d7b03165371a005a4a66dd317c4c437",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    },
+    {
+      "block": "C02",
+      "rf": [
+        "RF-09-01",
+        "RF-09-02"
+      ],
+      "selector": "br.com.mundomagia.app.F19AComplementaryJourneyTest#masterChallengeResumesAfterGestureRejection",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/F19AComplementaryJourneyTest.kt",
+      "blob": "6d1ff3c07d7b03165371a005a4a66dd317c4c437",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    },
+    {
+      "block": "C03",
+      "rf": [
+        "RF-18-01"
+      ],
+      "selector": "br.com.mundomagia.app.F19AComplementaryJourneyTest#adventureGestureAdvancesOnlyTheSelectedNarratedBranch",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/F19AComplementaryJourneyTest.kt",
+      "blob": "6d1ff3c07d7b03165371a005a4a66dd317c4c437",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    },
+    {
+      "block": "C04",
+      "rf": [
+        "RF-20-02"
+      ],
+      "selector": "br.com.mundomagia.app.MainNavigationTest#arSafetyInstructionsAreVisibleBeforeCameraUse",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt",
+      "blob": "d76b82e14b0908155a563cf102fd8daee484687b",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    },
+    {
+      "block": "C05",
+      "rf": [
+        "RF-34-02"
+      ],
+      "selector": "br.com.mundomagia.app.MainNavigationTest#diagnosticExportRequiresExplicitConfirmationAndCanCancel",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt",
+      "blob": "d76b82e14b0908155a563cf102fd8daee484687b",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    },
+    {
+      "block": "C06",
+      "rf": [
+        "RF-36-01"
+      ],
+      "selector": "br.com.mundomagia.app.CasterLabMaterialTest#sameSensorFixturesReachSharedConsumerWithoutChangingOrigin",
+      "source": "app/src/androidTest/java/br/com/mundomagia/app/CasterLabMaterialTest.kt",
+      "blob": "a578830fa2a3c221b70d26757e2eca5221dededd",
+      "visibility": "PUBLIC",
+      "sourceDeclarationVerified": true
+    }
+  ],
+  "privateConditionalSelectors": [
+    {
+      "block": "C03",
+      "rf": [
+        "RF-18-01"
+      ],
+      "selector": "br.com.mundomagia.app.F19AAdventureNarrationMaterialTest#actualPackagedNodeNarrationFollowsGestureBranch",
+      "source": "app/src/narrationAndroidTest/java/br/com/mundomagia/app/F19AAdventureNarrationMaterialTest.kt",
+      "blob": "31b091a0efb1cca255398d3101122784e2cb3eef",
+      "visibility": "PRIVATE_CONDITIONAL",
+      "sourceDeclarationVerified": true
+    }
+  ],
+  "publicRunnerArgument": "br.com.mundomagia.app.F19AComplementaryJourneyTest#virtualBotAutomaticallyPlaysItsOwnTurn,br.com.mundomagia.app.F19AComplementaryJourneyTest#memoryChallengeResumesAfterGestureRejection,br.com.mundomagia.app.F19AComplementaryJourneyTest#masterChallengeResumesAfterGestureRejection,br.com.mundomagia.app.F19AComplementaryJourneyTest#adventureGestureAdvancesOnlyTheSelectedNarratedBranch,br.com.mundomagia.app.MainNavigationTest#arSafetyInstructionsAreVisibleBeforeCameraUse,br.com.mundomagia.app.MainNavigationTest#diagnosticExportRequiresExplicitConfirmationAndCanCancel,br.com.mundomagia.app.CasterLabMaterialTest#sameSensorFixturesReachSharedConsumerWithoutChangingOrigin",
+  "privateRunnerArgument": "br.com.mundomagia.app.F19AAdventureNarrationMaterialTest#actualPackagedNodeNarrationFollowsGestureBranch",
+  "productionDelta": [
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/CasterSensorDelivery.kt",
+      "blob": "99b5df233d94b98111404e013c3a220e8b760571"
+    },
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/VirtualCasterTransport.kt",
+      "blob": "b667e05c9ad765cb073d092d92fc2aae6d20a2dc"
+    },
+    {
+      "path": "app/src/main/java/br/com/mundomagia/app/CasterLab.kt",
+      "blob": "5986d0bae5cbab52f78d192da1e16cde57210606"
+    }
+  ],
+  "evidenceLimits": [
+    "Source declaration check only. No Kotlin/Gradle compilation, instrumentation, test discovery from a compiled APK or PASS claimed.",
+    "C01-C03 use the actual panels in a disposable Compose host with Room; no physical equipment. C02 uses two methods to avoid artificially crediting prerequisite rounds.",
+    "C04 opens the real native SpatialArActivity before camera use and observes the real warning in the main UI; does not request camera or ARCore.",
+    "C05 intercepts only the external document picker result with Instrumentation.ActivityMonitor and disposable target-owned MediaStore URI; real MainActivity click/confirmation/cancellation/writer are exercised. Native DocumentsUI navigation and lifecycle across a genuine picker remain distinct.",
+    "C03 private method is source-set conditional on mmbNarrationDir; previous P03 media must be preserved and equivalence reviewed against the eventual candidate. No audio generation or new private access.",
+    "C06 common typed synchronous CasterSensorConsumer receives CasterSensorEvent with source, epoch, timestamp, version and report; virtual delivery fixed SIMULATED, physical boundary fixed REAL behind existing protected GATT gates; no grant/physical effect from report. Actual GATT consumer is tested with existing fixture link, not physical wand.",
+    "C06 production delta requires impact review before execution. Existing gates and affected regression cases may mandate additional directed methods or API coverage. Do not credit current selectors as already passing or reuse a prior test APK containing no new methods.",
+    "No automatic dispatch, no full campaign or unrelated build; compile/verify source first only when approved; verify exact compiled method discovery before any instrumented run. Preserve original policy and privacy boundary.",
+    "Three equivalence proposals still require independent decision; fourteen previously approved unchanged; F19A not closed."
+  ],
+  "selectorsCheckedBy": "exact class/package and @Test method declaration against read-back blob; no APK discovery",
+  "next": "independent review of grouped delta, compile only required artifacts under budget, authenticate method discovery, then execute exact directed allowlist; include affected C06 regression only when justified"
+}

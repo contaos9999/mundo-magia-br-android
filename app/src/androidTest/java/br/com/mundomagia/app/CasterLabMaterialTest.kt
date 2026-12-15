@@ -68,6 +68,97 @@ class CasterLabMaterialTest {
         fail("Tempo excedido aguardando transição do laboratório")
     }
 
+    /** Both actual app GATT consumer (fixture link) and simulator consume the same raw sequence.
+     * No Bluetooth hardware or real-world action is claimed. */
+    @Test fun sameSensorFixturesReachSharedConsumerWithoutChangingOrigin() = onMain {
+        val fixture=Fixture()
+        val link=Link()
+        val virtual=VirtualCasterTransport()
+        val capture=IndexedImuCapture()
+        val observations=mutableListOf<CasterSensorEvent>()
+        var contacts=false
+        val sink=CasterSensorConsumer { event ->
+            assertEquals(Source.SIMULATED,event.source)
+            assertEquals(1,event.schemaVersion)
+            assertEquals(virtual.connection,event.connection)
+            observations.add(event)
+            when(val report=event.report){
+                is CasterReport.Touch -> contacts=report.all
+                is CasterReport.Imu -> capture.append(report,contacts,event.receivedAtMs)
+                else -> error("Unexpected fixture event")
+            }
+        }
+        fun packet(index:Int):ByteArray {
+            val buffer=java.nio.ByteBuffer.allocate(4+12*12).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            buffer.put(0x2c.toByte()).putShort(index.toShort()).put(12.toByte())
+            repeat(12){ for(value in listOf(3,-7,4,0,0,1000)) buffer.putShort(value.toShort()) }
+            return buffer.array()
+        }
+        fun action(action:LabAction,time:Long){
+            assertTrue(virtual.submit(action,time,0))
+            assertEquals(VirtualCompletion.COMPLETED,virtual.advance(time))
+        }
+        try {
+            fixture.bind(link,235)
+            val lab=fixture.lab
+            assertTrue(virtual.connect(CasterKind.WAND))
+            action(LabAction.SUBSCRIBE,SystemClock.elapsedRealtime())
+            val touch=byteArrayOf(0x10,15)
+            val at=SystemClock.elapsedRealtime()
+            lab.onNotification(link,touch,at)
+            assertTrue(virtual.deliverFrame(virtual.connection,touch,at,sink))
+            assertTrue(lab.beginExample())
+            lab.onWritten(link,true)
+            action(LabAction.IMU_START,SystemClock.elapsedRealtime())
+            repeat(3){ i ->
+                SystemClock.sleep(120)
+                val time=SystemClock.elapsedRealtime()
+                val bytes=packet(i*12)
+                lab.onNotification(link,bytes,time)
+                assertTrue(virtual.deliverFrame(virtual.connection,bytes,time,sink))
+                assertEquals((i+1)*12,lab.capturedCount)
+                assertEquals(lab.capturedCount,capture.count())
+                assertEquals(time,observations.last().receivedAtMs)
+            }
+            val realFixture=checkNotNull(lab.finishCalibration())
+            val simulated=checkNotNull(capture.finishStationary())
+            assertEquals(realFixture,simulated)
+            assertEquals(listOf(3.0,-7.0,4.0),simulated.gyroBias)
+            assertEquals(4,observations.size)
+            lab.onWritten(link,true)
+            val old=virtual.connection
+            virtual.disconnect()
+            assertFalse(virtual.deliverFrame(old,touch,SystemClock.elapsedRealtime(),sink))
+            assertEquals(4,observations.size)
+            // Malformed frames cannot be delivered; duplicate sample indices invalidate both captures.
+            assertTrue(virtual.connect(CasterKind.WAND))
+            action(LabAction.SUBSCRIBE,SystemClock.elapsedRealtime())
+            action(LabAction.IMU_START,SystemClock.elapsedRealtime())
+            val second=IndexedImuCapture()
+            val secondSink=CasterSensorConsumer { event ->
+                assertEquals(Source.SIMULATED,event.source)
+                val imu=event.report as CasterReport.Imu
+                second.append(imu,true,event.receivedAtMs)
+            }
+            val now=SystemClock.elapsedRealtime()
+            assertFalse(virtual.deliverFrame(virtual.connection,byteArrayOf(0x2c),now,secondSink))
+            assertTrue(lab.beginExample())
+            lab.onWritten(link,true)
+            repeat(2){
+                val time=SystemClock.elapsedRealtime()
+                val bytes=packet(0)
+                lab.onNotification(link,bytes,time)
+                assertTrue(virtual.deliverFrame(virtual.connection,bytes,time,secondSink))
+            }
+            assertEquals(0,lab.capturedCount)
+            assertEquals(0,second.count())
+            assertNull(lab.finishCalibration())
+            assertNull(second.finishStationary())
+            assertEquals(ImuRejection.DUPLICATE,lab.lastCaptureMetrics?.rejection)
+            assertEquals(ImuRejection.DUPLICATE,second.metrics().rejection)
+        } finally { virtual.disconnect(); fixture.lab.reset() }
+    }
+
     @Test fun negotiatedLimitAndRetiredNotificationsUseTheApplicationGate() = onMain {
         val retired = Link()
         val active = Link()

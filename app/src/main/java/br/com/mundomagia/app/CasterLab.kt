@@ -580,8 +580,19 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         if (link !== port || !subscribed || !authorized || !(centralActive() && security.active(now()))) return
         val codec=driver?:return
         val limit = CasterAtt.payload(negotiatedMtu ?: CasterAtt.DEFAULT_MTU)
-        val packet = if (p.size <= limit) codec.decode(p) else null
-        when(val report=packet){
+        val delivered=CasterSensorDelivery.deliver(codec,p,limit,Source.REAL,connectionToken,receivedAt,
+            CasterSensorConsumer { event -> consumeSensorNotification(event,codec) })
+        if(!delivered && p.firstOrNull()?.toInt()==0x2c && capturing && receivedAt>=captureStart){
+            capture?.invalidate(ImuRejection.MALFORMED)
+            capturedCount=0
+        }
+    }
+
+    private fun consumeSensorNotification(event:CasterSensorEvent,codec:DriverDescriptor){
+        // The common report interface does not carry or confer a protected grant.
+        if(event.schemaVersion!=1||event.source!=Source.REAL||event.connection!=connectionToken)return
+        val receivedAt=event.receivedAtMs
+        when(val report=event.report){
             is CasterReport.Firmware -> {
                 if (firmware != report.version) resetEffectCapabilities()
                 firmware = report.version
@@ -609,10 +620,6 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
             }
             CasterReport.ChallengeResponse, CasterReport.KeepalivePong -> Unit
             is CasterReport.BoxStatus -> {report.lidRemoved?.let{lid=if(it)"Aberta" else "Fechada"};report.wandPresent?.let{presence=if(it)"Presente" else "Ausente"};report.usbConnected?.let{usb=if(it)"Conectado" else "Desconectado"}}
-            null -> if (p.firstOrNull()?.toInt() == 0x2c && capturing && receivedAt >= captureStart) {
-                capture?.invalidate(ImuRejection.MALFORMED)
-                capturedCount=0
-            } else Unit
         }
     }
 }

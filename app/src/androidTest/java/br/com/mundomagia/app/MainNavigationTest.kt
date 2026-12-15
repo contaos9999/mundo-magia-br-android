@@ -38,6 +38,99 @@ import br.com.mundomagia.domain.*
 class MainNavigationTest {
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    @Test fun arSafetyInstructionsAreVisibleBeforeCameraUse(){
+        val ctx=compose.activity.applicationContext
+        val permission=android.Manifest.permission.CAMERA
+        val denied=android.content.pm.PackageManager.PERMISSION_DENIED
+        assertEquals(denied,ctx.checkSelfPermission(permission))
+        compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+        val warning="Sobreposição 2D na imagem ao vivo, sem gravação, foto ou rastreamento espacial. Não caminhe olhando pela tela."
+        compose.waitUntil(10000){compose.onAllNodes(hasText(warning)).fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithText(warning).performScrollTo().assertIsDisplayed()
+        // Enter the actual native AR Activity without requesting or granting the camera.
+        androidx.test.core.app.ActivityScenario.launch(SpatialArActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                fun textViews(view:android.view.View):List<android.widget.TextView> =
+                    (if(view is android.widget.TextView)listOf(view)else emptyList())+
+                    (if(view is android.view.ViewGroup)(0 until view.childCount).flatMap{ textViews(view.getChildAt(it)) }else emptyList())
+                val views=textViews(activity.window.decorView)
+                val instruction=views.single{it.text.toString()=="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
+                assertTrue(instruction.isShown)
+                val open=views.single{it.text.toString()=="Abrir AR local"}
+                assertTrue(open.isShown)
+                assertEquals(denied,activity.checkSelfPermission(permission))
+                val exit=views.single{it.text.toString()=="Voltar ao modo 2D"}
+                assertTrue(exit.isShown);assertTrue(exit.isEnabled)
+                exit.performClick()
+            }
+        }
+        assertEquals(denied,ctx.checkSelfPermission(permission))
+    }
+
+    @Test fun diagnosticExportRequiresExplicitConfirmationAndCanCancel(){
+        val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val resolver=compose.activity.applicationContext.contentResolver
+        val files=mutableListOf<android.net.Uri>()
+        fun destination():android.net.Uri{
+            val values=android.content.ContentValues().apply{
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,"f19a-diagnostic-"+java.util.UUID.randomUUID()+".json")
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE,"application/json")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,android.os.Environment.DIRECTORY_DOWNLOADS)
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING,1)
+            }
+            val uri=checkNotNull(resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+            files.add(uri)
+            checkNotNull(resolver.openOutputStream(uri,"wt")).use{}
+            return uri
+        }
+        fun bytes(uri:android.net.Uri)=checkNotNull(resolver.openInputStream(uri)).use{it.readBytes()}
+        fun shown(label:String){
+            compose.waitUntil(10000){compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+        }
+        fun click(label:String)=compose.onNodeWithText(label).performScrollTo().performClick()
+        // Intercept only the external ACTION_CREATE_DOCUMENT result, not the app consumer.
+        // The target owns disposable MediaStore files; all confirmation/writing uses MainActivity.
+        fun pick(uri:android.net.Uri?){
+            val filter=android.content.IntentFilter(android.content.Intent.ACTION_CREATE_DOCUMENT).apply{
+                addCategory(android.content.Intent.CATEGORY_OPENABLE);addDataType("application/json")
+            }
+            val result=android.app.Instrumentation.ActivityResult(
+                if(uri==null)android.app.Activity.RESULT_CANCELED else android.app.Activity.RESULT_OK,
+                uri?.let{android.content.Intent().setData(it).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)})
+            val monitor=instrumentation.addMonitor(filter,result,true)
+            try{
+                click("Exportar diagnóstico simulado")
+                shown(if(uri==null)"Exportação cancelada" else "Destino selecionado. Confirme a exportação dentro do aplicativo.")
+                assertEquals(1,monitor.hits)
+            }finally{instrumentation.removeMonitor(monitor)}
+        }
+        try{
+            click("Configurações e diagnóstico")
+            pick(null)
+            compose.onNodeWithText("Confirmar gravação do diagnóstico").assertDoesNotExist()
+            val cancelled=destination()
+            pick(cancelled)
+            assertEquals(0,bytes(cancelled).size)
+            click("Cancelar diagnóstico")
+            shown("Exportação cancelada")
+            assertEquals(0,bytes(cancelled).size)
+            compose.onNodeWithText("Confirmar gravação do diagnóstico").assertDoesNotExist()
+            val confirmed=destination()
+            pick(confirmed)
+            assertEquals(0,bytes(confirmed).size)
+            click("Confirmar gravação do diagnóstico")
+            shown("Relatório sanitizado salvo")
+            val raw=bytes(confirmed).toString(Charsets.UTF_8)
+            assertTrue(DiagnosticEnvelope.verify(raw))
+            val root=org.json.JSONObject(raw)
+            val report=org.json.JSONObject(root.getString("payloadJson")).getJSONObject("report")
+            assertEquals("SIMULATOR",report.getString("mode"))
+            assertFalse(report.getBoolean("physicalVerification"))
+            assertEquals(0,bytes(cancelled).size)
+        }finally{files.forEach{resolver.delete(it,null,null)}}
+    }
+
     @Test fun spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback(){
         val instrumentation=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
         val ctx=compose.activity.applicationContext
