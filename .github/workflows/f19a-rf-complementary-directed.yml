@@ -1,0 +1,83 @@
+name: F19A RF complementary directed public
+on:
+  push:
+    branches: ['staging/f19a-rf-complementary-directed']
+permissions:
+  contents: read
+  actions: read
+  issues: read
+concurrency:
+  group: f19a-rf-complementary-directed
+  cancel-in-progress: false
+jobs:
+  directed-public-api35:
+    if: github.repository == 'contaos9999/mundo-magia-br-android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact human review before build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/f19a_rf_directed.py review
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: true
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Authenticate and reuse approved native PIN
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/f19a_rf_directed.py pin "$RUNNER_TEMP/mmb-pin-native"
+          echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
+      - name: One app/test build and only directly affected JVM methods
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t methods < <(python3 scripts/f19a_rf_directed.py jvm-selectors)
+          test "${#methods[@]}" -eq 3
+          args=()
+          for method in "${methods[@]}"; do args+=(--tests "$method"); done
+          bash scripts/run_gradle_checked.sh :core:domain:test "${args[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --checkout b7dd85228e6fb572dfffb7c5d895d962de80482d --apk app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/f19a_rf_directed.py discovery
+      - name: Provision only API 35
+        run: bash scripts/prepare_android_emulator.sh 35
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -e
+            selectors="$(python3 scripts/f19a_rf_directed.py android-selectors)"
+            test -n "$selectors"
+            bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest "-Pandroid.testInstrumentationRunnerArguments.class=$selectors" --no-daemon
+            python3 scripts/f19a_rf_directed.py verdict
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f19a-rf-complementary-directed-public
+          path: |
+            f19a-directed-evidence/
+            core/domain/build/test-results/test/*.xml
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: warn
