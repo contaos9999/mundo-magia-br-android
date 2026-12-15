@@ -1,7 +1,7 @@
 name: ADJ-RF-08 API37 complementary evidence
 on:
   push:
-    branches: ['staging/adj-rf-08-api37-recovery']
+    branches: ['staging/adj-rf-08-api37-avd-recovery']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,9 +12,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   api37:
-    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-recovery'
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.ref == 'refs/heads/staging/adj-rf-08-api37-avd-recovery'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      ANDROID_AVD_HOME: ${{ runner.temp }}/mmbr-avds
+      ANDROID_USER_HOME: ${{ runner.temp }}/mmbr-android-user
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +35,7 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="8e516e3b224a14c9c7b35ba47970ccd8e8bdaf9b","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="0fb1a0e43b6f070ffb6a9965d9e739f0fa77da03","unexpected parent")
           require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
@@ -92,8 +95,13 @@ jobs:
           test -n "$image" || { echo '::error::No stable API37 Google APIs x86_64 image listed; no alternate API or instrumentation attempted'; exit 1; }
           printf '%s\n' "$image" > adj-rf08-evidence/sdk-image.txt
           sdkmanager --install emulator "$image" --channel=0
-          printf 'no\n' | avdmanager create avd --force --name mmbr_api37 --package "$image"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          printf 'no\n' | avdmanager create avd --force --name mmbr_api37 --path "$ANDROID_AVD_HOME/mmbr_api37.avd" --package "$image"
           test -x "$ANDROID_HOME/emulator/emulator"
+          test -s "$ANDROID_AVD_HOME/mmbr_api37.ini"
+          test -s "$ANDROID_AVD_HOME/mmbr_api37.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee adj-rf08-evidence/avd-list.txt
+          grep -Fxq mmbr_api37 adj-rf08-evidence/avd-list.txt
       - name: Ensure packaged capture utility
         run: |
           if ! command -v tcpdump >/dev/null; then
@@ -112,7 +120,15 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -avd mmbr_api37 -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > adj-rf08-evidence/emulator.log 2>&1 &
           emulator_pid=$!
           trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; kill "$emulator_pid" 2>/dev/null || true' EXIT
-          timeout 300 adb -s emulator-5554 wait-for-device
+          for i in $(seq 1 100); do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              tail -n 80 adj-rf08-evidence/emulator.log
+              exit 1
+            fi
+            if [[ "$(adb -s emulator-5554 get-state 2>/dev/null || true)" == device ]]; then break; fi
+            sleep 3
+          done
+          [[ "$(adb -s emulator-5554 get-state 2>/dev/null || true)" == device ]]
           booted=false
           for i in $(seq 1 120); do
             kill -0 "$emulator_pid"
