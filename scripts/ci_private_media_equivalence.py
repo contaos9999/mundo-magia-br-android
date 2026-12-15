@@ -102,6 +102,13 @@ def validate_delta(head, base, tree):
     project_delta(original,tree_entries(base))
     changes=project_delta(original,tree_entries(head))
     require(changes,"No CI-only delta to authorize")
+    # A CI workflow is not automatically a neutral material input. Preserve
+    # the original executable build, emulator and Linux Matter recipes.
+    from ci_selective_evidence import api_recipe,native_recipe,API_WORKFLOW,NATIVE_WORKFLOW
+    for path,recipe in ((API_WORKFLOW,api_recipe),(NATIVE_WORKFLOW,native_recipe)):
+        baseline=recipe(git("show",SOURCE_HEAD+":"+path).decode("utf-8"))
+        require(all(recipe(git("show",ref+":"+path).decode("utf-8"))==baseline
+                    for ref in (base,head)), "Material workflow recipe changed: "+path)
     return changes
 
 def source_policy_for(target_policy):
@@ -123,18 +130,43 @@ def source_verified(raw,pem,target_policy):
             "Not the original expanded material receipt")
     return receipt
 
-def authorization(head,base,tree,target_policy):
+def review_body(head,base,tree):
+    return (f"MMBR_CI_EQUIVALENCE_REVIEW_V1\ncandidate={head}\nbase={base}\ntree={tree}"
+            "\ndecision=APPROVE_HISTORICAL_EQUIVALENCE")
+
+def review_identity(head,base,tree,comment_id):
+    require(type(comment_id) is int and comment_id>0,"Independent review comment required")
+    return {"id":comment_id,"authorId":180300690,
+            "bodySha256":digest(review_body(head,base,tree).encode("ascii"))}
+
+def check_review(head,base,tree,comment_id):
+    record=review_identity(head,base,tree,comment_id)
+    item=json.loads(subprocess.check_output(
+        ["gh","api","--method","GET",f"repos/{REPO}/issues/comments/{comment_id}"],
+        stderr=subprocess.PIPE))
+    user=item.get("user",{})
+    require(item.get("id")==comment_id and user.get("id")==record["authorId"]
+            and user.get("login")=="Edivan5002" and item.get("performed_via_github_app") is None
+            and item.get("issue_url")==f"https://api.github.com/repos/{REPO}/issues/2"
+            and item.get("body","").strip()==review_body(head,base,tree),
+            "Independent review does not approve exact candidate")
+    return record
+
+def authorization(head,base,tree,target_policy,review_id=None):
     from private_media_receipt import canonical
     source_policy_for(target_policy)
     require(all(target_policy[k]==v for k,v in
                 (("head",head),("base",base),("tree",tree))),"Wrong target policy identity")
-    return {"schema":1,"repo":REPO,"producer":PRODUCER,"scope":SCOPE,
+    payload={"schema":1,"repo":REPO,"producer":PRODUCER,"scope":SCOPE,
             "head":head,"base":base,"tree":tree,"checkout":head,
             "sourceHead":SOURCE_HEAD,"sourceBase":SOURCE_BASE,"sourceTree":SOURCE_TREE,
             "sourceReceiptSha256":SOURCE_RECEIPT,"sourcePolicySha256":SOURCE_POLICY,
             "targetPolicySha256":digest(canonical(target_policy)),
             "changedPaths":validate_delta(head,base,tree),
             "new_material_pass":False}
+    if review_id is not None:
+        payload["review"]=review_identity(head,base,tree,review_id)
+    return payload
 
 def verify_historical(raw,pem,head,base,tree,checkout,policy):
     import private_media_receipt as media
@@ -145,7 +177,9 @@ def verify_historical(raw,pem,head,base,tree,checkout,policy):
     source_raw=media.canonical(outer["historical"])+b"\n"
     result=source_verified(source_raw,pem,policy)
     approved=media.verify_envelope(media.canonical(outer["authorization"])+b"\n",pem)
-    require(approved==authorization(head,base,tree,policy),
+    review_id=approved.get("review",{}).get("id")
+    review_identity(head,base,tree,review_id)
+    require(approved==authorization(head,base,tree,policy,review_id),
             "Historical authorization differs from exact Git inputs or policy")
     if os.getenv("GITHUB_ACTIONS")=="true" and os.getenv("GITHUB_EVENT_NAME")=="pull_request":
         event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
@@ -173,6 +207,7 @@ def main():
     p.add_argument("--out-dir",type=Path,required=True)
     p.add_argument("--signing-key",type=Path)
     p.add_argument("--approve-head")
+    p.add_argument("--review-comment",type=int)
     args=p.parse_args()
     require(os.getenv("GITHUB_ACTIONS")!="true","Independent signing host only")
     old=parse_policy(args.original_policy.read_bytes())
@@ -181,13 +216,17 @@ def main():
     pem=args.public_key.read_bytes()
     raw=args.original_receipt.read_bytes()
     source_verified(raw,pem,target)
-    payload=authorization(args.head,args.base,target["tree"],target)
+    if args.signing_key:
+        require(args.approve_head==args.head,"Explicit reviewed HEAD required for signing")
+        check_review(args.head,args.base,target["tree"],args.review_comment)
+    elif args.review_comment is not None:
+        check_review(args.head,args.base,target["tree"],args.review_comment)
+    payload=authorization(args.head,args.base,target["tree"],target,args.review_comment)
     # No overwrites, no network mutation. Never export the key.
     args.out_dir.mkdir(mode=0o700,parents=False,exist_ok=False)
     (args.out_dir/"proposed-policy.json").write_bytes(media.canonical(target)+b"\n")
     (args.out_dir/"unsigned-equivalence.json").write_bytes(media.canonical(payload)+b"\n")
     if args.signing_key:
-        require(args.approve_head==args.head,"Explicit reviewed HEAD required for signing")
         key=args.signing_key
         require(key.is_file() and not key.is_symlink() and key.stat().st_mode & 0o077==0,
                 "Protected owner-only signing key required")

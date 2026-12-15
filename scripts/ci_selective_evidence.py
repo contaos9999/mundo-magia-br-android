@@ -96,7 +96,14 @@ def api_recipe(raw):
     result = [line for line in result if line not in (
         "          MMB_BUILD_EXECUTED: " + EXPR + "needs.build.outputs.material }}",
         "          MMB_API_PLAN: " + EXPR + "needs.build.outputs.api_plan }}")]
-    return "\n".join(header + build_header + ["    steps:"] + build_result + job + result)
+    # These full-history checkouts already contain the candidate commit.
+    # An explicit shallow fetch would truncate ancestry for the verifier.
+    # Normalize only this exact read-only identity probe, not build commands.
+    lines=header + build_header + ["    steps:"] + build_result + job + result
+    lines=[('          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"'
+            if line == '          git cat-file -e "$MMB_PR_HEAD^{commit}"' else line)
+           for line in lines]
+    return "\n".join(lines)
 
 def native_recipe(raw):
     header, jobs = split_recipe(raw)

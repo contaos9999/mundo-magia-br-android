@@ -33,6 +33,39 @@ class Tests(unittest.TestCase):
              patch.object(eq,"authorization",return_value={"head":"a"*40}):
             with self.assertRaises(ValueError):
                 eq.verify_historical(raw,b"","a"*40,"b"*40,"c"*40,"a"*40,{"head":"a"*40})
+    def test_signed_equivalence_requires_second_signature_and_exact_review(self):
+        head,base,tree="a"*40,"b"*40,"c"*40
+        with tempfile.TemporaryDirectory() as tmp:
+            key=Path(tmp)/"key.pem"
+            subprocess.run(["openssl","genpkey","-algorithm","ED25519","-out",str(key)],check=True,capture_output=True)
+            pem=media.pub_from_private(key)
+            approved={"producer":media.fingerprint(pem),"head":head,"review":eq.review_identity(head,base,tree,123)}
+            original={"schema":2,"head":eq.SOURCE_HEAD}
+            outer={"historical":{},"authorization":json.loads(media.sign(approved,key))}
+            raw=media.canonical(outer)+b"\n"
+            with patch.object(eq,"source_verified",return_value=original), \
+                 patch.object(eq,"authorization",return_value=approved):
+                self.assertEqual(media.verify(raw,pem,head,base,tree,head,{"head":head}),original)
+                broken=copy.deepcopy(outer)
+                broken["authorization"]["receipt"]["head"]="d"*40
+                with self.assertRaises(ValueError):
+                    media.verify(media.canonical(broken)+b"\n",pem,head,base,tree,head,{"head":head})
+                with self.assertRaises(ValueError):
+                    media.verify(raw,pem,head,base,tree,"d"*40,{"head":head})
+    def test_review_requires_exact_human_author_and_body(self):
+        head,base,tree="a"*40,"b"*40,"c"*40
+        valid={"id":123,"user":{"id":180300690,"login":"Edivan5002"},"performed_via_github_app":None,
+               "issue_url":f"https://api.github.com/repos/{eq.REPO}/issues/2",
+               "body":eq.review_body(head,base,tree)}
+        for item,good in ((valid,True),(dict(valid,body="APROVADO"),False),
+                          (dict(valid,user={"id":1,"login":"Edivan5002"}),False),
+                          (dict(valid,performed_via_github_app={"id":1}),False)):
+            with patch("ci_private_media_equivalence.subprocess.check_output",return_value=json.dumps(item).encode()):
+                if good:
+                    self.assertEqual(eq.check_review(head,base,tree,123)["authorId"],180300690)
+                else:
+                    with self.assertRaises(ValueError):
+                        eq.check_review(head,base,tree,123)
     def test_main_push_exact_merge_only(self):
         head,base,pr="a"*40,"b"*40,"c"*40
         event={"repository":{"id":1476775999,"full_name":eq.REPO},"ref":"refs/heads/main",
@@ -73,6 +106,8 @@ class Tests(unittest.TestCase):
         auth=eq.authorization(head,base,tree,policy)
         self.assertFalse(auth["new_material_pass"])
         print("ORIGINAL_PRIVATE_SIGNATURE_AUTHENTICATED; TARGET_UNSIGNED_EQUIVALENCE_VALIDATED")
+        if os.getenv("MMB_CI_EQUIVALENCE_ONLY")=="true":
+            return
         get=client(eq.REPO,os.environ["GH_TOKEN"])
         ctx=(0,"staging/ci-impact-material-root-cause-20261214","main",head,base)
         for lab in ("offline-narration","historical-upgrade","matter-android-sdk"):

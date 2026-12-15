@@ -368,7 +368,7 @@ jobs:
           [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
           [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
-          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          git cat-file -e "$MMB_PR_HEAD^{commit}"
           python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-build.json
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
@@ -561,7 +561,7 @@ jobs:
           [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
           [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
-          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          git cat-file -e "$MMB_PR_HEAD^{commit}"
           python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-api-${{ matrix.api }}.json
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
@@ -643,7 +643,7 @@ jobs:
           [[ "$MMB_PRIVATE_MEDIA_VERIFIER_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git -C .mmbr-trusted-verifier rev-parse HEAD)" = "$MMB_PRIVATE_MEDIA_VERIFIER_SHA"
           [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
-          git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
+          git cat-file -e "$MMB_PR_HEAD^{commit}"
           python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-case-audit.json
       - name: Consolidar evidências individuais por caso, SHA e XML
         env:
