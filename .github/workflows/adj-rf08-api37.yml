@@ -32,7 +32,8 @@ jobs:
           from reuse_verified_matter_artifact import api, checked_zip, safe_entries, require
           head=directed.git("rev-parse","HEAD")
           require(head==os.environ["GITHUB_SHA"],"checkout mismatch")
-          require(directed.git("rev-parse","HEAD^")=="c958c8f9126e939c8d60a602b231bc53651797eb","unexpected parent")
+          require(directed.git("rev-parse","HEAD^")=="03e1dafc3bdecad5cb0b27f8e95b8e8b3e84f6ee","unexpected parent")
+          require(set(directed.git("diff","--name-only","c958c8f9126e939c8d60a602b231bc53651797eb",head).splitlines())=={".github/workflows/adj-rf08-api37.yml","docs/auditoria/ADJ_RF08_EVIDENCIA_RESIDUAL.md"},"unexpected cumulative delta")
           require(directed.git("diff","--name-only","HEAD^","HEAD")==".github/workflows/adj-rf08-api37.yml","unexpected delta")
           main=old.verify_main()
           expected="MMBR_ADJ_RF08_API37_REVIEW_V1\nhead="+head+"\ndecision=APPROVE_DIRECTED_API37_ONLY"
@@ -56,7 +57,7 @@ jobs:
                   z.extractall(old.SRC)
           require(old.sha(old.APP)==old.APP_SHA and old.sha(old.TEST)==old.TEST_SHA,"APK digest mismatch")
           sels=directed.selectors()
-          sels+=["br.com.mundomagia.app.Phase02PrivacyMaterialTest#"+x for x in ("uidAttributionPositiveControl","gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput","persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields")]
+          sels+=["br.com.mundomagia.app.Phase02PrivacyMaterialTest#"+x for x in ("persistedVaultsAndDecryptedPortableBackupExcludeSyntheticCredentialsAndRawAudioFields",)]
           sels+=["br.com.mundomagia.app.OfflineMaterialTest#"+x for x in ("catalogueAccentedSearchFavoritesPersistAndRemainIsolated","simulatedGestureThroughRealPolicyAndFakeEffectPort")]
           require(len(sels)==len(set(sels)),"duplicate selectors")
           counts=collections.Counter()
@@ -65,12 +66,21 @@ jobs:
               for n in z.namelist():
                   if re.fullmatch(r"classes(?:[0-9]+)?\.dex",n):
                       counts.update(directed.declared_methods(z.read(n)))
-          require(all(counts[x]==1 for x in sels),"missing compiled selector: "+str([x for x in sels if counts[x]!=1]))
-          pathlib.Path("adj-rf08-evidence/admission.json").write_text(json.dumps({"head":head,"main":main,"review":matches[0]["id"],"sourceArtifact":old.ARTIFACT,"sourceDigest":old.DIGEST,"appSha256":old.APP_SHA,"testSha256":old.TEST_SHA,"selectors":sels,"api":37,"scope":"API37 directed subset only; no physical or full RNF certification"},indent=2))
+          capture="br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput"
+          control="br.com.mundomagia.app.Phase02PrivacyMaterialTest#uidAttributionPositiveControl"
+          require(len(set(sels+[capture,control]))==len(sels)+2,"capture selector overlap")
+          require(all(counts[x]==1 for x in sels+[capture,control]),"missing compiled selector: "+str([x for x in sels+[capture,control] if counts[x]!=1]))
+          pathlib.Path("adj-rf08-evidence/admission.json").write_text(json.dumps({"head":head,"main":main,"review":matches[0]["id"],"sourceArtifact":old.ARTIFACT,"sourceDigest":old.DIGEST,"appSha256":old.APP_SHA,"testSha256":old.TEST_SHA,"selectors":sels,"captureSelector":capture,"controlSelector":control,"api":37,"scope":"API37 directed subset only; no physical or full RNF certification"},indent=2))
           PY
       - uses: android-actions/setup-android@v4.0.3
       - name: Provision only API 37
         run: bash scripts/prepare_android_emulator.sh 37
+      - name: Ensure packaged capture utility
+        run: |
+          if ! command -v tcpdump >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tcpdump
+          fi
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -84,6 +94,10 @@ jobs:
           disable-animations: true
           script: |
             PYTHONPATH=scripts python3 -c 'import f19a_rf_resume as o, json, pathlib, subprocess, re; p=pathlib.Path("adj-rf08-evidence"); r=json.loads((p/"admission.json").read_text()); serials=re.findall(r"^(emulator-\d+)\s+device\s*$",subprocess.check_output(["adb","devices"],text=True),re.M); o.require(len(serials)==1,"emulator count"); a=["adb","-s",serials[0]]; o.require(subprocess.check_output(a+["shell","getprop","ro.build.version.sdk"],text=True).strip()=="37","wrong API"); o.require(o.sha(o.APP)==o.APP_SHA and o.sha(o.TEST)==o.TEST_SHA,"APK changed"); [subprocess.run(a+["install","-r","-t",str(x)],check=True,timeout=120) for x in (o.APP,o.TEST)]; f=p/"instrumentation.txt"; h=f.open("wb"); q=subprocess.run(a+["shell","am","instrument","-w","-r","-e","class",",".join(r["selectors"]),"br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner"],stdout=h,stderr=subprocess.STDOUT,timeout=1200); h.close(); o.require(q.returncode==0,"instrumentation failed"); passed=o.parse_instrumentation(f.read_text(errors="replace"),r["selectors"]); (p/"result.json").write_text(json.dumps({"status":"DIRECTED_PASS_NOT_CERTIFICATION","passed":passed,"logSha256":o.sha(f),"provenance":r},indent=2))'
+            serial="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}')"
+            [[ "$serial" =~ ^emulator-[0-9]+$ ]]
+            bash scripts/prepare_offline_capture.sh "$serial" adj-rf08-evidence/capture-backend
+            bash scripts/capture_offline_case.sh "$serial" br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner br.com.mundomagia.app.Phase02PrivacyMaterialTest#gestureWorksWithoutMicrophoneAndPlaybackCannotSupplyInput adj-rf08-evidence/privacy-capture adj-rf08-evidence/capture-backend/command.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
