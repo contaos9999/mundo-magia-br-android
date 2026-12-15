@@ -1,0 +1,46 @@
+name: F19A RF Android-only artifact recovery
+on:
+  push:
+    branches: ['staging/f19a-rf-complementary-recovery-run']
+permissions:
+  contents: read
+  actions: read
+  issues: read
+concurrency:
+  group: f19a-rf-complementary-recovery
+  cancel-in-progress: false
+jobs:
+  android-only-api35:
+    if: github.repository == 'contaos9999/mundo-magia-br-android'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Authenticate archived APKs and preserve the three JVM PASS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/f19a_rf_resume.py prepare
+      - uses: android-actions/setup-android@v4.0.3
+      - name: Provision only API 35
+        run: bash scripts/prepare_android_emulator.sh 35
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python3 scripts/f19a_rf_resume.py instrument
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f19a-rf-android-only-recovery-evidence
+          path: f19a-resume-evidence/
+          if-no-files-found: warn
