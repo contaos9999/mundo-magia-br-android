@@ -58,7 +58,10 @@ internal fun MagicSceneHeader(title: String) {
         Box(contentAlignment = Alignment.BottomStart) {
             Image(
                 painter = privateVisualPainter(
-                    "hogwarts_generic_background.webp"
+                    if (title == "Mundo Magia BR")
+                        "login_background.webp"
+                    else
+                        "hogwarts_generic_background.webp"
                 ) ?: painterResource(R.drawable.magic_academy_twilight),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
