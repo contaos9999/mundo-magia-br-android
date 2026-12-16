@@ -1,5 +1,12 @@
 package br.com.mundomagia.app
 
+import androidx.compose.ui.draw.paint
+
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.painter.BitmapPainter
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -50,7 +57,9 @@ internal fun MagicSceneHeader(title: String) {
     ) {
         Box(contentAlignment = Alignment.BottomStart) {
             Image(
-                painter = painterResource(R.drawable.magic_academy_twilight),
+                painter = privateVisualPainter(
+                    "hogwarts_generic_background.webp"
+                ) ?: painterResource(R.drawable.magic_academy_twilight),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
@@ -114,5 +123,37 @@ internal fun MagicRoomSurface(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
+    }
+}
+
+
+@Composable
+internal fun privateVisualPainter(
+    name: String
+): BitmapPainter? {
+    val context = LocalContext.current
+
+    return remember(context, name) {
+        runCatching {
+            context.assets.open("private_visual/$name").use {
+                BitmapFactory.decodeStream(it)
+                    ?.asImageBitmap()
+                    ?.let { bitmap -> BitmapPainter(bitmap) }
+            }
+        }.getOrNull()
+    }
+}
+
+
+@Composable
+internal fun Modifier.privateStarBackground(): Modifier {
+    val painter = privateVisualPainter("stars_background.webp")
+    return if (painter != null) {
+        this.paint(
+            painter = painter,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        this
     }
 }
