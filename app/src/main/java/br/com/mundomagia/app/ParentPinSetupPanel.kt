@@ -66,6 +66,14 @@ import kotlinx.coroutines.*
                 keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeConfirmation"))
             Text("A alteração exige o PIN atual e revoga as programações residenciais existentes.")
             Button(enabled=!busy&&currentPin.length==6&&replacement.length==6&&replacementConfirmation.length==6,onClick={
+                if(currentPin==replacement){
+                    status="O novo PIN deve ser diferente do PIN atual. Nenhuma alteração realizada."
+                    return@Button
+                }
+                if(replacement!=replacementConfirmation){
+                    status="Os campos do novo PIN não coincidem. Nenhuma alteração realizada."
+                    return@Button
+                }
                 val old=currentPin.toCharArray();val next=replacement.toCharArray();val confirm=replacementConfirmation.toCharArray()
                 currentPin="";replacement="";replacementConfirmation="";busy=true
                 onStopAll()
@@ -88,6 +96,7 @@ import kotlinx.coroutines.*
                     }
                 }
             }){Text("Confirmar alteração do PIN")}
+            Text(status,modifier=Modifier.testTag("parentChangeStatus"))
         }
         Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
         Text("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
@@ -117,6 +126,6 @@ import kotlinx.coroutines.*
             }){Text("Confirmar limite de áudio")}
         }
     }
-    Text(status)
+    if(!changing)Text(status)
     Text("Use o PIN em cada sessão ou operação protegida. Não há recuperação sem o PIN atual.")
 }
