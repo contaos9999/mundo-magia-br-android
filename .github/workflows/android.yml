@@ -29,7 +29,60 @@ jobs:
           test "$(find test-apks -name app-debug-androidTest.apk | wc -l)" -eq 1
           printf 'candidate=c10d3c99ce75e21b489b922455cd3b4d8fa46760\nsource_run=49695728744\nsource_artifacts=16953175927,16953560776\n' > evidence/provenance.txt
           find app-apks test-apks -name '*.apk' -exec sha256sum {} + >> evidence/provenance.txt
+      - uses: actions/checkout@v4
+        with:
+          ref: 639fa98b69545346707c52f9aa74254808b27909
+          path: corrected
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - uses: android-actions/setup-android@v4.0.3
+      - name: Reuse native PIN bundle and build corrected instrumentation only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          gh api repos/${GITHUB_REPOSITORY}/actions/artifacts/16953636000/zip > native.zip
+          echo '3aec23e008070950d182dffa58685ed6179f484a5484b1f463ebc6ddc7758da5  native.zip' | sha256sum -c -
+          unzip -tq native.zip
+          mkdir "$RUNNER_TEMP/mmb-pin-native"
+          unzip -q native.zip -d "$RUNNER_TEMP/mmb-pin-native"
+          export MMB_PIN_NATIVE_DIR="$RUNNER_TEMP/mmb-pin-native"
+          export MMB_KSP_PINNED_RECOVERY=true
+          app="$(find "$PWD/app-apks" -name app-debug.apk)"
+          cd corrected
+          test "$(git rev-parse HEAD)" = 639fa98b69545346707c52f9aa74254808b27909
+          test "$(git diff --name-only c10d3c99ce75e21b489b922455cd3b4d8fa46760 HEAD)" = app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --checkout c10d3c99ce75e21b489b922455cd3b4d8fa46760 --apk "$app"
+          bash scripts/run_gradle_checked.sh :app:assembleDebugAndroidTest --no-daemon
+          cd ..
+          cp corrected/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk corrected-test.apk
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          # Use the new test APK's debug signer on the original app, only in this disposable lab.
+          test -f "$HOME/.android/debug.keystore"
+          "$sdk/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out lab-app.apk "$app"
+          "$sdk/apksigner" verify --print-certs lab-app.apk > evidence/lab-app-signer.txt
+          "$sdk/apksigner" verify --print-certs corrected-test.apk > evidence/test-signer.txt
+          diff <(grep 'certificate SHA-256 digest:' evidence/lab-app-signer.txt) <(grep 'certificate SHA-256 digest:' evidence/test-signer.txt)
+          python3 - "$app" lab-app.apk <<'PY'
+          import sys, zipfile, hashlib, re
+          def payload(path):
+              with zipfile.ZipFile(path) as z:
+                  names=[i.filename for i in z.infolist() if not i.is_dir() and not re.fullmatch(r'META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))', i.filename, re.I)]
+                  assert len(names)==len(set(names))
+                  return {n:hashlib.sha256(z.read(n)).hexdigest() for n in names}
+          assert payload(sys.argv[1])==payload(sys.argv[2]), 'Original app payload changed'
+          PY
+          printf 'corrected_test_checkout=639fa98b69545346707c52f9aa74254808b27909\napp_payload_identical=true\nlab_debug_resign_only=true\n' >> evidence/provenance.txt
+          sha256sum lab-app.apk corrected-test.apk >> evidence/provenance.txt
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -43,8 +96,8 @@ jobs:
           disable-animations: true
           script: |
             adb shell getprop ro.build.fingerprint >> evidence/provenance.txt
-            adb install "$(find app-apks -name app-debug.apk)"
-            adb install "$(find test-apks -name app-debug-androidTest.apk)"
+            adb install lab-app.apk
+            adb install corrected-test.apk
             adb shell am instrument -w -r -e class 'br.com.mundomagia.app.MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback' br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner > evidence/instrumentation.txt 2>&1
             cat evidence/instrumentation.txt
             grep -Eq 'OK \(1 test\)' evidence/instrumentation.txt
