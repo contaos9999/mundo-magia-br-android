@@ -42,6 +42,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-disabled: true
+      - name: Restore proven API33 Gradle home
+        id: historical-home
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/notifications
+            ~/.gradle/.setup-gradle
+          key: gradle-home-v1|Linux-X64|android-instrumented[0f4986987fa7e79ba848d1282e34bc13]-b7dd85228e6fb572dfffb7c5d895d962de80482d
+      - name: Restore proven API33 dependency files
+        id: historical-deps
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/modules-*/files-*/*/*/*/*
+          key: gradle-dependencies-v1-106c4d9b613299a9b6eb93d6e9be8440
+      - name: Require exact historical cache and offline mode
+        env:
+          HOME_HIT: ${{ steps.historical-home.outputs.cache-hit }}
+          DEPS_HIT: ${{ steps.historical-deps.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          test "$HOME_HIT" = true
+          test "$DEPS_HIT" = true
+          echo MMB_GRADLE_OFFLINE=true >> "$GITHUB_ENV"
+          printf 'cache_source_run=49420407285\ncache_source_job=152131715207\ncache_dependency_id=12134826832\ncache_home_id=12134829159\n' >> evidence/provenance.txt
       - uses: android-actions/setup-android@v4.0.3
       - name: Reuse native PIN bundle and build corrected instrumentation only
         env:
