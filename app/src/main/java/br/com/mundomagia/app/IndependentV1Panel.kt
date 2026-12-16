@@ -114,7 +114,9 @@ import java.util.UUID
             arrivalRequested = destination == SchoolDestination.TRAINING,
             onArrived = onDestinationReached,
         ) {
+        MagicSceneHeader("Sala de treino")
         AccessibleSectionTitle("Sala de treino")
+        Text("Pratique seus movimentos e aperfeiçoe seus feitiços.")
         ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
                 scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;onProfilePreferences(selected,next,security);practiceStatus="Preferências salvas."}}
