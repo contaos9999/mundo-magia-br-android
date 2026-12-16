@@ -143,20 +143,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 else AccessibleSectionTitle(current.title)
                                 when (current) {
                                     null -> {
-                                        MagicRoomSurface {
-                                            for (destination in SchoolDestination.entries) {
-                                                Button(
-                                                    onClick = { open(MagicSection.SCHOOL, destination) },
-                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                                ) { Text(destination.label) }
-                                            }
-                                        }
-                                        for (item in MagicSection.entries.filterNot { it == MagicSection.ADVENTURE_SCENES }) {
-                                            OutlinedButton(
-                                                onClick = { open(item) },
-                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                            ) { Text(item.title) }
-                                        }
+                                        RestorationHomeCards(
+                                            onSchool = { open(MagicSection.SCHOOL, it) },
+                                            sections = MagicSection.entries.filterNot { it == MagicSection.ADVENTURE_SCENES }.map { it.title },
+                                            onSection = { title -> MagicSection.entries.firstOrNull { it.title == title }?.let { open(it) } },
+                                        )
                                     }
                                     MagicSection.WAND -> {
                                         Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
@@ -266,6 +257,13 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 }
                             }
                         }
+                        RestorationNavigation(
+                            selected = current?.title,
+                            onHome = { open(null) },
+                            onBook = { open(MagicSection.SCHOOL, SchoolDestination.BOOK) },
+                            onWand = { open(MagicSection.WAND) },
+                            onSettings = { open(MagicSection.SETTINGS) },
+                        )
                     }
                 }
             }

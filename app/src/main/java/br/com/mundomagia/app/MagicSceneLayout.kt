@@ -59,8 +59,8 @@ internal fun MagicSceneHeader(title: String) {
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        .36f to Color(0xB00D111B),
-                        .76f to Color(0xF20D111B),
+                        .36f to Color(0x40000000),
+                        .76f to Color(0xF2010E1F),
                     ),
                 ),
             )
@@ -70,7 +70,7 @@ internal fun MagicSceneHeader(title: String) {
             ) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = Color(0xD90D111B),
+                    color = Color(0xD9010E1F),
                 ) {
                     Text(
                         title,
