@@ -121,7 +121,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             BackHandler(enabled = section != null) { goBack() }
             MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.safeDrawingPadding().padding(20.dp)) {
+                    Column(Modifier.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
                         AccessibleEmergencyStop(::emergencyStop)
                         emergencyStatus?.let {
                             Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })

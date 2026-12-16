@@ -6,6 +6,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 /** First presentation-only restoration slice. No new effect or authorization path. */
@@ -50,7 +54,7 @@ internal fun RestorationNavigation(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp)) {
             val items = listOf(
                 Triple("Início", selected == null, onHome),
                 Triple("Livro", selected == "Perfis, livro e escola", onBook),
@@ -58,13 +62,21 @@ internal fun RestorationNavigation(
                 Triple("Ajustes", selected == "Configurações e diagnóstico", onSettings),
             )
             items.forEach { (label, active, action) ->
-                TextButton(
-                    onClick = action,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                ) { Text(label, style = MaterialTheme.typography.labelMedium) }
+                Box(
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected = active, role = Role.Tab, onClick = action)
+                        .padding(horizontal = 2.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(label, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
