@@ -185,7 +185,9 @@ import java.util.UUID
     for(spell in visibleSpells){
         key(spell.id) {
         MagicRoomSurface {
-        AccessibleSectionTitle(spell.name,large=false);Text(spell.meaning)
+        RestorationSpellArtwork(spell.name)
+        AccessibleSectionTitle(spell.name,large=false)
+        Text(spell.meaning)
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize).testTag("catalogueExplanation-"+spell.id),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
         if(onOpenSpellMedia!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onOpenSpellMedia(spell.id)}){Text("Ver mídias opcionais de "+spell.name)}
