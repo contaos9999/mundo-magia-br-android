@@ -17,7 +17,12 @@ import java.util.Locale
 internal fun RestorationSpellArtwork(spellName: String) {
     val slug = Normalizer.normalize(
         spellName, Normalizer.Form.NFD
-    ).replace(Regex("\\\\p{M}+"), "")
+    ).filterNot { character ->
+        val type = Character.getType(character)
+        type == Character.NON_SPACING_MARK.toInt() ||
+        type == Character.COMBINING_SPACING_MARK.toInt() ||
+        type == Character.ENCLOSING_MARK.toInt()
+    }
         .lowercase(Locale.ROOT)
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
