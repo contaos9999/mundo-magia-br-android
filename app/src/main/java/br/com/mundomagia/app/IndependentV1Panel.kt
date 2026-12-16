@@ -32,6 +32,7 @@ import java.util.UUID
     var attempts by remember{mutableStateOf(0)}
     var successes by remember{mutableStateOf(0)}
     var query by remember{mutableStateOf("")}
+    var selectedArtworkId by remember { mutableStateOf<String?>(null) }
     var difficulty by remember{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
     var favoritesOnly by remember{mutableStateOf(false)}
@@ -184,10 +185,32 @@ import java.util.UUID
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
     if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-    for(spell in visibleSpells){
+    val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
+    if (selectedArtwork == null) {
+        visibleSpells.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { spell ->
+                    key(spell.id) {
+                        RestorationSpellArtwork(spell.name, Modifier.weight(1f)) {
+                            onProfileChange()
+                            guideSpell = null
+                            selectedArtworkId = spell.id
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    } else {
+        val spell = selectedArtwork
+        OutlinedButton(onClick = {
+            onProfileChange()
+            guideSpell = null
+            selectedArtworkId = null
+        }, modifier = Modifier.heightIn(min = targetSize)) { Text("Voltar ao livro de feitiços") }
         key(spell.id) {
         MagicRoomSurface {
-        RestorationSpellArtwork(spell.name)
+        RestorationSpellArtwork(spell.name, Modifier.fillMaxWidth(.65f))
         AccessibleSectionTitle(spell.name,large=false)
         Text(spell.meaning)
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
