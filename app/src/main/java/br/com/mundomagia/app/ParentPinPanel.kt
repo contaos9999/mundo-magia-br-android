@@ -26,7 +26,7 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     if(!enrolled)Text("Crie um PIN de seis dígitos. A configuração inicial deve ser realizada pelo responsável.")
     OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!working)
     if(!enrolled)OutlinedTextField(value=confirm,onValueChange={confirm=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!working)
-    Button(enabled=!working&&pin.length==6&&(!enrolled||confirm.length==6),onClick={
+    Button(enabled=!working&&pin.length==6&&(enrolled||confirm.length==6),onClick={
         val first=pin.toCharArray();val second=confirm.toCharArray();pin="";confirm="";working=true
         val token=lab.connectionToken; val expected=lab.authorizationContext(); val creating=!enrolled
         scope.launch {
