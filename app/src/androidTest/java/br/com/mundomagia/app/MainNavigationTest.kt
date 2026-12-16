@@ -2,10 +2,7 @@ package br.com.mundomagia.app
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
-import android.graphics.Rect
 import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -96,47 +93,40 @@ class MainNavigationTest {
         val observedIds = sortedSetOf<String>()
         val deadline = SystemClock.elapsedRealtime() + 15000
 
-        fun findDenial(node: AccessibilityNodeInfo): Rect? {
+        fun clickDenial(node: AccessibilityNodeInfo): Boolean {
             val id = node.viewIdResourceName
             if (id != null) observedIds.add(id)
             if (id?.substringAfterLast('/') in denyIds && node.isVisibleToUser && node.isEnabled && node.isClickable) {
-                val bounds = Rect().also(node::getBoundsInScreen)
-                if (!bounds.isEmpty) return bounds
+                return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
-                val bounds = try { findDenial(child) } finally { child.recycle() }
-                if (bounds != null) return bounds
+                val clicked = try { clickDenial(child) } finally { child.recycle() }
+                if (clicked) return true
             }
-            return null
+            return false
         }
 
+        var clicked = false
         while (SystemClock.elapsedRealtime() < deadline) {
+            var controllerVisible = false
             val windows = automation.windows
             try {
                 for (window in windows) {
-                    if (!window.isActive && !window.isFocused) continue
                     val root = window.root ?: continue
-                    val bounds = try {
-                        if (root.packageName?.toString() in controllers) findDenial(root) else null
+                    try {
+                        if (root.packageName?.toString() !in controllers || !root.isVisibleToUser) continue
+                        controllerVisible = true
+                        if (!clicked && (window.isActive || window.isFocused)) clicked = clickDenial(root)
                     } finally { root.recycle() }
-                    if (bounds == null) continue
-                    val downTime = SystemClock.uptimeMillis()
-                    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-                        val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action,
-                            bounds.exactCenterX(), bounds.exactCenterY(), 0)
-                        try {
-                            event.source = InputDevice.SOURCE_TOUCHSCREEN
-                            assertTrue("Native camera denial touch was not delivered", automation.injectInputEvent(event, true))
-                        } finally { event.recycle() }
-                    }
-                    return
                 }
             } finally {
                 windows.forEach { it.recycle() }
             }
+            if (clicked && !controllerVisible) return
             SystemClock.sleep(100)
         }
+        if (clicked) fail("Native camera denial was accepted but PermissionController did not close")
         fail("Visible native camera denial control was not found; PermissionController resource IDs: $observedIds")
     }
 
