@@ -64,6 +64,60 @@ class ParentPinSetupTest{
         }
     }
 
+    @Test fun physicalPinAuthorizationRequiresConfirmationOnlyForEnrollment(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val namespace="physical-pin-ui-"+UUID.randomUUID()
+        val vault=ParentPinVault(context,namespace)
+        val authority=ProtectedSessionAuthority{1000L}
+        val lab=CasterLab(authority,{false},{})
+        try{
+            compose.setContent{
+                androidx.compose.foundation.layout.Column{
+                    ParentPinPanel(lab,vault)
+                }
+            }
+            compose.onNodeWithText("PIN do responsável",substring=false).performTextInput("123456")
+            compose.onNodeWithText("Criar PIN").assertIsNotEnabled()
+            compose.onNodeWithText("Confirmar PIN").performTextInput("123456")
+            compose.onNodeWithText("Criar PIN").assertIsEnabled().performClick()
+            compose.waitUntil(15000){compose.onAllNodesWithText("Autorizar com PIN").fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Confirmar PIN").assertDoesNotExist()
+            compose.onNodeWithText("Autorizar com PIN").assertIsNotEnabled()
+            compose.onNodeWithText("PIN do responsável",substring=false).performTextInput("123456")
+            compose.onNodeWithText("Autorizar com PIN").assertIsEnabled().performClick()
+            compose.waitUntil(15000){compose.onAllNodesWithText("PIN válido, mas a conexão mudou ou está ausente.").fetchSemanticsNodes().isNotEmpty()}
+            assertFalse(lab.authorized)
+        }finally{
+            context.deleteSharedPreferences(namespace)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
+            authority.revokeAll()
+        }
+    }
+
+    @Test fun samePinRotationExplainsRejectionAndPreservesCredential(){
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val namespace="same-pin-"+UUID.randomUUID()
+        val vault=ParentPinVault(context,namespace)
+        try{
+            assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
+            compose.setContent{
+                androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())){
+                    ParentPinSetupPanel(vault,{})
+                }
+            }
+            compose.onNodeWithText("Alterar PIN do responsável").performScrollTo().performClick()
+            compose.onNodeWithTag("parentChangeCurrent").performScrollTo().performTextInput("123456")
+            compose.onNodeWithTag("parentChangeNew").performScrollTo().performTextInput("123456")
+            compose.onNodeWithTag("parentChangeConfirmation").performScrollTo().performTextInput("123456")
+            compose.onNodeWithText("Confirmar alteração do PIN").performScrollTo().performClick()
+            compose.onNodeWithTag("parentChangeStatus").assertTextEquals("O novo PIN deve ser diferente do PIN atual. Nenhuma alteração realizada.")
+            assertTrue(vault.verify("123456".toCharArray()))
+        }finally{
+            context.deleteSharedPreferences(namespace)
+            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
+        }
+    }
+
     @Test fun standaloneSettingsEnrollsWithoutHardwareAndNeverOverwritesExistingPin(){
         val context=ApplicationProvider.getApplicationContext<Context>()
         val namespace="setup-"+UUID.randomUUID()
