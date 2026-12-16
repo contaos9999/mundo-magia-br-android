@@ -145,7 +145,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (current == null) MagicSceneHeader("Mundo Magia BR")
-                                else AccessibleSectionTitle(current.title)
+                                else {
+                                    MagicSceneHeader(current.title)
+                                }
                                 when (current) {
                                     null -> {
                                         RestorationHomeCards(
