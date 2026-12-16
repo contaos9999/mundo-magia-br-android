@@ -65,24 +65,46 @@ jobs:
           bash scripts/run_gradle_checked.sh :app:assembleDebugAndroidTest --no-daemon
           cd ..
           cp corrected/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk corrected-test.apk
+          test -s corrected-test.apk
+          sha256sum corrected-test.apk >> evidence/provenance.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corrected-instrumentation-reusable
+          path: corrected-test.apk
+          if-no-files-found: error
+      - name: Sign both APKs with explicit ephemeral laboratory key
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'echo "::error::Signing preparation failed at line $LINENO"' ERR
           sdk="$ANDROID_HOME/build-tools/35.0.0"
-          # Use the new test APK's debug signer on the original app, only in this disposable lab.
-          test -f "$HOME/.android/debug.keystore"
-          "$sdk/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out lab-app.apk "$app"
-          "$sdk/apksigner" verify --print-certs lab-app.apk > evidence/lab-app-signer.txt
-          "$sdk/apksigner" verify --print-certs corrected-test.apk > evidence/test-signer.txt
-          diff <(grep 'certificate SHA-256 digest:' evidence/lab-app-signer.txt) <(grep 'certificate SHA-256 digest:' evidence/test-signer.txt)
-          python3 - "$app" lab-app.apk <<'PY'
+          app="$(find "$PWD/app-apks" -name app-debug.apk)"
+          test -x "$sdk/apksigner"
+          test -s "$app"
+          test -s corrected-test.apk
+          key="$RUNNER_TEMP/pin-recovery-lab.p12"
+          keytool -genkeypair -storetype PKCS12 -keystore "$key" -storepass android -keypass android -alias lab -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Disposable Android instrumentation lab" -noprompt
+          for pair in app test; do
+            if [[ "$pair" == app ]]; then input="$app"; else input=corrected-test.apk; fi
+            "$sdk/apksigner" sign --ks "$key" --ks-key-alias lab --ks-pass pass:android --key-pass pass:android --out "lab-$pair.apk" "$input"
+            "$sdk/apksigner" verify --verbose --print-certs "lab-$pair.apk" | tee "evidence/lab-$pair-signer.txt"
+            grep -E '^Signer #1 certificate SHA-256 digest: [a-fA-F0-9]{64}$' "evidence/lab-$pair-signer.txt" > "evidence/lab-$pair-digest.txt"
+          done
+          cmp evidence/lab-app-digest.txt evidence/lab-test-digest.txt
+          python3 - "$app" lab-app.apk corrected-test.apk lab-test.apk <<'PY'
           import sys, zipfile, hashlib, re
           def payload(path):
               with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None
                   names=[i.filename for i in z.infolist() if not i.is_dir() and not re.fullmatch(r'META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))', i.filename, re.I)]
                   assert len(names)==len(set(names))
                   return {n:hashlib.sha256(z.read(n)).hexdigest() for n in names}
           assert payload(sys.argv[1])==payload(sys.argv[2]), 'Original app payload changed'
+          assert payload(sys.argv[3])==payload(sys.argv[4]), 'Corrected test payload changed'
           PY
-          printf 'corrected_test_checkout=639fa98b69545346707c52f9aa74254808b27909\napp_payload_identical=true\nlab_debug_resign_only=true\n' >> evidence/provenance.txt
-          sha256sum lab-app.apk corrected-test.apk >> evidence/provenance.txt
+          printf 'corrected_test_checkout=639fa98b69545346707c52f9aa74254808b27909\napp_payload_identical=true\ntest_payload_identical=true\nlab_debug_resign_only=true\n' >> evidence/provenance.txt
+          sha256sum lab-app.apk lab-test.apk >> evidence/provenance.txt
+          rm -f "$key"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -95,9 +117,10 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: |
+            set -e
             adb shell getprop ro.build.fingerprint >> evidence/provenance.txt
             adb install lab-app.apk
-            adb install corrected-test.apk
+            adb install lab-test.apk
             adb shell am instrument -w -r -e class 'br.com.mundomagia.app.MainNavigationTest#spatialMissionRespectsRealAndroidCameraDenialAndCompletesLocalFallback' br.com.mundomagia.app.test/androidx.test.runner.AndroidJUnitRunner > evidence/instrumentation.txt 2>&1
             cat evidence/instrumentation.txt
             grep -Eq 'OK \(1 test\)' evidence/instrumentation.txt
