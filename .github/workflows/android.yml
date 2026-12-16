@@ -39,35 +39,31 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore historical API33 cache using its original Gradle cache protocol
+        uses: gradle/actions/setup-gradle@v4
+        env:
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB: android-instrumented
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: 0f4986987fa7e79ba848d1282e34bc13
+          GRADLE_BUILD_ACTION_CACHE_KEY_JOB_EXECUTION: b7dd85228e6fb572dfffb7c5d895d962de80482d
         with:
           gradle-version: '8.9'
-          cache-disabled: true
-      - name: Restore proven API33 Gradle home
-        id: historical-home
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/notifications
-            ~/.gradle/.setup-gradle
-          key: gradle-home-v1|Linux-X64|android-instrumented[0f4986987fa7e79ba848d1282e34bc13]-b7dd85228e6fb572dfffb7c5d895d962de80482d
-      - name: Restore proven API33 dependency files
-        id: historical-deps
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.gradle/caches/modules-*/files-*/*/*/*/*
-          key: gradle-dependencies-v1-106c4d9b613299a9b6eb93d6e9be8440
-      - name: Require exact historical cache and offline mode
-        env:
-          HOME_HIT: ${{ steps.historical-home.outputs.cache-hit }}
-          DEPS_HIT: ${{ steps.historical-deps.outputs.cache-hit }}
+          cache-read-only: true
+          cache-overwrite-existing: true
+          gradle-home-cache-strict-match: true
+      - name: Require offline dependency files and metadata
+        shell: bash
         run: |
           set -euo pipefail
-          test "$HOME_HIT" = true
-          test "$DEPS_HIT" = true
+          root="$HOME/.gradle/caches/modules-2"
+          test -d "$root/metadata-2.107"
+          for coordinate in org.jetbrains.kotlin/kotlin-test/2.0.21 junit/junit/4.13.2 org.jetbrains.kotlinx/kotlinx-coroutines-test/1.7.3 com.squareup/javawriter/2.1.1 org.hamcrest/hamcrest-library/1.3 org.hamcrest/hamcrest-core/1.3 com.google.code.findbugs/jsr305/2.0.2; do
+            if ! find "$root/files-2.1/$coordinate" -name '*.pom' -type f -print -quit | grep -q .; then
+              echo "::error::Historical cache missing $coordinate"
+              exit 1
+            fi
+          done
           echo MMB_GRADLE_OFFLINE=true >> "$GITHUB_ENV"
-          printf 'cache_source_run=49420407285\ncache_source_job=152131715207\ncache_dependency_id=12134826832\ncache_home_id=12134829159\n' >> evidence/provenance.txt
+          printf 'cache_requested_source_run=49420407285\ncache_requested_source_job=152131715207\ncache_requested_dependency_id=12134826832\ncache_requested_home_id=12134829159\n' >> evidence/provenance.txt
       - uses: android-actions/setup-android@v4.0.3
       - name: Reuse native PIN bundle and build corrected instrumentation only
         env:
