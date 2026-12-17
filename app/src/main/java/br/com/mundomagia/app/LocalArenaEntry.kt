@@ -11,14 +11,14 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     val db=remember(context){LocalDatabase.get(context)}
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     var chosen by remember{mutableStateOf<String?>(null)}
-    var status by remember{mutableStateOf("Carregando perfis.")}
+    val statusNotice=remember{NoticeState("Carregando perfis.") };var status by statusNotice
     LaunchedEffect(db){
         try{profiles=db.dao().profiles();status=if(profiles.isEmpty())"Crie perfis em Perfis, livro e escola." else "Escolha o primeiro jogador."}
         catch(e:CancellationException){throw e}catch(_:Exception){status="Perfis indisponíveis."}
     }
     AccessibleSectionTitle("Arena local sem servidor",large=true)
     Text("Dois jogadores no mesmo aparelho, ou treino contra o guardião virtual. Não comprova identidade física de cada pessoa.")
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=profiles.isEmpty()||(chosen==null&&status=="Escolha o primeiro jogador."))
     MMBROptionGrid((profiles).toList()) { profile ->
         FilterChip(selected=profile.id==chosen,onClick={onStopAll();onSelectedProfile(profile.id);if(authority.securityContext().profileId==profile.id){chosen=profile.id;status="Primeiro jogador selecionado."}else{chosen=null;status="Troca de perfil recusada; nenhuma partida iniciada."}},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }

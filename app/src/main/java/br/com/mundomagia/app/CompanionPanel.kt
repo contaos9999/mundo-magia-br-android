@@ -15,7 +15,7 @@ import kotlinx.coroutines.CancellationException
 
 @Composable fun CompanionPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab?=null,onStart:()->Unit={}){
     var progress by remember(profile.id){mutableStateOf<CompanionProgress?>(null)}
-    var status by remember(profile.id){mutableStateOf("Carregando conquistas locais.")}
+    val statusNotice=remember(profile.id){NoticeState("Carregando conquistas locais.") };var status by statusNotice
     var page by rememberSaveable(profile.id){mutableStateOf<String?>(null)}
     var medalFilter by rememberSaveable(profile.id){mutableStateOf("all")}
     LaunchedEffect(db,profile.id){
@@ -37,7 +37,7 @@ import kotlinx.coroutines.CancellationException
             RestorationFeature("medals","Minhas conquistas","backup"),
             RestorationFeature("voice","Ouvir Aurora","personal_spells")
         )){next->onStart();page=next}
-        Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        NoticeText(status,revision=statusNotice.revision,persistent=progress==null)
     }else{
         OutlinedButton(onClick={back()},modifier=Modifier.fillMaxWidth()){Text("Voltar ao companheiro mágico")}
         if(p==null){Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}

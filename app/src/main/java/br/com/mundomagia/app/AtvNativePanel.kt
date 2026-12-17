@@ -26,7 +26,7 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
     var session by remember{mutableStateOf<Int?>(null)}
     var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var code by remember{mutableStateOf("")};var pending by remember{mutableStateOf<CompletableDeferred<String>?>(null)}
-    var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
+    var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma operação.") };var status by statusNotice
     fun cancel(){active.set(false);authority.revoke(panelGrant.getAndSet(null));pending?.cancel();pending=null;code="";pin="";consent=false}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)cancel()}
     DisposableEffect(Unit){onDispose{cancel()}}
@@ -84,5 +84,5 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
         Button(enabled=code.length==6,onClick={d.complete(code);code=""}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar código")}
     }
     OutlinedButton(onClick={cancel();status="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||pending!=null||status !in setOf("Endereço ou certificado inválido.","Certificado PEM não corresponde ao SHA-256 conferido.","Autorização central recusada.","Prazo do pareamento encerrado.","Operação cancelada."))
 }

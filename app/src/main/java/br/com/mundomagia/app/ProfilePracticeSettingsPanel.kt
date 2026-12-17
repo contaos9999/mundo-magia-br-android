@@ -3,7 +3,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import br.com.mundomagia.domain.*
 
-@Composable internal fun ProfilePracticeSettingsPanel(value:ProfilePracticePreferences?,busy:Boolean,onChange:(ProfilePracticePreferences)->Unit,status:String){
+@Composable internal fun ProfilePracticeSettingsPanel(value:ProfilePracticePreferences?,busy:Boolean,onChange:(ProfilePracticePreferences)->Unit,status:String,noticeRevision:Long=0L){
     AccessibleSectionTitle("Preferências de treino deste perfil",large=false)
     if(value!=null){
         AccessibleCheckbox("Som neste perfil (respeita os limites gerais)",value.sound,!busy,{onChange(value.copy(sound=it))})
@@ -11,6 +11,6 @@ import br.com.mundomagia.domain.*
         for(s in Sensitivity.entries)FilterChip(selected=value.sensitivity==s,enabled=!busy,onClick={onChange(value.copy(sensitivity=s))},
             label={Text(when(s){Sensitivity.STANDARD->"Padrão";Sensitivity.STRICT->"Rigorosa";Sensitivity.VERY_STRICT->"Muito rigorosa"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
-    Text(status)
+    NoticeText(status,revision=noticeRevision,persistent=value==null||busy)
     Text("Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
 }

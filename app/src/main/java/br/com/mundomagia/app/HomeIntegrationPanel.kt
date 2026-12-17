@@ -17,7 +17,7 @@ import br.com.mundomagia.domain.*
     var listIds by remember(profile) { mutableStateOf("") }
     var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var confirmPin by remember(profile){mutableStateOf("")}
     var enrolled by remember{mutableStateOf(vault.enrolled())}
-    var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Integração real ainda não homologada.")}
+    var busy by remember{mutableStateOf(false)};val messageNotice=remember{NoticeState("Integração real ainda não homologada.") };var message by messageNotice
     var ask by remember(profile){mutableStateOf<HomeOperation?>(null)}
     LaunchedEffect(stopEpoch){ask=null;token="";pin="";confirmPin="";enrolled=vault.enrolled()}
     fun execute(operation:HomeOperation){
@@ -177,5 +177,5 @@ import br.com.mundomagia.domain.*
         ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" usando a credencial do cofre" else " usando o token temporário")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
     }
     OutlinedButton(onClick={onStopAll();ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar operação")}
-    Text(message)
+    NoticeText(message,revision=messageNotice.revision,persistent=busy||message !in setOf("Operação bloqueada pelo controle de segurança.","Destino HTTPS inválido.","Credencial: autorização recusada.","Credencial registrada no cofre local para esta entidade.","Credencial removida e chave revogada.","PIN criado","Não foi possível criar PIN","Consulta indisponível ou recusada."))
 }

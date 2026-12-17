@@ -42,7 +42,7 @@ import java.util.UUID
     var step by remember(profile.id){mutableIntStateOf(0)}
     var page by remember(profile.id){mutableStateOf("menu")}
     var selectedId by remember(profile.id){mutableStateOf<String?>(null)}
-    var status by remember{mutableStateOf("Carregando feitiços pessoais.")}
+    val statusNotice=remember{NoticeState("Carregando feitiços pessoais.") };var status by statusNotice
     suspend fun reload(){
         rows=checkNotNull(PersonalCatalogueSource.observe(db,profile.id,true,activeOnly=false).first());ready=true
     }
@@ -212,7 +212,7 @@ import java.util.UUID
     if(page=="practice"&&ready&&selectedSpell!=null&&PersonalSpellRules.valid(selectedSpell,rows)){
         key(selectedSpell.id){SavedPersonalSpellPanel(profile.id,rows.filter{PersonalSpellRules.valid(it,rows)},speech,stopEpoch,onStopAll,authority,selectedSpell.id)}
     }
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=!ready||busy||practice!=null)
 }
 
 internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->"Estrela";PersonalEffect.SHIELD->"Escudo";PersonalEffect.FLOWER->"Flor"}

@@ -21,7 +21,7 @@ interface NativeHomeLightAccess:NativeLightPort{
     var devices by remember{mutableStateOf<List<NativeHomeLight>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var pin by remember{mutableStateOf("")};var consent by remember{mutableStateOf(false)}
-    var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Aguardando autorização.")}
+    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Aguardando autorização.") };var status by statusNotice
     var level by remember{mutableIntStateOf(127)}
     var operation by remember{mutableStateOf<Job?>(null)}
     val currentGrant=remember(authority){AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
@@ -99,5 +99,5 @@ interface NativeHomeLightAccess:NativeLightPort{
         OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ajustar nível com luz ligada")}
     }
     OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Sessão local cancelada; solicitações já enviadas podem ter efeito. Remova a autorização no Google Home para revogação de conta."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar sessão local")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Autorização recusada.","Autorização revogada.","Permissão não confirmada."))
 }

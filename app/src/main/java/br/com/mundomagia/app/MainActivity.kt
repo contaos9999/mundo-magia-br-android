@@ -59,8 +59,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var audioProfileReadContext:SecurityContext?=null
     private fun featurePolicy()=protectedSessions.settingsPolicy(if(preferencesReady)PreferencesSchema.VERSION else null,preferences.takeIf{preferencesReady})
     private var saving by mutableStateOf(false)
-    private var preferenceStatus by mutableStateOf("Carregando configurações...")
-    private var exportStatus by mutableStateOf("Nenhum relatório exportado")
+    private val preferenceStatusNotice=NoticeState("Carregando configurações...")
+    private var preferenceStatus by preferenceStatusNotice
+    private val exportStatusNotice=NoticeState("Nenhum relatório exportado")
+    private var exportStatus by exportStatusNotice
     private var pendingReport: String? by mutableStateOf(null)
     private var pendingReportUri:android.net.Uri? by mutableStateOf(null)
     private var diagnosticWriting by mutableStateOf(false)
@@ -75,8 +77,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     }
     private var syntheticCalibration:MotionCalibration? by mutableStateOf(null)
     private var session: String? by mutableStateOf(null)
-    private var result by mutableStateOf("Nenhuma tentativa")
-    private var emergencyStatus by mutableStateOf<String?>(null)
+    private val resultNotice=NoticeState("Nenhuma tentativa")
+    private var result by resultNotice
+    private val emergencyStatusNotice=NoticeState<String?>(null)
+    private var emergencyStatus by emergencyStatusNotice
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
         result=if(lab.hasPermissions())"Permissões concedidas. Toque novamente para buscar." else "Permissões Bluetooth negadas"
     }
@@ -196,8 +200,12 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             }
                             AccessibleEmergencyStop(::emergencyStop)
                         }
-                        emergencyStatus?.let {
-                            Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        emergencyStatus?.let { message ->
+                            val critical=message.startsWith("Revogação da programação não confirmada")||
+                                message.startsWith("Programação revogada; encerramento")||
+                                message.startsWith("Troca de perfil recusada")
+                            NoticeText(message,revision=emergencyStatusNotice.revision,persistent=critical)
+                            if(critical) TextButton(onClick={emergencyStatus=null}){Text("Ciente do aviso")}
                         }
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
                             speech::dismissOptionalVisual)
@@ -284,7 +292,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                                         Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
                                         for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
                                         OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
-                                        Text(result,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                                        NoticeText(result,revision=resultNotice.revision,persistent=session!=null&&result=="Sessão simulada iniciada")
                                         key(stopEpoch){VirtualCasterPanel()}
                                         LocalSpeechPanel(speech)
                                         HorizontalDivider()
@@ -394,7 +402,7 @@ screenDestination = restorationNavDestination,
                                             ParentPinSetupPanel(pinVault,::stopAll)
                                             }
                                             "preferences" -> MagicRoomSurface {
-                                            PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
+                                            PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus,preferenceStatusNotice.revision)
                                             }
                                             "diagnostics" -> {
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
@@ -405,7 +413,7 @@ screenDestination = restorationNavDestination,
                                             Button(enabled=!diagnosticWriting,onClick={confirmDiagnosticExport()}){Text("Confirmar gravação do diagnóstico")}
                                             OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar diagnóstico")}
                                         }
-                                        Text(exportStatus)
+                                        NoticeText(exportStatus,revision=exportStatusNotice.revision,persistent=pendingReportUri!=null)
                                             }
                                             else -> Unit
                                         }

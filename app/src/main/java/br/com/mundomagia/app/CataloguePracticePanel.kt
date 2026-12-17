@@ -31,7 +31,7 @@ import kotlinx.coroutines.CancellationException
     var progress by remember(spell.id,profileId){mutableIntStateOf(0)}
     var recognizedGeneration by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
     var retryReceipt by remember(spell.id,profileId,authority){mutableStateOf<GestureAudioReceipt?>(null)}
-    var status by remember(spell.id,profileId){mutableStateOf("Escolha iniciar para praticar.")}
+    val statusNotice=remember(spell.id,profileId){NoticeState("Escolha iniciar para praticar.") };var status by statusNotice
     val currentEpoch by rememberUpdatedState(stopEpoch)
     val confirmationBusy = speech.gestureConfirmationBusy
     var mishapSerial by remember(spell.id,profileId){mutableIntStateOf(0)}
@@ -130,6 +130,6 @@ import kotlinx.coroutines.CancellationException
     OpenCasterPracticeMishapFeedback(mishapCue, original, authority, motionAllowed,
         stillAllowed={practice!=null&&session==currentEpoch&&live(original)&&!speech.speaking&&!speech.gestureConfirmationBusy},
         onDismiss={if(mishapCue==it)mishapCue=null})
-    Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    NoticeText(status,revision=statusNotice.revision,persistent=saving||(practice!=null&&status in setOf("Trace a primeira etapa.","Selecione a etapa indicada.")))
     if(recognizedGeneration==stopEpoch)CanonicalSpellVisualFeedback(spell.id)
 }

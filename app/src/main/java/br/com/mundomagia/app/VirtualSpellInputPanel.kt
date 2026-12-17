@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
         var context by remember { mutableStateOf<SecurityContext?>(null) }
         var guideId by remember { mutableStateOf<String?>(null) }
         var count by remember { mutableIntStateOf(0) }
-        var status by remember { mutableStateOf("") }
+        val statusNotice=remember { NoticeState("") };var status by statusNotice
         var recognizedId by remember { mutableStateOf<String?>(null) }
         var recognizedGeneration by remember { mutableStateOf<Int?>(null) }
         val currentEnabled by rememberUpdatedState(enabled)
@@ -120,7 +120,7 @@ import kotlinx.coroutines.delay
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
-        if (status.isNotEmpty()) Text(status)
+        NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Faça os movimentos e finalize a sequência.")
         if(recognizedGeneration==stopEpoch)recognizedId?.let{CanonicalSpellVisualFeedback(it)}
     }
 }

@@ -27,7 +27,7 @@ import java.io.ByteArrayOutputStream
     var destination by remember{mutableStateOf<Uri?>(null)}
     var exporting by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
-    var message by remember{mutableStateOf("Nenhum backup realizado.")}
+    val messageNotice=remember{NoticeState("Nenhum backup realizado.") };var message by messageNotice
     val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
         destination=uri;exporting=true;password="";confirmation="";busy=false
         message=if(uri==null)"Exportação cancelada" else "Destino selecionado. Informe a senha e confirme dentro do aplicativo."
@@ -93,5 +93,5 @@ import java.io.ByteArrayOutputStream
         }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(exporting)"Exportar backup protegido" else "Importar perfis sem sobrescrever")}
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar backup")}
     }
-    Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    NoticeText(message,revision=messageNotice.revision,persistent=destination!=null||busy)
 }

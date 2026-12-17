@@ -60,7 +60,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     }
     internal val gestureConfirmationBusy: Boolean get() = activeConfirmation
     private var observationGeneration:Long?=null
-    var confirmationNotice by mutableStateOf("");private set
+    private val confirmationNoticeNotice=NoticeState("")
+    var confirmationNotice by confirmationNoticeNotice;private set
     private val queueExpiry=Runnable{expireConfirmations()}
     private fun expireConfirmations(){
         main.removeCallbacks(queueExpiry)
@@ -85,6 +86,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     internal var lastSpellPlayback:SpellPlaybackObservation?=null;private set
     internal var completedConfirmationCount=0L;private set
     internal var expiredConfirmationCount=0L;private set
+    internal val statusRevision get()=statusNotice.revision
+    internal val confirmationRevision get()=confirmationNoticeNotice.revision
     val spellAudioEnabled get()=soundAllowed
     suspend fun importSpellLibrary(uri:Uri):Boolean {
         stop()
@@ -128,7 +131,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private var fallbackUnavailable by mutableStateOf(false)
     private var soundAllowed by mutableStateOf(false)
     val ttsReady get()=soundAllowed&&(prerecorded.isNotEmpty()||!fallbackUnavailable)
-    var status by mutableStateOf("Narração disponível conforme as preferências");private set
+    private val statusNotice=NoticeState("Narração disponível conforme as preferências")
+    var status by statusNotice;private set
     fun applyPreferences(value:LocalPreferences?){
         soundAllowed=value?.sound==true
         if(!soundAllowed){

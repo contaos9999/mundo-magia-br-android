@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import br.com.mundomagia.domain.*
 
-@Composable fun PreferencesPanel(value:LocalPreferences,enabled:Boolean,onChange:(LocalPreferences)->Unit,status:String) {
+@Composable fun PreferencesPanel(value:LocalPreferences,enabled:Boolean,onChange:(LocalPreferences)->Unit,status:String,noticeRevision:Long=0L) {
     AccessibleSectionTitle("Configurações locais",large=true)
     Text("Idioma: Português (Brasil)")
     AccessibleCheckbox("Som do simulador e narração local",value.sound,enabled,{onChange(value.copy(sound=it))},Modifier.testTag("localPreferenceSound"))
@@ -19,6 +19,6 @@ import br.com.mundomagia.domain.*
             value.sensitivity==option,enabled,{onChange(value.copy(sensitivity=option))},
             Modifier.testTag("localPreferenceSensitivity-"+option.name))
     }
-    Text(status,style=MaterialTheme.typography.bodySmall)
+    NoticeText(status,revision=noticeRevision,persistent=!enabled,style=MaterialTheme.typography.bodySmall)
     Text("Configurações comuns não liberam ações físicas. PIN e políticas protegidas ainda em desenvolvimento.",style=MaterialTheme.typography.bodySmall)
 }

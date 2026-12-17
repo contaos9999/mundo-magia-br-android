@@ -26,7 +26,7 @@ import kotlinx.coroutines.*
     var consent by remember{mutableStateOf(false)};var external by remember{mutableStateOf(false)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
     fun cancel(){val old=grant;grant=null;security=null;sessionEpoch=null;authority.revoke(old)}
-    var status by remember{mutableStateOf("Nenhum comissionamento iniciado.")}
+    val statusNotice=remember{NoticeState("Nenhum comissionamento iniciado.") };var status by statusNotice
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
         external=false;busy=false;cancel()
         status=if(result.resultCode==Activity.RESULT_OK)"Android retornou RESULT_OK para comissionamento. Controle pelo app não comprovado."
@@ -87,5 +87,5 @@ import kotlinx.coroutines.*
         }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir configuração Matter")}
     OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização local")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||external||status !in setOf("Autorização local expirada ou revogada.","Autorização recusada.","Autorização expirada ou cancelada.","Tela de comissionamento indisponível.","Serviço Matter indisponível ou solicitação recusada.","Autorização revogada.","Não foi possível iniciar comissionamento."))
 }

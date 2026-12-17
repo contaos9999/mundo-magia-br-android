@@ -54,7 +54,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     var sentTurn by remember{mutableIntStateOf(-1)}
     var mediaCue by remember{mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
     var mediaSecurity by remember{mutableStateOf<SecurityContext?>(null)}
-    var status by remember{mutableStateOf("Nenhuma partida Wi-Fi iniciada.")}
+    val statusNotice=remember{NoticeState("Nenhuma partida Wi-Fi iniciada.") };var status by statusNotice
     val epoch by rememberUpdatedState(stopEpoch)
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
@@ -196,7 +196,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}
     }
     OutlinedButton(onClick={clear();status="Partida local encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar partida Wi-Fi")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||invitation.isNotEmpty())
     if(selected!=null){
         AccessibleSectionTitle("Ranking privado deste perfil")
         if(rankingError)Text("Histórico protegido indisponível; nenhuma pontuação presumida.")

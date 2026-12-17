@@ -22,7 +22,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     var state by remember(profile.id){mutableStateOf<DuelState?>(null)}
     var mediaCursor by remember(profile.id){mutableStateOf<OpenCasterDuelMediaCursor?>(null)}
     var mediaCue by remember(profile.id){mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
-    var message by remember(profile.id){mutableStateOf("Escolha o adversário virtual ou outro perfil neste aparelho.")}
+    val messageNotice=remember(profile.id){NoticeState("Escolha o adversário virtual ou outro perfil neste aparelho.") };var message by messageNotice
     val scope=rememberCoroutineScope()
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember(profile.id){mutableStateOf<Int?>(null)}
@@ -107,7 +107,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }
     OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar duelo")}
-    Text(message)
+    NoticeText(message,revision=messageNotice.revision,persistent=state?.outcome!=null||message=="Escolha o adversário virtual ou outro perfil neste aparelho.")
     OpenCasterDuelFeedback(mediaCue,gameContext,authority,motionAllowed,stillAllowed={
         session==epoch&&game?.isAuthorized(authority,gameContext)==true
     }){cue->if(mediaCue==cue)mediaCue=null}

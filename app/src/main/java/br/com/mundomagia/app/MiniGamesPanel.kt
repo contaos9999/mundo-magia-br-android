@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
     var reveal by remember{mutableStateOf(true)}
     var ready by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
-    var feedback by remember{mutableStateOf("Carregando desafios.")}
+    val feedbackNotice=remember{NoticeState("Carregando desafios.") };var feedback by feedbackNotice
     fun select(k:MiniGameKind){
         kind=k
         val row=records[k]
@@ -87,5 +87,5 @@ import kotlinx.coroutines.launch
         VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,speech,::submit)
         OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(state.paused)"Retomar" else "Pausar")}
     }else Text("Desafio completo! Progresso salvo.")
-    Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    NoticeText(feedback,revision=feedbackNotice.revision,persistent=!ready||busy)
 }

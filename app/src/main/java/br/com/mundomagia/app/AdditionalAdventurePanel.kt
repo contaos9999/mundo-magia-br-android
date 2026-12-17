@@ -15,7 +15,7 @@ import kotlinx.coroutines.*
     var current by remember(profile.id){mutableStateOf<AdventureNode?>(null)}
     var paused by remember(profile.id){mutableStateOf(false)}
     var busy by remember(profile.id){mutableStateOf(true)}
-    var status by remember(profile.id){mutableStateOf("Carregando missão.")}
+    val statusNotice=remember(profile.id){NoticeState("Carregando missão.") };var status by statusNotice
     LaunchedEffect(profile.id,story.id){
         busy=true;run=null;current=null;persisted=null
         try{val security=authority.securityContext()
@@ -62,5 +62,5 @@ import kotlinx.coroutines.*
             }
         }
     }
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||run==null)
 }

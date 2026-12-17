@@ -29,7 +29,7 @@ import java.util.UUID
     var left by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var ready by remember{mutableStateOf(false)}
-    var status by remember{mutableStateOf("Carregando perfis locais")}
+    val statusNotice=remember{NoticeState("Carregando perfis locais") };var status by statusNotice
     var attempts by remember{mutableStateOf(0)}
     var successes by remember{mutableStateOf(0)}
     var query by remember{mutableStateOf("")}
@@ -42,7 +42,7 @@ import java.util.UUID
     var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
     val practiceStore=remember(context,db){ProfilePracticeRepository(db,ProfilePracticeStore(context))}
     var profilePreferences by remember(active?.id){mutableStateOf<ProfilePracticePreferences?>(null)}
-    var practiceStatus by remember(active?.id){mutableStateOf("Carregando preferências do perfil.")}
+    val practiceStatusNotice=remember(active?.id){NoticeState("Carregando preferências do perfil.") };var practiceStatus by practiceStatusNotice
     var savingPractice by remember(active?.id){mutableStateOf(false)}
     val preferenceProfile=active?.id
     LaunchedEffect(preferenceProfile,stopEpoch){
@@ -152,7 +152,7 @@ import java.util.UUID
                 catch(e:CancellationException){throw e}catch(_:Exception){if(active?.id==selected)practiceStatus="Falha ao salvar; configuração anterior mantida."}
                 finally{if(active?.id==selected)savingPractice=false}}
             }
-        },practiceStatus)
+        },practiceStatus,practiceStatusNotice.revision)
         if (display("gesture") && effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority,speech)
         }
         HorizontalDivider()
@@ -213,7 +213,7 @@ import java.util.UUID
         })
         }
     }}
-    Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    NoticeText(status,revision=statusNotice.revision,persistent=!ready)
     HorizontalDivider()
     if (showProfile && display("backup")) {
     LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)

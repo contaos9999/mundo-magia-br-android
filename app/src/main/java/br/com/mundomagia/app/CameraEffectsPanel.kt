@@ -25,7 +25,7 @@ import kotlinx.coroutines.delay
         activity.checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED,
         activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
     val opened=requestedContext!=null&&allowed(requestedContext)
-    var message by remember{mutableStateOf("Câmera desligada.")}
+    val messageNotice=remember{NoticeState("Câmera desligada.") };var message by messageNotice
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->message=if(ok)"Permissão concedida. Toque novamente para abrir a câmera." else "Câmera recusada; modo 2D permanece disponível."}
     DisposableEffect(activity){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE)requestedContext=null}
@@ -54,5 +54,5 @@ import kotlinx.coroutines.delay
             Canvas(Modifier.fillMaxSize()){val r=size.minDimension*0.28f;drawCircle(color.copy(alpha=.35f),r,center);drawCircle(color,r,center,style=Stroke(4.dp.toPx()));drawCircle(color,r*.55f,center,style=Stroke(2.dp.toPx()))}
         }
     }
-    Text(message)
+    NoticeText(message,revision=messageNotice.revision,persistent=message.contains("modo 2D")||message.contains("utilize o modo 2D"))
 }

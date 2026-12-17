@@ -19,7 +19,7 @@ import br.com.mundomagia.domain.*
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var room by remember{mutableStateOf<PrivateRoom?>(null)}
     var state by remember{mutableStateOf<PrivateRoomState?>(null)}
-    var status by remember{mutableStateOf("Modo remoto opcional; nenhum servidor padrão.")}
+    val statusNotice=remember{NoticeState("Modo remoto opcional; nenhum servidor padrão.") };var status by statusNotice
     fun clear(){authority.revoke(grant);grant=null;requestGate=null;active.set(false);room=null;state=null;key="";pin="";leagueKey="";standing=null;consent=false;generation=null}
     LaunchedEffect(stopEpoch){if(generation!=stopEpoch){clear()}}
     DisposableEffect(Unit){onDispose{clear()}}
@@ -158,5 +158,5 @@ import br.com.mundomagia.domain.*
     standing?.let {
         Text("${it.played} partidas · ${it.points} pontos · " + (it.position?.let { n -> "${n}º lugar" } ?: "sem posição"))
     }
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço HTTPS inválido.","Classificação confirmada.","Estado confirmado pelo servidor.","Sala encerrada.","Classificação indisponível ou não autorizada."))
 }

@@ -52,7 +52,7 @@ import java.util.Locale
         }
     }
     var busy by remember{mutableStateOf(false)}
-    var message by remember{mutableStateOf("Modelo físico experimental, somente diagnóstico.")}
+    val messageNotice=remember{NoticeState("Modelo físico experimental, somente diagnóstico.") };var message by messageNotice
     var recognizedOfficialId by remember(connection){mutableStateOf<String?>(null)}
     var recognizedGeneration by remember(connection){mutableStateOf<Int?>(null)}
     val vault=remember(binding.modelScope){PhysicalModelVault(context,binding.modelScope)}
@@ -279,7 +279,7 @@ import java.util.Locale
         }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
-    Text(message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing||message !in setOf("Captura descartada.","Modelo diagnóstico aceito pela validação local.","Modelo revertido.","Captura recusada.","Movimento recusado. Nenhum efeito.","Sequência cancelada.","Sequência incompleta ou desconhecida.")&&!message.startsWith("Identificação local: ")&&!message.startsWith("Movimento reconhecido: "))
     if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
         recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
     if(duelSubmit==null)ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)

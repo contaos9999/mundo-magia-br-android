@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicReference
     var brand by remember{mutableStateOf(NativeTvBrand.SAMSUNG)}
     var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var pairingToken by remember{mutableStateOf("")};var confirmOff by remember{mutableStateOf(false)}
-    var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma consulta direta.")}
+    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma consulta direta.") };var status by statusNotice
     val active=remember{AtomicBoolean(false)}
     val panelGrant=remember{AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
@@ -68,5 +68,5 @@ import java.util.concurrent.atomic.AtomicReference
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})
     }
     OutlinedButton(onClick={active.set(false);authority.revoke(panelGrant.getAndSet(null));pairingToken="";pin="";confirmOff=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar consulta")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço ou certificado inválido.","Certificado PEM não corresponde ao SHA-256 conferido.","Operação bloqueada.","Comando não enviado."))
 }

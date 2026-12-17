@@ -27,7 +27,7 @@ import kotlinx.coroutines.*
     var currentPin by remember{mutableStateOf("")}
     var replacement by remember{mutableStateOf("")}
     var replacementConfirmation by remember{mutableStateOf("")}
-    var status by remember{mutableStateOf(if(enrolled)"PIN do responsável configurado." else "Configure o PIN antes de usar as funções protegidas.")}
+    val statusNotice=remember{NoticeState(if(enrolled)"PIN do responsável configurado." else "Configure o PIN antes de usar as funções protegidas.") };var status by statusNotice
     AccessibleSectionTitle("Controle do responsável",large=true)
     Text("Cadastro inicial local, sem Bluetooth. O PIN nunca libera automaticamente uma ação ou equipamento.")
     AccessibleSectionTitle("Parada de emergência",large=false)
@@ -98,7 +98,7 @@ import kotlinx.coroutines.*
                     }
                 }
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar alteração do PIN")}
-            Text(status,modifier=Modifier.testTag("parentChangeStatus"))
+            NoticeText(status,revision=statusNotice.revision,persistent=busy,modifier=Modifier.testTag("parentChangeStatus"))
         }
         Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
         Text("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
@@ -128,6 +128,6 @@ import kotlinx.coroutines.*
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar limite de áudio")}
         }
     }
-    if(!changing)Text(status)
+    if(!changing)NoticeText(status,revision=statusNotice.revision,persistent=!enrolled||busy)
     Text("Use o PIN em cada sessão ou operação protegida. Não há recuperação sem o PIN atual.")
 }

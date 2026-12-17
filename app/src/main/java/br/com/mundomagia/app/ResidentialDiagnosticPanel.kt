@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     fun cancel(){authority.revoke(grant);grant=null;active.set(false)}
     var base by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
     var pin by remember{mutableStateOf("")};var token by remember{mutableStateOf("")}
-    var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma consulta.")}
+    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma consulta.") };var status by statusNotice
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){cancel();pin="";token=""}}
     DisposableEffect(Unit){onDispose{cancel()}}
     AccessibleSectionTitle("Diagnóstico residencial ampliado",large=true)
@@ -41,5 +41,5 @@ import java.util.concurrent.atomic.AtomicBoolean
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');cancel();busy=false}}
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar capacidade e estado")}
     OutlinedButton(onClick={cancel();token="";pin="";status="Consulta cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar diagnóstico")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço ou entidade inválida.","Consulta não autorizada.","Consulta cancelada."))
 }

@@ -25,6 +25,6 @@ import br.com.mundomagia.domain.SpellBook
     Button(modifier=Modifier.testTag("localSpellRecording-lumos"), enabled = lab.spellAudioEnabled&&!importing, onClick = { lab.speakSpellReference(reference) }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Ouvir gravação individual de Lumos") }
     OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir explicação de Lumos")}
     OutlinedButton(onClick = lab::stop, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar narração") }
-    Text(lab.status)
-    if(lab.confirmationNotice.isNotEmpty())Text(lab.confirmationNotice)
+    NoticeText(lab.status,revision=lab.statusRevision,persistent=importing||lab.speaking)
+    NoticeText(lab.confirmationNotice,revision=lab.confirmationRevision)
 }

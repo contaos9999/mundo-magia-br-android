@@ -127,7 +127,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
     var devices by remember{mutableStateOf<List<Pair<String,Boolean>>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var level by remember{mutableIntStateOf(127)}
-    var status by remember{mutableStateOf("Controlador local não configurado.")}
+    val statusNotice=remember{NoticeState("Controlador local não configurado.") };var status by statusNotice
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;devices=emptyList();selected=null}}
     DisposableEffect(Unit){onDispose{authority.revoke(grant);active.set(false)}}
     fun execute(op:String,action:String?=null){
@@ -197,5 +197,5 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         }
     }
     OutlinedButton(onClick={authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;status="Cancelado localmente. Revogue a autorização também no controlador."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar operação")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Origem HTTPS inválida."))
 }

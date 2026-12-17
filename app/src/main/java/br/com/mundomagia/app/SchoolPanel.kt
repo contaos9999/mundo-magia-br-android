@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
     var ready by remember(profile.id){mutableStateOf(false)}
     var busy by remember(profile.id){mutableStateOf(false)}
     var choice by remember(profile.id){mutableIntStateOf(-1)}
-    var status by remember(profile.id){mutableStateOf("Carregando escola")}
+    val statusNotice=remember(profile.id){NoticeState("Carregando escola") };var status by statusNotice
     LaunchedEffect(profile.id){
         try{
             val credits=dao.schoolCredits(profile.id);require(credits.all{it.rulesVersion==SchoolBook.rulesVersion})
@@ -73,5 +73,5 @@ import kotlinx.coroutines.launch
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao registrar missão; tente novamente."}finally{busy=false}
         }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Responder missão")}
-    Text("Professor virtual: "+status)
+    NoticeText("Professor virtual: "+status,revision=statusNotice.revision,persistent=busy)
 }
