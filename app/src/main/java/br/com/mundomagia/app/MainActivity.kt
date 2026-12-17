@@ -195,7 +195,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(Modifier.weight(1f)) {
-                                    OutlinedButton(onClick = ::goBack) {
+                                    OutlinedButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
                                         Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; featureId != null -> "Voltar ao menu"; else -> "Voltar ao início" })
                                     }
                                 }
@@ -224,8 +224,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         val selectedFeature = subFeatures.firstOrNull { it.id == featureId }
                         if (current == null) Spacer(Modifier.height(12.dp))
                         key(current, restorationNavDestination, featureId) {
+                            val pageScroll=rememberScrollState()
                             Column(
-                                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                                Modifier.fillMaxWidth().weight(1f).verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (current != null) {
@@ -317,6 +318,8 @@ if (featureId != "simulator") IndependentV1Panel(
 bookOnly = restorationNavDestination == SchoolDestination.BOOK,
 screenDestination = restorationNavDestination,
                                             featureId = featureId,
+                                            bookScroll = pageScroll,
+                                            onResumeJourney = { adventureStoryId=null;open(MagicSection.SCHOOL, SchoolDestination.ADVENTURES);featureId="missions" },
                                             onDestinationReached = { schoolDestination = null },
                                             onOpenSpellMedia = { id -> open(MagicSection.VISUAL); mediaSpellFilter = id; featureId = "media"; returnToBook = true },
                                             motionAllowed = featurePolicy().motion,

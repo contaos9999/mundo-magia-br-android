@@ -14,7 +14,7 @@ import br.com.mundomagia.domain.*
     var validating by remember(profile.id){mutableStateOf(false)}
     var negative by remember(profile.id){mutableStateOf(false)}
     var target by remember(profile.id){mutableStateOf(LabGesture.UP)}
-    var status by remember(profile.id){mutableStateOf("Colete exemplos deliberados, sem varinha.")}
+    val statusNotice=remember(profile.id){NoticeState("Colete exemplos deliberados, sem varinha.")};var status by statusNotice
     LaunchedEffect(profile.id){onChange(model)}
     Text("Personalização do reconhecimento na tela",style=MaterialTheme.typography.titleMedium)
     Text("Modelo "+model.version+" · limiar "+(model.threshold*100).toInt()+"%. Amostras de treino e validação separadas; apenas o limiar é salvo. Não altera o driver físico.")
@@ -43,5 +43,5 @@ import br.com.mundomagia.domain.*
     },enabled=training.size>=12&&validation.size>=12, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Validar e aplicar uma única vez")}
     OutlinedButton(onClick={if(store.rollback()){model=store.current();onChange(model);status="Modelo revertido."}else status="Não foi possível reverter.";training=emptyList();validation=emptyList()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Reverter modelo")}
     OutlinedButton(onClick={training=emptyList();validation=emptyList();status="Amostras descartadas."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Descartar amostras")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision)
 }

@@ -44,7 +44,7 @@ object CompanionRewards{
                 else -> false
             }
         }
-        val level=1+medals.size/2
+        val level=1+(medals.size+archivedMedals.size)/2
         val (stage,message)=when(level){
             1->"Filhote curioso" to "Aurora está pronta para aprender com você."
             2->"Companheira aprendiz" to "Aurora abriu suas primeiras asas. Continue praticando no seu ritmo."

@@ -220,8 +220,11 @@ import java.util.UUID
 internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->"Estrela";PersonalEffect.SHIELD->"Escudo";PersonalEffect.FLOWER->"Flor"}
 
 @Composable internal fun PersonalGestureGrid(selected:LabGesture,enabled:Boolean,onSelect:(LabGesture)->Unit){
+    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+    val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 3
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-        LabGesture.entries.chunked(3).forEach{group->
+        LabGesture.entries.chunked(columns).forEach{group->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 group.forEach{g->
                     val active=g==selected
@@ -234,6 +237,7 @@ internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->
                 }
             }
         }
+    }
     }
 }
 @Composable internal fun PersonalGestureSymbol(g:LabGesture,modifier:Modifier,color:Color){

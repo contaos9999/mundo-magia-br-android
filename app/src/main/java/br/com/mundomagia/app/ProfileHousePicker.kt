@@ -36,8 +36,11 @@ internal fun validProfileHouse(id:String)=id.isEmpty()||houseOptions.any{it.id==
 }
 @Composable internal fun ProfileHousePicker(selected:String,enabled:Boolean,onSelect:(String)->Unit){
     Text("Escolha sua casa",style=MaterialTheme.typography.titleLarge)
+    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+    val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 2
     Column(Modifier.fillMaxWidth().selectableGroup(),verticalArrangement=Arrangement.spacedBy(10.dp)){
-        houseOptions.chunked(2).forEach{pair->
+        houseOptions.chunked(columns).forEach{pair->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 pair.forEach{house->
                     val checked=selected==house.id
@@ -53,6 +56,7 @@ internal fun validProfileHouse(id:String)=id.isEmpty()||houseOptions.any{it.id==
                 }
             }
         }
+    }
     }
 }
 

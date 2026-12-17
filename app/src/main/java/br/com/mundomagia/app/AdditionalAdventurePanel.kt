@@ -7,8 +7,11 @@ import kotlinx.coroutines.*
 
 @Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,gestureEnabled:Boolean,authority:ProtectedSessionAuthority,initialStoryId:String? = null,onOpenScenes:((String)->Unit)? = null){
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
-    var story by remember(profile.id) {
-        mutableStateOf(AdventureBook.stories.firstOrNull { it.id == initialStoryId } ?: AdventureBook.stories.first())
+    val journey=remember(profile.id){context.getSharedPreferences("journey_"+profile.id,android.content.Context.MODE_PRIVATE)}
+    var story by remember(profile.id,initialStoryId) {
+        val previous=runCatching{journey.getString("last_story",null)}.getOrNull()
+        mutableStateOf(AdventureBook.stories.firstOrNull { it.id == initialStoryId }
+            ?:AdventureBook.stories.firstOrNull { it.id == previous } ?: AdventureBook.stories.first())
     }
     var run by remember(profile.id){mutableStateOf<AdventureRun?>(null)}
     var persisted by remember(profile.id){mutableStateOf<AdventureSave?>(null)}
@@ -21,7 +24,7 @@ import kotlinx.coroutines.*
         try{val security=authority.securityContext()
             check(LocalUpgrade.migrateProfileAuthorized(context,db,ProfilePracticeStore(context),profile.id,authority,security))
             val row=dao.adventure(profile.id,story.id)
-            persisted=row?.let(AdventureProgress::checked);val loaded=AdventureRun(story,persisted);run=loaded;current=loaded.node;paused=loaded.paused;status="Missão carregada."
+            persisted=row?.let(AdventureProgress::checked);val loaded=AdventureRun(story,persisted);check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);run=loaded;current=loaded.node;paused=loaded.paused;journey.edit().putString("last_story",story.id).apply();status="Missão carregada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso incompatível; dados mantidos."}finally{busy=false}
     }
     fun change(security: SecurityContext = authority.securityContext(), update:(AdventureRun)->String){

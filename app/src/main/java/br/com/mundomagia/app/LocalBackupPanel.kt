@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
     var confirmation by remember{mutableStateOf("")}
     var destination by remember{mutableStateOf<Uri?>(null)}
     var exporting by remember{mutableStateOf(false)}
+    var recoverMissing by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     val messageNotice=remember{NoticeState("Nenhum backup realizado.") };var message by messageNotice
     val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
@@ -33,11 +34,11 @@ import java.io.ByteArrayOutputStream
         message=if(uri==null)"Exportação cancelada" else "Destino selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     val open=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        destination=uri;exporting=false;password="";confirmation="";busy=false
+        destination=uri;exporting=false;recoverMissing=false;password="";confirmation="";busy=false
         message=if(uri==null)"Importação cancelada" else "Arquivo selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
-    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
+    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
     MMBRSectionCard("Exportação e restauração") {
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
@@ -50,12 +51,19 @@ import java.io.ByteArrayOutputStream
     }
     if(destination!=null){
         MMBRSectionCard("Senha do arquivo") {
+        if(!exporting){
+            MMBRSectionCard("Modo de importação"){
+                FilterChip(selected=recoverMissing,enabled=!busy,onClick={recoverMissing=!recoverMissing},label={Text("Recuperar registros faltantes")})
+                if(recoverMissing)Text("Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
+            }
+        }
         OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
         if(exporting)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},label={Text("Confirmar senha para exportar")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
         }
         Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy&&password.length>=12&&(!exporting||password==confirmation),onClick={
             val uri=destination?:return@Button
             val export=exporting
+            val recovery=!export&&recoverMissing
             val pass=password.toCharArray()
             password="";confirmation="";destination=null;busy=true
             onStart()
@@ -86,15 +94,15 @@ import java.io.ByteArrayOutputStream
                                     out.toByteArray()
                                 }finally{buf.fill(0)}
                             }?:error("Arquivo indisponível")
-                            try{checkNotNull(LocalBackup.restoreAuthorized(db,encrypted,pass,authority,security))}finally{encrypted.fill(0)}
+                            try{checkNotNull(LocalBackup.restoreAuthorized(db,encrypted,pass,authority,security,recoverMissing=recovery))}finally{encrypted.fill(0)}
                         }
-                        onRestored();message="Importados "+count+" perfis, sem substituir os existentes."
+                        onRestored();message=if(recovery)"Recuperação concluída: $count perfis conferidos, sem substituir dados existentes." else "Importados "+count+" perfis, sem substituir os existentes."
                     }
                 }catch(e:CancellationException){throw e}catch(_:Exception){
                     message=if(export)"Exportação não confirmada. Confira o arquivo de destino." else "Importação recusada: contexto, senha, integridade, versão ou conflito."
                 }finally{pass.fill('\u0000');busy=false}
             }
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(exporting)"Exportar backup protegido" else "Importar perfis sem sobrescrever")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(exporting)"Exportar backup protegido" else if(recoverMissing)"Recuperar registros faltantes" else "Importar perfis sem sobrescrever")}
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar backup")}
     }
     NoticeText(message,revision=messageNotice.revision,persistent=destination!=null||busy)

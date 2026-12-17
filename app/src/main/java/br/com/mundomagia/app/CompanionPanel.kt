@@ -53,28 +53,34 @@ import kotlinx.coroutines.CancellationException
                 AccessibleSectionTitle("Evolução e nível")
                 MMBRSectionCard("Nível atual") { Text("Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge) }
                 Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-                Text("Medalhas únicas: ${p.medals.size}/${CompanionRewards.catalog.size}")
-                LinearProgressIndicator(progress={p.medals.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
+                Text("Medalhas da jornada: ${(p.medals+p.archivedMedals).distinctBy{it.id}.size}/${CompanionRewards.catalog.size}")
+                LinearProgressIndicator(progress={(p.medals+p.archivedMedals).distinctBy{it.id}.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
                 Text("O progresso é atualizado pelas atividades registradas neste perfil.")
                 OutlinedButton(onClick={page="medals"}){Text("Ver conquistas")}
             }
             "medals"->{
                 AccessibleSectionTitle("Minhas conquistas")
-                Text("${p.medals.size}/${CompanionRewards.catalog.size} medalhas conquistadas")
-                listOf("all" to "Todas", "earned" to "Conquistadas", "pending" to "Pendentes", "history" to "Histórico").chunked(2).forEach{pair->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        pair.forEach{(id,label)->FilterChip(selected=medalFilter==id,onClick={medalFilter=id},label={Text(label)},modifier=Modifier.weight(1f))}
+                Text("${(p.medals+p.archivedMedals).distinctBy{it.id}.size}/${CompanionRewards.catalog.size} medalhas da jornada")
+                val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+                BoxWithConstraints(Modifier.fillMaxWidth()){
+                    val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 2
+                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                        listOf("all" to "Todas", "earned" to "Conquistadas", "pending" to "Pendentes", "history" to "Histórico").chunked(columns).forEach{pair->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                pair.forEach{(id,label)->FilterChip(selected=medalFilter==id,onClick={medalFilter=id},label={Text(label)},modifier=Modifier.weight(1f))}
+                            }
+                        }
                     }
                 }
                 val visible=CompanionRewards.catalog.filter{m->when(medalFilter){
-                    "earned"->m in p.medals
+                    "earned"->m in p.medals || m in p.archivedMedals
                     "pending"->m !in p.medals && m !in p.archivedMedals
                     "history"->m in p.archivedMedals && m !in p.medals
                     else->true
                 }}
                 if(visible.isEmpty())Text("Nenhuma medalha nesta categoria.")
                 visible.forEach{m->
-                    val label=when(m){in p.medals->"Conquistada";in p.archivedMedals->"No histórico";else->"Ainda não conquistada"}
+                    val label=when(m){in p.medals->"Conquistada";in p.archivedMedals->"Conquistada · duelo no histórico";else->"Ainda não conquistada"}
                     Card(Modifier.fillMaxWidth()){
                         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                             Text(m.title,style=MaterialTheme.typography.titleMedium)

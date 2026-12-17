@@ -13,11 +13,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null,onResumeJourney:(()->Unit)?=null,bookScroll:androidx.compose.foundation.ScrollState?=null){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -34,12 +35,16 @@ import java.util.UUID
     var successes by remember{mutableStateOf(0)}
     var query by remember{mutableStateOf("")}
     var selectedArtworkId by remember { mutableStateOf<String?>(null) }
+    var catalogueReturnScroll by remember { mutableStateOf(0) }
+    var restoreCatalogueScroll by remember { mutableStateOf(false) }
     var difficulty by remember{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
     var favoritesOnly by remember{mutableStateOf(false)}
     var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
-    var threshold by remember(active?.id){mutableStateOf(AdaptiveThreshold.baseline)}
+    var threshold by remember(context,active?.id){
+        mutableStateOf(active?.id?.let{PersonalThresholdStore(context,it).current()}?:AdaptiveThreshold.baseline)
+    }
     val practiceStore=remember(context,db){ProfilePracticeRepository(db,ProfilePracticeStore(context))}
     var profilePreferences by remember(active?.id){mutableStateOf<ProfilePracticePreferences?>(null)}
     val practiceStatusNotice=remember(active?.id){NoticeState("Carregando preferências do perfil.") };var practiceStatus by practiceStatusNotice
@@ -101,6 +106,7 @@ import java.util.UUID
     if ((showProfile && display("my_profile")) || (active == null && featureId != "backup")) {
     AccessibleSectionTitle("Meu perfil",large=true)
     ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
+    active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
     Text("Escolha seu nome, mão dominante e casa de Hogwarts.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -218,7 +224,7 @@ import java.util.UUID
     NoticeText(status,revision=statusNotice.revision,persistent=!ready)
     HorizontalDivider()
     if (showProfile && display("backup")) {
-    LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
+    LocalBackupPanel(db,onRestored={val keep=active?.id;val security=authority.securityContext();scope.launch{try{refresh(keep,security);status=if(keep==null)"Perfis importados; selecione um perfil" else "Dados importados; perfil ativo preservado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()
     }
     }
@@ -229,11 +235,11 @@ import java.util.UUID
     ) {
     AccessibleCatalogueContent(AccessibleUI()){targetSize->
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
-    Text("${SpellBook.entries.size} verbetes com guias de treino virtual. Gravações individuais aprovadas pelo titular; reprodução Android e compatibilidade física ainda não homologadas.")
+    Text("Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
-            0 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")}) }
+            0 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==null&&query.isBlank()&&!favoritesOnly,onClick={if(selectedArtworkId!=null){onProfileChange();selectedArtworkId=null;guideSpell=null;restoreCatalogueScroll=true};difficulty=null;query="";favoritesOnly=false},label={Text("Todos")}) }
             1 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")}) }
             2 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")}) }
             3 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")}) }
@@ -242,8 +248,26 @@ import java.util.UUID
     }
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
+    Text("${visibleSpells.size} de ${SpellBook.entries.size} feitiços canônicos")
     if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
+    fun closeArtwork(){
+        onProfileChange();guideSpell=null;selectedArtworkId=null;restoreCatalogueScroll=true
+    }
+    androidx.activity.compose.BackHandler(enabled=selectedArtwork!=null){closeArtwork()}
+    LaunchedEffect(selectedArtworkId,restoreCatalogueScroll){
+        if(selectedArtworkId==null&&restoreCatalogueScroll){
+            val scroll=bookScroll
+            if(scroll!=null){
+                androidx.compose.runtime.withFrameNanos { }
+                kotlinx.coroutines.withTimeoutOrNull(1500){
+                    snapshotFlow{scroll.maxValue}.first{it>=catalogueReturnScroll}
+                }
+                scroll.scrollTo(catalogueReturnScroll.coerceIn(0,scroll.maxValue))
+            }
+            restoreCatalogueScroll=false
+        }
+    }
     if (selectedArtwork == null) {
         val catalogueFontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -256,7 +280,9 @@ import java.util.UUID
                             RestorationSpellArtwork(spell.name, Modifier.weight(1f)) {
                                 onProfileChange()
                                 guideSpell = null
+                                catalogueReturnScroll=bookScroll?.value?:0
                                 selectedArtworkId = spell.id
+                                bookScroll?.let{scroll->scope.launch{scroll.scrollTo(0)}}
                             }
                         }
                     }
@@ -267,11 +293,7 @@ import java.util.UUID
         }
     } else {
         val spell = selectedArtwork
-        OutlinedButton(onClick = {
-            onProfileChange()
-            guideSpell = null
-            selectedArtworkId = null
-        }, modifier = Modifier.heightIn(min = targetSize)) { Text("Voltar ao livro de feitiços") }
+        OutlinedButton(onClick = { closeArtwork() }, modifier = Modifier.heightIn(min = targetSize)) { Text("Voltar ao livro de feitiços") }
         key(spell.id) {
         MagicRoomSurface {
         RestorationSpellDetailHeader(
