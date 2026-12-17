@@ -1,5 +1,8 @@
 package br.com.mundomagia.app
 
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -45,6 +48,12 @@ internal fun RestorationSpellArtwork(
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
 
+    val gesture = privateVisualPainter(
+        "gestures/spell_${slug}_image_gesture.png"
+    ) ?: privateVisualPainter(
+        "gestures/spell_${slug}_spell_path.png"
+    )
+    val titleFont = restorationTitleFont()
     val layer1 = spellLayerPainter(slug, 1)
     val layer2 = spellLayerPainter(slug, 2)
     val layer3 = spellLayerPainter(slug, 3)
@@ -64,12 +73,25 @@ internal fun RestorationSpellArtwork(
                 Brush.verticalGradient(0f to Color.Transparent, .65f to Color.Transparent,
                     1f to Color(0xE6010E1F))
             ))
+            if (gesture != null) {
+                Image(
+                    painter = gesture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth(.65f)
+                        .aspectRatio(1f)
+                )
+            }
             if (onOpen != null) {
                 Text(spellName, modifier = Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp),
                     textAlign = TextAlign.Center, maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    color = Color.White,
+                    fontFamily = titleFont,
+                    style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -91,5 +113,18 @@ private fun spellLayerPainter(slug: String, layer: Int): BitmapPainter? {
                 BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()?.let { bitmap -> BitmapPainter(bitmap) }
             }
         }.getOrNull()
+    }
+}
+
+
+@Composable
+internal fun restorationTitleFont(): FontFamily {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            val path = "private_visual/fonts/bluu_next_bold_regular.otf"
+            context.assets.open(path).close()
+            FontFamily(Font(path, context.assets))
+        }.getOrElse { FontFamily.Serif }
     }
 }
