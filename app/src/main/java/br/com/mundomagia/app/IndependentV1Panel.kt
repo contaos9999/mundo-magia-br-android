@@ -45,9 +45,10 @@ import java.util.UUID
     var practiceStatus by remember(active?.id){mutableStateOf("Carregando preferências do perfil.")}
     var savingPractice by remember(active?.id){mutableStateOf(false)}
     val preferenceProfile=active?.id
-    LaunchedEffect(preferenceProfile){
-        profilePreferences=null
-        if(preferenceProfile!=null)try{val security=authority.securityContext()
+    LaunchedEffect(preferenceProfile,stopEpoch){
+        // A revocation can interrupt the initial Room read. Retry a missing
+        // value with the fresh generation; do not reset a loaded preference.
+        if(preferenceProfile!=null&&profilePreferences==null&&!savingPractice)try{val security=authority.securityContext()
             val value=practiceStore.read(preferenceProfile){security.profileId==preferenceProfile&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY}
             profilePreferences=value;onProfilePreferences(preferenceProfile,value,security);practiceStatus="Preferências do perfil carregadas."}
         catch(e:CancellationException){throw e}catch(_:Exception){practiceStatus="Preferências incompatíveis; treino configurável indisponível."}
@@ -62,7 +63,8 @@ import java.util.UUID
         if(next.active?.id!=profileId)onSelectedProfile(null)
     }
     fun clearActive(){active=null;attempts=0;successes=0;favorites=emptySet();favoritesOnly=false;guideSpell=null}
-    LaunchedEffect(dao) {
+    LaunchedEffect(dao,stopEpoch) {
+        if(ready)return@LaunchedEffect
         try {
             onSelectedProfile(selectedProfileId)
             refresh(selectedProfileId)

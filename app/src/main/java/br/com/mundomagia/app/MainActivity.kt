@@ -55,6 +55,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var audioProfileId:String?=null
     private var audioProfilePreferences:ProfilePracticePreferences?=null
     private var audioProfileJob:kotlinx.coroutines.Job?=null
+    private var audioProfileReadContext:SecurityContext?=null
     private fun featurePolicy()=protectedSessions.settingsPolicy(if(preferencesReady)PreferencesSchema.VERSION else null,preferences.takeIf{preferencesReady})
     private var saving by mutableStateOf(false)
     private var preferenceStatus by mutableStateOf("Carregando configurações...")
@@ -82,9 +83,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
+        val selectionStore=ActiveProfileSelection(this)
         setContent {
+            var selectionReady by remember { mutableStateOf(false) }
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
-            var selectedProfileId by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectedProfileId by remember { mutableStateOf<String?>(null) }
             var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
             var schoolDestination by rememberSaveable { mutableStateOf<SchoolDestination?>(null) }
             var mediaSpellFilter by rememberSaveable { mutableStateOf<String?>(null) }
@@ -100,14 +103,30 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         return
                     }
                     stopEpoch=protectedSessions.bindProfile(next)
+                    selectionStore.save(next)
                 }
                 if(changed||audioProfileId!=next||(next!=null&&audioProfilePreferences==null&&audioProfileJob?.isActive!=true))loadProfileAudio(next)
                 if (selectedProfileId != next) adventureStoryId = null
                 selectedProfileId=next
             }
-            // Synchronize the restored selection, including activity recreation.
-            SideEffect {
-                if(protectedSessions.securityContext().profileId!=selectedProfileId)selectProfile(selectedProfileId)
+            // Restore only a locally persisted selection that still exists in Room.
+            // A profile id is presentation state, never a persisted session grant.
+            LaunchedEffect(Unit) {
+                try {
+                    val restored=selectionStore.restore(LocalDatabase.get(this@MainActivity))
+                    selectProfile(restored)
+                    if(restored==null)selectionStore.save(null)
+                }catch(e:CancellationException){throw e}
+                catch(_:Exception){emergencyStatus="Não foi possível recuperar o perfil ativo. Selecione o perfil novamente."}
+                finally{selectionReady=true}
+            }
+            // Navigation and emergency revocation invalidate in-flight reads. Retry
+            // only a missing preference for the current profile and fresh context.
+            LaunchedEffect(selectionReady,selectedProfileId,stopEpoch) {
+                val id=selectedProfileId
+                val security=protectedSessions.securityContext()
+                if(selectionReady&&id!=null&&security.profileId==id&&audioProfilePreferences==null&&
+                    (audioProfileJob?.isActive!=true||audioProfileReadContext!=security))loadProfileAudio(id)
             }
             var restorationNavDestination by rememberSaveable {
                 mutableStateOf<SchoolDestination?>(null)
@@ -150,7 +169,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             }
 
             BackHandler(enabled = section != null) { goBack() }
-            MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
+            if(!selectionReady) {
+                MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
+                    Surface(Modifier.fillMaxSize()) { Text("Carregando perfil local...",modifier=Modifier.safeDrawingPadding().padding(16.dp)) }
+                }
+            } else MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                 Surface(Modifier.fillMaxSize()) {
                     Column(
                         Modifier
@@ -410,10 +433,11 @@ screenDestination = restorationNavDestination,
     private fun refreshAudioPolicy(){speech.applyPreferences(preferences.takeIf{effectiveAudioAllowed()})}
     private fun loadProfileAudio(id:String?){
         audioProfileJob?.cancel()
-        audioProfileId=id;audioProfilePreferences=null
+        audioProfileId=id;audioProfilePreferences=null;audioProfileReadContext=null
         refreshAudioPolicy() // A new or unavailable profile remains silent until its data is validated.
         if(id==null)return
         val original=protectedSessions.securityContext()
+        audioProfileReadContext=original
         audioProfileJob=lifecycleScope.launch{
             try{
                 val repo=ProfilePracticeRepository(LocalDatabase.get(this@MainActivity),ProfilePracticeStore(this@MainActivity))
