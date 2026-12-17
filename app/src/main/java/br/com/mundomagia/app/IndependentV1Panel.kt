@@ -210,9 +210,10 @@ import java.util.UUID
         }, modifier = Modifier.heightIn(min = targetSize)) { Text("Voltar ao livro de feitiços") }
         key(spell.id) {
         MagicRoomSurface {
-        RestorationSpellArtwork(spell.name, Modifier.fillMaxWidth(.65f))
-        AccessibleSectionTitle(spell.name,large=false)
-        Text(spell.meaning)
+        RestorationSpellDetailHeader(
+            spellName = spell.name,
+            meaning = spell.meaning,
+        )
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize).testTag("catalogueExplanation-"+spell.id),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
         if(onOpenSpellMedia!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onOpenSpellMedia(spell.id)}){Text("Ver mídias opcionais de "+spell.name)}

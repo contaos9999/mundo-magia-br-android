@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.text.Normalizer
 import java.util.Locale
 
@@ -126,5 +127,141 @@ internal fun restorationTitleFont(): FontFamily {
             context.assets.open(path).close()
             FontFamily(Font(path, context.assets))
         }.getOrElse { FontFamily.Serif }
+    }
+}
+
+
+/** Original-style presentation, isolated from recognition and effects. */
+@Composable
+internal fun RestorationSpellDetailHeader(
+    spellName: String,
+    meaning: String,
+    modifier: Modifier = Modifier,
+) {
+    val slug = Normalizer.normalize(
+        spellName, Normalizer.Form.NFD
+    ).filterNot { character ->
+        val type = Character.getType(character)
+        type == Character.NON_SPACING_MARK.toInt() ||
+        type == Character.COMBINING_SPACING_MARK.toInt() ||
+        type == Character.ENCLOSING_MARK.toInt()
+    }
+        .lowercase(Locale.ROOT)
+        .replace(Regex("[^a-z0-9]+"), "_")
+        .trim('_')
+
+    val symbol = privateVisualPainter(
+        "gestures/spell_${slug}_image_gesture.png"
+    )
+
+    val trajectory = privateVisualPainter(
+        "gestures/spell_${slug}_spell_path.png"
+    )
+
+    val layer1 = spellLayerPainter(slug, 1)
+    val layer2 = spellLayerPainter(slug, 2)
+    val layer3 = spellLayerPainter(slug, 3)
+
+    val titleFont = restorationTitleFont()
+    val bodyFont = restorationBodyFont()
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(450.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF010E1F)),
+        ) {
+            listOfNotNull(layer1, layer2, layer3).forEach { layer ->
+                Image(
+                    painter = layer,
+                    contentDescription = null,
+                    modifier = Modifier.matchParentSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        .65f to Color.Transparent,
+                        1f to Color(0xFF010E1F),
+                    )
+                )
+            )
+
+            val guide = symbol ?: trajectory
+
+            if (guide != null) {
+                Image(
+                    painter = guide,
+                    contentDescription = "Símbolo de $spellName",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(.65f)
+                        .heightIn(max = 200.dp)
+                        .padding(12.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Text(
+            text = spellName,
+            modifier = Modifier.fillMaxWidth(),
+            fontFamily = titleFont,
+            fontSize = 40.sp,
+            lineHeight = 48.sp,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(Modifier.height(6.dp))
+
+        Text(
+            text = meaning,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            fontFamily = bodyFont,
+            fontSize = 17.sp,
+            lineHeight = 24.sp,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+        )
+
+        if (trajectory != null) {
+            Spacer(Modifier.height(40.dp))
+
+            Text(
+                text = "Movimento do feitiço",
+                fontFamily = bodyFont,
+                fontSize = 17.sp,
+                lineHeight = 24.sp,
+                color = Color.White,
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Image(
+                painter = trajectory,
+                contentDescription = "Trajetória de $spellName",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .aspectRatio(1f)
+                    .padding(12.dp),
+            )
+        }
+
+        Spacer(Modifier.height(40.dp))
     }
 }

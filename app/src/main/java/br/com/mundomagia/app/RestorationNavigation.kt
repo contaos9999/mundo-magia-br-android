@@ -1,5 +1,14 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,42 +49,124 @@ internal fun RestorationHomeCards(
     }
 }
 
+private data class RestorationNavItem(
+    val label: String,
+    val icon: String,
+    val active: Boolean,
+    val action: () -> Unit,
+)
+
 @Composable
 internal fun RestorationNavigation(
     selected: String?,
-    onHome: () -> Unit,
+    selectedDestination: SchoolDestination?,
     onBook: () -> Unit,
-    onWand: () -> Unit,
-    onSettings: () -> Unit,
+    onMultiplayer: () -> Unit,
+    onDevices: () -> Unit,
+    onProfile: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = 4.dp)) {
-            val items = listOf(
-                Triple("Início", selected == null, onHome),
-                Triple("Livro", selected == "Perfis, livro e escola", onBook),
-                Triple("Varinha", selected == "Varinha e caixa", onWand),
-                Triple("Ajustes", selected == "Configurações e diagnóstico", onSettings),
+    val shape = RoundedCornerShape(36.dp)
+
+    val items = listOf(
+        RestorationNavItem(
+            "Livro de feitiços",
+            "spell_book",
+            selected == "Perfis, livro e escola" &&
+                selectedDestination == SchoolDestination.BOOK,
+            onBook,
+        ),
+        RestorationNavItem(
+            "Multiplayer",
+            "multiplayer",
+            selected == "Sala privada",
+            onMultiplayer,
+        ),
+        RestorationNavItem(
+            "Dispositivos",
+            "devices",
+            selected == "Varinha e caixa",
+            onDevices,
+        ),
+        RestorationNavItem(
+            "Perfil",
+            "profile",
+            selected == "Perfis, livro e escola" &&
+                selectedDestination != SchoolDestination.BOOK,
+            onProfile,
+        ),
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.radialGradient(
+                    listOf(
+                        Color(0xFF434343),
+                        Color(0xFF1B1B1C),
+                    )
+                )
             )
-            items.forEach { (label, active, action) ->
-                Box(
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        .selectable(selected = active, role = Role.Tab, onClick = action)
-                        .padding(horizontal = 2.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Surface(
-                        color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(10.dp),
-                    ) {
-                        Text(label, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+            .selectableGroup()
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { item ->
+
+            val painter = restorationNavigationPainter(
+                item.icon,
+                item.active,
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+                    .clip(shape)
+                    .then(
+                        if (item.active)
+                            Modifier.background(
+                                Brush.radialGradient(
+                                    listOf(
+                                        Color(0xFF777779),
+                                        Color(0xFF333334),
+                                    )
+                                )
+                            )
+                        else Modifier
+                    )
+                    .selectable(
+                        selected = item.active,
+                        role = Role.Tab,
+                        onClick = item.action,
+                    )
+                    .semantics {
+                        contentDescription = item.label
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (painter != null) {
+
+                    Image(
+                        painter = painter,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.sizeIn(
+                            maxWidth = 26.dp,
+                            maxHeight = 24.dp,
+                        ),
+                    )
+
+                } else {
+
+                    Text(
+                        text = item.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (item.active)
+                            Color.White
+                        else Color.White.copy(alpha = .5f),
+                    )
                 }
             }
         }

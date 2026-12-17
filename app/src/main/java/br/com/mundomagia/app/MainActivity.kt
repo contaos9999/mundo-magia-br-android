@@ -109,9 +109,14 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             SideEffect {
                 if(protectedSessions.securityContext().profileId!=selectedProfileId)selectProfile(selectedProfileId)
             }
+            var restorationNavDestination by rememberSaveable {
+                mutableStateOf<SchoolDestination?>(null)
+            }
+
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
                 stopAll()
                 schoolDestination = destination
+                restorationNavDestination = destination
                 mediaSpellFilter = null
                 section = next
             }
@@ -266,10 +271,19 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         }
                         RestorationNavigation(
                             selected = current?.title,
-                            onHome = { open(null) },
-                            onBook = { open(MagicSection.SCHOOL, SchoolDestination.BOOK) },
-                            onWand = { open(MagicSection.WAND) },
-                            onSettings = { open(MagicSection.SETTINGS) },
+                            selectedDestination = restorationNavDestination,
+                            onBook = {
+                                open(MagicSection.SCHOOL, SchoolDestination.BOOK)
+                            },
+                            onMultiplayer = {
+                                open(MagicSection.MULTIPLAYER)
+                            },
+                            onDevices = {
+                                open(MagicSection.WAND)
+                            },
+                            onProfile = {
+                                open(MagicSection.SCHOOL)
+                            },
                         )
                     }
                 }
