@@ -52,7 +52,7 @@ enum class SchoolDestination(val label: String) {
 }
 
 /** Fixed home hero: the emergency target remains reachable while the menu scrolls.
- * Reuse the existing local artwork; no new private assets or changes to menu cards. */
+ * Use the verified panoramic academy artwork; no new private assets or changes to menu cards. */
 @Composable
 internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
     Surface(
@@ -63,8 +63,7 @@ internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
     ) {
         Box {
             Image(
-                painter = privateVisualPainter("login_background.webp")
-                    ?: painterResource(R.drawable.magic_academy_twilight),
+                painter = painterResource(R.drawable.magic_academy_twilight),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
@@ -73,26 +72,27 @@ internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
-                        0f to Color(0xB3071426),
-                        .32f to Color(0x33071426),
-                        .62f to Color(0xBA071426),
-                        1f to Color(0xFF071426),
+                        0f to Color(0x10071426),
+                        .35f to Color.Transparent,
+                        .58f to Color(0x30071426),
+                        1f to Color(0xD9000917),
                     )
                 )
             )
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp)
-                    .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+                    .padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.weight(1f))
                     AccessibleEmergencyStop(onEmergencyStop)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "Mundo Magia BR",
                     color = Color(0xFFFFF2DA),
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.padding(end = 8.dp).semantics { heading() },
                 )
             }
