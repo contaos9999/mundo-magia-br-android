@@ -30,7 +30,8 @@ class AccessibleControlsTest {
             }
         }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading).and(hasText("Configurações locais"))).assertIsDisplayed()
-        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
         compose.runOnIdle{assertEquals(1,calls)}
     }
 

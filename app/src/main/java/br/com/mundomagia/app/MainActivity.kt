@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.semantics
@@ -181,13 +182,25 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             .safeDrawingPadding()
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        AccessibleEmergencyStop(::emergencyStop)
+                        val current = section
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                if (current != null) {
+                                    OutlinedButton(onClick = ::goBack) {
+                                        Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; featureId != null -> "Voltar ao menu"; else -> "Voltar ao início" })
+                                    }
+                                }
+                            }
+                            AccessibleEmergencyStop(::emergencyStop)
+                        }
                         emergencyStatus?.let {
                             Text(it, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         }
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
                             speech::dismissOptionalVisual)
-                        val current = section
                         val category = when (current) {
                             MagicSection.SCHOOL -> when (restorationNavDestination) {
                                 SchoolDestination.TRAINING -> "training"
@@ -199,11 +212,6 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         }
                         val subFeatures = restorationSubFeatures(category)
                         val selectedFeature = subFeatures.firstOrNull { it.id == featureId }
-                        if (current != null) {
-                            OutlinedButton(onClick = ::goBack) {
-                                Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; featureId != null -> "Voltar ao menu"; else -> "Voltar ao início" })
-                            }
-                        }
                         key(current, restorationNavDestination, featureId) {
                             Column(
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),

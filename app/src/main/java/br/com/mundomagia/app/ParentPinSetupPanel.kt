@@ -30,6 +30,8 @@ import kotlinx.coroutines.*
     var status by remember{mutableStateOf(if(enrolled)"PIN do responsável configurado." else "Configure o PIN antes de usar as funções protegidas.")}
     AccessibleSectionTitle("Controle do responsável",large=true)
     Text("Cadastro inicial local, sem Bluetooth. O PIN nunca libera automaticamente uma ação ou equipamento.")
+    AccessibleSectionTitle("Parada de emergência",large=false)
+    Text("O ícone vermelho no canto superior direito encerra as sessões, interrompe os efeitos locais, revoga as autorizações e cancela as programações residenciais. O acionamento é imediato, sem PIN ou confirmação. Confira se os efeitos físicos cessaram: um comando já enviado a um equipamento pode não ser reversível.")
     if(!enrolled){
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN do responsável")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),

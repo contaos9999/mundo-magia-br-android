@@ -1,6 +1,8 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +11,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -18,9 +24,22 @@ import androidx.compose.ui.unit.Dp
 @Composable fun AccessibleSectionTitle(label:String,large:Boolean=true){
     Text(label,modifier=Modifier.semantics{heading()},style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
 }
+/** Compact, always reachable stop. No confirmation, PIN or delayed action. */
 @Composable fun AccessibleEmergencyStop(onStop:()->Unit){
-    Button(onClick=onStop,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
-        Text("Parar tudo, inclusive programação")
+    IconButton(
+        onClick=onStop,
+        modifier=Modifier.size(48.dp).semantics{contentDescription="Parada de emergência"}
+    ){
+        Canvas(Modifier.size(28.dp)){
+            val diameter=size.minDimension
+            drawCircle(Color(0xFFD43D48),radius=diameter/2f)
+            val side=diameter*.38f
+            drawRect(
+                color=Color.White,
+                topLeft=Offset(center.x-side/2f,center.y-side/2f),
+                size=Size(side,side)
+            )
+        }
     }
 }
 

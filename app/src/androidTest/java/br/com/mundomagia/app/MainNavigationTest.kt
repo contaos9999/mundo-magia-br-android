@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
@@ -321,7 +322,7 @@ class MainNavigationTest {
             compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
             compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
             compose.onNodeWithText("Sessão simulada iniciada").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().performClick()
             compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
             compose.waitUntil(5000){!vault.configured()}
             assertNull(vault.read(id))
@@ -388,7 +389,7 @@ class MainNavigationTest {
         compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Simular cima").performScrollTo().performClick()
         compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().performClick()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
     }
 
@@ -427,7 +428,7 @@ class MainNavigationTest {
         assertEquals("SIMULATOR",body.getString("mode"))
         assertFalse(body.getBoolean("physicalVerification"))
         assertTrue(body.isNull("deviceKind"))
-        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().performClick()
         tap("Laboratório de protocolo simulado")
         shown("Protocolo simulado desconectado")
         compose.onNodeWithText("Testar LED do protocolo virtual").assertIsNotEnabled()
@@ -685,7 +686,7 @@ class MainNavigationTest {
             click("Escolher cima")
             visible("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.")
             noCredit()
-            compose.onNodeWithText("Parar tudo, inclusive programação").assertHasClickAction().performClick()
+            compose.onNodeWithContentDescription("Parada de emergência").assertHasClickAction().performClick()
             noCredit()
         }finally{
             runBlocking{store.save(previous)}
@@ -693,17 +694,27 @@ class MainNavigationTest {
         }
     }
 
+
+    @Test fun compactEmergencyStopRemainsReachableOnHomeAndSecurityScreen() {
+        val stop="Parada de emergência"
+        compose.onNodeWithContentDescription(stop).assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Configurações").performScrollTo().performClick()
+        compose.onNodeWithText("Segurança e PIN").performScrollTo().performClick()
+        compose.onNodeWithContentDescription(stop).assertIsDisplayed().assertHasClickAction().performClick()
+        compose.onNodeWithText("Parada de emergência").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable() {
         compose.onNodeWithText("Abrir Livro de Feitiços").performScrollTo().performClick()
         compose.waitForIdle()
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNode(heading.and(hasText("Livro de feitiços — catálogo inicial"))).assertIsDisplayed()
-        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().assertHasClickAction()
     }
 
     @Test fun returningHomeStopsSimulationAndKeepsEmergencyStopReachable() {
         val school = "Perfis, livro e escola"
-        val stop = "Parar tudo, inclusive programação"
+        val stop = "Parada de emergência"
         fun openSchool() = compose.onNodeWithText(school).performScrollTo().performClick()
         fun assertHeading(title: String) {
             val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
@@ -718,14 +729,14 @@ class MainNavigationTest {
             compose.onAllNodes(hasText("Sessão simulada iniciada")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithText("Sessão simulada iniciada").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText(stop).assertIsDisplayed()
+        compose.onNodeWithContentDescription(stop).assertIsDisplayed()
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
         assertHeading("Mundo Magia BR")
         openSchool()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
-        compose.onNodeWithText(stop).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(stop).assertIsDisplayed().performClick()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
     }
 }
