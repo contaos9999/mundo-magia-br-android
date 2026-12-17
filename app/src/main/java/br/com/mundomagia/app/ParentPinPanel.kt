@@ -15,7 +15,7 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     var pin by remember(lab.connectionToken){mutableStateOf("")}
     var confirm by remember(lab.connectionToken){mutableStateOf("")}
     var working by remember{mutableStateOf(false)}
-    var message by remember{mutableStateOf("PIN do responsável obrigatório para comandos físicos.")}
+    val messageNotice=remember{NoticeState("PIN do responsável obrigatório para comandos físicos.")};var message by messageNotice
     val scope=rememberCoroutineScope()
     Text("Controle do responsável",style=MaterialTheme.typography.titleLarge)
     if(lab.authorized) {
@@ -40,5 +40,5 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Proteção indisponível; comandos bloqueados."}finally{first.fill('\u0000');second.fill('\u0000');working=false}
         }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(enrolled)"Autorizar com PIN" else "Criar PIN")}
-    Text(message)
+    NoticeText(message,revision=messageNotice.revision,persistent=working)
 }

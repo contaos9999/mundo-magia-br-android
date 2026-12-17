@@ -160,5 +160,5 @@ import br.com.mundomagia.domain.*
     standing?.let {
         Text("${it.played} partidas · ${it.points} pontos · " + (it.position?.let { n -> "${n}º lugar" } ?: "sem posição"))
     }
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço HTTPS inválido.","Classificação confirmada.","Estado confirmado pelo servidor.","Sala encerrada.","Classificação indisponível ou não autorizada."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Estado confirmado pelo servidor."||status=="Classificação confirmada.")
 }

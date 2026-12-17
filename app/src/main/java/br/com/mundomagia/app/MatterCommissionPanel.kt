@@ -89,5 +89,5 @@ import kotlinx.coroutines.*
         }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir configuração Matter")}
     OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização local")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||external||status !in setOf("Autorização local expirada ou revogada.","Autorização recusada.","Autorização expirada ou cancelada.","Tela de comissionamento indisponível.","Serviço Matter indisponível ou solicitação recusada.","Autorização revogada.","Não foi possível iniciar comissionamento."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||external)
 }

@@ -50,7 +50,7 @@ internal fun OpenCasterMediaPanel(
     var importing by remember { mutableStateOf(false) }
     var operation by remember { mutableStateOf<Job?>(null) }
     var operationContext by remember { mutableStateOf<SecurityContext?>(null) }
-    var notice by remember { mutableStateOf("") }
+    val noticeState=remember{NoticeState("")};var notice by noticeState
     val progress = remember { AtomicLong(0L) }
     var processed by remember { mutableLongStateOf(0L) }
     var spellFilter by remember(initialSpellId) { mutableStateOf(initialSpellId) }
@@ -239,7 +239,7 @@ internal fun OpenCasterMediaPanel(
         Text("Processados: " + processed / (1024L * 1024L) + " MiB (leitura e extração).")
     }
     if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Cancelar operação multimídia") }
-    if (notice.isNotEmpty()) Text(notice)
+    if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing)
     if (!motionAllowed) Text("Movimento reduzido: prévias de vídeo desativadas.")
     preview?.let { request ->
         key(request) {

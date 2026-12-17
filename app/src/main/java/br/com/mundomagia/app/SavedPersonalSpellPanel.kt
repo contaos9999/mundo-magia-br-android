@@ -29,7 +29,7 @@ import kotlin.math.*
     var consumer by remember(profile, spells){mutableStateOf<PersonalTrainingSpellConsumer?>(null)}
     var count by remember(profile, spells) { mutableIntStateOf(0) }
     var effect by remember(profile, spells) { mutableStateOf<PersonalEffect?>(null) }
-    var status by remember(profile) { mutableStateOf("Escolha um feitiço salvo para praticar.") }
+    val statusNotice=remember(profile){NoticeState("Escolha um feitiço salvo para praticar.")};var status by statusNotice
 
     fun clear() { attempt?.cancel(); attempt = null; consumer=null; session = null; count = 0; effect = null }
     LaunchedEffect(stopEpoch, spells) {
@@ -98,5 +98,5 @@ import kotlin.math.*
         }
         Text(desc)
     }
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Sessão virtual iniciada.")
 }

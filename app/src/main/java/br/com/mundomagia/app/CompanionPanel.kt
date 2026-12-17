@@ -40,14 +40,14 @@ import kotlinx.coroutines.CancellationException
         NoticeText(status,revision=statusNotice.revision,persistent=progress==null)
     }else{
         OutlinedButton(onClick={back()},modifier=Modifier.fillMaxWidth()){Text("Voltar ao companheiro mágico")}
-        if(p==null){Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+        if(p==null){MagicGuidance(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
         else when(page){
             "aurora"->{
                 RestorationFeatureGrid(listOf(RestorationFeature("progress","Aurora · Nível ${p.level}","companion"))){next->onStart();page=next}
                 AccessibleSectionTitle("Minha companheira")
                 Text(p.stage,style=MaterialTheme.typography.titleMedium)
                 Text(p.message)
-                Text("Aurora evolui com as atividades deste perfil, sem compras ou conta externa.")
+                MagicGuidance("Aurora evolui com as atividades deste perfil, sem compras ou conta externa.")
             }
             "progress"->{
                 AccessibleSectionTitle("Evolução e nível")
@@ -55,7 +55,7 @@ import kotlinx.coroutines.CancellationException
                 Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 Text("Medalhas da jornada: ${(p.medals+p.archivedMedals).distinctBy{it.id}.size}/${CompanionRewards.catalog.size}")
                 LinearProgressIndicator(progress={(p.medals+p.archivedMedals).distinctBy{it.id}.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
-                Text("O progresso é atualizado pelas atividades registradas neste perfil.")
+                MagicGuidance("O progresso é atualizado pelas atividades registradas neste perfil.")
                 OutlinedButton(onClick={page="medals"}){Text("Ver conquistas")}
             }
             "medals"->{

@@ -279,7 +279,7 @@ import java.util.Locale
         }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
-    NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing||message !in setOf("Captura descartada.","Modelo diagnóstico aceito pela validação local.","Modelo revertido.","Captura recusada.","Movimento recusado. Nenhum efeito.","Sequência cancelada.","Sequência incompleta ou desconhecida.")&&!message.startsWith("Identificação local: ")&&!message.startsWith("Movimento reconhecido: "))
+    NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing)
     if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
         recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
     if(duelSubmit==null)ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)

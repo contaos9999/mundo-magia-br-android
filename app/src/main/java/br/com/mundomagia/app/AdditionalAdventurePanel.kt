@@ -38,7 +38,7 @@ import kotlinx.coroutines.*
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar; progresso anterior mantido."}finally{busy=false}}
     }
     AccessibleSectionTitle("Aventuras narradas adicionais")
-    Text("Quatro histórias originais, retomada por perfil e backup cifrado; sem atuação física.")
+    MagicGuidance("Quatro histórias originais, retomada por perfil e backup cifrado; sem atuação física.")
     MMBROptionGrid((AdventureBook.stories).toList()) { s ->
         FilterChip(selected=story.id==s.id,enabled=!busy,onClick={onStart();story=s},label={Text(s.title)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }

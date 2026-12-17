@@ -107,7 +107,7 @@ import java.util.UUID
     AccessibleSectionTitle("Meu perfil",large=true)
     ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
     active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
-    Text("Escolha seu nome, mão dominante e casa de Hogwarts.")
+    MagicGuidance("Escolha seu nome, mão dominante e casa de Hogwarts.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         FilterChip(selected=!left,onClick={left=false},enabled=ready&&!busy,label={Text("Destro")})
@@ -153,7 +153,7 @@ import java.util.UUID
             onArrived = onDestinationReached,
         ) {
         AccessibleSectionTitle("Sala de treino")
-        Text("Pratique seus movimentos e aperfeiçoe seus feitiços.")
+        MagicGuidance("Pratique seus movimentos e aperfeiçoe seus feitiços.")
         if (display("practice_settings")) ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
                 scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;onProfilePreferences(selected,next,security);practiceStatus="Preferências salvas."}}

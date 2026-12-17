@@ -204,5 +204,5 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         }
     }
     OutlinedButton(onClick={authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;status="Cancelado localmente. Revogue a autorização também no controlador."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar operação")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Origem HTTPS inválida."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

@@ -43,5 +43,5 @@ import java.util.concurrent.atomic.AtomicBoolean
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');cancel();busy=false}}
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar capacidade e estado")}
     OutlinedButton(onClick={cancel();token="";pin="";status="Consulta cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar diagnóstico")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço ou entidade inválida.","Consulta não autorizada.","Consulta cancelada."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

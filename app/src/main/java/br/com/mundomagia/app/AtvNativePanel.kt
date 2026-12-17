@@ -91,5 +91,5 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
         Button(enabled=code.length==6,onClick={d.complete(code);code=""}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar código")}
     }
     OutlinedButton(onClick={cancel();status="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||pending!=null||status !in setOf("Endereço ou certificado inválido.","Certificado PEM não corresponde ao SHA-256 conferido.","Autorização central recusada.","Prazo do pareamento encerrado.","Operação cancelada."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||pending!=null)
 }

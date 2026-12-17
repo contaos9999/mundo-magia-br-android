@@ -83,5 +83,5 @@ import kotlinx.coroutines.*
         }
     }
     OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço ou certificado inválido.","Certificado PEM não corresponde ao SHA-256 conferido.","Autorização recusada."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

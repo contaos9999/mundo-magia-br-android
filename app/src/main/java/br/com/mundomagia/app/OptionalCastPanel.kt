@@ -56,7 +56,7 @@ class MundoCastOptions:OptionsProvider{
     fun allowed()=displayGate?.let{gate->gate.allowed(deviceId())}?: (authority.decisionForContext(grant,ProtectedScope.CAST_DISPLAY,target,security)==PolicyDecision.ALLOW)
     var requested by remember{mutableStateOf(false)}
     var connected by remember{mutableStateOf(false)}
-    var message by remember{mutableStateOf("Selecione o receptor e autorize a exibição.")}
+    val messageNotice=remember{NoticeState("Selecione o receptor e autorize a exibição.")};var message by messageNotice
     var armed by remember{mutableStateOf(false)}
     val latest by rememberUpdatedState(state)
     fun stop(){attempt++;
@@ -134,5 +134,5 @@ class MundoCastOptions:OptionsProvider{
         }
         OutlinedButton(onClick={stop();message="Exibição encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar Google Cast")}
     }
-    Text(message)
+    NoticeText(message,revision=messageNotice.revision,persistent=busy)
 }

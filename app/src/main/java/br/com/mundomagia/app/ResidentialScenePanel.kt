@@ -81,7 +81,7 @@ internal object ResidentialSceneStorage {
     var spellId by remember(profile){mutableStateOf<String?>(null)}
     var tvShutdownConfirmed by remember(profile){mutableStateOf(false)}
     var pendingOrigin by remember(profile){mutableStateOf<PhysicalGestureIntent?>(null)}
-    var pending by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma execução.")}
+    var pending by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma execução.")};var status by statusNotice
     LaunchedEffect(stopEpoch){pending=null;pendingOrigin=null;tvShutdownConfirmed=false;token="";pin=""}
     fun minutes(s:String):Int {require(s.matches(Regex("[0-9]{2}:[0-9]{2}")));val p=s.split(":");val a=p[0].toInt();val b=p[1].toInt();require(a in 0..23&&b in 0..59);return a*60+b}
     fun clock(n:Int)="%02d:%02d".format(n/60,n%60)
@@ -283,7 +283,7 @@ internal object ResidentialSceneStorage {
             }
         }
         if(intent!=null||busy)OutlinedButton(onClick={physicalLab.cancelSceneHandoff();status="Cancelado; confira efeitos em trânsito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar intenção gestual")}
-        Text(status)
+        NoticeText(status,revision=statusNotice.revision,persistent=busy)
         return
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
@@ -351,5 +351,5 @@ internal object ResidentialSceneStorage {
         }
     }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
     OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar cena")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

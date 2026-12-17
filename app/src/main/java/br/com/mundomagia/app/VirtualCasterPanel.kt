@@ -9,7 +9,7 @@ import br.com.mundomagia.domain.*
     val link=remember { VirtualCasterTransport() }
     var expanded by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Protocolo simulado desconectado") }
+    val statusNotice=remember{NoticeState("Protocolo simulado desconectado")};var status by statusNotice
     DisposableEffect(Unit) { onDispose { link.disconnect() } }
     OutlinedButton(onClick={
         expanded=!expanded
@@ -40,5 +40,5 @@ import br.com.mundomagia.domain.*
     OutlinedButton(enabled=connected,onClick={
         link.disconnect();connected=false;status="Protocolo simulado desconectado"
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Simular perda da conexão")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=false)
 }

@@ -189,5 +189,5 @@ import br.com.mundomagia.domain.*
         ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" usando a credencial do cofre" else " usando o token temporário")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
     }
     OutlinedButton(onClick={onStopAll();ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar operação")}
-    NoticeText(message,revision=messageNotice.revision,persistent=busy||message !in setOf("Operação bloqueada pelo controle de segurança.","Destino HTTPS inválido.","Credencial: autorização recusada.","Credencial registrada no cofre local para esta entidade.","Credencial removida e chave revogada.","PIN criado","Não foi possível criar PIN","Consulta indisponível ou recusada."))
+    NoticeText(message,revision=messageNotice.revision,persistent=busy)
 }

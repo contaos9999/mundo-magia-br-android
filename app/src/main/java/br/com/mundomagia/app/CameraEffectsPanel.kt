@@ -59,5 +59,5 @@ import kotlinx.coroutines.delay
             Canvas(Modifier.fillMaxSize()){val r=size.minDimension*0.28f;drawCircle(color.copy(alpha=.35f),r,center);drawCircle(color,r,center,style=Stroke(4.dp.toPx()));drawCircle(color,r*.55f,center,style=Stroke(2.dp.toPx()))}
         }
     }
-    NoticeText(message,revision=messageNotice.revision,persistent=message.contains("modo 2D")||message.contains("utilize o modo 2D"))
+    NoticeText(message,revision=messageNotice.revision,persistent=false)
 }

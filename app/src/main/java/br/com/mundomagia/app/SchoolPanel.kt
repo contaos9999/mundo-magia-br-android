@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
     }
     AccessibleSectionTitle("V3.0 — Escola de magia, prévia local",large=true)
     Text("Sete anos, 28 lições e exames, com créditos anteriores preservados. Sem varinha, rede ou efeitos físicos.")
-    if(!ready){Text(status);return}
+    if(!ready){MagicGuidance(status);return}
     val progress=SchoolBook.progress(completed)
     MMBRSectionCard("Progresso escolar") { Text("Lições concluídas: "+completed.size+"/28 · Anos completos: "+(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}+"/7") }
     var review by remember(profile.id){mutableStateOf(false)}

@@ -25,13 +25,13 @@ import java.util.UUID
     var fault by remember{mutableStateOf(false)}
     var schedule by remember{mutableStateOf(false)}
     var savedWindow by remember{mutableStateOf<SceneWindow?>(null)}
-    var report by remember{mutableStateOf("Nenhuma cena executada")}
+    val reportNotice=remember{NoticeState("Nenhuma cena executada")};var report by reportNotice
     var custom by remember{mutableStateOf("")}
     var customNames by remember{mutableStateOf<List<String>>(emptyList())}
     DisposableEffect(engine){onDispose{engine.stop()}}
     LaunchedEffect(stopEpoch){if(session!=null&&sessionContext?.generation!=stopEpoch){engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}}
     Text("V2.0 — Casa Encantada virtual",style=MaterialTheme.typography.titleLarge)
-    Text("Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
+    MagicGuidance("Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
     MMBRSectionCard("Configuração da cena virtual") {
     OutlinedTextField(value=name,onValueChange={name=it.take(40)},label={Text("Nome da cena")},singleLine=true, shape = MMBRControlShape)
     Row{Checkbox(checked=light,onCheckedChange={light=it});Text("Lâmpada virtual ligada")}
@@ -86,7 +86,7 @@ import java.util.UUID
     OutlinedButton(enabled=session!=null,onClick={report=if(engine.restoreAuthorized(SystemClock.elapsedRealtime(),authority,sessionContext))"Estado virtual anterior restaurado" else "Não há restauração disponível";state=engine.snapshot()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Restaurar estado virtual anterior")}
     OutlinedButton(onClick={engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar sessão virtual")}
     MMBRSectionCard("Estado virtual dos dispositivos") { Text("Estado virtual: lâmpada "+(if(state[VirtualOperation.LIGHT_POWER]==1)"ligada" else "desligada")+" · brilho "+state[VirtualOperation.LIGHT_BRIGHTNESS]+"% · TV "+(if(state[VirtualOperation.TV_POWER]==1)"ligada" else "desligada")) }
-    Text(report)
+    NoticeText(report,revision=reportNotice.revision,persistent=false)
     Text("Validação de nome de feitiço personalizado (prévia)",style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(value=custom,onValueChange={custom=it.take(40)},label={Text("Novo nome")},singleLine=true, shape = MMBRControlShape)
     Button(enabled=custom.isNotBlank(),onClick={

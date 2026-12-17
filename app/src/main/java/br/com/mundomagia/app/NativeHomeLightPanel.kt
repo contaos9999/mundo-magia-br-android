@@ -106,5 +106,5 @@ interface NativeHomeLightAccess:NativeLightPort{
         OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ajustar nível com luz ligada")}
     }
     OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Sessão local cancelada; solicitações já enviadas podem ter efeito. Remova a autorização no Google Home para revogação de conta."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar sessão local")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Autorização recusada.","Autorização revogada.","Permissão não confirmada."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

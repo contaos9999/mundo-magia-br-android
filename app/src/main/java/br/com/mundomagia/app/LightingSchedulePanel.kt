@@ -17,7 +17,7 @@ import kotlinx.coroutines.*
     var hour by remember(profile){mutableStateOf("19:00")};var days by remember(profile){mutableStateOf((1..7).toSet())}
     var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
     var ask by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
-    var status by remember{mutableStateOf(vault.status())}
+    val statusNotice=remember{NoticeState(vault.status())};var status by statusNotice
     val active=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
     var session by remember{mutableStateOf<Int?>(null)}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);ask=null;pin="";token=""}}
@@ -68,5 +68,5 @@ import kotlinx.coroutines.*
             else -> Unit
         }
     }
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

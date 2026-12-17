@@ -20,7 +20,8 @@ class TvReceiverActivity:ComponentActivity(){
     private var grant:ProtectedSessionAuthority.Grant?=null
     private var link:TvLanReceiver?=null
     private var frame by mutableStateOf<TvFrame?>(null)
-    private var message by mutableStateOf("Aguardando conexão.")
+    private val messageNotice=NoticeState("Aguardando conexão.")
+    private var message by messageNotice
     private var connected by mutableStateOf(false)
     private val main=Handler(Looper.getMainLooper())
     private fun close(){grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false}
@@ -57,7 +58,7 @@ class TvReceiverActivity:ComponentActivity(){
                     Text("Jogador 2: "+f.life2,style=MaterialTheme.typography.headlineMedium);LinearProgressIndicator(progress={f.life2/100f},modifier=Modifier.fillMaxWidth())
                     Text("Turno "+f.turn+" · "+when(f.result){1->"Jogador 1 venceu";2->"Jogador 2 venceu";3->"Empate";else->"Em andamento"})
                 }
-                Text(message)
+                NoticeText(message,revision=messageNotice.revision,persistent=busy)
                 OutlinedButton(onClick={close();message="Desconectado."}){Text("Desconectar")}
                 OutlinedButton(onClick={finish()}){Text("Sair")}
             }

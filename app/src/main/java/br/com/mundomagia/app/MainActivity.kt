@@ -180,6 +180,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 }
             } else MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                 Surface(Modifier.fillMaxSize()) {
+                    MagicNoticeScope(selectedProfileId) {
                     Column(
                         Modifier
                             .privateStarBackground()
@@ -206,8 +207,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             val critical=message.startsWith("Revogação da programação não confirmada")||
                                 message.startsWith("Programação revogada; encerramento")||
                                 message.startsWith("Troca de perfil recusada")
-                            NoticeText(message,revision=emergencyStatusNotice.revision,persistent=critical)
-                            if(critical) TextButton(onClick={emergencyStatus=null}){Text("Ciente do aviso")}
+                            val displayedRevision=emergencyStatusNotice.revision
+                            NoticeText(message,revision=displayedRevision,critical=critical,onAcknowledged={if(emergencyStatusNotice.revision==displayedRevision)emergencyStatus=null})
                         }
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
                             speech::dismissOptionalVisual)
@@ -225,8 +226,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         if (current == null) Spacer(Modifier.height(12.dp))
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
+                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f)) {
                             Column(
-                                Modifier.fillMaxWidth().weight(1f).verticalScroll(pageScroll),
+                                Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (current != null) {
@@ -436,6 +438,7 @@ screenDestination = restorationNavDestination,
                                 }
                                 }
                             }
+                            }
                         }
                         RestorationNavigation(
                             selected = current?.title,
@@ -453,6 +456,7 @@ screenDestination = restorationNavDestination,
                                 open(MagicSection.SCHOOL)
                             },
                         )
+                    }
                     }
                 }
             }

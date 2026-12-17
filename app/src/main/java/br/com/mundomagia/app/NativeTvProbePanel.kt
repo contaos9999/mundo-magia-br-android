@@ -70,5 +70,5 @@ import java.util.concurrent.atomic.AtomicReference
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})
     }
     OutlinedButton(onClick={active.set(false);authority.revoke(panelGrant.getAndSet(null));pairingToken="";pin="";confirmOff=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar consulta")}
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||status !in setOf("Endereço ou certificado inválido.","Certificado PEM não corresponde ao SHA-256 conferido.","Operação bloqueada.","Comando não enviado."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

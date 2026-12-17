@@ -16,7 +16,7 @@ import kotlinx.coroutines.*
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var ip by remember{mutableStateOf("")}
     var link by remember{mutableStateOf<TvLanSender?>(null)}
-    var message by remember{mutableStateOf("Nenhuma transmissão LAN iniciada.")}
+    val messageNotice=remember{NoticeState("Nenhuma transmissão LAN iniciada.")};var message by messageNotice
     val main=remember{Handler(Looper.getMainLooper())}
     val latest by rememberUpdatedState(state)
     fun stop(){attempt++;val old=grant;grant=null;link?.stop();link=null;authority.revoke(old);pin=""}
@@ -54,5 +54,5 @@ import kotlinx.coroutines.*
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir sessão de pareamento")}
     link?.let{Text("Chave de uso único: "+it.code);Text("Expira após uma conexão ou 20 segundos. Não compartilhe fora da rede.")}
     OutlinedButton(onClick={stop();message="Transmissão encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Fechar sessão LAN")}
-    Text(message)
+    NoticeText(message,revision=messageNotice.revision,persistent=busy)
 }

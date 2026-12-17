@@ -62,6 +62,6 @@ import kotlinx.coroutines.*
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para vínculo")},visualTransformation=PasswordVisualTransformation(),enabled=ready&&!busy&&!lab.capturing, shape = MMBRControlShape)
     Button(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6&&binding==null,onClick={change(false)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Vincular varinha conectada")}
     OutlinedButton(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6,onClick={change(true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar vínculo do perfil selecionado")}
-    NoticeText(status,revision=statusNotice.revision,persistent=status !in setOf("Vínculo revogado. Modelo anterior não será reutilizado.","Vínculo local salvo. Autorize a sessão separadamente.","Vínculo recusado: perfil ou varinha já associado.","Autorização recusada ou conexão alterada."))
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Varinha sem vínculo local reconhecido."||status=="Vínculo local registrado."||status=="Carregando vínculo local.")
     return binding?.takeIf{b->profiles.any{it.id==b.profileId}&&!busy}
 }
