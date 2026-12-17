@@ -12,10 +12,10 @@ import androidx.compose.ui.text.font.FontFamily
 
 /** Same production palette; centralized for virtual contrast verification. */
 internal fun essentialColorScheme() = darkColorScheme(
-    primary = Color(0xFF4A72FA),
+    primary = Color(0xFFB89A58),
     onPrimary = Color(0xFF010E1F),
-    primaryContainer = Color(0xFF192858),
-    onPrimaryContainer = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF59471F),
+    onPrimaryContainer = Color(0xFFFFE3A3),
     secondary = Color(0xFFB7D4CE),
     onSecondary = Color(0xFF122824),
     secondaryContainer = Color(0xFF233B39),

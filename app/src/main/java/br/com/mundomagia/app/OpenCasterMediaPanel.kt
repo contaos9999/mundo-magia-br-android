@@ -281,7 +281,7 @@ internal fun OpenCasterMediaPanel(
         Text("Patronos com identificação inequívoca: " + catalog.patronuses.size)
         Text("A presença no catálogo não comprova decodificação em todos os dispositivos.")
         FilterChip(selected = category == null, onClick = { category = null; offset = 0 }, label = { Text("Todos") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
-        for (kind in OpenCasterMediaPack.Kind.entries) {
+        MMBROptionGrid(OpenCasterMediaPack.Kind.entries.filter { catalog.count(it)>0 }) { kind ->
             if (catalog.count(kind) > 0) FilterChip(
                 selected = category == kind,
                 onClick = { category = kind; offset = 0 },
@@ -300,7 +300,7 @@ internal fun OpenCasterMediaPanel(
                 ?: catalog.browse(category, query, offset, 20)
         }
         Text("Resultados: " + page.total)
-        page.items.forEach { item ->
+        MMBROptionGrid(page.items.toList()) { item ->
             val title = item.media.subject.replace('_', ' ')
             Text(title + " · " + mediaKindTitle(item.media.kind))
             item.spellId?.let { Text("Feitiço canônico: " + it) }

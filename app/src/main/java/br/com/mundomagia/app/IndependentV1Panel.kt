@@ -114,9 +114,10 @@ import java.util.UUID
         val security=authority.securityContext()
         scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname=row.nickname;house=row.house;status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
     }){Text(if(active==null)"Criar perfil" else "Criar outro perfil")}
-    for(p in profiles)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
+    MMBROptionGrid(profiles.toList()) { p -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
         busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";house=p.house;status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
+    }
     }
     }
     active?.let{p->ProfileScopedContent(p.id){
@@ -130,7 +131,7 @@ import java.util.UUID
         }
         if (showTraining && display("performance")) {
         Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
-        for(g in LabGesture.entries)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
+        MMBROptionGrid(LabGesture.entries.toList()) { g -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
             busy=true
             val now=SystemClock.elapsedRealtime();val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
             val candidate=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,p.id,now),cal,now,0.85)
@@ -138,6 +139,7 @@ import java.util.UUID
             val security=authority.securityContext()
             scope.launch{try{check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()),authority,security));refresh(p.id,security);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Amostra simulada: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+        }
         }
         if (showTraining && (display("gesture") || display("practice_settings"))) {
         MagicRoomSurface(
@@ -196,7 +198,7 @@ import java.util.UUID
         }
         if (showTraining && display("touch")) {
         AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
-        for(g in LabGesture.entries)FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
+        MMBROptionGrid(LabGesture.entries.toList()) { g -> FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())}) }
         TouchTrainingPad(target,ready&&!busy&&effectivePreferences!=null,onStart=onProfileChange,onComplete={points->
             if(!busy){
                 busy=true
@@ -229,16 +231,24 @@ import java.util.UUID
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
     Text("${SpellBook.entries.size} verbetes com guias de treino virtual. Gravações individuais aprovadas pelo titular; reprodução Android e compatibilidade física ainda não homologadas.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
-    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")})
-    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")})
-    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")})
-    FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")})
+    MMBROptionGrid(listOf(0,1,2,3)) { action ->
+        when(action) {
+            0 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==null,onClick={difficulty=null},label={Text("Todos")}) }
+            1 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.BASIC,onClick={difficulty=Difficulty.BASIC},label={Text("Básico")}) }
+            2 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=difficulty==Difficulty.INTERMEDIATE,onClick={difficulty=Difficulty.INTERMEDIATE},label={Text("Intermediário")}) }
+            3 -> { FilterChip(modifier=Modifier.heightIn(min=targetSize),selected=favoritesOnly,onClick={favoritesOnly=!favoritesOnly},enabled=active!=null,label={Text("Favoritos do perfil")}) }
+            else -> Unit
+        }
+    }
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
     if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
     if (selectedArtwork == null) {
-        visibleSpells.chunked(2).forEach { pair ->
+        val catalogueFontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val catalogueColumns=if(maxWidth<300.dp||catalogueFontScale>=1.35f)1 else 2
+        visibleSpells.chunked(catalogueColumns).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { spell ->
                     key(spell.id) {
@@ -249,8 +259,9 @@ import java.util.UUID
                         }
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                if (pair.size < catalogueColumns) Spacer(Modifier.weight(1f))
             }
+        }
         }
     } else {
         val spell = selectedArtwork
@@ -265,9 +276,11 @@ import java.util.UUID
             spellName = spell.name,
             meaning = spell.meaning,
         )
+        MMBRSectionCard("Áudio e mídias do feitiço") {
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize).testTag("catalogueExplanation-"+spell.id),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
         if(onOpenSpellMedia!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onOpenSpellMedia(spell.id)}){Text("Ver mídias opcionais de "+spell.name)}
+        }
         val profile=active
         if(profile!=null){
             OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}

@@ -25,15 +25,17 @@ class TvReceiverActivity:ComponentActivity(){
     private val main=Handler(Looper.getMainLooper())
     private fun close(){grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false}
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
-        setContent{MaterialTheme(colorScheme=darkColorScheme()){Surface(Modifier.fillMaxSize()){
+        setContent{MaterialTheme(colorScheme=essentialColorScheme()){Surface(Modifier.fillMaxSize()){
             var ip by remember{mutableStateOf("")};var code by remember{mutableStateOf("")}
             var pin by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
             val vault=remember{ParentPinVault(this@TvReceiverActivity)};val scope=rememberCoroutineScope()
             Column(Modifier.safeDrawingPadding().padding(32.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(16.dp)){
                 Text("Mundo Magia — Receptor TV",style=MaterialTheme.typography.headlineMedium)
+                MMBRSectionCard("Conexão do receptor") {
                 OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP do celular")},enabled=!connected)
                 OutlinedTextField(value=code,onValueChange={code=it.take(32)},label={Text("Chave de sessão")},enabled=!connected,visualTransformation=PasswordVisualTransformation())
                 OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável configurado neste aparelho")},enabled=!connected&&!busy,visualTransformation=PasswordVisualTransformation())
+                }
                 Button(enabled=!busy&&!connected&&TvWire.privateIp(ip)!=null&&code.length==32&&pin.length==6,onClick={
                     val wifi=LanWifiScope.current(this@TvReceiverActivity)
                     if(wifi==null||!wifi.peer(java.net.InetAddress.getByName(ip))){message="Celular fora da rede Wi-Fi atual.";return@Button}

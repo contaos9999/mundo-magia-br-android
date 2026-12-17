@@ -48,8 +48,10 @@ import kotlinx.coroutines.*
     }
     AccessibleSectionTitle("Matter — comissionamento Android",large=true)
     Text("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
+    MMBRSectionCard("Autorizar pareamento") {
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
     Button(enabled=!busy&&consent&&pin.length==6,onClick={
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected
         scope.launch{

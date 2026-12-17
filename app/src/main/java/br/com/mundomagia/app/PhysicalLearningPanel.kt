@@ -104,9 +104,9 @@ import java.util.Locale
     MMBROptionGrid((LabGesture.entries).toList()) { g ->
         FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
-    FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Movimento negativo")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    MMBRSectionCard("Amostra de movimento") { FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Movimento negativo")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
     val canCapture = lab.authorized && lab.subscribed && !lab.busy && !busy && sequence == null
-    Text("Mantenha a varinha imóvel na posição inicial e segure os quatro contatos durante a calibração.")
+    MMBRSectionCard("Calibração da varinha") { Text("Mantenha a varinha imóvel na posição inicial e segure os quatro contatos durante a calibração.") }
     val storedInterval = priorCalibration?.intervalMs
     if (storedInterval != null) {
         Text("Intervalo estimado da última calibração: " + String.format(Locale.forLanguageTag("pt-BR"), "%.1f ms", storedInterval))

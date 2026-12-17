@@ -33,8 +33,10 @@ import kotlinx.coroutines.*
         if(wifi!=null)ip=wifi.local
         message=if(wifi==null)"Rede Wi-Fi privada única indisponível." else "IP desta rede: "+wifi.local
     },enabled=link==null, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar IPs locais")}
+    MMBRSectionCard("Conexão LAN autorizada") {
     OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP privado do celular")},enabled=link==null, shape = MMBRControlShape)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para transmissão")},visualTransformation=PasswordVisualTransformation(),enabled=!busy&&link==null, shape = MMBRControlShape)
+    }
     Button(enabled=!busy&&link==null&&state!=null&&TvWire.privateIp(ip)!=null&&pin.length==6,onClick={
         val wifi=LanWifiScope.current(activity)
         if(wifi==null||wifi.local!=ip){message="Selecione o IP da rede Wi-Fi atual.";return@Button}

@@ -178,18 +178,25 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
     }
     AccessibleSectionTitle("Matter independente (controlador CHIP Linux)")
     Text("Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
+    MMBRSectionCard("Controlador e autorização") {
     OutlinedTextField(origin,{origin=it.take(200);devices=emptyList();selected=null},label={Text("Origem HTTPS do controlador")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(token,{token=it.take(64)},label={Text("Chave autorizada de operação")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação de iluminação")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
     Button(enabled=!busy&&consent&&pin.length==6,onClick={execute("list")}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar luzes Matter autorizadas")}
     MMBROptionGrid((devices).toList()) { (id,_) ->
         FilterChip(selected=selected==id,enabled=!busy,onClick={selected=id},label={Text(id)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     if(selected!=null){
-        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("read")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ler estado")}
-        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","on")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ligar")}
-        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","off")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desligar")}
+        MMBROptionGrid(listOf(0,1,2)) { action ->
+            when(action) {
+                0 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("read")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ler estado")} }
+                1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","on")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ligar")} }
+                2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","off")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desligar")} }
+                else -> Unit
+            }
+        }
         if(devices.any{it.first==selected&&it.second}){
             Text("Nível "+level+" / 254")
             Slider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)

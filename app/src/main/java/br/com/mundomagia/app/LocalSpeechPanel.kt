@@ -21,10 +21,15 @@ import br.com.mundomagia.domain.SpellBook
         }
     }
     Text("A biblioteca privada aprovada fica no dispositivo. A voz do usuário é opcional.")
-    OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Importar biblioteca privada dos 62 feitiços")}
-    Button(modifier=Modifier.testTag("localSpellRecording-lumos"), enabled = lab.spellAudioEnabled&&!importing, onClick = { lab.speakSpellReference(reference) }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Ouvir gravação individual de Lumos") }
-    OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir explicação de Lumos")}
-    OutlinedButton(onClick = lab::stop, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar narração") }
+    MMBROptionGrid(listOf(0,1,2,3)) { action ->
+        when(action) {
+            0 -> { OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Importar biblioteca privada dos 62 feitiços")} }
+            1 -> { Button(modifier=Modifier.testTag("localSpellRecording-lumos"), enabled = lab.spellAudioEnabled&&!importing, onClick = { lab.speakSpellReference(reference) }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Ouvir gravação individual de Lumos") } }
+            2 -> { OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir explicação de Lumos")} }
+            3 -> { OutlinedButton(onClick = lab::stop, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar narração") } }
+            else -> Unit
+        }
+    }
     NoticeText(lab.status,revision=lab.statusRevision,persistent=importing||lab.speaking)
     NoticeText(lab.confirmationNotice,revision=lab.confirmationRevision)
 }

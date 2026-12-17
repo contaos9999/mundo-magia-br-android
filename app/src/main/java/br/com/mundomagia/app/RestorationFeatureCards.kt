@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -32,11 +33,14 @@ internal fun RestorationFeatureGrid(
     features: List<RestorationFeature>,
     onOpen: (String) -> Unit,
 ) {
+    val fontScale=LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val columns=if(maxWidth<300.dp||fontScale>=1.35f)1 else 2
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        features.chunked(2).forEach { pair ->
+        features.chunked(columns).forEach { pair ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement =
@@ -50,11 +54,12 @@ internal fun RestorationFeatureGrid(
                     )
                 }
 
-                if (pair.size == 1) {
+                if (pair.size < columns) {
                     Spacer(Modifier.weight(1f))
                 }
             }
         }
+    }
     }
 }
 

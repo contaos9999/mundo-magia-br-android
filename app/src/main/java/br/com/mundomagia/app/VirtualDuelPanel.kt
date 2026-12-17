@@ -71,17 +71,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
     state?.let{s->
+        MMBRSectionCard("Jogador 1") {
         Text(name(s.first.id)+": "+s.first.life+" de vida"+if(s.first.shield)" (escudo)" else "")
         LinearProgressIndicator(progress={s.first.life/100f})
+        }
+        MMBRSectionCard("Jogador 2") {
         Text(name(s.second.id)+": "+s.second.life+" de vida"+if(s.second.shield)" (escudo)" else "")
         LinearProgressIndicator(progress={s.second.life/100f})
+        }
         if(s.outcome==null){
             Text("Turno de "+name(game?.actor().orEmpty()))
             if(handoff!=null&&acceptedTurn!=s.turn)Button(enabled=enabled&&!saving&&session==epoch,onClick={
                 val g=game?:return@Button
                 if(g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
-            for(move in DuelMove.entries)OutlinedButton(enabled=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn),onClick={
+            MMBROptionGrid(DuelMove.entries.toList()) { move -> OutlinedButton(enabled=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn),onClick={
                 val g=game?:return@OutlinedButton
                 if(session!=epoch||!g.isAuthorized(authority,gameContext))return@OutlinedButton
                 if(handoff!=null&&handoff?.consume(g,g.actor(),s.turn)!=true)return@OutlinedButton
@@ -104,6 +108,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                     }
                 }
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque mágico virtual";DuelMove.DEFEND->"Escudo virtual";DuelMove.REST->"Recuperar energia"})}
+            }
         }
     }
     OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar duelo")}
@@ -115,9 +120,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     TvLanPanel(state,stopEpoch,activity,authority,pinVault)
     OptionalCastPanel(state,stopEpoch,activity,authority,pinVault)
     AccessibleSectionTitle("Ranking familiar confirmado neste aparelho",large=false)
-    for((id,score) in rankings.confirmed)Text(name(id)+": "+score+" pontos")
+    MMBROptionGrid(rankings.confirmed.toList()) { (id,score) -> Text(name(id)+": "+score+" pontos") }
     if (rankings.archived.isNotEmpty()) {
         AccessibleSectionTitle("Histórico de pontuação de duelos", large = false)
-        for ((id, score) in rankings.archived) Text(name(id)+": "+score+" pontos no histórico")
+        MMBROptionGrid(rankings.archived.toList()) { (id,score) -> Text(name(id)+": "+score+" pontos no histórico") }
     }
 }

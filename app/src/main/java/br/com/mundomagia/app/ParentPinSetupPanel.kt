@@ -33,12 +33,14 @@ import kotlinx.coroutines.*
     AccessibleSectionTitle("Parada de emergência",large=false)
     Text("O ícone vermelho no canto superior direito encerra as sessões, interrompe os efeitos locais, revoga as autorizações e cancela as programações residenciais. O acionamento é imediato, sem PIN ou confirmação. Confira se os efeitos físicos cessaram: um comando já enviado a um equipamento pode não ser reversível.")
     if(!enrolled){
+        MMBRSectionCard("Cadastro do PIN") {
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN do responsável")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupPin"), shape = MMBRControlShape)
         OutlinedTextField(confirmation,{confirmation=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar novo PIN")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupConfirmation"), shape = MMBRControlShape)
+        }
         Button(enabled=!busy&&pin.length==6&&confirmation.length==6,onClick={
             val first=pin.toCharArray();val second=confirmation.toCharArray()
             pin="";confirmation="";busy=true;onStopAll()
@@ -100,11 +102,13 @@ import kotlinx.coroutines.*
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar alteração do PIN")}
             NoticeText(status,revision=statusNotice.revision,persistent=busy,modifier=Modifier.testTag("parentChangeStatus"))
         }
+        MMBRSectionCard("Limite de áudio") {
         Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
         Text("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
         OutlinedButton(enabled=!busy&&!changing,onClick={
             audioEditing=!audioEditing;audioDraft=audioLimit;audioPin=""
         }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
+        }
         if(audioEditing){
             Text("Novo limite: $audioDraft%")
             Slider(value=audioDraft.toFloat(),onValueChange={audioDraft=it.toInt().coerceIn(0,AudioSafetyPolicy.MAX_PERCENT)},

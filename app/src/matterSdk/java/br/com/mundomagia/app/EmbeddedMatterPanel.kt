@@ -108,7 +108,7 @@ internal fun EmbeddedMatterPanel(
             }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
         }
     }){Text("Buscar dispositivos Matter em modo de pareamento")}
-    for(row in found)Text("Discriminador "+row.discriminator+" · fabricante "+row.vendor+" · produto "+row.product)
+    MMBROptionGrid(found.toList()) { row -> Text("Discriminador "+row.discriminator+" · fabricante "+row.vendor+" · produto "+row.product) }
     OutlinedTextField(qr,{qr=it.take(256);pairConsent=false},label={Text("Código QR Matter (MT:...)")},enabled=!busy,
         singleLine=true,visualTransformation=PasswordVisualTransformation())
     Button(enabled=!busy&&pin.length==6&&qr.startsWith("MT:"),onClick={
@@ -139,7 +139,7 @@ internal fun EmbeddedMatterPanel(
         }
     }){Text("Revisar confiança de produção")}
     Text("Pareamento experimental: escolha um único transporte. Bluetooth deve estar ativo; Thread exige um Border Router acessível. Não há fallback ou repetição automática.")
-    for(mode in listOf("rede","wifi","thread")){
+    MMBROptionGrid(listOf("rede","wifi","thread")) { mode ->
         Button(enabled=!busy&&pairingMode!=mode,onClick={
             pairingMode=mode;pairConsent=false;wifiSsid="";wifiPassword="";datasetHex=""
         }){Text(when(mode){"rede"->"Dispositivo já na rede";"wifi"->"BLE + Wi-Fi";else->"BLE + Thread"})}
@@ -237,15 +237,20 @@ internal fun EmbeddedMatterPanel(
         }
     }
     Button(enabled=!busy&&pin.length==6,onClick={lightOperation(null)}){Text("Listar dispositivos da fabric")}
-    for(node in listed)Button(enabled=!busy,onClick={selectedNode=node.id.toString()}){Text("Nó "+node.id+" · VID "+node.vendor+" · PID "+node.product)}
+    MMBROptionGrid(listed.toList()) { node -> Button(enabled=!busy,onClick={selectedNode=node.id.toString()}){Text("Nó "+node.id+" · VID "+node.vendor+" · PID "+node.product)} }
     OutlinedTextField(selectedNode,{selectedNode=it.filter{c->c in '0'..'9'}.take(19)},label={Text("Nó registrado")},enabled=!busy)
     OutlinedTextField(endpointText,{endpointText=it.filter{c->c in '0'..'9'}.take(5)},label={Text("Endpoint de iluminação")},enabled=!busy)
     OutlinedTextField(levelText,{levelText=it.filter{c->c in '0'..'9'}.take(3)},label={Text("Nível (1 a 254)")},enabled=!busy)
     val canControl=!busy&&pin.length==6&&selectedNode.toLongOrNull()?.let{it>0}==true&&endpointText.toIntOrNull() in 1..65534
-    Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.READ)}){Text("Consultar luz")}
-    Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.ON)}){Text("Ligar luz")}
-    Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.OFF)}){Text("Desligar luz")}
-    Button(enabled=canControl&&levelText.toIntOrNull() in 1..254,onClick={lightOperation(NativeMatterLight.Action.LEVEL)}){Text("Ajustar intensidade")}
+    MMBROptionGrid(listOf(0,1,2,3)) { action ->
+        when(action) {
+            0 -> { Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.READ)}){Text("Consultar luz")} }
+            1 -> { Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.ON)}){Text("Ligar luz")} }
+            2 -> { Button(enabled=canControl,onClick={lightOperation(NativeMatterLight.Action.OFF)}){Text("Desligar luz")} }
+            3 -> { Button(enabled=canControl&&levelText.toIntOrNull() in 1..254,onClick={lightOperation(NativeMatterLight.Action.LEVEL)}){Text("Ajustar intensidade")} }
+            else -> Unit
+        }
+    }
     var removalConsent by remember{mutableStateOf(false)}
     LaunchedEffect(stopEpoch){removalConsent=false;listed=emptyList();selectedNode=""}
     Checkbox(checked=removalConsent,onCheckedChange={removalConsent=it},enabled=!busy)

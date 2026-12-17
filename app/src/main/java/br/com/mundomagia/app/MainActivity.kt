@@ -270,10 +270,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         for ((cause, total) in lab.diagnostics.failures) {
                                             Text("${cause.title}: $total")
                                         }
-                                        lab.devices.forEach { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
+                                        MMBROptionGrid(lab.devices.toList()) { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
                                         if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
                                         OutlinedButton(onClick=lab::requestDisconnect){Text("Desconectar")}
-                                        lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                                        MMBRSectionCard("Inventário do dispositivo") { lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)} }
                                         HorizontalDivider()
                                         CasterPanel(lab.caster,pinVault,stopEpoch,speech)
                                         } else {
@@ -284,15 +284,20 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         for ((cause, total) in lab.diagnostics.failures) {
                                             Text("${cause.title}: $total")
                                         }
-                                            lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                                            MMBRSectionCard("Inventário do dispositivo") { lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)} }
                                         }
                                     }
                                     MagicSection.SCHOOL -> {
                                         if (featureId == "simulator") {
 AccessibleSectionTitle("Simulador isolado",large=true)
-                                        Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
-                                        Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
-                                        for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+                                        MMBROptionGrid(listOf(0,1)) { action ->
+                                            when(action) {
+                                                0 -> { Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")} }
+                                                1 -> { Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")} }
+                                                else -> Unit
+                                            }
+                                        }
+                                        MMBROptionGrid(LabGesture.entries.toList()) { gesture -> OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})} }
                                         OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
                                         NoticeText(result,revision=resultNotice.revision,persistent=session!=null&&result=="Sessão simulada iniciada")
                                         key(stopEpoch){VirtualCasterPanel()}
@@ -409,8 +414,13 @@ screenDestination = restorationNavDestination,
                                             "diagnostics" -> {
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
                                         Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
-                                        Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
-                                        OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")}
+                                        MMBROptionGrid(listOf(0,1)) { action ->
+                                            when(action) {
+                                                0 -> { Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")} }
+                                                1 -> { OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")} }
+                                                else -> Unit
+                                            }
+                                        }
                                         if(pendingReportUri!=null){
                                             Button(enabled=!diagnosticWriting,onClick={confirmDiagnosticExport()}){Text("Confirmar gravação do diagnóstico")}
                                             OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar diagnóstico")}

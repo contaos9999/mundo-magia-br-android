@@ -72,7 +72,7 @@ class MundoCastOptions:OptionsProvider{
     LaunchedEffect(stopEpoch){if(requested||busy)stop()}
     LaunchedEffect(state==null){if(state==null&&(requested||busy))stop()}
     if(!requested){
-        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+        MMBRSectionCard("Autorização Cast") { OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape) }
         Button(enabled=!busy&&pin.length==6&&state!=null,onClick={
             val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
             scope.launch{try{

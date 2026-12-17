@@ -71,10 +71,15 @@ import kotlinx.coroutines.CancellationException
     Text("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
     Text("Etapas: "+progress+"/"+guide.size)
     if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
-    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
-    FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
-    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pronúncia individual")}
-    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir instruções do Aprendiz")}
+    MMBROptionGrid(listOf(0,1,2,3)) { action ->
+        when(action) {
+            0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
+            1 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
+            2 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pronúncia individual")} }
+            3 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir instruções do Aprendiz")} }
+            else -> Unit
+        }
+    }
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&!confirmationBusy,onClick={
         if(speech.gestureConfirmationBusy)return@Button
         recognizedGeneration=null
@@ -113,7 +118,7 @@ import kotlinx.coroutines.CancellationException
         }
         if(expected!=null&&active.input==CatalogueInput.STEP_CHOICE){
             Text("Próxima etapa: "+expected.ptName())
-            for(g in LabGesture.entries)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={
+            MMBROptionGrid(LabGesture.entries.toList()) { g -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={
                 if(practice===active&&session==currentEpoch&&live(original)){
                     val result=active.choose(g,profileId,SystemClock.elapsedRealtime());progress=active.completedSteps
                     status=when(result){
@@ -124,6 +129,7 @@ import kotlinx.coroutines.CancellationException
                     }
                 }
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Escolher "+g.ptName())}
+            }
         }
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar prática do feitiço")}
     }

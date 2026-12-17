@@ -72,7 +72,7 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
     if(displays.isEmpty())Text("Nenhuma tela de apresentação disponível.")
     LaunchedEffect(screen){while(screen!=null){if(!allowed()){close();break};delay(50)}}
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para tela externa")},enabled=!busy&&screen==null,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
-    for((i,display) in displays.withIndex())OutlinedButton(enabled=!busy&&screen==null&&state!=null&&pin.length==6,onClick={
+    MMBROptionGrid(displays.withIndex().toList()) { (i,display) -> OutlinedButton(enabled=!busy&&screen==null&&state!=null&&pin.length==6,onClick={
         val pass=pin.toCharArray();pin="";busy=true;val ticket=++attempt;val security=authority.securityContext();val expected=security.generation;val destination=protectedActionTarget("external-display",display.displayId.toString())
         scope.launch{try{
             val verified=withContext(Dispatchers.IO){vault.verify(pass)}
@@ -84,6 +84,7 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
             message="Saída aberta na tela externa."
         }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Não foi possível abrir a tela externa."}finally{pass.fill('\u0000');busy=false}}
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Transmitir para tela "+(i+1))}
+    }
     OutlinedButton(onClick={close();message="Saída encerrada; jogo permanece no celular."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar transmissão")}
     Text(message)
 }

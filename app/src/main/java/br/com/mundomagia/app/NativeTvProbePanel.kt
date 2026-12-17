@@ -23,10 +23,12 @@ import java.util.concurrent.atomic.AtomicReference
     MMBROptionGrid((NativeTvBrand.entries).toList()) { v ->
         FilterChip(selected=brand==v,enabled=!busy,onClick={brand=v;fingerprint="";certificatePem="";pairingToken=""},label={Text(when(v){NativeTvBrand.SAMSUNG->"Samsung";NativeTvBrand.LG_WEBOS->"LG webOS";NativeTvBrand.ANDROID_TV->"Android / Google TV"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
+    MMBRSectionCard("Conexão e certificado") {
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4, shape = MMBRControlShape)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
+    }
     Button(enabled=!busy,onClick={
         val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}
                 val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return@Button}

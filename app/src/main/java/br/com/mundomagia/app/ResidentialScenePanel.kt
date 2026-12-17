@@ -291,25 +291,29 @@ internal object ResidentialSceneStorage {
     MMBROptionGrid((SceneProvider.entries.filter{it!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available()}).toList()) { p ->
         FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null;base="";resource="";token=""},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.NATIVE_MATTER->"Matter direto no Android";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
+    MMBRSectionCard("Definição e ações da cena") {
     OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(base,{base=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Referência da fabric local (matter-fabric:...)";SceneProvider.INDEPENDENT_MATTER->"Origem HTTPS do controlador";else->"HTTPS IP privado"})},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(resource,{resource=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Nó/endpoint da luz (ex.: 123/1)";SceneProvider.INDEPENDENT_MATTER->"ID autorizado da luz";else->"Entidade ou UUID da luz"})},enabled=!busy, shape = MMBRControlShape)
     Row{Checkbox(checked=on,onCheckedChange={on=it},enabled=!busy);Text(if(on)"Ligar" else "Desligar")}
     OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Adicionar ação")}
-    steps.forEach{item->Row{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
+    }
+    MMBROptionGrid(steps.toList()) { item -> androidx.compose.foundation.layout.Column{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
+    MMBRSectionCard("Janela de autorização") {
     OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy, shape = MMBRControlShape)
+    }
     run {
         Text("Feitiço associado")
         FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
-        for (id in SceneSpellPolicy.supported.filter{provider !in setOf(SceneProvider.INDEPENDENT_MATTER,SceneProvider.NATIVE_MATTER)||it in setOf("lumos","nox")}.sorted()) {
+        MMBROptionGrid(SceneSpellPolicy.supported.filter{provider !in setOf(SceneProvider.INDEPENDENT_MATTER,SceneProvider.NATIVE_MATTER)||it in setOf("lumos","nox")}.sorted()) { id ->
             FilterChip(selected = spellId == id, enabled = !busy, onClick = { spellId = id },
                 label = { Text(SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
     }
     Text("Associação pessoal opcional: selecione expressamente um feitiço deste perfil e salve com PIN. Sem seleção, não há atuação residencial pessoal.")
-    PersonalResidentialAssociation.eligible(true,profile,personalRows).orEmpty().forEach{spell->
+    MMBROptionGrid(PersonalResidentialAssociation.eligible(true,profile,personalRows).orEmpty().toList()) { spell ->
         val reference=PersonalResidentialAssociation.reference(spell)!!
         FilterChip(selected=spellId==reference,enabled=!busy,onClick={spellId=reference},label={Text("Pessoal: "+spell.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
@@ -328,7 +332,7 @@ internal object ResidentialSceneStorage {
     OutlinedButton(enabled=!busy,onClick={
         onStopAll();editing=null;draftId=java.util.UUID.randomUUID().toString();name="";base="";resource="";steps=emptyList();spellId=null;status="Nova definição."
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Nova cena")}
-    for(s in saved.orEmpty().filter{it.ownedBy(profile)})Row{
+    MMBROptionGrid(saved.orEmpty().filter{it.ownedBy(profile)}) { s ->
         OutlinedButton(enabled=!busy,onClick={onStopAll();editing=s;draftId=s.definitionId?:java.util.UUID.randomUUID().toString();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(s.name)}
         TextButton(enabled = !busy && editorSettings?.compatible()==true && pin.length == 6, onClick = {
             save(saved.orEmpty().filterNot { it == s }, "Cena excluída e programação anterior revogada.")

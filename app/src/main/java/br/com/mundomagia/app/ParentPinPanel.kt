@@ -19,7 +19,7 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     val scope=rememberCoroutineScope()
     Text("Controle do responsável",style=MaterialTheme.typography.titleLarge)
     if(lab.authorized) {
-        Text("Sessão autorizada por até cinco minutos.")
+        MMBRSectionCard("Autorização ativa") { Text("Sessão autorizada por até cinco minutos.") }
         OutlinedButton(onClick={lab.revoke()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização e desconectar")}
         return
     }

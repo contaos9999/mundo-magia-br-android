@@ -9,15 +9,19 @@ import br.com.mundomagia.domain.*
 
 @Composable fun PreferencesPanel(value:LocalPreferences,enabled:Boolean,onChange:(LocalPreferences)->Unit,status:String,noticeRevision:Long=0L) {
     AccessibleSectionTitle("Configurações locais",large=true)
+    MMBRSectionCard("Idioma, áudio e movimento") {
     Text("Idioma: Português (Brasil)")
     AccessibleCheckbox("Som do simulador e narração local",value.sound,enabled,{onChange(value.copy(sound=it))},Modifier.testTag("localPreferenceSound"))
     AccessibleCheckbox("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas",value.reducedMotion,enabled,{onChange(value.copy(reducedMotion=it))},Modifier.testTag("localPreferenceReducedMotion"))
+    }
+    MMBRSectionCard("Reconhecimento gestual") {
     Text("Sensibilidade do reconhecimento experimental")
     Column(Modifier.selectableGroup()){
         for(option in Sensitivity.entries)AccessibleRadio(
             when(option){Sensitivity.STANDARD->"Padrão";Sensitivity.STRICT->"Mais rigorosa";Sensitivity.VERY_STRICT->"Muito rigorosa"},
             value.sensitivity==option,enabled,{onChange(value.copy(sensitivity=option))},
             Modifier.testTag("localPreferenceSensitivity-"+option.name))
+    }
     }
     NoticeText(status,revision=noticeRevision,persistent=!enabled,style=MaterialTheme.typography.bodySmall)
     Text("Configurações comuns não liberam ações físicas. PIN e políticas protegidas ainda em desenvolvimento.",style=MaterialTheme.typography.bodySmall)

@@ -32,6 +32,7 @@ import java.util.UUID
     LaunchedEffect(stopEpoch){if(session!=null&&sessionContext?.generation!=stopEpoch){engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}}
     Text("V2.0 — Casa Encantada virtual",style=MaterialTheme.typography.titleLarge)
     Text("Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
+    MMBRSectionCard("Configuração da cena virtual") {
     OutlinedTextField(value=name,onValueChange={name=it.take(40)},label={Text("Nome da cena")},singleLine=true, shape = MMBRControlShape)
     Row{Checkbox(checked=light,onCheckedChange={light=it});Text("Lâmpada virtual ligada")}
     Text("Brilho virtual: "+brightness.toInt()+"%")
@@ -39,6 +40,7 @@ import java.util.UUID
     Row{Checkbox(checked=tv,onCheckedChange={tv=it});Text("TV virtual ligada")}
     Row{Checkbox(checked=schedule,onCheckedChange={schedule=it;savedWindow=null});Text(if(schedule&&savedWindow!=null) "Janela salva: "+savedWindow!!.zone else "Restringir cena ao horário 08h–22h local")}
     Row{Checkbox(checked=fault,onCheckedChange={fault=it});Text("Simular falha da televisão")}
+    }
     fun draft()=VirtualScene(name,listOf(VirtualAction(VirtualOperation.LIGHT_POWER,if(light)1 else 0),VirtualAction(VirtualOperation.LIGHT_BRIGHTNESS,if(light)brightness.toInt() else 0),VirtualAction(VirtualOperation.TV_POWER,if(tv)1 else 0)),
         if(schedule)(savedWindow?:SceneWindow(480,1320,ZoneId.systemDefault().id)) else null)
     Text("Cenas virtuais salvas neste aparelho (até 20). Não contêm destinos reais, PIN ou credenciais.")
@@ -54,8 +56,8 @@ import java.util.UUID
         else report="Limite ou falha ao salvar; lista anterior mantida."
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Salvar cena virtual")}
     if(saved==null)Text("Cenas incompatíveis ou corrompidas. Dados preservados; edição de cenas salvas bloqueada.")
-    for(item in saved.orEmpty()){
-        Row{
+    MMBROptionGrid(saved.orEmpty().toList()) { item ->
+        androidx.compose.foundation.layout.Column{
             OutlinedButton(onClick={
                 engine.stop();session=null;sessionContext=null;name=item.name
                 light=item.actions.lastOrNull{it.operation==VirtualOperation.LIGHT_POWER}?.value==1
@@ -83,7 +85,7 @@ import java.util.UUID
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Executar somente na simulação")}
     OutlinedButton(enabled=session!=null,onClick={report=if(engine.restoreAuthorized(SystemClock.elapsedRealtime(),authority,sessionContext))"Estado virtual anterior restaurado" else "Não há restauração disponível";state=engine.snapshot()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Restaurar estado virtual anterior")}
     OutlinedButton(onClick={engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar sessão virtual")}
-    Text("Estado virtual: lâmpada "+(if(state[VirtualOperation.LIGHT_POWER]==1)"ligada" else "desligada")+" · brilho "+state[VirtualOperation.LIGHT_BRIGHTNESS]+"% · TV "+(if(state[VirtualOperation.TV_POWER]==1)"ligada" else "desligada"))
+    MMBRSectionCard("Estado virtual dos dispositivos") { Text("Estado virtual: lâmpada "+(if(state[VirtualOperation.LIGHT_POWER]==1)"ligada" else "desligada")+" · brilho "+state[VirtualOperation.LIGHT_BRIGHTNESS]+"% · TV "+(if(state[VirtualOperation.TV_POWER]==1)"ligada" else "desligada")) }
     Text(report)
     Text("Validação de nome de feitiço personalizado (prévia)",style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(value=custom,onValueChange={custom=it.take(40)},label={Text("Novo nome")},singleLine=true, shape = MMBRControlShape)

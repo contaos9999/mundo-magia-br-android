@@ -38,6 +38,7 @@ import java.io.ByteArrayOutputStream
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
     Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. Importa somente perfis novos; se houver conflito, não altera o banco.")
+    MMBRSectionCard("Exportação e restauração") {
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
         try{create.launch("mundo-magia.mmb")}catch(_:Exception){busy=false;message="Seletor indisponível"}
@@ -46,9 +47,12 @@ import java.io.ByteArrayOutputStream
         onStart();destination=null;password="";confirmation="";busy=true
         try{open.launch(arrayOf("application/octet-stream","*/*"))}catch(_:Exception){busy=false;message="Seletor indisponível"}
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Escolher arquivo para importar")}
+    }
     if(destination!=null){
+        MMBRSectionCard("Senha do arquivo") {
         OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
         if(exporting)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},label={Text("Confirmar senha para exportar")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
+        }
         Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy&&password.length>=12&&(!exporting||password==confirmation),onClick={
             val uri=destination?:return@Button
             val export=exporting

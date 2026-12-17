@@ -24,10 +24,10 @@ import kotlinx.coroutines.launch
     Text("Sete anos, 28 lições e exames, com créditos anteriores preservados. Sem varinha, rede ou efeitos físicos.")
     if(!ready){Text(status);return}
     val progress=SchoolBook.progress(completed)
-    Text("Lições concluídas: "+completed.size+"/28 · Anos completos: "+(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}+"/7")
+    MMBRSectionCard("Progresso escolar") { Text("Lições concluídas: "+completed.size+"/28 · Anos completos: "+(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}+"/7") }
     var review by remember(profile.id){mutableStateOf(false)}
     OutlinedButton(onClick={review=!review}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
-    if(review)for(old in SchoolBook.allLessons.filter{it.id in completed}){
+    if(review)MMBROptionGrid(SchoolBook.allLessons.filter{it.id in completed}) { old ->
         Text(old.title);Text(old.question+" "+old.options[old.answer])
         val explanation=LocalTutor.schoolPrompt(old.id)?.takeIf { it.appliesTo(old.id) }?.text.orEmpty()
         Text(explanation)
@@ -37,9 +37,11 @@ import kotlinx.coroutines.launch
     Text("Medalhas: "+if(progress.medals.isEmpty())"Nenhuma" else progress.medals.joinToString(", "))
     val lesson=progress.nextLesson
     if(lesson==null){Text("Currículo local concluído!");return}
+    MMBRSectionCard("Lição atual") {
     Text("Ano "+lesson.year+" — "+lesson.title,style=MaterialTheme.typography.titleMedium)
     Text(lesson.story)
     OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(lesson.story.take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir lição")}
+    }
     var study by remember(lesson.id){mutableStateOf(false)}
     OutlinedButton(onClick={study=!study}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(study)"Fechar orientação" else "Consultar orientação de estudo")}
     if(study){

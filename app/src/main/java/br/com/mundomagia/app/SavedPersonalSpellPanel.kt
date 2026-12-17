@@ -42,7 +42,7 @@ import kotlin.math.*
     }
     AccessibleSectionTitle("Praticar feitiços pessoais salvos")
     Text("Trace os dois movimentos. Efeito apenas virtual.")
-    if(fixedSpellId==null) for (spell in spells) {
+    if(fixedSpellId==null) MMBROptionGrid(spells.toList()) { spell ->
         FilterChip(selected == spell.id, { selected = spell.id; clear() }, enabled = attempt == null, label = { Text(spell.name) })
     }
     if (current != null) {

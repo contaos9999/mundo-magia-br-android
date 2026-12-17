@@ -27,6 +27,7 @@ import br.com.mundomagia.domain.*
     AccessibleSectionTitle("Sala privada de duelo virtual")
     Text("Servidor HTTPS próprio, convite único, sessão de cinco minutos. Com chave da liga, ambos os jogadores disputam uma partida com pontuação persistente. A arena local funciona sem servidor.")
     if(room==null){
+        MMBRSectionCard("Conexão e autorização") {
         OutlinedTextField(origin,{origin=it.take(200)},label={Text("Origem HTTPS autorizada")},enabled=!busy, shape = MMBRControlShape)
         OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("ID da sala (vazio para criar)")},enabled=!busy, shape = MMBRControlShape)
         OutlinedTextField(key,{key=it.take(64)},label={Text("Chave do responsável ou convite")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
@@ -34,6 +35,7 @@ import br.com.mundomagia.domain.*
             visualTransformation = PasswordVisualTransformation(), enabled = !busy, shape = MMBRControlShape)
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
         FilterChip(selected=consent,onClick={consent=!consent},label={Text("Autorizar somente duelo privado")},enabled=!busy, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        }
         Button(enabled=!busy&&consent&&pin.length==6&&PrivateRoomClient.validSecret(key)&&
             (leagueKey.isEmpty()||PrivateRoomClient.validSecret(leagueKey)),onClick={
             val base=PrivateRoomClient.endpoint(origin)
@@ -143,7 +145,7 @@ import br.com.mundomagia.domain.*
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Consultar minha classificação") }
         }
         state?.let{s->
-            Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn+" · escudos "+s.shield.joinToString(" / "){if(it)"ativo" else "inativo"})
+            MMBRSectionCard("Placar da sala") { Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn+" · escudos "+s.shield.joinToString(" / "){if(it)"ativo" else "inativo"}) }
             Text(s.outcome?:if(s.joined)"Partida ativa" else "Aguardando convidado")
             MMBROptionGrid((DuelMove.entries).toList()) { move ->
                 OutlinedButton(enabled=!busy&&s.joined&&s.outcome==null&&s.turn%2==current.role,onClick={execute(move.name)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Descansar"})}

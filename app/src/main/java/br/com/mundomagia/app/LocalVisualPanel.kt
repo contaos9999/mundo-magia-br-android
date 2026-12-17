@@ -61,7 +61,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
     }
     if(permissionMessage.isNotEmpty())Text(permissionMessage)
     if (returnedTo2d || !arEnabled) Text("Modo 2D disponível sem câmera.")
-    for (visual in LocalVisualEffect.entries) {
+    MMBROptionGrid(LocalVisualEffect.entries.toList()) { visual ->
         OutlinedButton(onClick = {
             onStart()
             effect = visual

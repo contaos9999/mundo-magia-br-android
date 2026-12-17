@@ -105,7 +105,7 @@ internal fun MagicSceneHeader(title: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, Color(0xFFB89A58)),
     ) {
         Box(contentAlignment = Alignment.BottomStart) {
             Image(
@@ -132,18 +132,12 @@ internal fun MagicSceneHeader(title: String) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(16.dp),
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xD9010E1F),
-                ) {
-                    Text(
-                        title,
-                        color = Color(0xFFFFF2DA),
-                        style = MaterialTheme.typography.headlineLarge,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            .semantics { heading() },
-                    )
-                }
+                Text(
+                    title,
+                    color = Color(0xFFFFF2DA),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
             }
         }
     }

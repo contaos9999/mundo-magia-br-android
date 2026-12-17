@@ -58,12 +58,12 @@ import kotlinx.coroutines.launch
     }
     Text("Jogos de magia",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
     Text("Progresso por perfil. O desafio mestre desbloqueia ao concluir memória e quiz.")
-    for(k in MiniGameKind.entries){
+    MMBROptionGrid(MiniGameKind.entries.toList()) { k ->
         val unlocked=MiniGame.unlocked(k,records.mapValues{it.value.rounds})
         val label=when(k){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}
         FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
-    Text("Rodadas concluídas: "+state.correct+"/3")
+    MMBRSectionCard("Progresso do desafio") { Text("Rodadas concluídas: "+state.correct+"/3") }
     if(!state.finished){
         if(kind==MiniGameKind.MEMORY){
             if(reveal){

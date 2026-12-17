@@ -65,7 +65,7 @@ import kotlinx.coroutines.delay
         if (open == null) {
             if (options.size <= 6) {
                 FilterChip(guideId == null, { guideId = null }, label = { Text("Bruxo avançado") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
-                for (id in options.sorted()) {
+                MMBROptionGrid(options.sorted()) { id ->
                     FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
                 }
             }

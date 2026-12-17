@@ -13,7 +13,7 @@ import kotlinx.coroutines.CancellationException
         catch(e:CancellationException){throw e}catch(_:Exception){}
     }
     AccessibleSectionTitle("Professor adaptativo")
-    Text(recommendation?.let{"Próximo treino sugerido: "+it.gesture.ptName()+". Acertos recentes: "+it.successes+"/"+it.sampleCount+"."} ?: "Histórico ainda indisponível.")
+    MMBRSectionCard("Treino recomendado") { Text(recommendation?.let{"Próximo treino sugerido: "+it.gesture.ptName()+". Acertos recentes: "+it.successes+"/"+it.sampleCount+"."} ?: "Histórico ainda indisponível.") }
     recommendation?.let{
         val guidance=LocalTutor.guidance(it.gesture)
         Text(guidance)

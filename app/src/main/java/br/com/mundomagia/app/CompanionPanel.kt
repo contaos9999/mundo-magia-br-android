@@ -51,7 +51,7 @@ import kotlinx.coroutines.CancellationException
             }
             "progress"->{
                 AccessibleSectionTitle("Evolução e nível")
-                Text("Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge)
+                MMBRSectionCard("Nível atual") { Text("Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge) }
                 Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 Text("Medalhas únicas: ${p.medals.size}/${CompanionRewards.catalog.size}")
                 LinearProgressIndicator(progress={p.medals.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())

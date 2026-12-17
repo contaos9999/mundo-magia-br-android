@@ -52,8 +52,10 @@ import kotlinx.coroutines.*
             finally{pass.fill('\u0000');busy=false}
         }
     }
+    MMBRSectionCard("Identificação do vínculo") {
     AccessibleSectionTitle("Vínculo da varinha ao jogador")
     Text("Identificador local protegido; não comprova identidade criptográfica da varinha. Endereço variável pode exigir novo vínculo. Não concede autorização de comando.")
+    }
     MMBROptionGrid((profiles).toList()) { p ->
         FilterChip(selected==p.id,onClick={selected=p.id},enabled=ready&&!busy&&!lab.capturing,label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }

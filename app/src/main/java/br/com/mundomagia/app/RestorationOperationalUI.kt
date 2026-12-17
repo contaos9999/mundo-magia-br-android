@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -21,14 +23,32 @@ private val MMBRInk = Color(0xFF071426)
     containerColor = Color(0xFF101F38), labelColor = Color.White,
     selectedContainerColor = Color(0xFF59471F), selectedLabelColor = Color(0xFFFFE3A3))
 
+/** Non-clickable surface: its original controls retain their semantics and authorization. */
+@Composable internal fun MMBRSectionCard(title:String?=null, modifier:Modifier=Modifier, content:@Composable ()->Unit) {
+    Surface(modifier.fillMaxWidth(),shape=MMBRControlShape,color=Color(0xFF101F38),
+        border=BorderStroke(1.dp,Color(0xFF79663D))) {
+        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            if(title!=null) AccessibleSectionTitle(title,large=false)
+            content()
+        }
+    }
+}
 @Composable internal fun <T> MMBROptionGrid(items: List<T>, content: @Composable (T) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { item ->
-                    Column(Modifier.weight(1f)) { content(item) }
+    if(items.isEmpty())return
+    val fontScale=LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns=if(maxWidth<300.dp||fontScale>=1.35f)1 else 2
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            items.chunked(columns).forEach { pair ->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { item ->
+                        Box(Modifier.weight(1f)) {
+                            MMBRSectionCard { Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                                verticalArrangement=Arrangement.spacedBy(6.dp)) { content(item) } }
+                        }
+                    }
+                    if(pair.size<columns)Spacer(Modifier.weight(1f))
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

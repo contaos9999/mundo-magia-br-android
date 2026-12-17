@@ -120,8 +120,10 @@ import java.util.UUID
         if(step==1&&first==second)Text("Escolha dois movimentos distintos.")
     }
     if(step==3){
+    MMBRSectionCard("Resumo do feitiço") {
     AccessibleSectionTitle("Validação e salvamento")
     Text(name+" · "+first.ptName()+" + "+second.ptName()+" · "+personalEffectLabel(effect))
+    }
     if(practice==null)OutlinedButton(enabled=!busy,onClick={step--}){Text("Anterior")}
     Button(enabled=ready&&!busy&&practice==null,onClick={
         val value = PersonalSpell(editing?.id ?: UUID.randomUUID().toString(), profile.id, name.trim(), first, second, effect)

@@ -36,9 +36,11 @@ import kotlinx.coroutines.*
     MMBROptionGrid((1..7).toList()) { i ->
         FilterChip(selected=i in days,enabled=!busy,onClick={days=if(i in days)days-i else days+i},label={Text(labels[i-1])}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
+    MMBRSectionCard("Credenciais e autorização") {
     OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial cifrada para programação")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    }
     Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Revisar e autorizar programação")}
     ask?.let{s->AlertDialog(onDismissRequest={ask=null},title={Text("Autorizar iluminação recorrente")},text={Text("Cena "+s.name+" ("+s.steps.single().resource+" — "+(if(s.steps.single().on)"ligar" else "desligar")+") às "+hour+" no fuso "+s.window.zone+". Dias: "+days.sorted().joinToString{labels[it-1]}+". Substitui programação anterior. Até sete dias; nenhuma ação crítica.")},confirmButton={Button(onClick={
         ask=null
@@ -59,7 +61,12 @@ import kotlinx.coroutines.*
             if(authority.generation()==generation)status=if(ok)"Programação autorizada e registrada. Nenhum disparo imediato." else "Autorização recusada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);pass.fill('\u0000');secret.fill('\u0000');busy=false}}
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
-    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();vault.status()}.getOrDefault("Revogação não confirmada.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar programação")}
-    OutlinedButton(onClick={status=vault.status()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar situação")}
+    MMBROptionGrid(listOf(0,1)) { action ->
+        when(action) {
+            0 -> { OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();vault.status()}.getOrDefault("Revogação não confirmada.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar programação")} }
+            1 -> { OutlinedButton(onClick={status=vault.status()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar situação")} }
+            else -> Unit
+        }
+    }
     Text(status)
 }

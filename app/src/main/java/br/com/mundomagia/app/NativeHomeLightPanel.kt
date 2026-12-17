@@ -85,11 +85,18 @@ interface NativeHomeLightAccess:NativeLightPort{
             }
         }
     }
+    MMBRSectionCard("Autorização de iluminação") {
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em iluminação própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
-    Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar dispositivos no Google Home")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar luzes autorizadas")}
-    devices.forEach{device->FilterChip(selected=selected==device.id,enabled=!busy,onClick={selected=device.id},label={Text(device.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())}
+    }
+    MMBROptionGrid(listOf(0,1)) { action ->
+        when(action) {
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar dispositivos no Google Home")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar luzes autorizadas")} }
+            else -> Unit
+        }
+    }
+    MMBROptionGrid(devices.toList()) { device -> FilterChip(selected=selected==device.id,enabled=!busy,onClick={selected=device.id},label={Text(device.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())}
     if(selected!=null){
         MMBROptionGrid((listOf(NativeLightCommand.READ,NativeLightCommand.ON,NativeLightCommand.OFF)).toList()) { command ->
             OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Consultar estado";NativeLightCommand.ON->"Ligar";else->"Desligar"})}

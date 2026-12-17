@@ -41,7 +41,7 @@ import kotlinx.coroutines.*
     }
     val n=current
     if(n!=null){
-        Text(n.text)
+        MMBRSectionCard("História atual") { Text(n.text) }
         OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={speech.speakText(n.text)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir narração local")}
         MMBROptionGrid((n.choices.withIndex()).toList()) { (i,c) ->
             Button(enabled=!busy&&!paused,onClick={onStart();change{it.choose(i)}}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(c.label)}

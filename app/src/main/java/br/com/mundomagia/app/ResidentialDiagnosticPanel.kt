@@ -19,10 +19,12 @@ import java.util.concurrent.atomic.AtomicBoolean
     DisposableEffect(Unit){onDispose{cancel()}}
     AccessibleSectionTitle("Diagnóstico residencial ampliado",large=true)
     Text("Consulta autenticada via Home Assistant: tomada, climatização e alto-falante. Somente leitura; não identifica Echo/Alexa nem autoriza acionamento ou automação.")
+    MMBRSectionCard("Destino e autorização") {
     OutlinedTextField(base,{base=it.take(100)},label={Text("URL HTTPS privada do HA")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(entity,{entity=it.take(100)},label={Text("switch, climate ou media_player")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(token,{token=it.take(2048)},label={Text("Token não salvo")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
+    }
     Button(enabled=!busy&&token.isNotBlank()&&pin.length==6,onClick={
         val target=ResidentialDiagnosticEndpoint.parse(base,entity)?:run{status="Endereço ou entidade inválida.";return@Button}
         val secret=token.toCharArray();val pass=pin.toCharArray();token="";pin="";busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected;active.set(true)

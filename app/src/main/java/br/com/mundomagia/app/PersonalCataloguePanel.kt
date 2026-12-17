@@ -17,7 +17,7 @@ import br.com.mundomagia.domain.*
     if(!enabled){Text("Catálogo pessoal desativado.");return}
     if(!result.available){Text("Catálogo pessoal indisponível; livro original permanece acessível.");return}
     if(result.entries.isEmpty())Text("Nenhum feitiço pessoal para esta busca.")
-    for(item in result.entries){
+    MMBROptionGrid(result.entries.toList()) { item ->
         Text(item.name,style=MaterialTheme.typography.titleMedium)
         Text("Sequência: "+item.first.ptName()+" e "+item.second.ptName()+". Treino virtual, sem efeito físico.")
     }

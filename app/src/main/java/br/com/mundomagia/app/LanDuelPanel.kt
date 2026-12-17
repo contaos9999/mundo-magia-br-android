@@ -141,7 +141,9 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         MMBROptionGrid((profiles).toList()) { profile ->
             FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
+        MMBRSectionCard("Autorização da partida") {
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+        }
         Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Criar partida Wi-Fi")}
         OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3, shape = MMBRControlShape)
         OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Entrar na partida Wi-Fi")}
@@ -156,7 +158,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         Text("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
         Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
         Text(ble.state)
-        ble.devices.forEach{device->OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
+        MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
         if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
             val address=caster.wandAddress()
@@ -189,11 +191,12 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     }){cue->if(mediaCue==cue)mediaCue=null}
     if(invitation.isNotEmpty())SelectionContainer{Text(invitation)}
     state?.let{s->
-        Text("Jogador 1: "+s.first.life+" · Jogador 2: "+s.second.life+" · Turno "+s.turn)
+        MMBRSectionCard("Placar da arena") { Text("Jogador 1: "+s.first.life+" · Jogador 2: "+s.second.life+" · Turno "+s.turn) }
         Text(when(s.outcome){DuelOutcome.FIRST_WINS->"Jogador 1 venceu";DuelOutcome.SECOND_WINS->"Jogador 2 venceu";DuelOutcome.DRAW->"Empate";null->if(s.turn%2==role)"Seu turno" else "Turno do outro jogador"})
-        for(move in DuelMove.entries)OutlinedButton(enabled=link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn,onClick={
+        MMBROptionGrid(DuelMove.entries.toList()) { move -> OutlinedButton(enabled=link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn,onClick={
             if(session==epoch&&link?.submit(move)==true)sentTurn=s.turn
         }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}
+        }
     }
     OutlinedButton(onClick={clear();status="Partida local encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar partida Wi-Fi")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||invitation.isNotEmpty())
@@ -201,7 +204,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         AccessibleSectionTitle("Ranking privado deste perfil")
         if(rankingError)Text("Histórico protegido indisponível; nenhuma pontuação presumida.")
         else if(scores.isEmpty())Text("Nenhum resultado confirmado neste perfil.")
-        for(score in scores)Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints)
+        MMBROptionGrid(scores.toList()) { score -> Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints) }
         Text("Chaves e histórico permanecem neste aparelho e não são exportados no backup. Não é ranking global.")
     }
 }
