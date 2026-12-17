@@ -271,49 +271,51 @@ internal object ResidentialSceneStorage {
             }else{
                 Text(scene.name+" · "+scene.base)
                 scene.steps.forEach{Text(it.resource+" — "+if(it.on)"ligar" else "desligar")}
-                if(scene.provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation())
+                if(scene.provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
                 else Text("Fabric e nó pareado; nenhuma credencial externa ou fallback.")
-                if(scene.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")})
-                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation())
-                Button(enabled=pin.length==6&&(scene.provider==SceneProvider.NATIVE_MATTER||token.isNotBlank()),onClick={pending=scene;pendingOrigin=intent}){Text("Revisar destino do gesto")}
+                if(scene.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")}, shape = MMBRControlShape)
+                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+                Button(enabled=pin.length==6&&(scene.provider==SceneProvider.NATIVE_MATTER||token.isNotBlank()),onClick={pending=scene;pendingOrigin=intent}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Revisar destino do gesto")}
                 pending?.takeIf{pendingOrigin===intent}?.let{s->AlertDialog(onDismissRequest={pending=null;pendingOrigin=null;physicalLab.discardSceneIntent(intent)},title={Text("Confirmar cena uma vez")},
                     text={Column{Text(s.name+" · "+s.base);Text(s.steps.joinToString("\\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"});Text("Ação real; confirme os dispositivos próprios.")}},
-                    confirmButton={Button(enabled=pendingOrigin===intent,onClick={execute(s,intent)}){Text("Autorizar uma vez")}},
+                    confirmButton={Button(enabled=pendingOrigin===intent,onClick={execute(s,intent)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},
                     dismissButton={TextButton(onClick={pending=null;pendingOrigin=null;physicalLab.discardSceneIntent(intent)}){Text("Cancelar")}})}
             }
         }
-        if(intent!=null||busy)OutlinedButton(onClick={physicalLab.cancelSceneHandoff();status="Cancelado; confira efeitos em trânsito."}){Text("Cancelar intenção gestual")}
+        if(intent!=null||busy)OutlinedButton(onClick={physicalLab.cancelSceneHandoff();status="Cancelado; confira efeitos em trânsito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar intenção gestual")}
         Text(status)
         return
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
     Text("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
-    for(p in SceneProvider.entries.filter{it!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available()})FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null;base="";resource="";token=""},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.NATIVE_MATTER->"Matter direto no Android";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})})
-    OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy)
-    OutlinedTextField(base,{base=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Referência da fabric local (matter-fabric:...)";SceneProvider.INDEPENDENT_MATTER->"Origem HTTPS do controlador";else->"HTTPS IP privado"})},enabled=!busy)
-    OutlinedTextField(resource,{resource=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Nó/endpoint da luz (ex.: 123/1)";SceneProvider.INDEPENDENT_MATTER->"ID autorizado da luz";else->"Entidade ou UUID da luz"})},enabled=!busy)
+    MMBROptionGrid((SceneProvider.entries.filter{it!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available()}).toList()) { p ->
+        FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null;base="";resource="";token=""},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.NATIVE_MATTER->"Matter direto no Android";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    OutlinedTextField(name,{name=it.take(40)},label={Text("Nome")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(base,{base=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Referência da fabric local (matter-fabric:...)";SceneProvider.INDEPENDENT_MATTER->"Origem HTTPS do controlador";else->"HTTPS IP privado"})},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(resource,{resource=it.take(100)},label={Text(when(provider){SceneProvider.NATIVE_MATTER->"Nó/endpoint da luz (ex.: 123/1)";SceneProvider.INDEPENDENT_MATTER->"ID autorizado da luz";else->"Entidade ou UUID da luz"})},enabled=!busy, shape = MMBRControlShape)
     Row{Checkbox(checked=on,onCheckedChange={on=it},enabled=!busy);Text(if(on)"Ligar" else "Desligar")}
-    OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}){Text("Adicionar ação")}
+    OutlinedButton(enabled=!busy&&steps.size<6,onClick={val item=ResidentialStep(resource.trim(),on);if(item.resource.isNotEmpty()&&steps.none{it.resource==item.resource}){steps=steps+item;resource=""}}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Adicionar ação")}
     steps.forEach{item->Row{Text(item.resource+" — "+if(item.on)"ligar" else "desligar");TextButton(enabled=!busy,onClick={steps=steps.filterNot{it==item}}){Text("Remover")}}}
-    OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy)
-    OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy)
-    OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy)
+    OutlinedTextField(from,{from=it.take(5)},label={Text("Início HH:mm")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(until,{until=it.take(5)},label={Text("Fim HH:mm")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(zone,{zone=it.take(80)},label={Text("Fuso horário IANA")},enabled=!busy, shape = MMBRControlShape)
     run {
         Text("Feitiço associado")
-        FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") })
+        FilterChip(selected = spellId == null, enabled = !busy, onClick = { spellId = null }, label = { Text("Sem feitiço") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         for (id in SceneSpellPolicy.supported.filter{provider !in setOf(SceneProvider.INDEPENDENT_MATTER,SceneProvider.NATIVE_MATTER)||it in setOf("lumos","nox")}.sorted()) {
             FilterChip(selected = spellId == id, enabled = !busy, onClick = { spellId = id },
-                label = { Text(SpellBook.byId(id)!!.name) })
+                label = { Text(SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
     }
     Text("Associação pessoal opcional: selecione expressamente um feitiço deste perfil e salve com PIN. Sem seleção, não há atuação residencial pessoal.")
     PersonalResidentialAssociation.eligible(true,profile,personalRows).orEmpty().forEach{spell->
         val reference=PersonalResidentialAssociation.reference(spell)!!
-        FilterChip(selected=spellId==reference,enabled=!busy,onClick={spellId=reference},label={Text("Pessoal: "+spell.name)})
+        FilterChip(selected=spellId==reference,enabled=!busy,onClick={spellId=reference},label={Text("Pessoal: "+spell.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     if(PersonalResidentialAssociation.isReference(spellId)&&personalRows?.none{PersonalResidentialAssociation.reference(it)==spellId}!=false)
         Text("Associação pessoal indisponível ou alterada. Remova ou escolha novamente antes de salvar.")
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
     if(editorSettings?.compatible()!=true)Text("Preferências do editor indisponíveis; alterações bloqueadas.")
     Button(enabled = !busy && saved != null && editorSettings?.compatible()==true && pin.length == 6, onClick = {
         val scene = definition()
@@ -321,21 +323,21 @@ internal object ResidentialSceneStorage {
         val rows = (saved.orEmpty().filterNot { it == editing } + scene).sortedBy { it.name }
         if (!ResidentialDefinitions.permitsEdit(saved.orEmpty(),rows,profile)) { status = "Nome, feitiço, perfil ou revisão em conflito."; return@Button }
         save(rows, "Definição salva e programação anterior revogada.")
-    }) { Text("Salvar definição com PIN") }
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Salvar definição com PIN") }
     if(saved==null)Text("Definições incompatíveis; dados preservados, edição bloqueada.")
     OutlinedButton(enabled=!busy,onClick={
         onStopAll();editing=null;draftId=java.util.UUID.randomUUID().toString();name="";base="";resource="";steps=emptyList();spellId=null;status="Nova definição."
-    }){Text("Nova cena")}
+    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Nova cena")}
     for(s in saved.orEmpty().filter{it.ownedBy(profile)})Row{
-        OutlinedButton(enabled=!busy,onClick={onStopAll();editing=s;draftId=s.definitionId?:java.util.UUID.randomUUID().toString();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}){Text(s.name)}
+        OutlinedButton(enabled=!busy,onClick={onStopAll();editing=s;draftId=s.definitionId?:java.util.UUID.randomUUID().toString();name=s.name;base=s.base;provider=s.provider;steps=s.steps;from=clock(s.window.startMinute);until=clock(s.window.endMinute);zone=s.window.zone;spellId=s.spellId;status="Carregada; nenhuma ação enviada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(s.name)}
         TextButton(enabled = !busy && editorSettings?.compatible()==true && pin.length == 6, onClick = {
             save(saved.orEmpty().filterNot { it == s }, "Cena excluída e programação anterior revogada.")
         }) { Text("Excluir com PIN") }
     }
-    if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial temporária")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
     else Text("Use a referência exibida ao preparar a fabric local e um nó pareado. Sem senha externa, sem agendamento e sem fallback automático.")
-    if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy)
-    Button(enabled=!busy&&!PersonalResidentialAssociation.isReference(spellId),onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}){Text("Revisar execução manual")}
+    if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},enabled=!busy, shape = MMBRControlShape)
+    Button(enabled=!busy&&!PersonalResidentialAssociation.isReference(spellId),onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Revisar execução manual")}
     pending?.let{s->AlertDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Column{
         Text(s.name+" · "+s.provider.name+" · "+s.base+"\n"+s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
         Text("Capacidade declarada da rota; disponibilidade e estado reais serão verificados antes de qualquer envio.")
@@ -343,7 +345,7 @@ internal object ResidentialSceneStorage {
             Text("A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
             Row{Checkbox(tvShutdownConfirmed,{tvShutdownConfirmed=it});Text("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")}
         }
-    }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s)}){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
-    OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}){Text("Cancelar cena")}
+    }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}
+    OutlinedButton(onClick={onStopAll();status="Cancelado; ação em trânsito pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar cena")}
     Text(status)
 }

@@ -1,5 +1,7 @@
 package br.com.mundomagia.app
 
+import androidx.compose.ui.graphics.painter.Painter
+
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 
@@ -11,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
@@ -49,32 +52,76 @@ internal fun RestorationSpellArtwork(
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
 
-    val gesture = privateVisualPainter(
-        "gestures/spell_${slug}_image_gesture.png"
-    ) ?: privateVisualPainter(
-        "gestures/spell_${slug}_spell_path.png"
+    val gesture = restorationGesturePainter("gestures/spell_${slug}_image_gesture.png"
+    ) ?: restorationGesturePainter("gestures/spell_${slug}_spell_path.png"
     )
+
     val titleFont = restorationTitleFont()
     val layer1 = spellLayerPainter(slug, 1)
     val layer2 = spellLayerPainter(slug, 2)
     val layer3 = spellLayerPainter(slug, 3)
+    val backgrounds = listOfNotNull(layer1, layer2, layer3)
+    val hasArtwork = backgrounds.isNotEmpty()
+
     val shape = RoundedCornerShape(8.dp)
     val action = if (onOpen == null) Modifier else Modifier.clickable(onClick = onOpen)
+
     Surface(
-        modifier = modifier.aspectRatio(9f / 16f).clip(shape).then(action),
+        modifier = modifier
+            .aspectRatio(9f / 16f)
+            .clip(shape)
+            .then(action),
         shape = shape,
-        color = MaterialTheme.colorScheme.primaryContainer,
+        color = Color(0xFF071B4E),
     ) {
         Box(Modifier.fillMaxSize()) {
-            listOfNotNull(layer1, layer2, layer3).forEach { layer ->
-                Image(layer, null, Modifier.matchParentSize().scale(1.1f),
-                    contentScale = ContentScale.Crop)
+
+            if (hasArtwork) {
+                backgrounds.forEach { layer ->
+                    Image(
+                        painter = layer,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .matchParentSize()
+                            .scale(1.1f),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            } else {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0f to Color(0xFF223A7A),
+                                .55f to Color(0xFF10285E),
+                                1f to Color(0xFF04132C),
+                            )
+                        )
+                )
             }
-            Box(Modifier.matchParentSize().background(
-                Brush.verticalGradient(0f to Color.Transparent, .65f to Color.Transparent,
-                    1f to Color(0xE6010E1F))
-            ))
-            if (gesture != null) {
+
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        .62f to Color.Transparent,
+                        1f to Color(0xE6010E1F),
+                    )
+                )
+            )
+
+            if (!hasArtwork && gesture != null) {
+                Image(
+                    painter = gesture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth(.58f)
+                        .aspectRatio(1f),
+                )
+            } else if (gesture != null) {
                 Image(
                     painter = gesture,
                     contentDescription = null,
@@ -82,17 +129,24 @@ internal fun RestorationSpellArtwork(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .fillMaxWidth(.65f)
-                        .aspectRatio(1f)
+                        .aspectRatio(1f),
                 )
             }
+
             if (onOpen != null) {
-                Text(spellName, modifier = Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth().padding(horizontal = 15.dp, vertical = 15.dp),
-                    textAlign = TextAlign.Center, maxLines = 3,
+                Text(
+                    text = spellName,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 15.dp, vertical = 15.dp),
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     color = Color.White,
                     fontFamily = titleFont,
-                    style = MaterialTheme.typography.titleMedium)
+                    style = MaterialTheme.typography.titleMedium,
+                )
             }
         }
     }
@@ -132,6 +186,7 @@ internal fun restorationTitleFont(): FontFamily {
 
 
 /** Original-style presentation, isolated from recognition and effects. */
+
 @Composable
 internal fun RestorationSpellDetailHeader(
     spellName: String,
@@ -150,17 +205,16 @@ internal fun RestorationSpellDetailHeader(
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
 
-    val symbol = privateVisualPainter(
-        "gestures/spell_${slug}_image_gesture.png"
+    val symbol = restorationGesturePainter("gestures/spell_${slug}_image_gesture.png"
     )
 
-    val trajectory = privateVisualPainter(
-        "gestures/spell_${slug}_spell_path.png"
+    val trajectory = restorationGesturePainter("gestures/spell_${slug}_spell_path.png"
     )
 
     val layer1 = spellLayerPainter(slug, 1)
     val layer2 = spellLayerPainter(slug, 2)
     val layer3 = spellLayerPainter(slug, 3)
+    val backgrounds = listOfNotNull(layer1, layer2, layer3)
 
     val titleFont = restorationTitleFont()
     val bodyFont = restorationBodyFont()
@@ -172,16 +226,28 @@ internal fun RestorationSpellDetailHeader(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(450.dp)
+                .height(230.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color(0xFF010E1F)),
         ) {
-            listOfNotNull(layer1, layer2, layer3).forEach { layer ->
-                Image(
-                    painter = layer,
-                    contentDescription = null,
-                    modifier = Modifier.matchParentSize(),
-                    contentScale = ContentScale.Crop,
+            if (backgrounds.isNotEmpty()) {
+                backgrounds.forEach { layer ->
+                    Image(
+                        painter = layer,
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+            } else {
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(
+                            0f to Color(0xFF1C3270),
+                            .55f to Color(0xFF10285E),
+                            1f to Color(0xFF010E1F),
+                        )
+                    )
                 )
             }
 
@@ -204,21 +270,21 @@ internal fun RestorationSpellDetailHeader(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxWidth(.65f)
-                        .heightIn(max = 200.dp)
-                        .padding(12.dp),
+                        .fillMaxWidth(.50f)
+                        .heightIn(max = 105.dp)
+                        .padding(bottom = 14.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(10.dp))
 
         Text(
             text = spellName,
             modifier = Modifier.fillMaxWidth(),
             fontFamily = titleFont,
-            fontSize = 40.sp,
-            lineHeight = 48.sp,
+            fontSize = 32.sp,
+            lineHeight = 38.sp,
             color = Color.White,
             textAlign = TextAlign.Center,
         )
@@ -238,7 +304,7 @@ internal fun RestorationSpellDetailHeader(
         )
 
         if (trajectory != null) {
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(12.dp))
 
             Text(
                 text = "Movimento do feitiço",
@@ -248,20 +314,44 @@ internal fun RestorationSpellDetailHeader(
                 color = Color.White,
             )
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(10.dp))
 
-            Image(
-                painter = trajectory,
-                contentDescription = "Trajetória de $spellName",
-                contentScale = ContentScale.Fit,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .aspectRatio(1f)
-                    .padding(12.dp),
-            )
+                    .fillMaxWidth(.76f)
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0x22000000)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = trajectory,
+                    colorFilter = ColorFilter.tint(Color.White),
+                    contentDescription = "Trajetória de $spellName",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                )
+            }
         }
 
-        Spacer(Modifier.height(40.dp))
+        Spacer(Modifier.height(8.dp))
     }
+}
+
+
+@Composable
+private fun restorationGesturePainter(
+    path: String,
+): Painter? {
+    val bitmap = privateVisualPainter(path)
+
+    if (bitmap != null) return bitmap
+
+    val file = path
+        .substringAfterLast('/')
+        .removeSuffix(".png") + ".xml"
+
+    return restorationGestureVectorPainter(file)
 }

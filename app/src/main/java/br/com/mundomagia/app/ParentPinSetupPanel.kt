@@ -33,10 +33,10 @@ import kotlinx.coroutines.*
     if(!enrolled){
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN do responsável")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupPin"))
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupPin"), shape = MMBRControlShape)
         OutlinedTextField(confirmation,{confirmation=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar novo PIN")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupConfirmation"))
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupConfirmation"), shape = MMBRControlShape)
         Button(enabled=!busy&&pin.length==6&&confirmation.length==6,onClick={
             val first=pin.toCharArray();val second=confirmation.toCharArray()
             pin="";confirmation="";busy=true;onStopAll()
@@ -49,21 +49,21 @@ import kotlinx.coroutines.*
                 catch(_:Exception){status="Armazenamento protegido indisponível. Nenhuma autorização concedida."}
                 finally{first.fill('\u0000');second.fill('\u0000');busy=false}
             }
-        }){Text("Cadastrar PIN do responsável")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Cadastrar PIN do responsável")}
     }else{
         OutlinedButton(enabled=!busy,onClick={
             changing=!changing;currentPin="";replacement="";replacementConfirmation="";audioEditing=false;audioPin=""
-        }){Text(if(changing)"Cancelar alteração" else "Alterar PIN do responsável")}
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(changing)"Cancelar alteração" else "Alterar PIN do responsável")}
         if(changing){
             OutlinedTextField(currentPin,{currentPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN atual")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeCurrent"))
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeCurrent"), shape = MMBRControlShape)
             OutlinedTextField(replacement,{replacement=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeNew"))
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeNew"), shape = MMBRControlShape)
             OutlinedTextField(replacementConfirmation,{replacementConfirmation=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar novo PIN")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeConfirmation"))
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeConfirmation"), shape = MMBRControlShape)
             Text("A alteração exige o PIN atual e revoga as programações residenciais existentes.")
             Button(enabled=!busy&&currentPin.length==6&&replacement.length==6&&replacementConfirmation.length==6,onClick={
                 if(currentPin==replacement){
@@ -95,21 +95,21 @@ import kotlinx.coroutines.*
                         busy=false
                     }
                 }
-            }){Text("Confirmar alteração do PIN")}
+            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar alteração do PIN")}
             Text(status,modifier=Modifier.testTag("parentChangeStatus"))
         }
         Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
         Text("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
         OutlinedButton(enabled=!busy&&!changing,onClick={
             audioEditing=!audioEditing;audioDraft=audioLimit;audioPin=""
-        }){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
         if(audioEditing){
             Text("Novo limite: $audioDraft%")
             Slider(value=audioDraft.toFloat(),onValueChange={audioDraft=it.toInt().coerceIn(0,AudioSafetyPolicy.MAX_PERCENT)},
                 valueRange=0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(),steps=AudioSafetyPolicy.MAX_PERCENT-1,enabled=!busy,modifier=Modifier.testTag("parentAudioLimit"))
             OutlinedTextField(audioPin,{audioPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentAudioPin"))
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentAudioPin"), shape = MMBRControlShape)
             Button(enabled=!busy&&audioPin.length==6,onClick={
                 val pass=audioPin.toCharArray();val requested=audioDraft
                 audioPin="";busy=true;onStopAll()
@@ -123,7 +123,7 @@ import kotlinx.coroutines.*
                     catch(_:Exception){status="Ajuste de áudio não confirmado."}
                     finally{pass.fill('\u0000');onStopAll();busy=false}
                 }
-            }){Text("Confirmar limite de áudio")}
+            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar limite de áudio")}
         }
     }
     if(!changing)Text(status)

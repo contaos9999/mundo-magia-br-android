@@ -48,8 +48,8 @@ import kotlinx.coroutines.*
     }
     AccessibleSectionTitle("Matter — comissionamento Android",large=true)
     Text("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")})
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     Button(enabled=!busy&&consent&&pin.length==6,onClick={
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected
         scope.launch{
@@ -85,7 +85,7 @@ import kotlinx.coroutines.*
                 if(!started){cancel();busy=false;status="Autorização revogada."}
             }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não foi possível iniciar comissionamento."}}finally{pass.fill('\u0000')}
         }
-    }){Text("Abrir configuração Matter")}
-    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}){Text("Revogar autorização local")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir configuração Matter")}
+    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização local")}
     Text(status)
 }

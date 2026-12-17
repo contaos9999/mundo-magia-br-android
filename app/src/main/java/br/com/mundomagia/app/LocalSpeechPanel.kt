@@ -21,10 +21,10 @@ import br.com.mundomagia.domain.SpellBook
         }
     }
     Text("A biblioteca privada aprovada fica no dispositivo. A voz do usuário é opcional.")
-    OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}){Text("Importar biblioteca privada dos 62 feitiços")}
-    Button(modifier=Modifier.testTag("localSpellRecording-lumos"), enabled = lab.spellAudioEnabled&&!importing, onClick = { lab.speakSpellReference(reference) }) { Text("Ouvir gravação individual de Lumos") }
-    OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}){Text("Ouvir explicação de Lumos")}
-    OutlinedButton(onClick = lab::stop) { Text("Parar narração") }
+    OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Importar biblioteca privada dos 62 feitiços")}
+    Button(modifier=Modifier.testTag("localSpellRecording-lumos"), enabled = lab.spellAudioEnabled&&!importing, onClick = { lab.speakSpellReference(reference) }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Ouvir gravação individual de Lumos") }
+    OutlinedButton(enabled=lab.ttsReady&&!importing,onClick={lab.speak(reference)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir explicação de Lumos")}
+    OutlinedButton(onClick = lab::stop, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar narração") }
     Text(lab.status)
     if(lab.confirmationNotice.isNotEmpty())Text(lab.confirmationNotice)
 }

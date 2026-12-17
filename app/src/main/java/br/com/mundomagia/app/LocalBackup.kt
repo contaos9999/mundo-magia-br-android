@@ -36,7 +36,7 @@ object LocalBackup {
         require(data.practicePreferences.all{it.profileId in ids})
         data.practicePreferences.forEach{ProfilePracticeRepository.checked(it)}
         require(data.spells.all{it.profileId in ids}&&PersonalSpellStore.validRows(data.spells))
-        require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)})
+        require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)&&validProfileHouse(it.house)})
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
             validId(it.id)&&it.profileId in ids&&it.simulated&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
         })
@@ -57,8 +57,8 @@ object LocalBackup {
         validate(data)
         fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
         return JSONObject().apply{
-            put("schema",9)
-            put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
+            put("schema",10)
+            put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness).put("house",it.house)}))
             put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
             put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
             put("school",arr(data.school.map{JSONObject().put("profileId",it.profileId).put("lessonId",it.lessonId).put("rulesVersion",it.rulesVersion).put("completedAt",it.completedAt)}))
@@ -82,7 +82,7 @@ object LocalBackup {
         val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
         val root=JSONObject(text)
         require(root.get("schema") is Int)
-        val version=root.getInt("schema");require(version in 1..9)
+        val version=root.getInt("schema");require(version in 1..10)
         val keys=setOf("schema","profiles","attempts","favorites")+(if(version>=2)setOf("school") else emptySet())+(if(version>=3)setOf("duels") else emptySet())+(if(version>=4)setOf("adventures") else emptySet())+(if(version>=5)setOf("games") else emptySet())+(if(version>=6)setOf("spells") else emptySet())+(if(version>=7)setOf("practicePreferences") else emptySet())
         require(root.keys().asSequence().toSet()==keys)
         fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
@@ -90,7 +90,7 @@ object LocalBackup {
             return (0 until a.length()).map{read(a.getJSONObject(it))}
         }
         val data=BackupData(
-            list("profiles",100){fields(it,setOf("id","nickname","handedness"));ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
+            list("profiles",100){fields(it,setOf("id","nickname","handedness")+(if(version>=10)setOf("house") else emptySet()));ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"),if(version>=10)it.getString("house") else "")},
             list("attempts",10000){fields(it,setOf("id","profileId","gestureId"),longs=setOf("createdAt"),booleans=setOf("accepted","simulated"));PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
             list("favorites",100*(CanonicalSpell62.SIZE+CanonicalSpell62.retiredIds.size)){fields(it,setOf("profileId","spellId"));FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
             if(version>=2)list("school",2800){fields(it,setOf("profileId","lessonId"),ints=setOf("rulesVersion"),longs=setOf("completedAt"));SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),

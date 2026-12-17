@@ -113,15 +113,41 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 mutableStateOf<SchoolDestination?>(null)
             }
 
+            var featureId by rememberSaveable { mutableStateOf<String?>(null) }
+            var returnToBook by rememberSaveable { mutableStateOf(false) }
+
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
                 stopAll()
+                featureId = null
+                returnToBook = false
                 schoolDestination = destination
                 restorationNavDestination = destination
                 mediaSpellFilter = null
                 section = next
             }
 
-            fun goBack() = open(if (section == MagicSection.ADVENTURE_SCENES) MagicSection.SCHOOL else null)
+            fun openFeature(id: String) {
+                stopAll()
+                schoolDestination = null
+                featureId = id
+            }
+            fun goBack() {
+                when {
+                    section == MagicSection.ADVENTURE_SCENES -> {
+                        open(MagicSection.SCHOOL, SchoolDestination.ADVENTURES)
+                        featureId = "missions"
+                    }
+                    returnToBook -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
+                    featureId != null -> {
+                        stopAll()
+                        featureId = null
+                        mediaSpellFilter = null
+                        pendingReport = null
+                        pendingReportUri = null
+                    }
+                    else -> open(null)
+                }
+            }
 
             BackHandler(enabled = section != null) { goBack() }
             MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
@@ -139,29 +165,62 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
                             speech::dismissOptionalVisual)
                         val current = section
+                        val category = when (current) {
+                            MagicSection.SCHOOL -> when (restorationNavDestination) {
+                                SchoolDestination.TRAINING -> "training"
+                                SchoolDestination.ADVENTURES -> "adventures"
+                                SchoolDestination.BOOK -> "book"
+                                else -> "profile"
+                            }
+                            else -> current?.name.orEmpty()
+                        }
+                        val subFeatures = restorationSubFeatures(category)
+                        val selectedFeature = subFeatures.firstOrNull { it.id == featureId }
                         if (current != null) {
                             OutlinedButton(onClick = ::goBack) {
-                                Text(if (current == MagicSection.ADVENTURE_SCENES) "Voltar à aventura" else "Voltar ao início")
+                                Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; featureId != null -> "Voltar ao menu"; else -> "Voltar ao início" })
                             }
                         }
-                        key(current) {
+                        key(current, restorationNavDestination, featureId) {
                             Column(
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 if (current == null) MagicSceneHeader("Mundo Magia BR")
                                 else {
-                                    MagicSceneHeader(current.title)
+                                    MagicSceneHeader(
+        selectedFeature?.title ?: if (current == MagicSection.SCHOOL)
+            when (restorationNavDestination) {
+                SchoolDestination.BOOK ->
+                    "Livro de feitiços"
+                SchoolDestination.TRAINING ->
+                    "Sala de treinamento"
+                SchoolDestination.ADVENTURES ->
+                    "Aventuras"
+                else -> "Perfil"
+            }
+        else current.title
+    )
                                 }
+                                if (current != null && subFeatures.isNotEmpty() && selectedFeature == null) {
+                                    RestorationFeatureGrid(subFeatures, ::openFeature)
+                                } else MMBROperationalFrame(
+                                    enabled = current != null && category != "book" &&
+                                        featureId !in setOf("my_profile", "companion", "personal_spells")
+                                ) {
                                 when (current) {
                                     null -> {
-                                        RestorationHomeCards(
-                                            onSchool = { open(MagicSection.SCHOOL, it) },
-                                            sections = MagicSection.entries.filterNot { it == MagicSection.ADVENTURE_SCENES }.map { it.title },
-                                            onSection = { title -> MagicSection.entries.firstOrNull { it.title == title }?.let { open(it) } },
-                                        )
+                                        RestorationFeatureGrid(restorationHomeFeatures) { id ->
+                                            when (id) {
+                                                "BOOK" -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
+                                                "TRAINING" -> open(MagicSection.SCHOOL, SchoolDestination.TRAINING)
+                                                "ADVENTURES" -> open(MagicSection.SCHOOL, SchoolDestination.ADVENTURES)
+                                                else -> MagicSection.entries.firstOrNull { it.name == id }?.let { open(it) }
+                                            }
+                                        }
                                     }
                                     MagicSection.WAND -> {
+                                        if (featureId == "wand_control") {
                                         Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
                                         Text(lab.state)
                                         if (lab.diagnostics.reconnectAttempts > 0) {
@@ -176,9 +235,20 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
                                         HorizontalDivider()
                                         CasterPanel(lab.caster,pinVault,stopEpoch,speech)
+                                        } else {
+                                        Text(lab.state)
+                                        if (lab.diagnostics.reconnectAttempts > 0) {
+                                            Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
+                                        }
+                                        for ((cause, total) in lab.diagnostics.failures) {
+                                            Text("${cause.title}: $total")
+                                        }
+                                            lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)}
+                                        }
                                     }
                                     MagicSection.SCHOOL -> {
-                                        AccessibleSectionTitle("Simulador isolado",large=true)
+                                        if (featureId == "simulator") {
+AccessibleSectionTitle("Simulador isolado",large=true)
                                         Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")}
                                         Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")}
                                         for(gesture in LabGesture.entries)OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
@@ -187,7 +257,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         key(stopEpoch){VirtualCasterPanel()}
                                         LocalSpeechPanel(speech)
                                         HorizontalDivider()
-                                        IndependentV1Panel(
+                                        }
+if (featureId != "simulator") IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
                                             selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
                                             onProfilePreferences=::acceptProfileAudio,
@@ -197,65 +268,104 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                                 open(MagicSection.ADVENTURE_SCENES)
                                             },
                                             destination = schoolDestination,
+bookOnly = restorationNavDestination == SchoolDestination.BOOK,
+screenDestination = restorationNavDestination,
+                                            featureId = featureId,
                                             onDestinationReached = { schoolDestination = null },
-                                            onOpenSpellMedia = { id -> open(MagicSection.VISUAL); mediaSpellFilter = id },
+                                            onOpenSpellMedia = { id -> open(MagicSection.VISUAL); mediaSpellFilter = id; featureId = "media"; returnToBook = true },
                                             motionAllowed = featurePolicy().motion,
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {
+                                        when (featureId) {
+                                            "arena" -> {
                                         LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile,featurePolicy().motion)
-                                        HorizontalDivider()
+                                            }
+                                            "lan" -> {
                                         LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech,motionAllowed=featurePolicy().motion){
                                             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
                                         }
-                                        HorizontalDivider()
+                                            }
+                                            "private_room" -> {
                                         PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions)
+                                            }
+                                            else -> Unit
+                                        }
                                     }
                                     MagicSection.HOME -> {
+                                        when (featureId) {
+                                            "virtual_home" -> {
                                         VirtualHomePanel(::stopAll,protectedSessions,stopEpoch)
-                                        HorizontalDivider()
+                                            }
+                                            "integration" -> {
                                         HomeIntegrationPanel(pinVault,stopEpoch,protectedSessions,::stopAll)
-                                        HorizontalDivider()
+                                            }
+                                            "scenes" -> {
                                         ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
-                                        HorizontalDivider()
+                                            }
+                                            "home_diag" -> {
                                         ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                        HorizontalDivider()
+                                            }
+                                            "commission" -> {
                                         MatterCommissionPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                        HorizontalDivider()
+                                            }
+                                            "independent_matter" -> {
                                         IndependentMatterPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                        HorizontalDivider()
+                                            }
+                                            "embedded_matter" -> {
                                         EmbeddedMatterPanel(pinVault, protectedSessions, stopEpoch, ::stopAll)
-                                        HorizontalDivider()
+                                            }
+                                            "lighting" -> {
                                         NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions)
-                                        HorizontalDivider()
+                                            }
+                                            "schedule" -> {
                                         LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                            }
+                                            else -> Unit
+                                        }
                                     }
                                     MagicSection.ADVENTURE_SCENES -> {
                                         ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.TV -> {
+                                        when (featureId) {
+                                            "tv_probe" -> {
                                         NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                        HorizontalDivider()
+                                            }
+                                            "lg" -> {
                                         LgWakePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                        HorizontalDivider()
+                                            }
+                                            "atv" -> {
                                         AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                            }
+                                            else -> Unit
+                                        }
                                     }
                                     MagicSection.VISUAL -> {
+                                        when (featureId) {
+                                            "effects" -> {
                                         LocalVisualPanel(::stopAll, protectedSessions, arEnabled = featurePolicy().motion)
-                                        HorizontalDivider()
+                                            }
+                                            "media" -> {
                                         OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech, initialSpellId = mediaSpellFilter)
-                                        HorizontalDivider()
+                                            }
+                                            "camera" -> {
                                         if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)
                                         }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
+                                            }
+                                            else -> Unit
+                                        }
                                     }
                                     MagicSection.SETTINGS -> {
-                                        MagicRoomSurface {
+                                        when (featureId) {
+                                            "pin" -> MagicRoomSurface {
                                             ParentPinSetupPanel(pinVault,::stopAll)
-                                            HorizontalDivider()
+                                            }
+                                            "preferences" -> MagicRoomSurface {
                                             PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus)
-                                        }
-                                        HorizontalDivider()
+                                            }
+                                            "diagnostics" -> {
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
                                         Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
                                         Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")}
@@ -265,7 +375,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                             OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar diagnóstico")}
                                         }
                                         Text(exportStatus)
+                                            }
+                                            else -> Unit
+                                        }
                                     }
+                                }
                                 }
                             }
                         }

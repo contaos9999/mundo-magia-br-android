@@ -14,7 +14,7 @@ import br.com.mundomagia.domain.*
     OutlinedButton(onClick={
         expanded=!expanded
         if(!expanded){link.disconnect();connected=false;status="Protocolo simulado desconectado"}
-    }) { Text("Laboratório de protocolo simulado") }
+    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Laboratório de protocolo simulado") }
     if(!expanded)return
     Text("SIMULADO: sem Bluetooth e sem comandos externos.")
     fun open(kind:CasterKind,available:Boolean=true) {
@@ -25,15 +25,15 @@ import br.com.mundomagia.domain.*
         }
         status=if(!connected)"Dispositivo simulado indisponível" else if(kind==CasterKind.BOX)"Caixa virtual conectada" else "Varinha virtual conectada"
     }
-    OutlinedButton(onClick={open(CasterKind.WAND)}){Text("Conectar varinha virtual")}
-    OutlinedButton(onClick={open(CasterKind.BOX)}){Text("Conectar caixa virtual")}
-    OutlinedButton(onClick={open(CasterKind.BOX,false)}){Text("Simular caixa ausente")}
+    OutlinedButton(onClick={open(CasterKind.WAND)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Conectar varinha virtual")}
+    OutlinedButton(onClick={open(CasterKind.BOX)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Conectar caixa virtual")}
+    OutlinedButton(onClick={open(CasterKind.BOX,false)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Simular caixa ausente")}
     OutlinedButton(enabled=connected,onClick={
         val sent=link.submit(LabAction.LED_PROBE,0,0)
         status=if(sent&&link.advance(0)==VirtualCompletion.COMPLETED&&link.virtualLed)"LED do protocolo virtual confirmado" else "Operação virtual recusada"
-    }){Text("Testar LED do protocolo virtual")}
+    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Testar LED do protocolo virtual")}
     OutlinedButton(enabled=connected,onClick={
         link.disconnect();connected=false;status="Protocolo simulado desconectado"
-    }){Text("Simular perda da conexão")}
+    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Simular perda da conexão")}
     Text(status)
 }

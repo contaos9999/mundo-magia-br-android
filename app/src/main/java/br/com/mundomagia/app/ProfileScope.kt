@@ -27,9 +27,9 @@ object ProfileSnapshots{
         }}catch(_:StaleContext){false}
     }
     suspend fun createAuthorized(db:LocalDatabase,row:ProfileRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        mutate(db,context?.profileId,authority,context){db.dao().createProfile(row)}
+        if(!validProfileHouse(row.house))false else mutate(db,context?.profileId,authority,context){db.dao().createProfile(row)}
     suspend fun updateAuthorized(db:LocalDatabase,row:ProfileRow,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
-        mutate(db,row.id,authority,context){check(db.dao().updateProfile(row)==1)}
+        if(!validProfileHouse(row.house))false else mutate(db,row.id,authority,context){check(db.dao().updateProfile(row)==1)}
     suspend fun recordAuthorized(db:LocalDatabase,row:PracticeRow,authority:ProtectedSessionAuthority,context:SecurityContext?,
         delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,context)):Boolean {
         if(delivery?.matches(context,row.profileId)!=true)return false

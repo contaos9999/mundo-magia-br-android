@@ -12,7 +12,7 @@ import br.com.mundomagia.domain.*
     }
     if(profile==null||!show)return
     AccessibleSectionTitle("Catálogo pessoal do perfil")
-    FilterChip(selected=enabled,onClick={enabled=!enabled},label={Text("Incluir feitiços pessoais")})
+    FilterChip(selected=enabled,onClick={enabled=!enabled},label={Text("Incluir feitiços pessoais")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     val result=PersonalCatalogue.compose(enabled,profile.id,query,provided)
     if(!enabled){Text("Catálogo pessoal desativado.");return}
     if(!result.available){Text("Catálogo pessoal indisponível; livro original permanece acessível.");return}

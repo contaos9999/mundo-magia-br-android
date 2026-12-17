@@ -64,17 +64,17 @@ import kotlinx.coroutines.*
     }
     AccessibleSectionTitle("LG direto e despertar TV na rede local")
     Text("LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
-    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy)
-    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado LG")},enabled=!busy)
-    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4)
-    OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional; validação na TV)")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para wake (xx:xx:xx:xx:xx:xx)")},enabled=!busy)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma ação em TV própria")})
-    Button(enabled=!busy&&consent&&pin.length==6,onClick={execute(0)}){Text("LG: parear e consultar")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}){Text("LG: parear e solicitar desligamento")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}){Text("Enviar wake uma vez")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(3)}){Text("Revogar chave LG local")}
-    OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}){Text("Cancelar")}
+    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado LG")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4, shape = MMBRControlShape)
+    OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional; validação na TV)")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para wake (xx:xx:xx:xx:xx:xx)")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma ação em TV própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    Button(enabled=!busy&&consent&&pin.length==6,onClick={execute(0)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("LG: parear e consultar")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("LG: parear e solicitar desligamento")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Enviar wake uma vez")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(3)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar chave LG local")}
+    OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
     Text(status)
 }

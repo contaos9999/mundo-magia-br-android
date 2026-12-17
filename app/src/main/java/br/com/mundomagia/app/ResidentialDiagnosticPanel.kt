@@ -19,10 +19,10 @@ import java.util.concurrent.atomic.AtomicBoolean
     DisposableEffect(Unit){onDispose{cancel()}}
     AccessibleSectionTitle("Diagnóstico residencial ampliado",large=true)
     Text("Consulta autenticada via Home Assistant: tomada, climatização e alto-falante. Somente leitura; não identifica Echo/Alexa nem autoriza acionamento ou automação.")
-    OutlinedTextField(base,{base=it.take(100)},label={Text("URL HTTPS privada do HA")},enabled=!busy)
-    OutlinedTextField(entity,{entity=it.take(100)},label={Text("switch, climate ou media_player")},enabled=!busy)
-    OutlinedTextField(token,{token=it.take(2048)},label={Text("Token não salvo")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+    OutlinedTextField(base,{base=it.take(100)},label={Text("URL HTTPS privada do HA")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(entity,{entity=it.take(100)},label={Text("switch, climate ou media_player")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(token,{token=it.take(2048)},label={Text("Token não salvo")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
     Button(enabled=!busy&&token.isNotBlank()&&pin.length==6,onClick={
         val target=ResidentialDiagnosticEndpoint.parse(base,entity)?:run{status="Endereço ou entidade inválida.";return@Button}
         val secret=token.toCharArray();val pass=pin.toCharArray();token="";pin="";busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected;active.set(true)
@@ -39,7 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean
             val observed=withContext(Dispatchers.IO){ResidentialDiagnostic.read(target,secret,{active.get()},gate)}
             if(active.get()&&gate.allowed())status=observed?:"Indisponível ou capacidade não comprovada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{secret.fill('\u0000');pass.fill('\u0000');cancel();busy=false}}
-    }){Text("Consultar capacidade e estado")}
-    OutlinedButton(onClick={cancel();token="";pin="";status="Consulta cancelada."}){Text("Cancelar diagnóstico")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar capacidade e estado")}
+    OutlinedButton(onClick={cancel();token="";pin="";status="Consulta cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar diagnóstico")}
     Text(status)
 }

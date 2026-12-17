@@ -36,15 +36,19 @@ import kotlinx.coroutines.*
     }
     AccessibleSectionTitle("Aventuras narradas adicionais")
     Text("Quatro histórias originais, retomada por perfil e backup cifrado; sem atuação física.")
-    for(s in AdventureBook.stories)FilterChip(selected=story.id==s.id,enabled=!busy,onClick={onStart();story=s},label={Text(s.title)})
+    MMBROptionGrid((AdventureBook.stories).toList()) { s ->
+        FilterChip(selected=story.id==s.id,enabled=!busy,onClick={onStart();story=s},label={Text(s.title)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
     val n=current
     if(n!=null){
         Text(n.text)
-        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={speech.speakText(n.text)}){Text("Ouvir narração local")}
-        for((i,c) in n.choices.withIndex())Button(enabled=!busy&&!paused,onClick={onStart();change{it.choose(i)}}){Text(c.label)}
+        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={speech.speakText(n.text)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir narração local")}
+        MMBROptionGrid((n.choices.withIndex()).toList()) { (i,c) ->
+            Button(enabled=!busy&&!paused,onClick={onStart();change{it.choose(i)}}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(c.label)}
+        }
         val spells=AdventureSpellChoices.options(n)
         VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,gestureEnabled&&!busy&&!paused&&!n.complete,stopEpoch,onStart,minimum,authority,speech){id, security->spells[id]?.let{i->change(security){it.choose(i)}}}
-        OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}){Text(if(paused)"Retomar" else "Pausar")}
+        OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(paused)"Retomar" else "Pausar")}
         if (n.complete) {
             Text("Missão concluída.")
             if (onOpenScenes != null) {
@@ -54,7 +58,7 @@ import kotlinx.coroutines.*
                         authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY) {
                         onOpenScenes(story.id)
                     }
-                }) { Text("Consultar cena residencial opcional") }
+                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Consultar cena residencial opcional") }
             }
         }
     }

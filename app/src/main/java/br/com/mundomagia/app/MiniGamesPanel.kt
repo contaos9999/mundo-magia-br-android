@@ -61,7 +61,7 @@ import kotlinx.coroutines.launch
     for(k in MiniGameKind.entries){
         val unlocked=MiniGame.unlocked(k,records.mapValues{it.value.rounds})
         val label=when(k){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}
-        FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")})
+        FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     Text("Rodadas concluídas: "+state.correct+"/3")
     if(!state.finished){
@@ -69,10 +69,10 @@ import kotlinx.coroutines.launch
             if(reveal){
                 val prompt="Memorize: "+game.sequence().mapNotNull{SpellBook.byId(it)?.name}.joinToString(" · ")
                 Text(prompt)
-                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(prompt)}){Text("Ouvir sequência")}
+                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(prompt)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir sequência")}
             }
-            OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
-        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(game.question())}){Text("Ouvir pergunta")}}
+            OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
+        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(game.question())}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pergunta")}}
         val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","aguamenti") else game.sequence().sorted()
         fun submit(id:String,security:SecurityContext){
             if(!allowed(security)||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
@@ -81,9 +81,11 @@ import kotlinx.coroutines.launch
             val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
             if(game.state.round!=old){reveal=true;persist(message,security)}else feedback=message
         }
-        for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id,authority.securityContext())}){Text(SpellBook.byId(id)?.name?:id)}
+        MMBROptionGrid((options).toList()) { id ->
+            OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id,authority.securityContext())}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(SpellBook.byId(id)?.name?:id)}
+        }
         VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,speech,::submit)
-        OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
+        OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(state.paused)"Retomar" else "Pausar")}
     }else Text("Desafio completo! Progresso salvo.")
     Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
 }

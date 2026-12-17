@@ -20,12 +20,12 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     Text("Controle do responsável",style=MaterialTheme.typography.titleLarge)
     if(lab.authorized) {
         Text("Sessão autorizada por até cinco minutos.")
-        OutlinedButton(onClick={lab.revoke()}){Text("Revogar autorização e desconectar")}
+        OutlinedButton(onClick={lab.revoke()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização e desconectar")}
         return
     }
     if(!enrolled)Text("Crie um PIN de seis dígitos. A configuração inicial deve ser realizada pelo responsável.")
-    OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!working)
-    if(!enrolled)OutlinedTextField(value=confirm,onValueChange={confirm=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!working)
+    OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!working, shape = MMBRControlShape)
+    if(!enrolled)OutlinedTextField(value=confirm,onValueChange={confirm=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!working, shape = MMBRControlShape)
     Button(enabled=!working&&pin.length==6&&(enrolled||confirm.length==6),onClick={
         val first=pin.toCharArray();val second=confirm.toCharArray();pin="";confirm="";working=true
         val token=lab.connectionToken; val expected=lab.authorizationContext(); val creating=!enrolled
@@ -39,6 +39,6 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
                 else message="PIN inválido ou temporariamente bloqueado."
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Proteção indisponível; comandos bloqueados."}finally{first.fill('\u0000');second.fill('\u0000');working=false}
         }
-    }){Text(if(enrolled)"Autorizar com PIN" else "Criar PIN")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(enrolled)"Autorizar com PIN" else "Criar PIN")}
     Text(message)
 }

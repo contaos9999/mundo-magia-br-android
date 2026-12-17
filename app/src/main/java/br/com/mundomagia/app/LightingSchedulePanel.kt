@@ -27,15 +27,19 @@ import kotlinx.coroutines.*
     Button(enabled=!busy,onClick={
         selected=null;scenes=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{it.ownedBy(authority.securityContext().profileId)&&LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}.getOrDefault(emptyList())
         status=vault.status()
-    }){Text("Carregar cenas de uma luz")}
-    for(s in scenes)FilterChip(selected=selected==s,enabled=!busy,onClick={selected=s;token="";fingerprint=""},label={Text(s.name)})
-    OutlinedTextField(hour,{hour=it.take(5)},label={Text("Horário HH:mm")},enabled=!busy)
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Carregar cenas de uma luz")}
+    MMBROptionGrid((scenes).toList()) { s ->
+        FilterChip(selected=selected==s,enabled=!busy,onClick={selected=s;token="";fingerprint=""},label={Text(s.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    OutlinedTextField(hour,{hour=it.take(5)},label={Text("Horário HH:mm")},enabled=!busy, shape = MMBRControlShape)
     val labels=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom")
-    for(i in 1..7)FilterChip(selected=i in days,enabled=!busy,onClick={days=if(i in days)days-i else days+i},label={Text(labels[i-1])})
-    OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial cifrada para programação")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},enabled=!busy)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected}){Text("Revisar e autorizar programação")}
+    MMBROptionGrid((1..7).toList()) { i ->
+        FilterChip(selected=i in days,enabled=!busy,onClick={days=if(i in days)days-i else days+i},label={Text(labels[i-1])}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    OutlinedTextField(token,{token=it.take(2048)},label={Text("Credencial cifrada para programação")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Revisar e autorizar programação")}
     ask?.let{s->AlertDialog(onDismissRequest={ask=null},title={Text("Autorizar iluminação recorrente")},text={Text("Cena "+s.name+" ("+s.steps.single().resource+" — "+(if(s.steps.single().on)"ligar" else "desligar")+") às "+hour+" no fuso "+s.window.zone+". Dias: "+days.sorted().joinToString{labels[it-1]}+". Substitui programação anterior. Até sete dias; nenhuma ação crítica.")},confirmButton={Button(onClick={
         ask=null
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()
@@ -54,8 +58,8 @@ import kotlinx.coroutines.*
             val ok=withContext(Dispatchers.IO){vault.installAuthorized(plan,secret,cert,storedGeneration,authority,issued,security){active.get()}}
             if(authority.generation()==generation)status=if(ok)"Programação autorizada e registrada. Nenhum disparo imediato." else "Autorização recusada."
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);pass.fill('\u0000');secret.fill('\u0000');busy=false}}
-    }){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
-    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();vault.status()}.getOrDefault("Revogação não confirmada.")}){Text("Revogar programação")}
-    OutlinedButton(onClick={status=vault.status()}){Text("Consultar situação")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
+    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();vault.status()}.getOrDefault("Revogação não confirmada.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar programação")}
+    OutlinedButton(onClick={status=vault.status()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar situação")}
     Text(status)
 }

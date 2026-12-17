@@ -72,7 +72,7 @@ class MundoCastOptions:OptionsProvider{
     LaunchedEffect(stopEpoch){if(requested||busy)stop()}
     LaunchedEffect(state==null){if(state==null&&(requested||busy))stop()}
     if(!requested){
-        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
+        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
         Button(enabled=!busy&&pin.length==6&&state!=null,onClick={
             val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
             scope.launch{try{
@@ -83,7 +83,7 @@ class MundoCastOptions:OptionsProvider{
                 grant=issued;security=authority.securityContext();requested=true
                 CastContext.getSharedInstance(activity,activity.mainExecutor).addOnSuccessListener{if(grant===issued&&allowed())cast=it}.addOnFailureListener{if(grant===issued){stop();message="Cast indisponível."}}
             }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Cast indisponível."}finally{pass.fill('\u0000');busy=false}}
-        }){Text("Habilitar seletor Cast")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar seletor Cast")}
     }
     LaunchedEffect(requested){while(requested){if(!allowed()){stop();message="Autorização central revogada.";break};delay(50)}}
     if(cast!=null&&allowed()){
@@ -93,7 +93,7 @@ class MundoCastOptions:OptionsProvider{
         }})
         LaunchedEffect(cast){while(true){val wasConnected=connected;connected=runCatching{cast?.sessionManager?.currentCastSession?.isConnected==true}.getOrDefault(false);if(wasConnected&&!connected){stop();message="Receptor desconectado; duelo continua no celular.";break};delay(300)}}
         if(connected&&!armed){
-            OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirme o PIN para este receptor")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
+            OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirme o PIN para este receptor")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
             Button(enabled=!busy&&pin.length==6&&allowed(),onClick={
                 val selected=cast?.sessionManager?.currentCastSession?:return@Button
                 val receiver=deviceId()?.takeIf{it.isNotBlank()}?:return@Button
@@ -112,7 +112,7 @@ class MundoCastOptions:OptionsProvider{
                     }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Autorização do receptor indisponível."}
                     finally{pass.fill('\u0000');busy=false}
                 }
-            }){Text("Autorizar exibição do duelo")}
+            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar exibição do duelo")}
         }
         LaunchedEffect(armed){
             if(!armed)return@LaunchedEffect
@@ -132,7 +132,7 @@ class MundoCastOptions:OptionsProvider{
             }
             if(armed){stop();message="Sessão encerrada."}
         }
-        OutlinedButton(onClick={stop();message="Exibição encerrada."}){Text("Encerrar Google Cast")}
+        OutlinedButton(onClick={stop();message="Exibição encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar Google Cast")}
     }
     Text(message)
 }

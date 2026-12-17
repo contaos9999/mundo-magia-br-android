@@ -32,9 +32,9 @@ import kotlinx.coroutines.*
         val wifi=LanWifiScope.current(activity)
         if(wifi!=null)ip=wifi.local
         message=if(wifi==null)"Rede Wi-Fi privada única indisponível." else "IP desta rede: "+wifi.local
-    },enabled=link==null){Text("Consultar IPs locais")}
-    OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP privado do celular")},enabled=link==null)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para transmissão")},visualTransformation=PasswordVisualTransformation(),enabled=!busy&&link==null)
+    },enabled=link==null, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar IPs locais")}
+    OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP privado do celular")},enabled=link==null, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para transmissão")},visualTransformation=PasswordVisualTransformation(),enabled=!busy&&link==null, shape = MMBRControlShape)
     Button(enabled=!busy&&link==null&&state!=null&&TvWire.privateIp(ip)!=null&&pin.length==6,onClick={
         val wifi=LanWifiScope.current(activity)
         if(wifi==null||wifi.local!=ip){message="Selecione o IP da rede Wi-Fi atual.";return@Button}
@@ -49,8 +49,8 @@ import kotlinx.coroutines.*
             val created=TvLanSender(address,authority,issued,authority.securityContext(),wifi.tvGate()){m->main.post{if(link===sender){message=m;if(m.startsWith("Sessão")&&!m.startsWith("Sessão autenticada")||m.startsWith("Receptor indisponível"))stop()}}}
             sender=created;link=created;created.update(TvFrame.from(latest));created.start()
         }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Transmissão indisponível."}finally{pass.fill('\u0000');busy=false}}
-    }){Text("Abrir sessão de pareamento")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir sessão de pareamento")}
     link?.let{Text("Chave de uso único: "+it.code);Text("Expira após uma conexão ou 20 segundos. Não compartilhe fora da rede.")}
-    OutlinedButton(onClick={stop();message="Transmissão encerrada."}){Text("Fechar sessão LAN")}
+    OutlinedButton(onClick={stop();message="Transmissão encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Fechar sessão LAN")}
     Text(message)
 }

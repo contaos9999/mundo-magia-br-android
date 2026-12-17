@@ -91,7 +91,7 @@ internal fun RestorationNavigation(
             "Perfil",
             "profile",
             selected == "Perfis, livro e escola" &&
-                selectedDestination != SchoolDestination.BOOK,
+                selectedDestination == null,
             onProfile,
         ),
     )

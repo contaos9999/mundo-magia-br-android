@@ -17,7 +17,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -25,6 +25,7 @@ import java.util.UUID
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     var active by remember{mutableStateOf<ProfileRow?>(null)}
     var nickname by remember{mutableStateOf("")}
+    var house by remember{mutableStateOf("")}
     var left by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var ready by remember{mutableStateOf(false)}
@@ -68,6 +69,7 @@ import java.util.UUID
             active?.let {
                 nickname = it.nickname
                 left = it.handedness == "LEFT"
+                house = it.house
             }
             ready = true
             status = active?.let { "Perfil ativo: " + it.nickname } ?: "Escolha ou crie um perfil."
@@ -77,31 +79,54 @@ import java.util.UUID
             status = "Banco indisponível; dados preservados."
         }
     }
+    val showBook = bookOnly ||
+        screenDestination == SchoolDestination.BOOK
+    val showTraining =
+        screenDestination == SchoolDestination.TRAINING
+    val showAdventures =
+        screenDestination == SchoolDestination.ADVENTURES
+    val showProfile =
+        !showBook && !showTraining && !showAdventures
+
+
+    fun display(id: String) = featureId == null || featureId == id
+
     MagicRoomSurface(
         arrivalRequested = ready && active == null &&
             (destination == SchoolDestination.TRAINING || destination == SchoolDestination.ADVENTURES),
     ) {
-    AccessibleSectionTitle("Prévia V1.0 — Magia Essencial",large=true)
-    Text("Perfis locais e treino simulado. Nenhum comando físico.")
+    if (!showBook) {
+    if ((showProfile && display("my_profile")) || (active == null && featureId != "backup")) {
+    AccessibleSectionTitle("Meu perfil",large=true)
+    ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
+    Text("Escolha seu nome, mão dominante e casa de Hogwarts.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
-    AccessibleCheckbox("Canhoto",left,ready&&!busy,{left=it})
-    Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected=!left,onClick={left=false},enabled=ready&&!busy,label={Text("Destro")})
+        FilterChip(selected=left,onClick={left=true},enabled=ready&&!busy,label={Text("Canhoto")})
+    }
+    ProfileHousePicker(house,ready&&!busy){house=it}
+    Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&house.isNotEmpty()&&validProfileHouse(house)&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
         val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
-        val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT")
+        val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT",house)
         val security=authority.securityContext()
-        scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname="";status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
-    }){Text("Criar perfil")}
+        scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname=row.nickname;house=row.house;status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
+    }){Text(if(active==null)"Criar perfil" else "Criar outro perfil")}
     for(p in profiles)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
-        busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
+        busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";house=p.house;status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
     }
+    }
     active?.let{p->ProfileScopedContent(p.id){
-        Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
+        if (showProfile && display("my_profile")) {
+        Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&house.isNotEmpty()&&validProfileHouse(house)&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
             val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
-            val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT")
+            val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT",house=house)
             val security=authority.securityContext()
             scope.launch{try{check(ProfileSnapshots.updateAuthorized(db,edited,authority,security));refresh(edited.id,security);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
         }){Text("Salvar alterações do perfil")}
+        }
+        if (showTraining && display("performance")) {
         Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
         for(g in LabGesture.entries)OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
             busy=true
@@ -111,33 +136,46 @@ import java.util.UUID
             val security=authority.securityContext()
             scope.launch{try{check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()),authority,security));refresh(p.id,security);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
         }){Text("Amostra simulada: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
+        }
+        if (showTraining && (display("gesture") || display("practice_settings"))) {
         MagicRoomSurface(
             arrivalRequested = destination == SchoolDestination.TRAINING,
             onArrived = onDestinationReached,
         ) {
-        MagicSceneHeader("Sala de treino")
         AccessibleSectionTitle("Sala de treino")
         Text("Pratique seus movimentos e aperfeiçoe seus feitiços.")
-        ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
+        if (display("practice_settings")) ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
                 scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;onProfilePreferences(selected,next,security);practiceStatus="Preferências salvas."}}
                 catch(e:CancellationException){throw e}catch(_:Exception){if(active?.id==selected)practiceStatus="Falha ao salvar; configuração anterior mantida."}
                 finally{if(active?.id==selected)savingPractice=false}}
             }
         },practiceStatus)
-        if (effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority,speech)
+        if (display("gesture") && effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority,speech)
         }
         HorizontalDivider()
+        }
+        if (showAdventures && display("school")) {
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
         HorizontalDivider()
+        }
+        if (showAdventures && display("adaptive")) {
         AdaptiveAdventurePanel(db,p,attempts,onProfileChange,speech)
         HorizontalDivider()
+        }
+        if (showProfile && display("companion")) {
         CompanionPanel(db,p,speech,onProfileChange)
         HorizontalDivider()
+        }
+        if (showProfile && display("personal_spells")) {
         key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech,authority)}
         HorizontalDivider()
+        }
+        if (showAdventures && display("minigames")) {
         key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
         HorizontalDivider()
+        }
+        if (showAdventures && display("missions")) {
         MagicRoomSurface(
             arrivalRequested = destination == SchoolDestination.ADVENTURES,
             onArrived = onDestinationReached,
@@ -145,10 +183,16 @@ import java.util.UUID
             AdditionalAdventurePanel(db,p,speech,onProfileChange,stopEpoch,minConfidence,effectivePreferences!=null,authority,adventureStoryId,onOpenAdventureScenes)
         }
         HorizontalDivider()
+        }
+        if (showTraining && display("training_duel")) {
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed)
         HorizontalDivider()
+        }
+        if (showTraining && display("practice_settings")) {
         PersonalThresholdPanel(p,onProfileChange,onChange={threshold=it})
         HorizontalDivider()
+        }
+        if (showTraining && display("touch")) {
         AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
         for(g in LabGesture.entries)FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())})
         TouchTrainingPad(target,ready&&!busy&&effectivePreferences!=null,onStart=onProfileChange,onComplete={points->
@@ -165,11 +209,16 @@ import java.util.UUID
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
             }
         })
+        }
     }}
     Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     HorizontalDivider()
+    if (showProfile && display("backup")) {
     LocalBackupPanel(db,onRestored={clearActive();onSelectedProfile(null);val security=authority.securityContext();scope.launch{try{refresh(null,security);status="Perfis importados; selecione um perfil"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()
+    }
+    }
+    if (showBook) {
     MagicRoomSurface(
         arrivalRequested = destination == SchoolDestination.BOOK,
         onArrived = onDestinationReached,
@@ -234,6 +283,7 @@ import java.util.UUID
         }){Text(if(spell.id in favorites)"Remover "+spell.name+" dos favoritos" else "Adicionar "+spell.name+" aos favoritos")}
         }
         }
+    }
     }
     }
     }

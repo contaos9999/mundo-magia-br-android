@@ -138,11 +138,13 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     Text("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
     if(link==null){
         if(profiles.isEmpty())Text("Crie um perfil local antes de iniciar.")
-        for(profile in profiles)FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)})
-        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-        Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}){Text("Criar partida Wi-Fi")}
-        OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3)
-        OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}){Text("Entrar na partida Wi-Fi")}
+        MMBROptionGrid((profiles).toList()) { profile ->
+            FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        }
+        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+        Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Criar partida Wi-Fi")}
+        OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3, shape = MMBRControlShape)
+        OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Entrar na partida Wi-Fi")}
     }
     val participant=link
     val participantGrant=grant
@@ -152,10 +154,10 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         DisposableEffect(participant){onDispose{ble.disconnect()}}
         AccessibleSectionTitle("Varinha do jogador local")
         Text("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
-        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}){Text("Buscar varinha Bluetooth")}
+        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
         Text(ble.state)
-        ble.devices.forEach{device->OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}){Text(device.label)}}
-        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect){Text("Desconectar Bluetooth")}
+        ble.devices.forEach{device->OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
+        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
             val address=caster.wandAddress()
             val binding by produceState<WandBinding?>(null,participant,caster.connectionToken,address,profile){
@@ -167,7 +169,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
             if(binding==null)Text("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
             else {
                 ParentPinPanel(caster,vault,participantGrant)
-                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe){Text("Habilitar movimentos")}
+                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar movimentos")}
                 val turn=state?.takeIf{it.turn%2==role&&sentTurn!=it.turn}?.turn
                 val wand=checkNotNull(binding)
                 key(participant,caster.connectionToken,wand.modelScope){
@@ -191,9 +193,9 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         Text(when(s.outcome){DuelOutcome.FIRST_WINS->"Jogador 1 venceu";DuelOutcome.SECOND_WINS->"Jogador 2 venceu";DuelOutcome.DRAW->"Empate";null->if(s.turn%2==role)"Seu turno" else "Turno do outro jogador"})
         for(move in DuelMove.entries)OutlinedButton(enabled=link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn,onClick={
             if(session==epoch&&link?.submit(move)==true)sentTurn=s.turn
-        }){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}
     }
-    OutlinedButton(onClick={clear();status="Partida local encerrada."}){Text("Encerrar partida Wi-Fi")}
+    OutlinedButton(onClick={clear();status="Partida local encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar partida Wi-Fi")}
     Text(status)
     if(selected!=null){
         AccessibleSectionTitle("Ranking privado deste perfil")

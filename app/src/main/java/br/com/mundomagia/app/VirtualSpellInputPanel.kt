@@ -64,9 +64,9 @@ import kotlinx.coroutines.delay
         val open = attempt
         if (open == null) {
             if (options.size <= 6) {
-                FilterChip(guideId == null, { guideId = null }, label = { Text("Bruxo avançado") })
+                FilterChip(guideId == null, { guideId = null }, label = { Text("Bruxo avançado") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
                 for (id in options.sorted()) {
-                    FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) })
+                    FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
                 }
             }
             OutlinedButton(enabled = enabled && !confirmationBusy, onClick = {
@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
                 } else null
                 context = original
                 status = if (attempt != null) "Faça os movimentos e finalize a sequência." else "Sessão indisponível."
-            }) { Text("Responder com gesto na tela") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Responder com gesto na tela") }
         } else {
             val guide = guideId?.let { CatalogueGuides.entries[it]?.getOrNull(count) }
             val active = enabled && context?.generation == stopEpoch
@@ -117,7 +117,7 @@ import kotlinx.coroutines.delay
                     }
                     onAnswer(result, original)
                 }
-            }) { Text("Finalizar sequência") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
         if (status.isNotEmpty()) Text(status)

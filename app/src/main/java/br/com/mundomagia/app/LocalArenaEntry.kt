@@ -19,6 +19,8 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     AccessibleSectionTitle("Arena local sem servidor",large=true)
     Text("Dois jogadores no mesmo aparelho, ou treino contra o guardião virtual. Não comprova identidade física de cada pessoa.")
     Text(status)
-    for(profile in profiles)FilterChip(selected=profile.id==chosen,onClick={onStopAll();onSelectedProfile(profile.id);chosen=profile.id},label={Text(profile.nickname)})
+    MMBROptionGrid((profiles).toList()) { profile ->
+        FilterChip(selected=profile.id==chosen,onClick={onStopAll();onSelectedProfile(profile.id);chosen=profile.id},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
     profiles.singleOrNull{it.id==chosen}?.let{profile->key(profile.id){VirtualDuelPanel(db,profile,profiles,true,onStopAll,stopEpoch,activity,pinVault,authority,motionAllowed)}}
 }

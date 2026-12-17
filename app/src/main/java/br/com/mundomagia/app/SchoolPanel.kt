@@ -26,12 +26,12 @@ import kotlinx.coroutines.launch
     val progress=SchoolBook.progress(completed)
     Text("Lições concluídas: "+completed.size+"/28 · Anos completos: "+(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}+"/7")
     var review by remember(profile.id){mutableStateOf(false)}
-    OutlinedButton(onClick={review=!review}){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
+    OutlinedButton(onClick={review=!review}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
     if(review)for(old in SchoolBook.allLessons.filter{it.id in completed}){
         Text(old.title);Text(old.question+" "+old.options[old.answer])
         val explanation=LocalTutor.schoolPrompt(old.id)?.takeIf { it.appliesTo(old.id) }?.text.orEmpty()
         Text(explanation)
-        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((old.title+". "+old.options[old.answer]+". "+explanation).take(500))}){Text("Ouvir revisão")}
+        OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((old.title+". "+old.options[old.answer]+". "+explanation).take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir revisão")}
     }
     Text("Créditos escolares contribuem para as conquistas da companheira Aurora.")
     Text("Medalhas: "+if(progress.medals.isEmpty())"Nenhuma" else progress.medals.joinToString(", "))
@@ -39,14 +39,14 @@ import kotlinx.coroutines.launch
     if(lesson==null){Text("Currículo local concluído!");return}
     Text("Ano "+lesson.year+" — "+lesson.title,style=MaterialTheme.typography.titleMedium)
     Text(lesson.story)
-    OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(lesson.story.take(500))}){Text("Ouvir lição")}
+    OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(lesson.story.take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir lição")}
     var study by remember(lesson.id){mutableStateOf(false)}
-    OutlinedButton(onClick={study=!study}){Text(if(study)"Fechar orientação" else "Consultar orientação de estudo")}
+    OutlinedButton(onClick={study=!study}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(study)"Fechar orientação" else "Consultar orientação de estudo")}
     if(study){
         val prompt = LocalTutor.schoolPrompt(lesson.id)?.takeIf { it.appliesTo(lesson.id) }
         if (prompt != null) {
             Text(prompt.text)
-            OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt.text)}){Text("Ouvir orientação")}
+            OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt.text)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir orientação")}
         } else Text("Orientação indisponível para esta lição.")
         var studyContext by remember(profile.id) { mutableStateOf<SchoolStudyContext?>(null) }
         LaunchedEffect(profile.id, completed) {
@@ -59,8 +59,10 @@ import kotlinx.coroutines.launch
         }
     }
     Text(lesson.question)
-    OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((lesson.question+". "+lesson.options.joinToString(". ")).take(500))}){Text("Ouvir pergunta e alternativas")}
-    for((i,answer) in lesson.options.withIndex())FilterChip(selected=choice==i,onClick={choice=i},enabled=enabled&&!busy,label={Text(answer)})
+    OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((lesson.question+". "+lesson.options.joinToString(". ")).take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pergunta e alternativas")}
+    MMBROptionGrid((lesson.options.withIndex()).toList()) { (i,answer) ->
+        FilterChip(selected=choice==i,onClick={choice=i},enabled=enabled&&!busy,label={Text(answer)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
     Button(enabled=enabled&&!busy&&choice in lesson.options.indices,onClick={
         onStart();busy=true
         val selected=choice
@@ -70,6 +72,6 @@ import kotlinx.coroutines.launch
                 completed=outcome.completed;status=outcome.message;choice=-1
             }catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao registrar missão; tente novamente."}finally{busy=false}
         }
-    }){Text("Responder missão")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Responder missão")}
     Text("Professor virtual: "+status)
 }

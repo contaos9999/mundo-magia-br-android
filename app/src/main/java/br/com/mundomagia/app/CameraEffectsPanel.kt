@@ -40,8 +40,8 @@ import kotlinx.coroutines.delay
     }
     Text("Efeitos sobre a câmera — prévia",style=MaterialTheme.typography.titleLarge)
     Text("Sobreposição 2D na imagem ao vivo, sem gravação, foto ou rastreamento espacial. Não caminhe olhando pela tela.")
-    Button(enabled=!opened,onClick={onStart();val security=authority.securityContext();if(!currentMotion||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||!activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){message="Contexto de câmera indisponível.";return@Button};if(allowed(security))requestedContext=security else if(activity.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.CAMERA)}){Text("Abrir câmera local")}
-    OutlinedButton(enabled=opened,onClick={requestedContext=null;message="Câmera encerrada."}){Text("Fechar câmera")}
+    Button(enabled=!opened,onClick={onStart();val security=authority.securityContext();if(!currentMotion||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||!activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){message="Contexto de câmera indisponível.";return@Button};if(allowed(security))requestedContext=security else if(activity.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.CAMERA)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir câmera local")}
+    OutlinedButton(enabled=opened,onClick={requestedContext=null;message="Câmera encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Fechar câmera")}
     if(opened){
         val controller=remember{LifecycleCameraController(activity).apply{setEnabledUseCases(0)}}
         DisposableEffect(controller){

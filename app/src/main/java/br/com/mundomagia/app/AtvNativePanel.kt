@@ -69,20 +69,20 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
     }
     AccessibleSectionTitle("Android / Google TV direto (Remote v2)")
     Text("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")
-    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado")},enabled=!busy)
-    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado TV")},enabled=!busy)
-    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em TV própria")})
-    Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}){Text("Iniciar pareamento")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}){Text("Consultar estado pareado")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}){Text("Solicitar desligamento")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}){Text("Solicitar wake")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}){Text("Revogar pareamento local")}
+    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado TV")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em TV própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar pareamento")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar estado pareado")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar desligamento")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar wake")}
+    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar pareamento local")}
     pending?.let{d->
-        OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'||c in 'a'..'f'||c in 'A'..'F'}.take(6)},label={Text("Código de pareamento da TV")})
-        Button(enabled=code.length==6,onClick={d.complete(code);code=""}){Text("Confirmar código")}
+        OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'||c in 'a'..'f'||c in 'A'..'F'}.take(6)},label={Text("Código de pareamento da TV")}, shape = MMBRControlShape)
+        Button(enabled=code.length==6,onClick={d.complete(code);code=""}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar código")}
     }
-    OutlinedButton(onClick={cancel();status="Operação cancelada."}){Text("Cancelar")}
+    OutlinedButton(onClick={cancel();status="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
     Text(status)
 }

@@ -54,10 +54,12 @@ import kotlinx.coroutines.*
     }
     AccessibleSectionTitle("Vínculo da varinha ao jogador")
     Text("Identificador local protegido; não comprova identidade criptográfica da varinha. Endereço variável pode exigir novo vínculo. Não concede autorização de comando.")
-    for(p in profiles)FilterChip(selected==p.id,onClick={selected=p.id},enabled=ready&&!busy&&!lab.capturing,label={Text(p.nickname)})
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para vínculo")},visualTransformation=PasswordVisualTransformation(),enabled=ready&&!busy&&!lab.capturing)
-    Button(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6&&binding==null,onClick={change(false)}){Text("Vincular varinha conectada")}
-    OutlinedButton(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6,onClick={change(true)}){Text("Revogar vínculo do perfil selecionado")}
+    MMBROptionGrid((profiles).toList()) { p ->
+        FilterChip(selected==p.id,onClick={selected=p.id},enabled=ready&&!busy&&!lab.capturing,label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para vínculo")},visualTransformation=PasswordVisualTransformation(),enabled=ready&&!busy&&!lab.capturing, shape = MMBRControlShape)
+    Button(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6&&binding==null,onClick={change(false)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Vincular varinha conectada")}
+    OutlinedButton(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6,onClick={change(true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar vínculo do perfil selecionado")}
     Text(status)
     return binding?.takeIf{b->profiles.any{it.id==b.profileId}&&!busy}
 }

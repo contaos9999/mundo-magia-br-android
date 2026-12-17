@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -18,9 +19,10 @@ import kotlin.math.*
 @Composable internal fun SavedPersonalSpellPanel(
     profile: String, spells: List<PersonalSpell>, speech: LocalSpeechLab, stopEpoch: Int,
     onStopAll: () -> Unit, authority: ProtectedSessionAuthority,
+    fixedSpellId: String? = null,
 ) {
     if (spells.isEmpty()) return
-    var selected by remember(profile) { mutableStateOf(spells.first().id) }
+    var selected by remember(profile,fixedSpellId) { mutableStateOf(fixedSpellId ?: spells.first().id) }
     val current = spells.singleOrNull { it.id == selected }
     var attempt by remember(profile, spells) { mutableStateOf<GestureSpellSession?>(null) }
     var session by remember(profile, spells) { mutableStateOf<Int?>(null) }
@@ -32,18 +34,22 @@ import kotlin.math.*
     fun clear() { attempt?.cancel(); attempt = null; consumer=null; session = null; count = 0; effect = null }
     LaunchedEffect(stopEpoch, spells) {
         if (session != stopEpoch) clear()
-        if (current == null) selected = spells.first().id
+        if (current == null && fixedSpellId == null) selected = spells.first().id
     }
     DisposableEffect(profile, spells) { onDispose { attempt?.cancel() } }
     LaunchedEffect(attempt) {
         if (attempt != null) { delay(GestureSpellSession.SESSION_MS); clear(); status = "Tempo de treino encerrado." }
     }
     AccessibleSectionTitle("Praticar feitiços pessoais salvos")
-    Text("Repita os dois movimentos que você cadastrou. A pronúncia é livre. A prática produz somente efeitos virtuais.")
-    for (spell in spells) {
+    Text("Trace os dois movimentos. Efeito apenas virtual.")
+    if(fixedSpellId==null) for (spell in spells) {
         FilterChip(selected == spell.id, { selected = spell.id; clear() }, enabled = attempt == null, label = { Text(spell.name) })
     }
     if (current != null) {
+        AccessibleSectionTitle(current.name)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            listOf(current.first,current.second).forEach{g->Column(Modifier.weight(1f)){PersonalGestureSymbol(g,Modifier.fillMaxWidth().height(80.dp),Color(0xFFE7C77F));Text(g.ptName())}}
+        }
         OutlinedButton(enabled = speech.ttsReady, onClick = { speech.speakText(current.name) }) { Text("Ouvir nome do feitiço") }
         Button(enabled = attempt == null, onClick = {
             onStopAll()
@@ -59,6 +65,8 @@ import kotlin.math.*
         }) { Text("Iniciar prática pessoal") }
         val open = attempt
         if (open != null && session == stopEpoch) {
+            LinearProgressIndicator(progress={count/2f},modifier=Modifier.fillMaxWidth(),color=Color(0xFFB89A58))
+            Text("Movimentos: $count/2")
             if (count < 2) key(count) {
                 TouchTrainingPad(if (count == 0) current.first else current.second, true, onStart = {}, onComplete = { points ->
                     if (attempt === open && open.trace(GestureTrace(profile, Source.SIMULATED, points, true),

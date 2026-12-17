@@ -57,7 +57,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
                 permissionMessage=""
                 launcher.launch(Intent(context, SpatialArActivity::class.java))
             }
-        }) { Text("Iniciar missão espacial") }
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Iniciar missão espacial") }
     }
     if(permissionMessage.isNotEmpty())Text(permissionMessage)
     if (returnedTo2d || !arEnabled) Text("Modo 2D disponível sem câmera.")
@@ -66,7 +66,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
             onStart()
             effect = visual
             recorded = recorded or (1 shl visual.ordinal)
-        }) {
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) {
             Text(when (visual) {
                 LocalVisualEffect.LIGHT -> "Luz imaginária"
                 LocalVisualEffect.SHIELD -> "Escudo imaginário"
@@ -87,7 +87,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
         }
     }
     Text(description)
-    OutlinedButton(onClick = { effect = null; recorded = 0; spatialComplete = false }) {
+    OutlinedButton(onClick = { effect = null; recorded = 0; spatialComplete = false }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) {
         Text("Reiniciar missão")
     }
 }

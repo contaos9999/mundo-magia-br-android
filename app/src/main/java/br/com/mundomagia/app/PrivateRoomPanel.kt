@@ -27,13 +27,13 @@ import br.com.mundomagia.domain.*
     AccessibleSectionTitle("Sala privada de duelo virtual")
     Text("Servidor HTTPS próprio, convite único, sessão de cinco minutos. Com chave da liga, ambos os jogadores disputam uma partida com pontuação persistente. A arena local funciona sem servidor.")
     if(room==null){
-        OutlinedTextField(origin,{origin=it.take(200)},label={Text("Origem HTTPS autorizada")},enabled=!busy)
-        OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("ID da sala (vazio para criar)")},enabled=!busy)
-        OutlinedTextField(key,{key=it.take(64)},label={Text("Chave do responsável ou convite")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+        OutlinedTextField(origin,{origin=it.take(200)},label={Text("Origem HTTPS autorizada")},enabled=!busy, shape = MMBRControlShape)
+        OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("ID da sala (vazio para criar)")},enabled=!busy, shape = MMBRControlShape)
+        OutlinedTextField(key,{key=it.take(64)},label={Text("Chave do responsável ou convite")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
         OutlinedTextField(leagueKey, { leagueKey = it.take(64) }, label = { Text("Chave da liga, se autorizado") },
-            visualTransformation = PasswordVisualTransformation(), enabled = !busy)
-        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
-        FilterChip(selected=consent,onClick={consent=!consent},label={Text("Autorizar somente duelo privado")},enabled=!busy)
+            visualTransformation = PasswordVisualTransformation(), enabled = !busy, shape = MMBRControlShape)
+        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
+        FilterChip(selected=consent,onClick={consent=!consent},label={Text("Autorizar somente duelo privado")},enabled=!busy, shape = MMBRControlShape, colors = MMBRChoiceColors())
         Button(enabled=!busy&&consent&&pin.length==6&&PrivateRoomClient.validSecret(key)&&
             (leagueKey.isEmpty()||PrivateRoomClient.validSecret(leagueKey)),onClick={
             val base=PrivateRoomClient.endpoint(origin)
@@ -56,7 +56,7 @@ import br.com.mundomagia.domain.*
                 if(active.get()&&gate.allowed()){room=connected;status="Sala autenticada. Atualize o estado para jogar."}
                 else clear()
             }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="Sala indisponível ou convite recusado. Use a arena local."}finally{pass.fill('\u0000');busy=false}}
-        }){Text("Autorizar e conectar")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar e conectar")}
         OutlinedButton(enabled = !busy && consent && pin.length == 6 && PrivateRoomClient.validSecret(leagueKey), onClick = {
             val base = PrivateRoomClient.endpoint(origin)
             if (base == null) { status = "Endereço HTTPS inválido."; return@OutlinedButton }
@@ -95,7 +95,7 @@ import br.com.mundomagia.domain.*
                     busy = false
                 }
             }
-        }) { Text("Consultar minha classificação") }
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Consultar minha classificação") }
     }else{
         val current=checkNotNull(room)
         val gate=checkNotNull(requestGate)
@@ -121,7 +121,7 @@ import br.com.mundomagia.domain.*
             }
         }
         }
-        Button(enabled=!busy,onClick={execute(null)}){Text("Atualizar estado")}
+        Button(enabled=!busy,onClick={execute(null)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Atualizar estado")}
         current.rankingKey?.let { credential ->
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
@@ -140,19 +140,21 @@ import br.com.mundomagia.domain.*
                         busy = false
                     }
                 }
-            }) { Text("Consultar minha classificação") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Consultar minha classificação") }
         }
         state?.let{s->
             Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn+" · escudos "+s.shield.joinToString(" / "){if(it)"ativo" else "inativo"})
             Text(s.outcome?:if(s.joined)"Partida ativa" else "Aguardando convidado")
-            for(move in DuelMove.entries)OutlinedButton(enabled=!busy&&s.joined&&s.outcome==null&&s.turn%2==current.role,onClick={execute(move.name)}){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Descansar"})}
+            MMBROptionGrid((DuelMove.entries).toList()) { move ->
+                OutlinedButton(enabled=!busy&&s.joined&&s.outcome==null&&s.turn%2==current.role,onClick={execute(move.name)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Descansar"})}
+            }
         }
         OutlinedButton(enabled=!busy,onClick={
             busy=true;scope.launch{try{val ok=withContext(Dispatchers.IO){PrivateRoomClient.leave(current,gate){active.get()}};status=if(ok)"Sala encerrada." else "Encerramento não confirmado."}
             catch(e:CancellationException){throw e}catch(_:Exception){status="Encerramento remoto não confirmado; sessão expira automaticamente."}finally{clear();busy=false}}
-        }){Text("Encerrar sala")}
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar sala")}
     }
-    OutlinedButton(onClick={clear();status="Sessão local cancelada; eventual sala remota expira."}){Text("Cancelar sessão remota")}
+    OutlinedButton(onClick={clear();status="Sessão local cancelada; eventual sala remota expira."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar sessão remota")}
     standing?.let {
         Text("${it.played} partidas · ${it.points} pontos · " + (it.position?.let { n -> "${n}º lugar" } ?: "sem posição"))
     }

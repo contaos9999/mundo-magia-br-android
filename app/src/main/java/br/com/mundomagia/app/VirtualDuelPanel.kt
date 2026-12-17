@@ -46,9 +46,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
     AccessibleSectionTitle("V4.0 — Arena virtual",large=true)
     Text("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
-    FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")})
-    for(p in profiles.filter{it.id!=profile.id})FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)})
-    if(opponent!="virtual-bot"&&game==null)OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para duelo de dois perfis")},visualTransformation=PasswordVisualTransformation(),enabled=!starting)
+    FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    MMBROptionGrid((profiles.filter{it.id!=profile.id}).toList()) { p ->
+        FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    if(opponent!="virtual-bot"&&game==null)OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para duelo de dois perfis")},visualTransformation=PasswordVisualTransformation(),enabled=!starting, shape = MMBRControlShape)
     Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
         val selected=opponent;val pass=pin.toCharArray();pin="";starting=true
         onStart();val security=authority.securityContext();val expected=security.generation;session=expected
@@ -67,7 +69,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Autorização indisponível."}
             finally{pass.fill('\u0000');starting=false}
         }
-    }){Text("Iniciar duelo")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
     state?.let{s->
         Text(name(s.first.id)+": "+s.first.life+" de vida"+if(s.first.shield)" (escudo)" else "")
         LinearProgressIndicator(progress={s.first.life/100f})
@@ -78,7 +80,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             if(handoff!=null&&acceptedTurn!=s.turn)Button(enabled=enabled&&!saving&&session==epoch,onClick={
                 val g=game?:return@Button
                 if(g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
-            }){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
+            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
             for(move in DuelMove.entries)OutlinedButton(enabled=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn),onClick={
                 val g=game?:return@OutlinedButton
                 if(session!=epoch||!g.isAuthorized(authority,gameContext))return@OutlinedButton
@@ -101,10 +103,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                         catch(e:CancellationException){throw e}catch(_:Exception){message="Resultado não registrado ou já existente"}finally{saving=false}}
                     }
                 }
-            }){Text(when(move){DuelMove.ATTACK->"Ataque mágico virtual";DuelMove.DEFEND->"Escudo virtual";DuelMove.REST->"Recuperar energia"})}
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque mágico virtual";DuelMove.DEFEND->"Escudo virtual";DuelMove.REST->"Recuperar energia"})}
         }
     }
-    OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}){Text("Encerrar duelo")}
+    OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar duelo")}
     Text(message)
     OpenCasterDuelFeedback(mediaCue,gameContext,authority,motionAllowed,stillAllowed={
         session==epoch&&game?.isAuthorized(authority,gameContext)==true

@@ -1,18 +1,23 @@
 package br.com.mundomagia.app
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
 
 @Composable fun CompanionPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab?=null,onStart:()->Unit={}){
     var progress by remember(profile.id){mutableStateOf<CompanionProgress?>(null)}
     var status by remember(profile.id){mutableStateOf("Carregando conquistas locais.")}
-    var show by remember(profile.id){mutableStateOf(false)}
+    var page by rememberSaveable(profile.id){mutableStateOf<String?>(null)}
+    var medalFilter by rememberSaveable(profile.id){mutableStateOf("all")}
     LaunchedEffect(db,profile.id){
         try{
             db.dao().companionFacts(profile.id).collect{facts->
@@ -21,24 +26,71 @@ import kotlinx.coroutines.CancellationException
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){progress=null;status="Conquistas indisponíveis; dados preservados."}
     }
-    AccessibleSectionTitle("Aurora — companheira e conquistas")
-    Text("Personagem original. Evolução baseada no progresso deste perfil, sem conta externa, compras ou transmissão de dados.")
-    progress?.let{p->
-        Text("Nível "+p.level+" · "+p.stage,style=MaterialTheme.typography.titleMedium)
-        Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-        if(speech!=null)OutlinedButton(enabled=speech.ttsReady,onClick={onStart();speech.speakText(("Nível "+p.level+". "+p.stage+". "+p.message).take(500))}){Text("Ouvir Aurora")}
-        Text("Medalhas únicas: "+p.medals.size+"/"+CompanionRewards.catalog.size)
-        LinearProgressIndicator(progress={p.medals.size.toFloat()/CompanionRewards.catalog.size})
-        OutlinedButton(onClick={show=!show}){Text(if(show)"Ocultar medalhas" else "Ver medalhas")}
-        if(show)for(m in CompanionRewards.catalog){
-            val label = when (m) {
-                in p.medals -> "Conquistada"
-                in p.archivedMedals -> "No histórico"
-                else -> "Ainda não conquistada"
+    fun back(){onStart();page=null}
+    BackHandler(enabled=page!=null){back()}
+    val p=progress
+    if(page==null){
+        Text(if(p==null) "Aurora — sua companheira mágica" else "Aurora · Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge)
+        RestorationFeatureGrid(listOf(
+            RestorationFeature("aurora","Minha companheira","companion"),
+            RestorationFeature("progress","Evolução e nível","performance"),
+            RestorationFeature("medals","Minhas conquistas","backup"),
+            RestorationFeature("voice","Ouvir Aurora","personal_spells")
+        )){next->onStart();page=next}
+        Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    }else{
+        OutlinedButton(onClick={back()},modifier=Modifier.fillMaxWidth()){Text("Voltar ao companheiro mágico")}
+        if(p==null){Text(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
+        else when(page){
+            "aurora"->{
+                RestorationFeatureGrid(listOf(RestorationFeature("progress","Aurora · Nível ${p.level}","companion"))){next->onStart();page=next}
+                AccessibleSectionTitle("Minha companheira")
+                Text(p.stage,style=MaterialTheme.typography.titleMedium)
+                Text(p.message)
+                Text("Aurora evolui com as atividades deste perfil, sem compras ou conta externa.")
             }
-            Text("$label: ${m.title}")
-            Text(m.description)
+            "progress"->{
+                AccessibleSectionTitle("Evolução e nível")
+                Text("Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge)
+                Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                Text("Medalhas únicas: ${p.medals.size}/${CompanionRewards.catalog.size}")
+                LinearProgressIndicator(progress={p.medals.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
+                Text("O progresso é atualizado pelas atividades registradas neste perfil.")
+                OutlinedButton(onClick={page="medals"}){Text("Ver conquistas")}
+            }
+            "medals"->{
+                AccessibleSectionTitle("Minhas conquistas")
+                Text("${p.medals.size}/${CompanionRewards.catalog.size} medalhas conquistadas")
+                listOf("all" to "Todas", "earned" to "Conquistadas", "pending" to "Pendentes", "history" to "Histórico").chunked(2).forEach{pair->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        pair.forEach{(id,label)->FilterChip(selected=medalFilter==id,onClick={medalFilter=id},label={Text(label)},modifier=Modifier.weight(1f))}
+                    }
+                }
+                val visible=CompanionRewards.catalog.filter{m->when(medalFilter){
+                    "earned"->m in p.medals
+                    "pending"->m !in p.medals && m !in p.archivedMedals
+                    "history"->m in p.archivedMedals && m !in p.medals
+                    else->true
+                }}
+                if(visible.isEmpty())Text("Nenhuma medalha nesta categoria.")
+                visible.forEach{m->
+                    val label=when(m){in p.medals->"Conquistada";in p.archivedMedals->"No histórico";else->"Ainda não conquistada"}
+                    Card(Modifier.fillMaxWidth()){
+                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                            Text(m.title,style=MaterialTheme.typography.titleMedium)
+                            Text(label,style=MaterialTheme.typography.labelLarge)
+                            Text(m.description)
+                        }
+                    }
+                }
+            }
+            "voice"->{
+                AccessibleSectionTitle("Ouvir Aurora")
+                Text(p.message)
+                if(speech==null || !speech.ttsReady)Text("Áudio indisponível. Confira as preferências e os recursos de voz do perfil.")
+                Button(enabled=speech?.ttsReady==true,onClick={onStart();speech?.speakText(("Nível "+p.level+". "+p.stage+". "+p.message).take(500))}){Text("Ouvir mensagem")}
+                OutlinedButton(onClick={onStart()}){Text("Parar reprodução")}
+            }
         }
     }
-    Text(status)
 }

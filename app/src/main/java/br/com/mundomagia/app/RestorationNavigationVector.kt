@@ -102,6 +102,7 @@ private fun ImageVector.Builder.readVectorChildren(
 private fun loadNavigationVector(
     context: Context,
     file: String,
+    directory: String = "navigation",
 ): ImageVector {
     val factory = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
@@ -109,7 +110,7 @@ private fun loadNavigationVector(
     }
 
     val root = context.assets.open(
-        "private_visual/navigation/$file"
+        "private_visual/$directory/$file"
     ).use {
         val bytes = it.readBytes()
         val xml = bytes.toString(Charsets.UTF_8)
@@ -125,9 +126,9 @@ private fun loadNavigationVector(
     val builder = ImageVector.Builder(
         name = file,
         defaultWidth = root.attr("width")
-            .removeSuffix("dp").toFloat().dp,
+            .removeSuffix("dip").removeSuffix("dp").toFloat().dp,
         defaultHeight = root.attr("height")
-            .removeSuffix("dp").toFloat().dp,
+            .removeSuffix("dip").removeSuffix("dp").toFloat().dp,
         viewportWidth = root.number("viewportWidth"),
         viewportHeight = root.number("viewportHeight"),
     )
@@ -150,6 +151,28 @@ internal fun restorationNavigationPainter(
             loadNavigationVector(
                 context,
                 "ic_${icon}_${state}.xml",
+            )
+        }.getOrNull()
+    }
+
+    return if (vector != null)
+        rememberVectorPainter(vector)
+    else null
+}
+
+
+@Composable
+internal fun restorationGestureVectorPainter(
+    file: String,
+): Painter? {
+    val context = LocalContext.current
+
+    val vector = remember(context, file) {
+        runCatching {
+            loadNavigationVector(
+                context,
+                file,
+                directory = "gestures",
             )
         }.getOrNull()
     }
