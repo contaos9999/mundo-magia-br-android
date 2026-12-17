@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +49,55 @@ enum class SchoolDestination(val label: String) {
     BOOK("Abrir Livro de Feitiços"),
     TRAINING("Ir ao treinamento"),
     ADVENTURES("Explorar aventuras"),
+}
+
+/** Fixed home hero: the emergency target remains reachable while the menu scrolls.
+ * Reuse the existing local artwork; no new private assets or changes to menu cards. */
+@Composable
+internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF071426),
+        border = BorderStroke(1.dp, Color(0xFFB89A58)),
+    ) {
+        Box {
+            Image(
+                painter = privateVisualPainter("login_background.webp")
+                    ?: painterResource(R.drawable.magic_academy_twilight),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color(0xB3071426),
+                        .32f to Color(0x33071426),
+                        .62f to Color(0xBA071426),
+                        1f to Color(0xFF071426),
+                    )
+                )
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp)
+                    .padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 16.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    AccessibleEmergencyStop(onEmergencyStop)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Mundo Magia BR",
+                    color = Color(0xFFFFF2DA),
+                    style = MaterialTheme.typography.headlineLarge,
+                    modifier = Modifier.padding(end = 8.dp).semantics { heading() },
+                )
+            }
+        }
+    }
 }
 
 @Composable

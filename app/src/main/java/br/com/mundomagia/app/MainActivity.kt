@@ -187,18 +187,20 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         val current = section
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(Modifier.weight(1f)) {
-                                if (current != null) {
+                        if (current == null) {
+                            MagicHomeHeader(::emergencyStop)
+                        } else {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.weight(1f)) {
                                     OutlinedButton(onClick = ::goBack) {
                                         Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; featureId != null -> "Voltar ao menu"; else -> "Voltar ao início" })
                                     }
                                 }
+                                AccessibleEmergencyStop(::emergencyStop)
                             }
-                            AccessibleEmergencyStop(::emergencyStop)
                         }
                         emergencyStatus?.let { message ->
                             val critical=message.startsWith("Revogação da programação não confirmada")||
@@ -220,13 +222,13 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         }
                         val subFeatures = restorationSubFeatures(category)
                         val selectedFeature = subFeatures.firstOrNull { it.id == featureId }
+                        if (current == null) Spacer(Modifier.height(12.dp))
                         key(current, restorationNavDestination, featureId) {
                             Column(
                                 Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                if (current == null) MagicSceneHeader("Mundo Magia BR")
-                                else {
+                                if (current != null) {
                                     MagicSceneHeader(
         selectedFeature?.title ?: if (current == MagicSection.SCHOOL)
             when (restorationNavDestination) {
