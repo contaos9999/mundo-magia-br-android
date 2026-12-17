@@ -248,18 +248,20 @@ import java.util.UUID
         val catalogueFontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val catalogueColumns=if(maxWidth<300.dp||catalogueFontScale>=1.35f)1 else 2
-        visibleSpells.chunked(catalogueColumns).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { spell ->
-                    key(spell.id) {
-                        RestorationSpellArtwork(spell.name, Modifier.weight(1f)) {
-                            onProfileChange()
-                            guideSpell = null
-                            selectedArtworkId = spell.id
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            visibleSpells.chunked(catalogueColumns).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { spell ->
+                        key(spell.id) {
+                            RestorationSpellArtwork(spell.name, Modifier.weight(1f)) {
+                                onProfileChange()
+                                guideSpell = null
+                                selectedArtworkId = spell.id
+                            }
                         }
                     }
+                    if (pair.size < catalogueColumns) Spacer(Modifier.weight(1f))
                 }
-                if (pair.size < catalogueColumns) Spacer(Modifier.weight(1f))
             }
         }
         }
