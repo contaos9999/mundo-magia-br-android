@@ -1,5 +1,10 @@
 package br.com.mundomagia.app
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
+
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.ui.graphics.Color
@@ -25,10 +30,40 @@ internal fun essentialColorScheme() = darkColorScheme(
     outlineVariant = Color(0xFF4B4657),
 )
 
+@Composable
 internal fun essentialTypography(): Typography {
     val defaults = Typography()
+    val title = restorationTitleFont()
+    val body = restorationBodyFont()
+
     return defaults.copy(
-        headlineLarge = defaults.headlineLarge.copy(fontFamily = FontFamily.Serif),
-        titleLarge = defaults.titleLarge.copy(fontFamily = FontFamily.Serif),
+        displayLarge = defaults.displayLarge.copy(fontFamily = title),
+        displayMedium = defaults.displayMedium.copy(fontFamily = title),
+        displaySmall = defaults.displaySmall.copy(fontFamily = title),
+        headlineLarge = defaults.headlineLarge.copy(fontFamily = title),
+        headlineMedium = defaults.headlineMedium.copy(fontFamily = title),
+        headlineSmall = defaults.headlineSmall.copy(fontFamily = title),
+        titleLarge = defaults.titleLarge.copy(fontFamily = title),
+        titleMedium = defaults.titleMedium.copy(fontFamily = title),
+        titleSmall = defaults.titleSmall.copy(fontFamily = title),
+        bodyLarge = defaults.bodyLarge.copy(fontFamily = body),
+        bodyMedium = defaults.bodyMedium.copy(fontFamily = body),
+        bodySmall = defaults.bodySmall.copy(fontFamily = body),
+        labelLarge = defaults.labelLarge.copy(fontFamily = body),
+        labelMedium = defaults.labelMedium.copy(fontFamily = body),
+        labelSmall = defaults.labelSmall.copy(fontFamily = body),
     )
+}
+
+@Composable
+internal fun restorationBodyFont(): FontFamily {
+    val context = LocalContext.current
+
+    return remember(context) {
+        runCatching {
+            val path = "private_visual/fonts/sofia_pro_regular.ttf"
+            context.assets.open(path).close()
+            FontFamily(Font(path, context.assets))
+        }.getOrElse { FontFamily.SansSerif }
+    }
 }
