@@ -32,8 +32,13 @@ internal class ExternalDisplayPolicyGate(private val authority:ProtectedSessionA
 }
 
 private class DuelPresentation(context:Context,display:Display):Presentation(context,display){
-    private var view:TextView?=null
-    private var current="Arena virtual"
+    private var firstLabel:TextView?=null
+    private var secondLabel:TextView?=null
+    private var firstMeter:android.widget.ProgressBar?=null
+    private var secondMeter:android.widget.ProgressBar?=null
+    private var resultLabel:TextView?=null
+    private data class Score(val life1:Int,val life2:Int,val shield1:Boolean,val shield2:Boolean,val turn:Int,val outcome:DuelOutcome?)
+    private var score:Score?=null
     override fun onCreate(state:Bundle?){
         super.onCreate(state)
         val layout=android.widget.LinearLayout(context).apply{
@@ -43,11 +48,32 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
             background=MagicNativeVisuals.panel(context)
         }
         layout.addView(TextView(context).apply{MagicNativeVisuals.label(this,26f);gravity=android.view.Gravity.CENTER;text="MUNDO MAGIA BR · ARENA"})
-        view=TextView(context).apply{MagicNativeVisuals.label(this,32f);gravity=android.view.Gravity.CENTER;text=current}
-        layout.addView(view,android.widget.LinearLayout.LayoutParams(-1,-2))
+        fun label()=TextView(context).apply{MagicNativeVisuals.label(this,24f);gravity=android.view.Gravity.CENTER}
+        fun bar(color:Int)=android.widget.ProgressBar(context,null,android.R.attr.progressBarStyleHorizontal).apply{
+            max=100;isIndeterminate=false
+            progressTintList=android.content.res.ColorStateList.valueOf(color)
+        }
+        firstLabel=label();secondLabel=label();resultLabel=label()
+        firstMeter=bar(android.graphics.Color.rgb(226,193,127));secondMeter=bar(android.graphics.Color.rgb(169,214,250))
+        layout.addView(firstLabel,android.widget.LinearLayout.LayoutParams(-1,-2))
+        layout.addView(firstMeter,android.widget.LinearLayout.LayoutParams(-1,MagicNativeVisuals.dp(context,14)))
+        layout.addView(secondLabel,android.widget.LinearLayout.LayoutParams(-1,-2))
+        layout.addView(secondMeter,android.widget.LinearLayout.LayoutParams(-1,MagicNativeVisuals.dp(context,14)))
+        layout.addView(resultLabel,android.widget.LinearLayout.LayoutParams(-1,-2))
         setContentView(android.widget.ScrollView(context).apply{isFillViewport=true;addView(layout)})
+        resultLabel?.text="Arena virtual"
+        render()
     }
-    fun update(value:String){current=value;view?.text=value}
+    fun update(life1:Int,life2:Int,shield1:Boolean,shield2:Boolean,turn:Int,outcome:DuelOutcome?){
+        score=Score(life1,life2,shield1,shield2,turn,outcome);render()
+    }
+    private fun render(){
+        val s=score?:return
+        firstLabel?.text="Jogador 1: ${s.life1} de vida · "+if(s.shield1)"escudo ativo" else "escudo inativo"
+        secondLabel?.text="Jogador 2: ${s.life2} de vida · "+if(s.shield2)"escudo ativo" else "escudo inativo"
+        firstMeter?.progress=s.life1;secondMeter?.progress=s.life2
+        resultLabel?.text=magicDuelOutcome(s.outcome)?:"Turno ${s.turn} · Duelo em andamento"
+    }
 }
 @Composable fun DuelExternalDisplay(state:DuelState?,stopEpoch:Int,activity:androidx.activity.ComponentActivity,authority:ProtectedSessionAuthority,vault:ParentPinVault){
     val context=LocalContext.current
@@ -78,7 +104,7 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
         activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer);close()}
     }
     LaunchedEffect(stopEpoch){close()}
-    LaunchedEffect(state,screen){val s=state;if(s==null||!allowed()){if(screen!=null||busy&&s==null)close();return@LaunchedEffect};val p=screen?:return@LaunchedEffect;val gate=displayGate?:run{close();return@LaunchedEffect};if(!gate.update(p.display.displayId,p.display.isValid){p.update( "Jogador 1: "+s.first.life+"   |   Jogador 2: "+s.second.life+"\nTurno: "+s.turn+"\n"+(when(s.outcome){br.com.mundomagia.domain.DuelOutcome.FIRST_WINS->"Jogador 1 venceu";br.com.mundomagia.domain.DuelOutcome.SECOND_WINS->"Jogador 2 venceu";br.com.mundomagia.domain.DuelOutcome.DRAW->"Empate";null->"Duelo em andamento"}));true})close()}
+    LaunchedEffect(state,screen){val s=state;if(s==null||!allowed()){if(screen!=null||busy&&s==null)close();return@LaunchedEffect};val p=screen?:return@LaunchedEffect;val gate=displayGate?:run{close();return@LaunchedEffect};if(!gate.update(p.display.displayId,p.display.isValid){p.update(s.first.life,s.second.life,s.first.shield,s.second.shield,s.turn,s.outcome);true})close()}
     Text("Tela externa Android",style=MaterialTheme.typography.titleMedium)
     MagicGuidance("Conecte primeiro uma tela compatível pelo sistema. A saída é somente leitura e não envia nomes, perfis ou credenciais. Não é um receptor universal de Smart TV.")
     if(displays.isEmpty())MagicGuidance("Nenhuma tela compatível encontrada. Conecte uma tela pelo Android e volte a esta arena.")

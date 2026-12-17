@@ -63,7 +63,7 @@ import kotlinx.coroutines.*
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
     }
     AccessibleSectionTitle("LG direto e despertar TV na rede local")
-    Text("LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
+    MagicGuidance("LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
     MMBRSectionCard("Conexão e credenciais da TV") {
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado LG")},enabled=!busy, shape = MMBRControlShape)

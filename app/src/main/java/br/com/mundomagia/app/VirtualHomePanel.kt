@@ -85,7 +85,7 @@ import java.util.UUID
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Executar somente na simulação")}
     OutlinedButton(enabled=session!=null,onClick={report=if(engine.restoreAuthorized(SystemClock.elapsedRealtime(),authority,sessionContext))"Estado virtual anterior restaurado" else "Não há restauração disponível";state=engine.snapshot()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Restaurar estado virtual anterior")}
     OutlinedButton(onClick={engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar sessão virtual")}
-    MMBRSectionCard("Estado virtual dos dispositivos") { Text("Estado virtual: lâmpada "+(if(state[VirtualOperation.LIGHT_POWER]==1)"ligada" else "desligada")+" · brilho "+state[VirtualOperation.LIGHT_BRIGHTNESS]+"% · TV "+(if(state[VirtualOperation.TV_POWER]==1)"ligada" else "desligada")) }
+    MagicVirtualDeviceBoard(state[VirtualOperation.LIGHT_POWER]==1,state[VirtualOperation.LIGHT_BRIGHTNESS],state[VirtualOperation.TV_POWER]==1)
     NoticeText(report,revision=reportNotice.revision,persistent=false)
     Text("Validação de nome de feitiço personalizado (prévia)",style=MaterialTheme.typography.titleMedium)
     OutlinedTextField(value=custom,onValueChange={custom=it.take(40)},label={Text("Novo nome")},singleLine=true, shape = MMBRControlShape)

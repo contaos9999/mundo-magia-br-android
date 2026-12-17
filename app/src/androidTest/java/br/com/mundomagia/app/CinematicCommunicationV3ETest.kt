@@ -20,6 +20,29 @@ class CinematicCommunicationV3ETest {
         check(queue.count==2);queue.acknowledge(1);check(queue.current?.id==2L&&acknowledged==1)
         queue.acknowledge(2);check(queue.current==null&&acknowledged==2)
     }
+    @Test fun guidanceNeverClaimsSuccessAndNegativeResultsStayNonSuccess(){
+        check(magicNoticeKind("Salve o perfil para continuar.")==MagicNoticeKind.INFORMATION)
+        check(magicNoticeKind("Perfil salvo.")==MagicNoticeKind.SUCCESS)
+        check(magicNoticeKind("Perfil não foi salvo.")==MagicNoticeKind.ERROR)
+        check(magicNoticeKind("Confirmação pendente.")!=MagicNoticeKind.SUCCESS)
+        check(magicNoticeKind("Falha no reconhecimento.")==MagicNoticeKind.ERROR)
+    }
+    @Test fun arenaResultsAreLocalizedAndNeverInvented(){
+        check(magicRemoteOutcome("FIRST_WINS")=="Jogador 1 venceu")
+        check(magicRemoteOutcome("SECOND_WINS")=="Jogador 2 venceu")
+        check(magicRemoteOutcome("DRAW")=="Empate")
+        check(magicRemoteOutcome(null)==null)
+        check(magicRemoteOutcome("UNKNOWN")=="Resultado indisponível")
+        check(magicTvOutcome(0)==null&&magicTvOutcome(3)=="Empate")
+    }
+    @Test fun arenaShowsActualLivesAndPortugueseResult(){
+        compose.setContent{MaterialTheme{
+            MagicArenaBoard("Jogador 1",36,true,"Jogador 2",0,false,5,"Jogador 1 venceu","Seu turno")
+        }}
+        compose.onNodeWithText("Jogador 1: 36 de vida (escudo)").assertIsDisplayed()
+        compose.onNodeWithText("Jogador 2: 0 de vida").assertIsDisplayed()
+        compose.onNodeWithText("Jogador 1 venceu").assertIsDisplayed()
+    }
     @Test fun resultDialogHasEmergencyAndManualAcknowledgment(){
         val notice=NoticeState("");var message by notice;var stops=0
         compose.setContent{MaterialTheme{MagicNoticeScope("test",onEmergency={stops++}){

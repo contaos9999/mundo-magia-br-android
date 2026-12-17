@@ -24,7 +24,7 @@ import br.com.mundomagia.domain.*
     val seq=record.steps
     Column(Modifier.fillMaxWidth().testTag("canonical-feedback-"+id)){
         MMBRSectionCard("Resultado do reconhecimento") { Text("Identificação virtual: "+record.spell.name,style=MaterialTheme.typography.titleMedium) }
-        Text(policy.visualFeedback)
+        MagicGuidance(policy.visualFeedback)
         if(policy.restrictedFiction){
             MagicGuidance("Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.")
             return@Column

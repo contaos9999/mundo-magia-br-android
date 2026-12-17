@@ -269,7 +269,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     MagicSection.WAND -> {
                                         if (featureId == "wand_control") {
                                         Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
-                                        Text(lab.state)
+                                        MagicGuidance(lab.state)
                                         if (lab.diagnostics.reconnectAttempts > 0) {
                                             Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
                                         }
@@ -283,7 +283,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         HorizontalDivider()
                                         CasterPanel(lab.caster,pinVault,stopEpoch,speech)
                                         } else {
-                                        Text(lab.state)
+                                        MagicGuidance(lab.state)
                                         if (lab.diagnostics.reconnectAttempts > 0) {
                                             Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
                                         }
@@ -406,7 +406,7 @@ screenDestination = restorationNavDestination,
                                             "camera" -> {
                                         if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)
-                                        }else Text("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
+                                        }else MagicGuidance("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                                             }
                                             else -> Unit
                                         }

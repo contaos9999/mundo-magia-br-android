@@ -54,11 +54,12 @@ internal enum class MagicNoticeKind(val title:String,val accent:Color,val action
 }
 internal fun magicNoticeKind(message:String):MagicNoticeKind{
     val t=message.lowercase(java.util.Locale.ROOT)
+    val completed=Regex("\\b(salvo|salva|salvos|salvas|concluíd[oa]s?|criad[oa]s?|atualizad[oa]s?|reconhecid[oa]s?|restaurad[oa]s?|confirmad[oa]s?|importad[oa]s?|registrad[oa]s?)\\b")
     return when{
-        listOf("não confirmada","não confirmado","não foi possível","falha","inválid","recusad","indisponível","incompatível","bloquead","rejeitad","não autorizad","não registrad","não salv","não conclu","não reconhec","sem sucesso").any{it in t}->MagicNoticeKind.ERROR
+        listOf("não confirmada","não confirmado","não foi possível","falha","inválid","recusad","indisponíve","incompatíve","bloquead","rejeitad","não autorizad","não registrad","não salv","não foi salv","não foi conclu","não conclu","não reconhec","não aceit","não revog","sem sucesso").any{it in t}->MagicNoticeKind.ERROR
         listOf("atenção","expirad","cancelad","revogad","interrompid","desconectad").any{it in t}->MagicNoticeKind.ATTENTION
         listOf("medalha:","medalha conquistada","nova conquista").any{it in t}->MagicNoticeKind.ACHIEVEMENT
-        listOf("salv","concluíd","criad","atualizad","reconhecid","restaurad","confirmad","importad","registrad").any{it in t}->MagicNoticeKind.SUCCESS
+        completed.containsMatchIn(t)&&!listOf("não ","sem ","aguard","pendente","tentativ","se ","pode ","para ").any{it in t}->MagicNoticeKind.SUCCESS
         else->MagicNoticeKind.INFORMATION
     }
 }

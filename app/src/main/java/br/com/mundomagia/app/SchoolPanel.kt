@@ -25,7 +25,11 @@ import kotlinx.coroutines.launch
     NoticeText("Professor virtual: "+status,revision=statusNotice.revision,persistent=busy||status=="Carregando escola"||status=="Progresso local carregado")
     if(!ready){return}
     val progress=SchoolBook.progress(completed)
-    MMBRSectionCard("Progresso escolar") { Text("Lições concluídas: "+completed.size+"/28 · Anos completos: "+(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}+"/7") }
+    MMBRSectionCard("Progresso escolar") {
+        val years=(1..7).count{y->SchoolBook.allLessons.filter{it.year==y}.all{it.id in completed}}
+        MagicProgressTrack("Lições concluídas: "+completed.size+"/28",completed.size,28)
+        MagicProgressTrack("Anos completos: $years/7",years,7)
+    }
     var review by remember(profile.id){mutableStateOf(false)}
     OutlinedButton(onClick={review=!review}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(review)"Fechar revisão" else "Revisar lições concluídas")}
     if(review)MMBROptionGrid(SchoolBook.allLessons.filter{it.id in completed}) { old ->
@@ -35,9 +39,12 @@ import kotlinx.coroutines.launch
         OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((old.title+". "+old.options[old.answer]+". "+explanation).take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir revisão")}
     }
     MagicGuidance("Créditos escolares contribuem para as conquistas da companheira Aurora.")
-    Text("Medalhas: "+if(progress.medals.isEmpty())"Nenhuma" else progress.medals.joinToString(", "))
+    MMBRSectionCard("Medalhas da escola"){
+        if(progress.medals.isEmpty())MagicGuidance("Nenhuma medalha escolar registrada.")
+        else {MagicAchievementSeal(true);Text("Medalhas: "+progress.medals.joinToString(", "))}
+    }
     val lesson=progress.nextLesson
-    if(lesson==null){MMBRSectionCard("Jornada escolar concluída"){MagicGuidance("Todas as lições foram concluídas. Você pode revisitar as lições e ouvir as orientações do professor.")};return}
+    if(lesson==null){MMBRSectionCard("Jornada escolar concluída"){MagicAchievementSeal(true);MagicGuidance("Todas as lições foram concluídas. Você pode revisitar as lições e ouvir as orientações do professor.")};return}
     MMBRSectionCard("Lição atual") {
     Text("Ano "+lesson.year+" — "+lesson.title,style=MaterialTheme.typography.titleMedium)
     Text(lesson.story)
@@ -48,7 +55,7 @@ import kotlinx.coroutines.launch
     if(study){
         val prompt = LocalTutor.schoolPrompt(lesson.id)?.takeIf { it.appliesTo(lesson.id) }
         if (prompt != null) {
-            Text(prompt.text)
+            MagicGuidance(prompt.text)
             OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt.text)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir orientação")}
         } else MagicGuidance("Orientação indisponível para esta lição.")
         var studyContext by remember(profile.id) { mutableStateOf<SchoolStudyContext?>(null) }

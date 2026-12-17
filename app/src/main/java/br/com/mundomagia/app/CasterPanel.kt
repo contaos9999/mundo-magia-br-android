@@ -35,7 +35,7 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             metrics.observedHz?.let { Text("Frequência estimada pelo recebimento: $it Hz") }
             metrics.largestGapMs?.let { Text("Maior intervalo entre pacotes: $it ms") }
             metrics.arrivalJitterMs?.let { Text("Variação média na chegada: $it ms") }
-            metrics.rejection?.let { Text("Captura descartada por ${it.message}.") }
+            metrics.rejection?.let { MagicGuidance("Captura descartada por ${it.message}.") }
         }
         if (lab.streamRecoveries > 0) Text("Tentativas de recuperação nesta conexão: ${lab.streamRecoveries}")
         if (lab.authorized && lab.lastStreamHeaders.isNotEmpty()) {

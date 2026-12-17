@@ -107,7 +107,7 @@ import br.com.mundomagia.domain.*
             if(busy||!active.get()||!gate.allowed())return
             val turn=state?.turn;busy=true
             scope.launch{try{val result=withContext(Dispatchers.IO){PrivateRoomClient.state(current,turn,move,gate){active.get()}}
-                if(active.get()&&gate.allowed()){state=result;status="Estado confirmado pelo servidor."}
+                if(active.get()&&gate.allowed()){state=result;status=magicRemoteOutcome(result.outcome)?.let{"$it. Estado confirmado pelo servidor."}?:"Estado confirmado pelo servidor."}
             } catch (e: CancellationException) {
                 throw e
             } catch (_: RoomUnavailable) {
@@ -145,8 +145,8 @@ import br.com.mundomagia.domain.*
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Consultar minha classificação") }
         }
         state?.let{s->
-            MMBRSectionCard("Placar da sala") { Text("Vidas: "+s.life.joinToString(" / ")+" · turno "+s.turn+" · escudos "+s.shield.joinToString(" / "){if(it)"ativo" else "inativo"}) }
-            Text(s.outcome?:if(s.joined)"Partida ativa" else "Aguardando convidado")
+            MagicArenaBoard("Jogador 1",s.life[0],s.shield[0],"Jogador 2",s.life[1],s.shield[1],
+                s.turn,magicRemoteOutcome(s.outcome),if(s.joined)"Partida ativa" else "Aguardando convidado")
             MMBROptionGrid((DuelMove.entries).toList()) { move ->
                 OutlinedButton(enabled=!busy&&s.joined&&s.outcome==null&&s.turn%2==current.role,onClick={execute(move.name)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Descansar"})}
             }

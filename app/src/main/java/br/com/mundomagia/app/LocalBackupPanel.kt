@@ -38,7 +38,7 @@ import java.io.ByteArrayOutputStream
         message=if(uri==null)"Importação cancelada" else "Arquivo selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
-    Text("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
+    MagicGuidance("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
     MMBRSectionCard("Exportação e restauração") {
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true

@@ -108,7 +108,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
                 var created:LanDuelLink?=null
                 val gate=LanDuelSecurity(authority,issued,profile,bound,security,wifi::active)
                 val next=LanDuelLink(role,gate,{s->main.post{if(link===created&&gate.allowed()){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
-                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){
+                    if(link===created){status=if(message.startsWith("Duelo concluído"))magicDuelOutcome(state?.outcome)?.let{"$it. $message"}?:message else message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){
                         if(message.startsWith("Partida encerrada")){presentation.cancel();mediaCue=null;mediaSecurity=null}
                         authority.revoke(issued);grant=null;link=null;invitation="";refresh++
                     }}
@@ -157,7 +157,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         AccessibleSectionTitle("Varinha do jogador local")
         MagicGuidance("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
         Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
-        Text(ble.state)
+        MagicGuidance(ble.state)
         MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
         if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
@@ -191,8 +191,8 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     }){cue->if(mediaCue==cue)mediaCue=null}
     if(invitation.isNotEmpty())SelectionContainer{Text(invitation)}
     state?.let{s->
-        MMBRSectionCard("Placar da arena") { Text("Jogador 1: "+s.first.life+" · Jogador 2: "+s.second.life+" · Turno "+s.turn) }
-        Text(when(s.outcome){DuelOutcome.FIRST_WINS->"Jogador 1 venceu";DuelOutcome.SECOND_WINS->"Jogador 2 venceu";DuelOutcome.DRAW->"Empate";null->if(s.turn%2==role)"Seu turno" else "Turno do outro jogador"})
+        MagicArenaBoard("Jogador 1",s.first.life,s.first.shield,"Jogador 2",s.second.life,s.second.shield,
+            s.turn,magicDuelOutcome(s.outcome),if(s.turn%2==role)"Seu turno" else "Turno do outro jogador")
         MMBROptionGrid(DuelMove.entries.toList()) { move -> OutlinedButton(enabled=link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn,onClick={
             if(session==epoch&&link?.submit(move)==true)sentTurn=s.turn
         }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}

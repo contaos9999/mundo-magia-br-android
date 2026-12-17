@@ -69,7 +69,7 @@ import kotlinx.coroutines.CancellationException
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
     AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
     MagicGuidance("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
-    Text("Etapas: "+progress+"/"+guide.size)
+    MagicProgressTrack("Etapas: "+progress+"/"+guide.size,progress,guide.size)
     if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
@@ -117,7 +117,7 @@ import kotlinx.coroutines.CancellationException
             })
         }
         if(expected!=null&&active.input==CatalogueInput.STEP_CHOICE){
-            Text("Próxima etapa: "+expected.ptName())
+            MagicGuidance("Próxima etapa: "+expected.ptName())
             MMBROptionGrid(LabGesture.entries.toList()) { g -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={
                 if(practice===active&&session==currentEpoch&&live(original)){
                     val result=active.choose(g,profileId,SystemClock.elapsedRealtime());progress=active.completedSteps

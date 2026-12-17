@@ -1,7 +1,13 @@
 package br.com.mundomagia.app
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -12,6 +18,36 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
+
+/** Decorative original medal. The adjacent text reports the real earned/locked state. Static for reduced motion. */
+@Composable internal fun MagicAchievementSeal(earned:Boolean){
+    val gold=if(earned)Color(0xFFE9C579) else Color(0xFF95A3B8)
+    val ink=Color(0xFF14243B)
+    Canvas(Modifier.size(88.dp)){
+        val r=size.minDimension*.28f
+        val c=Offset(size.width*.5f,size.height*.39f)
+        val ribbon=Path().apply{
+            moveTo(c.x-r*.67f,c.y+r*.45f);lineTo(c.x-r*.87f,size.height*.95f)
+            lineTo(c.x,size.height*.80f);lineTo(c.x+r*.87f,size.height*.95f)
+            lineTo(c.x+r*.67f,c.y+r*.45f);close()
+        }
+        drawPath(ribbon,gold.copy(alpha=.48f))
+        drawCircle(gold.copy(alpha=.16f),r*1.16f,c)
+        drawCircle(ink,r,c)
+        drawCircle(gold,r,c,style=Stroke(width=r*.12f))
+        val star=Path().apply{
+            for(i in 0 until 10){
+                val angle=-Math.PI/2+i*Math.PI/5
+                val radius=r*(if(i%2==0).76f else .34f)
+                val x=c.x+(kotlin.math.cos(angle)*radius).toFloat()
+                val y=c.y+(kotlin.math.sin(angle)*radius).toFloat()
+                if(i==0)moveTo(x,y) else lineTo(x,y)
+            }
+            close()
+        }
+        if(earned)drawPath(star,gold) else drawPath(star,gold,style=Stroke(width=r*.09f))
+    }
+}
 
 @Composable fun CompanionPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab?=null,onStart:()->Unit={}){
     var progress by remember(profile.id){mutableStateOf<CompanionProgress?>(null)}
@@ -29,6 +65,7 @@ import kotlinx.coroutines.CancellationException
     fun back(){onStart();page=null}
     BackHandler(enabled=page!=null){back()}
     val p=progress
+    if(p==null&&status!="Carregando conquistas locais.")NoticeText(status,revision=statusNotice.revision)
     if(page==null){
         Text(if(p==null) "Aurora — sua companheira mágica" else "Aurora · Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge)
         RestorationFeatureGrid(listOf(
@@ -52,7 +89,7 @@ import kotlinx.coroutines.CancellationException
             "progress"->{
                 AccessibleSectionTitle("Evolução e nível")
                 MMBRSectionCard("Nível atual") { Text("Nível ${p.level} · ${p.stage}",style=MaterialTheme.typography.titleLarge) }
-                Text(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+                MagicGuidance(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 Text("Medalhas da jornada: ${(p.medals+p.archivedMedals).distinctBy{it.id}.size}/${CompanionRewards.catalog.size}")
                 LinearProgressIndicator(progress={(p.medals+p.archivedMedals).distinctBy{it.id}.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
                 MagicGuidance("O progresso é atualizado pelas atividades registradas neste perfil.")
@@ -81,9 +118,10 @@ import kotlinx.coroutines.CancellationException
                 if(visible.isEmpty())MagicGuidance("Nenhuma medalha nesta categoria. Explore as atividades para descobrir novas conquistas.")
                 visible.forEach{m->
                     val label=when(m){in p.medals->"Conquistada";in p.archivedMedals->"Conquistada · duelo no histórico";else->"Ainda não conquistada"}
-                    Card(Modifier.fillMaxWidth()){
-                        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                            Text(m.title,style=MaterialTheme.typography.titleMedium)
+                    MMBRSectionCard(m.title){
+                        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            MagicAchievementSeal(m in p.medals || m in p.archivedMedals)
                             Text(label,style=MaterialTheme.typography.labelLarge)
                             Text(m.description)
                         }

@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
         val label=when(k){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}
         FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
-    MMBRSectionCard("Progresso do desafio") { Text("Rodadas concluídas: "+state.correct+"/3") }
+    MMBRSectionCard("Progresso do desafio") { MagicProgressTrack("Rodadas concluídas: "+state.correct+"/3",state.correct,3) }
     if(!state.finished){
         if(kind==MiniGameKind.MEMORY){
             if(reveal){
@@ -78,7 +78,7 @@ import kotlinx.coroutines.launch
             if(!allowed(security)||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
             val old=state.round
             val ok=game.submitAuthorized(id,profile.id,authority,security) ?: return
-            val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
+            val message=if(ok&&game.state.finished)"Desafio completo! Progresso salvo." else if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
             if(game.state.round!=old){reveal=true;persist(message,security)}else feedback=message
         }
         MMBROptionGrid((options).toList()) { id ->
@@ -86,6 +86,7 @@ import kotlinx.coroutines.launch
         }
         VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,speech,::submit)
         OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(state.paused)"Retomar" else "Pausar")}
-    }else Text("Desafio completo! Progresso salvo.")
-    NoticeText(feedback,revision=feedbackNotice.revision,persistent=!ready||busy)
+    }else MMBRSectionCard("Desafio completo! Progresso salvo."){MagicAchievementSeal(true)}
+    NoticeText(feedback,revision=feedbackNotice.revision,persistent=busy||feedback=="Carregando desafios.")
+    if(!ready&&!busy&&feedback!="Carregando desafios.")MagicGuidance(feedback)
 }

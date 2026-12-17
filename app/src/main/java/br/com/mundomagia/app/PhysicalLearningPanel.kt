@@ -97,9 +97,9 @@ import java.util.Locale
         if(duelSubmit!=null&&sequence!=null&&capturedTurn!=duelTurn)closeGesture()
     }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
-    Text("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
+    MagicGuidance("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
     selected?.let{Text("Perfil vinculado: "+it.nickname)}
-    if(selected==null){Text("Crie um perfil no aplicativo e retorne ao laboratório.");return}
+    if(selected==null){MagicGuidance("Crie um perfil no aplicativo e retorne ao laboratório.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     MMBROptionGrid((LabGesture.entries).toList()) { g ->
         FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = MMBRChoiceColors())
@@ -208,7 +208,7 @@ import java.util.Locale
     val profileId = selected.id
     val linked = lab.gestureLinkActive(profileId, connection)
     val confirmationBusy = speech.gestureConfirmationBusy
-    if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
+    if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
     if(duelSubmit==null)FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
         label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
     val compatibleModel = model?.compatibleWith(calibration) == true

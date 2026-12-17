@@ -12,6 +12,7 @@ import br.com.mundomagia.domain.*
             label={Text(when(s){Sensitivity.STANDARD->"Padrão";Sensitivity.STRICT->"Rigorosa";Sensitivity.VERY_STRICT->"Muito rigorosa"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
     }
-    NoticeText(status,revision=noticeRevision,persistent=value==null||busy)
+    NoticeText(status,revision=noticeRevision,persistent=busy||status=="Carregando preferências do perfil."||status=="Preferências do perfil carregadas.")
+    if(value==null&&!busy&&status!="Carregando preferências do perfil.")MagicGuidance(status)
     MagicGuidance("Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
 }

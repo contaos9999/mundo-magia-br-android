@@ -71,16 +71,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
     state?.let{s->
-        MMBRSectionCard("Jogador 1") {
-        Text(name(s.first.id)+": "+s.first.life+" de vida"+if(s.first.shield)" (escudo)" else "")
-        LinearProgressIndicator(progress={s.first.life/100f})
-        }
-        MMBRSectionCard("Jogador 2") {
-        Text(name(s.second.id)+": "+s.second.life+" de vida"+if(s.second.shield)" (escudo)" else "")
-        LinearProgressIndicator(progress={s.second.life/100f})
-        }
+        MagicArenaBoard(name(s.first.id),s.first.life,s.first.shield,name(s.second.id),s.second.life,s.second.shield,
+            s.turn,magicDuelOutcome(s.outcome,name(s.first.id),name(s.second.id)),"Turno de "+name(game?.actor().orEmpty()))
         if(s.outcome==null){
-            Text("Turno de "+name(game?.actor().orEmpty()))
             if(handoff!=null&&acceptedTurn!=s.turn)Button(enabled=enabled&&!saving&&session==epoch,onClick={
                 val g=game?:return@Button
                 if(g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn

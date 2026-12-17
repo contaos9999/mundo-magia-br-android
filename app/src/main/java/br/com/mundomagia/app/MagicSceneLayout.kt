@@ -2,7 +2,14 @@ package br.com.mundomagia.app
 
 import androidx.compose.ui.draw.paint
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.painter.BitmapPainter
@@ -176,21 +183,33 @@ internal fun MagicRoomSurface(
 }
 
 
+private val sceneDecodeSlots=Semaphore(2)
+private val sceneBitmapCache=object:LruCache<String,Bitmap>(32*1024*1024){
+    override fun sizeOf(key:String,value:Bitmap):Int=value.allocationByteCount
+}
 @Composable
-internal fun privateVisualPainter(
-    name: String
-): BitmapPainter? {
-    val context = LocalContext.current
-
-    return remember(context, name) {
-        runCatching {
-            context.assets.open("private_visual/$name").use {
-                BitmapFactory.decodeStream(it)
-                    ?.asImageBitmap()
-                    ?.let { bitmap -> BitmapPainter(bitmap) }
+internal fun privateVisualPainter(name:String):BitmapPainter?{
+    val context=LocalContext.current.applicationContext
+    val cacheKey=context.packageName+":"+name
+    var bitmap by remember(context,name){mutableStateOf(sceneBitmapCache.get(cacheKey))}
+    LaunchedEffect(context,name){
+        if(bitmap==null)bitmap=withContext(Dispatchers.IO){
+            sceneDecodeSlots.withPermit {
+                sceneBitmapCache.get(cacheKey) ?: try{
+                    val options=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    context.assets.open("private_visual/$name").use{BitmapFactory.decodeStream(it,null,options)}
+                    if(options.outWidth<=0||options.outHeight<=0)null else {
+                        var sample=1
+                        while(maxOf(options.outWidth,options.outHeight)/sample>2048)sample*=2
+                        options.inJustDecodeBounds=false;options.inSampleSize=sample
+                        context.assets.open("private_visual/$name").use{BitmapFactory.decodeStream(it,null,options)}
+                            ?.also{sceneBitmapCache.put(cacheKey,it)}
+                    }
+                }catch(e:CancellationException){throw e}catch(_:Exception){null}
             }
-        }.getOrNull()
+        }
     }
+    return remember(bitmap){bitmap?.asImageBitmap()?.let{BitmapPainter(it)}}
 }
 
 

@@ -221,7 +221,8 @@ import java.util.UUID
         })
         }
     }}
-    NoticeText(status,revision=statusNotice.revision,persistent=!ready)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Carregando perfis locais"||status=="Escolha ou crie um perfil.")
+    if(!ready&&!busy&&status!="Carregando perfis locais")MagicGuidance(status)
     HorizontalDivider()
     if (showProfile && display("backup")) {
     LocalBackupPanel(db,onRestored={val keep=active?.id;val security=authority.securityContext();scope.launch{try{refresh(keep,security);status=if(keep==null)"Perfis importados; selecione um perfil" else "Dados importados; perfil ativo preservado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)

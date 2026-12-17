@@ -76,8 +76,8 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
             })
         }
     }
-    if (spatialComplete) Text("Missão espacial concluída.")
-    if (recorded == fullSet) Text("Missão 2D concluída.")
+    if (spatialComplete) MMBRSectionCard("Missão espacial concluída.") { MagicAchievementSeal(true) }
+    if (recorded == fullSet) MMBRSectionCard("Missão 2D concluída.") { MagicAchievementSeal(true) }
     val description=when(effect){LocalVisualEffect.LIGHT->"Círculos de luz";LocalVisualEffect.SHIELD->"Escudo circular";LocalVisualEffect.FLOWERS->"Flores geométricas";null->"Nenhum efeito"}
     Canvas(Modifier.fillMaxWidth().height(180.dp).background(colors.surfaceVariant).semantics{contentDescription=description}){
         val r=size.minDimension*0.3f

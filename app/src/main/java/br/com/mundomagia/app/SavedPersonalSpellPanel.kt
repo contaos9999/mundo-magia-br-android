@@ -66,7 +66,7 @@ import kotlin.math.*
         val open = attempt
         if (open != null && session == stopEpoch) {
             LinearProgressIndicator(progress={count/2f},modifier=Modifier.fillMaxWidth(),color=Color(0xFFB89A58))
-            Text("Movimentos: $count/2")
+            MagicProgressTrack("Movimentos: $count/2",count,2)
             if (count < 2) key(count) {
                 TouchTrainingPad(if (count == 0) current.first else current.second, true, onStart = {}, onComplete = { points ->
                     if (attempt === open && open.trace(GestureTrace(profile, Source.SIMULATED, points, true),
