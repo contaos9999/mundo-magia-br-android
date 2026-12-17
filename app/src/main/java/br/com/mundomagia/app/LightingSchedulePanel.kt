@@ -23,7 +23,7 @@ import kotlinx.coroutines.*
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);ask=null;pin="";token=""}}
     DisposableEffect(Unit){onDispose{active.set(false)}}
     AccessibleSectionTitle("Programação autônoma de iluminação",large=true)
-    Text("Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
+    MagicGuidance("Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
     Button(enabled=!busy,onClick={
         selected=null;scenes=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{it.ownedBy(authority.securityContext().profileId)&&LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}.getOrDefault(emptyList())
         status=vault.status()
@@ -42,7 +42,7 @@ import kotlinx.coroutines.*
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     }
     Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Revisar e autorizar programação")}
-    ask?.let{s->AlertDialog(onDismissRequest={ask=null},title={Text("Autorizar iluminação recorrente")},text={Text("Cena "+s.name+" ("+s.steps.single().resource+" — "+(if(s.steps.single().on)"ligar" else "desligar")+") às "+hour+" no fuso "+s.window.zone+". Dias: "+days.sorted().joinToString{labels[it-1]}+". Substitui programação anterior. Até sete dias; nenhuma ação crítica.")},confirmButton={Button(onClick={
+    ask?.let{s->MagicConfirmDialog(onDismissRequest={ask=null},title={Text("Autorizar iluminação recorrente")},text={Text("Cena "+s.name+" ("+s.steps.single().resource+" — "+(if(s.steps.single().on)"ligar" else "desligar")+") às "+hour+" no fuso "+s.window.zone+". Dias: "+days.sorted().joinToString{labels[it-1]}+". Substitui programação anterior. Até sete dias; nenhuma ação crítica.")},confirmButton={Button(onClick={
         ask=null
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()
         if(minute==null){status="Horário inválido.";return@Button}

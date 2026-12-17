@@ -12,7 +12,7 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
     MagicGuidance(lab.status)
     val kind=lab.kind ?: return
     Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")
-    Text("Autorize somente dispositivo próprio.")
+    MagicGuidance("Autorize somente dispositivo próprio.")
     ParentPinPanel(lab,vault)
     val ready=lab.authorized&&!lab.busy&&!lab.capturing
     MMBROptionGrid(listOf(0,1)) { action ->
@@ -95,5 +95,5 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             else -> Unit
         }
     }
-    Text("O envio BLE não comprova a atuação. Observe a luz, vibração e sensores reais. Pare a captura antes de desconectar.")
+    MagicGuidance("O envio BLE não comprova a atuação. Observe a luz, vibração e sensores reais. Pare a captura antes de desconectar.")
 }

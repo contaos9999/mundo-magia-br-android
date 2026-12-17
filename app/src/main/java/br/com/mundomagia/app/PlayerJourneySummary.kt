@@ -22,7 +22,7 @@ import kotlinx.coroutines.CancellationException
     }
     MMBRSectionCard("Minha jornada"){
         val f=facts
-        if(f==null||spells==null){Text(if(failed)"Progresso indisponível. Seus dados foram preservados." else "Carregando progresso do perfil.")}
+        if(f==null||spells==null){MagicGuidance(if(failed)"Progresso indisponível. Seus dados foram preservados." else "Carregando progresso do perfil.")}
         else {
             val reward=CompanionRewards.evaluate(f)
             val earned=(reward.medals+reward.archivedMedals).distinctBy{it.id}.size

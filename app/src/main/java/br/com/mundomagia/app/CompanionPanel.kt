@@ -37,7 +37,7 @@ import kotlinx.coroutines.CancellationException
             RestorationFeature("medals","Minhas conquistas","backup"),
             RestorationFeature("voice","Ouvir Aurora","personal_spells")
         )){next->onStart();page=next}
-        NoticeText(status,revision=statusNotice.revision,persistent=progress==null)
+        if(progress==null)MagicGuidance(status)
     }else{
         OutlinedButton(onClick={back()},modifier=Modifier.fillMaxWidth()){Text("Voltar ao companheiro mágico")}
         if(p==null){MagicGuidance(status,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})}
@@ -46,7 +46,7 @@ import kotlinx.coroutines.CancellationException
                 RestorationFeatureGrid(listOf(RestorationFeature("progress","Aurora · Nível ${p.level}","companion"))){next->onStart();page=next}
                 AccessibleSectionTitle("Minha companheira")
                 Text(p.stage,style=MaterialTheme.typography.titleMedium)
-                Text(p.message)
+                MagicGuidance(p.message)
                 MagicGuidance("Aurora evolui com as atividades deste perfil, sem compras ou conta externa.")
             }
             "progress"->{
@@ -78,7 +78,7 @@ import kotlinx.coroutines.CancellationException
                     "history"->m in p.archivedMedals && m !in p.medals
                     else->true
                 }}
-                if(visible.isEmpty())Text("Nenhuma medalha nesta categoria.")
+                if(visible.isEmpty())MagicGuidance("Nenhuma medalha nesta categoria. Explore as atividades para descobrir novas conquistas.")
                 visible.forEach{m->
                     val label=when(m){in p.medals->"Conquistada";in p.archivedMedals->"Conquistada · duelo no histórico";else->"Ainda não conquistada"}
                     Card(Modifier.fillMaxWidth()){
@@ -92,8 +92,8 @@ import kotlinx.coroutines.CancellationException
             }
             "voice"->{
                 AccessibleSectionTitle("Ouvir Aurora")
-                Text(p.message)
-                if(speech==null || !speech.ttsReady)Text("Áudio indisponível. Confira as preferências e os recursos de voz do perfil.")
+                MagicGuidance(p.message)
+                if(speech==null || !speech.ttsReady)MagicGuidance("Áudio indisponível. Confira as preferências e os recursos de voz do perfil.")
                 Button(enabled=speech?.ttsReady==true,onClick={onStart();speech?.speakText(("Nível "+p.level+". "+p.stage+". "+p.message).take(500))}){Text("Ouvir mensagem")}
                 OutlinedButton(onClick={onStart()}){Text("Parar reprodução")}
             }

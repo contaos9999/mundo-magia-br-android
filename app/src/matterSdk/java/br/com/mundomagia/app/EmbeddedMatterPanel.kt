@@ -36,7 +36,7 @@ internal fun EmbeddedMatterPanel(
     var wifiSsid by remember{mutableStateOf("")}
     var wifiPassword by remember{mutableStateOf("")}
     var datasetHex by remember{mutableStateOf("")}
-    var status by remember { mutableStateOf("Fabric local ainda não aberta nesta sessão.") }
+    val statusNotice=remember{NoticeState("Fabric local ainda não aberta nesta sessão.")};var status by statusNotice
     var found by remember { mutableStateOf<List<EmbeddedMatterFabric.Advertisement>>(emptyList()) }
     var scanGeneration by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(stopEpoch){if(scanGeneration!=stopEpoch)found=emptyList()}
@@ -138,7 +138,7 @@ internal fun EmbeddedMatterPanel(
             }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
         }
     }){Text("Revisar confiança de produção")}
-    Text("Pareamento experimental: escolha um único transporte. Bluetooth deve estar ativo; Thread exige um Border Router acessível. Não há fallback ou repetição automática.")
+    MagicGuidance("Pareamento experimental: escolha um único transporte. Bluetooth deve estar ativo; Thread exige um Border Router acessível. Não há fallback ou repetição automática.")
     MMBROptionGrid(listOf("rede","wifi","thread")) { mode ->
         Button(enabled=!busy&&pairingMode!=mode,onClick={
             pairingMode=mode;pairConsent=false;wifiSsid="";wifiPassword="";datasetHex=""
@@ -279,5 +279,5 @@ internal fun EmbeddedMatterPanel(
             }finally{authority.revoke(grant);pass.fill('\u0000');busy=false}
         }
     }){Text("Remover dispositivo da fabric")}
-    Text(status)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

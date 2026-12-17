@@ -68,7 +68,7 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
         }catch(e:TimeoutCancellationException){status="Prazo do pareamento encerrado."}catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');cancel();busy=false}}
     }
     AccessibleSectionTitle("Android / Google TV direto (Remote v2)")
-    Text("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")
+    MagicGuidance("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")
     MMBRSectionCard("Conexão e certificado") {
     OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado TV")},enabled=!busy, shape = MMBRControlShape)

@@ -10,6 +10,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -29,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.Normalizer
@@ -64,7 +71,7 @@ internal fun RestorationSpellArtwork(
     val hasArtwork = backgrounds.isNotEmpty()
 
     val shape = RoundedCornerShape(8.dp)
-    val action = if (onOpen == null) Modifier else Modifier.clickable(onClick = onOpen)
+    val action = if (onOpen == null) Modifier else Modifier.clickable(role=Role.Button,onClickLabel="Abrir $spellName",onClick=onOpen)
 
     Surface(
         modifier = modifier
@@ -152,22 +159,26 @@ internal fun RestorationSpellArtwork(
     }
 }
 
-/** Limit decoded pixel cost for the catalogue; private assets remain optional. */
+/** Decode sampled catalogue layers off the UI thread; keep at most two decodes active. */
+private val spellArtworkDecodeSlots=Semaphore(2)
 @Composable
 private fun spellLayerPainter(slug: String, layer: Int): BitmapPainter? {
-    val context = LocalContext.current
-    return remember(context, slug, layer) {
-        runCatching {
-            val path = "private_visual/spells/spell_${slug}_background_${layer}.webp"
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 384) sample *= 2
-            val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            context.assets.open(path).use {
-                BitmapFactory.decodeStream(it, null, options)?.asImageBitmap()?.let { bitmap -> BitmapPainter(bitmap) }
-            }
-        }.getOrNull()
+    val context=LocalContext.current
+    return key(context,slug,layer){
+        produceState<BitmapPainter?>(initialValue=null,context,slug,layer){
+            val bitmap=withContext(Dispatchers.IO){spellArtworkDecodeSlots.withPermit{
+                runCatching {
+                    val path="private_visual/spells/spell_${slug}_background_${layer}.webp"
+                    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    context.assets.open(path).use{BitmapFactory.decodeStream(it,null,bounds)}
+                    var sample=1
+                    while(maxOf(bounds.outWidth,bounds.outHeight)/sample>384)sample*=2
+                    val options=BitmapFactory.Options().apply{inSampleSize=sample}
+                    context.assets.open(path).use{BitmapFactory.decodeStream(it,null,options)}
+                }.getOrNull()
+            }}
+            value=bitmap?.asImageBitmap()?.let{BitmapPainter(it)}
+        }.value
     }
 }
 

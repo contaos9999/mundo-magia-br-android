@@ -204,7 +204,7 @@ import java.util.Locale
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Reverter modelo físico")}
     HorizontalDivider()
     AccessibleSectionTitle("Reconhecimento gestual da varinha")
-    Text("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
+    MagicGuidance("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
     val profileId = selected.id
     val linked = lab.gestureLinkActive(profileId, connection)
     val confirmationBusy = speech.gestureConfirmationBusy
@@ -213,7 +213,7 @@ import java.util.Locale
         label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
     val compatibleModel = model?.compatibleWith(calibration) == true
     if(model!=null && calibration!=null && !compatibleModel)
-        Text("Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
+        MagicGuidance("Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
     Button(enabled = ready && linked && !lab.capturing && compatibleModel && !confirmationBusy &&
         (!personalMode || !personalSpells.isNullOrEmpty()) && (duelSubmit==null||duelTurn!=null), onClick = {
         if (speech.gestureConfirmationBusy) return@Button

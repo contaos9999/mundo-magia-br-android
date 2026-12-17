@@ -27,7 +27,7 @@ import kotlinx.coroutines.*
     LaunchedEffect(stopEpoch){stop()}
     LaunchedEffect(state,link){if(state==null){if(link!=null||busy)stop()}else link?.update(TvFrame.from(state))}
     Text("Receptor Android TV em rede local",style=MaterialTheme.typography.titleMedium)
-    Text("Instale o mesmo APK no Android TV compatível e abra Receptor Mundo Magia. Use o IP privado desta rede e a chave temporária. Sem envio de nomes, sem controle remoto, sem Cast universal.")
+    MagicGuidance("Instale o mesmo APK no Android TV compatível e abra Receptor Mundo Magia. Use o IP privado desta rede e a chave temporária. Sem envio de nomes, sem controle remoto, sem Cast universal.")
     OutlinedButton(onClick={
         val wifi=LanWifiScope.current(activity)
         if(wifi!=null)ip=wifi.local

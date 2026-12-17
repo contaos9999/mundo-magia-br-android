@@ -15,7 +15,7 @@ interface NativeHomeLightAccess:NativeLightPort{
 @Composable fun NativeHomeLightPanel(access:NativeHomeLightAccess?,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     AccessibleSectionTitle("Controle de iluminação pelo SDK Google Home")
     if(access==null){Text("SDK completo não configurado neste APK. Comissionamento Android e demais funções continuam disponíveis.");return}
-    Text("Acesso autorizado ao ecossistema Google Home, sem Home Assistant. O SDK pode usar hub ou serviços Google; não comprova fabric própria ou transporte Matter para cada dispositivo.")
+    MagicGuidance("Acesso autorizado ao ecossistema Google Home, sem Home Assistant. O SDK pode usar hub ou serviços Google; não comprova fabric própria ou transporte Matter para cada dispositivo.")
     val scope=rememberCoroutineScope()
     var session by remember{mutableStateOf<Int?>(null)}
     var devices by remember{mutableStateOf<List<NativeHomeLight>>(emptyList())}

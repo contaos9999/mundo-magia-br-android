@@ -13,5 +13,5 @@ import br.com.mundomagia.domain.*
         }
     }
     NoticeText(status,revision=noticeRevision,persistent=value==null||busy)
-    Text("Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
+    MagicGuidance("Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
 }

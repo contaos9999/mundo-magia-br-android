@@ -26,7 +26,9 @@ class TvReceiverActivity:ComponentActivity(){
     private val main=Handler(Looper.getMainLooper())
     private fun close(){grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false}
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
-        setContent{MaterialTheme(colorScheme=essentialColorScheme()){Surface(Modifier.fillMaxSize()){
+        setContent{MaterialTheme(colorScheme=essentialColorScheme(),typography=essentialTypography()){Surface(Modifier.fillMaxSize()){
+            MagicNoticeScope("tv-receiver",onEmergency={close();message="Transmissão encerrada."}){
+            MagicNoticeViewport(Modifier.fillMaxSize()){
             var ip by remember{mutableStateOf("")};var code by remember{mutableStateOf("")}
             var pin by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
             val vault=remember{ParentPinVault(this@TvReceiverActivity)};val scope=rememberCoroutineScope()
@@ -62,7 +64,7 @@ class TvReceiverActivity:ComponentActivity(){
                 OutlinedButton(onClick={close();message="Desconectado."}){Text("Desconectar")}
                 OutlinedButton(onClick={finish()}){Text("Sair")}
             }
-        }}}
+        }}}}}
     }
     override fun onStop(){close();super.onStop()}
 }

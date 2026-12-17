@@ -14,7 +14,7 @@ import br.com.mundomagia.domain.*
 ) {
     val resultNotice=remember(profile.id) { NoticeState<String?>(null) };var result by resultNotice
     AccessibleSectionTitle("Bruxo avançado · magia não verbal")
-    Text("Pratique as sequências do catálogo. A tela simula o gesto para treino local.")
+    MagicGuidance("Escolha um encantamento e pratique seus movimentos na tela. Este treino é virtual e não aciona equipamentos.")
     VirtualSpellInputPanel(profile.id, "gesture-rehearsal", CatalogueGuides.entries.keys, true,
         stopEpoch, onStopAll, minConfidence, authority, speech) { id, _ ->
         result=SpellBook.byId(id)?.name

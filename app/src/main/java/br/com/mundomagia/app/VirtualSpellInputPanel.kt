@@ -59,8 +59,8 @@ import kotlinx.coroutines.delay
         }
         DisposableEffect(Unit) { onDispose { attempt?.cancel() } }
 
-        Text("Pronunciar o encantamento é opcional. Use o movimento para responder no jogo.")
-        if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
+        MagicGuidance("Pronunciar o encantamento é opcional. Use o movimento para responder no jogo.")
+        if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
         val open = attempt
         if (open == null) {
             if (options.size <= 6) {

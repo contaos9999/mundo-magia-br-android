@@ -202,17 +202,17 @@ internal fun OpenCasterMediaPanel(
         Text("Mídias do verbete: " + id.replace('_', ' '))
         OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Mostrar biblioteca completa") }
     }
-    Text("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
-    Text("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
+    MagicGuidance("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
+    MagicGuidance("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
     diagnostics?.let { info ->
         Text("Armazenamento livre: " + info.freeBytes / (1024L * 1024L) + " MiB")
         Text("Mídias locais: " + info.presentBytes / (1024L * 1024L) + " MiB; ausentes: " + info.missing + "; inválidas por estrutura/tamanho: " + info.invalid)
         if (info.state == OpenCasterLibraryMaintenance.State.MANIFEST_INVALID || info.state == OpenCasterLibraryMaintenance.State.INCOMPLETE)
-            Text("Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
+            MagicGuidance("Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
     }
     if (loading) Text("Consultando biblioteca local…")
     else {
-        if (installed == null) Text("Nenhum pacote adicional disponível.")
+        if (installed == null) MagicGuidance("Nenhum pacote adicional disponível.")
         val canSelect = !busy && preview == null && speech?.speaking != true && pickerRequest == null
         AccessibleCheckbox("Tenho autorização de uso dos arquivos que vou importar", authorized, canSelect, { authorized = it })
         if (installed == null) OutlinedButton(
@@ -231,7 +231,7 @@ internal fun OpenCasterMediaPanel(
                 picker.launch(arrayOf("application/zip", "application/octet-stream"))
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
         ) { Text("Reparar biblioteca com ZIP autorizado") }
-        Text("A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
+        MagicGuidance("A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
     }
     OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Atualizar biblioteca") }
     if (importing) {
@@ -240,7 +240,7 @@ internal fun OpenCasterMediaPanel(
     }
     if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Cancelar operação multimídia") }
     if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing)
-    if (!motionAllowed) Text("Movimento reduzido: prévias de vídeo desativadas.")
+    if (!motionAllowed) MagicGuidance("Movimento reduzido: prévias de vídeo desativadas.")
     preview?.let { request ->
         key(request) {
             Text("Demonstração: " + request.media.subject.replace('_', ' '))
@@ -252,13 +252,13 @@ internal fun OpenCasterMediaPanel(
         }
     }
     if (speech?.supplementalPreviewActive == true) {
-        Text(speech.status)
+        MagicGuidance(speech.status)
         OutlinedButton(onClick = { speech.stop(); notice = "Áudio complementar encerrado." }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar áudio complementar") }
     }
     index?.let { catalog ->
         val preference = profilePreference
-        if (profileId == null) Text("Selecione um perfil para personalizar vídeos e Patronos.")
-        else if (preference == null) Text("Consultando preferências deste perfil.")
+        if (profileId == null) MagicGuidance("Selecione um perfil para personalizar vídeos e Patronos.")
+        else if (preference == null) MagicGuidance("Consultando preferências deste perfil.")
         else {
             AccessibleCheckbox("Vídeos opcionais após confirmação sonora", preference.spellVideos, !busy,
                 { savePreference(preference.copy(spellVideos = it)) })
@@ -279,7 +279,7 @@ internal fun OpenCasterMediaPanel(
         }
         Text("Arquivos audiovisuais disponíveis: " + catalog.items.size)
         Text("Patronos com identificação inequívoca: " + catalog.patronuses.size)
-        Text("A presença no catálogo não comprova decodificação em todos os dispositivos.")
+        MagicGuidance("A presença no catálogo não comprova decodificação em todos os dispositivos.")
         FilterChip(selected = category == null, onClick = { category = null; offset = 0 }, label = { Text("Todos") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         MMBROptionGrid(OpenCasterMediaPack.Kind.entries.filter { catalog.count(it)>0 }) { kind ->
             if (catalog.count(kind) > 0) FilterChip(

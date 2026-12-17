@@ -20,7 +20,7 @@ import br.com.mundomagia.domain.SpellBook
             scope.launch{try{lab.importSpellLibrary(uri)}finally{importing=false}}
         }
     }
-    Text("A biblioteca privada aprovada fica no dispositivo. A voz do usuário é opcional.")
+    MagicGuidance("A biblioteca privada aprovada fica no dispositivo. A voz do usuário é opcional.")
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
             0 -> { OutlinedButton(enabled=!importing,onClick={picker.launch(arrayOf("application/zip","application/octet-stream"))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Importar biblioteca privada dos 62 feitiços")} }

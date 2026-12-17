@@ -135,9 +135,9 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")
-    Text("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
+    MagicGuidance("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
     if(link==null){
-        if(profiles.isEmpty())Text("Crie um perfil local antes de iniciar.")
+        if(profiles.isEmpty())MagicGuidance("Crie seu perfil mágico antes de entrar na arena.")
         MMBROptionGrid((profiles).toList()) { profile ->
             FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
@@ -155,7 +155,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         val caster=ble.caster
         DisposableEffect(participant){onDispose{ble.disconnect()}}
         AccessibleSectionTitle("Varinha do jogador local")
-        Text("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
+        MagicGuidance("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
         Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
         Text(ble.state)
         MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
@@ -168,7 +168,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
                     runCatching{WandBindingVault(context).read(address)}.getOrNull()?.takeIf{it.profileId==profile}
                 }
             }
-            if(binding==null)Text("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
+            if(binding==null)MagicGuidance("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
             else {
                 ParentPinPanel(caster,vault,participantGrant)
                 Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar movimentos")}
@@ -202,9 +202,9 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     NoticeText(status,revision=statusNotice.revision,persistent=busy||invitation.isNotEmpty())
     if(selected!=null){
         AccessibleSectionTitle("Ranking privado deste perfil")
-        if(rankingError)Text("Histórico protegido indisponível; nenhuma pontuação presumida.")
-        else if(scores.isEmpty())Text("Nenhum resultado confirmado neste perfil.")
+        if(rankingError)MagicGuidance("Histórico protegido indisponível; nenhuma pontuação presumida.")
+        else if(scores.isEmpty())MagicGuidance("Nenhum resultado confirmado neste perfil.")
         MMBROptionGrid(scores.toList()) { score -> Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints) }
-        Text("Chaves e histórico permanecem neste aparelho e não são exportados no backup. Não é ranking global.")
+        MagicGuidance("Chaves e histórico permanecem neste aparelho e não são exportados no backup. Não é ranking global.")
     }
 }

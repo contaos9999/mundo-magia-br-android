@@ -15,10 +15,10 @@ import br.com.mundomagia.domain.*
     FilterChip(selected=enabled,onClick={enabled=!enabled},label={Text("Incluir feitiços pessoais")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     val result=PersonalCatalogue.compose(enabled,profile.id,query,provided)
     if(!enabled){Text("Catálogo pessoal desativado.");return}
-    if(!result.available){Text("Catálogo pessoal indisponível; livro original permanece acessível.");return}
-    if(result.entries.isEmpty())Text("Nenhum feitiço pessoal para esta busca.")
+    if(!result.available){MagicGuidance("Catálogo pessoal indisponível; livro original permanece acessível.");return}
+    if(result.entries.isEmpty())MagicGuidance("Nenhum encantamento pessoal corresponde à busca. Tente outro nome ou limpe a pesquisa.")
     MMBROptionGrid(result.entries.toList()) { item ->
         Text(item.name,style=MaterialTheme.typography.titleMedium)
-        Text("Sequência: "+item.first.ptName()+" e "+item.second.ptName()+". Treino virtual, sem efeito físico.")
+        MagicGuidance("Sequência: "+item.first.ptName()+" e "+item.second.ptName()+". Treino virtual, sem efeito físico.")
     }
 }

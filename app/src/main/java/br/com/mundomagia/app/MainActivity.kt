@@ -176,11 +176,17 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             BackHandler(enabled = section != null) { goBack() }
             if(!selectionReady) {
                 MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
-                    Surface(Modifier.fillMaxSize()) { Text("Carregando perfil local...",modifier=Modifier.safeDrawingPadding().padding(16.dp)) }
+                    Surface(Modifier.fillMaxSize()) {
+                        Column(Modifier.safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                            MagicHomeHeader(::emergencyStop)
+                            MagicLoadingCard("Preparando sua jornada","Recuperando o perfil e as preferências salvas neste aparelho.")
+                        }
+                    }
                 }
             } else MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                 Surface(Modifier.fillMaxSize()) {
-                    MagicNoticeScope(selectedProfileId) {
+                    MagicNoticeScope(selectedProfileId,onEmergency=::emergencyStop,motionAllowed=featurePolicy().motion) {
+                    selectedProfileId?.let{id->MagicJourneyCelebrations(LocalDatabase.get(this@MainActivity),id)}
                     Column(
                         Modifier
                             .privateStarBackground()
@@ -204,11 +210,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             }
                         }
                         emergencyStatus?.let { message ->
-                            val critical=message.startsWith("Revogação da programação não confirmada")||
-                                message.startsWith("Programação revogada; encerramento")||
-                                message.startsWith("Troca de perfil recusada")
                             val displayedRevision=emergencyStatusNotice.revision
-                            NoticeText(message,revision=displayedRevision,critical=critical,onAcknowledged={if(emergencyStatusNotice.revision==displayedRevision)emergencyStatus=null})
+                            NoticeText(message,revision=displayedRevision,critical=true,onAcknowledged={if(emergencyStatusNotice.revision==displayedRevision)emergencyStatus=null})
                         }
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
                             speech::dismissOptionalVisual)
@@ -418,7 +421,7 @@ screenDestination = restorationNavDestination,
                                             }
                                             "diagnostics" -> {
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
-                                        Text("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
+                                        MagicGuidance("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
                                         MMBROptionGrid(listOf(0,1)) { action ->
                                             when(action) {
                                                 0 -> { Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")} }

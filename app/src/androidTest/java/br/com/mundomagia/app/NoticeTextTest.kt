@@ -29,12 +29,11 @@ class NoticeTextTest {
         compose.runOnIdle{message="Perfil salvo."}
         compose.onNodeWithText("Perfil salvo.").assertIsDisplayed()
     }
-    @Test fun securityWindowIsFirstAndFixedHeaderRemainsAccessible(){
+    @Test fun securityWindowIsFirstAndEmergencyRemainsReachableInsideDialog(){
         val first=NoticeState("");var message by first
         val security=NoticeState("");var warning by security
         var stopCount=0
-        compose.setContent{MaterialTheme{MagicNoticeScope("test"){Column(Modifier.fillMaxSize()){
-            AccessibleEmergencyStop{stopCount++}
+        compose.setContent{MaterialTheme{MagicNoticeScope("test",onEmergency={stopCount++}){Column(Modifier.fillMaxSize()){
             NoticeText(warning,revision=security.revision,critical=true)
             MagicNoticeViewport(Modifier.weight(1f).fillMaxWidth()){NoticeText(message,revision=first.revision)}
         }}}}

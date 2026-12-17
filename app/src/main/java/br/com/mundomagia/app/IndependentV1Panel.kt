@@ -235,7 +235,7 @@ import java.util.UUID
     ) {
     AccessibleCatalogueContent(AccessibleUI()){targetSize->
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
-    Text("Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
+    MagicGuidance("Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
@@ -249,7 +249,7 @@ import java.util.UUID
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
     Text("${visibleSpells.size} de ${SpellBook.entries.size} feitiços canônicos")
-    if(visibleSpells.isEmpty())Text("Nenhum feitiço encontrado com estes filtros.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(visibleSpells.isEmpty())MagicGuidance("Nenhum feitiço corresponde à sua busca. Use Todos para limpar os filtros ou procure outro encantamento.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
     fun closeArtwork(){
         onProfileChange();guideSpell=null;selectedArtworkId=null;restoreCatalogueScroll=true

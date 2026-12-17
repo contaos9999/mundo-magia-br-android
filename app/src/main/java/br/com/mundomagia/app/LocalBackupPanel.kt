@@ -54,7 +54,7 @@ import java.io.ByteArrayOutputStream
         if(!exporting){
             MMBRSectionCard("Modo de importação"){
                 FilterChip(selected=recoverMissing,enabled=!busy,onClick={recoverMissing=!recoverMissing},label={Text("Recuperar registros faltantes")})
-                if(recoverMissing)Text("Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
+                if(recoverMissing)MagicGuidance("Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
             }
         }
         OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)

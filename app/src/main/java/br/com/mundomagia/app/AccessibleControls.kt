@@ -76,6 +76,6 @@ internal data class AccessibleUI(val schemaVersion:Int=1,val minimumTargetDp:Int
 }
 @Composable internal fun AccessibleCatalogueContent(delivery:AccessibleUI?,content:@Composable (Dp)->Unit){
     if(delivery?.compatible()!=true){
-        Text("Catálogo acessível indisponível ou incompatível.")
+        MagicGuidance("Catálogo acessível indisponível ou incompatível.")
     }else content(delivery.minimumTargetDp.dp)
 }

@@ -12,22 +12,22 @@ import androidx.compose.ui.text.font.FontFamily
 
 /** Same production palette; centralized for virtual contrast verification. */
 internal fun essentialColorScheme() = darkColorScheme(
-    primary = Color(0xFFB89A58),
+    primary = Color(0xFFE2C17F),
     onPrimary = Color(0xFF010E1F),
     primaryContainer = Color(0xFF59471F),
     onPrimaryContainer = Color(0xFFFFE3A3),
-    secondary = Color(0xFFB7D4CE),
-    onSecondary = Color(0xFF122824),
-    secondaryContainer = Color(0xFF233B39),
-    onSecondaryContainer = Color(0xFFD9F1E9),
+    secondary = Color(0xFFB9D8E8),
+    onSecondary = Color(0xFF102638),
+    secondaryContainer = Color(0xFF20384B),
+    onSecondaryContainer = Color(0xFFE5F1F8),
     background = Color(0xFF010E1F),
     onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF17021F),
+    surface = Color(0xFF0B162A),
     onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF2B3243),
-    onSurfaceVariant = Color(0xFFE3D9DE),
-    outline = Color(0xFFACA3B0),
-    outlineVariant = Color(0xFF4B4657),
+    surfaceVariant = Color(0xFF182943),
+    onSurfaceVariant = Color(0xFFE9DFCE),
+    outline = Color(0xFFB89A58),
+    outlineVariant = Color(0xFF786541),
 )
 
 @Composable

@@ -68,9 +68,9 @@ import kotlinx.coroutines.CancellationException
     LaunchedEffect(practice){val active=practice;if(active!=null){delay(60000);if(practice===active){close();status="Tempo encerrado. Inicie novamente."}}}
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
     AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
-    Text("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
+    MagicGuidance("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
     Text("Etapas: "+progress+"/"+guide.size)
-    if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
+    if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
             0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }

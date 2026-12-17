@@ -65,7 +65,7 @@ import java.util.UUID
         navigate(if(page=="practice"||page=="edit") "detail" else "menu")
     }){Text("Voltar aos meus feitiços")}
     if(page=="menu"){
-        Text("Crie um feitiço ou escolha um dos seus feitiços salvos.")
+        MagicGuidance("Abra seu grimório: crie um encantamento ou pratique um feitiço da sua coleção.")
         if(ready&&!busy) RestorationFeatureGrid(
             listOf(RestorationFeature("create","Criar feitiço","personal_spells")) +
                 rows.map{RestorationFeature(it.id,it.name,artwork(it))},
@@ -75,13 +75,13 @@ import java.util.UUID
                 }else{selectedId=id;navigate("detail")}
             }
         )
-        if(ready&&rows.isEmpty())Text("Você ainda não possui feitiços pessoais.")
+        if(ready&&rows.isEmpty())MagicGuidance("Seu grimório pessoal está vazio. Crie seu primeiro feitiço para iniciar a coleção.")
     }
     if(page=="detail"&&selectedSpell!=null){
         AccessibleSectionTitle(selectedSpell.name)
         Text(selectedSpell.first.ptName()+" + "+selectedSpell.second.ptName())
         val valid=PersonalSpellRules.valid(selectedSpell,rows)
-        if(!valid)Text("Registro inativo por conflito com o catálogo. Edite com autorização do responsável.")
+        if(!valid)MagicGuidance("Registro inativo por conflito com o catálogo. Edite com autorização do responsável.")
         if(!busy&&removal==null) RestorationFeatureGrid(
             (if(valid) listOf(RestorationFeature("practice","Praticar feitiço","gesture")) else emptyList()) +
             listOf(RestorationFeature("edit","Editar feitiço","practice_settings"),
@@ -117,7 +117,7 @@ import java.util.UUID
             if(step>0) OutlinedButton(enabled=!busy,onClick={step--}){Text("Anterior")}
             Button(enabled=ready&&!busy&&(step!=0||name.trim().isNotEmpty())&&(step!=1||first!=second),onClick={step++}){Text("Continuar")}
         }
-        if(step==1&&first==second)Text("Escolha dois movimentos distintos.")
+        if(step==1&&first==second)MagicGuidance("Escolha dois movimentos distintos.")
     }
     if(step==3){
     MMBRSectionCard("Resumo do feitiço") {
@@ -154,13 +154,13 @@ import java.util.UUID
             })}
         }else{
             val e=current.spell.effect
-            Text(when(e){PersonalEffect.STAR->"Efeito demonstrado em texto: estrela virtual.";PersonalEffect.SHIELD->"Efeito demonstrado em texto: escudo virtual.";else->"Efeito demonstrado em texto: flor virtual."})
+            MagicPersonalEffectPreview(e,preview=true)
             OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
             Button(enabled=!busy&&pin.length==6,onClick={
                 val pass=pin.toCharArray();pin="";busy=true
                 scope.launch{try{
                     val saved=PersonalSpellStore.enroll(db,current,profile.id,vault,pass,SystemClock::elapsedRealtime){session==epoch&&practice===current&&authority.decisionForLocalContext(enrollmentContext)==PolicyDecision.LOCAL_ONLY}
-                    if(saved){reload();selectedId=current.spell.id;cancel();editing=null;name="";page="detail";status="Feitiço salvo neste perfil, com identificador estável."}else status="Registro recusado. Confira o PIN e os conflitos."
+                    if(saved){reload();selectedId=current.spell.id;cancel();editing=null;name="";page="detail";status="Seu feitiço foi inscrito no grimório pessoal. Ele está disponível em Meus feitiços."}else status="Registro recusado. Confira o PIN e os conflitos."
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Registro recusado; dados anteriores preservados."}finally{pass.fill('\u0000');busy=false}}
             }){Text("Autorizar e salvar feitiço")}
         }
@@ -169,7 +169,7 @@ import java.util.UUID
     }
     }
     removal?.let { target ->
-        AlertDialog(
+        MagicConfirmDialog(
             onDismissRequest = { if (!busy) cancel() },
             title = { Text("Excluir " + target.name) },
             text = {
@@ -214,7 +214,7 @@ import java.util.UUID
     if(page=="practice"&&ready&&selectedSpell!=null&&PersonalSpellRules.valid(selectedSpell,rows)){
         key(selectedSpell.id){SavedPersonalSpellPanel(profile.id,rows.filter{PersonalSpellRules.valid(it,rows)},speech,stopEpoch,onStopAll,authority,selectedSpell.id)}
     }
-    NoticeText(status,revision=statusNotice.revision,persistent=!ready||busy||practice!=null)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status in setOf("Carregando feitiços pessoais.","Crie um feitiço de treino.","Demonstre a sequência e autorize a alteração com o PIN.","Trace o primeiro gesto.","Gesto aceito. Siga a próxima guia."))
 }
 
 internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->"Estrela";PersonalEffect.SHIELD->"Escudo";PersonalEffect.FLOWER->"Flor"}

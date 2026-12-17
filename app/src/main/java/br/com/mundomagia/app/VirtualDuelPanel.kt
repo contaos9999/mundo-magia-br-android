@@ -44,8 +44,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
-    AccessibleSectionTitle("V4.0 — Arena virtual",large=true)
-    Text("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
+    AccessibleSectionTitle("Arena de duelos virtuais",large=true)
+    MagicGuidance("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
     FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     MMBROptionGrid((profiles.filter{it.id!=profile.id}).toList()) { p ->
         FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())

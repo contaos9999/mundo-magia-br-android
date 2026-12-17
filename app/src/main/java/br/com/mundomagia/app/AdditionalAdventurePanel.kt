@@ -53,7 +53,7 @@ import kotlinx.coroutines.*
         VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,gestureEnabled&&!busy&&!paused&&!n.complete,stopEpoch,onStart,minimum,authority,speech){id, security->spells[id]?.let{i->change(security){it.choose(i)}}}
         OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(paused)"Retomar" else "Pausar")}
         if (n.complete) {
-            Text("Missão concluída.")
+            MagicGuidance("Missão concluída.")
             if (onOpenScenes != null) {
                 OutlinedButton(enabled = !busy, onClick = {
                     val security = authority.securityContext()
@@ -65,5 +65,5 @@ import kotlinx.coroutines.*
             }
         }
     }
-    NoticeText(status,revision=statusNotice.revision,persistent=busy||run==null)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Missão carregada.")
 }

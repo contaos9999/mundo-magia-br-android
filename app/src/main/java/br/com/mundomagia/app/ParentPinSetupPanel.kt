@@ -29,7 +29,7 @@ import kotlinx.coroutines.*
     var replacementConfirmation by remember{mutableStateOf("")}
     val statusNotice=remember{NoticeState(if(enrolled)"PIN do responsável configurado." else "Configure o PIN antes de usar as funções protegidas.") };var status by statusNotice
     AccessibleSectionTitle("Controle do responsável",large=true)
-    Text("Cadastro inicial local, sem Bluetooth. O PIN nunca libera automaticamente uma ação ou equipamento.")
+    MagicGuidance("Cadastro inicial local, sem Bluetooth. O PIN nunca libera automaticamente uma ação ou equipamento.")
     AccessibleSectionTitle("Parada de emergência",large=false)
     Text("O ícone vermelho no canto superior direito encerra as sessões, interrompe os efeitos locais, revoga as autorizações e cancela as programações residenciais. O acionamento é imediato, sem PIN ou confirmação. Confira se os efeitos físicos cessaram: um comando já enviado a um equipamento pode não ser reversível.")
     if(!enrolled){
@@ -68,7 +68,7 @@ import kotlinx.coroutines.*
             OutlinedTextField(replacementConfirmation,{replacementConfirmation=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar novo PIN")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
                 keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeConfirmation"), shape = MMBRControlShape)
-            Text("A alteração exige o PIN atual e revoga as programações residenciais existentes.")
+            MagicGuidance("A alteração exige o PIN atual e revoga as programações residenciais existentes.")
             Button(enabled=!busy&&currentPin.length==6&&replacement.length==6&&replacementConfirmation.length==6,onClick={
                 if(currentPin==replacement){
                     status="O novo PIN deve ser diferente do PIN atual. Nenhuma alteração realizada."
@@ -104,7 +104,7 @@ import kotlinx.coroutines.*
         }
         MMBRSectionCard("Limite de áudio") {
         Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
-        Text("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
+        MagicGuidance("Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
         OutlinedButton(enabled=!busy&&!changing,onClick={
             audioEditing=!audioEditing;audioDraft=audioLimit;audioPin=""
         }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
@@ -132,6 +132,6 @@ import kotlinx.coroutines.*
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar limite de áudio")}
         }
     }
-    if(!changing)NoticeText(status,revision=statusNotice.revision,persistent=!enrolled||busy)
-    Text("Use o PIN em cada sessão ou operação protegida. Não há recuperação sem o PIN atual.")
+    if(!changing)NoticeText(status,revision=statusNotice.revision,persistent=busy)
+    MagicGuidance("Use o PIN em cada sessão ou operação protegida. Não há recuperação sem o PIN atual.")
 }

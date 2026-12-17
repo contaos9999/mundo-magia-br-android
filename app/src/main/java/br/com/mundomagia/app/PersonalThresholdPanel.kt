@@ -17,8 +17,8 @@ import br.com.mundomagia.domain.*
     val statusNotice=remember(profile.id){NoticeState("Colete exemplos deliberados, sem varinha.")};var status by statusNotice
     LaunchedEffect(profile.id){onChange(model)}
     Text("Personalização do reconhecimento na tela",style=MaterialTheme.typography.titleMedium)
-    Text("Modelo "+model.version+" · limiar "+(model.threshold*100).toInt()+"%. Amostras de treino e validação separadas; apenas o limiar é salvo. Não altera o driver físico.")
-    Text("Faça ao menos um exemplo de cada um dos seis gestos e seis negativos em cada conjunto. Negativo: desenhe algo que não deveria ser aceito. Não repita intencionalmente uma amostra.")
+    MagicGuidance("Modelo "+model.version+" · limiar "+(model.threshold*100).toInt()+"%. Amostras de treino e validação separadas; apenas o limiar é salvo. Não altera o driver físico.")
+    MagicGuidance("Faça ao menos um exemplo de cada um dos seis gestos e seis negativos em cada conjunto. Negativo: desenhe algo que não deveria ser aceito. Não repita intencionalmente uma amostra.")
     FilterChip(selected=validating,onClick={validating=!validating},label={Text(if(validating)"Coletando validação reservada" else "Coletando treino")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     FilterChip(selected=negative,onClick={negative=!negative},label={Text(if(negative)"Exemplo negativo" else "Exemplo positivo")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     MMBROptionGrid((LabGesture.entries).toList()) { g ->

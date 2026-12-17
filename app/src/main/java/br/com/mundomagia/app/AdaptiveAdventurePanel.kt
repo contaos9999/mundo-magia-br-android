@@ -16,8 +16,8 @@ import kotlinx.coroutines.CancellationException
     MMBRSectionCard("Treino recomendado") { Text(recommendation?.let{"Próximo treino sugerido: "+it.gesture.ptName()+". Acertos recentes: "+it.successes+"/"+it.sampleCount+"."} ?: "Histórico ainda indisponível.") }
     recommendation?.let{
         val guidance=LocalTutor.guidance(it.gesture)
-        Text(guidance)
+        MagicGuidance(guidance)
         if(speech!=null)OutlinedButton(enabled=speech.ttsReady,onClick={onStart();speech.speakText(guidance.take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir orientação do professor")}
     }
-    Text("Recomendação baseada no histórico local; não modifica o classificador físico.")
+    MagicGuidance("Recomendação baseada no histórico local; não modifica o classificador físico.")
 }

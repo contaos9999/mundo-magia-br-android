@@ -17,8 +17,8 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
         catch(e:CancellationException){throw e}catch(_:Exception){status="Perfis indisponíveis."}
     }
     AccessibleSectionTitle("Arena local sem servidor",large=true)
-    Text("Dois jogadores no mesmo aparelho, ou treino contra o guardião virtual. Não comprova identidade física de cada pessoa.")
-    NoticeText(status,revision=statusNotice.revision,persistent=profiles.isEmpty()||(chosen==null&&status=="Escolha o primeiro jogador."))
+    MagicGuidance("Dois jogadores no mesmo aparelho, ou treino contra o guardião virtual. Não comprova identidade física de cada pessoa.")
+    NoticeText(status,revision=statusNotice.revision,persistent=status=="Carregando perfis."||status=="Crie perfis em Perfis, livro e escola."||status=="Escolha o primeiro jogador.")
     MMBROptionGrid((profiles).toList()) { profile ->
         FilterChip(selected=profile.id==chosen,onClick={onStopAll();onSelectedProfile(profile.id);if(authority.securityContext().profileId==profile.id){chosen=profile.id;status="Primeiro jogador selecionado."}else{chosen=null;status="Troca de perfil recusada; nenhuma partida iniciada."}},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }

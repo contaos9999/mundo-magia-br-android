@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){active.set(false);pin="";pairingToken="";confirmOff=false}}
     DisposableEffect(Unit){onDispose{active.set(false);authority.revoke(panelGrant.getAndSet(null))}}
     AccessibleSectionTitle("Diagnóstico direto de Smart TV",large=true)
-    Text("Sem Home Assistant nesta consulta. Samsung: leitura de estado e desligamento experimental por token já pareado. LG e Android TV: somente confirmação de transporte TLS; pareamento e comandos ainda não disponíveis. O certificado precisa ser conferido por canal independente.")
+    MagicGuidance("Sem Home Assistant nesta consulta. Samsung: leitura de estado e desligamento experimental por token já pareado. LG e Android TV: somente confirmação de transporte TLS; pareamento e comandos ainda não disponíveis. O certificado precisa ser conferido por canal independente.")
     MMBROptionGrid((NativeTvBrand.entries).toList()) { v ->
         FilterChip(selected=brand==v,enabled=!busy,onClick={brand=v;fingerprint="";certificatePem="";pairingToken=""},label={Text(when(v){NativeTvBrand.SAMSUNG->"Samsung";NativeTvBrand.LG_WEBOS->"LG webOS";NativeTvBrand.ANDROID_TV->"Android / Google TV"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
@@ -45,10 +45,10 @@ import java.util.concurrent.atomic.AtomicReference
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Consulta não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');active.set(false);busy=false}}
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar diretamente, sem comando")}
     if(brand==NativeTvBrand.SAMSUNG){
-        Text("Samsung: desligamento direto experimental por token previamente autorizado; não usa alternância de energia. Sem wake ou pareamento neste incremento.")
+        MagicGuidance("Samsung: desligamento direto experimental por token previamente autorizado; não usa alternância de energia. Sem wake ou pareamento neste incremento.")
         OutlinedTextField(pairingToken,{pairingToken=it.filter{c->c in '0'..'9'}.take(64)},label={Text("Token Samsung existente (não salvo)")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
         OutlinedButton(enabled=!busy&&pairingToken.isNotBlank()&&pin.length==6,onClick={confirmOff=true}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar desligamento direto")}
-        if(confirmOff)AlertDialog(onDismissRequest={confirmOff=false},title={Text("Confirmar desligamento da TV própria")},text={Text("Envia no máximo uma tecla de desligamento. O estado pode permanecer incerto.")},
+        if(confirmOff)MagicConfirmDialog(onDismissRequest={confirmOff=false},title={Text("Confirmar desligamento da TV própria")},text={Text("Envia no máximo uma tecla de desligamento. O estado pode permanecer incerto.")},
             confirmButton={Button(onClick={
                 confirmOff=false
                 val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Endereço ou certificado inválido.";return@Button}

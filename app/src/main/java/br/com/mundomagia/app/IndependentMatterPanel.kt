@@ -177,7 +177,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Controlador indisponível ou comando não confirmado. Não repetir automaticamente."}finally{pass.fill('\u0000');authority.revoke(grant);grant=null;active.set(false);busy=false}}
     }
     AccessibleSectionTitle("Matter independente (controlador CHIP Linux)")
-    Text("Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
+    MagicGuidance("Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
     MMBRSectionCard("Controlador e autorização") {
     OutlinedTextField(origin,{origin=it.take(200);devices=emptyList();selected=null},label={Text("Origem HTTPS do controlador")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(token,{token=it.take(64)},label={Text("Chave autorizada de operação")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)

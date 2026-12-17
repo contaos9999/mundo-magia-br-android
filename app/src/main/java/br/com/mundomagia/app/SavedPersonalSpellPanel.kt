@@ -41,7 +41,7 @@ import kotlin.math.*
         if (attempt != null) { delay(GestureSpellSession.SESSION_MS); clear(); status = "Tempo de treino encerrado." }
     }
     AccessibleSectionTitle("Praticar feitiços pessoais salvos")
-    Text("Trace os dois movimentos. Efeito apenas virtual.")
+    MagicGuidance("Trace os dois movimentos. Efeito apenas virtual.")
     if(fixedSpellId==null) MMBROptionGrid(spells.toList()) { spell ->
         FilterChip(selected == spell.id, { selected = spell.id; clear() }, enabled = attempt == null, label = { Text(spell.name) })
     }
@@ -85,18 +85,6 @@ import kotlin.math.*
             TextButton(onClick = { clear(); status = "Prática encerrada." }) { Text("Cancelar prática") }
         }
     }
-    effect?.let{result->
-        val color=MaterialTheme.colorScheme.primary
-        val desc=when(result){PersonalEffect.STAR->"Estrela virtual";PersonalEffect.SHIELD->"Escudo virtual";PersonalEffect.FLOWER->"Flor virtual"}
-        Canvas(Modifier.fillMaxWidth().height(120.dp).semantics{contentDescription=desc}){
-            val radius=size.minDimension*.32f
-            when(result){
-                PersonalEffect.STAR->{val path=Path();for(i in 0..9){val a=i*PI/5-PI/2;val rr=if(i%2==0)radius else radius*.42f;val x=center.x+(cos(a)*rr).toFloat();val y=center.y+(sin(a)*rr).toFloat();if(i==0)path.moveTo(x,y)else path.lineTo(x,y)};path.close();drawPath(path,color)}
-                PersonalEffect.SHIELD->{drawCircle(color.copy(alpha=.25f),radius,center);drawCircle(color,radius,center,style=Stroke(4.dp.toPx()))}
-                PersonalEffect.FLOWER->{for(i in 0..5){val a=i*PI/3;drawCircle(color,radius*.45f,Offset(center.x+(cos(a)*radius*.7).toFloat(),center.y+(sin(a)*radius*.7).toFloat()))};drawCircle(color.copy(alpha=.7f),radius*.25f,center)}
-            }
-        }
-        Text(desc)
-    }
+    effect?.let{result->MagicPersonalEffectPreview(result,preview=false)}
     NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Sessão virtual iniciada.")
 }
