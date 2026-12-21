@@ -1,0 +1,120 @@
+name: V3T directed toolchain preflight
+on:
+  push:
+    branches: ['staging/v3t-residual-source-lab-219']
+    paths: ['.github/workflows/v3t-toolchain-preflight.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v3t-toolchain-preflight
+  cancel-in-progress: false
+jobs:
+  exact-build:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 283551d99bb409675b5c24bc47a6bb3d7792074b
+          persist-credentials: false
+      - name: Confirm exact public source
+        run: |
+          test "$(git rev-parse HEAD)" = 283551d99bb409675b5c24bc47a6bb3d7792074b
+          test "$(git rev-parse HEAD^{tree})" = fbfefd8c6cba109b8ed204305cff11d5485393bc
+          test -z "${MMB_NARRATION_DIR:-}${MMB_PRIVATE_SPELL_AUDIO_DIR:-}${MMB_V3P_EXTRA_ASSETS:-}"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Seed only hash-pinned KSP 2.3.11 from public Maven Central
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --version | grep -Fx 'Gradle 8.13'
+          seed="$RUNNER_TEMP/ksp-2.3.11"
+          mkdir "$seed"
+          python3 - "$seed" <<'PY'
+          import hashlib, pathlib, subprocess, sys
+          root=pathlib.Path(sys.argv[1])
+          pins={
+            "symbol-processing-gradle-plugin.pom":"c7bef317cf96ea74894b2738c20a50f75ecaffd382c1e37fec6728c5f5d4220d",
+            "symbol-processing-gradle-plugin.module":"93130c9a1a63e37a617621282e9f32034b91430346faa63fda4bfccd8745d46e",
+            "symbol-processing-gradle-plugin.jar":"8a00502695b7c44a190c12b9b54d6668724b7aa583f48f9657fab437fbcf8fb9",
+            "symbol-processing-common-deps.pom":"879ea43a71ebe3c23c5df8cf2fcfb6ac569bfc9d39fb46e29cf864f2fdf28af1",
+            "symbol-processing-common-deps.module":"1704f8b9009a92e448f63f4742630b1a99e8b8ce8339df85dbfc324e1d0008ec",
+            "symbol-processing-common-deps.jar":"30510a4364e02880ce2fbf0c4f0ef564dead3818eef4fc0500cbcee23fc362af",
+            "symbol-processing-api.pom":"2acd178df7ec7ac69e14a26c3d134b12a70dba8e942c8e2f6d112cdbac4ddd61",
+            "symbol-processing-api.module":"b26da6ac85651ec3a65f1cbe88bfd5877748000391667a2f3f7dc34c8923213e",
+            "symbol-processing-api.jar":"88819c9243629ee710c992d3efdc146dae31aafbb7d8029ce5d29d4fbd5d2326",
+            "symbol-processing-aa-embeddable.pom":"d23a0226c667b180deab02cb84b910e60f4937fe72c0f109f2a6f2aca5991fcd",
+            "symbol-processing-aa-embeddable.jar":"435b76802ab4e8d82055f80a156916b403b4ea12d003e53db5591fb7918dbc55",
+          }
+          for name,expected in pins.items():
+              artifact,ext=name.rsplit(".",1)
+              rel=f"com/google/devtools/ksp/{artifact}/2.3.11/{artifact}-2.3.11.{ext}"
+              dst=root/rel;dst.parent.mkdir(parents=True,exist_ok=True)
+              for host in ("repo.maven.apache.org","repo1.maven.org"):
+                  rc=subprocess.run(["curl","--fail","--silent","--show-error","--location","--proto","=https","--proto-redir","=https","--connect-timeout","15","--max-time","120","--output",str(dst),f"https://{host}/maven2/{rel}"]).returncode
+                  if rc==0:break
+              else:raise SystemExit("PUBLIC_KSP_DOWNLOAD_BLOCKED "+rel)
+              with dst.open("rb") as f: actual=hashlib.file_digest(f,"sha256").hexdigest()
+              if actual!=expected:raise SystemExit("KSP_HASH_MISMATCH "+rel+" "+actual)
+              print("KSP_SHA_MATCH",rel,actual,flush=True)
+          print("KSP_EXACT_11_OF_11_VERIFIED")
+          PY
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/v3t-ksp-pinned.gradle" <<'INIT'
+          def seed = new File(System.getenv("V3T_KSP_SEED"))
+          def restrictKsp = { repositories ->
+              repositories.exclusiveContent {
+                  forRepository {
+                      repositories.maven {
+                          name = "V3tVerifiedKsp"
+                          url = seed.toURI()
+                      }
+                  }
+                  filter {
+                      includeVersion("com.google.devtools.ksp", "symbol-processing-gradle-plugin", "2.3.11")
+                      includeVersion("com.google.devtools.ksp", "symbol-processing-common-deps", "2.3.11")
+                      includeVersion("com.google.devtools.ksp", "symbol-processing-api", "2.3.11")
+                      includeVersion("com.google.devtools.ksp", "symbol-processing-aa-embeddable", "2.3.11")
+                  }
+              }
+          }
+          gradle.beforeSettings { settings ->
+              restrictKsp(settings.pluginManagement.repositories)
+          }
+          gradle.settingsEvaluated { settings ->
+              restrictKsp(settings.dependencyResolutionManagement.repositories)
+          }
+          INIT
+          echo "V3T_KSP_SEED=$seed" >> "$GITHUB_ENV"
+      - name: Restore previously verified public PIN artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/contaos9999/mundo-magia-br-android/actions/artifacts/16625339599/zip > "$RUNNER_TEMP/pin.zip"
+          echo "3a2561c56a13cc8907e7db94b74667947a6582231dd919e6b00e98e157427282  $RUNNER_TEMP/pin.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/mmb-pin-native"
+          unzip -q "$RUNNER_TEMP/pin.zip" -d "$RUNNER_TEMP/mmb-pin-native"
+          python3 scripts/verify_pin_kdf.py "$RUNNER_TEMP/mmb-pin-native"
+          echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
+      - name: Compile source-only debug and instrumentation before launching any emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          test -s app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          git diff --exit-code
+          echo 'V3T_TOOLCHAIN_PREFLIGHT_PASS_SOURCE_ONLY_NO_TESTS'
