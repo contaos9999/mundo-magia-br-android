@@ -326,6 +326,26 @@ jobs:
           bash -n scripts/run_homeassistant_lab.sh
           git diff --check
           test "$(git diff --name-only | sort)" = "$(printf '%s\n' app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt scripts/run_homeassistant_lab.sh | sort)"
+      - name: Match the full confirmed adventure result instead of a truncated notice
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt")
+          s=p.read_text()
+          start=s.index("    @Test fun optionalAdventureSceneExecutesOnlyAfterValidPin()")
+          end=s.index("\n    @Test fun ",start+1)
+          block=s[start:end]
+          old='noticeRevealed("Cena confirmada", substring = true)'
+          new='noticeRevealed("Cena confirmada (1/1) | ${endpoint.entity}: estado confirmado | Não iniciadas: 0")'
+          assert block.count(old)==1
+          assert block.count('assertEquals("on", transport.read(endpoint))')==1
+          assert block.count('assertEquals("off", transport.read(endpoint))')==3
+          p.write_text(s[:start]+block.replace(old,new)+s[end:])
+          PY
+          git diff --check
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt scripts/run_homeassistant_lab.sh | sort)"
       - name: Enable KVM on disposable hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
