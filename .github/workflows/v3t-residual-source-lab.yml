@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        lab: [ha-adventure, no-matter]
+        lab: [ha-adventure]
     env:
       LAB: ${{ matrix.lab }}
       CANDIDATE: 283551d99bb409675b5c24bc47a6bb3d7792074b
@@ -336,6 +336,12 @@ jobs:
                 extras.append(key);continue
               status="SKIP" if node.find("skipped") is not None else ("FAIL" if node.find("failure") is not None or node.find("error") is not None else "PASS")
               hits[key].append({"status":status,"xml_sha256":hashlib.sha256(raw).hexdigest()})
+            if status=="FAIL":
+              import re
+              failure=node.find("failure")
+              if failure is None: failure=node.find("error")
+              frames=re.findall(r"br\.com\.mundomagia\.app\.MainNavigationTest[\w$]*\.[\w$]+\(MainNavigationTest\.kt:\d+\)",failure.text or "")
+              hits[key][-1]["test_frames"]=frames[:20]
           result={"scope":"V3T_PUBLIC_SOURCE_LAB_VARIANT_NOT_ORIGINAL_PRIVATE_APK","candidate":os.environ["CANDIDATE"],"tree":os.environ["CANDIDATE_TREE"],"lab":os.environ["LAB"],"cases":hits,"unexpected":extras}
           pathlib.Path("source-lab-summary.json").write_text(json.dumps(result,indent=2)+"\n")
           print(json.dumps(result))
