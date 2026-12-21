@@ -289,6 +289,43 @@ jobs:
           echo "a0182fde4637f732991825d465dce20fc4341b328c5f7eef0b18c941774b04a3  $file" | sha256sum -c -
           git diff --check
           printf 'V3T_TWO_TEST_ONLY_CORRECTION_VERIFIED\n'
+      - name: Add read-boundary diagnostic only for the remaining adventure test
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib
+          p=pathlib.Path("app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt")
+          s=p.read_text()
+          start=s.index("    @Test fun optionalAdventureSceneExecutesOnlyAfterValidPin()")
+          end=s.index("\n    @Test fun ", start+1)
+          block=s[start:end]
+          old="val transport = HomeAssistantTransport(credential, { true }, tls, null)"
+          new="""val transport = HomeAssistantTransport(credential, { true }, tls, null) { timing ->
+                      android.util.Log.i("MMBR_V3T_HA_READ", "method=${timing.method} outcome=${timing.outcome} http=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
+                  }"""
+          assert block.count(old)==1
+          p.write_text(s[:start]+block.replace(old,new)+s[end:])
+          q=pathlib.Path("scripts/run_homeassistant_lab.sh")
+          script=q.read_text()
+          old='exit "$status"\n'
+          new="""if [[ "${1:-}" == "--adventure-only" ]]; then
+            # No new device action: sanitized transport timing and host GET only.
+            adb logcat -d -v brief -s 'MMBR_V3T_HA_READ:I' '*:S' | grep -E 'method=GET outcome=[a-z_]+ http=(null|[0-9]+) elapsed_ms=[0-9]+ tcp_ms=(null|[0-9]+) tls_ms=(null|[0-9]+) headers_ms=(null|[0-9]+)$' || true
+            { printf 'ADVENTURE_HOST_GET ';
+              printf 'header = "Authorization: Bearer %s"\\n' "$(cat "$assets/mmb-ha-ci-token.txt")" |
+                curl --config - --silent --max-time 8 --cacert "$fixture/certificate.pem" --output /dev/null --write-out 'http=%{http_code} connect_s=%{time_connect} tls_s=%{time_appconnect} total_s=%{time_total}\\n' https://127.0.0.1:8444/api/states/light.mmb_fixture_light || true;
+              docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}} oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}}' "$container" || true;
+            }
+          fi
+          exit "$status"
+          """
+          assert script.count(old)==1
+          q.write_text(script.replace(old,new))
+          PY
+          bash -n scripts/run_homeassistant_lab.sh
+          git diff --check
+          test "$(git diff --name-only | sort)" = "$(printf '%s\n' app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt scripts/run_homeassistant_lab.sh | sort)"
       - name: Enable KVM on disposable hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
