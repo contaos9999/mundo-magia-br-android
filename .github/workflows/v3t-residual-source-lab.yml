@@ -1,0 +1,172 @@
+name: V3T residual source laboratory (no private media)
+on:
+  push:
+    branches: ['staging/v3t-residual-source-lab-219']
+    paths: ['.github/workflows/v3t-residual-source-lab.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: v3t-residual-source-lab-219
+  cancel-in-progress: false
+jobs:
+  selected:
+    if: github.repository == 'contaos9999/mundo-magia-br-android' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 58
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        lab: [ha-recovery, ha-schedule, ha-adventure, no-matter, matter-interop]
+    env:
+      LAB: ${{ matrix.lab }}
+      CANDIDATE: 283551d99bb409675b5c24bc47a6bb3d7792074b
+      CANDIDATE_TREE: fbfefd8c6cba109b8ed204305cff11d5485393bc
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 283551d99bb409675b5c24bc47a6bb3d7792074b
+          persist-credentials: false
+      - name: Verify exact public source and prohibit private material
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE"
+          test "$(git rev-parse HEAD^{tree})" = "$CANDIDATE_TREE"
+          test -z "${MMB_NARRATION_DIR:-}${MMB_PRIVATE_SPELL_AUDIO_DIR:-}${MMB_V3P_EXTRA_ASSETS:-}"
+          printf 'SOURCE_ONLY_EXACT_TREE=%s\nNO_PRIVATE_APK_OR_MEDIA\n' "$CANDIDATE_TREE"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Restore exact original public PIN native artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/contaos9999/mundo-magia-br-android/actions/artifacts/16625339599/zip > "$RUNNER_TEMP/pin.zip"
+          echo "3a2561c56a13cc8907e7db94b74667947a6582231dd919e6b00e98e157427282  $RUNNER_TEMP/pin.zip" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/mmb-pin-native"
+          unzip -q "$RUNNER_TEMP/pin.zip" -d "$RUNNER_TEMP/mmb-pin-native"
+          python3 scripts/verify_pin_kdf.py "$RUNNER_TEMP/mmb-pin-native"
+          echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
+      - name: Select only the scheduled-command residual (test harness only)
+        if: matrix.lab == 'ha-schedule'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'f29626f11158521e3b3d5f15bd74239233c53ed89a3414f8c270347a80e6221d  scripts/run_homeassistant_lab.sh' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("scripts/run_homeassistant_lab.sh")
+          s=p.read_text()
+          old="  --residential-safety-only)\n"
+          assert s.count(old)==1
+          new=("  --v3t-schedule-only)\n"
+               "    [[ $# == 1 ]] || exit 2\n"
+               "    tests+='#activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches'\n"
+               "    debug_fixture=true\n"
+               '    runner_args+=("-Pandroid.testInstrumentationRunnerArguments.mmbScheduleSafety=true")\n'
+               "    ;;\n")
+          p.write_text(s.replace(old,new+old))
+          PY
+          echo '9ea062a0865ecd72a47e20b21d0a36a8aa4b872181fb19f41f59ff2672f6ba8d  scripts/run_homeassistant_lab.sh' | sha256sum -c -
+          bash -n scripts/run_homeassistant_lab.sh
+          test "$(git diff --name-only)" = scripts/run_homeassistant_lab.sh
+      - name: Restore original public Matter SDK and lab JNI
+        if: matrix.lab == 'matter-interop'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for row in \
+            '16626685549 64bcc7569fac308e34527b5f446ca91a27ecfc78f8247931cfd4f50a6beac238 sdk-arm' \
+            '16626745671 770ff2cc5a546961ebf755b4f53d220a18b241ae5b934f801959b3969a9af2dd sdk-x64' \
+            '16626062830 558c9e1ad5cb75b177ab887564101a87d9e61d6f705c8f018de8b06961438952 mmb-matter-virtual-native'; do
+            read -r id digest dir <<< "$row"
+            gh api "repos/contaos9999/mundo-magia-br-android/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$dir.zip"
+            echo "$digest  $RUNNER_TEMP/$dir.zip" | sha256sum -c -
+            mkdir "$RUNNER_TEMP/$dir"
+            unzip -q "$RUNNER_TEMP/$dir.zip" -d "$RUNNER_TEMP/$dir"
+          done
+          python3 scripts/assemble_matter_android_sdk.py "$RUNNER_TEMP/sdk-arm" "$RUNNER_TEMP/sdk-x64" "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
+          (cd "$RUNNER_TEMP/mmb-matter"; sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP/mmb-matter-virtual-native"; sha256sum -c SHA256SUMS)
+      - name: Build missing pinned virtual software light
+        if: matrix.lab == 'matter-interop'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon python3-cryptography
+          sudo systemctl start dbus avahi-daemon
+          bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light"
+      - name: Enable KVM on disposable hosted runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run exactly selected laboratory method(s)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: >-
+            bash -euo pipefail -c 'case "$LAB" in
+            ha-recovery) bash scripts/run_homeassistant_lab.sh --post-f06-recovery-only ;;
+            ha-schedule) bash scripts/run_homeassistant_lab.sh --v3t-schedule-only ;;
+            ha-adventure) bash scripts/run_homeassistant_lab.sh --adventure-only ;;
+            no-matter) bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon "-Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable" ;;
+            matter-interop) bash scripts/run_matter_virtual_android.sh "$RUNNER_TEMP/mmb-matter" "$RUNNER_TEMP/mmb-virtual-light/chip-lighting-app" "$RUNNER_TEMP/mmb-virtual-light/chip-cert" "$RUNNER_TEMP/mmb-matter-virtual-native" ;;
+            *) exit 2 ;; esac'
+      - name: Classify exact methods without publishing raw logs or APKs
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os,json,hashlib,pathlib,xml.etree.ElementTree as ET
+          p="br.com.mundomagia.app."
+          ha=p+"HomeAssistantIntegrationTest#"
+          cases={
+            "ha-recovery":[ha+"gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant",ha+"realHomeAssistantRestrictsDiscoveryAndVerifiesAuthenticatedLightReadback",ha+"realHaCredentialVaultReopensAndAuthenticatesOnlyItsEntity",ha+"armedLumosAndNoxEachWriteOnceToRealHomeAssistant",p+"PersonalResidentialAssociationIntegrationTest#optInPersistedSpellDispatchesOneRealHaWriteAndRejectsChangedOrAbsentProvider"],
+            "ha-schedule":[ha+"activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches"],
+            "ha-adventure":[p+"MainNavigationTest#optionalAdventureSceneExecutesOnlyAfterValidPin"],
+            "no-matter":[p+"MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable"],
+            "matter-interop":[p+"NativeMatterVirtualInteropTest#commissionReadControlAndRemoveActualSoftwareLight"],
+          }[os.environ["LAB"]]
+          root=pathlib.Path("app/build/matter-virtual-lab/outputs/androidTest-results/connected" if os.environ["LAB"]=="matter-interop" else "app/build/outputs/androidTest-results/connected")
+          hits={c:[] for c in cases}; extras=[]
+          for f in sorted(root.rglob("TEST-*.xml")):
+            raw=f.read_bytes()
+            try: tree=ET.fromstring(raw)
+            except ET.ParseError: continue
+            for node in tree.iter("testcase"):
+              key=node.get("classname","")+"#"+node.get("name","")
+              if key not in hits:
+                extras.append(key);continue
+              status="SKIP" if node.find("skipped") is not None else ("FAIL" if node.find("failure") is not None or node.find("error") is not None else "PASS")
+              hits[key].append({"status":status,"xml_sha256":hashlib.sha256(raw).hexdigest()})
+          result={"scope":"V3T_PUBLIC_SOURCE_LAB_VARIANT_NOT_ORIGINAL_PRIVATE_APK","candidate":os.environ["CANDIDATE"],"tree":os.environ["CANDIDATE_TREE"],"lab":os.environ["LAB"],"cases":hits,"unexpected":extras}
+          pathlib.Path("source-lab-summary.json").write_text(json.dumps(result,indent=2)+"\n")
+          print(json.dumps(result))
+          assert not extras and all(len(v)==1 and v[0]["status"]=="PASS" for v in hits.values())
+          PY
+      - name: Preserve minimal source-lab evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3t-source-lab-${{ matrix.lab }}
+          path: source-lab-summary.json
+          retention-days: 7
+          if-no-files-found: error
