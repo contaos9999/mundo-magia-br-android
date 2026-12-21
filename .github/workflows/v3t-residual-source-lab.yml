@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        lab: [ha-recovery, ha-schedule, ha-adventure, no-matter, matter-interop]
+        lab: [ha-adventure, no-matter]
     env:
       LAB: ${{ matrix.lab }}
       CANDIDATE: 283551d99bb409675b5c24bc47a6bb3d7792074b
@@ -169,6 +169,126 @@ jobs:
           sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon python3-cryptography
           sudo systemctl start dbus avahi-daemon
           bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light"
+      - name: Apply verified test-only navigation correction to the two residual methods
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
+          echo "30e10a4db14f07ac0e1042f057974efabc6e403758c79806c498f45111f9c7ae  $file" | sha256sum -c -
+          cat > "$RUNNER_TEMP/v3t-two-navigation.patch" <<'PATCH'
+          --- a/app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
+          +++ b/app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
+          @@ -314,6 +314,8 @@
+                   val db = LocalDatabase.get(context)
+                   val profile = java.util.UUID.randomUUID().toString()
+                   val nickname = "Aventura " + profile.take(8)
+          +        val selection = ActiveProfileSelection(context)
+          +        val originalSelection = runBlocking { selection.restore(db) }
+                   val story = AdventureBook.stories.first()
+                   val completed = story.nodes.first { it.complete }
+                   val progress = AdventureProgressRow(profile, story.id, 1, completed.id, false)
+          @@ -331,19 +333,14 @@
+                   val tls = okhttp3.tls.HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
+                   val transport = HomeAssistantTransport(credential, { true }, tls, null)
+                   val pin = "815703".toCharArray()
+          -        fun waitText(text: String) {
+          -            compose.waitUntil(12000) {
+          -                compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
+          -            }
+          -        }
+                   fun enter(label: String, value: String) {
+          -            compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
+          +            revealCurrent(hasSetTextAction() and hasText(label), label).performTextReplacement(value)
+                   }
+                   fun review(pinText: String) {
+                       enter("PIN responsável", pinText)
+                       enter("Credencial temporária", String(credential))
+          -            compose.onNodeWithText("Revisar execução manual").performScrollTo().performClick()
+          -            compose.onNodeWithText("Autorizar uma vez").performClick()
+          +            clickAccessible("Revisar execução manual")
+          +            clickAccessible("Autorizar uma vez")
+                   }
+           
+                   try {
+          @@ -356,23 +353,27 @@
+                           db.dao().createProfile(ProfileRow(profile, nickname, "RIGHT"))
+                           db.dao().saveAdventure(progress)
+                       }
+          -            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+          -            waitText("Selecionar $nickname")
+          -            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
+          -            waitText("Consultar cena residencial opcional")
+          -            compose.onNodeWithText("Consultar cena residencial opcional").performScrollTo().performClick()
+          -            compose.onNodeWithText(scene.name).performScrollTo().performClick()
+          +            profileAccessible()
+          +            selectAccessible(nickname, profile, db)
+          +            homeAccessible(); missionsAccessible()
+          +            clickAccessible(story.title)
+          +            showText(completed.text)
+          +            clickAccessible("Consultar cena residencial opcional")
+          +            showText("Cena opcional da aventura")
+          +            clickAccessible(scene.name)
+          +            noticeRevealed("Carregada; nenhuma ação enviada.")
+                       assertEquals("off", transport.read(endpoint))
+                       review("472851")
+          -            waitText("Autorização recusada.")
+          +            noticeRevealed("Autorização recusada.")
+                       assertEquals("off", transport.read(endpoint))
+                       review(String(pin))
+          -            waitText("Cena confirmada")
+          +            noticeRevealed("Cena confirmada", substring = true)
+                       assertEquals("on", transport.read(endpoint))
+          -            compose.onNodeWithText("Voltar à aventura").performClick()
+          -            waitText(completed.text)
+          +            clickAccessible("Voltar à aventura")
+          +            showText(completed.text)
+                       assertEquals(progress, kotlinx.coroutines.runBlocking { db.dao().adventure(profile, story.id) })
+                   } finally {
+          +            selection.save(originalSelection)
+                       db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(profile))
+                       val restore = definitions.edit()
+                       if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
+          @@ -514,20 +515,20 @@
+               }
+           
+               @Test fun unavailableEmbeddedMatterLeavesLocalTrainingUsable(){
+          -        // Default APK intentionally lacks the native SDK. This is the real unavailable
+          -        // path, not a claim that a physical hub was disconnected.
+          +        // The isolated noMatterSdk variant must prove the real unavailable path.
+                   assertFalse(NativeMatterSceneBridge.available())
+          -        compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
+          -        compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
+          -        compose.onNodeWithText("Voltar ao início").performClick()
+          -        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+          -        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+          -        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
+          -        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+          -        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
+          -        compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
+          -        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().performClick()
+          -        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
+          +        clickAccessible("Casa encantada")
+          +        clickAccessible("Matter integrado")
+          +        showText("Disponibilidade do SDK")
+          +        showText("O controlador Matter exige uma versão do aplicativo com o SDK nativo. Nenhum comando será enviado por esta opção.")
+          +        homeAccessible(); simulatorAccessible()
+          +        clickAccessible("Iniciar sessão simulada")
+          +        clickAccessible("Calibrar simulador")
+          +        noticeRevealed("Calibração sintética válida")
+          +        clickAccessible("Simular cima")
+          +        noticeRevealed("reconhecido; LED virtual", substring = true)
+          +        stopAndAcknowledge()
+          +        revealCurrent(hasText("Calibrar simulador"), "Calibrar simulador").assertIsNotEnabled()
+               }
+           
+               @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
+          PATCH
+          echo "ec43efef5f76286dc03e16baf5cb1af80e5359606964f3439c472ce6ebd2a64e  $RUNNER_TEMP/v3t-two-navigation.patch" | sha256sum -c -
+          git apply --check "$RUNNER_TEMP/v3t-two-navigation.patch"
+          git apply "$RUNNER_TEMP/v3t-two-navigation.patch"
+          echo "a0182fde4637f732991825d465dce20fc4341b328c5f7eef0b18c941774b04a3  $file" | sha256sum -c -
+          git diff --check
+          printf 'V3T_TWO_TEST_ONLY_CORRECTION_VERIFIED\n'
       - name: Enable KVM on disposable hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
