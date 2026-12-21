@@ -2,6 +2,12 @@ package br.com.mundomagia.app
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,13 +39,14 @@ import java.util.UUID
     val statusNotice=remember{NoticeState("Carregando perfis locais") };var status by statusNotice
     var attempts by remember{mutableStateOf(0)}
     var successes by remember{mutableStateOf(0)}
-    var query by remember{mutableStateOf("")}
-    var selectedArtworkId by remember { mutableStateOf<String?>(null) }
-    var catalogueReturnScroll by remember { mutableStateOf(0) }
-    var restoreCatalogueScroll by remember { mutableStateOf(false) }
-    var difficulty by remember{mutableStateOf<Difficulty?>(null)}
+    var query by rememberSaveable{mutableStateOf("")}
+    var selectedArtworkId by rememberSaveable { mutableStateOf<String?>(null) }
+    var catalogueReturnScroll by rememberSaveable { mutableStateOf(0) }
+    var restoreCatalogueScroll by rememberSaveable { mutableStateOf(false) }
+    var difficulty by rememberSaveable{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}
-    var favoritesOnly by remember{mutableStateOf(false)}
+    var favoritesOnly by rememberSaveable{mutableStateOf(false)}
+    val catalogueGridState=rememberLazyGridState()
     var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
     var threshold by remember(context,active?.id){
@@ -79,7 +86,7 @@ import java.util.UUID
                 house = it.house
             }
             ready = true
-            status = active?.let { "Perfil ativo: " + it.nickname } ?: "Escolha ou crie um perfil."
+            status = if(active!=null) "" else "Escolha ou crie um perfil."
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -113,15 +120,20 @@ import java.util.UUID
         FilterChip(selected=!left,onClick={left=false},enabled=ready&&!busy,label={Text("Destro")})
         FilterChip(selected=left,onClick={left=true},enabled=ready&&!busy,label={Text("Canhoto")})
     }
-    ProfileHousePicker(house,ready&&!busy){house=it}
+    ProfileHousePicker(house,ready&&!busy){selected->
+        if(house!=selected&&validProfileHouse(selected)){
+            house=selected
+            speech.playHouseSelection(authority.securityContext())
+        }
+    }
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&house.isNotEmpty()&&validProfileHouse(house)&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
         val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
         val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT",house)
         val security=authority.securityContext()
-        scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname=row.nickname;house=row.house;status="Perfil criado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
+        scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname=row.nickname;house=row.house;status=if(active?.id==row.id)"Perfil criado e ativo: "+row.nickname else "Perfil criado; ativação não confirmada."}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
     }){Text(if(active==null)"Criar perfil" else "Criar outro perfil")}
     MMBROptionGrid(profiles.toList()) { p -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
-        busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";house=p.house;status="Perfil ativo: "+p.nickname}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
+        busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";house=p.house;status=""}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
     }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
     }
     }
@@ -273,21 +285,18 @@ import java.util.UUID
         val catalogueFontScale=androidx.compose.ui.platform.LocalDensity.current.fontScale
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val catalogueColumns=if(maxWidth<300.dp||catalogueFontScale>=1.35f)1 else 2
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            visibleSpells.chunked(catalogueColumns).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { spell ->
-                        key(spell.id) {
-                            RestorationSpellArtwork(spell.name, Modifier.weight(1f)) {
-                                onProfileChange()
-                                guideSpell = null
-                                catalogueReturnScroll=bookScroll?.value?:0
-                                selectedArtworkId = spell.id
-                                bookScroll?.let{scroll->scope.launch{scroll.scrollTo(0)}}
-                            }
-                        }
-                    }
-                    if (pair.size < catalogueColumns) Spacer(Modifier.weight(1f))
+        // A bounded lazy viewport avoids composing and decoding all 62 cards at once.
+        val viewport=(LocalConfiguration.current.screenHeightDp.dp*.58f).coerceIn(240.dp,620.dp)
+        LazyVerticalGrid(columns=GridCells.Fixed(catalogueColumns),state=catalogueGridState,
+            modifier=Modifier.fillMaxWidth().height(viewport).testTag("catalogueLazyGrid"),
+            verticalArrangement=Arrangement.spacedBy(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            items(visibleSpells,key={it.id}){spell->
+                RestorationSpellArtwork(spell.name, Modifier.fillMaxWidth()) {
+                    onProfileChange()
+                    guideSpell=null
+                    catalogueReturnScroll=bookScroll?.value?:0
+                    selectedArtworkId=spell.id
+                    bookScroll?.let{scroll->scope.launch{scroll.scrollTo(0)}}
                 }
             }
         }
@@ -304,6 +313,17 @@ import java.util.UUID
         MMBRSectionCard("Áudio e mídias do feitiço") {
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize).testTag("catalogueExplanation-"+spell.id),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
+        val alternatives=V3kAudioCatalogue.alternatives(spell.id)
+        if(alternatives.isNotEmpty()){
+            Text("Gravações alternativas opcionais")
+            alternatives.forEachIndexed{index,entry->
+                OutlinedButton(modifier=Modifier.heightIn(min=targetSize).testTag("v3kAlternative-"+entry.number),
+                    enabled=speech.spellAudioEnabled&&!speech.speaking,
+                    onClick={speech.previewCatalogueAlternative(entry,authority.securityContext())}){
+                    Text("Ouvir alternativa "+(index+1))
+                }
+            }
+        }
         if(onOpenSpellMedia!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onOpenSpellMedia(spell.id)}){Text("Ver mídias opcionais de "+spell.name)}
         }
         val profile=active

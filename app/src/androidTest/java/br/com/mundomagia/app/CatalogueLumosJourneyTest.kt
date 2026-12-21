@@ -62,10 +62,10 @@ class CatalogueLumosJourneyTest {
             compose.runOnIdle{speech.applyPreferences(LocalPreferences(sound=false))}
             click("Iniciar prática do feitiço")
             journey.stroke(up=false,description="Área de treino simulado. Gesto cima")
-            compose.onNodeWithText("Traçado não aceito. Repita esta etapa, sem perder as anteriores.").performScrollTo().assertIsDisplayed()
+            journey.acknowledge("Traçado não aceito. Repita esta etapa, sem perder as anteriores.")
             assertEquals(0,count())
             journey.stroke(up=true,description="Área de treino simulado. Gesto cima")
-            compose.waitUntil(10000){compose.onAllNodesWithText("Sequência virtual concluída. Progresso registrado. Nenhum efeito físico.").fetchSemanticsNodes().isNotEmpty()}
+            journey.acknowledge("Sequência virtual concluída. Progresso registrado. Nenhum efeito físico.")
             val rows=runBlocking{db.dao().allAttempts()}
             assertEquals(1,rows.size)
             assertEquals(first.id,rows.single().profileId)
@@ -78,10 +78,26 @@ class CatalogueLumosJourneyTest {
             assertFalse(runBlocking{ProfileSnapshots.recordGuideAuthorized(db,saved,id,authority,security)})
             assertFalse(runBlocking{ProfileSnapshots.recordGuideAuthorized(db,saved,UUID.randomUUID().toString(),authority,security)})
             assertEquals(1,count())
-            click("Alternativa por botões (sem reconhecimento)")
-            click("Iniciar prática do feitiço")
+            // The previous result dialog has its own window. Wait for the
+            // activity to regain focus before changing the input mode.
+            journey.awaitActivityFocus()
+            val alternative=compose.onNodeWithText("Alternativa por botões (sem reconhecimento)")
+            alternative.performScrollTo().assertIsEnabled().performClick().assertIsSelected()
+            val start=compose.onNodeWithText("Iniciar prática do feitiço")
+            // A successful gesture publishes an optional visual even with sound
+            // muted. This isolated panel has no visual host; allow its real
+            // 15-second safety timeout to clear before the next practice.
+            compose.waitUntil(22000){
+                runCatching{compose.onAllNodes(hasText("Iniciar prática do feitiço") and isEnabled()).fetchSemanticsNodes().size==1}.getOrDefault(false)
+            }
+            start.performScrollTo().assertIsEnabled().performClick()
+            compose.waitUntil(10000){
+                runCatching{compose.onAllNodesWithText("Próxima etapa: cima").fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
+            }
+            compose.onNodeWithText("Próxima etapa: cima").performScrollTo().assertIsDisplayed()
+            journey.awaitActivityFocus()
             click("Escolher cima")
-            compose.onNodeWithText("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.").performScrollTo().assertIsDisplayed()
+            journey.acknowledge("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.")
             assertEquals(1,count())
             compose.runOnIdle{stop()}
             assertFalse(runBlocking{ProfileSnapshots.recordGuideAuthorized(db,saved,id,authority,security)})

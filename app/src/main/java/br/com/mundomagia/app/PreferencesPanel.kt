@@ -11,7 +11,9 @@ import br.com.mundomagia.domain.*
     AccessibleSectionTitle("Configurações locais",large=true)
     MMBRSectionCard("Idioma, áudio e movimento") {
     Text("Idioma: Português (Brasil)")
-    AccessibleCheckbox("Som do simulador e narração local",value.sound,enabled,{onChange(value.copy(sound=it))},Modifier.testTag("localPreferenceSound"))
+    AccessibleCheckbox("Áudio geral",value.sound,enabled,{onChange(value.copy(sound=it))},Modifier.testTag("localPreferenceSound"))
+    AccessibleCheckbox("Narrações e explicações",value.narrationSound,enabled&&value.sound,{onChange(value.copy(narrationSound=it))},Modifier.testTag("localPreferenceNarration"))
+    AccessibleCheckbox("Sons e pronúncias dos feitiços",value.spellSound,enabled&&value.sound,{onChange(value.copy(spellSound=it))},Modifier.testTag("localPreferenceSpellAudio"))
     AccessibleCheckbox("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas",value.reducedMotion,enabled,{onChange(value.copy(reducedMotion=it))},Modifier.testTag("localPreferenceReducedMotion"))
     }
     MMBRSectionCard("Reconhecimento gestual") {

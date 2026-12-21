@@ -9,7 +9,7 @@ import kotlinx.coroutines.*
     val context=LocalContext.current;val scope=rememberCoroutineScope();val dao=db.dao()
     val journey=remember(profile.id){context.getSharedPreferences("journey_"+profile.id,android.content.Context.MODE_PRIVATE)}
     var story by remember(profile.id,initialStoryId) {
-        val previous=runCatching{journey.getString("last_story",null)}.getOrNull()
+        val previous=runCatching{journey.getString("last_story",null)?:PortableExperienceStore(context).read("journey/"+profile.id)}.getOrNull()
         mutableStateOf(AdventureBook.stories.firstOrNull { it.id == initialStoryId }
             ?:AdventureBook.stories.firstOrNull { it.id == previous } ?: AdventureBook.stories.first())
     }

@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
     var confirmation by remember{mutableStateOf("")}
     var destination by remember{mutableStateOf<Uri?>(null)}
     var exporting by remember{mutableStateOf(false)}
+    var portable by remember{mutableStateOf(false)}
     var recoverMissing by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     val messageNotice=remember{NoticeState("Nenhum backup realizado.") };var message by messageNotice
@@ -39,10 +40,15 @@ import java.io.ByteArrayOutputStream
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
     MagicGuidance("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
+    MMBRSectionCard("Tipo de arquivo"){
+        AccessibleRadio("Progresso e perfis (.mmb)",!portable,!busy&&destination==null,{portable=false})
+        AccessibleRadio("Preferências portáteis (.mme)",portable,!busy&&destination==null,{portable=true})
+        if(portable)MagicGuidance("Complemento cifrado: áudio, acessibilidade, perfil ativo, modelo de sensibilidade, última aventura, mídia/Patrono, cenas somente virtuais e resumos históricos LAN sem chaves. Importe os perfis primeiro. Divergências recusam o complemento inteiro; as configurações atuais não serão substituídas. Reabra o aplicativo após importar.")
+    }
     MMBRSectionCard("Exportação e restauração") {
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
-        try{create.launch("mundo-magia.mmb")}catch(_:Exception){busy=false;message="Seletor indisponível"}
+        try{create.launch(if(portable)"mundo-magia-preferencias.mme" else "mundo-magia.mmb")}catch(_:Exception){busy=false;message="Seletor indisponível"}
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Escolher destino do backup")}
     OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
         onStart();destination=null;password="";confirmation="";busy=true
@@ -51,7 +57,7 @@ import java.io.ByteArrayOutputStream
     }
     if(destination!=null){
         MMBRSectionCard("Senha do arquivo") {
-        if(!exporting){
+        if(!exporting&&!portable){
             MMBRSectionCard("Modo de importação"){
                 FilterChip(selected=recoverMissing,enabled=!busy,onClick={recoverMissing=!recoverMissing},label={Text("Recuperar registros faltantes")})
                 if(recoverMissing)MagicGuidance("Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
@@ -63,7 +69,8 @@ import java.io.ByteArrayOutputStream
         Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy&&password.length>=12&&(!exporting||password==confirmation),onClick={
             val uri=destination?:return@Button
             val export=exporting
-            val recovery=!export&&recoverMissing
+            val portableMode=portable
+            val recovery=!export&&!portableMode&&recoverMissing
             val pass=password.toCharArray()
             password="";confirmation="";destination=null;busy=true
             onStart()
@@ -74,8 +81,11 @@ import java.io.ByteArrayOutputStream
                     if(export){
                         withContext(Dispatchers.IO){
                             check(permitted())
-                            check(LocalUpgrade.migrateAuthorized(context,db,ProfilePracticeStore(context),authority,security))
-                            val encrypted=checkNotNull(LocalBackup.exportAuthorized(db,pass,authority,security))
+                            val encrypted=if(portableMode)PortableExperienceArchive.export(context,db,pass,::permitted)
+                            else {
+                                check(LocalUpgrade.migrateAuthorized(context,db,ProfilePracticeStore(context),authority,security))
+                                checkNotNull(LocalBackup.exportAuthorized(db,pass,authority,security))
+                            }
                             try{
                                 check(permitted())
                                 context.contentResolver.openOutputStream(uri,"wt")?.use{
@@ -84,7 +94,7 @@ import java.io.ByteArrayOutputStream
                                 check(permitted())
                             }finally{encrypted.fill(0)}
                         }
-                        message="Backup cifrado salvo. Guarde a senha separadamente."
+                        message=if(portableMode)"Preferências cifradas salvas. Guarde junto ao backup de progresso, com a senha separada." else "Backup cifrado salvo. Guarde a senha separadamente."
                     }else{
                         val count=withContext(Dispatchers.IO){
                             check(permitted())
@@ -94,15 +104,18 @@ import java.io.ByteArrayOutputStream
                                     out.toByteArray()
                                 }finally{buf.fill(0)}
                             }?:error("Arquivo indisponível")
-                            try{checkNotNull(LocalBackup.restoreAuthorized(db,encrypted,pass,authority,security,recoverMissing=recovery))}finally{encrypted.fill(0)}
+                            try{if(portableMode)PortableExperienceArchive.restore(context,db,encrypted,pass,::permitted) else checkNotNull(LocalBackup.restoreAuthorized(db,encrypted,pass,authority,security,recoverMissing=recovery))}finally{encrypted.fill(0)}
                         }
-                        onRestored();message=if(recovery)"Recuperação concluída: $count perfis conferidos, sem substituir dados existentes." else "Importados "+count+" perfis, sem substituir os existentes."
+                        if(portableMode)message="Preferências portáteis conferidas: $count registros. Reabra o aplicativo para carregar as opções ausentes. Nenhuma sessão ou ranking foi reativado."
+                        else{
+                            onRestored();message=if(recovery)"Recuperação concluída: $count perfis conferidos, sem substituir dados existentes." else "Importados "+count+" perfis, sem substituir os existentes."
+                        }
                     }
                 }catch(e:CancellationException){throw e}catch(_:Exception){
                     message=if(export)"Exportação não confirmada. Confira o arquivo de destino." else "Importação recusada: contexto, senha, integridade, versão ou conflito."
                 }finally{pass.fill('\u0000');busy=false}
             }
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(exporting)"Exportar backup protegido" else if(recoverMissing)"Recuperar registros faltantes" else "Importar perfis sem sobrescrever")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(exporting)"Exportar backup protegido" else if(portable)"Importar preferências ausentes" else if(recoverMissing)"Recuperar registros faltantes" else "Importar perfis sem sobrescrever")}
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar backup")}
     }
     NoticeText(message,revision=messageNotice.revision,persistent=destination!=null||busy)

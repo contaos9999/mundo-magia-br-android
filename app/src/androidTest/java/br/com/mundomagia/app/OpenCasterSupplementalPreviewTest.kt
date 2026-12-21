@@ -50,14 +50,22 @@ class OpenCasterSupplementalPreviewTest {
         var dismissed: Long? = null
         compose.setContent {
             MaterialTheme {
-                OpenCasterAutomaticFeedback(cue.value, authority, false) {
-                    dismissed = it
-                    cue.value = null
-                }
+                androidx.compose.material3.Text("MMBR_TEST_HOST")
+                OpenCasterAutomaticFeedback(
+                    cue.value, authority, false,
+                    onDismiss = {
+                        dismissed = it
+                        cue.value = null
+                    },
+                    onEmergencyStop = {
+                        error("Unexpected emergency stop")
+                    }
+                )
             }
         }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(7L, dismissed) }
+        assertEquals(1, compose.onAllNodesWithText("MMBR_TEST_HOST").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodesWithText("Dispensar vídeo").fetchSemanticsNodes().isEmpty())
     }
 
@@ -69,6 +77,7 @@ class OpenCasterSupplementalPreviewTest {
         var dismissed: Int? = null
         compose.setContent {
             MaterialTheme {
+                androidx.compose.material3.Text("MMBR_TEST_HOST")
                 OpenCasterPracticeMishapFeedback(cue.value, security, authority, false, { true }) {
                     dismissed = it
                     cue.value = null
@@ -77,6 +86,7 @@ class OpenCasterSupplementalPreviewTest {
         }
         compose.waitForIdle()
         compose.runOnIdle { assertEquals(1, dismissed) }
+        assertEquals(1, compose.onAllNodesWithText("MMBR_TEST_HOST").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodesWithText("Dispensar vídeo da tentativa").fetchSemanticsNodes().isEmpty())
     }
 }
