@@ -69,6 +69,16 @@ import kotlinx.coroutines.CancellationException
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
     AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
     MagicGuidance("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
+    var preview by remember(spell.id,profileId){mutableStateOf(false)}
+    var previewStep by remember(spell.id,profileId){mutableIntStateOf(0)}
+    if(practice==null&&!saving){
+        OutlinedButton(onClick={preview=!preview}){Text(if(preview) "Fechar demonstração" else "Demonstrar movimento")}
+        if(preview){
+            MagicGuidance("Etapa ${previewStep+1}/${guide.size}. Referência virtual; para a varinha física, use o modelo IMU calibrado.")
+            TouchTrainingPad(guide[previewStep],false,{}, {},interactive=true,motionAllowed=motionAllowed)
+            OutlinedButton(onClick={previewStep=(previewStep+1)%guide.size}){Text("Próxima etapa / repetir")}
+        }
+    }
     MagicProgressTrack("Etapas: "+progress+"/"+guide.size,progress,guide.size)
     if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
@@ -114,7 +124,7 @@ import kotlinx.coroutines.CancellationException
                         CataloguePracticeResult.CLOSED->{close();"Sessão encerrada."}
                     }
                 }
-            })
+            },interactive=true,motionAllowed=motionAllowed)
         }
         if(expected!=null&&active.input==CatalogueInput.STEP_CHOICE){
             MagicGuidance("Próxima etapa: "+expected.ptName())

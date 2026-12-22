@@ -166,7 +166,79 @@ import java.util.Locale
             calibration = null
             message = "Exemplo rejeitado. Refaça a calibração antes de reconhecer novos movimentos."
         }
-        else {val e=PhysicalExample(label,f);if(reserve)validation=validation+e else training=training+e;message="Exemplo registrado em memória. Classificação atual: "+(model?.let{PhysicalTemplateLearning.classify(it,f)?.ptName()}?:"desconhecida")}
+        else {
+            if (!lab.gestureLinkActive(selected.id, connection)) {
+                message = "Sessão física indisponível."
+                return@Button
+            }
+
+            // Diagnostic only. Never grants physical authorization.
+            val target = label
+            val previousTraining = training
+            val compatible = model?.takeIf {
+                it.compatibleWith(reference)
+            }
+
+            val quality = target?.let { gesture ->
+                compatible?.templates?.get(gesture)?.let {
+                    MotionQualityEvaluator.evaluate(f,it)
+                }
+            }
+
+            val references = previousTraining
+                .filter { it.label != null && it.feature != f }
+                .distinctBy { it.feature }
+                .groupBy { it.label!! }
+                .values
+                .filter { it.size >= 3 }
+                .flatMap { rows ->
+                    rows.takeLast(20).map {
+                        AdaptivePhysicalRecognizer.Reference(
+                            it.label!!.id,it.feature
+                        )
+                    }
+                }
+
+            val adaptive = if (
+                batchCalibration?.accepts(reference) == true &&
+                references.map { it.spellId }.distinct().size ==
+                    LabGesture.entries.size
+            ) {
+                AdaptivePhysicalRecognizer.recognize(
+                    f,references,0.12,0.04
+                )
+            } else null
+
+            val e = PhysicalExample(label,f)
+            if (reserve) validation = validation+e
+            else training = training+e
+
+            val feedback = mutableListOf(
+                "Exemplo registrado em memória.",
+                "Classificação atual: "+
+                    (model?.let {
+                        PhysicalTemplateLearning.classify(it,f)?.ptName()
+                    } ?: "desconhecida")
+            )
+
+            quality?.let {
+                feedback += "Tutor físico experimental:"
+                feedback += "Similaridade: "+it.similarity+"%"
+                feedback += "Correspondência direcional: "+it.direction+"%"
+                feedback += "Distribuição dos eixos: "+it.axisDistribution+"%"
+                feedback += "Regularidade: "+it.regularity+"%"
+                feedback += it.guidance
+            }
+
+            adaptive?.let {
+                val recognized = LabGesture.entries
+                    .firstOrNull { g -> g.id == it.spellId }
+                feedback += "Reconhecimento adaptativo experimental: "+
+                    (recognized?.ptName() ?: it.reason)
+            }
+
+            message = feedback.joinToString("\n")
+        }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Concluir exemplo")}
     OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Descartar exemplo")}
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))

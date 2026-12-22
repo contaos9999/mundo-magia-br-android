@@ -1,0 +1,112 @@
+{
+  "version": "V3U",
+  "base_head": "163686842fe30a0b258291b4f150b447606acbd0",
+  "state": "PARTIAL_VALIDATION",
+  "confirmed_unit_tests": {
+    "AdaptivePhysicalRecognizer": 7,
+    "AdaptiveCalibration": 9,
+    "MotionQualityEvaluator": 7
+  },
+  "dtw": "BUILD_PASS_COUNT_UNCONFIRMED",
+  "tutor_compile": "PASS",
+  "tutor_functional": "PENDING",
+  "hardware_validation": "PENDING",
+  "files": [
+    {
+      "path": "app/src/main/java/br/com/mundomagia/app/CataloguePracticePanel.kt",
+      "sha256": "a8af7f860890f20e1ef0264477333bfe8b81bfdd6a3613d80ab4d724cd4e0903"
+    },
+    {
+      "path": "app/src/main/java/br/com/mundomagia/app/PhysicalLearningPanel.kt",
+      "sha256": "80b483d490be0ff02379f67b2e55b968f496b870acbce32ba530708d33d92968"
+    },
+    {
+      "path": "app/src/main/java/br/com/mundomagia/app/TouchTrainingPad.kt",
+      "sha256": "3a21b346b01af8c74d21789a830b731ec867ab34eeb4cb3f1ba8cbaf98d0eee8"
+    },
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/AdaptiveCalibration.kt",
+      "sha256": "2ac833cd15d03e12983c3194396abab38aaf042ed37a0fac7daf8daf51fcd38c"
+    },
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/AdaptivePhysicalDtw.kt",
+      "sha256": "1fb2aa50a54785ab0e9d07bc2f223f799f3d83b478b0031944c86cbcd7aa443d"
+    },
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/AdaptivePhysicalRecognizer.kt",
+      "sha256": "706ae98c66f9d3d0535091854997f09084d48ec1a855bc75caa105b492d99db2"
+    },
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/ImuSensorFusion.kt",
+      "sha256": "f0147db0e316e9bcc48af2af28eba8192d20c0cce16eaea5ed51bf99e3fb868f"
+    },
+    {
+      "path": "core/domain/src/main/kotlin/br/com/mundomagia/domain/MotionQualityEvaluator.kt",
+      "sha256": "dfc0bab2df71609b6561a56de11b78667fe140678fb8278edab584ffed2584bf"
+    },
+    {
+      "path": "core/domain/src/test/kotlin/br/com/mundomagia/domain/AdaptiveCalibrationTest.kt",
+      "sha256": "7b013b28acfc193e3161a92474a2ff16841f1a9caad36765520685a1d7a1d2da"
+    },
+    {
+      "path": "core/domain/src/test/kotlin/br/com/mundomagia/domain/AdaptivePhysicalDtwTest.kt",
+      "sha256": "04c77765b0d856e5d0000c76f4a0392b2416bfb0f0e4b2f0978ae60db882b8cb"
+    },
+    {
+      "path": "core/domain/src/test/kotlin/br/com/mundomagia/domain/AdaptivePhysicalRecognizerTest.kt",
+      "sha256": "aaefda33df4ccd7496a01f0cba2ad571568dbd152c5d3c3c0ce78b1e9e25ceed"
+    },
+    {
+      "path": "core/domain/src/test/kotlin/br/com/mundomagia/domain/MotionQualityEvaluatorTest.kt",
+      "sha256": "5a8a57f9e46e73c60e6f3bc4fb380a1f9d7cb67aee714e48fdf58ed78ea86472"
+    },
+    {
+      "path": "evidence/V3U-Adaptive-Testes.txt",
+      "sha256": "3645aa3ff7e07d862b18d4800066e64abca78424973350399cbd78ef0f754ea4"
+    },
+    {
+      "path": "evidence/V3U-Calibracao-Testes.txt",
+      "sha256": "2891f576d0ac3f16bcb057e2e6050042f0fe6eb384505e5062cb2a1a2f463d31"
+    },
+    {
+      "path": "evidence/V3U-Compilacao-Completa.txt",
+      "sha256": "53b3812d9493e2c477b99208833afd24c66f74b91491a0831f7ebe77d52cb381"
+    },
+    {
+      "path": "evidence/V3U-Compilacao.txt",
+      "sha256": "ccfdd4ed853af6d499ee810515f9ea2fc3075b87dd96b75c402df68d42c1dbbc"
+    },
+    {
+      "path": "evidence/V3U-DTW-Testes.txt",
+      "sha256": "b58a98bf90cc1e4bc82a0fae6d39ddddcc8dfe79cd21e74ae202d515748a90b7"
+    },
+    {
+      "path": "evidence/V3U-Estado-Funcional.txt",
+      "sha256": "1f3d5e4d7c939451a205be5835ffc4fc6f4ddb11697ae3004ce23db07cb96312"
+    },
+    {
+      "path": "evidence/V3U-HomeSDK-Diagnostico.txt",
+      "sha256": "35830273a22d677f08365050ea228a7d8637340c6fae91eedd20db757f3936f3"
+    },
+    {
+      "path": "evidence/V3U-IMU-Integracao.txt",
+      "sha256": "94d66a5b73254a7a479a4d0680f0509d1830c854cf9b0a0a06713e222614a4e2"
+    },
+    {
+      "path": "evidence/V3U-PinNative-CausaRaiz.txt",
+      "sha256": "b0edb9b13e6568eb36a9928bf7d4eb5c1967021dda916a80db8e216ddf8af80c"
+    },
+    {
+      "path": "evidence/V3U-Quality-Testes.txt",
+      "sha256": "b58a98bf90cc1e4bc82a0fae6d39ddddcc8dfe79cd21e74ae202d515748a90b7"
+    },
+    {
+      "path": "evidence/V3U-Tutor-Compilacao.txt",
+      "sha256": "db66ff424178b70f8d1d4e5ac7247c2a56c4fc4695a5e4a53484b681956ae134"
+    },
+    {
+      "path": "evidence/V3U-Tutor-Validacao.txt",
+      "sha256": "4ca20a947bb8cbd6b7705ff708969d98adf790873626b088b086c5234a755aef"
+    }
+  ]
+}
