@@ -1,4 +1,4 @@
-name: V3T residual source laboratory (no private media)
+name: V3T residual UID capture (two methods only)
 on:
   push:
     branches: ['staging/v3t-residual-source-lab-219']
@@ -14,13 +14,7 @@ jobs:
     if: github.repository == 'contaos9999/mundo-magia-br-android' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 58
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        lab: [ha-adventure]
     env:
-      LAB: ${{ matrix.lab }}
       CANDIDATE: 283551d99bb409675b5c24bc47a6bb3d7792074b
       CANDIDATE_TREE: fbfefd8c6cba109b8ed204305cff11d5485393bc
     steps:
@@ -128,287 +122,92 @@ jobs:
           unzip -q "$RUNNER_TEMP/pin.zip" -d "$RUNNER_TEMP/mmb-pin-native"
           python3 scripts/verify_pin_kdf.py "$RUNNER_TEMP/mmb-pin-native"
           echo "MMB_PIN_NATIVE_DIR=$RUNNER_TEMP/mmb-pin-native" >> "$GITHUB_ENV"
-      - name: Prepare only dedicated HA fixture overlay and schedule selector
-        if: matrix.lab == 'ha-schedule' || matrix.lab == 'ha-adventure'
+      - name: Verify existing capture scripts and exact test sources
         shell: bash
         run: |
           set -euo pipefail
-          echo 'f29626f11158521e3b3d5f15bd74239233c53ed89a3414f8c270347a80e6221d  scripts/run_homeassistant_lab.sh' | sha256sum -c -
-          printf '%s' 'LS0tIGEvc2NyaXB0cy9ydW5faG9tZWFzc2lzdGFudF9sYWIuc2gKKysrIGIvc2NyaXB0cy9ydW5faG9tZWFzc2lzdGFudF9sYWIuc2gKQEAgLTI2LDYgKzI2LDEyIEBACiAgICAgW1sgJCMgPT0gMSBdXSB8fCBleGl0IDIKICAgICB0ZXN0cys9JyNhcm1lZEx1bW9zQW5kTm94RWFjaFdyaXRlT25jZVRvUmVhbEhvbWVBc3Npc3RhbnQnCiAgICAgOzsKKyAgLS12M3Qtc2NoZWR1bGUtb25seSkKKyAgICBbWyAkIyA9PSAxIF1dIHx8IGV4aXQgMgorICAgIHRlc3RzKz0nI2FjdGl2ZVNjaGVkdWxlZENvbW1hbmRJc1Jldm9rZWRBbmRBQ2xvc2VkV2luZG93TmV2ZXJEaXNwYXRjaGVzJworICAgIGRlYnVnX2ZpeHR1cmU9dHJ1ZQorICAgIHJ1bm5lcl9hcmdzKz0oIi1QYW5kcm9pZC50ZXN0SW5zdHJ1bWVudGF0aW9uUnVubmVyQXJndW1lbnRzLm1tYlNjaGVkdWxlU2FmZXR5PXRydWUiKQorICAgIDs7CiAgIC0tcmVzaWRlbnRpYWwtc2FmZXR5LW9ubHkpCiAgICAgW1sgJCMgPT0gMSBdXSB8fCBleGl0IDIKICAgICB0ZXN0cys9JyNhY3RpdmVTY2hlZHVsZWRDb21tYW5kSXNSZXZva2VkQW5kQUNsb3NlZFdpbmRvd05ldmVyRGlzcGF0Y2hlcyxici5jb20ubXVuZG9tYWdpYS5hcHAuTWFpbk5hdmlnYXRpb25UZXN0I3NjZW5lUmV2aWV3UmVxdWlyZXNTcGVjaWZpY0NvbnNlbnRCZWZvcmVBdXRob3JpemluZ1R2U2h1dGRvd24nCkBAIC02NCw3ICs3MCw4IEBACiAgIGRvY2tlciBybSAtZiAiJGNvbnRhaW5lciIgPi9kZXYvbnVsbCAyPiYxIHx8IHRydWUKICAgcm0gLWYgIiRhc3NldHMvbW1iLWhhLWNpLnBlbSIgIiRhc3NldHMvbW1iLWhhLWNpLXRva2VuLnR4dCIKICAgaWYgW1sgIiRjcmVhdGVkX2RlYnVnX292ZXJsYXkiID09IHRydWUgXV07IHRoZW4KLSAgICBybSAtZiAiJGRlYnVnX292ZXJsYXkvQW5kcm9pZE1hbmlmZXN0LnhtbCIgIiRkZWJ1Z19vdmVybGF5L3Jlcy9yYXcvbW1iX2hhX2NpLnBlbSIgIiRkZWJ1Z19vdmVybGF5L3Jlcy94bWwvbW1iX2hhX2xhYl9uZXR3b3JrLnhtbCIKKyAgICBjcCAiJGZpeHR1cmUvZGVidWctbWFuaWZlc3Qub3JpZ2luYWwiICIkZGVidWdfb3ZlcmxheS9BbmRyb2lkTWFuaWZlc3QueG1sIgorICAgIHJtIC1mICIkZGVidWdfb3ZlcmxheS9yZXMvcmF3L21tYl9oYV9jaS5wZW0iICIkZGVidWdfb3ZlcmxheS9yZXMveG1sL21tYl9oYV9sYWJfbmV0d29yay54bWwiCiAgICAgcm1kaXIgIiRkZWJ1Z19vdmVybGF5L3Jlcy9yYXciICIkZGVidWdfb3ZlcmxheS9yZXMveG1sIiAiJGRlYnVnX292ZXJsYXkvcmVzIiAiJGRlYnVnX292ZXJsYXkiIHx8IHRydWUKICAgZmkKICAgIyBIb21lIEFzc2lzdGFudCB3cml0ZXMgcHJpdmF0ZSBmaWxlcyBhcyBjb250YWluZXIgcm9vdCBpbiB0aGlzIHRlbXBvcmFyeSBiaW5kIG1vdW50LgpAQCAtMTAzLDE1ICsxMTAsMjMgQEAKIGRvY2tlciBleGVjICIkY29udGFpbmVyIiBjYXQgL2NvbmZpZy9tbWJfZml4dHVyZV90b2tlbiA+ICIkYXNzZXRzL21tYi1oYS1jaS10b2tlbi50eHQiCiBpZiBbWyAiJGRlYnVnX2ZpeHR1cmUiID09IHRydWUgXV07IHRoZW4KICAgIyBPbmx5IHRoZSBkaXNwb3NhYmxlIGRlYnVnIEFQSyB0cnVzdHMgdGhlIGVwaGVtZXJhbCB0ZXN0IENBIGZvciB0aGUgZW11bGF0b3IgaG9zdC4KLSAgbWtkaXIgIiRkZWJ1Z19vdmVybGF5IgorICAjIFYzVCBhbHJlYWR5IG93bnMgYSBkZWJ1ZyBBcHBsaWNhdGlvbi4gUHJlc2VydmUgaXRzIG1hbmlmZXN0IGFuZCBhZGQgb25seSB0aGUKKyAgIyBleGFjdCBwZXItcnVuIENBIGZvciAxMC4wLjIuMjsgcmVzdG9yZSB0aGUgb3JpZ2luYWwgYnl0ZXMgaW4gdGhlIEVYSVQgdHJhcC4KKyAgdGVzdCAtZiAiJGRlYnVnX292ZXJsYXkvQW5kcm9pZE1hbmlmZXN0LnhtbCIKKyAgdGVzdCAhIC1lICIkZGVidWdfb3ZlcmxheS9yZXMvcmF3L21tYl9oYV9jaS5wZW0iCisgIHRlc3QgISAtZSAiJGRlYnVnX292ZXJsYXkvcmVzL3htbC9tbWJfaGFfbGFiX25ldHdvcmsueG1sIgorICBjcCAiJGRlYnVnX292ZXJsYXkvQW5kcm9pZE1hbmlmZXN0LnhtbCIgIiRmaXh0dXJlL2RlYnVnLW1hbmlmZXN0Lm9yaWdpbmFsIgogICBjcmVhdGVkX2RlYnVnX292ZXJsYXk9dHJ1ZQogICBta2RpciAtcCAiJGRlYnVnX292ZXJsYXkvcmVzL3JhdyIgIiRkZWJ1Z19vdmVybGF5L3Jlcy94bWwiCiAgIGNwICIkZml4dHVyZS9jZXJ0aWZpY2F0ZS5wZW0iICIkZGVidWdfb3ZlcmxheS9yZXMvcmF3L21tYl9oYV9jaS5wZW0iCi0gIGNhdCA+ICIkZGVidWdfb3ZlcmxheS9BbmRyb2lkTWFuaWZlc3QueG1sIiA8PCdMQUJfTUFOSUZFU1QnCi08bWFuaWZlc3QgeG1sbnM6YW5kcm9pZD0iaHR0cDovL3NjaGVtYXMuYW5kcm9pZC5jb20vYXBrL3Jlcy9hbmRyb2lkIj4KLSAgICA8YXBwbGljYXRpb24gYW5kcm9pZDpuZXR3b3JrU2VjdXJpdHlDb25maWc9IkB4bWwvbW1iX2hhX2xhYl9uZXR3b3JrIiAvPgotPC9tYW5pZmVzdD4KLUxBQl9NQU5JRkVTVAorICBweXRob24zIC0gIiRkZWJ1Z19vdmVybGF5L0FuZHJvaWRNYW5pZmVzdC54bWwiIDw8J1YzVF9MQUJfTUFOSUZFU1QnCitpbXBvcnQgcGF0aGxpYixzeXMKK3A9cGF0aGxpYi5QYXRoKHN5cy5hcmd2WzFdKQorb3JpZ2luYWw9cC5yZWFkX3RleHQoKQorb2xkPSc8YXBwbGljYXRpb24gYW5kcm9pZDpuYW1lPSJici5jb20ubXVuZG9tYWdpYS5hcHAuU3RhcnR1cFByb2JlQXBwbGljYXRpb24iIC8+JworYXNzZXJ0IG9yaWdpbmFsLmNvdW50KG9sZCk9PTEgYW5kICduZXR3b3JrU2VjdXJpdHlDb25maWcnIG5vdCBpbiBvcmlnaW5hbAorcC53cml0ZV90ZXh0KG9yaWdpbmFsLnJlcGxhY2Uob2xkLCc8YXBwbGljYXRpb24gYW5kcm9pZDpuYW1lPSJici5jb20ubXVuZG9tYWdpYS5hcHAuU3RhcnR1cFByb2JlQXBwbGljYXRpb24iIGFuZHJvaWQ6bmV0d29ya1NlY3VyaXR5Q29uZmlnPSJAeG1sL21tYl9oYV9sYWJfbmV0d29yayIgLz4nKSkKK1YzVF9MQUJfTUFOSUZFU1QKICAgY2F0ID4gIiRkZWJ1Z19vdmVybGF5L3Jlcy94bWwvbW1iX2hhX2xhYl9uZXR3b3JrLnhtbCIgPDwnTEFCX05FVFdPUksnCiA8bmV0d29yay1zZWN1cml0eS1jb25maWc+CiAgICAgPGRvbWFpbi1jb25maWcgY2xlYXJ0ZXh0VHJhZmZpY1Blcm1pdHRlZD0iZmFsc2UiPgo=' | base64 -d > "$RUNNER_TEMP/v3t-ha-fixture.patch"
-          echo 'e02d6d088d67c6c1c231af72f3ef7d7d7bfe849d2157da78ab3be459558ef9ed  '"$RUNNER_TEMP/v3t-ha-fixture.patch" | sha256sum -c -
-          git apply --check "$RUNNER_TEMP/v3t-ha-fixture.patch"
-          git apply "$RUNNER_TEMP/v3t-ha-fixture.patch"
-          bash -n scripts/run_homeassistant_lab.sh
-          test "$(git diff --name-only)" = scripts/run_homeassistant_lab.sh
-      - name: Restore original public Matter SDK and lab JNI
-        if: matrix.lab == 'matter-interop'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+          test "$(git rev-parse HEAD:scripts/capture_offline_case.sh)" = 5071f4021ca5055417b22b3645e832732ebb10df
+          test "$(git rev-parse HEAD:scripts/prepare_offline_capture.sh)" = 3661a7f17dcdbafc2409450f1461103ab40e7e37
+          test "$(git rev-parse HEAD:scripts/run_phase02_virtual_joined.sh)" = be1c15ec9a8562cf8fc98517114833996492d4e0
+          test "$(git rev-parse HEAD:app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt)" = 36906f6ae7cd97d2e18e59020a6672a4fe1243b8
+          test "$(git rev-parse HEAD:app/src/androidTest/java/br/com/mundomagia/app/Phase02PrivacyMaterialTest.kt)" = e39d8b74a192cab8132b45f400ade21ebba1c7c5
+          bash -n scripts/capture_offline_case.sh scripts/prepare_offline_capture.sh scripts/run_phase02_virtual_joined.sh
+      - name: Prepare verified-host packet capture utility
         run: |
-          set -euo pipefail
-          for row in \
-            '16626685549 64bcc7569fac308e34527b5f446ca91a27ecfc78f8247931cfd4f50a6beac238 sdk-arm' \
-            '16626745671 770ff2cc5a546961ebf755b4f53d220a18b241ae5b934f801959b3969a9af2dd sdk-x64' \
-            '16626062830 558c9e1ad5cb75b177ab887564101a87d9e61d6f705c8f018de8b06961438952 mmb-matter-virtual-native'; do
-            read -r id digest dir <<< "$row"
-            gh api "repos/contaos9999/mundo-magia-br-android/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$dir.zip"
-            echo "$digest  $RUNNER_TEMP/$dir.zip" | sha256sum -c -
-            mkdir "$RUNNER_TEMP/$dir"
-            unzip -q "$RUNNER_TEMP/$dir.zip" -d "$RUNNER_TEMP/$dir"
-          done
-          python3 scripts/assemble_matter_android_sdk.py "$RUNNER_TEMP/sdk-arm" "$RUNNER_TEMP/sdk-x64" "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
-          (cd "$RUNNER_TEMP/mmb-matter"; sha256sum -c SHA256SUMS)
-          (cd "$RUNNER_TEMP/mmb-matter-virtual-native"; sha256sum -c SHA256SUMS)
-      - name: Build missing pinned virtual software light
-        if: matrix.lab == 'matter-interop'
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y git gcc g++ pkg-config cmake libssl-dev libdbus-1-dev libglib2.0-dev libavahi-client-dev ninja-build python3-venv python3-dev python3-pip unzip libgirepository1.0-dev libcairo2-dev libreadline-dev libevent-dev default-jre clang avahi-daemon python3-cryptography
-          sudo systemctl start dbus avahi-daemon
-          bash scripts/build_matter_virtual_light.sh "$RUNNER_TEMP/mmb-virtual-light"
-      - name: Apply verified test-only navigation correction to the two residual methods
-        shell: bash
-        run: |
-          set -euo pipefail
-          file=app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
-          echo "30e10a4db14f07ac0e1042f057974efabc6e403758c79806c498f45111f9c7ae  $file" | sha256sum -c -
-          cat > "$RUNNER_TEMP/v3t-two-navigation.patch" <<'PATCH'
-          --- a/app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
-          +++ b/app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt
-          @@ -314,6 +314,8 @@
-                   val db = LocalDatabase.get(context)
-                   val profile = java.util.UUID.randomUUID().toString()
-                   val nickname = "Aventura " + profile.take(8)
-          +        val selection = ActiveProfileSelection(context)
-          +        val originalSelection = runBlocking { selection.restore(db) }
-                   val story = AdventureBook.stories.first()
-                   val completed = story.nodes.first { it.complete }
-                   val progress = AdventureProgressRow(profile, story.id, 1, completed.id, false)
-          @@ -331,19 +333,14 @@
-                   val tls = okhttp3.tls.HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
-                   val transport = HomeAssistantTransport(credential, { true }, tls, null)
-                   val pin = "815703".toCharArray()
-          -        fun waitText(text: String) {
-          -            compose.waitUntil(12000) {
-          -                compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-          -            }
-          -        }
-                   fun enter(label: String, value: String) {
-          -            compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
-          +            revealCurrent(hasSetTextAction() and hasText(label), label).performTextReplacement(value)
-                   }
-                   fun review(pinText: String) {
-                       enter("PIN responsável", pinText)
-                       enter("Credencial temporária", String(credential))
-          -            compose.onNodeWithText("Revisar execução manual").performScrollTo().performClick()
-          -            compose.onNodeWithText("Autorizar uma vez").performClick()
-          +            clickAccessible("Revisar execução manual")
-          +            clickAccessible("Autorizar uma vez")
-                   }
-           
-                   try {
-          @@ -356,23 +353,27 @@
-                           db.dao().createProfile(ProfileRow(profile, nickname, "RIGHT"))
-                           db.dao().saveAdventure(progress)
-                       }
-          -            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
-          -            waitText("Selecionar $nickname")
-          -            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
-          -            waitText("Consultar cena residencial opcional")
-          -            compose.onNodeWithText("Consultar cena residencial opcional").performScrollTo().performClick()
-          -            compose.onNodeWithText(scene.name).performScrollTo().performClick()
-          +            profileAccessible()
-          +            selectAccessible(nickname, profile, db)
-          +            homeAccessible(); missionsAccessible()
-          +            clickAccessible(story.title)
-          +            showText(completed.text)
-          +            clickAccessible("Consultar cena residencial opcional")
-          +            showText("Cena opcional da aventura")
-          +            clickAccessible(scene.name)
-          +            noticeRevealed("Carregada; nenhuma ação enviada.")
-                       assertEquals("off", transport.read(endpoint))
-                       review("472851")
-          -            waitText("Autorização recusada.")
-          +            noticeRevealed("Autorização recusada.")
-                       assertEquals("off", transport.read(endpoint))
-                       review(String(pin))
-          -            waitText("Cena confirmada")
-          +            noticeRevealed("Cena confirmada", substring = true)
-                       assertEquals("on", transport.read(endpoint))
-          -            compose.onNodeWithText("Voltar à aventura").performClick()
-          -            waitText(completed.text)
-          +            clickAccessible("Voltar à aventura")
-          +            showText(completed.text)
-                       assertEquals(progress, kotlinx.coroutines.runBlocking { db.dao().adventure(profile, story.id) })
-                   } finally {
-          +            selection.save(originalSelection)
-                       db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id = ?", arrayOf(profile))
-                       val restore = definitions.edit()
-                       if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
-          @@ -514,20 +515,20 @@
-               }
-           
-               @Test fun unavailableEmbeddedMatterLeavesLocalTrainingUsable(){
-          -        // Default APK intentionally lacks the native SDK. This is the real unavailable
-          -        // path, not a claim that a physical hub was disconnected.
-          +        // The isolated noMatterSdk variant must prove the real unavailable path.
-                   assertFalse(NativeMatterSceneBridge.available())
-          -        compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
-          -        compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
-          -        compose.onNodeWithText("Voltar ao início").performClick()
-          -        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
-          -        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
-          -        compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
-          -        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
-          -        compose.onNodeWithText("Simular cima").performScrollTo().performClick()
-          -        compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
-          -        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().performClick()
-          -        compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
-          +        clickAccessible("Casa encantada")
-          +        clickAccessible("Matter integrado")
-          +        showText("Disponibilidade do SDK")
-          +        showText("O controlador Matter exige uma versão do aplicativo com o SDK nativo. Nenhum comando será enviado por esta opção.")
-          +        homeAccessible(); simulatorAccessible()
-          +        clickAccessible("Iniciar sessão simulada")
-          +        clickAccessible("Calibrar simulador")
-          +        noticeRevealed("Calibração sintética válida")
-          +        clickAccessible("Simular cima")
-          +        noticeRevealed("reconhecido; LED virtual", substring = true)
-          +        stopAndAcknowledge()
-          +        revealCurrent(hasText("Calibrar simulador"), "Calibrar simulador").assertIsNotEnabled()
-               }
-           
-               @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
-          PATCH
-          echo "ec43efef5f76286dc03e16baf5cb1af80e5359606964f3439c472ce6ebd2a64e  $RUNNER_TEMP/v3t-two-navigation.patch" | sha256sum -c -
-          git apply --check "$RUNNER_TEMP/v3t-two-navigation.patch"
-          git apply "$RUNNER_TEMP/v3t-two-navigation.patch"
-          echo "a0182fde4637f732991825d465dce20fc4341b328c5f7eef0b18c941774b04a3  $file" | sha256sum -c -
-          git diff --check
-          printf 'V3T_TWO_TEST_ONLY_CORRECTION_VERIFIED\n'
-      - name: Add read-boundary diagnostic only for the remaining adventure test
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import pathlib
-          p=pathlib.Path("app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt")
-          s=p.read_text()
-          start=s.index("    @Test fun optionalAdventureSceneExecutesOnlyAfterValidPin()")
-          end=s.index("\n    @Test fun ", start+1)
-          block=s[start:end]
-          old="val transport = HomeAssistantTransport(credential, { true }, tls, null)"
-          new="""val transport = HomeAssistantTransport(credential, { true }, tls, null) { timing ->
-                      android.util.Log.i("MMBR_V3T_HA_READ", "method=${timing.method} outcome=${timing.outcome} http=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
-                  }"""
-          assert block.count(old)==1
-          p.write_text(s[:start]+block.replace(old,new)+s[end:])
-          q=pathlib.Path("scripts/run_homeassistant_lab.sh")
-          script=q.read_text()
-          old='exit "$status"\n'
-          new="""if [[ "${1:-}" == "--adventure-only" ]]; then
-            # No new device action: sanitized transport timing and host GET only.
-            adb logcat -d -v brief -s 'MMBR_V3T_HA_READ:I' '*:S' | grep -E 'method=GET outcome=[a-z_]+ http=(null|[0-9]+) elapsed_ms=[0-9]+ tcp_ms=(null|[0-9]+) tls_ms=(null|[0-9]+) headers_ms=(null|[0-9]+)$' || true
-            { printf 'ADVENTURE_HOST_GET ';
-              printf 'header = "Authorization: Bearer %s"\\n' "$(cat "$assets/mmb-ha-ci-token.txt")" |
-                curl --config - --silent --max-time 8 --cacert "$fixture/certificate.pem" --output /dev/null --write-out 'http=%{http_code} connect_s=%{time_connect} tls_s=%{time_appconnect} total_s=%{time_total}\\n' https://127.0.0.1:8444/api/states/light.mmb_fixture_light || true;
-              docker inspect --format 'container={{.State.Status}} restarts={{.RestartCount}} oom_killed={{.State.OOMKilled}} exit_code={{.State.ExitCode}}' "$container" || true;
-            }
+          if ! command -v tcpdump >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tcpdump
           fi
-          exit "$status"
-          """
-          assert script.count(old)==1
-          q.write_text(script.replace(old,new))
-          PY
-          bash -n scripts/run_homeassistant_lab.sh
-          git diff --check
-          test "$(git diff --name-only | sort)" = "$(printf '%s\n' app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt scripts/run_homeassistant_lab.sh | sort)"
-      - name: Match the full confirmed adventure result instead of a truncated notice
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import pathlib
-          p=pathlib.Path("app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt")
-          s=p.read_text()
-          start=s.index("    @Test fun optionalAdventureSceneExecutesOnlyAfterValidPin()")
-          end=s.index("\n    @Test fun ",start+1)
-          block=s[start:end]
-          old='noticeRevealed("Cena confirmada", substring = true)'
-          new='noticeRevealed("Cena confirmada (1/1) | ${endpoint.entity}: estado confirmado | Não iniciadas: 0")'
-          assert block.count(old)==1
-          assert block.count('assertEquals("on", transport.read(endpoint))')==1
-          assert block.count('assertEquals("off", transport.read(endpoint))')==3
-          p.write_text(s[:start]+block.replace(old,new)+s[end:])
-          PY
-          git diff --check
-          test "$(git diff --name-only | sort)" = "$(printf '%s\n' app/src/androidTest/java/br/com/mundomagia/app/MainNavigationTest.kt scripts/run_homeassistant_lab.sh | sort)"
       - name: Enable KVM on disposable hosted runner
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run exactly selected laboratory method(s)
+      - name: Run only paired UID positive control and captured wand diagnostic
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: >-
-            bash --noprofile --norc -euo pipefail -c 'case "$LAB" in
-            ha-recovery) bash scripts/run_homeassistant_lab.sh --post-f06-recovery-only ;;
-            ha-schedule) bash scripts/run_homeassistant_lab.sh --v3t-schedule-only ;;
-            ha-adventure) bash scripts/run_homeassistant_lab.sh --adventure-only ;;
-            no-matter) bash scripts/run_gradle_checked.sh :app:connectedDebugAndroidTest --no-daemon "-Pandroid.testInstrumentationRunnerArguments.class=br.com.mundomagia.app.MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable" ;;
-            matter-interop) bash scripts/run_matter_virtual_android.sh "$RUNNER_TEMP/mmb-matter" "$RUNNER_TEMP/mmb-virtual-light/chip-lighting-app" "$RUNNER_TEMP/mmb-virtual-light/chip-cert" "$RUNNER_TEMP/mmb-matter-virtual-native" ;;
-            *) exit 2 ;; esac'
-      - name: Classify exact methods without publishing raw logs or APKs
+          script: bash scripts/run_phase02_virtual_joined.sh --wand-only
+      - name: Classify capture evidence, retaining only sanitized summary
         if: always()
         shell: bash
         run: |
           python3 - <<'PY'
-          import os,json,hashlib,pathlib,xml.etree.ElementTree as ET
-          p="br.com.mundomagia.app."
-          ha=p+"HomeAssistantIntegrationTest#"
-          cases={
-            "ha-recovery":[ha+"gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant",ha+"realHomeAssistantRestrictsDiscoveryAndVerifiesAuthenticatedLightReadback",ha+"realHaCredentialVaultReopensAndAuthenticatesOnlyItsEntity",ha+"armedLumosAndNoxEachWriteOnceToRealHomeAssistant",p+"PersonalResidentialAssociationIntegrationTest#optInPersistedSpellDispatchesOneRealHaWriteAndRejectsChangedOrAbsentProvider"],
-            "ha-schedule":[ha+"activeScheduledCommandIsRevokedAndAClosedWindowNeverDispatches"],
-            "ha-adventure":[p+"MainNavigationTest#optionalAdventureSceneExecutesOnlyAfterValidPin"],
-            "no-matter":[p+"MainNavigationTest#unavailableEmbeddedMatterLeavesLocalTrainingUsable"],
-            "matter-interop":[p+"NativeMatterVirtualInteropTest#commissionReadControlAndRemoveActualSoftwareLight"],
-          }[os.environ["LAB"]]
-          root=pathlib.Path("app/build/matter-virtual-lab/outputs/androidTest-results/connected" if os.environ["LAB"]=="matter-interop" else "app/build/outputs/androidTest-results/connected")
-          hits={c:[] for c in cases}; extras=[]
-          for f in sorted(root.rglob("TEST-*.xml")):
-            raw=f.read_bytes()
-            try: tree=ET.fromstring(raw)
-            except ET.ParseError: continue
-            for node in tree.iter("testcase"):
-              key=node.get("classname","")+"#"+node.get("name","")
-              if key not in hits:
-                extras.append(key);continue
-              status="SKIP" if node.find("skipped") is not None else ("FAIL" if node.find("failure") is not None or node.find("error") is not None else "PASS")
-              hits[key].append({"status":status,"xml_sha256":hashlib.sha256(raw).hexdigest()})
-            if status=="FAIL":
-              import re
-              failure=node.find("failure")
-              if failure is None: failure=node.find("error")
-              frames=re.findall(r"br\.com\.mundomagia\.app\.MainNavigationTest[\w$]*\.[\w$]+\(MainNavigationTest\.kt:\d+\)",failure.text or "")
-              hits[key][-1]["test_frames"]=frames[:20]
-          result={"scope":"V3T_PUBLIC_SOURCE_LAB_VARIANT_NOT_ORIGINAL_PRIVATE_APK","candidate":os.environ["CANDIDATE"],"tree":os.environ["CANDIDATE_TREE"],"lab":os.environ["LAB"],"cases":hits,"unexpected":extras}
-          pathlib.Path("source-lab-summary.json").write_text(json.dumps(result,indent=2)+"\n")
-          print(json.dumps(result))
-          assert not extras and all(len(v)==1 and v[0]["status"]=="PASS" for v in hits.values())
+          import pathlib,json,hashlib,os,re
+          root=pathlib.Path('phase02-evidence/wand-capture')
+          summary={'scope':'V3T_PUBLIC_SOURCE_LAB_VARIANT_NOT_ORIGINAL_PRIVATE_APK','candidate':os.environ['CANDIDATE'],'tree':os.environ['CANDIDATE_TREE'],'api':35,'state':'UNADJUDICATED','checks':{},'files':{}}
+          checks=summary['checks']; hashes=summary['files']
+          def read(name):
+              p=root/name
+              if not p.is_file():return ''
+              b=p.read_bytes();hashes[name]=hashlib.sha256(b).hexdigest();return b.decode(errors='replace')
+          def ok(log):
+              return bool(re.search(r'(?m)^OK \(1 test\)\s*$',log)) and not re.search(r'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED|shortMsg=',log)
+          control=read('uid-control-instrumentation.txt'); test=read('instrumentation.txt'); result=read('result.txt')
+          checks['uid_control_instrumentation']=ok(control)
+          checks['diagnostic_instrumentation']=ok(test)
+          checks['correct_method']='test=br.com.mundomagia.app.MainNavigationTest#virtualWandEffectAndVersionedDiagnosticUnderNetworkCapture' in result
+          checks['device_zero_ip']='observed_device_ip_packets=0\n' in result
+          checks['direct_uid_zero']='ZERO DIRECT OUTPUT PACKETS FOR ENUMERATED UID RULES;' in result
+          checks['joined_exit_zero']='wand_capture_exit=0' in (pathlib.Path('phase02-evidence/joined-status.txt').read_text() if pathlib.Path('phase02-evidence/joined-status.txt').exists() else '')
+          checks['positive_capture_icmp']=bool(re.search(r'10\.0\.2\.2: ICMP echo request',read('control-ip.txt')))
+          mapping={}
+          for l in read('uid-map.tsv').splitlines():
+              m=re.fullmatch(r'([\w.]+)\t(\d+)',l)
+              if m:mapping[m[1]]=int(m[2])
+          summary['enumerated_uid_count']=len(set(mapping.values()))
+          app_uid=mapping.get('br.com.mundomagia.app');uids=set(mapping.values())
+          def counts(raw):
+              rows={}
+              for l in raw.splitlines():
+                  a=l.split()
+                  if len(a)>2 and a[0].isdigit() and a[-1].isdigit():rows.setdefault(int(a[-1]),[]).append(int(a[0]))
+              return rows
+          checks['uid_map_complete']=app_uid is not None and 'br.com.mundomagia.app.test' in mapping
+          for family in ('iptables','ip6tables'):
+              c=counts(read('control-'+family+'.txt')); o=counts(read('offline-'+family+'.txt'))
+              checks['control_'+family]=app_uid is not None and len(c.get(app_uid,[]))==1 and c[app_uid][0]>0
+              checks['zero_'+family]=bool(uids) and all(o.get(u)==[0] for u in uids)
+              summary['control_app_packets_'+family]=c.get(app_uid,[])
+              summary['offline_uid_packets_'+family]=[o.get(u,[]) for u in sorted(uids)]
+          for window in ('control','offline'):
+              checks[window+'_zero_drops']=bool(re.search(r'(?m)^0 packets? dropped by kernel',read(window+'-capture-stats.txt')))
+              p=root/(window+'.pcap')
+              if p.is_file():hashes[p.name]=hashlib.sha256(p.read_bytes()).hexdigest()
+              checks[window+'_pcap_present']=p.is_file() and (p.stat().st_size>24 if window=='control' else p.stat().st_size>=24)
+          for key,log in [('control',control),('diagnostic',test)]:
+              summary[key+'_failure_frames']=re.findall(r'br\.com\.mundomagia\.app\.[\w$]+\.[\w$]+\([\w]+\.kt:\d+\)',log)[:15] if not ok(log) else []
+          if all(checks.values()):summary['state']='PASS_SOURCE_LAB'
+          pathlib.Path('source-lab-summary.json').write_text(json.dumps(summary,indent=2)+'\n');print(json.dumps(summary));assert summary['state']=='PASS_SOURCE_LAB'
           PY
       - name: Preserve minimal source-lab evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: v3t-source-lab-${{ matrix.lab }}
+          name: v3t-source-lab-uid-capture
           path: source-lab-summary.json
           retention-days: 7
           if-no-files-found: error
