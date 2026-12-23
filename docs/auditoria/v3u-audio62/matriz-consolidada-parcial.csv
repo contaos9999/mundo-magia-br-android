@@ -1,0 +1,13 @@
+escopo;metodo_ou_grupo;quantidade;estado;evidencia;limite
+V3T;PASS_DIRECT_V3T_DOCUMENTAL;216;PASS_HISTORICO;Issue2#7934048531;nao equivale a execucao V3U
+V3T;PASS_SOURCE_LAB_DOCUMENTAL;10;PASS_HISTORICO;Issue2#7934048531;laboratorio
+V3T;PASS_ISOLATED_LAB_DOCUMENTAL;3;PASS_HISTORICO;Issue2#7934048531;laboratorio
+V3T;PASS_PHYSICAL_LAB_DOCUMENTAL;1;PASS_HISTORICO;Issue2#7934048531;laboratorio
+V3U;PrivateSpellAudioMaterialTest#all62ApprovedRecordingsFollowValidatedLocalGestureExactlyOnceOffline;1;PASS;audio62-v3u-residual-1798014494819465377.json e log;62 audios dentro de um metodo
+V3U;CatalogueLumosJourneyTest#lumosGuidePersistsOneRecognizedAttemptAndNeverCreditsButtonChoiceOrReplay;1;PASS;V3U-VisualHost-Reteste-05.txt;APK instrumental anterior
+V3U;SpellAudioSerialQueueTest;3;PASS;TEST-br.com.mundomagia.domain.SpellAudioSerialQueueTest.xml;JVM
+V3U;V3oConfirmationQueueTest;6;PASS;TEST-br.com.mundomagia.domain.V3oConfirmationQueueTest.xml;JVM
+V3U;demais nove metodos da campanha cinematografica;9;EVIDENCIA_PENDENTE;relatorios anteriores nao publicados nesta branch;nao presumir regressao
+V3U;sincronizacao acustica fisica;1;NAO_MEDIDA;log proxy;nao equivale a latencia acustica
+V3U;matriz nominal V3T 230;230;CONCILIACAO_PENDENTE;Issue2#7934048531;CSV original ainda nao confirmado
+V3U;homologacao integral RF RNF E2E;;PENDENTE;checkpoint;sem autorizacao release
