@@ -1,0 +1,13 @@
+{
+  "state": "PASS",
+  "case": "br.com.mundomagia.app.PrivateSpellAudioMaterialTest#all62ApprovedRecordingsFollowValidatedLocalGestureExactlyOnceOffline",
+  "target_sha256": "9bb79685a4172fdbd4c9651e6bde32453b4a7de667995780bc121e35142e6e19",
+  "log": "/sdcard/Download/MMBR-V3U-Evidencias/audio62-v3u-residual-1798014494819465377.log",
+  "head": "163686842fe30a0b258291b4f150b447606acbd0",
+  "fixture_tested_sha256": "8c18542088591f016a7044c411b1dd4ea813f37ceaa99232a6ba8b3609740580",
+  "test_apk_sha256": "824a3f057132816de7a6dae058a547e7f4947245e96404fb821f91b55781bef7",
+  "shell_sha256": "1895004fb3c33ee8be062095f1a79def4ec2cccba752789c5c60fdc16b128ff0",
+  "archive_staged_by_script": true,
+  "pid": "17083",
+  "log_sha256": "8757f08da90631a93ea953ed16fbe015a81b2528b43c04a273d1596fe74250ae"
+}

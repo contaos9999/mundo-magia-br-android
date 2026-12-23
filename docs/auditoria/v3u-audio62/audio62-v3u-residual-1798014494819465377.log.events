@@ -1,0 +1,70 @@
+--------- beginning of main
+12-23 05:28:23.171 17487 17525 I TestRunner: run started: 1 tests
+12-23 05:28:23.171 17487 17525 I TestRunner: started: all62ApprovedRecordingsFollowValidatedLocalGestureExactlyOnceOffline(br.com.mundomagia.app.PrivateSpellAudioMaterialTest)
+12-23 05:28:25.420 17487 17525 I MMBR62_PRIVATE: spell_id=lumos request_ms=46 media_progress_ms=290 completed=true
+12-23 05:28:26.943 17487 17525 I MMBR62_PRIVATE: spell_id=nox request_ms=15 media_progress_ms=139 completed=true
+12-23 05:28:28.381 17487 17525 I MMBR62_PRIVATE: spell_id=accio request_ms=15 media_progress_ms=143 completed=true
+12-23 05:28:30.158 17487 17525 I MMBR62_PRIVATE: spell_id=alohomora request_ms=14 media_progress_ms=145 completed=true
+12-23 05:28:32.503 17487 17525 I MMBR62_PRIVATE: spell_id=wingardium_leviosa request_ms=14 media_progress_ms=158 completed=true
+12-23 05:28:34.761 17487 17525 I MMBR62_PRIVATE: spell_id=expecto_patronum request_ms=14 media_progress_ms=144 completed=true
+12-23 05:28:36.543 17487 17525 I MMBR62_PRIVATE: spell_id=aguamenti request_ms=13 media_progress_ms=155 completed=true
+12-23 05:28:38.005 17487 17525 I MMBR62_PRIVATE: spell_id=ascendio request_ms=17 media_progress_ms=150 completed=true
+12-23 05:28:40.185 17487 17525 I MMBR62_PRIVATE: spell_id=arresto_momentum request_ms=14 media_progress_ms=145 completed=true
+12-23 05:28:41.882 17487 17525 I MMBR62_PRIVATE: spell_id=bombarda request_ms=13 media_progress_ms=143 completed=true
+12-23 05:28:43.901 17487 17525 I MMBR62_PRIVATE: spell_id=cistem_aperio request_ms=14 media_progress_ms=157 completed=true
+12-23 05:28:45.443 17487 17525 I MMBR62_PRIVATE: spell_id=confringo request_ms=15 media_progress_ms=148 completed=true
+12-23 05:28:47.304 17487 17525 I MMBR62_PRIVATE: spell_id=depulso request_ms=19 media_progress_ms=163 completed=true
+12-23 05:28:48.762 17487 17525 I MMBR62_PRIVATE: spell_id=descendo request_ms=15 media_progress_ms=149 completed=true
+12-23 05:28:50.461 17487 17525 I MMBR62_PRIVATE: spell_id=diffindo request_ms=13 media_progress_ms=156 completed=true
+12-23 05:28:52.242 17487 17525 I MMBR62_PRIVATE: spell_id=dissendium request_ms=14 media_progress_ms=154 completed=true
+12-23 05:28:54.025 17487 17525 I MMBR62_PRIVATE: spell_id=engorgio request_ms=14 media_progress_ms=145 completed=true
+12-23 05:28:55.562 17487 17525 I MMBR62_PRIVATE: spell_id=episkey request_ms=14 media_progress_ms=155 completed=true
+12-23 05:28:57.343 17487 17525 I MMBR62_PRIVATE: spell_id=expelliarmus request_ms=14 media_progress_ms=156 completed=true
+12-23 05:28:59.125 17487 17525 I MMBR62_PRIVATE: spell_id=expulso request_ms=16 media_progress_ms=146 completed=true
+12-23 05:29:01.465 17487 17525 I MMBR62_PRIVATE: spell_id=finite_incantatem request_ms=17 media_progress_ms=148 completed=true
+12-23 05:29:03.563 17487 17525 I MMBR62_PRIVATE: spell_id=homenum_revelio request_ms=14 media_progress_ms=145 completed=true
+12-23 05:29:05.425 17487 17525 I MMBR62_PRIVATE: spell_id=immobulus request_ms=15 media_progress_ms=157 completed=true
+12-23 05:29:07.285 17487 17525 I MMBR62_PRIVATE: spell_id=impedimenta request_ms=17 media_progress_ms=150 completed=true
+12-23 05:29:08.823 17487 17525 I MMBR62_PRIVATE: spell_id=incendio request_ms=17 media_progress_ms=147 completed=true
+12-23 05:29:10.683 17487 17525 I MMBR62_PRIVATE: spell_id=muffliato request_ms=17 media_progress_ms=147 completed=true
+12-23 05:29:12.324 17487 17525 I MMBR62_PRIVATE: spell_id=obliviate request_ms=18 media_progress_ms=169 completed=true
+12-23 05:29:13.866 17487 17525 I MMBR62_PRIVATE: spell_id=oppugno request_ms=15 media_progress_ms=146 completed=true
+12-23 05:29:16.306 17487 17525 I MMBR62_PRIVATE: spell_id=petrificus_totalus request_ms=20 media_progress_ms=164 completed=true
+12-23 05:29:17.708 17487 17525 I MMBR62_PRIVATE: spell_id=protego request_ms=30 media_progress_ms=173 completed=true
+12-23 05:29:19.265 17487 17525 I MMBR62_PRIVATE: spell_id=reducio request_ms=22 media_progress_ms=160 completed=true
+12-23 05:29:21.068 17487 17525 I MMBR62_PRIVATE: spell_id=reparo request_ms=29 media_progress_ms=174 completed=true
+12-23 05:29:22.788 17487 17525 I MMBR62_PRIVATE: spell_id=accio_dittany request_ms=18 media_progress_ms=164 completed=true
+12-23 05:29:24.827 17487 17525 I MMBR62_PRIVATE: spell_id=accio_firebolt request_ms=16 media_progress_ms=165 completed=true
+12-23 05:29:26.627 17487 17525 I MMBR62_PRIVATE: spell_id=accio_locket request_ms=18 media_progress_ms=165 completed=true
+12-23 05:29:29.067 17487 17525 I MMBR62_PRIVATE: spell_id=arania_exumai request_ms=16 media_progress_ms=160 completed=true
+12-23 05:29:31.187 17487 17525 I MMBR62_PRIVATE: spell_id=avada_kedavra request_ms=18 media_progress_ms=162 completed=true
+12-23 05:29:33.465 17487 17525 I MMBR62_PRIVATE: spell_id=bombarda_maxima request_ms=16 media_progress_ms=161 completed=true
+12-23 05:29:35.189 17487 17525 I MMBR62_PRIVATE: spell_id=confundus request_ms=22 media_progress_ms=166 completed=true
+12-23 05:29:36.646 17487 17525 I MMBR62_PRIVATE: spell_id=crucio request_ms=13 media_progress_ms=145 completed=true
+12-23 05:29:38.287 17487 17525 I MMBR62_PRIVATE: spell_id=finita request_ms=20 media_progress_ms=170 completed=true
+12-23 05:29:39.907 17487 17525 I MMBR62_PRIVATE: spell_id=flipendo request_ms=17 media_progress_ms=152 completed=true
+12-23 05:29:41.627 17487 17525 I MMBR62_PRIVATE: spell_id=glacius request_ms=17 media_progress_ms=165 completed=true
+12-23 05:29:43.365 17487 17525 I MMBR62_PRIVATE: spell_id=imperio request_ms=29 media_progress_ms=192 completed=true
+12-23 05:29:45.402 17487 17525 I MMBR62_PRIVATE: spell_id=incarcerous request_ms=19 media_progress_ms=172 completed=true
+12-23 05:29:47.282 17487 17525 I MMBR62_PRIVATE: spell_id=levicorpus request_ms=21 media_progress_ms=168 completed=true
+12-23 05:29:48.924 17487 17525 I MMBR62_PRIVATE: spell_id=levioso request_ms=16 media_progress_ms=174 completed=true
+12-23 05:29:50.966 17487 17525 I MMBR62_PRIVATE: spell_id=lumos_maxima request_ms=22 media_progress_ms=177 completed=true
+12-23 05:29:52.926 17487 17525 I MMBR62_PRIVATE: spell_id=lumos_solem request_ms=21 media_progress_ms=172 completed=true
+12-23 05:29:54.727 17487 17525 I MMBR62_PRIVATE: spell_id=morsmorde request_ms=19 media_progress_ms=172 completed=true
+12-23 05:29:56.767 17487 17525 I MMBR62_PRIVATE: spell_id=oculus_reparo request_ms=22 media_progress_ms=166 completed=true
+12-23 05:29:58.804 17487 17525 I MMBR62_PRIVATE: spell_id=partis_temporus request_ms=18 media_progress_ms=171 completed=true
+12-23 05:30:00.506 17487 17525 I MMBR62_PRIVATE: spell_id=periculum request_ms=17 media_progress_ms=153 completed=true
+12-23 05:30:02.603 17487 17525 I MMBR62_PRIVATE: spell_id=protego_totalum request_ms=17 media_progress_ms=148 completed=true
+12-23 05:30:04.225 17487 17525 I MMBR62_PRIVATE: spell_id=reducto request_ms=16 media_progress_ms=160 completed=true
+12-23 05:30:06.324 17487 17525 I MMBR62_PRIVATE: spell_id=repello_muggletum request_ms=16 media_progress_ms=148 completed=true
+12-23 05:30:07.787 17487 17525 I MMBR62_PRIVATE: spell_id=revelio request_ms=15 media_progress_ms=157 completed=true
+12-23 05:30:09.651 17487 17525 I MMBR62_PRIVATE: spell_id=rictusempra request_ms=15 media_progress_ms=147 completed=true
+12-23 05:30:11.608 17487 17525 I MMBR62_PRIVATE: spell_id=salvio_hexia request_ms=18 media_progress_ms=163 completed=true
+12-23 05:30:13.561 17487 17525 I MMBR62_PRIVATE: spell_id=sectumsempra request_ms=20 media_progress_ms=166 completed=true
+12-23 05:30:15.606 17487 17525 I MMBR62_PRIVATE: spell_id=serpensortia request_ms=33 media_progress_ms=174 completed=true
+12-23 05:30:17.325 17487 17525 I MMBR62_PRIVATE: spell_id=stupefy request_ms=22 media_progress_ms=172 completed=true
+12-23 05:30:23.986 17487 17525 I MMBR62_PRIVATE: successive_short_pair_completed=2 long_pair_completed=2 first_preserved=true
+12-23 05:30:25.206 17487 17525 I MMBR62_PRIVATE: media_progress_proxy count=62 median_ms=157.5 p95_ms=174 acoustic_onset_claim=false
+12-23 05:30:25.207 17487 17525 I MMBR62_PRIVATE: start_request_proxy count=62 median_ms=17.0 p95_ms=29 physical_claim=false
+12-23 05:30:25.426 17487 17525 I TestRunner: finished: all62ApprovedRecordingsFollowValidatedLocalGestureExactlyOnceOffline(br.com.mundomagia.app.PrivateSpellAudioMaterialTest)
+12-23 05:30:25.427 17487 17525 I TestRunner: run finished: 1 tests, 0 failed, 0 ignored

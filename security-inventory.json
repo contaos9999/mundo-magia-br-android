@@ -1,0 +1,1505 @@
+{
+    "schema": 1,
+    "configurations": [
+        ":app:debugAndroidTestRuntimeClasspath",
+        ":app:debugRuntimeClasspath",
+        ":core:domain:runtimeClasspath",
+        ":core:domain:testRuntimeClasspath"
+    ],
+    "packages": [
+        {
+            "name": "androidx.activity:activity-compose",
+            "version": "1.9.3",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.activity:activity-ktx",
+            "version": "1.9.3",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.activity:activity",
+            "version": "1.9.3",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.annotation:annotation-experimental",
+            "version": "1.4.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.annotation:annotation-jvm",
+            "version": "1.9.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.annotation:annotation",
+            "version": "1.9.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.appcompat:appcompat-resources",
+            "version": "1.7.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.appcompat:appcompat",
+            "version": "1.7.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.arch.core:core-common",
+            "version": "2.2.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.arch.core:core-runtime",
+            "version": "2.2.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.autofill:autofill",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.camera:camera-camera2",
+            "version": "1.4.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.camera:camera-core",
+            "version": "1.4.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.camera:camera-lifecycle",
+            "version": "1.4.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.camera:camera-video",
+            "version": "1.4.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.camera:camera-view",
+            "version": "1.4.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.collection:collection-jvm",
+            "version": "1.4.4",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.collection:collection-ktx",
+            "version": "1.4.4",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.collection:collection",
+            "version": "1.4.4",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.animation:animation-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.animation:animation-core-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.animation:animation-core",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.animation:animation",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.foundation:foundation-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.foundation:foundation-layout-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.foundation:foundation-layout",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.foundation:foundation",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.material3:material3-android",
+            "version": "1.3.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.material3:material3",
+            "version": "1.3.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.material:material-icons-core-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.material:material-icons-core",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.material:material-ripple-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.material:material-ripple",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.runtime:runtime-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.runtime:runtime-saveable-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.runtime:runtime-saveable",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.runtime:runtime",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-geometry-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-geometry",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-graphics-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-graphics",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-test-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-test-junit4-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-test-junit4",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-test-manifest",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-test",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-text-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-text",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-unit-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-unit",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-util-android",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui-util",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose.ui:ui",
+            "version": "1.7.5",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.compose:compose-bom",
+            "version": "2024.10.01",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.concurrent:concurrent-futures-ktx",
+            "version": "1.1.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.concurrent:concurrent-futures",
+            "version": "1.1.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.core:core-ktx",
+            "version": "1.13.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.core:core",
+            "version": "1.13.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.cursoradapter:cursoradapter",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.customview:customview-poolingcontainer",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.customview:customview",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-android",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-core-android",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-core-okio-jvm",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-core-okio",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-core",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-preferences-android",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-preferences-core-jvm",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-preferences-core",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore-preferences",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.datastore:datastore",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.documentfile:documentfile",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.drawerlayout:drawerlayout",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.emoji2:emoji2-views-helper",
+            "version": "1.3.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.emoji2:emoji2",
+            "version": "1.3.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.exifinterface:exifinterface",
+            "version": "1.3.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.fragment:fragment-ktx",
+            "version": "1.8.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.fragment:fragment",
+            "version": "1.8.5",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.graphics:graphics-path",
+            "version": "1.0.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.interpolator:interpolator",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.legacy:legacy-support-core-utils",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-common-java8",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-common-jvm",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-common",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-livedata-core-ktx",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-livedata-core",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-livedata",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-process",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-android",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-compose-android",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-compose",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-ktx-android",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime-ktx",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-runtime",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-service",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel-android",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel-ktx",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel-savedstate",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.lifecycle:lifecycle-viewmodel",
+            "version": "2.8.7",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.loader:loader",
+            "version": "1.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.localbroadcastmanager:localbroadcastmanager",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.media:media",
+            "version": "1.6.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.mediarouter:mediarouter",
+            "version": "1.8.0-beta01",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.palette:palette",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.print:print",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.profileinstaller:profileinstaller",
+            "version": "1.3.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.recyclerview:recyclerview",
+            "version": "1.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.resourceinspection:resourceinspection-annotation",
+            "version": "1.0.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.room:room-common-jvm",
+            "version": "2.7.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.room:room-common",
+            "version": "2.7.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.room:room-ktx",
+            "version": "2.7.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.room:room-runtime-android",
+            "version": "2.7.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.room:room-runtime",
+            "version": "2.7.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.savedstate:savedstate-ktx",
+            "version": "1.2.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.savedstate:savedstate",
+            "version": "1.2.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.sqlite:sqlite-android",
+            "version": "2.5.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.sqlite:sqlite-framework-android",
+            "version": "2.5.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.sqlite:sqlite-framework",
+            "version": "2.5.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.sqlite:sqlite",
+            "version": "2.5.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.startup:startup-runtime",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test.espresso:espresso-core",
+            "version": "3.5.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test.espresso:espresso-idling-resource",
+            "version": "3.5.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test.ext:junit",
+            "version": "1.2.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test.services:storage",
+            "version": "1.5.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test:annotation",
+            "version": "1.0.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test:core",
+            "version": "1.6.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test:monitor",
+            "version": "1.7.2",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.test:runner",
+            "version": "1.6.2",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.tracing:tracing-ktx",
+            "version": "1.2.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.tracing:tracing",
+            "version": "1.2.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.vectordrawable:vectordrawable-animated",
+            "version": "1.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.vectordrawable:vectordrawable",
+            "version": "1.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.versionedparcelable:versionedparcelable",
+            "version": "1.1.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.viewpager:viewpager",
+            "version": "1.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.work:work-runtime-ktx",
+            "version": "2.10.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "androidx.work:work-runtime",
+            "version": "2.10.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.datatransport:transport-api",
+            "version": "3.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.datatransport:transport-backend-cct",
+            "version": "3.1.3",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.datatransport:transport-runtime",
+            "version": "3.1.3",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-auth-api-phone",
+            "version": "18.0.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-auth-base",
+            "version": "18.0.10",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-auth",
+            "version": "21.6.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-base",
+            "version": "18.5.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-basement",
+            "version": "18.9.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-cast-framework",
+            "version": "22.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-cast",
+            "version": "22.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-fido",
+            "version": "20.0.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-flags",
+            "version": "18.1.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-home-types",
+            "version": "17.12.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-home",
+            "version": "17.12.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android.gms:play-services-tasks",
+            "version": "18.2.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.android:annotations",
+            "version": "4.1.1.4",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.ar:core",
+            "version": "1.48.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.auto.value:auto-value-annotations",
+            "version": "1.6.3",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.code.findbugs:jsr305",
+            "version": "3.0.2",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.code.gson:gson",
+            "version": "2.11.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.errorprone:error_prone_annotations",
+            "version": "2.50.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.firebase:firebase-encoders-json",
+            "version": "18.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.firebase:firebase-encoders-proto",
+            "version": "16.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.firebase:firebase-encoders",
+            "version": "17.0.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.guava:failureaccess",
+            "version": "1.0.3",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.guava:guava",
+            "version": "33.7.2-android",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.guava:listenablefuture",
+            "version": "9999.0-empty-to-avoid-conflict-with-guava",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.google.j2objc:j2objc-annotations",
+            "version": "3.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.squareup.okhttp3:okhttp-tls",
+            "version": "4.12.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.squareup.okhttp3:okhttp",
+            "version": "4.12.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.squareup.okio:okio-jvm",
+            "version": "3.6.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.squareup.okio:okio",
+            "version": "3.6.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "com.squareup:javawriter",
+            "version": "2.1.1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-api",
+            "version": "1.73.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-context",
+            "version": "1.73.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-core",
+            "version": "1.73.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-kotlin-stub",
+            "version": "1.4.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-okhttp",
+            "version": "1.73.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-stub",
+            "version": "1.73.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.grpc:grpc-util",
+            "version": "1.73.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "io.perfmark:perfmark-api",
+            "version": "0.27.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "javax.annotation:javax.annotation-api",
+            "version": "1.3.2",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "javax.inject:javax.inject",
+            "version": "1",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "junit:junit",
+            "version": "4.13.2",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":core:domain:testRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.codehaus.mojo:animal-sniffer-annotations",
+            "version": "1.24",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.hamcrest:hamcrest-core",
+            "version": "1.3",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":core:domain:testRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.hamcrest:hamcrest-integration",
+            "version": "1.3",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.hamcrest:hamcrest-library",
+            "version": "1.3",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-android-extensions-runtime",
+            "version": "1.9.22",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-parcelize-runtime",
+            "version": "1.9.22",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-stdlib-common",
+            "version": "2.4.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-stdlib-jdk7",
+            "version": "2.2.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-stdlib-jdk8",
+            "version": "2.2.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-stdlib",
+            "version": "2.4.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath",
+                ":core:domain:runtimeClasspath",
+                ":core:domain:testRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-test-junit",
+            "version": "2.4.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":core:domain:testRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlin:kotlin-test",
+            "version": "2.4.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":core:domain:testRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-bom",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-play-services",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains.kotlinx:kotlinx-coroutines-test",
+            "version": "1.11.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains:annotations",
+            "version": "13.0",
+            "configurations": [
+                ":core:domain:runtimeClasspath",
+                ":core:domain:testRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jetbrains:annotations",
+            "version": "23.0.0",
+            "configurations": [
+                ":app:debugAndroidTestRuntimeClasspath",
+                ":app:debugRuntimeClasspath"
+            ]
+        },
+        {
+            "name": "org.jspecify:jspecify",
+            "version": "1.0.1",
+            "configurations": [
+                ":app:debugRuntimeClasspath"
+            ]
+        }
+    ]
+}

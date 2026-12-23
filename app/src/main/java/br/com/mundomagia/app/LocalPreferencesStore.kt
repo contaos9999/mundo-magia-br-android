@@ -11,20 +11,26 @@ import java.util.UUID
 private val Context.localPreferences by preferencesDataStore(name = "local_preferences")
 
 /** Only non-sensitive settings. No PIN, MAC, credentials or audio. */
-class LocalPreferencesStore internal constructor(private val store:DataStore<Preferences>) {
-    constructor(context:Context):this(context.applicationContext.localPreferences)
+class LocalPreferencesStore internal constructor(private val store:DataStore<Preferences>, private val context:Context?=null) {
+    constructor(context:Context):this(context.applicationContext.localPreferences,context.applicationContext)
     private val schema=intPreferencesKey("schema_version")
     private val sound=booleanPreferencesKey("sound")
     private val sensitivity=stringPreferencesKey("sensitivity")
     private val reducedMotion=booleanPreferencesKey("reduced_motion")
-    private fun decode(p:Preferences)=PreferencesSchema.decode(p[schema],p[sound],p[sensitivity],p[reducedMotion])
-    suspend fun read():LocalPreferences=decode(store.data.first())
+    private val narration=booleanPreferencesKey("narration_sound")
+    private val spell=booleanPreferencesKey("spell_sound")
+    private fun decode(p:Preferences)=PreferencesSchema.decode(p[schema],p[sound],p[sensitivity],p[reducedMotion],p[narration],p[spell])
+    internal suspend fun explicitLocal():LocalPreferences? {
+        val p=store.data.first()
+        return if(listOf(schema,sound,sensitivity,reducedMotion,narration,spell).any{p.asMap().containsKey(it)})decode(p) else null
+    }
+    suspend fun read():LocalPreferences=explicitLocal()?:context?.let{PortableExperienceStore(it).read("global")?.let(PortableExperienceCodec::global)}?:LocalPreferences()
     suspend fun readSceneEditorSettings():SceneEditorSettingsDelivery=SceneEditorSettingsDelivery(read())
     suspend fun save(value:LocalPreferences) {
         store.edit { p ->
             decode(p)
             p[schema]=PreferencesSchema.VERSION; p[sound]=value.sound; p[sensitivity]=value.sensitivity.name
-            p[reducedMotion]=value.reducedMotion
+            p[reducedMotion]=value.reducedMotion; p[narration]=value.narrationSound; p[spell]=value.spellSound
         }
     }
 }

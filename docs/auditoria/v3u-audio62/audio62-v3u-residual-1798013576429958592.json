@@ -1,0 +1,7 @@
+{
+  "state": "BLOCKED",
+  "case": "br.com.mundomagia.app.PrivateSpellAudioMaterialTest#all62ApprovedRecordingsFollowValidatedLocalGestureExactlyOnceOffline",
+  "target_sha256": "9bb79685a4172fdbd4c9651e6bde32453b4a7de667995780bc121e35142e6e19",
+  "log": "/sdcard/Download/MMBR-V3U-Evidencias/audio62-v3u-residual-1798013576429958592.log",
+  "reason": "Ja existe tentativa material; consultar /sdcard/Download/MMBR-V3U-Evidencias/audio62-v3u-residual-1798013061836369882.json"
+}

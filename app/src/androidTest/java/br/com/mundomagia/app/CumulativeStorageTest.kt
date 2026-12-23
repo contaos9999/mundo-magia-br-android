@@ -211,8 +211,15 @@ class CumulativeStorageTest {
                 dao.savePracticePreferences(ProfilePracticeRepository.row(p,ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT,sound=false)))
                 val plain=BackupCipher.decrypt(LocalBackup.export(src,pass),pass)
                 try{
-                    for(version in 1..8){
+                    for(version in 1..10){
                         val fixture=JSONObject(plain.toString(Charsets.UTF_8)).put("schema",version)
+                        if(version < 10){
+                            val profiles=fixture.getJSONArray("profiles")
+                            for(i in 0 until profiles.length()){
+                                profiles.getJSONObject(i).remove("house")
+                            }
+                        }
+
                         val fields=listOf("school","duels","adventures","games","spells","practicePreferences")
                         fields.forEachIndexed{i,key->if(version<i+2)fixture.remove(key)}
                         if(version==7)fixture.getJSONArray("practicePreferences").getJSONObject(0).apply{put("version",1);remove("sound")}

@@ -14,7 +14,7 @@ import java.util.UUID
     val engine=remember{VirtualSceneEngine()}
     val context=LocalContext.current
     val store=remember{context.getSharedPreferences("virtual_scenes_v1",AndroidContext.MODE_PRIVATE)}
-    var saved by remember{mutableStateOf(runCatching{store.getStringSet("scenes",emptySet())!!.toSet().map(VirtualSceneCodec::decode).sortedBy{it.name}.also{require(it.size<=20 && it.map{scene->scene.name}.distinct().size==it.size)}}.getOrNull())}
+    var saved by remember{mutableStateOf(runCatching{(if(store.contains("scenes"))checkNotNull(store.getStringSet("scenes",null)).map(VirtualSceneCodec::decode)else PortableExperienceStore(context).read("scenes")?.let(PortableExperienceCodec::scenes).orEmpty()).sortedBy{it.name}.also{require(it.size<=20 && it.map{scene->scene.name}.distinct().size==it.size)}}.getOrNull())}
     var session by remember{mutableStateOf<PreviewSession?>(null)}
     var sessionContext by remember{mutableStateOf<SecurityContext?>(null)}
     var state by remember{mutableStateOf(engine.snapshot())}

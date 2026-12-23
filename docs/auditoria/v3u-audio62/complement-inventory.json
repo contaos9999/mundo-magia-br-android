@@ -1,0 +1,56 @@
+[
+  {
+    "path": "app/src/debug/AndroidManifest.xml",
+    "bytes": 156,
+    "sha256": "b371fe2f3fe4c443f2c3249556b3794e3f6e5e8547a129984cbd98962496cd07",
+    "category": "REVIEW_REQUIRED"
+  },
+  {
+    "path": "app/src/debug/java/br/com/mundomagia/app/StartupProbeApplication.java",
+    "bytes": 3588,
+    "sha256": "4a6b8f1fc67aa7bdf5f9f34406ee99ca9a743b18652aaf0a53919fe2597bd2ee",
+    "category": "REVIEW_REQUIRED"
+  },
+  {
+    "path": "app/src/main/assets/cinematic_sfx_v34/ascensao.ogg",
+    "bytes": 16287,
+    "sha256": "87dc8734a9e0ca7ac49707c41f3afb83d733e7066205a2f80746ef06f2b4620b",
+    "category": "PRIVATE_MEDIA"
+  },
+  {
+    "path": "app/src/main/assets/cinematic_sfx_v34/centelha.ogg",
+    "bytes": 15696,
+    "sha256": "83d1cc4c01438aae0511a3498ffde19dc8121fe1c65c13b39afa9ba1ec6cdfcf",
+    "category": "PRIVATE_MEDIA"
+  },
+  {
+    "path": "app/src/main/assets/cinematic_sfx_v34/descida.ogg",
+    "bytes": 15886,
+    "sha256": "347afba2578375fda1a136538cd05cfe45ce3e405e941d8af30975bc38aa7340",
+    "category": "PRIVATE_MEDIA"
+  },
+  {
+    "path": "app/src/main/assets/cinematic_sfx_v34/espiral.ogg",
+    "bytes": 20378,
+    "sha256": "fed12a6a2f026881c78a989264fa43b70dde4b17e2e43453437fa4674a1a3f5e",
+    "category": "PRIVATE_MEDIA"
+  },
+  {
+    "path": "app/src/main/assets/cinematic_sfx_v34/projecao.ogg",
+    "bytes": 14734,
+    "sha256": "d0207fb453a90b26d0d91c327f64d9cd80959c8b78e9739f58abf9f7d7767cee",
+    "category": "PRIVATE_MEDIA"
+  },
+  {
+    "path": "app/src/main/assets/cinematic_sfx_v34/retorno.ogg",
+    "bytes": 15421,
+    "sha256": "42114c6048e5aba07a6df9b8587f0f06b3ea59b2d9feb5baf07361021277544b",
+    "category": "PRIVATE_MEDIA"
+  },
+  {
+    "path": "security-inventory.json",
+    "bytes": 45942,
+    "sha256": "476717ad6d210d57ab5e4c71b58102d35c7421a7b2f0019fd37b5409bce456c6",
+    "category": "REVIEW_REQUIRED"
+  }
+]
