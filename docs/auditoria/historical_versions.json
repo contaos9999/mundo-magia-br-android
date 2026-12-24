@@ -68,8 +68,8 @@
       "key": "current",
       "version": "HEAD cumulativo experimental",
       "commit": "CHECKOUT",
-      "schema": 11,
-      "versionCode": 12,
+      "schema": 12,
+      "versionCode": 13,
       "pr": 10
     }
   ],
