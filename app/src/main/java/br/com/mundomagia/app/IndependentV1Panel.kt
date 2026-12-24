@@ -308,7 +308,7 @@ import java.util.UUID
         MagicRoomSurface {
         RestorationSpellDetailHeader(
             spellName = spell.name,
-            meaning = spell.meaning,
+            meaning = br.com.mundomagia.domain.NarrationContent.spell(spell),
         )
         MMBRSectionCard("Áudio e mídias do feitiço") {
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
