@@ -14,3 +14,18 @@ d4318589f420d338abc7456159c3514c821d7ba7:.github/workflows/ci-incremental-test.y
 225812a8963f85083f2c324cea9f53cf5f4f7ef1:scripts/private_execution_boundary.py:generic-api-key:20
 # Literal multimedia filenames in a deterministic unit-test fixture, not credentials.
 b61788188b2e731109c7687290c48a1e59a57531:core/domain/src/test/kotlin/br/com/mundomagia/domain/OpenCasterEventMediaTest.kt:generic-api-key:17
+
+# V3U: report 17735205785; exact historical fingerprints verified at source.
+# SHA256 media/source/KSP integrity digests and Gradle cache job instance ID, not credentials.
+986a1961cdb16e730fd756eba12e25052a479543:core/domain/src/main/kotlin/br/com/mundomagia/domain/V3nSpellVideoCatalogue.kt:generic-api-key:27
+fedb7d34f91e68211c3d259909ad0646e6bfe397:core/domain/src/main/kotlin/br/com/mundomagia/domain/V3nSpellVideoCatalogue.kt:generic-api-key:27
+fedb7d34f91e68211c3d259909ad0646e6bfe397:docs/auditoria/v3u-audio62/source-manifest.json:generic-api-key:7
+fedb7d34f91e68211c3d259909ad0646e6bfe397:docs/auditoria/v3u-audio62/publication-manifest.json:generic-api-key:3
+4d6d9b4c7cd16ed749fbd6464ec3561701c2b098:.github/workflows/v3t-residual-source-lab.yml:generic-api-key:73
+4d6d9b4c7cd16ed749fbd6464ec3561701c2b098:.github/workflows/v3t-residual-source-lab.yml:generic-api-key:74
+4d6d9b4c7cd16ed749fbd6464ec3561701c2b098:.github/workflows/v3t-residual-source-lab.yml:generic-api-key:75
+df01980d6310860579756713f7a1b5d7cad670b1:.github/workflows/v3t-toolchain-preflight.yml:generic-api-key:54
+df01980d6310860579756713f7a1b5d7cad670b1:.github/workflows/v3t-toolchain-preflight.yml:generic-api-key:55
+df01980d6310860579756713f7a1b5d7cad670b1:.github/workflows/v3t-toolchain-preflight.yml:generic-api-key:56
+283551d99bb409675b5c24bc47a6bb3d7792074b:core/domain/src/main/kotlin/br/com/mundomagia/domain/V3nSpellVideoCatalogue.kt:generic-api-key:27
+43d18e9ae8fe0ac9ddc004c6b71536bf0ec17477:.github/workflows/android.yml:generic-api-key:46
