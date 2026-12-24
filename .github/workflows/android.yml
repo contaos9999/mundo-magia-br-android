@@ -191,7 +191,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
@@ -455,7 +455,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
