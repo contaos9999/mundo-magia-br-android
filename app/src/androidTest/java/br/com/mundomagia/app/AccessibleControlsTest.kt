@@ -49,8 +49,12 @@ class AccessibleControlsTest {
                 }
             }
         }
-        compose.onNodeWithText("Som do simulador e narração local").performScrollTo()
+        compose.onNodeWithTag("localPreferenceNarration").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("localPreferenceSpellAudio").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Áudio geral").performScrollTo()
             .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("localPreferenceNarration").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("localPreferenceSpellAudio").performScrollTo().assertIsEnabled()
         compose.onNodeWithText("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas")
             .performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick().assertIsOn()
         compose.onNodeWithText("Muito rigorosa").performScrollTo()

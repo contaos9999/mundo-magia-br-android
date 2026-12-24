@@ -68,6 +68,8 @@ internal class MagicNoticeQueue {
     private val pending=mutableStateListOf<MagicNoticeEvent>()
     private val delivered=LinkedHashSet<Long>()
     val current:MagicNoticeEvent? get()=pending.firstOrNull()
+    fun visible(cinematicActive:Boolean):MagicNoticeEvent? = if(!cinematicActive) current else
+        pending.firstOrNull{it.kind !in setOf(MagicNoticeKind.SUCCESS,MagicNoticeKind.ACHIEVEMENT)}
     val count:Int get()=pending.size
     var confirmationCount by mutableIntStateOf(0)
         private set
@@ -83,9 +85,9 @@ internal class MagicNoticeQueue {
         } else pending.add(event)
     }
     fun acknowledge(id:Long){
-        val first=current?:return
-        if(first.id!=id)return
-        pending.removeAt(0);first.onAcknowledged?.invoke()
+        val index=pending.indexOfFirst{it.id==id}
+        if(index<0)return
+        pending.removeAt(index).onAcknowledged?.invoke()
     }
 }
 internal val LocalMagicNoticeQueue=compositionLocalOf<MagicNoticeQueue?>{null}
@@ -98,9 +100,9 @@ internal val LocalMagicMotion=compositionLocalOf{false}
 }
 
 /** A platform dialog isolates touch, keyboard and accessibility focus. Emergency stays inside the window. */
-@Composable internal fun MagicNoticeViewport(modifier:Modifier=Modifier,content:@Composable ()->Unit){
+@Composable internal fun MagicNoticeViewport(modifier:Modifier=Modifier,cinematicActive:Boolean=false,content:@Composable ()->Unit){
     val queue=LocalMagicNoticeQueue.current
-    val event=queue?.let{if(it.confirmationCount==0)it.current else null}
+    val event=queue?.let{if(it.confirmationCount==0)it.visible(cinematicActive) else null}
     Box(modifier){content()}
     if(event!=null&&queue!=null)key(event.id){
         MagicResultDialog(event,queue.count,{queue.acknowledge(event.id)})

@@ -27,6 +27,13 @@ import java.util.Locale
     var batchCalibration by remember(lab.connectionToken) { mutableStateOf<PhysicalImuCalibration?>(null) }
     var calibrating by remember(lab.connectionToken) { mutableStateOf(false) }
     val connection = lab.connectionToken
+
+    // V3U_ADAPTIVE_CALIBRATION_SCOPE
+    var adaptiveBaseline by remember(
+        selected?.id,binding.modelScope,connection
+    ) {
+        mutableStateOf<AdaptiveCalibration.Baseline?>(null)
+    }
     var sequence by remember(connection, selected?.id) { mutableStateOf<GestureSpellSession?>(null) }
     var takingPart by remember(connection) { mutableStateOf(false) }
     var parts by remember(connection) { mutableIntStateOf(0) }
@@ -74,6 +81,7 @@ import java.util.Locale
         calibration = null
         calibrating = false
         batchCalibration = null
+        adaptiveBaseline = null
         training = emptyList()
         validation = emptyList()
     }
@@ -135,7 +143,31 @@ import java.util.Locale
                 if (lab.gestureLinkActive(selected.id, connection)) {
                     if (saved) {
                         val previous = batchCalibration
-                        val replaced = previous != null && !previous.accepts(current)
+                        val currentScope = AdaptiveCalibration.Scope(
+                            selected.id,
+                            binding.modelScope,
+                            connection
+                        )
+                        val now = SystemClock.elapsedRealtime()
+                        val baseline = adaptiveBaseline
+
+                        val refreshed = baseline?.let {
+                            AdaptiveCalibration.refresh(
+                                it,currentScope,current,now
+                            )
+                        }
+
+                        val replaced = previous != null && (
+                            !previous.accepts(current) ||
+                            refreshed == null
+                        )
+
+                        adaptiveBaseline =
+                            if (replaced || baseline == null)
+                                AdaptiveCalibration.create(
+                                    currentScope,current,now
+                                )
+                            else refreshed
                         if (replaced) {
                             training = emptyList()
                             validation = emptyList()
@@ -166,7 +198,133 @@ import java.util.Locale
             calibration = null
             message = "Exemplo rejeitado. Refaça a calibração antes de reconhecer novos movimentos."
         }
-        else {val e=PhysicalExample(label,f);if(reserve)validation=validation+e else training=training+e;message="Exemplo registrado em memória. Classificação atual: "+(model?.let{PhysicalTemplateLearning.classify(it,f)?.ptName()}?:"desconhecida")}
+        else {
+            if (!lab.gestureLinkActive(selected.id, connection)) {
+                message = "Sessão física indisponível."
+                return@Button
+            }
+
+            // Diagnostic only. Never grants physical authorization.
+            val target = label
+            val previousTraining = training
+            val compatible = model?.takeIf {
+                it.compatibleWith(reference)
+            }
+
+            val quality = target?.let { gesture ->
+                compatible?.templates?.get(gesture)?.let {
+                    MotionQualityEvaluator.evaluate(f,it)
+                }
+            }
+
+            val labelledTraining = previousTraining
+                .filter { it.label != null }
+
+            val conflictingReferences = labelledTraining
+                .groupBy { it.feature }
+                .values
+                .any { rows ->
+                    rows.map { it.label }.distinct().size > 1
+                }
+
+            val references = labelledTraining
+                .filter { it.feature != f }
+                .distinctBy { it.feature }
+                .groupBy { it.label!! }
+                .values
+                .filter { it.size >= 3 }
+                .flatMap { rows ->
+                    rows.takeLast(20).map {
+                        AdaptivePhysicalRecognizer.Reference(
+                            it.label!!.id,it.feature
+                        )
+                    }
+                }
+
+            // V3U_BACKGROUND_TUTOR
+            val compatibleBatch =
+                batchCalibration?.accepts(reference) == true &&
+                adaptiveBaseline?.let {
+                    AdaptiveCalibration.compatible(
+                        it,
+                        AdaptiveCalibration.Scope(
+                            selected.id,
+                            binding.modelScope,
+                            connection
+                        ),
+                        reference,
+                        SystemClock.elapsedRealtime()
+                    )
+                } == true
+            val previousValidation = validation
+            val reservedExample = reserve
+            val officialModel = model
+            busy = true
+
+            scope.launch {
+                try {
+                    val adaptive = if (
+                        !conflictingReferences &&
+                        compatibleBatch &&
+                        references.map { it.spellId }.distinct().size ==
+                            LabGesture.entries.size
+                    ) {
+                        withContext(Dispatchers.Default) {
+                            AdaptivePhysicalRecognizer.recognize(
+                                f,references,0.12,0.04
+                            )
+                        }
+                    } else null
+
+                    if (!lab.gestureLinkActive(selected.id, connection) ||
+                        calibration != reference ||
+                        training != previousTraining ||
+                        validation != previousValidation
+                    ) return@launch
+
+                    val e = PhysicalExample(target,f)
+                    if (reservedExample) validation = validation+e
+                    else training = training+e
+
+                    val feedback = mutableListOf(
+                        "Exemplo registrado em memória.",
+                        "Classificação atual: "+
+                            (officialModel?.let {
+                                PhysicalTemplateLearning.classify(it,f)?.ptName()
+                            } ?: "desconhecida")
+                    )
+
+                    quality?.let {
+                        feedback += "Tutor físico experimental:"
+                        feedback += "Similaridade: "+it.similarity+"%"
+                        feedback += "Correspondência direcional: "+it.direction+"%"
+                        feedback += "Distribuição dos eixos: "+it.axisDistribution+"%"
+                        feedback += "Regularidade: "+it.regularity+"%"
+                        feedback += it.guidance
+                    }
+
+                    if (conflictingReferences) {
+                        feedback += "Tutor adaptativo indisponível: referências conflitantes. Revise os exemplos de treinamento."
+                    }
+
+                    adaptive?.let {
+                        val recognized = LabGesture.entries
+                            .firstOrNull { g -> g.id == it.spellId }
+                        feedback += "Reconhecimento adaptativo experimental: "+
+                            (recognized?.ptName() ?: it.reason)
+                    }
+
+                    message = feedback.joinToString("\n")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (lab.gestureLinkActive(selected.id, connection))
+                        message = "Avaliação experimental indisponível."
+                } finally {
+                    busy = false
+                }
+            }
+        }
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Concluir exemplo")}
     OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Descartar exemplo")}
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))

@@ -60,6 +60,8 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     var selected by remember{mutableStateOf<String?>(null)}
     var scores by remember{mutableStateOf<List<LanPeerScore>>(emptyList())}
     var rankingError by remember{mutableStateOf(false)}
+    var archivedSnapshots by remember{mutableStateOf<List<String>>(emptyList())}
+    var archiveError by remember{mutableStateOf(false)}
     var refresh by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){
         try{profiles=LocalDatabase.get(context).dao().profiles()}
@@ -67,8 +69,10 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         catch(_:Exception){rankingError=true}
     }
     LaunchedEffect(selected,refresh){
-        scores=emptyList();rankingError=false
+        scores=emptyList();rankingError=false;archivedSnapshots=emptyList();archiveError=false
         val id=selected?:return@LaunchedEffect
+        try{archivedSnapshots=withContext(Dispatchers.IO){PortableExperienceStore(context).read("lan/$id")?.let(PortableExperienceCodec::lan).orEmpty()}}
+        catch(e:CancellationException){throw e}catch(_:Exception){archiveError=true}
         try{scores=withContext(Dispatchers.IO){LanRankingVault(context,id).standings()}}
         catch(e:CancellationException){throw e}
         catch(_:Exception){rankingError=true}
@@ -205,6 +209,14 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         if(rankingError)MagicGuidance("Histórico protegido indisponível; nenhuma pontuação presumida.")
         else if(scores.isEmpty())MagicGuidance("Nenhum resultado confirmado neste perfil.")
         MMBROptionGrid(scores.toList()) { score -> Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints) }
-        MagicGuidance("Chaves e histórico permanecem neste aparelho e não são exportados no backup. Não é ranking global.")
+        MagicGuidance("Chaves e recibos assinados ficam neste aparelho. Os resumos importados não adicionam pontos ao ranking atual.")
+        if(archiveError)MagicGuidance("Resumo histórico indisponível; dados preservados.")
+        if(archivedSnapshots.isNotEmpty())MMBRSectionCard("Histórico LAN importado — não competitivo"){
+            archivedSnapshots.forEach{snapshot->
+                val parts=snapshot.split(':')
+                Text("${parts[0]} partidas registradas · ${parts[1]} pontos próprios · ${parts[2]} pontos adversários")
+            }
+            MagicGuidance("Cada resumo é uma fotografia histórica; não some resumos nem use como resultado confirmado.")
+        }
     }
 }

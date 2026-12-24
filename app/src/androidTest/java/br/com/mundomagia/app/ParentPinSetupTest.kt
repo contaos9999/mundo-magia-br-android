@@ -124,16 +124,23 @@ class ParentPinSetupTest{
         val vault=ParentPinVault(context,namespace)
         try{
             var stopped=0
-            compose.setContent{ParentPinSetupPanel(vault,{stopped++})}
-            compose.onNodeWithTag("parentSetupPin").performTextInput("123456")
-            compose.onNodeWithTag("parentSetupConfirmation").performTextInput("123457")
-            compose.onNodeWithText("Cadastrar PIN do responsável").performClick()
-            compose.waitUntil(10000){compose.onAllNodesWithText("PIN recusado. Confira os dois campos.").fetchSemanticsNodes().isNotEmpty()}
+            val journey=GestureGameJourneySupport(compose)
+            compose.setContent{
+                androidx.compose.material3.MaterialTheme{
+                    androidx.compose.foundation.layout.Column(Modifier.verticalScroll(rememberScrollState())){
+                        ParentPinSetupPanel(vault,{stopped++})
+                    }
+                }
+            }
+            compose.onNodeWithTag("parentSetupPin").performScrollTo().performTextInput("123456")
+            compose.onNodeWithTag("parentSetupConfirmation").performScrollTo().performTextInput("123457")
+            compose.onNodeWithText("Cadastrar PIN do responsável").performScrollTo().performClick()
+            journey.acknowledge("PIN recusado. Confira os dois campos.")
             assertFalse(vault.enrolled())
-            compose.onNodeWithTag("parentSetupPin").performTextInput("123456")
-            compose.onNodeWithTag("parentSetupConfirmation").performTextInput("123456")
-            compose.onNodeWithText("Cadastrar PIN do responsável").performClick()
-            compose.waitUntil(15000){compose.onAllNodesWithText("PIN do responsável configurado.").fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithTag("parentSetupPin").performScrollTo().performTextInput("123456")
+            compose.onNodeWithTag("parentSetupConfirmation").performScrollTo().performTextInput("123456")
+            compose.onNodeWithText("Cadastrar PIN do responsável").performScrollTo().performClick()
+            journey.acknowledge("PIN do responsável configurado.")
             compose.onNodeWithTag("parentSetupPin").assertDoesNotExist()
             compose.runOnIdle{assertEquals(2,stopped)}
             val reopened=ParentPinVault(context,namespace)

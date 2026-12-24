@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -21,8 +22,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import br.com.mundomagia.domain.*
 import java.util.UUID
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.Build
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -66,7 +65,6 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var pendingReport: String? by mutableStateOf(null)
     private var pendingReportUri:android.net.Uri? by mutableStateOf(null)
     private var diagnosticWriting by mutableStateOf(false)
-    private var tone: ToneGenerator?=null
     private val exportDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri==null||pendingReport==null){
             pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"
@@ -85,7 +83,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         result=if(lab.hasPermissions())"Permissões concedidas. Toque novamente para buscar." else "Permissões Bluetooth negadas"
     }
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         val selectionStore=ActiveProfileSelection(this)
@@ -120,7 +118,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 try {
                     val restored=selectionStore.restore(LocalDatabase.get(this@MainActivity))
                     selectProfile(restored)
-                    if(restored==null)selectionStore.save(null)
+                    // Absence is not an explicit user choice; an imported selection may be recovered on a later launch.
                 }catch(e:CancellationException){throw e}
                 catch(_:Exception){emergencyStatus="Não foi possível recuperar o perfil ativo. Selecione o perfil novamente."}
                 finally{selectionReady=true}
@@ -139,6 +137,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
 
             var featureId by rememberSaveable { mutableStateOf<String?>(null) }
             var returnToBook by rememberSaveable { mutableStateOf(false) }
+            val bookStateHolder=rememberSaveableStateHolder()
 
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
                 stopAll()
@@ -214,7 +213,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             NoticeText(message,revision=displayedRevision,critical=true,onAcknowledged={if(emergencyStatusNotice.revision==displayedRevision)emergencyStatus=null})
                         }
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
-                            speech::dismissOptionalVisual)
+                            speech::dismissOptionalVisual, ::emergencyStop)
                         val category = when (current) {
                             MagicSection.SCHOOL -> when (restorationNavDestination) {
                                 SchoolDestination.TRAINING -> "training"
@@ -227,9 +226,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         val subFeatures = restorationSubFeatures(category)
                         val selectedFeature = subFeatures.firstOrNull { it.id == featureId }
                         if (current == null) Spacer(Modifier.height(12.dp))
+                        val page: @Composable () -> Unit = {
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
-                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f)) {
+                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f), cinematicActive = speech.optionalVisualCue != null) {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -443,6 +443,10 @@ screenDestination = restorationNavDestination,
                             }
                             }
                         }
+                        }
+                        if(current==MagicSection.SCHOOL&&restorationNavDestination==SchoolDestination.BOOK&&featureId==null){
+                            bookStateHolder.SaveableStateProvider("book:"+(selectedProfileId?:"none")){page()}
+                        }else page()
                         RestorationNavigation(
                             selected = current?.title,
                             selectedDestination = restorationNavDestination,
@@ -493,23 +497,24 @@ screenDestination = restorationNavDestination,
     }
 
     private fun simulate(gesture:LabGesture,contacts:Boolean=true){
-        speech.stop()
         val id=session?:return
         val t=SystemClock.elapsedRealtime();val trace=TrajectoryRecognizer.fixture(gesture,"local",t,contacts)
         val candidate=TrajectoryRecognizer.recognize(trace,syntheticCalibration,t,preferences.sensitivity.minConfidence)
         val spell=candidate.spellId?.takeIf{candidate.confidence>=preferences.sensitivity.minConfidence}?:run{result="Gesto desconhecido ou abaixo da sensibilidade";return}
         val intent=EffectIntent(SpellConfirmed(Envelope(sessionId=id,profileId="local",source=Source.SIMULATED,monotonicTimeMs=t),spell,candidate.confidence,Context.LAB),Capability.LED,40,1000)
-        result=if(policy.allowSimulation(intent,t)&&fake.render(intent)) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
-        if(fake.lastEffect!=null && effectiveAudioAllowed()){
-            val volume=AudioSafetyPolicy.allowedPercent(pinVault.audioCeiling(),20)
-            if(volume>0)try{tone?.release();tone=null;tone=ToneGenerator(AudioManager.STREAM_MUSIC,volume);tone?.startTone(ToneGenerator.TONE_PROP_ACK,100)}catch(_:RuntimeException){tone?.release();tone=null}
+        val rendered=policy.allowSimulation(intent,t)&&fake.render(intent)
+        result=if(rendered) "SIMULADO: "+spell+" reconhecido; LED virtual" else "Ação bloqueada"
+        if(rendered && fake.lastEffect!=null && effectiveAudioAllowed() && preferences.spellSound){
+            LabGesture.entries.firstOrNull{it.id==spell}?.let{
+                speech.playSimulationEffect(it,protectedSessions.securityContext())
+            }
         }
         fake.stop()
     }
     private fun savePreferences(next:LocalPreferences){
         if(!preferencesReady || saving)return
         saving=true
-        if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound))stopAll()
+        if((next.reducedMotion&&!preferences.reducedMotion)||(!next.sound&&preferences.sound)||(!next.narrationSound&&preferences.narrationSound)||(!next.spellSound&&preferences.spellSound))stopAll()
         lifecycleScope.launch { try{preferenceStore.save(next);preferences=next;refreshAudioPolicy();preferenceStatus="Preferências salvas"}catch(e:CancellationException){throw e}catch(_:Exception){preferenceStatus="Falha ao salvar; configuração anterior mantida"}finally{saving=false} }
     }
     internal fun prepareDiagnosticExport(mode: DiagnosticMode): String? {
@@ -556,10 +561,30 @@ screenDestination = restorationNavDestination,
             else->"Programação revogada; encerramento de uma sessão local não confirmado."
         }
     }
-    private fun stopAll(){closeLocalSessions(protectedSessions.revokeAll())}
-    private fun closeLocalSessions(epoch:Int){stopEpoch=epoch;speech.stop();tone?.release();tone=null;policy.stop();fake.stop();session=null;syntheticCalibration=null;lab.disconnect();result="Sessões encerradas; confira se os efeitos físicos cessaram"}
+    // Navigation/lifecycle revokes local sessions silently on success.
+    // A failed cleanup must remain visible, even without an emergency-button press.
+    private fun stopAll(){
+        val revoked=runCatching{protectedSessions.revokeAll()}.isSuccess
+        val closed=runCatching{closeLocalSessions(protectedSessions.generation())}.isSuccess
+        if(!revoked||!closed)emergencyStatus="Encerramento de sessão local não confirmado; confira os equipamentos."
+    }
+    private fun closeLocalSessions(epoch:Int){
+        // Try every cleanup independently. The coordinator must not report
+        // success if a local operation throws, nor skip the remaining consumers.
+        var closed=true
+        fun attempt(action:()->Unit){if(runCatching(action).isFailure)closed=false}
+        attempt{stopEpoch=epoch}
+        attempt{session=null}
+        attempt{syntheticCalibration=null}
+        attempt{result=""}
+        attempt{speech.stop()}
+        attempt{policy.stop()}
+        attempt{fake.stop()}
+        attempt{lab.disconnect()}
+        check(closed){"Encerramento local não confirmado"}
+    }
     /** Read-only virtual evidence of acquisition ownership, not a hardware energy measurement. */
-    internal fun essentialAcquisitionIdle()=lab.acquisitionIdle()&&speech.acquisitionIdle()&&tone==null
+    internal fun essentialAcquisitionIdle()=lab.acquisitionIdle()&&speech.acquisitionIdle()
     override fun onStop(){stopAll();super.onStop()}
     override fun onDestroy(){speech.close();super.onDestroy()}
 }
