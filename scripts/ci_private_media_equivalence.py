@@ -47,7 +47,9 @@ CONTROL_PATHS = frozenset({
     "scripts/ci_specialized_reference.py",
     "scripts/test_ci_private_media_equivalence.py",
     "scripts/verify_ai_review.py",
-    "scripts/test_verify_ai_review.py",
+    "scripts/test_governance_matrix.py",
+    "scripts/verdict_ledger.py",
+    "scripts/governance_evidence.py",
 })
 
 def require(ok, message):
@@ -133,9 +135,11 @@ def source_verified(raw,pem,target_policy):
     return receipt
 
 def review_binding(head,base,tree):
-    return {"scope":"equivalence","repo":REPO,"commit":head,"tree":tree,"base":base,
+    import verify_ai_review as ai
+    return {"scope":"equivalence","repo":REPO,"pr":"none","commit":head,"tree":tree,"base":base,
             "candidate":SOURCE_HEAD,"candidate_tree":SOURCE_TREE,"lock_sha256":SOURCE_POLICY,
-            "role":"primary"}
+            "evidence_sha256":"none","policy_sha256":"none",
+            "verifier_sha256":ai.verifier_digest(),"role":"primary"}
 
 def review_identity(head,base,tree,comment_id):
     import verify_ai_review as ai
@@ -148,7 +152,11 @@ def check_review(head,base,tree,comment_id):
     record=review_identity(head,base,tree,comment_id)
     get=lambda path: json.loads(subprocess.check_output(["gh","api","--method","GET",path],
                                                         stderr=subprocess.PIPE))
-    ai.verify(ai.fetch_comments(REPO,get),comment_id,review_binding(head,base,tree))
+    import verdict_ledger
+    history=verdict_ledger.load(get)[0]
+    require(any(e["id"]==comment_id and e["action"]=="created" for e in history),
+            "Verdict was never recorded in the ledger")
+    ai.verify(ai.fetch_comments(REPO,get),comment_id,review_binding(head,base,tree),history=history)
     return record
 
 def authorization(head,base,tree,target_policy,review_id=None):

@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Criticality and CI evidence computed from GitHub data, never from reviewer or implementer text."""
+import hashlib
+import json
+import re
+
+from verify_ai_review import REPO, require
+
+ACTIONS_APP_ID = 15368
+
+
+def tree(get, sha):
+    data = get(f"repos/{REPO}/git/trees/{sha}?recursive=1")
+    require(data.get("truncated") is False, "Truncated tree cannot be classified")
+    return {e["path"]: (e["mode"], e["sha"]) for e in data["tree"] if e["type"] != "tree"}
+
+
+def changed(before, after):
+    """Renames appear as one removed and one added path; mode changes count."""
+    return {path: (before.get(path), after.get(path))
+            for path in set(before) | set(after) if before.get(path) != after.get(path)}
+
+
+def critical_paths(policy, delta):
+    """Everything is critical unless it is plainly ordinary."""
+    ordinary = [re.compile(p) for p in policy["ordinary_paths"]]
+    sensitive = re.compile(policy["sensitive_name"])
+    return sorted(path for path, sides in delta.items()
+                  if any(side and side[0] != "100644" for side in sides)
+                  or not any(p.fullmatch(path) for p in ordinary) or sensitive.search(path))
+
+
+def all_pages(get, path, field):
+    rows = []
+    for page in range(1, 11):
+        part = get(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")[field]
+        rows += part
+        if len(part) < 100:
+            return rows
+    raise ValueError("Too many results to inspect")
+
+
+def ci_manifest(get, policy, commit):
+    """Proves which workflow runs produced each required job for this exact commit."""
+    runs = {r["id"]: r for r in all_pages(get, f"repos/{REPO}/actions/runs?head_sha={commit}", "workflow_runs")}
+    wanted = set(policy["required_jobs"])
+    found = {}
+    for run in runs.values():
+        same_workflow = run["path"].split("@")[0] == policy["evidence_workflow"]
+        for job in all_pages(get, f"repos/{REPO}/actions/runs/{run['id']}/jobs?filter=latest", "jobs"):
+            if job["name"] not in wanted or job["conclusion"] == "skipped":
+                continue
+            require(same_workflow, f"Required job name used by another workflow: {job['name']}")
+            require(run["head_sha"] == commit, "Run belongs to another commit")
+            require(run["status"] == "completed" and job["status"] == "completed", f"Unfinished: {job['name']}")
+            require(job["conclusion"] == "success", f"Not successful: {job['name']} {job['conclusion']}")
+            found.setdefault(job["name"], []).append(
+                {"run_id": run["id"], "attempt": run["run_attempt"], "event": run["event"], "job_id": job["id"]})
+    require(set(found) == wanted, f"Missing required jobs: {sorted(wanted - set(found))}")
+    used = sorted({item["run_id"] for items in found.values() for item in items})
+    artifacts = []
+    for run_id in used:
+        for a in all_pages(get, f"repos/{REPO}/actions/runs/{run_id}/artifacts", "artifacts"):
+            require(not a["expired"] and str(a.get("digest", "")).startswith("sha256:"),
+                    "Artifact expired or without digest")
+            artifacts.append([run_id, a["name"], a["digest"]])
+    blob = tree(get, commit).get(policy["evidence_workflow"])
+    require(blob, "Evidence workflow absent")
+    return {"commit": commit, "workflow": policy["evidence_workflow"], "workflow_blob": blob[1],
+            "jobs": {name: sorted(items, key=lambda i: i["job_id"]) for name, items in found.items()},
+            "artifacts": sorted(artifacts)}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

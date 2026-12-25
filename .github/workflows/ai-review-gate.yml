@@ -1,35 +1,59 @@
 name: AI review gate
 
-# Runs from the default branch only. Before storing the gate application key, create the
-# environment ai-review-gate restricted to main; an unprotected environment exposes it.
+# Runs from the default branch only. Create the environment ai-review-gate, restricted to
+# main, BEFORE storing the application key in it.
 on:
   issue_comment:
-    types: [created]
+    types: [created, edited, deleted]
+  schedule:
+    - cron: '17 */6 * * *'  # reconciliation only; admission never depends on it
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request to integrate
+        required: true
+        type: number
 
 permissions:
   contents: read
   issues: read
   pull-requests: read
-
-concurrency:
-  group: ai-review-gate
-  cancel-in-progress: false
+  actions: read
 
 jobs:
-  gate:
-    if: github.event.issue.number == 2 && github.event.comment.user.id == 351214136
+  record:
+    if: github.event_name == 'schedule' || (github.event_name == 'issue_comment' && github.event.issue.number == 2)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: ai-review-gate
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: main
           persist-credentials: false
-      - name: Verify the verdict and publish the check
-        env:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          MMB_GATE_APP_ID: ${{ vars.MMB_GATE_APP_ID }}
+          MMB_GATE_APP_KEY: ${{ secrets.MMB_GATE_APP_KEY }}
+        run: python3 -I scripts/ai_review_gate.py record
+  integrate:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ai-review-gate
+    concurrency:
+      group: ai-review-integrate
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - env:
           GH_TOKEN: ${{ github.token }}
           MMB_GATE_APP_ID: ${{ vars.MMB_GATE_APP_ID }}
           MMB_GATE_APP_KEY: ${{ secrets.MMB_GATE_APP_KEY }}
           MMB_PRIVATE_MEDIA_PRODUCER_PEM: ${{ vars.MMB_PRIVATE_MEDIA_PRODUCER_PEM }}
           MMB_OWNER_KEY_SHA256: 58ebd50b5c9c0e774efd22f45efeef73df236a8d4768191a33f892d522b014f0
-        run: python3 -I scripts/ai_review_gate.py
+          PR: ${{ inputs.pr }}
+        run: python3 -I scripts/ai_review_gate.py integrate --pr "$PR"

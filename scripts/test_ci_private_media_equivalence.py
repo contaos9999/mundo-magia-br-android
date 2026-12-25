@@ -53,7 +53,7 @@ class Tests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     media.verify(raw,pem,head,base,tree,"d"*40,{"head":head})
     def test_review_requires_the_reviewer_application_and_exact_scope(self):
-        import datetime, verify_ai_review as ai
+        import datetime, verify_ai_review as ai, verdict_ledger as ledger
         head,base,tree="a"*40,"b"*40,"c"*40
         now=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         body=ai.header(eq.review_binding(head,base,tree))+"\n\nchecks:\n- delta\nfindings:\n- minor: none\n"
@@ -64,8 +64,10 @@ class Tests(unittest.TestCase):
                           (dict(valid,performed_via_github_app={"id":ai.IMPLEMENTER_APP_ID}),False),
                           (dict(valid,performed_via_github_app=None,user={"id":180300690}),False),
                           (dict(valid,body=body.replace(head,"d"*40)),False)):
+            history=ledger.append([],[ledger.record(item,"created")])
             with patch("ci_private_media_equivalence.subprocess.check_output",
-                       return_value=json.dumps([item]).encode()):
+                       return_value=json.dumps([item]).encode()), \
+                 patch.object(ledger,"load",return_value=(history,"sha")):
                 if good:
                     self.assertEqual(eq.check_review(head,base,tree,123)["appId"],ai.REVIEWER_APP_ID)
                 else:

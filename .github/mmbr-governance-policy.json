@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "active": false,
+  "lifetime_seconds": 259200,
+  "evidence_workflow": ".github/workflows/android.yml",
+  "required_jobs": ["build", "android-instrumented (31)", "android-instrumented (35)"],
+  "ordinary_paths": [
+    "app/src/main/(java|kotlin)/.+\\.(java|kt)",
+    "app/src/main/res/(drawable|layout|values|mipmap|anim|color)[^/]*/.+\\.(xml|png|webp)",
+    "docs/(?!ci/|mmbr-kit/|governance)[^/]+\\.md"
+  ],
+  "sensitive_name": "(?i)(sign|crypt|secur|verif|receipt|auth|token|permission|trust|key)"
+}
