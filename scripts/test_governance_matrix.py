@@ -17,6 +17,7 @@ import unittest
 from unittest import mock
 import urllib.error
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
@@ -59,6 +60,11 @@ def ruleset(ref, kinds, bypass, **parameters):
     return {"enforcement": "active", "bypass_actors": copy.deepcopy(bypass),
             "conditions": {"ref_name": {"include": [ref], "exclude": []}},
             "rules": [{"type": k, "parameters": parameters if k == "required_status_checks" else {}} for k in kinds]}
+
+
+def in_zone(moment, hours):
+    """A ruleset change time as GitHub writes it to a reader in that time zone."""
+    return moment.astimezone(timezone(timedelta(hours=hours))).isoformat(timespec="milliseconds")
 
 
 class World:
@@ -161,7 +167,8 @@ class World:
         """What an administrator sees. Any edit of a ruleset moves its change time."""
         identifier = int(path.rsplit("/", 1)[1])
         data = copy.deepcopy(self.rulesets[identifier])
-        data.setdefault("updated_at", "t-" + hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest())
+        edited = int(hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:8], 16)
+        data.setdefault("updated_at", in_zone(datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=edited), -3))
         return dict(data, id=identifier, target="branch")
 
     def gate_get(self, path):
@@ -170,6 +177,8 @@ class World:
         actors = data.pop("bypass_actors", [])
         mine = any(a.get("actor_id") == 42 and a.get("actor_type") == "Integration" for a in actors)
         data.setdefault("current_user_can_bypass", "always" if mine else "never")
+        if data["updated_at"]:  # Actions reads the same instant in UTC, written with a Z
+            data["updated_at"] = in_zone(datetime.fromisoformat(data["updated_at"]), 0).replace("+00:00", "Z")
         return data
 
     def graphql(self, query, variables):
@@ -1098,6 +1107,37 @@ case("PR57", "credentials", "other than the gate")(lambda w: seen_by_gate(w, 1, 
 case("PR58", "credentials", "can be bypassed")(lambda w: seen_by_gate(w, 2, "always", ""))
 case("PR59", "credentials", "no change time")(
     lambda w: (w.rulesets[2].update(updated_at=None), gate.protections(w.get, w.gate_get, 42)))
+
+
+def rezoned(world, owner_text, gate_text):
+    """The digest each side computes when ruleset 2 carries these two writings of its change time."""
+    def read(source, text):
+        return lambda path: dict(source(path), updated_at=text) if path.endswith("/2") else source(path)
+    return (gate.protections(world.get, read(world.admin_get, owner_text), 42, owner=True),
+            gate.protections(world.get, read(world.gate_get, gate_text), 42))
+
+
+def same_instant(world):
+    seen = world.admin_get("x/2")["updated_at"], world.gate_get("x/2")["updated_at"]
+    assert seen[0].endswith("-03:00") and seen[1].endswith("Z"), seen  # the two writings observed on GitHub
+    for pair in (("2026-12-25T16:02:31.347-03:00", "2026-12-25T19:02:31.347Z"),
+                 ("2026-12-26T00:30:00.000+05:30", "2026-12-25T19:00:00Z")):
+        owner, actions = rezoned(world, *pair)
+        assert owner == actions, pair
+
+
+def other_instant(owner_text, gate_text):
+    def check(world):
+        owner, actions = rezoned(world, owner_text, gate_text)
+        assert owner != actions, (owner_text, gate_text)
+    return check
+
+
+case("TZ01", "governance")(same_instant)
+case("TZ02", "governance")(other_instant("2026-12-25T16:02:31.347-03:00", "2026-12-25T19:02:31.348Z"))
+case("TZ03", "governance")(other_instant("2026-12-25T16:02:31.347-03:00", "2026-12-25T16:02:31.347Z"))
+case("TZ04", "governance", "without a time zone")(lambda w: rezoned(w, "2026-12-25T16:02:31.347", "2026-12-25T19:02:31Z"))
+case("TZ05", "governance", "Invalid isoformat")(lambda w: rezoned(w, "yesterday", "2026-12-25T19:02:31Z"))
 
 
 def real_signature(world, wrong=False, purpose="rulesets"):

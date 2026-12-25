@@ -13,6 +13,7 @@ import os
 import subprocess
 import tempfile
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import sys
@@ -78,6 +79,13 @@ def key_is_confined(get):
                "The application key is also a repository secret")
 
 
+def change_time(text):
+    """GitHub writes a ruleset's change time in the reader's time zone. The owner and Actions must digest one text."""
+    moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    ai.require(moment.tzinfo, "Change time without a time zone")
+    return moment.astimezone(timezone.utc).isoformat(timespec="milliseconds")
+
+
 def protections(get, get_ruleset, app_id, owner=False):
     """Every ruleset in force on main and on the ledger. Returns the digest of what both sides can see.
 
@@ -100,8 +108,8 @@ def protections(get, get_ruleset, app_id, owner=False):
             ai.require(names.get("include") in allowed and names.get("exclude") == [],
                        f"Ruleset {identifier} has another scope")
             ai.require(data.get("updated_at"), f"Ruleset {identifier} has no change time")
-            snapshot.append({k: data.get(k) for k in ("id", "target", "enforcement", "conditions", "rules",
-                                                      "updated_at")})
+            fields = {k: data.get(k) for k in ("id", "target", "enforcement", "conditions", "rules")}
+            snapshot.append(dict(fields, updated_at=change_time(data["updated_at"])))
             yield data
 
     def split(branch):
