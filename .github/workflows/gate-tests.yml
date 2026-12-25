@@ -1,0 +1,155 @@
+name: Gate tests
+run-name: gate-tests ${{ inputs.commit || github.event.pull_request.head.sha }}
+
+# Evidence for the integrator: always executes, never reuses a previous result, reads no secret
+# and no receipt. Dispatch it from a branch other than main so candidate code cannot write the
+# default branch cache; the gate compares this file at the run's commit with the one on main.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        required: true
+        type: string
+  pull_request:
+    paths: ['.github/workflows/gate-tests.yml']
+
+permissions:
+  contents: read
+
+env:
+  COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha }}
+  MMB_PR_HEAD: ${{ inputs.commit || github.event.pull_request.head.sha }}
+  MMB_PR_BASE: ${{ inputs.commit || github.event.pull_request.base.sha }}
+
+jobs:
+  governance-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+      - name: Governance matrix
+        run: python3 -B scripts/test_governance_matrix.py
+      - name: Governance mutations
+        run: python3 -B scripts/mutate_governance.py
+  gate-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Project tests
+        run: |
+          set -euo pipefail
+          sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
+          python3 scripts/test_ci_scope.py
+          python3 -m unittest discover -s integrations/alexa -p 'test_*.py'
+          python3 -m unittest discover -s integrations/matter -p 'test_*.py'
+          python3 -m unittest discover -s integrations/multiplayer -p 'test_*.py'
+          node tv-receiver/receiver.test.cjs
+      - name: Native PIN library
+        run: |
+          set -euo pipefail
+          python3 scripts/test_verify_pin_kdf.py
+          python3 scripts/prepare_pin_kdf_ci.py produce
+      - name: Unit tests, lint and builds
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh :core:domain:test :core:domain:exportNarration :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --no-daemon
+          python3 scripts/test_narration_delta.py
+          python3 scripts/test_private_media_receipt.py
+          python3 scripts/test_opencaster_receipt_scope.py
+          python3 scripts/test_private_media_artifacts.py
+          python3 scripts/test_verify_spell_evidence.py
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk "$apk"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          "$sdk/aapt" dump xmltree "$apk" AndroidManifest.xml > release-manifest.txt
+          grep -Eq 'android:allowBackup\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
+          grep -Eq 'android:usesCleartextTraffic\([^)]*\)=\(type 0x12\)0x0$' release-manifest.txt
+          ! grep -Eq 'android:debuggable\([^)]*\)=\(type 0x12\)0xffffffff$' release-manifest.txt
+          "$sdk/aapt" dump badging "$apk" > release-badging.txt
+          ! grep -Fq 'android.permission.RECORD_AUDIO' release-badging.txt
+          {
+            printf 'head=%s\nbase=%s\ncheckout=%s\nrun=%s\n' "$MMB_PR_HEAD" "$MMB_PR_BASE" "$(git rev-parse HEAD)" "$GITHUB_RUN_ID"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|uses-permission:)" release-badging.txt
+            sha256sum "$apk"
+          } > unsigned-release-provenance.txt
+      - name: Publish native library
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gate-pin-native
+          path: ${{ runner.temp }}/mmb-pin-native/
+          if-no-files-found: error
+      - name: Publish unit test results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gate-unit-results
+          path: core/domain/build/test-results/test
+          if-no-files-found: error
+  gate-instrumented:
+    needs: gate-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 33, 34, 35]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: gate-pin-native
+          path: ${{ runner.temp }}/mmb-pin-native
+      - run: python3 scripts/prepare_pin_kdf_ci.py downloaded
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
+      - name: Instrumented tests
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_android_instrumented.sh
+      - name: Publish instrumented results
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gate-android-results-${{ matrix.api }}
+          path: app/build/outputs/androidTest-results/connected
+          if-no-files-found: error
