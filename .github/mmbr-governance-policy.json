@@ -2,15 +2,6 @@
   "schema": 1,
   "active": false,
   "lifetime_seconds": 259200,
-  "required_jobs": {
-    "build": ".github/workflows/android.yml",
-    "android-instrumented (31)": ".github/workflows/android.yml",
-    "android-instrumented (33)": ".github/workflows/android.yml",
-    "android-instrumented (34)": ".github/workflows/android.yml",
-    "android-instrumented (35)": ".github/workflows/android.yml",
-    "case-audit": ".github/workflows/android.yml",
-    "governance-matrix": ".github/workflows/governance-tests.yml"
-  },
   "ordinary_paths": [
     "app/src/main/res/(drawable|layout|values|mipmap|anim|color)[^/]*/.+\\.(xml|png|webp)",
     "docs/(?!ci/|mmbr-kit/|governance)[^/]+\\.md"
@@ -19,6 +10,123 @@
   "security_paths": [
     "app/src/main/(java|kotlin)/.+\\.(java|kt)"
   ],
-  "ledger_anchor": null,
-  "baseline": "2026-12-25T00:00:00Z"
+  "ledger_anchor": "6a85d93ca97473540c6c6519627dcfe845a106d6b967e6378534629d87073ba3",
+  "baseline": "2026-12-25T00:00:00Z",
+  "execution": {
+    "workflow": ".github/workflows/gate-tests.yml",
+    "jobs": {
+      "governance-matrix": {
+        "steps": [
+          "Governance matrix",
+          "Governance mutations"
+        ],
+        "artifacts": []
+      },
+      "gate-build": {
+        "steps": [
+          "Project tests",
+          "Native PIN library",
+          "Unit tests, lint and builds"
+        ],
+        "artifacts": [
+          "gate-pin-native",
+          "gate-unit-results"
+        ]
+      },
+      "gate-instrumented (31)": {
+        "steps": [
+          "Instrumented tests"
+        ],
+        "artifacts": [
+          "gate-android-results-31"
+        ]
+      },
+      "gate-instrumented (33)": {
+        "steps": [
+          "Instrumented tests"
+        ],
+        "artifacts": [
+          "gate-android-results-33"
+        ]
+      },
+      "gate-instrumented (34)": {
+        "steps": [
+          "Instrumented tests"
+        ],
+        "artifacts": [
+          "gate-android-results-34"
+        ]
+      },
+      "gate-instrumented (35)": {
+        "steps": [
+          "Instrumented tests"
+        ],
+        "artifacts": [
+          "gate-android-results-35"
+        ]
+      }
+    }
+  },
+  "material": {
+    "workflow": ".github/workflows/android.yml",
+    "jobs": {
+      "build": {
+        "steps": [
+          "Verify signed private media receipt"
+        ],
+        "artifacts": [
+          "private-media-build"
+        ]
+      },
+      "android-instrumented (31)": {
+        "steps": [
+          "Verify signed private media receipt"
+        ],
+        "artifacts": [
+          "private-media-api-31"
+        ]
+      },
+      "android-instrumented (33)": {
+        "steps": [
+          "Verify signed private media receipt"
+        ],
+        "artifacts": [
+          "private-media-api-33"
+        ]
+      },
+      "android-instrumented (34)": {
+        "steps": [
+          "Verify signed private media receipt"
+        ],
+        "artifacts": [
+          "private-media-api-34"
+        ]
+      },
+      "android-instrumented (35)": {
+        "steps": [
+          "Verify signed private media receipt"
+        ],
+        "artifacts": [
+          "private-media-api-35"
+        ]
+      },
+      "case-audit": {
+        "steps": [
+          "Verify signed private media receipt"
+        ],
+        "artifacts": [
+          "consolidated-case-evidence"
+        ]
+      }
+    }
+  },
+  "nonmaterial_paths": [
+    "AGENTS\\.md",
+    "docs/(?!MATRIZES)[^/]+\\.md",
+    "docs/(ci|mmbr-kit)/.+\\.md",
+    "\\.github/(copilot-instructions\\.md|mmbr-governance-policy\\.json)",
+    "\\.github/(agents|skills)/.+\\.md",
+    "\\.github/workflows/(ai-review-gate|gate-tests)\\.yml",
+    "scripts/(verify_ai_review|verdict_ledger|governance_evidence|ai_review_gate|verify_lab_before_signing|mutate_governance|test_governance_matrix|ci_private_media_equivalence|test_ci_private_media_equivalence|governance_ruleset)\\.py"
+  ]
 }

@@ -51,7 +51,7 @@ CONTROL_PATHS = frozenset({
     "scripts/mutate_governance.py",
     "scripts/verify_lab_before_signing.py",
     ".github/workflows/ai-review-gate.yml",
-    ".github/workflows/governance-tests.yml",
+    ".github/workflows/gate-tests.yml",
     ".github/mmbr-governance-policy.json",
     "scripts/test_governance_matrix.py",
     "scripts/verdict_ledger.py",

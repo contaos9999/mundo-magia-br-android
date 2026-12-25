@@ -34,7 +34,11 @@ def acknowledged(comments, subject, owner_pem, anchor):
 
 
 def unexplained(entries, comments, deletions, baseline, owner_pem, anchor):
-    """Nothing the owner account wrote may be erased or rewritten without a trace."""
+    """Nothing the owner account wrote may be erased or rewritten without a specific acknowledgement.
+
+    GitHub does not say which comment a deletion event removed, so deletions are never matched by
+    count: each one needs the owner's signature over that event.
+    """
     since = ai.stamp(baseline)
     originals = {e["id"] for e in entries if e["action"] != "deleted" and e["created_at"] == e["updated_at"]}
     for comment in comments:
@@ -43,50 +47,100 @@ def unexplained(entries, comments, deletions, baseline, owner_pem, anchor):
             subject = f"comment-{comment['id']}-{comment['updated_at']}"
             ai.require(acknowledged(comments, subject, owner_pem, anchor),
                        f"The original of an edited comment was never recorded: {subject}")
-    recorded = len({e["id"] for e in entries if e["action"] == "deleted" and ai.stamp(e["created_at"]) >= since})
-    open_events = [identifier for identifier, when in deletions if ai.stamp(when) >= since
-                   and not acknowledged(comments, f"deletion-{identifier}", owner_pem, anchor)]
-    ai.require(len(open_events) <= recorded,
-               f"A deleted comment is missing from the ledger: {', '.join(open_events)}")
+    pending = sorted({identifier for identifier, when in deletions if ai.stamp(when) >= since
+                      and not acknowledged(comments, f"deletion-{identifier}", owner_pem, anchor)})
+    ai.require(not pending, f"Unacknowledged comment deletion: {', '.join(pending)}")
 
 
 def deletion_events(graphql):
     """(event id, time) of each comment the owner account deleted from the governance issue."""
     owner, name = ai.REPO.split("/")
-    cursor, found = None, []
+    cursor, found = None, {}
     for _ in range(20):
         data = graphql("""query($o:String!,$n:String!,$c:String){repository(owner:$o,name:$n){issue(number:2){
           timelineItems(first:100,after:$c,itemTypes:[COMMENT_DELETED_EVENT]){pageInfo{hasNextPage endCursor}
-          nodes{... on CommentDeletedEvent{databaseId createdAt
+          nodes{... on CommentDeletedEvent{id createdAt
           deletedCommentAuthor{... on User{databaseId}}}}}}}}""", {"o": owner, "n": name, "c": cursor})
         ai.require(not data.get("errors"), "Deletion history unavailable")
         items = data["data"]["repository"]["issue"]["timelineItems"]
-        found += [(str(n["databaseId"]), n["createdAt"]) for n in items["nodes"]
-                  if (n.get("deletedCommentAuthor") or {}).get("databaseId") in (ai.OWNER_ID, None)]
+        for node in items["nodes"]:
+            if (node.get("deletedCommentAuthor") or {}).get("databaseId") in (ai.OWNER_ID, None):
+                found[node["id"]] = node["createdAt"]
         if not items["pageInfo"]["hasNextPage"]:
-            return found
+            return sorted(found.items())
         cursor = items["pageInfo"]["endCursor"]
     raise ValueError("Deletion history unavailable")
 
 
-def protections(get, get_as_gate, app_id):
-    """Refuses to merge unless GitHub still enforces what the decision relies on, against the gate too."""
-    def rules(branch):
-        return get(f"repos/{ai.REPO}/rules/branches/{branch}")
-    main_rules = rules("main")
-    updates = {r["ruleset_id"] for r in main_rules if r["type"] == "update"}
-    ai.require(updates, "main is not restricted to the gate")
-    checks = [r for r in main_rules if r["type"] == "required_status_checks"]
-    strict = [r for r in checks if r["parameters"].get("strict_required_status_checks_policy") is True]
+def all_comments(get):
+    """Every comment, confirmed against the issue's own counter: pages can shift while being read."""
+    comments = ai.fetch_comments(ai.REPO, get)
+    total = get(f"repos/{ai.REPO}/issues/{ai.ISSUE}")["comments"]
+    ai.require(len(comments) == total and len({c["id"] for c in comments}) == total, "Incomplete comment list")
+    return comments
+
+
+def protections(get, get_ruleset, app_id, owner=False):
+    """Every ruleset in force on main and on the ledger. Returns the digest of what both sides can see.
+
+    GitHub shows bypass actors only to who may edit the ruleset, and the gate must not be able to.
+    So the owner (owner=True) checks the actors with an administrator credential and signs the digest;
+    the gate requires that signature over what it reads, including the last change time.
+    """
+    gate_only = [{"actor_id": app_id, "actor_type": "Integration", "bypass_mode": "always"}]
+    ai.require(type(app_id) is int and app_id > 0 and app_id != 15368, "Not a gate application")
+    snapshot = []
+
+    def effective(branch):
+        identifiers = sorted({r["ruleset_id"] for r in
+                              evidence.listing(get, f"repos/{ai.REPO}/rules/branches/{branch}")})
+        for identifier in identifiers:
+            data = get_ruleset(f"repos/{ai.REPO}/rulesets/{identifier}")
+            ai.require(data.get("enforcement") == "active", f"Ruleset {identifier} is not enforced")
+            names = (data.get("conditions") or {}).get("ref_name") or {}
+            allowed = [[f"refs/heads/{branch}"]] + ([["~DEFAULT_BRANCH"]] if branch == "main" else [])
+            ai.require(names.get("include") in allowed and names.get("exclude") == [],
+                       f"Ruleset {identifier} has another scope")
+            ai.require(data.get("updated_at"), f"Ruleset {identifier} has no change time")
+            snapshot.append({k: data.get(k) for k in ("id", "target", "enforcement", "conditions", "rules",
+                                                      "updated_at")})
+            yield data
+
+    def split(branch):
+        """Restrictions bypassed only by the gate, and everything else bypassed by nobody."""
+        restricting, others = [], []
+        for data in effective(branch):
+            kinds = [r["type"] for r in data["rules"]]
+            restriction = "update" in kinds
+            expected = gate_only if restriction else []
+            error = (f"An actor other than the gate can update {branch}" if restriction
+                     else f"A protection of {branch} can be bypassed")
+            if owner:
+                ai.require(data.get("bypass_actors") == expected, error)
+            else:
+                ai.require(data.get("current_user_can_bypass") == ("always" if restriction else "never"), error)
+            if restriction:
+                ai.require(kinds == ["update"], error)
+                restricting.append(data)
+            else:
+                others += data["rules"]
+        ai.require(restricting, f"{branch} is not restricted to the gate")
+        ai.require({"deletion", "non_fast_forward"} <= {r["type"] for r in others},
+                   f"{branch} can be deleted or rewritten")
+        return others
+
+    checks = [r["parameters"] for r in split("main") if r["type"] == "required_status_checks"]
+    strict = [c for c in checks if c.get("strict_required_status_checks_policy") is True]
     ai.require(strict, "main does not require an up to date head")
-    pinned = [r for r in strict if {"context": CHECK, "integration_id": app_id}
-              in r["parameters"].get("required_status_checks", [])]
-    ai.require(pinned, "The gate check is not pinned to the gate application")
-    enforced = [r["ruleset_id"] for r in pinned if r["ruleset_id"] not in updates and
-                get_as_gate(f"repos/{ai.REPO}/rulesets/{r['ruleset_id']}").get("current_user_can_bypass") == "never"]
-    ai.require(enforced, "The gate can bypass the required checks")
-    ai.require({"update", "deletion", "non_fast_forward"} <= {r["type"] for r in rules(ledger.BRANCH)},
-               "The ledger branch is not protected")
+    ai.require(any({"context": CHECK, "integration_id": app_id} in c["required_status_checks"] for c in strict),
+               "The gate check is not pinned to the gate application")
+    split(ledger.BRANCH)
+    return evidence.digest({"app": app_id, "rulesets": snapshot})
+
+
+def attested(comments, digest, owner_pem, anchor):
+    """The owner signed exactly this state of the rulesets."""
+    ai.verify_signoff(comments, ai.REPO, digest, "none", "none", "rulesets", owner_pem, anchor)
 
 
 def open_pull(get, number):
@@ -106,9 +160,10 @@ def expected_bindings(get, number, policy_bytes, verifier=None):
     compare = get(f"repos/{ai.REPO}/compare/{base}...{commit}")
     ai.require(compare["behind_by"] == 0 and compare["ahead_by"] > 0, "Head is not up to date with main")
     head_tree = get(f"repos/{ai.REPO}/git/commits/{commit}")["tree"]["sha"]
-    delta = evidence.changed(evidence.tree(get, base), evidence.tree(get, commit))
+    base_files, head_files = evidence.tree(get, base), evidence.tree(get, commit)
+    delta = evidence.changed(base_files, head_files)
     tier = evidence.classify(policy, delta)[0]
-    manifest = evidence.ci_manifest(get, policy, pull)
+    manifest = evidence.ci_manifest(get, policy, pull, base_files, head_files, delta)
     common = {"scope": "code", "repo": ai.REPO, "pr": str(number), "commit": commit, "tree": head_tree,
               "base": base, "candidate": "none", "candidate_tree": "none", "lock_sha256": "none",
               "evidence_sha256": evidence.digest(manifest),
@@ -126,6 +181,7 @@ def evaluate(get, number, policy_bytes, history, owner_pem, anchor, now=None, ve
     policy = json.loads(policy_bytes)
     bindings, tier, _ = expected_bindings(get, number, policy_bytes, verifier)
     entries, comments = history()
+    ai.require(policy["ledger_anchor"], "Ledger has no anchor")
     ledger.verify_chain(entries, policy["ledger_anchor"])
     lifetime = min(policy["lifetime_seconds"], ai.LIFETIME)
     for binding in bindings:
@@ -150,12 +206,13 @@ def integrate(get, write, graphql, get_as_gate, number, policy_bytes, owner_pem,
     """
     policy = json.loads(policy_bytes)
     ai.require(policy["active"] is True, "Governance is not active")
-    protections(get, get_as_gate, app_id)
 
     def history():
-        live = ai.fetch_comments(ai.REPO, get)
+        live = all_comments(get)
+        attested(live, protections(get, get_as_gate, app_id), owner_pem, anchor)
         entries = ledger.store(get, write, [ledger.record(c, "created") for c in live
                                             if ledger.relevant(c) and c["created_at"] == c["updated_at"]])
+        ledger.verify_history(get, entries)
         unexplained(entries, live, deletion_events(graphql), policy["baseline"], owner_pem, anchor)
         return entries, live
 
@@ -201,10 +258,19 @@ def app_token(app_id, key_pem, api=ai.api):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("record", "show", "integrate"))
+    parser.add_argument("mode", choices=("genesis", "rulesets", "record", "show", "integrate"))
     parser.add_argument("--pr", type=int)
+    parser.add_argument("--app", type=int, help="gate application id, for rulesets")
     args = parser.parse_args()
     policy_bytes = (Path(__file__).resolve().parents[1] / POLICY).read_bytes()
+    if args.mode == "genesis":
+        print(json.dumps(ledger.genesis(json.loads(policy_bytes)["baseline"]), sort_keys=True))
+        return
+    if args.mode == "rulesets":
+        # run by the owner, offline key at hand, with an administrator credential in GH_TOKEN
+        digest = protections(ai.api, ai.api, args.app, owner=True)
+        print(f"{ai.SIGNOFF}\nrepo={ai.REPO}\ncommit={digest}\ntree=none\nbase=none\npurpose=rulesets")
+        return
     if args.mode == "show":
         bindings, tier, manifest = expected_bindings(ai.api, args.pr, policy_bytes)
         print(json.dumps({"tier": tier, "evidence": manifest}, indent=2, sort_keys=True))
@@ -223,7 +289,7 @@ def main():
         if args.mode == "record":
             event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
             records = ledger.event_records(event) if "comment" in event else []
-            records += [ledger.record(c, "created") for c in ai.fetch_comments()
+            records += [ledger.record(c, "created") for c in ai.fetch_comments(ai.REPO, get)
                         if ledger.relevant(c) and c["created_at"] == c["updated_at"]]
             print("MMBR_LEDGER_ENTRIES", len(ledger.store(get, write, records)))
         else:

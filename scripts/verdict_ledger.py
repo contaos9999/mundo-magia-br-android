@@ -33,6 +33,14 @@ def record(comment, action):
     return slim
 
 
+def genesis(baseline):
+    """The one fixed first entry, so its hash is known before the ledger branch exists."""
+    entry = {"action": "genesis", "id": 0, "body": None, "user": None, "performed_via_github_app": None,
+             "issue_url": None, "created_at": baseline, "updated_at": baseline, "seq": 0, "prev": "0" * 64}
+    entry["hash"] = digest(entry)
+    return entry
+
+
 def verify_chain(entries, anchor=None):
     previous = "0" * 64
     for number, entry in enumerate(entries):
@@ -75,10 +83,10 @@ def event_records(event):
     return records if any(relevant(r) for r in records) else []
 
 
-def load(get, anchor=None):
+def load(get, anchor=None, ref=BRANCH):
     """(entries, blob sha). A missing ledger is an error, never an empty history."""
     try:
-        data = get(f"repos/{REPO}/contents/{PATH}?ref={BRANCH}")
+        data = get(f"repos/{REPO}/contents/{PATH}?ref={ref}")
     except urllib.error.HTTPError as error:
         raise ValueError(f"Ledger unavailable: HTTP {error.code}") from error
     if data.get("encoding") == "none":
@@ -107,3 +115,28 @@ def store(get, write, records, attempts=6):
             if error.code not in (409, 422):
                 raise
     raise ValueError("Ledger contention")
+
+
+def verify_history(get, entries):
+    """Branch never force pushed or recreated, and every past version is a prefix of the current one.
+
+    A hash chain alone cannot show that newer entries were cut off.
+    """
+    ref = f"refs/heads/{BRANCH}"
+    for kind in ("force_push", "branch_deletion"):
+        require(get(f"repos/{REPO}/activity?ref={ref}&activity_type={kind}&per_page=1") == [],
+                f"Ledger branch history was rewritten: {kind}")
+    commits = []
+    for page in range(1, 21):
+        part = get(f"repos/{REPO}/commits?sha={BRANCH}&path={PATH}&per_page=100&page={page}")
+        commits += part
+        if len(part) < 100:
+            break
+    else:
+        raise ValueError("Ledger history too long to verify")
+    require(commits and len({c["sha"] for c in commits}) == len(commits), "Ledger history incomplete")
+    newest = len(entries)
+    for commit in commits:
+        old = load(get, ref=commit["sha"])[0]
+        require(len(old) <= newest and entries[:len(old)] == old, "Ledger was truncated or rewritten")
+        newest = len(old)
