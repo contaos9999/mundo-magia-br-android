@@ -9,7 +9,7 @@ import hashlib
 import json
 import urllib.error
 
-from verify_ai_review import OWNER_ID, REPO, REVIEWER_APP_ID, REVOKE, require
+from verify_ai_review import OWNER_ID, REPO, require
 
 BRANCH = "governance/ledger"
 PATH = "ledger.jsonl"
@@ -21,12 +21,8 @@ def digest(record):
 
 
 def relevant(comment):
-    """Only the owner account's reviewer verdicts and revocations; outsiders cannot grow the ledger."""
-    if (comment.get("user") or {}).get("id") != OWNER_ID:
-        return False
-    body = (comment.get("body") or "").lstrip()
-    reviewer = (comment.get("performed_via_github_app") or {}).get("id") == REVIEWER_APP_ID
-    return body.startswith(REVOKE) or (reviewer and body.startswith("MMBR_"))
+    """Every owner account comment, so any later edit or deletion can be explained. Outsiders cannot."""
+    return (comment.get("user") or {}).get("id") == OWNER_ID
 
 
 def record(comment, action):

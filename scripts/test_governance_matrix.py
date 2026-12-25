@@ -28,12 +28,13 @@ NOW = ai.stamp("2026-01-02T00:00:00Z")
 POLICY = json.loads((HERE.parent / gate.POLICY).read_text())
 VERIFIER = "f" * 64
 ISSUE_URL = f"https://api.github.com/repos/{ai.REPO}/issues/2"
-WF = POLICY["evidence_workflow"]
+WF = POLICY["required_jobs"]["build"]
+GT = POLICY["required_jobs"]["governance-matrix"]
 CASES = []
 
 
 def policy_bytes(**changes):
-    return json.dumps(dict(POLICY, active=True, **changes), sort_keys=True).encode()
+    return json.dumps(dict(POLICY, active=True, baseline="2025-01-01T00:00:00Z", **changes), sort_keys=True).encode()
 
 
 class World:
@@ -43,18 +44,21 @@ class World:
         self.pull = {"number": 7, "state": "open", "draft": False, "base": {"ref": "main"},
                      "head": {"sha": H, "ref": "feature", "repo": {"full_name": ai.REPO}}}
         self.same_branch, self.timeline, self.deletions, self.blob = [{"number": 7}], [], 0, False
-        self.rules = {"main": [{"type": "update"}, {"type": "required_status_checks", "parameters": {
+        self.bypass = "never"
+        self.rules = {"main": [{"type": "update", "ruleset_id": 1}, {"type": "required_status_checks", "ruleset_id": 2, "parameters": {
             "strict_required_status_checks_policy": True,
             "required_status_checks": [{"context": gate.CHECK, "integration_id": 42}]}}],
             ledger.BRANCH: [{"type": t} for t in ("update", "deletion", "non_fast_forward")]}
         self.main, self.behind, self.ahead, self.truncated = B, 0, 1, False
-        base = {WF: ("100644", "1" * 40), "docs/a.md": ("100644", "2" * 40)}
+        base = {WF: ("100644", "1" * 40), GT: ("100644", "8" * 40), "docs/a.md": ("100644", "2" * 40)}
         self.trees = {B: dict(base), H: dict(base, **{"docs/a.md": ("100644", "3" * 40)})}
         self.runs = [{"id": 10, "path": WF, "head_sha": H, "status": "completed", "run_attempt": 1,
-                      "event": "pull_request", "head_branch": "feature",
+                      "event": "pull_request", "head_branch": "feature", "head_repository": {"full_name": ai.REPO},
                       "pull_requests": [{"number": 7, "base": {"ref": "main"}}]}]
         self.jobs = {10: [{"id": i, "name": n, "status": "completed", "conclusion": "success"}
-                          for i, n in enumerate(POLICY["required_jobs"], 100)]}
+                          for i, (n, w) in enumerate(POLICY["required_jobs"].items(), 100) if w == WF],
+                     20: [{"id": 200, "name": "governance-matrix", "status": "completed", "conclusion": "success"}]}
+        self.runs.append(dict(self.runs[0], id=20, path=GT))
         self.artifacts = {10: [{"name": "apk", "digest": "sha256:" + "4" * 64, "expired": False}]}
         self.comments, self.entries, self.writes = [], [], []
         self.on_write = None
@@ -100,8 +104,12 @@ class World:
     def text(self):
         return "".join(json.dumps(e) + "\n" for e in self.entries)
 
+    def ruleset(self, path):
+        return {"current_user_can_bypass": self.bypass}
+
     def graphql(self, query, variables):
-        nodes = [{"deletedCommentAuthor": {"databaseId": ai.OWNER_ID}}] * self.deletions
+        nodes = [{"databaseId": i, "createdAt": "2026-01-01T03:00:00Z",
+                  "deletedCommentAuthor": {"databaseId": ai.OWNER_ID}} for i in range(1, self.deletions + 1)]
         return {"data": {"repository": {"issue": {"timelineItems": {
             "pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}}}}}
 
@@ -131,8 +139,8 @@ class World:
         return comment
 
     def admit(self, policy=None, now=NOW, pem=b"", anchor="0" * 64):
-        return gate.evaluate(self.get, 7, policy or policy_bytes(), self.entries, self.comments, pem, anchor,
-                             now, VERIFIER)
+        return gate.evaluate(self.get, 7, policy or policy_bytes(), lambda: (self.entries, self.comments), pem,
+                             anchor, now, VERIFIER)
 
 
 def case(identifier, category, error=None):
@@ -384,19 +392,19 @@ def advance(w):
 
 case("ST08", "state", "No primary verdict")(lambda w: ci(w, advance))
 case("ST09", "state", "No primary verdict")(lambda w: (w.verdict(), w.admit(policy_bytes(lifetime_seconds=100))))
-case("ST10", "state", "No primary verdict")(lambda w: (w.verdict(), gate.evaluate(w.get, 7, policy_bytes(), w.entries, w.comments, b"", "", NOW, "e" * 64)))
+case("ST10", "state", "No primary verdict")(lambda w: (w.verdict(), gate.evaluate(w.get, 7, policy_bytes(), lambda: (w.entries, w.comments), b"", "", NOW, "e" * 64)))
 
 # Criticality
 GOVERNANCE = (".github/workflows/x.yml", "AGENTS.md", "scripts/anything.py", "build.gradle", "app/build.gradle.kts",
               "gradle/verification-metadata.xml", "settings.gradle", "gradlew", "gradle.properties",
-              "app/src/main/AndroidManifest.xml", "app/src/test/java/A.kt", "app/src/androidTest/java/A.kt",
+              "app/src/main/AndroidManifest.xml", "app/src/main/java/br/ParentPinVault.kt", "app/src/main/java/br/LocalBackup.kt",
+              "app/src/main/java/br/Auth.java", "app/src/main/res/xml/network_security_config.xml",
+              "app/src/main/res/values/auth.xml", "docs/signing.md", "app/src/test/java/A.kt", "app/src/androidTest/java/A.kt",
               "app/src/release/java/A.kt", "app/src/main/cpp/a.cpp", "app/libs/a.jar", "docs/ci/CI.md",
               "docs/mmbr-kit/PLAYBOOK.md", "docs/governance.md", "x.unknown", ".gitleaksignore", ".gitmodules",
               "app/proguard-rules.pro", "docs/x.json", "requirements.txt")
 ORDINARY = ("app/src/main/res/values/strings.xml", "app/src/main/res/drawable-hdpi/a.png", "docs/guide.md")
-SECURITY = ("app/src/main/java/br/Menu.kt", "app/src/main/java/br/ParentPinVault.kt", "app/src/main/java/br/LocalBackup.kt",
-            "app/src/main/java/br/Auth.java", "app/src/main/res/xml/network_security_config.xml",
-            "app/src/main/res/values/auth.xml", "docs/signing.md")
+SECURITY = ("app/src/main/java/br/Menu.kt", "app/src/main/java/br/Story.java")
 
 
 def tier(path, expected, before=None, after=("100644", "1" * 40)):
@@ -566,8 +574,8 @@ case("LG14", "ledger")(lambda w: None if ledger.event_records({"action": "create
 
 # End to end integration
 def run(world, policy=None):
-    return gate.integrate(world.get, world.write, world.graphql, 7, policy or policy_bytes(), b"", "0" * 64, 42,
-                          NOW, VERIFIER)
+    return gate.integrate(world.get, world.write, world.graphql, world.ruleset, 7, policy or policy_bytes(), b"",
+                          "0" * 64, 42, NOW, VERIFIER)
 
 
 def happy(world):
@@ -624,7 +632,8 @@ case("E2E07", "concurrency", "Not successful")(lambda w: during(w, lambda x: job
 def head_moves(w):
     w.pull["head"]["sha"] = "9" * 40
     w.trees["9" * 40] = w.trees[H]
-    w.runs[0]["head_sha"] = "9" * 40
+    for item in w.runs:
+        item["head_sha"] = "9" * 40
 
 
 case("E2E08", "concurrency", "No primary verdict")(lambda w: during(w, head_moves))
@@ -774,15 +783,100 @@ def erased(world, change):
     run(world)
 
 
-case("AD17", "revocation", "deleted comment is missing")(lambda w: erased(w, lambda x: setattr(x, "deletions", 1)))
+MISSING = "deleted comment is missing"
+UNRECORDED = "original of an edited comment was never recorded"
+case("AD17", "revocation", MISSING)(lambda w: erased(w, lambda x: setattr(x, "deletions", 1)))
 
 
-def edited_unseen(world):
-    reject = world.verdict(9, decision="REJECT", record=False)
-    reject.update(body="withdrawn", updated_at="2026-01-01T02:00:00Z")
+def rewritten(world, app=ai.REVIEWER_APP_ID, body="MMBR_AI_REVIEW_V2\nwithdrawn", recorder_saw_edit=False):
+    """The recorder was off when the refusal was rewritten."""
+    reject = world.verdict(9, decision="REJECT", record=False, app=app)
+    old = reject["body"]
+    reject.update(body=body, updated_at="2026-01-01T02:00:00Z")
+    if recorder_saw_edit:
+        event = {"action": "edited", "comment": reject, "changes": {"body": {"from": old}}}
+        world.entries = ledger.append(world.entries, ledger.event_records(event))
 
 
-case("AD18", "revocation", "edited reviewer comment is missing")(lambda w: erased(w, edited_unseen))
+case("AD18", "revocation", UNRECORDED)(lambda w: erased(w, rewritten))
+case("AD29", "revocation", UNRECORDED)(lambda w: erased(w, lambda x: rewritten(x, recorder_saw_edit=True)))
+case("AD30", "revocation", UNRECORDED)(lambda w: erased(w, lambda x: rewritten(x, app=None, body="x")))
+
+
+def ordinary_comment(world, action):
+    """Editing or deleting a plain comment with the recorder on never locks the gate."""
+    world.verdict()
+    note = {"id": 3, "user": {"id": ai.OWNER_ID}, "performed_via_github_app": None, "issue_url": ISSUE_URL,
+            "body": "ok", "created_at": "2026-01-01T01:00:00Z", "updated_at": "2026-01-01T01:00:00Z"}
+    world.entries = ledger.append(world.entries, ledger.event_records({"action": "created", "comment": note}))
+    if action == "edited":
+        world.comments.append(dict(note, body="ok2", updated_at="2026-01-01T02:00:00Z"))
+    else:
+        world.entries = ledger.append(world.entries, ledger.event_records({"action": "deleted", "comment": note}))
+        world.deletions = 1
+    run(world)
+    assert world.merged()
+
+
+case("AD31", "availability")(lambda w: ordinary_comment(w, "edited"))
+case("AD32", "availability")(lambda w: ordinary_comment(w, "deleted"))
+
+
+def acknowledged_case(world, subject, wrong=False):
+    """An owner signature clears exactly one unexplained event, with no merge needed."""
+    with tempfile.TemporaryDirectory() as folder:
+        pem, digest, sign = keys(folder)
+        world.verdict()
+        world.deletions = 1
+        world.comments.append(dict(sign(repo=ai.REPO, commit=subject, tree="none", base="none", purpose="acknowledge"),
+                                   created_at="2026-01-01T00:00:00Z", updated_at="2026-01-01T00:00:00Z",
+                                   issue_url=ISSUE_URL, performed_via_github_app=None))
+        gate.integrate(world.get, world.write, world.graphql, world.ruleset, 7, policy_bytes(), pem, digest, 42,
+                       NOW, VERIFIER)
+        assert world.merged()
+
+
+case("AD33", "governance")(lambda w: acknowledged_case(w, "deletion-1"))
+case("AD34", "governance", MISSING)(lambda w: acknowledged_case(w, "deletion-2"))
+
+
+def before_baseline(world):
+    world.verdict()
+    world.deletions = 3
+    gate.unexplained(world.entries, world.comments, gate.deletion_events(world.graphql), "2026-06-01T00:00:00Z", b"", "")
+
+
+case("AD35", "availability")(before_baseline)
+
+
+def during_last_queries(world):
+    """A refusal posted while the last evaluation is still querying CI is read before merging."""
+    world.verdict()
+    calls, original = [], world.get
+
+    def get(path):
+        if "/actions/runs?" in path:
+            calls.append(1)
+            if len(calls) == 3:
+                world.verdict(9, decision="REJECT", record=False)
+        return original(path)
+    world.get = get
+    try:
+        run(world)
+    finally:
+        assert not world.merged()
+
+
+case("AD36", "concurrency", "Not approved")(during_last_queries)
+case("AD37", "credentials", "can bypass the required checks")(lambda w: protection(w, lambda x: setattr(x, "bypass", "always")))
+case("AD38", "credentials", "can bypass the required checks")(lambda w: protection(w, lambda x: x.rules["main"][1].update(ruleset_id=1)))
+case("AD39", "evidence", "Run belongs to another repository")(
+    lambda w: forged_route(w, lambda x: x.runs[0].update(head_repository={"full_name": "f/k"})))
+case("AD40", "evidence", "Run belongs to another pull request")(lambda w: forged_route(w, lambda x: x.runs[0].update(pull_requests=[])))
+case("AD41", "evidence", "Base of the pull request was changed")(
+    lambda w: forged_route(w, lambda x: x.timeline.append({"event": "automatic_base_change_succeeded"})))
+case("AD42", "evidence", "Not successful")(lambda w: forged_route(w, lambda x: x.jobs[20][0].update(conclusion="failure")))
+case("AD43", "evidence", "Missing required jobs")(lambda w: forged_route(w, lambda x: x.jobs[20].clear()))
 
 
 def late(world, when):
@@ -824,7 +918,7 @@ case("AD24", "ledger", "Ledger lost an anchored entry")(anchored)
 def outsiders(world):
     noise = {"id": 1, "body": "MMBR_x", "user": {"id": 5}, "performed_via_github_app": None}
     assert not ledger.relevant(noise) and ledger.event_records({"action": "created", "comment": noise}) == []
-    assert not ledger.relevant(dict(noise, user={"id": ai.OWNER_ID}, performed_via_github_app={"id": ai.IMPLEMENTER_APP_ID}))
+    assert ledger.relevant(dict(noise, user={"id": ai.OWNER_ID}, body="ok"))
 
 
 case("AD25", "availability")(outsiders)
@@ -840,7 +934,7 @@ case("AD26", "availability")(large)
 
 
 def history_down(world):
-    gate.deleted_count(lambda q, v: {"errors": [1]})
+    gate.deletion_events(lambda q, v: {"errors": [1]})
 
 
 case("AD27", "availability", "Deletion history unavailable")(history_down)
@@ -848,7 +942,7 @@ case("AD27", "availability", "Deletion history unavailable")(history_down)
 
 def endless(world):
     page = {"pageInfo": {"hasNextPage": True, "endCursor": "x"}, "nodes": []}
-    gate.deleted_count(lambda q, v: {"data": {"repository": {"issue": {"timelineItems": page}}}})
+    gate.deletion_events(lambda q, v: {"data": {"repository": {"issue": {"timelineItems": page}}}})
 
 
 case("AD28", "availability", "Deletion history unavailable")(endless)

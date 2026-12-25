@@ -2,24 +2,23 @@
   "schema": 1,
   "active": false,
   "lifetime_seconds": 259200,
-  "evidence_workflow": ".github/workflows/android.yml",
-  "required_jobs": [
-    "build",
-    "android-instrumented (31)",
-    "android-instrumented (33)",
-    "android-instrumented (34)",
-    "android-instrumented (35)",
-    "case-audit"
-  ],
+  "required_jobs": {
+    "build": ".github/workflows/android.yml",
+    "android-instrumented (31)": ".github/workflows/android.yml",
+    "android-instrumented (33)": ".github/workflows/android.yml",
+    "android-instrumented (34)": ".github/workflows/android.yml",
+    "android-instrumented (35)": ".github/workflows/android.yml",
+    "case-audit": ".github/workflows/android.yml",
+    "governance-matrix": ".github/workflows/governance-tests.yml"
+  },
   "ordinary_paths": [
     "app/src/main/res/(drawable|layout|values|mipmap|anim|color)[^/]*/.+\\.(xml|png|webp)",
     "docs/(?!ci/|mmbr-kit/|governance)[^/]+\\.md"
   ],
-  "sensitive_name": "(?i)(sign|crypt|secur|verif|receipt|auth|token|permission|trust|key)",
+  "sensitive_name": "(?i)(sign|crypt|secur|verif|receipt|auth|token|permission|trust|key|vault|pin|credential|backup|res/xml/)",
   "security_paths": [
-    "app/src/main/(java|kotlin)/.+\\.(java|kt)",
-    "app/src/main/res/.+\\.(xml|png|webp)"
+    "app/src/main/(java|kotlin)/.+\\.(java|kt)"
   ],
-  "acknowledged_deletions": 0,
-  "ledger_anchor": null
+  "ledger_anchor": null,
+  "baseline": "2026-12-25T00:00:00Z"
 }

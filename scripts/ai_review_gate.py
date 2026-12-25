@@ -25,45 +25,66 @@ CHECK = "mmbr/ai-review"
 POLICY = ".github/mmbr-governance-policy.json"
 
 
-def unexplained(entries, comments, deletions, acknowledged):
-    """A verdict erased or edited while the recorder was not running must not go unnoticed."""
-    recorded = {e["id"] for e in entries if e["action"] == "deleted"}
-    ai.require(deletions <= len(recorded) + acknowledged, "A deleted comment is missing from the ledger")
+def acknowledged(comments, subject, owner_pem, anchor):
+    """The owner can clear one unexplained event with an offline signature, without any merge."""
+    try:
+        return ai.verify_signoff(comments, ai.REPO, subject, "none", "none", "acknowledge", owner_pem, anchor)
+    except ValueError:
+        return False
+
+
+def unexplained(entries, comments, deletions, baseline, owner_pem, anchor):
+    """Nothing the owner account wrote may be erased or rewritten without a trace."""
+    since = ai.stamp(baseline)
+    originals = {e["id"] for e in entries if e["action"] != "deleted" and e["created_at"] == e["updated_at"]}
     for comment in comments:
-        if ai.from_reviewer(comment) and comment["created_at"] != comment["updated_at"]:
-            ai.require(any(e["id"] == comment["id"] and e["action"] in ("previous", "edited") for e in entries),
-                       "An edited reviewer comment is missing from the ledger")
+        if (ledger.relevant(comment) and comment["created_at"] != comment["updated_at"]
+                and ai.stamp(comment["updated_at"]) >= since and comment["id"] not in originals):
+            subject = f"comment-{comment['id']}-{comment['updated_at']}"
+            ai.require(acknowledged(comments, subject, owner_pem, anchor),
+                       f"The original of an edited comment was never recorded: {subject}")
+    recorded = len({e["id"] for e in entries if e["action"] == "deleted" and ai.stamp(e["created_at"]) >= since})
+    open_events = [identifier for identifier, when in deletions if ai.stamp(when) >= since
+                   and not acknowledged(comments, f"deletion-{identifier}", owner_pem, anchor)]
+    ai.require(len(open_events) <= recorded,
+               f"A deleted comment is missing from the ledger: {', '.join(open_events)}")
 
 
-def deleted_count(graphql):
-    """Comment deletions by the owner account on the governance issue."""
+def deletion_events(graphql):
+    """(event id, time) of each comment the owner account deleted from the governance issue."""
     owner, name = ai.REPO.split("/")
-    cursor, count = None, 0
+    cursor, found = None, []
     for _ in range(20):
         data = graphql("""query($o:String!,$n:String!,$c:String){repository(owner:$o,name:$n){issue(number:2){
           timelineItems(first:100,after:$c,itemTypes:[COMMENT_DELETED_EVENT]){pageInfo{hasNextPage endCursor}
-          nodes{... on CommentDeletedEvent{deletedCommentAuthor{... on User{databaseId}}}}}}}}""",
-                       {"o": owner, "n": name, "c": cursor})
+          nodes{... on CommentDeletedEvent{databaseId createdAt
+          deletedCommentAuthor{... on User{databaseId}}}}}}}}""", {"o": owner, "n": name, "c": cursor})
         ai.require(not data.get("errors"), "Deletion history unavailable")
         items = data["data"]["repository"]["issue"]["timelineItems"]
-        count += sum((n.get("deletedCommentAuthor") or {}).get("databaseId") in (ai.OWNER_ID, None)
-                     for n in items["nodes"])
+        found += [(str(n["databaseId"]), n["createdAt"]) for n in items["nodes"]
+                  if (n.get("deletedCommentAuthor") or {}).get("databaseId") in (ai.OWNER_ID, None)]
         if not items["pageInfo"]["hasNextPage"]:
-            return count
+            return found
         cursor = items["pageInfo"]["endCursor"]
     raise ValueError("Deletion history unavailable")
 
 
-def protections(get, app_id):
-    """Refuses to merge unless GitHub itself still enforces what the decision relies on."""
+def protections(get, get_as_gate, app_id):
+    """Refuses to merge unless GitHub still enforces what the decision relies on, against the gate too."""
     def rules(branch):
         return get(f"repos/{ai.REPO}/rules/branches/{branch}")
-    main_rules = {r["type"]: r.get("parameters") or {} for r in rules("main")}
-    ai.require("update" in main_rules, "main is not restricted to the gate")
-    checks = main_rules.get("required_status_checks") or {}
-    ai.require(checks.get("strict_required_status_checks_policy") is True, "main does not require an up to date head")
-    ai.require({"context": CHECK, "integration_id": app_id} in checks.get("required_status_checks", []),
-               "The gate check is not pinned to the gate application")
+    main_rules = rules("main")
+    updates = {r["ruleset_id"] for r in main_rules if r["type"] == "update"}
+    ai.require(updates, "main is not restricted to the gate")
+    checks = [r for r in main_rules if r["type"] == "required_status_checks"]
+    strict = [r for r in checks if r["parameters"].get("strict_required_status_checks_policy") is True]
+    ai.require(strict, "main does not require an up to date head")
+    pinned = [r for r in strict if {"context": CHECK, "integration_id": app_id}
+              in r["parameters"].get("required_status_checks", [])]
+    ai.require(pinned, "The gate check is not pinned to the gate application")
+    enforced = [r["ruleset_id"] for r in pinned if r["ruleset_id"] not in updates and
+                get_as_gate(f"repos/{ai.REPO}/rulesets/{r['ruleset_id']}").get("current_user_can_bypass") == "never"]
+    ai.require(enforced, "The gate can bypass the required checks")
     ai.require({"update", "deletion", "non_fast_forward"} <= {r["type"] for r in rules(ledger.BRANCH)},
                "The ledger branch is not protected")
 
@@ -97,11 +118,15 @@ def expected_bindings(get, number, policy_bytes, verifier=None):
     return [dict(common, role=role) for role in roles], tier, manifest
 
 
-def evaluate(get, number, policy_bytes, entries, comments, owner_pem, anchor, now=None, verifier=None):
-    """Raises unless this pull request may be integrated right now."""
+def evaluate(get, number, policy_bytes, history, owner_pem, anchor, now=None, verifier=None):
+    """Raises unless this pull request may be integrated right now.
+
+    history() is called after the slow CI queries, so verdicts and refusals are the freshest read.
+    """
     policy = json.loads(policy_bytes)
-    ledger.verify_chain(entries, policy["ledger_anchor"])
     bindings, tier, _ = expected_bindings(get, number, policy_bytes, verifier)
+    entries, comments = history()
+    ledger.verify_chain(entries, policy["ledger_anchor"])
     lifetime = min(policy["lifetime_seconds"], ai.LIFETIME)
     for binding in bindings:
         found = [c["id"] for c in comments if ai.from_reviewer(c)
@@ -117,25 +142,25 @@ def evaluate(get, number, policy_bytes, entries, comments, owner_pem, anchor, no
     return first
 
 
-def integrate(get, write, graphql, number, policy_bytes, owner_pem, anchor, app_id, now=None, verifier=None):
+def integrate(get, write, graphql, get_as_gate, number, policy_bytes, owner_pem, anchor, app_id, now=None,
+              verifier=None):
     """Evaluate twice, publish, evaluate a last time, then merge guarded by the head sha.
 
     Base is guarded by GitHub itself: a ruleset without bypass requires an up to date branch.
     """
     policy = json.loads(policy_bytes)
     ai.require(policy["active"] is True, "Governance is not active")
-    protections(get, app_id)
+    protections(get, get_as_gate, app_id)
 
     def history():
         live = ai.fetch_comments(ai.REPO, get)
         entries = ledger.store(get, write, [ledger.record(c, "created") for c in live
                                             if ledger.relevant(c) and c["created_at"] == c["updated_at"]])
-        unexplained(entries, live, deleted_count(graphql), policy["acknowledged_deletions"])
+        unexplained(entries, live, deletion_events(graphql), policy["baseline"], owner_pem, anchor)
         return entries, live
 
     def once():
-        entries, live = history()
-        return evaluate(get, number, policy_bytes, entries, live, owner_pem, anchor, now, verifier)
+        return evaluate(get, number, policy_bytes, history, owner_pem, anchor, now, verifier)
 
     first = once()
     ai.require(once() == first, "State changed during integration")
@@ -204,7 +229,8 @@ def main():
         else:
             graphql = lambda query, variables: ai.api("graphql", method="POST",
                                                       payload={"query": query, "variables": variables})
-            result = integrate(get, write, graphql, args.pr, policy_bytes,
+            as_gate = lambda path: ai.api(path, token)
+            result = integrate(get, write, graphql, as_gate, args.pr, policy_bytes,
                                os.environ.get("MMB_PRIVATE_MEDIA_PRODUCER_PEM", "").encode(),
                                os.environ["MMB_OWNER_KEY_SHA256"], int(app_id))
             print("MMBR_INTEGRATED", result.get("sha"))
