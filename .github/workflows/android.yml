@@ -222,6 +222,7 @@ jobs:
           python3 scripts/test_narration_delta.py
           python3 scripts/test_private_media_receipt.py
           python3 scripts/test_opencaster_receipt_scope.py
+          python3 -B scripts/test_governance_matrix.py
           python3 scripts/test_private_media_artifacts.py
           python3 scripts/test_verify_spell_evidence.py
           python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk

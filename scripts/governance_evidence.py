@@ -21,13 +21,24 @@ def changed(before, after):
             for path in set(before) | set(after) if before.get(path) != after.get(path)}
 
 
-def critical_paths(policy, delta):
-    """Everything is critical unless it is plainly ordinary."""
+def classify(policy, delta):
+    """(tier, paths). Unmatched means governance; app code means security; only the rest is ordinary."""
     ordinary = [re.compile(p) for p in policy["ordinary_paths"]]
+    security = [re.compile(p) for p in policy["security_paths"]]
     sensitive = re.compile(policy["sensitive_name"])
-    return sorted(path for path, sides in delta.items()
-                  if any(side and side[0] != "100644" for side in sides)
-                  or not any(p.fullmatch(path) for p in ordinary) or sensitive.search(path))
+    ranks = ("ordinary", "security", "governance")
+    worst, paths = 0, []
+    for path, sides in delta.items():
+        if any(side and side[0] != "100644" for side in sides):
+            rank = 2
+        elif any(p.fullmatch(path) for p in ordinary):
+            rank = 1 if sensitive.search(path) else 0
+        else:
+            rank = 1 if any(p.fullmatch(path) for p in security) else 2
+        worst = max(worst, rank)
+        if rank:
+            paths.append(path)
+    return ranks[worst], sorted(paths)
 
 
 def all_pages(get, path, field):
@@ -40,18 +51,40 @@ def all_pages(get, path, field):
     raise ValueError("Too many results to inspect")
 
 
-def ci_manifest(get, policy, commit):
-    """Proves which workflow runs produced each required job for this exact commit."""
+def one_clean_pull(get, pull):
+    """A run for another base executes another branch's workflow file but reports the same commit."""
+    owner, branch = REPO.split("/")[0], pull["head"]["ref"]
+    others = get(f"repos/{REPO}/pulls?state=all&per_page=100&head={owner}:{branch}")
+    require([p["number"] for p in others] == [pull["number"]], "Head branch was used by another pull request")
+    for page in range(1, 11):
+        events = get(f"repos/{REPO}/issues/{pull['number']}/timeline?per_page=100&page={page}")
+        require(not any(e.get("event") == "base_ref_changed" for e in events), "Base of the pull request was changed")
+        if len(events) < 100:
+            return
+    raise ValueError("Too many results to inspect")
+
+
+def ci_manifest(get, policy, pull):
+    """Which pull_request runs of the expected workflow produced each required job."""
+    commit = pull["head"]["sha"]
+    one_clean_pull(get, pull)
     runs = {r["id"]: r for r in all_pages(get, f"repos/{REPO}/actions/runs?head_sha={commit}", "workflow_runs")}
     wanted = set(policy["required_jobs"])
     found = {}
     for run in runs.values():
-        same_workflow = run["path"].split("@")[0] == policy["evidence_workflow"]
+        same_workflow = run["path"] == policy["evidence_workflow"]
         for job in all_pages(get, f"repos/{REPO}/actions/runs/{run['id']}/jobs?filter=latest", "jobs"):
+            if same_workflow:
+                require(job["conclusion"] not in ("failure", "timed_out", "cancelled"),
+                        f"Not successful: {job['name']} {job['conclusion']}")
             if job["name"] not in wanted or job["conclusion"] == "skipped":
                 continue
             require(same_workflow, f"Required job name used by another workflow: {job['name']}")
             require(run["head_sha"] == commit, "Run belongs to another commit")
+            require(run["event"] == "pull_request", "Evidence must come from the pull request run")
+            require(run["head_branch"] == pull["head"]["ref"], "Run belongs to another branch")
+            require(all(p["number"] == pull["number"] and p["base"]["ref"] == "main"
+                        for p in run.get("pull_requests") or []), "Run belongs to another pull request")
             require(run["status"] == "completed" and job["status"] == "completed", f"Unfinished: {job['name']}")
             require(job["conclusion"] == "success", f"Not successful: {job['name']} {job['conclusion']}")
             found.setdefault(job["name"], []).append(
@@ -64,6 +97,7 @@ def ci_manifest(get, policy, commit):
             require(not a["expired"] and str(a.get("digest", "")).startswith("sha256:"),
                     "Artifact expired or without digest")
             artifacts.append([run_id, a["name"], a["digest"]])
+    require(artifacts, "Required runs produced no artifacts")
     blob = tree(get, commit).get(policy["evidence_workflow"])
     require(blob, "Evidence workflow absent")
     return {"commit": commit, "workflow": policy["evidence_workflow"], "workflow_blob": blob[1],

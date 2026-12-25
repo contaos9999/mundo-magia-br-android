@@ -10,7 +10,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ("verify_ai_review.py", "verdict_ledger.py", "governance_evidence.py", "ai_review_gate.py")
+MODULES = ("verify_ai_review.py", "verdict_ledger.py", "governance_evidence.py", "ai_review_gate.py",
+           "verify_lab_before_signing.py")
 
 
 class Disable(ast.NodeTransformer):
@@ -35,6 +36,11 @@ def controls(source):
 
 
 def main():
+    clean = subprocess.run([sys.executable, str(ROOT / "scripts/test_governance_matrix.py")], capture_output=True,
+                           env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    if clean.returncode:
+        print("The unmodified matrix fails; mutation results would be meaningless")
+        return 2
     results = []
     for name in MODULES:
         source = (ROOT / "scripts" / name).read_text()

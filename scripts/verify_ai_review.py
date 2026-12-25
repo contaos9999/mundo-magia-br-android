@@ -175,7 +175,7 @@ def api(path, token=None, method="GET", payload=None):
 
 def fetch_comments(repo=REPO, get=api):
     comments = []
-    for page in range(1, 51):
+    for page in range(1, 201):
         rows = get(f"repos/{repo}/issues/{ISSUE}/comments?per_page=100&page={page}")
         comments += rows
         if len(rows) < 100:

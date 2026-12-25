@@ -9,12 +9,11 @@ import hashlib
 import json
 import urllib.error
 
-from verify_ai_review import REPO, require
+from verify_ai_review import OWNER_ID, REPO, REVIEWER_APP_ID, REVOKE, require
 
 BRANCH = "governance/ledger"
 PATH = "ledger.jsonl"
 FIELDS = ("action", "id", "body", "user", "performed_via_github_app", "issue_url", "created_at", "updated_at")
-PREFIXES = ("MMBR_",)
 
 
 def digest(record):
@@ -22,7 +21,12 @@ def digest(record):
 
 
 def relevant(comment):
-    return (comment.get("body") or "").lstrip().startswith(PREFIXES)
+    """Only the owner account's reviewer verdicts and revocations; outsiders cannot grow the ledger."""
+    if (comment.get("user") or {}).get("id") != OWNER_ID:
+        return False
+    body = (comment.get("body") or "").lstrip()
+    reviewer = (comment.get("performed_via_github_app") or {}).get("id") == REVIEWER_APP_ID
+    return body.startswith(REVOKE) or (reviewer and body.startswith("MMBR_"))
 
 
 def record(comment, action):
@@ -72,19 +76,21 @@ def event_records(event):
     if old is not None:
         records.append(record(dict(comment, body=old), "previous"))
     records.append(record(comment, action))
-    return [r for r in records if relevant(r)]
+    return records if any(relevant(r) for r in records) else []
 
 
-def load(get):
+def load(get, anchor=None):
     """(entries, blob sha). A missing ledger is an error, never an empty history."""
     try:
         data = get(f"repos/{REPO}/contents/{PATH}?ref={BRANCH}")
     except urllib.error.HTTPError as error:
         raise ValueError(f"Ledger unavailable: HTTP {error.code}") from error
-    require(data.get("encoding") == "base64", "Ledger too large or unreadable")
+    if data.get("encoding") == "none":
+        data = dict(get(f"repos/{REPO}/git/blobs/{data['sha']}"), sha=data["sha"])
+    require(data.get("encoding") == "base64", "Ledger unreadable")
     text = base64.b64decode(data["content"]).decode("utf-8")
     entries = [json.loads(line) for line in text.splitlines() if line]
-    verify_chain(entries)
+    verify_chain(entries, anchor)
     return entries, data["sha"]
 
 
