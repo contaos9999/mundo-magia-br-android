@@ -12,6 +12,7 @@ import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 import sys
+import zipfile
 
 # Python -I omits the script directory. Load the adjacent module from the
 # independently pinned verifier checkout, never from the current worktree.
@@ -68,6 +69,29 @@ MAX_BYTES = 1024 * 1024
 INVENTORY_SHA = "1fce582585f2a5a22005edc1fb0d63268d0bc650ac31c9d460a7b5d83d9322a1"
 MATTER_SDK_SUMS = "7dacbd6b65705a56e1dbef977cc70e0c7179a7afceb8960db6c58e7346757c49"
 ROUTINE_MEDIA_METHODS = {(cls, method) for cls, names in JOURNEY.items() for method in names}
+# Media enrolled after independent review for one exact (head, base, tree). Every other
+# identity, including historical receipts, keeps ARCHIVES and INVENTORY_SHA above.
+ENROLLED = {
+    ("c026d5352cde35d6463f345bf8329a585077edb3", "283551d99bb409675b5c24bc47a6bb3d7792074b",
+     "fb721d8fa8edebf904136c6c23da6cf26a56a98f"): {
+        "narration": "6713dcbf646fcfff83f032b60312135e446bae7eecbf0ce5122e3a5635f577f6",
+        "inventory": "5d11ef7f5555ebdb84ad5106b4af0f3b815bc273f3a36e8f1f7c1d5bd8db8447",
+        # The application must carry every resource of the preserved build.
+        "preserved_apk": "6f0487735d0cedd51699f4bf85067dda4c3e7c11ccfa306a64dec71fc78647f5",
+        "resources": "8d181626798a27c2dc6155bc9e2626287766e906d5d6a57e9879162cfb87d51f",
+        "entries": 971,
+    },
+}
+RESOURCE_APKS = ("debug", "release", "matter-debug")
+EMBLEM = re.compile(r"res/drawable/mmbr_house_(gryffindor|hufflepuff|ravenclaw|slytherin)\.xml")
+
+
+def media_pins(head, base, tree):
+    """The media archives and inventory approved for this exact identity."""
+    entry = ENROLLED.get((head, base, tree))
+    if entry is None:
+        return ARCHIVES, INVENTORY_SHA
+    return {**ARCHIVES, "narration": entry["narration"]}, entry["inventory"]
 
 
 def require(ok, message):
@@ -154,23 +178,66 @@ def validate(receipt, head, base, tree, checkout, opencaster_policy=None, *, uns
             receipt.get("producer") == "0" * 64), "Invalid unsigned expansion preflight")
     expanded_matter = opencaster_policy is not None or unsigned_expansion
     receipt = validate_scope(receipt, opencaster_policy)
+    enrolled = ENROLLED.get((head, base, tree))
     require(set(receipt) == {"schema", "repo", "head", "base", "tree", "checkout", "producer",
-        "archives", "inputs", "apks", "stages", "build", "pinCheckout"}, "Unexpected receipt fields")
+        "archives", "inputs", "apks", "stages", "build", "pinCheckout"} | ({"resources"} if enrolled else set()),
+        "Unexpected receipt fields")
     require(receipt["schema"] == 1 and receipt["repo"] == REPO, "Wrong receipt schema or repository")
     require(all(hex_value(x, 40) for x in (head, base, tree, checkout)), "Invalid Git identity")
     require((receipt["head"], receipt["base"], receipt["tree"], receipt["checkout"]) == (head, base, tree, checkout),
             "Receipt belongs to another checkout")
-    require(hex_value(receipt["producer"], 64) and receipt["archives"] == ARCHIVES, "Unapproved producer or media")
+    archives, inventory = media_pins(head, base, tree)
+    require(hex_value(receipt["producer"], 64) and receipt["archives"] == archives, "Unapproved producer or media")
     for key, names in (("inputs", INPUT_NAMES), ("apks", APK_NAMES)):
         require(set(receipt[key]) == names and all(hex_value(d, 64) for d in receipt[key].values()), "Missing or invalid hashes")
-    require(receipt["inputs"] == {"inventory": INVENTORY_SHA, "pin": PIN_SUMS, "matter-sdk": MATTER_SDK_SUMS},
+    require(receipt["inputs"] == {"inventory": inventory, "pin": PIN_SUMS, "matter-sdk": MATTER_SDK_SUMS},
             "Unapproved build inputs")
+    if enrolled:
+        require(receipt["apks"]["debug"] == enrolled["preserved_apk"], "Debug APK is not the preserved build")
+        require(receipt["resources"] == {"manifest": enrolled["resources"], "apks": {
+            name: {"apk": receipt["apks"][name], "entries": enrolled["entries"]} for name in RESOURCE_APKS}},
+            "Incomplete or unbound application resources")
     require(receipt["pinCheckout"] in (PIN_CHECKOUT, checkout), "Wrong PIN producer checkout")
     require(set(receipt["stages"]) == set(STAGES), "Missing or extra execution stages")
     for stage, report in receipt["stages"].items():
         verify_stage(stage, report, expanded_matter)
     require(receipt["build"] == {"lintDebug": True, "narrationClips": 275, "spellSounds": 62,
         "matterAbis": ["arm64-v8a", "x86_64"], "releasePolicy": True}, "Packaging checks not passed")
+
+
+def verify_resources(manifest_path, apk_directory, payload):
+    """Reopen the retained APKs before signing; the producer's statement is not enough."""
+    enrolled = ENROLLED[(payload["head"], payload["base"], payload["tree"])]
+    raw = Path(manifest_path).read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == enrolled["resources"], "Unapproved resource manifest")
+    manifest = json.loads(raw)
+    rows = manifest["entries"]
+    require(manifest["source_apk_sha256"] == enrolled["preserved_apk"] and len(rows) == enrolled["entries"],
+            "Resource manifest belongs to another build")
+    listed = {row["path"] for row in rows}
+    require(len(listed) == len(rows), "Duplicate resource in manifest")
+    for name in RESOURCE_APKS:
+        path = Path(apk_directory) / (name + ".apk")
+        with path.open("rb") as source:
+            require(hashlib.file_digest(source, "sha256").hexdigest() == payload["apks"][name],
+                    "APK differs from the receipt: " + name)
+        with zipfile.ZipFile(path) as archive:
+            names = [info.filename for info in archive.infolist()]
+            require(len(names) == len(set(names)), "Duplicate APK entry: " + name)
+            entries = {info.filename: info for info in archive.infolist()}
+            drawables = {hashlib.sha256(archive.read(n)).hexdigest() for n in names if n.startswith("res/")}
+            for row in rows:
+                if EMBLEM.fullmatch(row["path"]):
+                    require(row["sha256"] in drawables, "Missing resource in " + name + ": " + row["path"])
+                    continue
+                info = entries.get(row["path"])
+                require(info is not None, "Missing resource in " + name + ": " + row["path"])
+                require(hashlib.sha256(archive.read(info)).hexdigest() == row["sha256"] and
+                        (not row["stored"] or info.compress_type == zipfile.ZIP_STORED),
+                        "Replaced resource in " + name + ": " + row["path"])
+            require(not [n for n in names if n.startswith("assets/") and not n.startswith("assets/dexopt/")
+                         and not n.endswith("/") and n not in listed], "Unlisted asset in " + name)
+            require(set(manifest["native_libraries"]) <= set(names), "Missing native library in " + name)
 
 
 def pub_from_private(key):
@@ -213,6 +280,7 @@ def verify_envelope(raw, pem):
 def verify(raw, pem, head, base, tree, checkout, opencaster_policy=None):
     require(len(raw) <= MAX_BYTES, "Oversized receipt")
     if set(json.loads(raw)) == {"historical", "authorization"}:
+        require((head, base, tree) not in ENROLLED, "Enrolled identity requires its own material receipt")
         from ci_private_media_equivalence import verify_historical
         return verify_historical(raw, pem, head, base, tree, checkout, opencaster_policy)
     receipt = verify_envelope(raw, pem)
@@ -244,6 +312,7 @@ def main():
     parser.add_argument("--opencaster-policy", type=Path, help="Trusted candidate-specific expanded-scope policy")
     for name in ("evidence-dir", "manifest", "prior-report", "decode-log"):
         parser.add_argument("--" + name, type=Path, help="Original private evidence for independent signing")
+    parser.add_argument("--resource-manifest", type=Path, help="Reviewed manifest of an enrolled identity")
     args = parser.parse_args()
     policy = None
     if args.opencaster_policy:
@@ -265,6 +334,9 @@ def main():
         validate(payload, args.head, args.base, args.tree, args.checkout, policy)
         from private_media_artifacts import verify_artifacts
         verify_artifacts(result, policy, args.evidence_dir, args.manifest, args.prior_report, args.decode_log)
+        if (args.head, args.base, args.tree) in ENROLLED:
+            require(args.resource_manifest is not None, "Enrolled identity requires the resource manifest")
+            verify_resources(args.resource_manifest, args.evidence_dir / "apks", result)
         signed = sign(payload, args.signing_key)
         verify(signed, pub_from_private(args.signing_key), args.head, args.base, args.tree, args.checkout, policy)
         with args.out.open("xb") as output:
