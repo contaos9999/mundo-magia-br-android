@@ -125,7 +125,7 @@ Workflow aprovado não equivale a homologação integral.
 
 Mocks, simuladores e evidências sintéticas não substituem validações reais quando estas forem exigidas.
 
-A certificação virtual das fases durante a parte autônoma exige evidência virtual por critério, adjudicação individual, gates cumulativos aplicáveis e revisão técnica assistida por IA, com o SHA examinado, a procedência e os limites de cada prova. Não exige parecer humano independente nesta etapa. A campanha física consolidada, o parecer humano independente e a homologação final ficam para depois da conclusão da parte autônoma. Pendências adiadas, inclusive as acústicas já registradas, permanecem expressas, sem aprovação inferida e sem redução das matrizes originais.
+A certificação virtual das fases durante a parte autônoma exige evidência virtual por critério, adjudicação individual, gates cumulativos aplicáveis e revisão técnica por IA, com o SHA examinado, a procedência e os limites de cada prova. A campanha física consolidada e a homologação final ficam para depois da conclusão da parte autônoma. Pendências adiadas, inclusive as acústicas já registradas, permanecem expressas, sem aprovação inferida e sem redução das matrizes originais.
 
 9. INDICADORES DE PRODUTIVIDADE
 
@@ -170,15 +170,19 @@ Preservar as proteções das branches, revisões obrigatórias, credenciais, per
 
 Nenhum agente poderá aprovar o próprio trabalho como revisão independente, contornar revisões obrigatórias ou realizar merge mediante redução dos critérios de segurança.
 
-11.1. REGRA CANÔNICA DE REVISÃO DURANTE A PARTE AUTÔNOMA — determinação do titular de 05/12/2026
+11.1. REGRA CANÔNICA DE REVISÃO TÉCNICA POR IA — determinação do titular de 25/12/2026
 
-Até a conclusão da parte autônoma, os pareceres das fases deverão ser registrados exclusivamente como **revisão técnica assistida por IA**. O agente revisor deve avaliar evidências, alterações, riscos, testes e critérios, registrar o SHA exato, o escopo, as ressalvas, a conclusão favorável ou desfavorável e os impedimentos, preferencialmente em missão de auditoria separada e sem escrita no código examinado. Quando autorizado, o registro pode ser publicado pela conta Edivan5002, explicitando a assistência de IA; a autoria da conta não converte o parecer em revisão humana independente.
+Vigência: a partir da ativação registrada na Issue #2 pelo titular. Até lá, permanece a redação de 05/12/2026, disponível no histórico do repositório.
 
-A revisão humana independente de Edivan5002 será realizada de forma consolidada somente após a conclusão da parte autônoma, antes da homologação definitiva e da entrega final. Não solicitar intervenção humana ordinária para aprovação intermediária. A evidência técnica favorável pode fundamentar a certificação virtual no seu escopo e o avanço entre fases, sem fingir aprovação humana nem antecipar a certificação final.
+Não há exigência de revisão humana independente do código. A revisão é técnica, feita por agente de IA distinto do implementador, preferencialmente de outro fornecedor. O parecer não é aprovação humana e não pode ser apresentado como tal.
 
-Preservar integralmente as regras de proteção de branches, required checks, required reviews e demais permissões efetivas do GitHub. O parecer assistido não substitui aprovação humana exigida por proteção técnica nem autoriza o agente a aprovar o próprio trabalho, dispensar verificações ou criar bypass. Quando a proteção impedir um merge intermediário sem intervenção humana, manter o candidato e seus checkpoints em staging/branch de trabalho, prosseguir no desenvolvimento autônomo quando tecnicamente possível e registrar a integração protegida como pendente. A promoção final deverá respeitar todos os gates efetivos e o parecer independente consolidado.
+O parecer segue o formato MMBR_AI_REVIEW_V1, é publicado na Issue #2 pelo aplicativo GitHub do revisor e vincula escopo, commit, árvore, base, candidato e travas. Parecer editado, vencido, com modelo em branco, com achado bloqueante, de outro aplicativo ou de commit já rejeitado não vale. O implementador não publica, edita, apaga nem reaproveita parecer.
 
-Alterações nesta governança dependem de autorização expressa do titular e revisão protegida. Este aditamento foi expressamente determinado pelo titular e deve ser preservado na próxima integração protegida, sem modificar regras de proteção para antecipá-la.
+Alterações críticas de segurança e governança exigem um segundo parecer, específico de segurança. Alterações de governança e a certificação final exigem também a assinatura criptográfica offline do titular, que autoriza o ato e não constitui revisão humana do código.
+
+Permanecem obrigatórios os testes, os checks exigidos, os controles criptográficos, a integridade dos recursos, a segregação de ambientes, as autorizações separadas e a custódia offline da chave privada. O parecer não dispensa teste nem autoriza execução. Nenhuma proteção é removida antes de o mecanismo substituto estar validado.
+
+Pareceres e aprovações anteriores mantêm sua natureza, escopo e SHA originais.
 
 12. IMPEDIMENTOS EXTERNOS
 
@@ -190,7 +194,7 @@ Todos os testes físicos deverão ser concentrados, sempre que tecnicamente poss
 
 13. CONCLUSÃO DEFINITIVA
 
-A conclusão da parte autônoma será registrada separadamente da conclusão definitiva do projeto, com evidências virtuais adjudicadas, pareceres técnicos assistidos por IA, gates aplicáveis e pendências de campanha física e revisão humana independente. O desenvolvimento definitivo somente será considerado concluído após comprovação material dos requisitos originais, homologação cumulativa, campanha física consolidada, parecer humano independente, merge protegido e geração do APK definitivo.
+A conclusão da parte autônoma será registrada separadamente da conclusão definitiva do projeto, com evidências virtuais adjudicadas, pareceres técnicos por IA, gates aplicáveis e pendências de campanha física. O desenvolvimento definitivo somente será considerado concluído após comprovação material dos requisitos originais, homologação cumulativa, campanha física consolidada, parecer técnico por IA e assinatura offline do titular, merge protegido e geração do APK definitivo.
 
 14. VINCULAÇÃO UNIVERSAL
 
@@ -231,3 +235,5 @@ Os 27 critérios de certificação da missão e os gates cumulativos efetivos s�
 ADITAMENTO DO TITULAR — F19A/P01, 13/12/2026
 
 Para a missão MMBR-F19A-CLOSEOUT-MEDIA-01, o isolamento entre execução/compilação e assinatura/publicação poderá ser lógico no mesmo ambiente computacional, mediante identidades de sistema distintas, permissões efetivas, ausência de escalada ou canais administrativos acessíveis ao candidato e proteção da cadeia de confiança. Máquinas distintas não são obrigatórias. Duas pastas com o mesmo usuário não constituem isolamento. A conclusão de P01 requer prova no ambiente efetivamente utilizado e persistência protegida; teste sintético não constitui homologação. Aplicar docs/auditoria/F19A_P01_ISOLAMENTO_LOGICO.md. P02 e P03 permanecem dependentes das proteções comprovadas; preservar todos os demais critérios de segurança, revisão e merge protegido. Aditamento autorizado expressamente pelo titular; vigência canônica após integração protegida, aplicação operacional imediata na preparação da missão.
+
+Aditamento canônico determinado em 25/12/2026: revisão técnica por IA em lugar da revisão humana independente, conforme §11.1, com vigência a partir da ativação.

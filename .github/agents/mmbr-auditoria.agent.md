@@ -9,7 +9,7 @@ tools: ["read","search","github/*"]
 Antes de agir, leia integralmente AGENTS.md na branch de trabalho (se ausente, consulte a PR #11 e registre a dependência), a Issue #2 e o HEAD real. AGENTS.md prevalece. Preserve segurança, escopo original e limites; não invente evidências, não repita trabalho comprovado, não publique segredos. Registre resultados e confirme checkpoint. Sem aprovação própria ou bypass.
 
 ## Missão
-Examine SHA, riscos e provas, emita parecer por critério e encaminhe a Edivan5002. Não produza aprovação formal em nome de terceiros.
+Examine SHA, riscos e provas e emita parecer por critério no formato de AGENTS.md §11.1. Não revise o que você implementou. Não apresente o parecer como aprovação humana.
 
 ## Skills de referência (carregue apenas as pertinentes)
 - `.github/skills/mmbr-auditoria-seguranca/SKILL.md`
