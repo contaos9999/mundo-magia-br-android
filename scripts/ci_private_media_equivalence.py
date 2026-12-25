@@ -46,6 +46,8 @@ CONTROL_PATHS = frozenset({
     "scripts/ci_private_media_equivalence.py",
     "scripts/ci_specialized_reference.py",
     "scripts/test_ci_private_media_equivalence.py",
+    "scripts/verify_ai_review.py",
+    "scripts/test_verify_ai_review.py",
 })
 
 def require(ok, message):
@@ -130,26 +132,23 @@ def source_verified(raw,pem,target_policy):
             "Not the original expanded material receipt")
     return receipt
 
-def review_body(head,base,tree):
-    return (f"MMBR_CI_EQUIVALENCE_REVIEW_V1\ncandidate={head}\nbase={base}\ntree={tree}"
-            "\ndecision=APPROVE_HISTORICAL_EQUIVALENCE")
+def review_binding(head,base,tree):
+    return {"scope":"equivalence","repo":REPO,"commit":head,"tree":tree,"base":base,
+            "candidate":SOURCE_HEAD,"candidate_tree":SOURCE_TREE,"lock_sha256":SOURCE_POLICY,
+            "role":"primary"}
 
 def review_identity(head,base,tree,comment_id):
+    import verify_ai_review as ai
     require(type(comment_id) is int and comment_id>0,"Independent review comment required")
-    return {"id":comment_id,"authorId":180300690,
-            "bodySha256":digest(review_body(head,base,tree).encode("ascii"))}
+    return {"id":comment_id,"appId":ai.REVIEWER_APP_ID,
+            "bodySha256":digest(ai.header(review_binding(head,base,tree)).encode("ascii"))}
 
 def check_review(head,base,tree,comment_id):
+    import verify_ai_review as ai
     record=review_identity(head,base,tree,comment_id)
-    item=json.loads(subprocess.check_output(
-        ["gh","api","--method","GET",f"repos/{REPO}/issues/comments/{comment_id}"],
-        stderr=subprocess.PIPE))
-    user=item.get("user",{})
-    require(item.get("id")==comment_id and user.get("id")==record["authorId"]
-            and user.get("login")=="Edivan5002" and item.get("performed_via_github_app") is None
-            and item.get("issue_url")==f"https://api.github.com/repos/{REPO}/issues/2"
-            and item.get("body","").strip()==review_body(head,base,tree),
-            "Independent review does not approve exact candidate")
+    get=lambda path: json.loads(subprocess.check_output(["gh","api","--method","GET",path],
+                                                        stderr=subprocess.PIPE))
+    ai.verify(ai.fetch_comments(REPO,get),comment_id,review_binding(head,base,tree))
     return record
 
 def authorization(head,base,tree,target_policy,review_id=None):

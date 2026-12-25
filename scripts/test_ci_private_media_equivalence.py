@@ -52,17 +52,22 @@ class Tests(unittest.TestCase):
                     media.verify(media.canonical(broken)+b"\n",pem,head,base,tree,head,{"head":head})
                 with self.assertRaises(ValueError):
                     media.verify(raw,pem,head,base,tree,"d"*40,{"head":head})
-    def test_review_requires_exact_human_author_and_body(self):
+    def test_review_requires_the_reviewer_application_and_exact_scope(self):
+        import datetime, verify_ai_review as ai
         head,base,tree="a"*40,"b"*40,"c"*40
-        valid={"id":123,"user":{"id":180300690,"login":"Edivan5002"},"performed_via_github_app":None,
+        now=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        body=ai.header(eq.review_binding(head,base,tree))+"\n\nchecks:\n- delta\nfindings:\n- minor: none\n"
+        valid={"id":123,"user":{"id":ai.OWNER_ID},"performed_via_github_app":{"id":ai.REVIEWER_APP_ID},
                "issue_url":f"https://api.github.com/repos/{eq.REPO}/issues/2",
-               "body":eq.review_body(head,base,tree)}
+               "created_at":now,"updated_at":now,"body":body}
         for item,good in ((valid,True),(dict(valid,body="APROVADO"),False),
-                          (dict(valid,user={"id":1,"login":"Edivan5002"}),False),
-                          (dict(valid,performed_via_github_app={"id":1}),False)):
-            with patch("ci_private_media_equivalence.subprocess.check_output",return_value=json.dumps(item).encode()):
+                          (dict(valid,performed_via_github_app={"id":ai.IMPLEMENTER_APP_ID}),False),
+                          (dict(valid,performed_via_github_app=None,user={"id":180300690}),False),
+                          (dict(valid,body=body.replace(head,"d"*40)),False)):
+            with patch("ci_private_media_equivalence.subprocess.check_output",
+                       return_value=json.dumps([item]).encode()):
                 if good:
-                    self.assertEqual(eq.check_review(head,base,tree,123)["authorId"],180300690)
+                    self.assertEqual(eq.check_review(head,base,tree,123)["appId"],ai.REVIEWER_APP_ID)
                 else:
                     with self.assertRaises(ValueError):
                         eq.check_review(head,base,tree,123)
