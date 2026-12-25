@@ -160,6 +160,14 @@ def verify_signoff(comments, repo, commit, tree, base, purpose, public_pem, anch
     raise ValueError("Owner signature absent or invalid")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None  # a redirect would carry the token to another address
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
 def api(path, token=None, method="GET", payload=None):
     headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
     token = token or os.environ.get("GH_TOKEN")
@@ -167,7 +175,7 @@ def api(path, token=None, method="GET", payload=None):
         headers["Authorization"] = "Bearer " + token
     data = None if payload is None else json.dumps(payload).encode()
     request = urllib.request.Request("https://api.github.com/" + path, headers=headers, data=data, method=method)
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with OPENER.open(request, timeout=30) as response:
         raw = response.read(64 * 1048576 + 1)
     require(len(raw) <= 64 * 1048576, "Oversized response")  # the ledger and a page of huge comments fit
     return json.loads(raw) if raw else {}

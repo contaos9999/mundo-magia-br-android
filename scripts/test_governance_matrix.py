@@ -5,6 +5,9 @@ Every negative case names the exact refusal expected, so an incidental failure d
 """
 import base64
 import contextlib
+import http.server
+import threading
+import urllib.request
 import io
 import copy
 import hashlib
@@ -831,7 +834,7 @@ def oversized(world):
         def __enter__(self): return self
         def __exit__(self, *a): return False
         def read(self, n): return b"x" * n
-    with patch("urllib.request.urlopen", return_value=Body()):
+    with patch.object(ai.OPENER, "open", return_value=Body()):
         ai.api("repos/x")
 
 
@@ -1138,6 +1141,75 @@ case("TZ02", "governance")(other_instant("2026-12-25T16:02:31.347-03:00", "2026-
 case("TZ03", "governance")(other_instant("2026-12-25T16:02:31.347-03:00", "2026-12-25T16:02:31.347Z"))
 case("TZ04", "governance", "without a time zone")(lambda w: rezoned(w, "2026-12-25T16:02:31.347", "2026-12-25T19:02:31Z"))
 case("TZ05", "governance", "Invalid isoformat")(lambda w: rezoned(w, "yesterday", "2026-12-25T19:02:31Z"))
+
+
+def redirected(status, method="GET", handler=None):
+    """Runs api() against a local server that answers with a redirect, and returns every request it received."""
+    seen = []
+
+    class Server(http.server.BaseHTTPRequestHandler):
+        def answer(self):
+            seen.append((self.command, self.path, self.headers.get("Authorization")))
+            self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            self.send_response(status if self.path == "/x" else 200)
+            self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/elsewhere")
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = answer
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    real = urllib.request.Request
+
+    def local(url, **kwargs):
+        return real(url.replace("https://api.github.com", f"http://127.0.0.1:{server.server_port}"), **kwargs)
+
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}), handler or ai.NoRedirect)
+    try:
+        with mock.patch.object(urllib.request, "Request", local), mock.patch.object(ai, "OPENER", direct):
+            ai.api("x", "secret-token", method, None if method in ("GET", "DELETE") else {})
+    finally:
+        server.shutdown()
+        server.server_close()
+    return seen
+
+
+def not_followed(status, method="GET"):
+    def check(world):
+        try:
+            redirected(status, method)
+        except urllib.error.HTTPError as error:
+            assert error.code == status, error.code
+            raise
+    return check
+
+
+def only_one_request(world):
+    seen = []
+    real = http.server.BaseHTTPRequestHandler.log_request
+    with mock.patch.object(http.server.BaseHTTPRequestHandler, "log_request",
+                           lambda self, *a: (seen.append(self.path), real(self, *a))):
+        for status in (301, 302, 303, 307, 308):
+            with contextlib.suppress(urllib.error.HTTPError):
+                redirected(status)
+    assert seen == ["/x"] * 5, seen
+
+
+def opener_refuses(world):
+    assert any(isinstance(h, ai.NoRedirect) for h in ai.OPENER.handlers), "the module opener follows redirects"
+
+
+for n, status in enumerate((301, 302, 303, 307, 308)):
+    case(f"RD0{n + 1}", "credentials", f"HTTP Error {status}")(not_followed(status))
+for n, method in enumerate(("POST", "PUT", "PATCH", "DELETE")):
+    case(f"RD1{n + 1}", "credentials", "HTTP Error 302")(not_followed(302, method))
+case("RD20", "credentials")(only_one_request)
+case("RD21", "credentials")(opener_refuses)
 
 
 def real_signature(world, wrong=False, purpose="rulesets"):
