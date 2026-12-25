@@ -1,5 +1,7 @@
 # PLANO DIRETOR DE DESENVOLVIMENTO — MUNDO MAGIA BR
 
+> Determinação do titular de 25/12/2026: não há revisão independente nem assistida por terceiros. As menções a `edivan5002` abaixo são históricas; vale a seção 11.1 do AGENTS.md.
+
 > A revisão Gesture First de 06/12/2026 está em [Gesture First](GESTURE_FIRST.md). Este documento preserva os critérios e registros da baseline 1.2.
 
 **Baseline documental 1.2 | 29 de novembro de 2026 | Proposta consolidada para aprovação e implementação**

@@ -45,7 +45,7 @@ O desenvolvimento será organizado em missões delimitadas, com objetivos claros
 
 A autonomia não autoriza execução indefinida, consumo improdutivo ou repetição de atividades concluídas.
 
-Por determinação expressa do titular de 05/12/2026, toda a parte autônoma deverá prosseguir sem intervenção humana ordinária, inclusive nas etapas de revisão técnica e certificação virtual de cada fase. Não solicitar parecer humano a cada fase. Impedimentos que exijam autorização exclusiva, acesso indisponível ou cumprimento de proteção técnica obrigatória serão registrados como bloqueados, sem simular autorização; prosseguir nas missões independentes possíveis.
+Por determinação expressa do titular de 05/12/2026, toda a parte autônoma deverá prosseguir sem intervenção humana ordinária, inclusive nas etapas de autoavaliação e certificação virtual de cada fase. Não há parecer de revisor (seção 11.1). Impedimentos que exijam autorização exclusiva, acesso indisponível ou cumprimento de proteção técnica obrigatória serão registrados como bloqueados, sem simular autorização; prosseguir nas missões independentes possíveis.
 
 4. PROTOCOLO ANTICICLO
 
@@ -125,7 +125,7 @@ Workflow aprovado não equivale a homologação integral.
 
 Mocks, simuladores e evidências sintéticas não substituem validações reais quando estas forem exigidas.
 
-A certificação virtual das fases durante a parte autônoma exige evidência virtual por critério, adjudicação individual, gates cumulativos aplicáveis e revisão técnica assistida por IA, com o SHA examinado, a procedência e os limites de cada prova. Não exige parecer humano independente nesta etapa. A campanha física consolidada, o parecer humano independente e a homologação final ficam para depois da conclusão da parte autônoma. Pendências adiadas, inclusive as acústicas já registradas, permanecem expressas, sem aprovação inferida e sem redução das matrizes originais.
+A certificação virtual das fases exige evidência virtual por critério, adjudicação individual, gates cumulativos aplicáveis e autoavaliação do agente implementador, com o SHA examinado, a procedência e os limites de cada prova. A campanha física consolidada e a homologação final ficam para depois da conclusão da parte autônoma. Pendências adiadas, inclusive as acústicas já registradas, permanecem expressas, sem aprovação inferida e sem redução das matrizes originais.
 
 9. INDICADORES DE PRODUTIVIDADE
 
@@ -166,19 +166,19 @@ Nenhum agente poderá declarar o checkpoint atualizado sem confirmação efetiva
 
 11. SEGURANÇA E INTEGRIDADE
 
-Preservar as proteções das branches, revisões obrigatórias, credenciais, permissões, auditorias e controles existentes.
+Preservar as proteções das branches, checks obrigatórios, credenciais, permissões, auditorias e controles existentes.
 
-Nenhum agente poderá aprovar o próprio trabalho como revisão independente, contornar revisões obrigatórias ou realizar merge mediante redução dos critérios de segurança.
+Nenhum agente poderá simular aprovação, usar identidade de terceiro ou realizar merge mediante redução dos critérios de segurança ou de teste.
 
-11.1. REGRA CANÔNICA DE REVISÃO DURANTE A PARTE AUTÔNOMA — determinação do titular de 05/12/2026
+11.1. FIM DA REVISÃO INDEPENDENTE — determinação do titular de 25/12/2026
 
-Até a conclusão da parte autônoma, os pareceres das fases deverão ser registrados exclusivamente como **revisão técnica assistida por IA**. O agente revisor deve avaliar evidências, alterações, riscos, testes e critérios, registrar o SHA exato, o escopo, as ressalvas, a conclusão favorável ou desfavorável e os impedimentos, preferencialmente em missão de auditoria separada e sem escrita no código examinado. Quando autorizado, o registro pode ser publicado pela conta Edivan5002, explicitando a assistência de IA; a autoria da conta não converte o parecer em revisão humana independente.
+Não se exige revisão independente, humana ou por inteligência artificial: nem parecer de outro agente, nem aprovação do ChatGPT, de Edivan5002 ou de qualquer revisor. Esta regra substitui as anteriores em contrário, inclusive nos demais documentos. O histórico permanece como foi produzido.
 
-A revisão humana independente de Edivan5002 será realizada de forma consolidada somente após a conclusão da parte autônoma, antes da homologação definitiva e da entrega final. Não solicitar intervenção humana ordinária para aprovação intermediária. A evidência técnica favorável pode fundamentar a certificação virtual no seu escopo e o avanço entre fases, sem fingir aprovação humana nem antecipar a certificação final.
+O agente implementador responde por desenvolvimento, autoavaliação técnica, análise de segurança, testes, correção de falhas, evidências, homologação técnica por critérios objetivos e checkpoints. Autoavaliação é registrada como autoavaliação, nunca como revisão.
 
-Preservar integralmente as regras de proteção de branches, required checks, required reviews e demais permissões efetivas do GitHub. O parecer assistido não substitui aprovação humana exigida por proteção técnica nem autoriza o agente a aprovar o próprio trabalho, dispensar verificações ou criar bypass. Quando a proteção impedir um merge intermediário sem intervenção humana, manter o candidato e seus checkpoints em staging/branch de trabalho, prosseguir no desenvolvimento autônomo quando tecnicamente possível e registrar a integração protegida como pendente. A promoção final deverá respeitar todos os gates efetivos e o parecer independente consolidado.
+Permanecem obrigatórios: testes automatizados e instrumentados, validação funcional, verificação de segurança e de dependências, integridade criptográfica, custódia externa das chaves privadas oficiais, certificação material, campanha física, rastreabilidade, checkpoints verificáveis e autorização específica do titular para atos sensíveis. A autorização do titular não é revisão.
 
-Alterações nesta governança dependem de autorização expressa do titular e revisão protegida. Este aditamento foi expressamente determinado pelo titular e deve ser preservado na próxima integração protegida, sem modificar regras de proteção para antecipá-la.
+A proteção de branches exige pull request e checks obrigatórios aprovados, sem número mínimo de aprovações.
 
 12. IMPEDIMENTOS EXTERNOS
 
@@ -190,7 +190,7 @@ Todos os testes físicos deverão ser concentrados, sempre que tecnicamente poss
 
 13. CONCLUSÃO DEFINITIVA
 
-A conclusão da parte autônoma será registrada separadamente da conclusão definitiva do projeto, com evidências virtuais adjudicadas, pareceres técnicos assistidos por IA, gates aplicáveis e pendências de campanha física e revisão humana independente. O desenvolvimento definitivo somente será considerado concluído após comprovação material dos requisitos originais, homologação cumulativa, campanha física consolidada, parecer humano independente, merge protegido e geração do APK definitivo.
+A conclusão da parte autônoma será registrada separadamente da conclusão definitiva do projeto, com evidências virtuais adjudicadas, autoavaliação do implementador, gates aplicáveis e pendências de campanha física. O desenvolvimento definitivo somente será considerado concluído após comprovação material dos requisitos originais, homologação cumulativa, campanha física consolidada, autorização do titular, merge protegido e geração do APK definitivo.
 
 14. VINCULAÇÃO UNIVERSAL
 
@@ -206,6 +206,7 @@ Vigência: Após publicação e integração protegida ao repositório oficial.
 
 Determinação do titular: 01/12/2026.
 Aditamento canônico autorizado em 05/12/2026: revisão técnica assistida por IA durante a parte autônoma; revisão humana independente consolidada somente ao final.
+Aditamento de 25/12/2026: extinção da revisão independente, humana ou por IA (seção 11.1).
 
 GOVERNANÇA CANÔNICA 2.0 — MUNDO MAGIA BR
 
@@ -226,8 +227,8 @@ O movimento identifica o feitiço. Após a validação definitiva do gesto, o ev
 
 A biblioteca privada dos 62 áudios aprovados pelo titular tem SHA-256 826d0e9a739fbd41f42b28ffa0698001e1d6b93c63b750737e1ed5b7dfd9829b. Proibir publicação das gravações em GitHub público ou distribuição sem direitos verificados. Preservar bytes de narração válidos, sem nova síntese sem autorização. Metas de início sonoro: mediana até 100 ms, P95 até 200 ms, 100% de correspondência e disponibilidade offline, zero confirmações indevidas/duplicadas. Medir separadamente gesto, preparação, início audível e residência; proxy de MediaPlayer.start não constitui onset acústico. Testes físicos são reservados para campanha consolidada.
 
-Os 27 critérios de certificação da missão e os gates cumulativos efetivos são obrigatórios. Não alterar os quantitativos originais até revisão material. Preservar as fases certificadas e otimização CI pós-F06, reaproveitando resultados somente mediante equivalência demonstrável. Não iniciar nova fase nem promover sem evidência, revisão técnica assistida, controle de proteção e checkpoint confirmado.
+Os 27 critérios de certificação da missão e os gates cumulativos efetivos são obrigatórios. Não alterar os quantitativos originais até revisão material. Preservar as fases certificadas e otimização CI pós-F06, reaproveitando resultados somente mediante equivalência demonstrável. Não iniciar nova fase nem promover sem evidência, autoavaliação registrada, controle de proteção e checkpoint confirmado.
 
 ADITAMENTO DO TITULAR — F19A/P01, 13/12/2026
 
-Para a missão MMBR-F19A-CLOSEOUT-MEDIA-01, o isolamento entre execução/compilação e assinatura/publicação poderá ser lógico no mesmo ambiente computacional, mediante identidades de sistema distintas, permissões efetivas, ausência de escalada ou canais administrativos acessíveis ao candidato e proteção da cadeia de confiança. Máquinas distintas não são obrigatórias. Duas pastas com o mesmo usuário não constituem isolamento. A conclusão de P01 requer prova no ambiente efetivamente utilizado e persistência protegida; teste sintético não constitui homologação. Aplicar docs/auditoria/F19A_P01_ISOLAMENTO_LOGICO.md. P02 e P03 permanecem dependentes das proteções comprovadas; preservar todos os demais critérios de segurança, revisão e merge protegido. Aditamento autorizado expressamente pelo titular; vigência canônica após integração protegida, aplicação operacional imediata na preparação da missão.
+Para a missão MMBR-F19A-CLOSEOUT-MEDIA-01, o isolamento entre execução/compilação e assinatura/publicação poderá ser lógico no mesmo ambiente computacional, mediante identidades de sistema distintas, permissões efetivas, ausência de escalada ou canais administrativos acessíveis ao candidato e proteção da cadeia de confiança. Máquinas distintas não são obrigatórias. Duas pastas com o mesmo usuário não constituem isolamento. A conclusão de P01 requer prova no ambiente efetivamente utilizado e persistência protegida; teste sintético não constitui homologação. Aplicar docs/auditoria/F19A_P01_ISOLAMENTO_LOGICO.md. P02 e P03 permanecem dependentes das proteções comprovadas; preservar todos os demais critérios de segurança e merge protegido. Aditamento autorizado expressamente pelo titular; vigência canônica após integração protegida, aplicação operacional imediata na preparação da missão.
