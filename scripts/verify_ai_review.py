@@ -168,8 +168,8 @@ def api(path, token=None, method="GET", payload=None):
     data = None if payload is None else json.dumps(payload).encode()
     request = urllib.request.Request("https://api.github.com/" + path, headers=headers, data=data, method=method)
     with urllib.request.urlopen(request, timeout=30) as response:
-        raw = response.read(8 * 1048576 + 1)
-    require(len(raw) <= 8 * 1048576, "Oversized response")
+        raw = response.read(64 * 1048576 + 1)
+    require(len(raw) <= 64 * 1048576, "Oversized response")  # the ledger and a page of huge comments fit
     return json.loads(raw) if raw else {}
 
 

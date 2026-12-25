@@ -7,6 +7,7 @@ rewrite the branch. An owner signed anchor of the head makes that detectable.
 import base64
 import hashlib
 import json
+import re
 import urllib.error
 
 from verify_ai_review import OWNER_ID, REPO, require
@@ -108,7 +109,7 @@ def store(get, write, records, attempts=6):
         text = "".join(json.dumps(e, sort_keys=True) + "\n" for e in updated)
         try:
             write(f"repos/{REPO}/contents/{PATH}", method="PUT", payload={
-                "branch": BRANCH, "sha": sha, "message": f"ledger: {len(updated)} entries",
+                "branch": BRANCH, "sha": sha, "message": f"ledger {len(updated)} {updated[-1]['hash']}",
                 "content": base64.b64encode(text.encode()).decode()})
             return updated
         except urllib.error.HTTPError as error:
@@ -117,17 +118,19 @@ def store(get, write, records, attempts=6):
     raise ValueError("Ledger contention")
 
 
-def verify_history(get, entries):
-    """Branch never force pushed or recreated, and every past version is a prefix of the current one.
+def verify_history(get):
+    """The current ledger, after checking that nothing was ever cut off or rewritten.
 
-    A hash chain alone cannot show that newer entries were cut off.
+    A hash chain alone cannot show that newer entries were removed. Every commit message names the
+    length and last hash it wrote, older messages cannot change without a force push, and the
+    ledger read here is the one of the newest listed commit.
     """
     ref = f"refs/heads/{BRANCH}"
     for kind in ("force_push", "branch_deletion"):
         require(get(f"repos/{REPO}/activity?ref={ref}&activity_type={kind}&per_page=1") == [],
                 f"Ledger branch history was rewritten: {kind}")
     commits = []
-    for page in range(1, 21):
+    for page in range(1, 201):
         part = get(f"repos/{REPO}/commits?sha={BRANCH}&path={PATH}&per_page=100&page={page}")
         commits += part
         if len(part) < 100:
@@ -135,8 +138,43 @@ def verify_history(get, entries):
     else:
         raise ValueError("Ledger history too long to verify")
     require(commits and len({c["sha"] for c in commits}) == len(commits), "Ledger history incomplete")
+    entries = load(get, ref=commits[0]["sha"])[0]
     newest = len(entries)
-    for commit in commits:
-        old = load(get, ref=commit["sha"])[0]
-        require(len(old) <= newest and entries[:len(old)] == old, "Ledger was truncated or rewritten")
-        newest = len(old)
+    for position, commit in enumerate(commits):
+        mark = re.fullmatch(r"ledger ([0-9]+) ([0-9a-f]{64})", commit["commit"]["message"].strip())
+        require(mark, "Ledger commit without its checkpoint")
+        count = int(mark[1])
+        require(0 < count <= newest and (position or count == len(entries)) and entries[count - 1]["hash"] == mark[2],
+                "Ledger was truncated or rewritten")
+        newest = count
+    return entries
+
+
+def deletion_events(graphql):
+    """(event id, time) of each comment the owner account deleted from the governance issue."""
+    owner, name = REPO.split("/")
+    cursor, found = None, {}
+    for _ in range(100):
+        data = graphql("""query($o:String!,$n:String!,$c:String){repository(owner:$o,name:$n){issue(number:2){
+          timelineItems(first:100,after:$c,itemTypes:[COMMENT_DELETED_EVENT]){pageInfo{hasNextPage endCursor}
+          nodes{... on CommentDeletedEvent{id createdAt
+          deletedCommentAuthor{... on User{databaseId}}}}}}}}""", {"o": owner, "n": name, "c": cursor})
+        require(not data.get("errors"), "Deletion history unavailable")
+        items = data["data"]["repository"]["issue"]["timelineItems"]
+        for node in items["nodes"]:
+            if (node.get("deletedCommentAuthor") or {}).get("databaseId") in (OWNER_ID, None):
+                found[node["id"]] = node["createdAt"]
+        if not items["pageInfo"]["hasNextPage"]:
+            return sorted(found.items())
+        cursor = items["pageInfo"]["endCursor"]
+    raise ValueError("Deletion history unavailable")
+
+
+def erased_since(entries, comments, deletions, since):
+    """For who holds no owner key: after an unexplained erasure only a newer verdict counts."""
+    originals = {e["id"] for e in entries if e["action"] != "deleted" and e["created_at"] == e["updated_at"]}
+    require(not any(when >= since for _, when in deletions), "A comment was deleted after this verdict")
+    for comment in comments:
+        require(not (relevant(comment) and comment["created_at"] != comment["updated_at"]
+                     and comment["updated_at"] >= since and comment["id"] not in originals),
+                "A comment was rewritten after this verdict and its original is unknown")

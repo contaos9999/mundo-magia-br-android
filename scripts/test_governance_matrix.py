@@ -85,15 +85,15 @@ class World:
         linked = [{"number": 7, "base": {"ref": "main"}}]
         own = {"full_name": ai.REPO}
         self.runs = [
-            {"id": 10, "path": WF, "head_sha": H, "status": "completed", "run_attempt": 1, "event": "pull_request",
+            {"id": 10, "path": WF, "head_sha": H, "status": "completed", "conclusion": "success", "run_attempt": 1, "event": "pull_request",
              "head_branch": "feature", "head_repository": own, "pull_requests": linked, "display_title": "x"},
-            {"id": 20, "path": GT, "head_sha": R, "status": "completed", "run_attempt": 1,
+            {"id": 20, "path": GT, "head_sha": R, "status": "completed", "conclusion": "success", "run_attempt": 1,
              "event": "workflow_dispatch", "head_branch": "governance/runner", "head_repository": own,
              "pull_requests": [], "display_title": f"gate-tests {H}"}]
         self.jobs = {10: workflow_jobs("material", 100), 20: workflow_jobs("execution", 200)}
         self.artifacts = {10: workflow_artifacts("material", 300), 20: workflow_artifacts("execution", 400)}
         self.comments, self.entries, self.writes = [], [GENESIS], []
-        self.history, self.activity, self.count_error = None, {}, 0
+        self.history, self.activity, self.count_error, self.locked = None, {}, 0, True
         self.on_write = None
 
     def text(self, entries=None):
@@ -135,7 +135,8 @@ class World:
         if "/activity?" in path:
             return self.activity.get(path.split("activity_type=")[1].split("&")[0], [])
         if "/commits?sha=" in path:
-            return cut([{"sha": s} for s in self.versions()])
+            return cut([{"sha": s, "commit": {"message": f"ledger {len(v)} {v[-1]['hash']}"}}
+                        for s, v in self.versions().items()])
         if "/contents/" in path:
             ref = path.split("ref=")[1]
             if self.blob:
@@ -153,7 +154,7 @@ class World:
         if "/comments" in path:
             return copy.deepcopy(cut(self.comments))
         if path.endswith("/issues/2"):
-            return {"comments": len(self.comments)}
+            return {"comments": len(self.comments), "locked": self.locked}
         raise AssertionError(path)
 
     def admin_get(self, path):
@@ -462,7 +463,7 @@ evidence_case("EV34", "Job did not execute", homonym)
 # Material changes also need the signed receipt run of the pull request
 case_material = lambda identifier, error, change: evidence_case(identifier, error, change, material=True)
 case_material("MT02", "No material run", lambda w: w.runs.pop(0))
-case_material("MT03", "Material workflow was changed", lambda w: w.trees[H].update({WF: ("100644", "9" * 40)}))
+case_material("MT03", "No primary verdict", lambda w: w.trees[H].update({WF: ("100644", "9" * 40)}))
 case_material("MT04", "Essential step did not execute", lambda w: step(w, run=10, index=0))
 case_material("MT05", "Essential step did not execute", lambda w: step(w, run=10, index=1))
 case_material("MT06", "Job did not execute", lambda w: job(w, run=10, conclusion="skipped"))
@@ -893,7 +894,7 @@ case("AD01", "evidence", OTHER)(lambda w: forged_route(w, lambda x: x.same_branc
 case("AD02", "evidence", OTHER)(lambda w: forged_route(w, lambda x: x.same_branch.clear()))
 case("AD03", "evidence", "Base of the pull request was changed")(
     lambda w: forged_route(w, lambda x: x.timeline.append({"event": "base_ref_changed"})))
-case("AD04", "evidence", "Too many results")(lambda w: forged_route(w, lambda x: x.timeline.extend([{}] * 1000)))
+case("AD04", "evidence", "Too many results")(lambda w: forged_route(w, lambda x: x.timeline.extend([{}] * 5000)))
 case("AD41", "evidence", "Base of the pull request was changed")(
     lambda w: forged_route(w, lambda x: x.timeline.append({"event": "automatic_base_change_succeeded"})))
 # Pagination: what matters on a later page is still seen
@@ -912,9 +913,9 @@ def paged_comments(world):
 
 case("PG03", "availability")(paged_comments)
 case("PG04", "availability", "Incomplete comment list")(
-    lambda w: gate.all_comments(lambda p: {"comments": 2} if p.endswith("/issues/2") else [{"id": 1}]))
+    lambda w: gate.all_comments(lambda p: {"comments": 2, "locked": True} if p.endswith("/issues/2") else [{"id": 1}]))
 case("PG05", "availability", "Incomplete comment list")(
-    lambda w: gate.all_comments(lambda p: {"comments": 2} if p.endswith("/issues/2") else [{"id": 1}, {"id": 1}]))
+    lambda w: gate.all_comments(lambda p: {"comments": 2, "locked": True} if p.endswith("/issues/2") else [{"id": 1}, {"id": 1}]))
 
 
 def erased(world, change):
@@ -1138,7 +1139,7 @@ def cut_off(world, anchor_kept=True):
     world.history = {"v4": full[:2], "v3": full, "v2": full[:2], "v1": full[:1]}
     world.entries = full[:2]
     world.comments = [c for c in world.comments if c["id"] == 5]
-    ledger.verify_history(world.get, world.entries)
+    ledger.verify_history(world.get)
 
 
 case("LH01", "ledger", "truncated or rewritten")(cut_off)
@@ -1147,7 +1148,7 @@ case("LH01", "ledger", "truncated or rewritten")(cut_off)
 def forged_tail(world):
     world.verdict(5)
     world.history = {"v2": list(world.entries), "v1": ledger.append([GENESIS], [ledger.record(dict(world.comments[0], body="MMBR_x"), "created")])}
-    ledger.verify_history(world.get, world.entries)
+    ledger.verify_history(world.get)
 
 
 case("LH02", "ledger", "truncated or rewritten")(forged_tail)
@@ -1155,20 +1156,20 @@ case("LH02", "ledger", "truncated or rewritten")(forged_tail)
 
 def rewritten_branch(world, kind):
     world.activity = {kind: [{"id": 1}]}
-    ledger.verify_history(world.get, world.entries)
+    ledger.verify_history(world.get)
 
 
 case("LH03", "ledger", "force_push")(lambda w: rewritten_branch(w, "force_push"))
 case("LH04", "ledger", "branch_deletion")(lambda w: rewritten_branch(w, "branch_deletion"))
-case("LH05", "ledger", "history incomplete")(lambda w: (setattr(w, "history", {}), ledger.verify_history(w.get, w.entries)))
-case("LH06", "ledger", "too long")(lambda w: (setattr(w, "history", {f"v{i}": [GENESIS] for i in range(2000)}),
-                                              ledger.verify_history(w.get, w.entries)))
+case("LH05", "ledger", "history incomplete")(lambda w: (setattr(w, "history", {}), ledger.verify_history(w.get)))
+case("LH06", "ledger", "too long")(lambda w: (setattr(w, "history", {f"v{i}": [GENESIS] for i in range(20000)}),
+                                              ledger.verify_history(w.get)))
 
 
 def long_history(world):
     for n in range(1, 121):
         world.verdict(n)
-    ledger.verify_history(world.get, world.entries)
+    ledger.verify_history(world.get)
 
 
 case("LH07", "ledger")(long_history)
@@ -1201,12 +1202,12 @@ def outsiders(world):
 
 
 case("AD25", "availability")(outsiders)
-case("AD27", "availability", "Deletion history unavailable")(lambda w: gate.deletion_events(lambda q, v: {"errors": [1]}))
+case("AD27", "availability", "Deletion history unavailable")(lambda w: ledger.deletion_events(lambda q, v: {"errors": [1]}))
 
 
 def endless(world):
     page = {"pageInfo": {"hasNextPage": True, "endCursor": "x"}, "nodes": []}
-    gate.deletion_events(lambda q, v: {"data": {"repository": {"issue": {"timelineItems": page}}}})
+    ledger.deletion_events(lambda q, v: {"data": {"repository": {"issue": {"timelineItems": page}}}})
 
 
 case("AD28", "availability", "Deletion history unavailable")(endless)
@@ -1234,6 +1235,12 @@ def command(world, mode, env, event=None, app=None):
         calls.append((path, method, token))
         if path == "installation/token":
             return None
+        if "deployment-branch-policies" in path:
+            return {"branch_policies": [{"name": "main"}]}
+        if "/environments/" in path:
+            return {"deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}}
+        if "/actions/secrets" in path:
+            return {"total_count": 0, "secrets": []}
         if method == "GET" and "/rulesets/" in path:
             return world.admin_get(path)
         if method == "GET" and path != "graphql":
@@ -1339,6 +1346,133 @@ def body_limits(world):
 
 
 case("CL10", "integrity")(body_limits)
+
+
+# Findings of the third adversarial pass
+case("T301", "availability", "open to outsiders")(lambda w: (w.verdict(), setattr(w, "locked", False), run(w)))
+
+
+def shifting(world):
+    """A comment that arrives while the list is read is picked up on the next attempt."""
+    world.comments, calls = [{"id": 1}], []
+
+    def get(path):
+        if path.endswith("/issues/2"):
+            calls.append(1)
+            return {"comments": 1 if len(calls) > 1 else 2, "locked": True}
+        return world.get(path)
+    assert gate.all_comments(get) == [{"id": 1}]
+
+
+case("T302", "availability")(shifting)
+
+
+def bad_commit(world, message):
+    world.verdict()
+
+    def get(path):
+        rows = world.get(path)
+        if "/commits?sha=" in path and message is not None:
+            rows[0]["commit"]["message"] = message
+        return rows
+    ledger.verify_history(get)
+
+
+case("T303", "ledger", "without its checkpoint")(lambda w: bad_commit(w, "ledger: 2 entries"))
+case("T304", "ledger", "truncated or rewritten")(lambda w: bad_commit(w, "ledger 1 " + GENESIS["hash"]))
+case("T305", "ledger", "truncated or rewritten")(lambda w: bad_commit(w, "ledger 2 " + "0" * 64))
+
+
+def stored_message(world):
+    world.verdict(record=False)
+    run(world)
+    message = next(p["message"] for path, _, p in world.writes if "/contents/" in path)
+    assert message == f"ledger 2 {world.entries[-1]['hash']}"
+
+
+case("T306", "ledger")(stored_message)
+
+
+def changed_receipt_workflow(world, sign):
+    with tempfile.TemporaryDirectory() as folder:
+        pem, digest, signature = keys(folder)
+        world.trees[H][WF] = ("100644", "9" * 40)
+        world.verdict()
+        world.verdict(2, role="security")
+        first = world.bindings()[0]
+        for n, purpose in enumerate(("governance",) + (("material-workflow",) if sign else ())):
+            world.comments.append(dict(signature(repo=ai.REPO, commit=first["commit"], tree=first["tree"],
+                                                 base=first["base"], purpose=purpose), id=700 + n,
+                                       created_at="2026-01-01T00:00:00Z", updated_at="2026-01-01T00:00:00Z",
+                                       issue_url=ISSUE_URL, performed_via_github_app=None))
+        world.admit(pem=pem, anchor=digest)
+
+
+case("T307", "governance")(lambda w: changed_receipt_workflow(w, True))
+case("T308", "governance", BAD)(lambda w: changed_receipt_workflow(w, False))
+
+
+def later_run(world, **changes):
+    world.verdict()
+    world.runs.append(dict(world.runs[1], id=19, **changes))
+    world.jobs[19], world.artifacts[19] = world.jobs[20], world.artifacts[20]
+    world.admit()
+
+
+case("T309", "evidence", "did not succeed")(lambda w: later_run(w, conclusion="failure"))
+case("T310", "evidence", "did not succeed")(lambda w: later_run(w, conclusion="cancelled"))
+case("T311", "evidence", "Unfinished run")(lambda w: later_run(w, status="in_progress", conclusion=None))
+case("T312", "evidence")(lambda w: later_run(w))
+
+SINCE = "2026-06-01T00:00:00Z"
+
+
+def erasure(deletions=(), comment=None, entries=()):
+    ledger.erased_since(list(entries), [comment] if comment else [], list(deletions), SINCE)
+
+
+def edited(updated):
+    return {"id": 4, "user": {"id": ai.OWNER_ID}, "body": "x", "created_at": "2026-01-01T00:00:00Z",
+            "updated_at": updated, "performed_via_github_app": None, "issue_url": ISSUE_URL}
+
+
+case("T313", "revocation", "deleted after this verdict")(lambda w: erasure([("e", WHEN)]))
+case("T314", "revocation")(lambda w: erasure([("e", OLD)]))
+case("T315", "revocation", "rewritten after this verdict")(lambda w: erasure(comment=edited(WHEN)))
+case("T316", "revocation")(lambda w: erasure(comment=edited("2026-02-01T00:00:00Z")))
+case("T317", "revocation")(lambda w: erasure(comment=edited(WHEN),
+                                             entries=[dict(edited("2026-01-01T00:00:00Z"), action="created")]))
+
+
+def environment(world, policy=None, names=("main",), secrets=()):
+    answers = {"deployment_branch_policy": policy or {"protected_branches": False, "custom_branch_policies": True}}
+
+    def get(path):
+        if "deployment-branch-policies" in path:
+            return {"branch_policies": [{"name": n} for n in names]}
+        if "/actions/secrets" in path:
+            return {"total_count": len(secrets), "secrets": [{"name": n} for n in secrets]}
+        return answers
+    gate.key_is_confined(get)
+
+
+OPEN = "accepts other branches"
+case("T318", "credentials")(environment)
+case("T319", "credentials", OPEN)(lambda w: environment(w, policy={"protected_branches": True,
+                                                                   "custom_branch_policies": False}))
+case("T320", "credentials", OPEN)(lambda w: environment(w, names=("main", "*")))
+case("T321", "credentials", OPEN)(lambda w: environment(w, names=()))
+case("T322", "credentials", "also a repository secret")(lambda w: environment(w, secrets=("MMB_GATE_APP_KEY",)))
+
+
+case_material("T323", "Unfinished run", lambda w: w.runs[0].update(status="in_progress"))
+case_material("T324", "Material workflow absent", lambda w: w.trees[H].pop(WF))
+case("T325", "credentials", "Too many secrets")(lambda w: gate.key_is_confined(
+    lambda p: {"total_count": 200, "secrets": []} if "/actions/secrets" in p
+    else {"branch_policies": [{"name": "main"}]} if "deployment-branch" in p
+    else {"deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}}))
+case("T326", "revocation", "rewritten after this verdict")(lambda w: erasure(
+    comment=edited(WHEN), entries=[dict(edited("2026-01-01T00:00:00Z"), action="deleted")]))
 
 
 # Several faults at once: every pair must still be refused

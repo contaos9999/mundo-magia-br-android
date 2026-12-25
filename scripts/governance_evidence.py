@@ -45,7 +45,7 @@ def classify(policy, delta):
 def listing(get, path):
     """A plain array endpoint, read completely or not at all."""
     rows = []
-    for page in range(1, 11):
+    for page in range(1, 51):
         part = get(f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
         rows += part
         if len(part) < 100:
@@ -125,7 +125,7 @@ def execution_evidence(get, policy, pull, base_files):
     since = pull["created_at"][:10]
     runs = counted(get, f"repos/{REPO}/actions/workflows/{name}/runs?event=workflow_dispatch&created=%3E%3D{since}",
                    "workflow_runs")
-    trusted = {}
+    trusted, found = {}, []
     for run in sorted(runs, key=lambda r: r["id"], reverse=True):
         if (run["display_title"] != f"gate-tests {commit}" or run["path"] != path or run["head_branch"] == "main"
                 or (run.get("head_repository") or {}).get("full_name") != REPO):
@@ -133,16 +133,21 @@ def execution_evidence(get, policy, pull, base_files):
         if run["head_sha"] not in trusted:
             trusted[run["head_sha"]] = tree(get, run["head_sha"]).get(path) == base_files[path]
         if trusted[run["head_sha"]]:
-            # only the newest trusted run counts: an older success cannot hide a newer failure
-            return record(run, jobs_of(get, run, rule["jobs"]), artifacts_of(get, run, rule["jobs"]))
-    raise ValueError("No trusted test run for this commit")
+            found.append(run)
+    require(found, "No trusted test run for this commit")
+    # every trusted run of this commit must have passed: a later failure is not hidden by rerunning elsewhere
+    for run in found:
+        require(run["status"] == "completed", "Unfinished run")
+        require(run["conclusion"] == "success", "A test run of this commit did not succeed")
+    newest = found[0]
+    return record(newest, jobs_of(get, newest, rule["jobs"]), artifacts_of(get, newest, rule["jobs"]))
 
 
 def material_evidence(get, policy, pull, base_files, head_files):
     """The signed private media receipt, checked by the pull request run of the material workflow."""
     rule = policy["material"]
     path, commit = rule["workflow"], pull["head"]["sha"]
-    require(path in base_files and base_files[path] == head_files.get(path), "Material workflow was changed")
+    require(path in base_files and path in head_files, "Material workflow absent")
     runs = counted(get, f"repos/{REPO}/actions/runs?head_sha={commit}&event=pull_request", "workflow_runs")
     runs = [r for r in runs if r["path"] == path]
     require(runs, "No material run for this commit")
@@ -153,7 +158,8 @@ def material_evidence(get, policy, pull, base_files, head_files):
     linked = run.get("pull_requests") or []
     require(linked and all(p["number"] == pull["number"] and p["base"]["ref"] == "main" for p in linked),
             "Run belongs to another pull request")
-    return record(run, jobs_of(get, run, rule["jobs"]), artifacts_of(get, run, rule["jobs"]))
+    return dict(record(run, jobs_of(get, run, rule["jobs"]), artifacts_of(get, run, rule["jobs"])),
+                workflow_changed=base_files[path] != head_files[path])
 
 
 def is_material(policy, delta):

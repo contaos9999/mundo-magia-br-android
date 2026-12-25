@@ -52,32 +52,30 @@ def unexplained(entries, comments, deletions, baseline, owner_pem, anchor):
     ai.require(not pending, f"Unacknowledged comment deletion: {', '.join(pending)}")
 
 
-def deletion_events(graphql):
-    """(event id, time) of each comment the owner account deleted from the governance issue."""
-    owner, name = ai.REPO.split("/")
-    cursor, found = None, {}
-    for _ in range(20):
-        data = graphql("""query($o:String!,$n:String!,$c:String){repository(owner:$o,name:$n){issue(number:2){
-          timelineItems(first:100,after:$c,itemTypes:[COMMENT_DELETED_EVENT]){pageInfo{hasNextPage endCursor}
-          nodes{... on CommentDeletedEvent{id createdAt
-          deletedCommentAuthor{... on User{databaseId}}}}}}}}""", {"o": owner, "n": name, "c": cursor})
-        ai.require(not data.get("errors"), "Deletion history unavailable")
-        items = data["data"]["repository"]["issue"]["timelineItems"]
-        for node in items["nodes"]:
-            if (node.get("deletedCommentAuthor") or {}).get("databaseId") in (ai.OWNER_ID, None):
-                found[node["id"]] = node["createdAt"]
-        if not items["pageInfo"]["hasNextPage"]:
-            return sorted(found.items())
-        cursor = items["pageInfo"]["endCursor"]
-    raise ValueError("Deletion history unavailable")
-
-
 def all_comments(get):
     """Every comment, confirmed against the issue's own counter: pages can shift while being read."""
-    comments = ai.fetch_comments(ai.REPO, get)
-    total = get(f"repos/{ai.REPO}/issues/{ai.ISSUE}")["comments"]
-    ai.require(len(comments) == total and len({c["id"] for c in comments}) == total, "Incomplete comment list")
-    return comments
+    for _ in range(3):
+        issue = get(f"repos/{ai.REPO}/issues/{ai.ISSUE}")
+        ai.require(issue.get("locked") is True, "The governance issue is open to outsiders")
+        comments = ai.fetch_comments(ai.REPO, get)
+        if len(comments) == issue["comments"] and len({c["id"] for c in comments}) == len(comments):
+            return comments
+    raise ValueError("Incomplete comment list")
+
+
+def key_is_confined(get):
+    """The application key must be reachable only by workflows running on main."""
+    base = f"repos/{ai.REPO}/environments/ai-review-gate"
+    ai.require(get(base).get("deployment_branch_policy") == {"protected_branches": False,
+                                                            "custom_branch_policies": True},
+               "The gate environment accepts other branches")
+    policies = get(f"{base}/deployment-branch-policies?per_page=100")
+    ai.require([(p["name"], p.get("type", "branch")) for p in policies["branch_policies"]] == [("main", "branch")],
+               "The gate environment accepts other branches")
+    secrets = get(f"repos/{ai.REPO}/actions/secrets?per_page=100")
+    ai.require(secrets["total_count"] == len(secrets["secrets"]), "Too many secrets to inspect")
+    ai.require("MMB_GATE_APP_KEY" not in [x["name"] for x in secrets["secrets"]],
+               "The application key is also a repository secret")
 
 
 def protections(get, get_ruleset, app_id, owner=False):
@@ -179,7 +177,7 @@ def evaluate(get, number, policy_bytes, history, owner_pem, anchor, now=None, ve
     history() is called after the slow CI queries, so verdicts and refusals are the freshest read.
     """
     policy = json.loads(policy_bytes)
-    bindings, tier, _ = expected_bindings(get, number, policy_bytes, verifier)
+    bindings, tier, manifest = expected_bindings(get, number, policy_bytes, verifier)
     entries, comments = history()
     ai.require(policy["ledger_anchor"], "Ledger has no anchor")
     ledger.verify_chain(entries, policy["ledger_anchor"])
@@ -192,6 +190,10 @@ def evaluate(get, number, policy_bytes, history, owner_pem, anchor, now=None, ve
                    "Verdict was never recorded in the ledger")
         ai.verify(comments, max(found), binding, now, history=entries, lifetime=lifetime)
     first = bindings[0]
+    if (manifest["receipt"] or {}).get("workflow_changed"):
+        # the pull request ran its own version of the receipt check: the owner must have read it
+        ai.verify_signoff(comments, ai.REPO, first["commit"], first["tree"], first["base"],
+                          "material-workflow", owner_pem, anchor)
     if tier == "governance":
         ai.verify_signoff(comments, ai.REPO, first["commit"], first["tree"], first["base"],
                           "governance", owner_pem, anchor)
@@ -210,10 +212,10 @@ def integrate(get, write, graphql, get_as_gate, number, policy_bytes, owner_pem,
     def history():
         live = all_comments(get)
         attested(live, protections(get, get_as_gate, app_id), owner_pem, anchor)
-        entries = ledger.store(get, write, [ledger.record(c, "created") for c in live
-                                            if ledger.relevant(c) and c["created_at"] == c["updated_at"]])
-        ledger.verify_history(get, entries)
-        unexplained(entries, live, deletion_events(graphql), policy["baseline"], owner_pem, anchor)
+        ledger.store(get, write, [ledger.record(c, "created") for c in live
+                                  if ledger.relevant(c) and c["created_at"] == c["updated_at"]])
+        entries = ledger.verify_history(get)
+        unexplained(entries, live, ledger.deletion_events(graphql), policy["baseline"], owner_pem, anchor)
         return entries, live
 
     def once():
@@ -268,6 +270,7 @@ def main():
         return
     if args.mode == "rulesets":
         # run by the owner, offline key at hand, with an administrator credential in GH_TOKEN
+        key_is_confined(ai.api)
         digest = protections(ai.api, ai.api, args.app, owner=True)
         print(f"{ai.SIGNOFF}\nrepo={ai.REPO}\ncommit={digest}\ntree=none\nbase=none\npurpose=rulesets")
         return
