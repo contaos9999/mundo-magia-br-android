@@ -176,9 +176,9 @@ Vigência: a partir da ativação registrada na Issue #2 pelo titular. Até lá,
 
 Não há exigência de revisão humana independente do código. A revisão é técnica, feita por agente de IA distinto do implementador, preferencialmente de outro fornecedor. O parecer não é aprovação humana e não pode ser apresentado como tal.
 
-O parecer segue o formato MMBR_AI_REVIEW_V1, é publicado na Issue #2 pelo aplicativo GitHub do revisor e vincula escopo, commit, árvore, base, candidato e travas. Parecer editado, vencido, com modelo em branco, com achado bloqueante, de outro aplicativo ou de commit já rejeitado não vale. O implementador não publica, edita, apaga nem reaproveita parecer.
+O parecer segue o formato MMBR_AI_REVIEW_V2, é publicado na Issue #2 pelo aplicativo GitHub do revisor e vincula escopo, PR, commit, árvore, base, travas, evidência dos testes, política e verificador. Vale por até 72 horas. Parecer editado, vencido, com modelo em branco, com achado bloqueante ou de outro aplicativo não vale. Rejeição ou revogação é permanente para o commit e a árvore. As decisões ficam num registro encadeado em branch protegido. O implementador não publica, edita, apaga nem reaproveita parecer.
 
-Alterações críticas de segurança e governança exigem um segundo parecer, específico de segurança. Alterações de governança e a certificação final exigem também a assinatura criptográfica offline do titular, que autoriza o ato e não constitui revisão humana do código.
+A integração na main é feita somente pelo integrador, que reavalia tudo no momento da fusão. Código do aplicativo e itens sensíveis exigem um segundo parecer, específico de segurança. Governança, automação, dependências, compilação e qualquer arquivo não classificado exigem os dois pareceres e a assinatura criptográfica offline do titular, que também é exigida na certificação final. A assinatura autoriza o ato e não constitui revisão humana do código.
 
 Permanecem obrigatórios os testes, os checks exigidos, os controles criptográficos, a integridade dos recursos, a segregação de ambientes, as autorizações separadas e a custódia offline da chave privada. O parecer não dispensa teste nem autoriza execução. Nenhuma proteção é removida antes de o mecanismo substituto estar validado.
 
