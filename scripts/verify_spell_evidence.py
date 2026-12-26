@@ -19,6 +19,18 @@ TAG = "MMBR62_PRIVATE"
 CANONICAL_BLOB = "173fcdbfd97e0a7fe881d7d517c9b0a8c058f8a6"
 ROW = re.compile(r"spell_id=([a-z_]+) request_ms=(\d{1,8}) media_progress_ms=(\d{1,8}) completed=true")
 PAIR = "successive_short_pair_completed=2 long_pair_expired=1 first_preserved=true"
+# V3U keeps accepted confirmations queued, so the long pair completes instead of
+# expiring. Only that exact (head, base, tree) reports the other line.
+V3U_PAIR = "successive_short_pair_completed=2 long_pair_completed=2 first_preserved=true"
+PAIRS = {
+    ("c026d5352cde35d6463f345bf8329a585077edb3", "283551d99bb409675b5c24bc47a6bb3d7792074b",
+     "fb721d8fa8edebf904136c6c23da6cf26a56a98f"): V3U_PAIR,
+}
+
+
+def pair_for(head, base, tree):
+    """The serial playback line the candidate with this identity must report."""
+    return PAIRS.get((head, base, tree), PAIR)
 SUMMARY = re.compile(r"(media_progress_proxy|start_request_proxy) count=62 median_ms=(\d{1,8}(?:\.\d+)?) p95_ms=(\d{1,8}) (acoustic_onset_claim|physical_claim)=false")
 
 
@@ -31,7 +43,7 @@ def trusted_ids(path=None):
     return set(canonical_names(path))
 
 
-def verify_spell_logs(instrumentation, metrics, ids):
+def verify_spell_logs(instrumentation, metrics, ids, pair=PAIR):
     require(isinstance(ids, (set, frozenset)) and len(ids) == 62 and all(re.fullmatch(r"[a-z_]+", i) for i in ids), "Canonical ID set is incomplete")
     require(0 < len(instrumentation) <= 8 * 1024 * 1024 and 0 < len(metrics) <= 8 * 1024 * 1024, "Log size invalid")
     text = instrumentation.decode("utf-8", errors="strict")
@@ -54,7 +66,7 @@ def verify_spell_logs(instrumentation, metrics, ids):
             require(ident in ids and ident not in rows and requested <= progress, "Unexpected, repeated or invalid spell timing")
             rows[ident] = (requested, progress)
         elif marker == "successive_short_pair_completed=":
-            require(msg == PAIR and pairs == 0, "Missing or duplicate serial playback proof")
+            require(msg == pair and pairs == 0, "Missing or duplicate serial playback proof")
             pairs += 1
         else:
             match = SUMMARY.fullmatch(msg)
