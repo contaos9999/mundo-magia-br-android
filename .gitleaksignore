@@ -29,3 +29,6 @@ df01980d6310860579756713f7a1b5d7cad670b1:.github/workflows/v3t-toolchain-preflig
 df01980d6310860579756713f7a1b5d7cad670b1:.github/workflows/v3t-toolchain-preflight.yml:generic-api-key:56
 283551d99bb409675b5c24bc47a6bb3d7792074b:core/domain/src/main/kotlin/br/com/mundomagia/domain/V3nSpellVideoCatalogue.kt:generic-api-key:27
 43d18e9ae8fe0ac9ddc004c6b71536bf0ec17477:.github/workflows/android.yml:generic-api-key:46
+
+# Impressão digital SHA-256 da chave pública do titular (MMB_OWNER_KEY_SHA256), não é segredo.
+9e8546bac077aff983a25787179b0fa731bf4653:.github/workflows/ai-review-gate.yml:generic-api-key:34
