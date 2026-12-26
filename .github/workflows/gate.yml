@@ -1,0 +1,147 @@
+name: gate
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['governance/**']
+permissions:
+  contents: read
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  classify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tier: ${{ steps.tier.outputs.tier }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: tier
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          base="${BASE_SHA:-origin/main}"
+          tier=alto
+          # The classifier of the base branch decides, so a change cannot lower its own level.
+          if git show "$base:scripts/risk_tier.py" > "$RUNNER_TEMP/risk_tier.py" 2>/dev/null; then
+            tier="$(python3 -I "$RUNNER_TEMP/risk_tier.py" "$base" HEAD)"
+          fi
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+          echo "Nivel de risco: $tier" >> "$GITHUB_STEP_SUMMARY"
+
+  compile-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Testes dos scripts e integracoes
+        run: |
+          set -euo pipefail
+          for t in scripts/test_*.py; do
+            case "$t" in *_live.py) continue ;; esac
+            echo "== $t"; python3 "$t"
+          done
+          bash scripts/test_run_gradle_checked.sh
+          bash scripts/test_prepare_android_emulator.sh
+          for d in alexa matter multiplayer; do
+            python3 -m unittest discover -s "integrations/$d" -p 'test_*.py'
+          done
+          node tv-receiver/receiver.test.cjs
+          sha256sum -c docs/MATRIZES_BASELINE_1_2.sha256
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Biblioteca nativa do PIN
+        run: python3 scripts/prepare_pin_kdf_ci.py produce
+      - name: Testes JVM, lint e montagem
+        run: |
+          set -euo pipefail
+          bash scripts/run_gradle_checked.sh :core:domain:test :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest :app:assembleRelease --no-daemon
+          python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate-pin-native
+          path: ${{ env.MMB_PIN_NATIVE_DIR }}
+          if-no-files-found: error
+          overwrite: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gate-apk-debug-sem-midia-privada
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          overwrite: true
+
+  emulators:
+    needs: [classify, compile-and-test]
+    if: needs.classify.outputs.tier == 'alto'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate-pin-native
+          path: ${{ runner.temp }}/mmb-pin-native
+      - run: python3 scripts/prepare_pin_kdf_ci.py downloaded
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/run_android_instrumented.sh
+
+  gate:
+    needs: [classify, compile-and-test, emulators]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          TIER: ${{ needs.classify.outputs.tier }}
+          CLASSIFY: ${{ needs.classify.result }}
+          BUILD: ${{ needs.compile-and-test.result }}
+          EMULATORS: ${{ needs.emulators.result }}
+        run: |
+          echo "nivel=$TIER classificacao=$CLASSIFY compilacao=$BUILD emuladores=$EMULATORS"
+          [ "$CLASSIFY" = success ] && [ "$BUILD" = success ] || exit 1
+          case "$TIER" in
+            alto) [ "$EMULATORS" = success ] ;;
+            baixo-medio) [ "$EMULATORS" = skipped ] ;;
+            *) exit 1 ;;
+          esac
