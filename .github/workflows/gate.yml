@@ -71,6 +71,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+          # Branches and pull requests keep the cache too, so reruns do not download everything again.
+          cache-read-only: false
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Biblioteca nativa do PIN
@@ -113,6 +115,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+          # Branches and pull requests keep the cache too, so reruns do not download everything again.
+          cache-read-only: false
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - uses: actions/download-artifact@v4

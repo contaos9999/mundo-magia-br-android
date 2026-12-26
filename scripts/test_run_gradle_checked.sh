@@ -3,6 +3,10 @@
 set -euo pipefail
 root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
+# The stubs report the version the real build declares.
+FIXTURE_KSP="$(sed -n 's/.*id("com\.google\.devtools\.ksp") version "\([^"]*\)".*/\1/p' build.gradle.kts)"
+test -n "$FIXTURE_KSP"
+export FIXTURE_KSP
 export PATH="$root:$PATH" FIXTURE_CALLS="$root/calls" FIXTURE_WAITS="$root/waits" FIXTURE_PROBES="$root/probes"
 cat > "$root/gradle" <<'EOF'
 #!/usr/bin/env bash
@@ -17,11 +21,11 @@ case "$FIXTURE_MODE" in
         if [ "$(wc -l < "$FIXTURE_CALLS")" -eq 2 ]; then exit 0; fi;;
     esac
     if [ "$FIXTURE_MODE" = wrongcoord ]; then
-      echo "Plugin [id: 'com.google.devtools.ksp', version: '2.0.21-1.0.28'] was not found"
+      echo "Plugin [id: 'com.google.devtools.ksp', version: '$FIXTURE_KSP'] was not found"
       echo 'could not resolve plugin artifact'; exit 5
     fi
     if [ "$FIXTURE_MODE" = taskstarted ]; then echo '> Task :app:compileDebugKotlin'; fi
-    echo "Plugin [id: 'com.google.devtools.ksp', version: '2.0.21-1.0.28', artifact: 'com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28', apply: false] was not found"
+    echo "Plugin [id: 'com.google.devtools.ksp', version: '$FIXTURE_KSP', artifact: 'com.google.devtools.ksp:symbol-processing-gradle-plugin:$FIXTURE_KSP', apply: false] was not found"
     echo 'could not resolve plugin artifact'; exit 5;;
 esac
 EOF
