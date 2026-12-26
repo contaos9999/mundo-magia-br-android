@@ -12,6 +12,7 @@ import br.com.mundomagia.domain.V3nSpellVideoCatalogue
 import java.io.File
 import java.security.MessageDigest
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Read-only package/decoder checks; no player, audio focus, profile or physical command. */
@@ -112,6 +113,11 @@ class V3SReadOnlyMediaTest {
         }
     }
 
+    /** The public APK carries no private media. A partial set still runs and fails. */
+    private fun assumeBundled(paths:List<String>){
+        assumeTrue("private media not bundled",paths.any{runCatching{context.assets.open(it).close()}.isSuccess})
+    }
+
     private fun checkAll(label:String, paths:List<String>, verify:(String)->Unit){
         val failures=mutableListOf<String>()
         var passed=0
@@ -129,6 +135,7 @@ class V3SReadOnlyMediaTest {
         assertEquals(92,entries.size)
         val byPath=entries.associateBy{it.asset}
         assertEquals(92,byPath.size)
+        assumeBundled(entries.map{it.asset})
         checkAll("MASTERS",entries.map{it.asset}){path->
             val e=byPath.getValue(path)
             val durations=when(e.kind){
@@ -145,6 +152,7 @@ class V3SReadOnlyMediaTest {
         assertEquals(62,entries.size)
         val byPath=entries.associateBy{it.asset}
         assertEquals(62,byPath.size)
+        assumeBundled(entries.map{it.asset})
         checkAll("VIDEO",entries.map{it.asset}){path->
             val e=byPath.getValue(path)
             withAsset(path,e.sha256,e.bytes){f->metadata(f,true,null)}
@@ -152,6 +160,7 @@ class V3SReadOnlyMediaTest {
     }
 
     @Test fun all275NarrationsDecode(){
+        assumeBundled(listOf("narration/inventory.txt"))
         val ids=context.assets.open("narration/inventory.txt").bufferedReader().use{it.readLines()}
         assertEquals(275,ids.size)
         assertEquals(275,ids.distinct().size)
