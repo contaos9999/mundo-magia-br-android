@@ -189,6 +189,9 @@ def verify_historical(raw,pem,head,base,tree,checkout,policy):
 
 def historical_marker(raw):
     value=json.loads(raw)
+    if set(value)=={"certified","authorization"}:
+        from ci_v3u_equivalence import marker
+        return marker(raw)
     if set(value)!={"historical","authorization"}:
         return None
     # Only call after signature and target verification.

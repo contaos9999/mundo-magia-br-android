@@ -279,6 +279,10 @@ def verify_envelope(raw, pem):
 
 def verify(raw, pem, head, base, tree, checkout, opencaster_policy=None):
     require(len(raw) <= MAX_BYTES, "Oversized receipt")
+    if set(json.loads(raw)) == {"certified", "authorization"}:
+        require((head, base, tree) not in ENROLLED, "Enrolled identity requires its own material receipt")
+        from ci_v3u_equivalence import verify_equivalence
+        return verify_equivalence(raw, pem, head, base, tree, checkout, opencaster_policy)
     if set(json.loads(raw)) == {"historical", "authorization"}:
         require((head, base, tree) not in ENROLLED, "Enrolled identity requires its own material receipt")
         from ci_private_media_equivalence import verify_historical
