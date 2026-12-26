@@ -1,4 +1,5 @@
 import hashlib
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -8,6 +9,11 @@ from run_opencaster_material import CLASS, METHOD, parse_proof, stream_archive, 
 
 class OpenCasterMaterialRunnerTest(unittest.TestCase):
     def setUp(self):
+        # The guard refuses public runners; start outside one so the result does not depend on where tests run.
+        env = patch.dict("os.environ")
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("GITHUB_ACTIONS", None)
         self.sha = "a" * 64
         self.raw = ("INSTRUMENTATION_STATUS: class=" + CLASS + "\nINSTRUMENTATION_STATUS: test=" + METHOD +
                     "\nINSTRUMENTATION_STATUS_CODE: 1\nINSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_CODE: -1\n").encode()
