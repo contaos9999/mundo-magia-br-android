@@ -1,0 +1,36 @@
+# Política de liberação proporcional ao risco
+
+**Situação:** aprovada pelo titular em 26/12/2026; **em implantação**. Passa a ser canônica quando o fluxo novo estiver na `main` e as regras de proteção apontarem para ele.
+
+## 1. Determinação do titular
+
+Ficam extintas, para as próximas alterações, a certificação privada e a assinatura offline.
+
+| Nível | Exigências |
+|---|---|
+| Baixo e médio risco | compilação, testes automáticos e aprovação do titular |
+| Alto risco | as anteriores, mais emuladores |
+
+## 2. Classificação
+
+A classificação é automática, por `scripts/risk_tier.py`, a partir dos arquivos alterados. Só é baixo ou médio risco o que estiver na lista expressa do script. **Qualquer arquivo fora dela é alto risco**, inclusive os de CI, dependências, manifesto, PIN, Bluetooth, varinha, casa conectada, TV, chaves e a própria classificação.
+
+## 3. Aprovação
+
+A aprovação é a integração do pull request pelo titular, depois de o check `gate` ficar verde.
+
+## 4. O que permanece
+
+- Assinatura do APK pelo Android.
+- Mídia privada e chaves fora do repositório público.
+- Varredura de segredos e análise de segurança.
+- Proteção da `main`: sem exclusão e sem reescrita de histórico.
+- Evidências e recibos anteriores preservados como histórico.
+
+## 5. O que se perde
+
+Nenhuma alteração nova terá prova certificada de que o APK com a mídia privada foi testado. A conferência dessa mídia passa a ser feita no aparelho.
+
+## 6. Reversão
+
+Restaurar os checks `build`, `android-instrumented (31)` e `android-instrumented (35)` na regra da `main` e reverter o commit que ativar o fluxo novo.
