@@ -1,8 +1,7 @@
 name: Android experimental
+# Retired from automatic runs on 2026-12-26: depends on the private receipt.
+# See docs/governanca/POLITICA_DE_RISCO.md.
 on:
-  push:
-    branches: [main, 'ci/full/**']
-  pull_request:
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.run_id }}

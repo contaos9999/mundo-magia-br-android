@@ -1,7 +1,8 @@
 name: Specialized labs by impact
+# Retired from automatic runs on 2026-12-26: depends on the private receipt.
+# See docs/governanca/POLITICA_DE_RISCO.md.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
