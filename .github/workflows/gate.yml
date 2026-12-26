@@ -133,6 +133,11 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_android_instrumented.sh
+      - name: Pilha completa das falhas
+        if: failure()
+        run: |
+          find app/build/outputs/androidTest-results -name '*.xml' -print0 |
+            xargs -0 -r sed -n '/<failure>/,/<\/failure>/p'
 
   gate:
     needs: [classify, compile-and-test, emulators]
