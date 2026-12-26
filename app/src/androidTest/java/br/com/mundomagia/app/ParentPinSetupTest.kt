@@ -44,6 +44,8 @@ class ParentPinSetupTest{
             assertTrue(vault.verify("123456".toCharArray()))
             assertFalse(vault.verify("654321".toCharArray()))
             compose.onNodeWithText("Cancelar alteração").performScrollTo().performClick()
+            // Without the app notice host, the status window reopens when its panel branch changes.
+            GestureGameJourneySupport(compose).acknowledge("Alteração não confirmada. Confira os campos e o bloqueio temporário.")
             compose.onNodeWithText("Ajustar limite de áudio").performScrollTo().performClick()
             val requested=if(limit==10)5 else 10
             compose.onNodeWithTag("parentAudioLimit").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress){it(requested.toFloat())}
