@@ -139,8 +139,17 @@ jobs:
           find app/build/outputs/androidTest-results -name '*.xml' -print0 |
             xargs -0 -r sed -n '/<failure>/,/<\/failure>/p'
 
+  # Protects the data of people who already have the app installed.
+  upgrade:
+    needs: [classify, compile-and-test]
+    if: needs.classify.outputs.tier == 'alto'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/historical-upgrade.yml
+
   gate:
-    needs: [classify, compile-and-test, emulators]
+    needs: [classify, compile-and-test, emulators, upgrade]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -150,11 +159,12 @@ jobs:
           CLASSIFY: ${{ needs.classify.result }}
           BUILD: ${{ needs.compile-and-test.result }}
           EMULATORS: ${{ needs.emulators.result }}
+          UPGRADE: ${{ needs.upgrade.result }}
         run: |
-          echo "nivel=$TIER classificacao=$CLASSIFY compilacao=$BUILD emuladores=$EMULATORS"
+          echo "nivel=$TIER classificacao=$CLASSIFY compilacao=$BUILD emuladores=$EMULATORS atualizacao=$UPGRADE"
           [ "$CLASSIFY" = success ] && [ "$BUILD" = success ] || exit 1
           case "$TIER" in
-            alto) [ "$EMULATORS" = success ] ;;
-            baixo-medio) [ "$EMULATORS" = skipped ] ;;
+            alto) [ "$EMULATORS" = success ] && [ "$UPGRADE" = success ] ;;
+            baixo-medio) [ "$EMULATORS" = skipped ] && [ "$UPGRADE" = skipped ] ;;
             *) exit 1 ;;
           esac
