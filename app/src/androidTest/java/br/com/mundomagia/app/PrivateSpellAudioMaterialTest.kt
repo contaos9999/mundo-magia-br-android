@@ -125,20 +125,20 @@ class PrivateSpellAudioMaterialTest {
                 val second=waitFor{it!=null&&it.count==beforePair+2&&it.spellId=="nox"&&it.completed}
                 assertEquals(completedBeforePair+2,completionCount())
                 assertNotNull(second.firstMediaProgressAt)
-                // A long recording cannot be completed and followed within the
-                // 1000ms event lifetime. Expire the new sound explicitly, never
-                // cut the already playing first recording or play stale feedback.
+                // V3U: accepted confirmations remain queued under the V3O
+                // presentation window, without interrupting current playback.
                 val beforeLong=checkNotNull(read()).count
                 val completedBeforeLong=completionCount()
                 val expiredBeforeLong=expirationCount()
                 runner.runOnMainSync{emit("arania_exumai")}
                 waitFor{it!=null&&it.count==beforeLong+1&&it.spellId=="arania_exumai"&&!it.completed}
                 runner.runOnMainSync{emit("nox")}
-                waitFor{it!=null&&it.count==beforeLong+1&&it.spellId=="arania_exumai"&&it.completed}
-                assertEquals(completedBeforeLong+1,completionCount())
-                assertEquals(expiredBeforeLong+1,expirationCount())
-                assertEquals(beforeLong+1,checkNotNull(read()).count)
-                android.util.Log.i("MMBR62_PRIVATE","successive_short_pair_completed=2 long_pair_expired=1 first_preserved=true")
+                val longSecond=waitFor{it!=null&&it.count==beforeLong+2&&it.spellId=="nox"&&it.completed}
+                assertEquals(completedBeforeLong+2,completionCount())
+                assertEquals(expiredBeforeLong,expirationCount())
+                assertEquals(beforeLong+2,checkNotNull(read()).count)
+                assertNotNull(longSecond.firstMediaProgressAt)
+                android.util.Log.i("MMBR62_PRIVATE","successive_short_pair_completed=2 long_pair_completed=2 first_preserved=true")
                 val count=checkNotNull(read()).count
                 runner.runOnMainSync{
                     val original=authority.securityContext();val now=SystemClock.elapsedRealtime()

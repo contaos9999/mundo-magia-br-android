@@ -40,7 +40,7 @@ object V3nSpellVideoCatalogue {
         Entry("incendio","v3n_spell_video/incendio.mp4","f02f08030e1d11a1395c851b55b827cb6d69023e9b83e6add1a8315cd7530dcf",52937L),
         Entry("levicorpus","v3n_spell_video/levicorpus.mp4","70b78e216c55faa3ea11cf80bbbadd97fa386c5a4b5b0ec680095904f1e1cc94",63807L),
         Entry("levioso","v3n_spell_video/levioso.mp4","3cfda6392506439de2c696f6be50a3a09f3e5d8c31a64bc10ba724ab2fa12b6d",53442L),
-        Entry("lumos","v3n_spell_video/lumos.mp4","1ba2190a0d83209f2f255e31ec1a7de5089c69ff4ba5018c2ce6f0e2f157dd3b",59942L),
+        Entry("lumos","v3n_spell_video/lumos.mp4","6f648a8b2d532854d6b57670dfae876b8ed2ccb05a33becbc07f4a3c17c18d0b",5586468L),
         Entry("lumos_maxima","v3n_spell_video/lumos_maxima.mp4","beed89fe219af47d14f31404d39786be8454ba3777291ac06ac3cf444ad705f2",62172L),
         Entry("lumos_solem","v3n_spell_video/lumos_solem.mp4","7d14ded14281e8b2bed42a638947456c09abb4f0e564bb8f7b5768137ba3f8eb",63005L),
         Entry("morsmorde","v3n_spell_video/morsmorde.mp4","7c5db0cae9a1cc69a5903f03b7a957e1d26691b9ba987d49ccb6b0aad2391caa",56967L),

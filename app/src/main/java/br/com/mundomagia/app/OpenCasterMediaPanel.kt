@@ -18,6 +18,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalConfiguration
+import android.media.MediaPlayer
+import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -387,6 +391,8 @@ private fun MutedMediaPreview(
     heightDp: Int = 220,
     priority: OpenCasterVideoArbiter.Priority = OpenCasterVideoArbiter.Priority.PREVIEW,
     stillAllowed: () -> Boolean = { true },
+    avGate: SpellAvStartGate? = null,
+    traceSerial: Long? = null,
     onFinish: (String, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -430,9 +436,15 @@ private fun MutedMediaPreview(
                     try {
                         player.setVolume(0f, 0f)
                         player.isLooping = false
-                        view.start()
+                        val startVideo:()->Unit = { if(live()) { try { view.start() } catch (_:RuntimeException) { finish("Vídeo indisponível.") } } else finish("Demonstração revogada.") }
+                        if(avGate!=null) avGate.videoReady(startVideo) else startVideo()
                     } catch (_: RuntimeException) { finish("Vídeo indisponível.") }
                 } else finish("Demonstração revogada.")
+            }
+            view.setOnInfoListener { _, what, _ ->
+                if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && traceSerial!=null)
+                    Log.i("MMBR_AV", "serial=$traceSerial video_render_ms=${SystemClock.elapsedRealtime()}")
+                false
             }
             view.setOnCompletionListener { finish("Demonstração concluída.", true) }
             view.setOnErrorListener { _, _, _ -> finish("Vídeo incompatível ou indisponível."); true }
@@ -444,6 +456,7 @@ private fun MutedMediaPreview(
         onDispose {
             ended.set(true)
             owner.lifecycle.removeObserver(observer)
+            view.setOnInfoListener(null)
             view.setOnPreparedListener(null)
             view.setOnCompletionListener(null)
             view.setOnErrorListener(null)
@@ -504,7 +517,7 @@ internal fun OpenCasterAutomaticFeedback(
                 OpenCasterMediaPreferences.presentation(catalog, cue.spellId, preference, true, randomIndex)
             }
             val bundled = V3nSpellVideoLibrary(context).resolve(cue.spellId)
-            val external = plan?.video?.takeIf(pack::verify)
+            val external = plan?.video?.takeIf(pack::verify)?.takeUnless { cue.avGate!=null }
             Triple(listOfNotNull(external ?: bundled, plan?.patronus?.takeIf(pack::verify)), bundled?.takeIf { external != null && it.sha256 != external.sha256 }, true)
         }
         if (!live() || !selected.third) dismiss(cue.serial) else {
@@ -514,9 +527,11 @@ internal fun OpenCasterAutomaticFeedback(
     }
     val item = queue.getOrNull(position)
     if(item==null && !unavailable)return
+    val configuration=LocalConfiguration.current
+    val cinematicHeight=minOf((configuration.screenWidthDp*.88f).toInt(),(configuration.screenHeightDp*.48f).toInt()).coerceAtLeast(120)
     key(cue.serial, item?.member ?: "unavailable") {
-        Dialog(onDismissRequest = { dismiss(cue.serial) }) {
-            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
+        Dialog(onDismissRequest = { dismiss(cue.serial) }, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(.94f)) {
                 Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick=onEmergencyStop, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
                         colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error, contentColor=MaterialTheme.colorScheme.onError)) { Text("Parar tudo") }
@@ -524,7 +539,7 @@ internal fun OpenCasterAutomaticFeedback(
                     Text("Feitiço reconhecido: " + spellName, style = MaterialTheme.typography.titleMedium)
                     if(unavailable) Text("Vídeo indisponível. O feitiço foi reconhecido.")
                     else if(item!=null) MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
-                        heightDp = 200, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }) { message, completed ->
+                        heightDp = cinematicHeight, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }, avGate = cue.avGate, traceSerial = cue.serial) { message, completed ->
                         if (!live()) dismiss(cue.serial)
                         else if (completed && position + 1 < queue.size) position++
                         else if (completed) dismiss(cue.serial)

@@ -31,12 +31,27 @@ internal data class SpellPlaybackObservation(
 )
 
 /** Presentation-only state emitted after an accepted canonical gesture. Not a gesture receipt or grant. */
+internal class SpellAvStartGate(private var audioExpected:Boolean) {
+    private var audio:(()->Unit)?=null
+    private var video:(()->Unit)?=null
+    private var videoAbsent=false
+    private var closed=false
+    fun audioReady(start:()->Unit){if(!closed){audio=start;flush()}}
+    fun videoReady(start:()->Unit){if(!closed&&!videoAbsent){video=start;flush()}}
+    fun withoutVideo(){videoAbsent=true;video=null;flush()}
+    fun withoutAudio(){audioExpected=false;audio=null;flush()}
+    fun cancel(){closed=true;audio=null;video=null}
+    private fun flush(){
+        if(closed||(!videoAbsent&&video==null)||(audioExpected&&audio==null))return
+        val v=video;val a=audio;cancel();v?.invoke();a?.invoke()
+    }
+}
 internal data class OptionalSpellVisualCue(
-    val spellId: String, val security: SecurityContext, val serial: Long, val stillLive: () -> Boolean
+    val spellId: String, val security: SecurityContext, val serial: Long, val avGate: SpellAvStartGate? = null, val stillLive: () -> Boolean
 )
 
 /** Local playback only. This component has no recognition input or protected-effect callback. */
-class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority) {
+class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority,private val visualHostAvailable:Boolean=false) {
     private val main=Handler(Looper.getMainLooper())
     private val parentAudio=ParentPinVault(context)
     private var tts:TextToSpeech?=null
@@ -62,11 +77,13 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     internal var supplementalPreviewActive by mutableStateOf(false); private set
     internal fun dismissOptionalVisual(serial: Long) {
         if (optionalVisualCue?.serial != serial) return
-        clearVisual()
+        val gate=optionalVisualCue?.avGate
+        clearVisual(cancelGate=false)
+        gate?.withoutVideo()
         advanceConfirmation()
     }
     internal val gestureConfirmationBusy: Boolean get() = activeConfirmation || optionalVisualCue != null
-    private fun clearVisual(){visualTimeout?.let(main::removeCallbacks);visualTimeout=null;optionalVisualCue=null}
+    private fun clearVisual(cancelGate:Boolean=true){if(cancelGate)optionalVisualCue?.avGate?.cancel();visualTimeout?.let(main::removeCallbacks);visualTimeout=null;optionalVisualCue=null}
     private var observationGeneration:Long?=null
     private val confirmationNoticeNotice=NoticeState("")
     var confirmationNotice by confirmationNoticeNotice;private set
@@ -81,7 +98,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun finishConfirmation(message:String){
         if(!activeConfirmation){stop();status=message;return}
         if(!live(generation)){stop();status=message;return}
+        val gate=optionalVisualCue?.avGate
         resetPlayback(preserveVisual=true);status=message
+        gate?.withoutAudio()
         advanceConfirmation()
     }
     /** Neither channel can advance past the other; a video can complete even when sound is disabled or unavailable. */
@@ -102,7 +121,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun startConfirmation(next:PendingConfirmation){
         if(closed||authority.decisionForLocalContext(next.context)!=PolicyDecision.LOCAL_ONLY||next.stillLive?.invoke()==false)return
         confirmationContext=next.context
-        publishSpellVisual(next.record,next.context,next.stillLive)
+        // V3U: audio-only consumers must not wait for an absent visual host.
+        if(visualHostAvailable)publishSpellVisual(next.record,next.context,next.stillLive)
         if(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.audioCeiling())>0f)
             playSpell(next.record,next.context,next.issuedAt,next.stillLive)
     }
@@ -178,7 +198,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             val observation=lastSpellPlayback
             if(activeConfirmation&&observationGeneration==generation&&observation!=null&&!observation.completed&&observation.firstMediaProgressAt==null&&
                 runCatching{player?.isPlaying==true&&(player?.currentPosition?:0)>0}.getOrDefault(false)){
-                lastSpellPlayback=observation.copy(firstMediaProgressAt=SystemClock.elapsedRealtime())
+                val progressAt=SystemClock.elapsedRealtime()
+                lastSpellPlayback=observation.copy(firstMediaProgressAt=progressAt)
+                optionalVisualCue?.let{cue->android.util.Log.i("MMBR_AV", "serial=${cue.serial} audio_progress_ms=$progressAt")}
             }
             val awaitingProgress=activeConfirmation&&observationGeneration==generation&&lastSpellPlayback?.firstMediaProgressAt==null
             main.postDelayed(this,if(awaitingProgress)10L else 50L)
@@ -236,7 +258,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun publishSpellVisual(record:CanonicalSpellRecord,security:SecurityContext,stillLive:(()->Boolean)?){
         if(closed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
         val token=++visualSerial
-        optionalVisualCue=OptionalSpellVisualCue(record.spell.id,security,token){
+        optionalVisualCue=OptionalSpellVisualCue(record.spell.id,security,token,
+            if(record.spell.id=="lumos") SpellAvStartGate(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.audioCeiling())>0f) else null){
             optionalVisualCue?.serial==token&&!closed&&
                 authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY&&
                 runCatching{stillLive?.invoke()!=false}.getOrDefault(false)
@@ -294,16 +317,31 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 if(!live(token)||!spellAllowed||currentGain<=0f||audio.duration !in 100..10000){
                     finishConfirmation("Confirmação sonora indisponível ou expirada.");return@setOnPreparedListener
                 }
+                val startAudio:()->Unit = start@{
+                if(player!==audio||token!=generation||!live(token)||!spellAllowed)return@start
+                val safeGain=minOf(currentGain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                if(safeGain<=0f){finishConfirmation("Áudio individual bloqueado.");return@start}
                 try{
-                    audio.setVolume(currentGain,currentGain)
+                    audio.setVolume(safeGain,safeGain)
                     val requestedAt=SystemClock.elapsedRealtime()
                     audio.start()
+                    if(issuedAt!=null) optionalVisualCue?.let{cue->
+                        android.util.Log.i("MMBR_AV", "serial=${cue.serial} spell=${record.spell.id} audio_request_ms=$requestedAt audio_return_ms=${SystemClock.elapsedRealtime()}")
+                    }
                     lastSpellPlayback=SpellPlaybackObservation((lastSpellPlayback?.count?:0L)+1L,
                         record.spell.id,issuedAt,requestedAt,startReturnedAt=SystemClock.elapsedRealtime())
                     observationGeneration=token
                     status=if(issuedAt==null)"Pronúncia individual: "+record.spell.name else "Gesto reconhecido: "+record.spell.name
                     deadline(token,audio.duration.toLong()+2000)
                 }catch(_:Exception){finishConfirmation("Falha no áudio individual.")}
+                }
+                val cue=optionalVisualCue
+                val gate=cue?.avGate
+                if(issuedAt!=null&&cue!=null&&gate!=null){
+                    deadline(token,4000L)
+                    gate.audioReady(startAudio)
+                    main.postDelayed({if(token==generation&&observationGeneration!=token) dismissOptionalVisual(cue.serial)},1500L)
+                }else startAudio()
             }
             audio.setOnCompletionListener{if(player===audio&&token==generation){
                 lastSpellPlayback=lastSpellPlayback?.copy(completed=true)

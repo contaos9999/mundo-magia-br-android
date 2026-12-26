@@ -46,7 +46,7 @@ class OpenCasterSupplementalPreviewTest {
         val authority = ProtectedSessionAuthority { 1000L }
         authority.bindProfile("media-test-profile")
         val cue = mutableStateOf<OptionalSpellVisualCue?>(OptionalSpellVisualCue(
-            "lumos", authority.securityContext(), 7L, { true }))
+            "lumos", authority.securityContext(), 7L, stillLive = { true }))
         var dismissed: Long? = null
         compose.setContent {
             MaterialTheme {

@@ -83,7 +83,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         result=if(lab.hasPermissions())"Permissões concedidas. Toque novamente para buscar." else "Permissões Bluetooth negadas"
     }
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         val selectionStore=ActiveProfileSelection(this)
@@ -229,7 +229,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         val page: @Composable () -> Unit = {
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
-                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f)) {
+                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f), cinematicActive = speech.optionalVisualCue != null) {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),

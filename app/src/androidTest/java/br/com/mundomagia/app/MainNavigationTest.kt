@@ -63,6 +63,24 @@ class MainNavigationTest {
             compose.onNode(button).assertIsDisplayed().performClick()
         }else{if(!runCatching{node.assertIsDisplayed();true}.getOrDefault(false)) node.performScrollTo().assertIsDisplayed()}
     }
+    /** Acknowledges queued result windows, oldest first, until the expected one is shown. */
+    private fun noticeAfterPending(label:String){
+        val target=hasText(label) and hasAnyAncestor(isDialog())
+        val actions=MagicNoticeKind.entries.map{it.action}.distinct()
+        val dismissed=mutableListOf<String>()
+        try{
+            compose.waitUntil(20000){
+                if(exists(target))true else{
+                    actions.firstOrNull{action->
+                        val button=hasText(action) and hasClickAction() and hasAnyAncestor(isDialog())
+                        exists(button)&&runCatching{compose.onNode(button).performClick()}.isSuccess
+                    }?.let{dismissed.add(it)}
+                    false
+                }
+            }
+        }catch(e:ComposeTimeoutException){throw AssertionError("Aviso ausente: "+label+"; janelas confirmadas="+dismissed.size,e)}
+        notice(label)
+    }
     private fun backHome(){
         if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")
         tapCurrent("Voltar ao início")
@@ -458,7 +476,9 @@ class MainNavigationTest {
             assertNull(vault.claim(id,plan))
             simulator()
             compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
-            compose.onNodeWithText("Sessão simulada iniciada").performScrollTo().assertIsDisplayed()
+            val activeCalibration=hasText("Calibrar simulador") and isEnabled()
+            compose.waitUntil(20000){exists(activeCalibration)}
+            compose.onNode(activeCalibration).performScrollTo().assertIsEnabled()
             stopAndAcknowledge()
             compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
             compose.waitUntil(5000){!vault.configured()}
@@ -517,15 +537,15 @@ class MainNavigationTest {
         // Default APK intentionally lacks the native SDK. This is the real unavailable
         // path, not a claim that a physical hub was disconnected.
         assertFalse(NativeMatterSceneBridge.available())
-        compose.onNodeWithText("Casa encantada").performScrollTo().performClick()
-        compose.onNodeWithText("Controlador Matter no Android disponível na compilação com SDK nativo.").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Voltar ao início").performClick()
-        compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
+        clickAccessible("Casa encantada");clickAccessible("Cenas mágicas")
+        showText("Matter independente")
+        compose.onNodeWithText("Matter direto no Android").assertDoesNotExist()
+        backHome();simulator()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
         compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
-        compose.onNodeWithText("Calibração sintética válida").performScrollTo().assertIsDisplayed()
+        notice("Calibração sintética válida")
         compose.onNodeWithText("Simular cima").performScrollTo().performClick()
-        compose.onNodeWithText("reconhecido; LED virtual",substring=true).performScrollTo().assertIsDisplayed()
+        notice("reconhecido; LED virtual",substring=true)
         compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().performClick()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
     }
@@ -718,20 +738,23 @@ class MainNavigationTest {
             notice("Preferências do perfil carregadas.")
             compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn().performClick()
             compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==false}}
-            notice("Preferências salvas.");backHome();simulator();audible(false)
+            noticeAfterPending("Preferências salvas.");backHome();simulator();audible(false)
             compose.activityRule.scenario.recreate()
             audible(false)
             backHome();profile()
             compose.waitUntil(20000){exists(hasText("Ativo: "+secondName))}
-            backHome();practiceSettings();notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOff().performClick()
+            backHome();practiceSettings()
+            val restoredSound=hasText("Som neste perfil (respeita os limites gerais)") and isEnabled()
+            compose.waitUntil(20000){exists(restoredSound)}
+            assertEquals(false,runBlocking{db.dao().practicePreferences(second)?.sound})
+            compose.onNode(restoredSound).performScrollTo().assertIsOff().performClick()
             compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==true}}
-            notice("Preferências salvas.");backHome();simulator();audible(true)
+            noticeAfterPending("Preferências salvas.");backHome();simulator();audible(true)
             backHome();settings()
             if(exists(hasText("Preferências carregadas") and hasAnyAncestor(isDialog())))notice("Preferências carregadas")
             compose.onNodeWithTag("localPreferenceSound").performScrollTo().assertIsOn().performClick()
             compose.waitUntil(15000){runBlocking{!store.read().sound}}
-            notice("Preferências salvas");backHome();simulator()
+            noticeAfterPending("Preferências salvas");backHome();simulator()
             audible(false)
         }finally{
             runBlocking{store.save(initial)}
