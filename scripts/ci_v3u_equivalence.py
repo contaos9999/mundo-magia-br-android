@@ -61,6 +61,14 @@ def is_ancestor(first, second):
                           capture_output=True).returncode == 0
 
 
+def ensure_history(head):
+    """Some CI jobs clone one commit only; fetch enough public history to compare."""
+    shallow = git("rev-parse", "--is-shallow-repository").strip() == b"true"
+    if shallow and not is_ancestor(SOURCE_HEAD, head):
+        require(re.fullmatch("[0-9a-f]{40}", head), "Invalid candidate identity")
+        git("fetch", "--no-tags", "--depth=50", "origin", head)
+
+
 def entries(ref):
     result = {}
     for row in git("ls-tree", "-r", "-z", "--full-tree", ref).split(b"\0"):
@@ -74,6 +82,7 @@ def changed_paths(head, base, tree):
     require(all(isinstance(x, str) and re.fullmatch("[0-9a-f]{40}", x) for x in (head, base, tree)),
             "Invalid candidate identity")
     require(base == SOURCE_BASE, "Equivalence is limited to the certified base")
+    ensure_history(head)
     require(tree_of(SOURCE_HEAD) == SOURCE_TREE and tree_of(head) == tree, "Source or target tree identity differs")
     require(is_ancestor(SOURCE_HEAD, head), "Certified head is not an ancestor of the candidate")
     before, after, changes = entries(SOURCE_HEAD), entries(head), []

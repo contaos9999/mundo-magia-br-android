@@ -74,6 +74,19 @@ class ChangedPaths(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "certified base"):
             eq.changed_paths(head, "0" * 40, eq.tree_of(head))
 
+    def test_shallow_clone_fetches_the_certified_commit(self):
+        self.write(".gitleaksignore", "b")
+        head = self.commit()
+        tree = eq.tree_of(head)
+        clone = self.tmp.name + "-shallow"
+        subprocess.check_call(["git", "clone", "-q", "--depth=1", "file://" + self.tmp.name, clone])
+        os.chdir(clone)
+        try:
+            self.assertEqual([".gitleaksignore"], [c["path"] for c in eq.changed_paths(head, self.source, tree)])
+        finally:
+            os.chdir(self.tmp.name)
+            subprocess.check_call(["rm", "-rf", clone])
+
     def test_marker(self):
         raw = json.dumps({"certified": {}, "authorization": {}}).encode()
         self.assertIs(False, eq.marker(raw)["new_material_pass"])
