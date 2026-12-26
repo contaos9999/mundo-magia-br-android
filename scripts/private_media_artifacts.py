@@ -11,7 +11,7 @@ import stat
 
 from opencaster_receipt_scope import bind_scope, bounded, digest_file, strict_json
 from private_media_receipt import APK_NAMES, APIS, junit, require
-from verify_spell_evidence import trusted_ids, verify_spell_logs
+from verify_spell_evidence import pair_for, trusted_ids, verify_spell_logs
 
 
 def regular(path):
@@ -73,7 +73,8 @@ def verify_artifacts(payload, policy, results, manifest, prior_report, decode_lo
         raw = bounded(regular(results / name), 8 * 1024 * 1024)
         require(hashlib.sha256(raw).hexdigest() == payload["stages"]["spells"][field], "Original spell logs differ")
         spell_logs[field] = raw
-    verify_spell_logs(spell_logs["instrumentation"], spell_logs["metrics"], trusted_ids())
+    verify_spell_logs(spell_logs["instrumentation"], spell_logs["metrics"], trusted_ids(),
+                      pair_for(payload["head"], payload["base"], payload["tree"]))
     proof = strict_json(bounded(regular(results / "opencaster-evidence.json"), 1024 * 1024))
     projection = {**{k: v for k, v in payload.items() if k != "opencaster"}, "schema": 1}
     rebound = bind_scope(projection, policy, proof,
