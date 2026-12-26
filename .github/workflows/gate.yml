@@ -42,13 +42,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Ferramentas usadas pelos testes
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng >/dev/null
       - name: Testes dos scripts e integracoes
         run: |
           set -euo pipefail
+          # Run every test before failing, so one log shows all problems at once.
+          failed=()
           for t in scripts/test_*.py; do
             case "$t" in *_live.py) continue ;; esac
-            echo "== $t"; python3 "$t"
+            echo "== $t"; python3 "$t" || failed+=("$t")
           done
+          if (( ${#failed[@]} )); then printf 'FALHOU: %s\n' "${failed[@]}"; exit 1; fi
           bash scripts/test_run_gradle_checked.sh
           bash scripts/test_prepare_android_emulator.sh
           for d in alexa matter multiplayer; do
