@@ -41,3 +41,6 @@ Restaurar os checks `build`, `android-instrumented (31)` e `android-instrumented
 - Cada dependência é conferida por SHA-256 em `gradle/verification-metadata.xml`. As impressões digitais registram o que foi baixado em 26/12/2026; não são uma auditoria das bibliotecas.
 - Ao atualizar uma dependência, atualizar o arquivo no mesmo pull request: `gradle --write-verification-metadata sha256 <tarefas do gate>`.
 - O arquivo foi gerado em Linux. Compilar em outro sistema pode pedir entradas adicionais.
+
+
+Alguns arquivos têm cópias diferentes em repositórios oficiais diferentes. Grupos publicados pelo Google vêm sempre do Google (o espelho do Central não é consultado para eles). Os descritores de plugin do Kotlin diferem entre o Maven Central e o portal de plugins do Gradle: ao atualizar a versão do Kotlin, registre as duas somas (`also-trust`) e compile uma vez sem o espelho.

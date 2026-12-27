@@ -1,7 +1,21 @@
 // CI only: ask Google's mirror of Maven Central first, so a rate limit on Central does not fail the build.
 // Each build keeps its own repositories after this one, Central included, as the fallback.
+// Groups that Google publishes are never asked of the mirror: Central holds different copies of
+// some of them, and their checksums must be those of Google's own repository.
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def add = { repositories ->
+    repositories.maven {
+        name = 'MavenCentralMirror'
+        url = uri(mirror)
+        content {
+            excludeGroupByRegex('androidx\\..*')
+            excludeGroupByRegex('com\\.android(\\..*)?')
+            excludeGroupByRegex('com\\.google\\.android(\\..*)?')
+            excludeGroupByRegex('com\\.google\\.testing\\.platform')
+        }
+    }
+}
 beforeSettings { settings ->
-    settings.pluginManagement.repositories.maven { name = 'MavenCentralMirror'; url = uri(mirror) }
-    settings.dependencyResolutionManagement.repositories.maven { name = 'MavenCentralMirror'; url = uri(mirror) }
+    add(settings.pluginManagement.repositories)
+    add(settings.dependencyResolutionManagement.repositories)
 }
