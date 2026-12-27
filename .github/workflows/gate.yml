@@ -73,6 +73,8 @@ jobs:
           gradle-version: '8.13'
           # Branches and pull requests keep the cache too, so reruns do not download everything again.
           cache-read-only: false
+      - name: Espelho do Maven Central
+        run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Biblioteca nativa do PIN
@@ -117,6 +119,8 @@ jobs:
           gradle-version: '8.13'
           # Branches and pull requests keep the cache too, so reruns do not download everything again.
           cache-read-only: false
+      - name: Espelho do Maven Central
+        run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - uses: actions/download-artifact@v4

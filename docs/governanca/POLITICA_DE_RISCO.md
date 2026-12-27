@@ -34,3 +34,10 @@ Nenhuma alteração nova terá prova certificada de que o APK com a mídia priva
 ## 6. Reversão
 
 Restaurar os checks `build`, `android-instrumented (31)` e `android-instrumented (35)` na regra da `main` e reverter o commit que ativar o fluxo novo.
+
+## 7. Dependências de compilação
+
+- No CI, o Gradle baixa primeiro do espelho do Maven Central mantido pelo Google (`scripts/maven-mirror.init.gradle`); os repositórios do projeto ficam como reserva.
+- Cada dependência é conferida por SHA-256 em `gradle/verification-metadata.xml`. As impressões digitais registram o que foi baixado em 26/12/2026; não são uma auditoria das bibliotecas.
+- Ao atualizar uma dependência, atualizar o arquivo no mesmo pull request: `gradle --write-verification-metadata sha256 <tarefas do gate>`.
+- O arquivo foi gerado em Linux. Compilar em outro sistema pode pedir entradas adicionais.
