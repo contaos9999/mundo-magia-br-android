@@ -1,5 +1,19 @@
 package br.com.mundomagia.app
 
+import androidx.compose.ui.draw.paint
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.painter.BitmapPainter
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -10,6 +24,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,16 +58,70 @@ enum class SchoolDestination(val label: String) {
     ADVENTURES("Explorar aventuras"),
 }
 
+/** Fixed home hero: the emergency target remains reachable while the menu scrolls.
+ * Use the verified panoramic academy artwork; no new private assets or changes to menu cards. */
+@Composable
+internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF071426),
+        border = BorderStroke(1.dp, Color(0xFFB89A58)),
+    ) {
+        Box {
+            Image(
+                painter = painterResource(R.drawable.magic_academy_twilight),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color(0x10071426),
+                        .35f to Color.Transparent,
+                        .58f to Color(0x30071426),
+                        1f to Color(0xD9000917),
+                    )
+                )
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp)
+                    .padding(start = 14.dp, end = 8.dp, top = 2.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    AccessibleEmergencyStop(onEmergencyStop)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Mundo Magia BR",
+                    color = Color(0xFFFFF2DA),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(end = 8.dp).semantics { heading() },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 internal fun MagicSceneHeader(title: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(1.dp, Color(0xFFB89A58)),
     ) {
         Box(contentAlignment = Alignment.BottomStart) {
             Image(
-                painter = painterResource(R.drawable.magic_academy_twilight),
+                painter = privateVisualPainter(
+                    if (title == "Mundo Magia BR")
+                        "login_background.webp"
+                    else
+                        "hogwarts_generic_background.webp"
+                ) ?: painterResource(R.drawable.magic_academy_twilight),
                 contentDescription = null,
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
@@ -59,8 +130,8 @@ internal fun MagicSceneHeader(title: String) {
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        .36f to Color(0xB00D111B),
-                        .76f to Color(0xF20D111B),
+                        .36f to Color(0x40000000),
+                        .76f to Color(0xF2010E1F),
                     ),
                 ),
             )
@@ -68,18 +139,12 @@ internal fun MagicSceneHeader(title: String) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(16.dp),
                 verticalArrangement = Arrangement.Bottom,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xD90D111B),
-                ) {
-                    Text(
-                        title,
-                        color = Color(0xFFFFF2DA),
-                        style = MaterialTheme.typography.headlineLarge,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            .semantics { heading() },
-                    )
-                }
+                Text(
+                    title,
+                    color = Color(0xFFFFF2DA),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.semantics { heading() },
+                )
             }
         }
     }
@@ -114,5 +179,49 @@ internal fun MagicRoomSurface(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
+    }
+}
+
+
+private val sceneDecodeSlots=Semaphore(2)
+private val sceneBitmapCache=object:LruCache<String,Bitmap>(32*1024*1024){
+    override fun sizeOf(key:String,value:Bitmap):Int=value.allocationByteCount
+}
+@Composable
+internal fun privateVisualPainter(name:String):BitmapPainter?{
+    val context=LocalContext.current.applicationContext
+    val cacheKey=context.packageName+":"+name
+    var bitmap by remember(context,name){mutableStateOf(sceneBitmapCache.get(cacheKey))}
+    LaunchedEffect(context,name){
+        if(bitmap==null)bitmap=withContext(Dispatchers.IO){
+            sceneDecodeSlots.withPermit {
+                sceneBitmapCache.get(cacheKey) ?: try{
+                    val options=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                    context.assets.open("private_visual/$name").use{BitmapFactory.decodeStream(it,null,options)}
+                    if(options.outWidth<=0||options.outHeight<=0)null else {
+                        var sample=1
+                        while(maxOf(options.outWidth,options.outHeight)/sample>2048)sample*=2
+                        options.inJustDecodeBounds=false;options.inSampleSize=sample
+                        context.assets.open("private_visual/$name").use{BitmapFactory.decodeStream(it,null,options)}
+                            ?.also{sceneBitmapCache.put(cacheKey,it)}
+                    }
+                }catch(e:CancellationException){throw e}catch(_:Exception){null}
+            }
+        }
+    }
+    return remember(bitmap){bitmap?.asImageBitmap()?.let{BitmapPainter(it)}}
+}
+
+
+@Composable
+internal fun Modifier.privateStarBackground(): Modifier {
+    val painter = privateVisualPainter("stars_background.webp")
+    return if (painter != null) {
+        this.paint(
+            painter = painter,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        this
     }
 }

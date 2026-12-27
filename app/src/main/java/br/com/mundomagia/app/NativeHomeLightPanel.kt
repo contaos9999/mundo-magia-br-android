@@ -15,13 +15,13 @@ interface NativeHomeLightAccess:NativeLightPort{
 @Composable fun NativeHomeLightPanel(access:NativeHomeLightAccess?,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     AccessibleSectionTitle("Controle de iluminação pelo SDK Google Home")
     if(access==null){Text("SDK completo não configurado neste APK. Comissionamento Android e demais funções continuam disponíveis.");return}
-    Text("Acesso autorizado ao ecossistema Google Home, sem Home Assistant. O SDK pode usar hub ou serviços Google; não comprova fabric própria ou transporte Matter para cada dispositivo.")
+    MagicGuidance("Acesso autorizado ao ecossistema Google Home, sem Home Assistant. O SDK pode usar hub ou serviços Google; não comprova fabric própria ou transporte Matter para cada dispositivo.")
     val scope=rememberCoroutineScope()
     var session by remember{mutableStateOf<Int?>(null)}
     var devices by remember{mutableStateOf<List<NativeHomeLight>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var pin by remember{mutableStateOf("")};var consent by remember{mutableStateOf(false)}
-    var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Aguardando autorização.")}
+    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Aguardando autorização.") };var status by statusNotice
     var level by remember{mutableIntStateOf(127)}
     var operation by remember{mutableStateOf<Job?>(null)}
     val currentGrant=remember(authority){AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
@@ -85,17 +85,26 @@ interface NativeHomeLightAccess:NativeLightPort{
             }
         }
     }
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em iluminação própria")})
-    Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}){Text("Autorizar dispositivos no Google Home")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}){Text("Consultar luzes autorizadas")}
-    devices.forEach{device->FilterChip(selected=selected==device.id,enabled=!busy,onClick={selected=device.id},label={Text(device.name)})}
+    MMBRSectionCard("Autorização de iluminação") {
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em iluminação própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    MMBROptionGrid(listOf(0,1)) { action ->
+        when(action) {
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar dispositivos no Google Home")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar luzes autorizadas")} }
+            else -> Unit
+        }
+    }
+    MMBROptionGrid(devices.toList()) { device -> FilterChip(selected=selected==device.id,enabled=!busy,onClick={selected=device.id},label={Text(device.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())}
     if(selected!=null){
-        for(command in listOf(NativeLightCommand.READ,NativeLightCommand.ON,NativeLightCommand.OFF))OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}){Text(when(command){NativeLightCommand.READ->"Consultar estado";NativeLightCommand.ON->"Ligar";else->"Desligar"})}
+        MMBROptionGrid((listOf(NativeLightCommand.READ,NativeLightCommand.ON,NativeLightCommand.OFF)).toList()) { command ->
+            OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Consultar estado";NativeLightCommand.ON->"Ligar";else->"Desligar"})}
+        }
         Text("Nível solicitado: "+level+" de 254")
         Slider(value=level.toFloat(),onValueChange={level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)
-        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}){Text("Ajustar nível com luz ligada")}
+        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ajustar nível com luz ligada")}
     }
-    OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Sessão local cancelada; solicitações já enviadas podem ter efeito. Remova a autorização no Google Home para revogação de conta."}){Text("Cancelar sessão local")}
-    Text(status)
+    OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Sessão local cancelada; solicitações já enviadas podem ter efeito. Remova a autorização no Google Home para revogação de conta."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar sessão local")}
+    NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

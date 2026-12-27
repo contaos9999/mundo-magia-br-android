@@ -41,7 +41,7 @@ class PackagedNarrationTest{
             val deadline=android.os.SystemClock.elapsedRealtime()+5000
             while(!playing&&android.os.SystemClock.elapsedRealtime()<deadline){
                 instrumentation.runOnMainSync{
-                    playing=lab!!.speaking&&lab!!.status.startsWith("Narração pré-gerada offline")
+                    playing=lab!!.speaking&&lab!!.status.startsWith("Narração pré-gravada offline")
                     if (playing) {
                         val now=android.os.SystemClock.elapsedRealtime()
                         val empty=checkNotNull(GestureSpellSession.official(authority,security,Source.SIMULATED,now - 700,.85))
@@ -55,7 +55,7 @@ class PackagedNarrationTest{
                 }
                 if(!playing)Thread.sleep(50)
             }
-            assertTrue("Não carregou o MediaPlayer real",playing)
+            assertTrue("Não carregou o MediaPlayer real; status="+instrumentation.run { var state="";runOnMainSync{state=checkNotNull(lab).status};state },playing)
             var revoked=false
             val revokedDeadline=android.os.SystemClock.elapsedRealtime()+2000
             while(!revoked&&android.os.SystemClock.elapsedRealtime()<revokedDeadline){
@@ -106,11 +106,11 @@ class PackagedNarrationTest{
                 while(!playing&&android.os.SystemClock.elapsedRealtime()<deadline){
                     instrumentation.runOnMainSync{
                         val speech=checkNotNull(lab)
-                        playing=speech.speaking&&speech.status.startsWith("Narração pré-gerada offline")
+                        playing=speech.speaking&&speech.status.startsWith("Narração pré-gravada offline")
                     }
                     if(!playing)Thread.sleep(25)
                 }
-                assertTrue("Conteúdo não reproduzido pelo MediaPlayer: "+prompt.contentId,playing)
+                assertTrue("Conteúdo não reproduzido pelo MediaPlayer: "+prompt.contentId+"; status="+instrumentation.run { var state="";runOnMainSync{state=checkNotNull(lab).status};state },playing)
                 instrumentation.runOnMainSync{checkNotNull(lab).stop();assertTrue(checkNotNull(lab).acquisitionIdle())}
             }
         }finally{instrumentation.runOnMainSync{lab?.close()}}

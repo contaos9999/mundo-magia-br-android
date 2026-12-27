@@ -34,10 +34,10 @@ class SpatialArActivity:ComponentActivity(){
         authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion,
         checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED,
         lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
-    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok)label.text="Permissão concedida. Toque novamente em Abrir AR." else fallback("Câmera recusada.")}
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok){label.text="Permissão concedida. Toque novamente em Abrir AR.";if(!isFinishing&&!isDestroyed)MagicNativeVisuals.acknowledge(this,"Câmera autorizada","Toque novamente em Abrir AR para iniciar a missão espacial.")} else fallback("Câmera recusada.")}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        label=TextView(this).apply{setPadding(16,16,16,16);text="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
+        label=TextView(this).apply{MagicNativeVisuals.label(this,16f);text="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
         val finishMission = Button(this).apply {
             text = "Concluir missão espacial"
             isEnabled = false
@@ -81,7 +81,11 @@ class SpatialArActivity:ComponentActivity(){
         val clear=Button(this).apply{text="Remover objetos";setOnClickListener{renderer.clearRequested.set(true)}}
         val exit=Button(this).apply{text="Voltar ao modo 2D";setOnClickListener{finish()}}
         setContentView(LinearLayout(this).apply{
-            orientation=LinearLayout.VERTICAL;addView(label);addView(open);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));addView(clear);addView(finishMission);addView(exit)
+            orientation=LinearLayout.VERTICAL
+            background=MagicNativeVisuals.panel(this@SpatialArActivity)
+            listOf(open,clear,finishMission,exit).forEach{MagicNativeVisuals.button(it)}
+            addView(ScrollView(this@SpatialArActivity).apply{isFillViewport=true;addView(label)},LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,MagicNativeVisuals.dp(this@SpatialArActivity,112)))
+            addView(open);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));addView(clear);addView(finishMission);addView(exit)
         })
     }
     private fun startAr(){
@@ -117,7 +121,7 @@ class SpatialArActivity:ComponentActivity(){
             check(capturePermitted());session!!.resume();running=true;renderer.resetTexture();surface.visibility=android.view.View.VISIBLE;surface.onResume()
         }catch(_:Exception){fallback("AR espacial indisponível.")}
     }
-    private fun fallback(reason:String){if(isFinishing)return;Toast.makeText(this,reason+" O modo 2D continua disponível.",Toast.LENGTH_LONG).show();finish()}
+    private fun fallback(reason:String){if(isFinishing)return;setResult(Activity.RESULT_CANCELED,android.content.Intent().putExtra("mmbr.ar.fallback",reason+" O modo 2D continua disponível."));finish()}
     override fun onPause(){
         authority.revokeAll();security=null
         if(running){running=false;surface.onPause();surface.visibility=android.view.View.GONE;renderer.releaseAnchors();runCatching{session?.pause()}}

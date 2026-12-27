@@ -128,9 +128,14 @@ val castReceiverId=providers.gradleProperty("mmbCastReceiverId").orElse("").get(
 require(castReceiverId.isEmpty()||castReceiverId.matches(Regex("[0-9a-fA-F]{8}")))
 android {
     namespace = "br.com.mundomagia.app"
+    androidResources.noCompress.add("ogg")
     compileSdk = 35
-    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 12; versionName = "5.0.0-dev-preview.7"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
+    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 13; versionName = "5.0.0-dev-preview.8"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").jniLibs.srcDir(pinNativeDir.resolve("jni"))
+    providers.gradleProperty("mmbV3pExtraAssets").orNull?.let {
+        sourceSets.getByName("debug").assets.srcDir(file(it))
+    }
+
     sourceSets.getByName("main").resources.srcDir(pinNativeDir.resolve("notices"))
     defaultConfig.buildConfigField("boolean","PRIVATE_SPELL_AUDIO_BUNDLED","false")
     if(privateSpellAudioDir!=null){
@@ -172,14 +177,15 @@ tasks.matching { it.name=="preBuild" || it.name.matches(Regex("merge.*JniLibFold
     it.name.matches(Regex("process.*JavaRes")) }.configureEach{dependsOn(verifyPinNative)}
 kotlin { jvmToolchain(17) }
 dependencies {
+    implementation("com.google.guava:guava:33.7.2-android")
     implementation(project(":core:domain"))
     if(matterSdkDir!=null)implementation(files(matterJars.map{matterSdkDir.resolve("jars/"+it)}))
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.gms:play-services-cast-framework:22.1.0")
     if(homeSdkEnabled){
-        implementation("com.google.android.gms:play-services-home:17.1.0")
-        implementation("com.google.android.gms:play-services-home-types:17.1.0")
+        implementation("com.google.android.gms:play-services-home:17.12.0")
+        implementation("com.google.android.gms:play-services-home-types:17.12.0")
     }else implementation("com.google.android.gms:play-services-home:16.0.0")
     implementation("com.google.ar:core:1.48.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -196,6 +202,7 @@ dependencies {
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.10.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
@@ -209,3 +216,58 @@ dependencies {
 }
 
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
+
+// MMBR_V3S_COROUTINES_ABI
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+}
+
+tasks.register("verifyHomeCoroutineAbi") {
+    doLast {
+        val artifacts = configurations
+            .getByName("debugRuntimeClasspath")
+            .resolvedConfiguration.resolvedArtifacts
+
+        val core = artifacts.single {
+            it.moduleVersion.id.group == "org.jetbrains.kotlinx" &&
+            it.moduleVersion.id.name == "kotlinx-coroutines-core-jvm"
+        }
+
+        check(core.moduleVersion.id.version == "1.11.0")
+
+        check(artifacts.any {
+            it.moduleVersion.id.group == "org.jetbrains.kotlinx" &&
+            it.moduleVersion.id.name == "kotlinx-coroutines-android" &&
+            it.moduleVersion.id.version == "1.11.0"
+        })
+
+        val javap = File(
+            System.getProperty("java.home"), "bin/javap"
+        )
+
+        val proc = ProcessBuilder(
+            javap.absolutePath,
+            "-p", "-s", "-classpath",
+            core.file.absolutePath,
+            "kotlinx.coroutines.sync.Mutex"
+        ).redirectErrorStream(true).start()
+
+        val output = proc.inputStream.bufferedReader().readText()
+        check(proc.waitFor() == 0)
+
+        check(output.contains("static void unlock\$default("))
+        check(output.contains(
+            "(Lkotlinx/coroutines/sync/Mutex;Ljava/lang/Object;ILjava/lang/Object;)V"
+        ))
+
+        println("HOME_COROUTINE_ABI_PASS 1.11.0")
+    }
+}
+
+tasks.matching {
+    it.name == "preDebugBuild"
+}.configureEach {
+    dependsOn("verifyHomeCoroutineAbi")
+}

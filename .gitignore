@@ -7,3 +7,11 @@ local.properties
 *.keystore
 .env
 .env.*
+
+# Personal licensed assets: local only; never stage for the public repository.
+**/assets/private_visual/
+**/assets/narration/
+**/assets/private-spell-audio/
+**/res/drawable*/mmbr_house_*
+**/MMBR62_NARRACAO_PRIVADA_275.zip
+**/MMBR_BIBLIOTECA_CANONICA_62_V1_CANDIDATA.zip

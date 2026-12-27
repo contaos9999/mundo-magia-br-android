@@ -17,7 +17,7 @@ import br.com.mundomagia.domain.*
     var listIds by remember(profile) { mutableStateOf("") }
     var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var confirmPin by remember(profile){mutableStateOf("")}
     var enrolled by remember{mutableStateOf(vault.enrolled())}
-    var busy by remember{mutableStateOf(false)};var message by remember{mutableStateOf("Integração real ainda não homologada.")}
+    var busy by remember{mutableStateOf(false)};val messageNotice=remember{NoticeState("Integração real ainda não homologada.") };var message by messageNotice
     var ask by remember(profile){mutableStateOf<HomeOperation?>(null)}
     LaunchedEffect(stopEpoch){ask=null;token="";pin="";confirmPin="";enrolled=vault.enrolled()}
     fun execute(operation:HomeOperation){
@@ -150,32 +150,44 @@ import br.com.mundomagia.domain.*
     }
 
     AccessibleSectionTitle("Home Assistant — integração real experimental",large=true)
-    Text("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token temporário por padrão; cofre opcional por perfil e entidade, sem backup. O envio não garante atuação.")
+    MagicGuidance("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token temporário por padrão; cofre opcional por perfil e entidade, sem backup. O envio não garante atuação.")
     if(!enrolled){
-        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy)
-        OutlinedTextField(value=confirmPin,onValueChange={confirmPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},visualTransformation=PasswordVisualTransformation(),enabled=!busy)
+        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy, shape = MMBRControlShape)
+        OutlinedTextField(value=confirmPin,onValueChange={confirmPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
         Button(enabled=!busy&&pin.length==6&&pin==confirmPin,onClick={
             val a=pin.toCharArray();val b=confirmPin.toCharArray();pin="";confirmPin="";busy=true
             scope.launch{try{val ok=withContext(Dispatchers.IO){vault.enroll(a,b)};enrolled=vault.enrolled();message=if(ok)"PIN criado" else "Não foi possível criar PIN"}catch(e:CancellationException){throw e}catch(_:Exception){message="Proteção indisponível"}finally{a.fill('\u0000');b.fill('\u0000');busy=false}}
-        }){Text("Criar PIN")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Criar PIN")}
     }else{
-        OutlinedTextField(value=url,onValueChange={url=it.take(100)},label={Text("URL HTTPS do servidor local")},enabled=!busy,singleLine=true)
-        OutlinedTextField(value=entity,onValueChange={entity=it.take(100)},label={Text("Entidade, ex.: light.sala")},enabled=!busy,singleLine=true)
-        OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Token Home Assistant (não salvo)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true)
-        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy)
-        FilterChip(selected=useSaved,enabled=!busy,onClick={useSaved=!useSaved;token="";ask=null},label={Text("Usar credencial do cofre")})
-        OutlinedButton(enabled=!busy&&!useSaved&&token.isNotBlank(),onClick={manageCredential(true)}){Text("Validar e guardar token com PIN")}
-        OutlinedButton(enabled=!busy,onClick={manageCredential(false)}){Text("Revogar credencial local com PIN")}
-        Button(enabled=!busy,onClick={execute(HomeOperation.READ)}){Text("Consultar estado real")}
+        MMBRSectionCard("Servidor e credenciais") {
+        OutlinedTextField(value=url,onValueChange={url=it.take(100)},label={Text("URL HTTPS do servidor local")},enabled=!busy,singleLine=true, shape = MMBRControlShape)
+        OutlinedTextField(value=entity,onValueChange={entity=it.take(100)},label={Text("Entidade, ex.: light.sala")},enabled=!busy,singleLine=true, shape = MMBRControlShape)
+        OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Token Home Assistant (não salvo)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true, shape = MMBRControlShape)
+        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy, shape = MMBRControlShape)
+        }
+        FilterChip(selected=useSaved,enabled=!busy,onClick={useSaved=!useSaved;token="";ask=null},label={Text("Usar credencial do cofre")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        MMBROptionGrid(listOf(0,1,2)) { action ->
+            when(action) {
+                0 -> { OutlinedButton(enabled=!busy&&!useSaved&&token.isNotBlank(),onClick={manageCredential(true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Validar e guardar token com PIN")} }
+                1 -> { OutlinedButton(enabled=!busy,onClick={manageCredential(false)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar credencial local com PIN")} }
+                2 -> { Button(enabled=!busy,onClick={execute(HomeOperation.READ)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar estado real")} }
+                else -> Unit
+            }
+        }
         OutlinedTextField(listIds, { listIds = it.take(2048) },
-            label = { Text("Entidades autorizadas, separadas por vírgula") }, enabled = !busy)
-        OutlinedButton(enabled = !busy && listIds.isNotBlank(), onClick = ::observeAllowlist) {
+            label = { Text("Entidades autorizadas, separadas por vírgula") }, enabled = !busy, shape = MMBRControlShape)
+        OutlinedButton(enabled = !busy && listIds.isNotBlank(), onClick = ::observeAllowlist, shape = MMBRControlShape, colors = MMBRSecondaryColors()) {
             Text("Listar entidades autorizadas")
         }
-        OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_ON}){Text("Solicitar ligar")}
-        OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_OFF}){Text("Solicitar desligar")}
-        ask?.let{op->AlertDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" usando a credencial do cofre" else " usando o token temporário")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
+        MMBROptionGrid(listOf(0,1)) { action ->
+            when(action) {
+                0 -> { OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_ON}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar ligar")} }
+                1 -> { OutlinedButton(enabled=!busy,onClick={ask=HomeOperation.TURN_OFF}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar desligar")} }
+                else -> Unit
+            }
+        }
+        ask?.let{op->MagicConfirmDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" usando a credencial do cofre" else " usando o token temporário")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
     }
-    OutlinedButton(onClick={onStopAll();ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}){Text("Cancelar operação")}
-    Text(message)
+    OutlinedButton(onClick={onStopAll();ask=null;token="";pin="";confirmPin="";message="Sessão cancelada. Um comando já enviado pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar operação")}
+    NoticeText(message,revision=messageNotice.revision,persistent=busy)
 }

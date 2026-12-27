@@ -1,0 +1,195 @@
+package br.com.mundomagia.app
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.reflect.KProperty
+
+// Retained only for source compatibility; result windows do not use a timeout.
+internal const val NOTICE_DURATION_MS=5000L
+private val messageSequence=AtomicLong(0)
+internal class NoticeState<T>(initial:T) {
+    private var value by mutableStateOf(initial)
+    var revision by mutableLongStateOf(0L)
+        private set
+    operator fun getValue(thisRef:Any?,property:KProperty<*>):T=value
+    operator fun setValue(thisRef:Any?,property:KProperty<*>,next:T){
+        value=next
+        revision=messageSequence.incrementAndGet()
+    }
+}
+
+internal enum class MagicNoticeKind(val title:String,val accent:Color,val action:String){
+    INFORMATION("Comunicado mágico",Color(0xFFB6D5FC),"Entendi"),
+    SUCCESS("Jornada atualizada",Color(0xFF83D9AF),"OK"),
+    ATTENTION("Atenção",Color(0xFFFFD27E),"Entendi"),
+    ERROR("Não foi possível concluir",Color(0xFFFFA3A3),"Fechar"),
+    ACHIEVEMENT("Uma nova conquista",Color(0xFFFFD27E),"Continuar"),
+    CRITICAL("Aviso de segurança",Color(0xFFFFA3A3),"Ciente do aviso")
+}
+internal fun magicNoticeKind(message:String):MagicNoticeKind{
+    val t=message.lowercase(java.util.Locale.ROOT)
+    val completed=Regex("\\b(salvo|salva|salvos|salvas|concluíd[oa]s?|criad[oa]s?|atualizad[oa]s?|reconhecid[oa]s?|restaurad[oa]s?|confirmad[oa]s?|importad[oa]s?|registrad[oa]s?)\\b")
+    return when{
+        listOf("não confirmada","não confirmado","não foi possível","falha","inválid","recusad","indisponíve","incompatíve","bloquead","rejeitad","não autorizad","não registrad","não salv","não foi salv","não foi conclu","não conclu","não reconhec","não aceit","não revog","sem sucesso").any{it in t}->MagicNoticeKind.ERROR
+        listOf("atenção","expirad","cancelad","revogad","interrompid","desconectad").any{it in t}->MagicNoticeKind.ATTENTION
+        listOf("medalha:","medalha conquistada","nova conquista").any{it in t}->MagicNoticeKind.ACHIEVEMENT
+        completed.containsMatchIn(t)&&!listOf("não ","sem ","aguard","pendente","tentativ","se ","pode ","para ").any{it in t}->MagicNoticeKind.SUCCESS
+        else->MagicNoticeKind.INFORMATION
+    }
+}
+internal data class MagicNoticeEvent(val id:Long,val message:String,val kind:MagicNoticeKind,val modifier:Modifier=Modifier,val onAcknowledged:(()->Unit)?=null)
+internal class MagicNoticeQueue {
+    private val pending=mutableStateListOf<MagicNoticeEvent>()
+    private val delivered=LinkedHashSet<Long>()
+    val current:MagicNoticeEvent? get()=pending.firstOrNull()
+    fun visible(cinematicActive:Boolean):MagicNoticeEvent? = if(!cinematicActive) current else
+        pending.firstOrNull{it.kind !in setOf(MagicNoticeKind.SUCCESS,MagicNoticeKind.ACHIEVEMENT)}
+    val count:Int get()=pending.size
+    var confirmationCount by mutableIntStateOf(0)
+        private set
+    fun beginConfirmation(){confirmationCount++}
+    fun endConfirmation(){confirmationCount=(confirmationCount-1).coerceAtLeast(0)}
+    fun offer(event:MagicNoticeEvent){
+        if(!delivered.add(event.id))return
+        if(delivered.size>4096)delivered.remove(delivered.first())
+        // Distinct actions retain their acknowledgments, even when the message text is identical.
+        if(event.kind==MagicNoticeKind.CRITICAL){
+            pending.removeAll{it.kind==MagicNoticeKind.CRITICAL&&it.message==event.message}
+            pending.add(0,event)
+        } else pending.add(event)
+    }
+    fun acknowledge(id:Long){
+        val index=pending.indexOfFirst{it.id==id}
+        if(index<0)return
+        pending.removeAt(index).onAcknowledged?.invoke()
+    }
+}
+internal val LocalMagicNoticeQueue=compositionLocalOf<MagicNoticeQueue?>{null}
+internal val LocalMagicEmergency=compositionLocalOf<(() -> Unit)?>{null}
+internal val LocalMagicMotion=compositionLocalOf{false}
+
+@Composable internal fun MagicNoticeScope(profileKey:String?,onEmergency:(()->Unit)?=null,motionAllowed:Boolean=false,content:@Composable ()->Unit){
+    val queue=remember(profileKey){MagicNoticeQueue()}
+    CompositionLocalProvider(LocalMagicNoticeQueue provides queue,LocalMagicEmergency provides onEmergency,LocalMagicMotion provides motionAllowed,content=content)
+}
+
+/** A platform dialog isolates touch, keyboard and accessibility focus. Emergency stays inside the window. */
+@Composable internal fun MagicNoticeViewport(modifier:Modifier=Modifier,cinematicActive:Boolean=false,content:@Composable ()->Unit){
+    val queue=LocalMagicNoticeQueue.current
+    val event=queue?.let{if(it.confirmationCount==0)it.visible(cinematicActive) else null}
+    Box(modifier){content()}
+    if(event!=null&&queue!=null)key(event.id){
+        MagicResultDialog(event,queue.count,{queue.acknowledge(event.id)})
+    }
+}
+
+@Composable private fun MagicResultDialog(event:MagicNoticeEvent,count:Int,onClose:()->Unit){
+    Dialog(onDismissRequest={},properties=DialogProperties(dismissOnBackPress=false,dismissOnClickOutside=false)){
+        MagicNoticeWindow(event,count,onClose,Modifier.fillMaxWidth().widthIn(max=440.dp).heightIn(max=560.dp))
+    }
+}
+
+@Composable private fun MagicNoticeSymbol(kind:MagicNoticeKind){
+    Canvas(Modifier.size(40.dp)){
+        val w=size.width;val h=size.height;val c=kind.accent
+        drawCircle(c,radius=w*.43f,style=Stroke(width=w*.047f))
+        fun line(a:Offset,b:Offset)=drawLine(c,a,b,strokeWidth=w*.066f,cap=StrokeCap.Round)
+        when(kind){
+            MagicNoticeKind.SUCCESS->{line(Offset(w*.28f,h*.51f),Offset(w*.43f,h*.65f));line(Offset(w*.43f,h*.65f),Offset(w*.73f,h*.34f))}
+            MagicNoticeKind.ACHIEVEMENT->{line(Offset(w*.5f,h*.22f),Offset(w*.5f,h*.78f));line(Offset(w*.22f,h*.5f),Offset(w*.78f,h*.5f));line(Offset(w*.33f,h*.33f),Offset(w*.67f,h*.67f));line(Offset(w*.67f,h*.33f),Offset(w*.33f,h*.67f))}
+            else->{line(Offset(w*.5f,h*.30f),Offset(w*.5f,h*.54f));drawCircle(c,w*.04f,Offset(w*.5f,h*.70f))}
+        }
+    }
+}
+
+@Composable private fun MagicNoticeWindow(event:MagicNoticeEvent,count:Int,onClose:()->Unit,modifier:Modifier=Modifier){
+    val accent=event.kind.accent
+    val emergency=LocalMagicEmergency.current
+    val motion=LocalMagicMotion.current
+    var entered by remember(event.id){mutableStateOf(false)}
+    LaunchedEffect(event.id){entered=true}
+    val reveal by animateFloatAsState(if(!motion||entered)1f else 0f,animationSpec=tween(if(motion)180 else 0),label="magicNoticeReveal")
+    Surface(modifier.graphicsLayer{alpha=reveal;scaleX=if(motion).97f+.03f*reveal else 1f;scaleY=if(motion).97f+.03f*reveal else 1f}.semantics{paneTitle=event.kind.title;liveRegion=if(event.kind==MagicNoticeKind.CRITICAL)LiveRegionMode.Assertive else LiveRegionMode.Polite},shape=RoundedCornerShape(20.dp),color=Color(0xFF101F35),contentColor=Color(0xFFF8F1E2),border=BorderStroke(2.dp,accent),shadowElevation=12.dp){
+        Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF24354F),Color(0xFF091426)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            // Emergency and acknowledgment remain outside the scrolling message.
+            if(emergency!=null)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                Text("Parada de emergência",style=MaterialTheme.typography.labelMedium,modifier=Modifier.weight(1f),color=Color(0xFFFFD9D9))
+                AccessibleEmergencyStop(emergency)
+            }
+            Column(Modifier.weight(1f,fill=false).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    MagicNoticeSymbol(event.kind)
+                    Column(Modifier.weight(1f)){
+                        Text("MUNDO MAGIA BR",color=accent,style=MaterialTheme.typography.labelSmall)
+                        Text(event.kind.title,color=accent,style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics{heading()})
+                    }
+                }
+                HorizontalDivider(color=accent.copy(alpha=.4f))
+                Text(event.message,modifier=event.modifier,color=Color(0xFFF8F1E2),style=MaterialTheme.typography.bodyLarge)
+                if(count>1)Text("${count-1} comunicado(s) aguardando leitura",style=MaterialTheme.typography.labelMedium,color=accent)
+            }
+            Button(onClick=onClose,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color(0xFF091426))){Text(event.kind.action)}
+        }
+    }
+}
+
+/** Stable instructions and live progress are not modal events. */
+@Composable internal fun MagicGuidance(message:String,modifier:Modifier=Modifier,style:TextStyle=LocalTextStyle.current){
+    if(message.isBlank())return
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),color=Color(0xFF14243B),contentColor=Color(0xFFF8F1E2),border=BorderStroke(1.dp,Color(0xFF8C7548))){
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                MagicNoticeSymbol(MagicNoticeKind.INFORMATION)
+                Text("Orientação da jornada",style=MaterialTheme.typography.labelMedium,color=Color(0xFFE7C77F),modifier=Modifier.weight(1f))
+            }
+            Text(message,modifier=modifier.semantics{liveRegion=LiveRegionMode.Polite},style=style)
+        }
+    }
+}
+
+/** No layout node for results. Persistent means instruction/progress, never a timer. */
+@Composable internal fun NoticeText(message:String?,revision:Long=0L,persistent:Boolean=false,modifier:Modifier=Modifier,style:TextStyle=LocalTextStyle.current,critical:Boolean=false,onAcknowledged:(()->Unit)?=null){
+    val host=LocalMagicNoticeQueue.current
+    val fallback=remember{MagicNoticeQueue()}
+    val queue=host?:fallback
+    // State-only callers get an event only on change. NoticeState callers have globally unique revisions.
+    val initial=remember{message}
+    val localId=remember(message,revision,persistent,critical){messageSequence.incrementAndGet()}
+    val actionable=!message.isNullOrBlank()&&(!persistent||critical)&&(revision>0L||message!=initial||critical)
+    LaunchedEffect(queue,message,revision,persistent,critical){
+        if(actionable&&message!=null){
+            queue.offer(MagicNoticeEvent(if(revision>0L)revision else localId,message,if(critical)MagicNoticeKind.CRITICAL else magicNoticeKind(message),modifier,onAcknowledged))
+        }
+    }
+    if(persistent&&!critical&&!message.isNullOrBlank())MagicGuidance(message,modifier,style)
+    // Isolated Compose previews/tests: use the same manually dismissed window without the app host.
+    if(host==null)fallback.current?.let{event->key(event.id){
+        MagicResultDialog(event,fallback.count,{fallback.acknowledge(event.id)})
+    }}
+}

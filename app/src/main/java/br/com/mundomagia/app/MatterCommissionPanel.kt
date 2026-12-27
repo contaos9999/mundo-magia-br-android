@@ -26,7 +26,7 @@ import kotlinx.coroutines.*
     var consent by remember{mutableStateOf(false)};var external by remember{mutableStateOf(false)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
     fun cancel(){val old=grant;grant=null;security=null;sessionEpoch=null;authority.revoke(old)}
-    var status by remember{mutableStateOf("Nenhum comissionamento iniciado.")}
+    val statusNotice=remember{NoticeState("Nenhum comissionamento iniciado.") };var status by statusNotice
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
         external=false;busy=false;cancel()
         status=if(result.resultCode==Activity.RESULT_OK)"Android retornou RESULT_OK para comissionamento. Controle pelo app não comprovado."
@@ -47,9 +47,11 @@ import kotlinx.coroutines.*
         if(grant===issued&&!external){cancel();busy=false;status="Autorização local expirada ou revogada."}
     }
     AccessibleSectionTitle("Matter — comissionamento Android",large=true)
-    Text("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")})
+    MagicGuidance("Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
+    MMBRSectionCard("Autorizar pareamento") {
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
     Button(enabled=!busy&&consent&&pin.length==6,onClick={
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected
         scope.launch{
@@ -85,7 +87,7 @@ import kotlinx.coroutines.*
                 if(!started){cancel();busy=false;status="Autorização revogada."}
             }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não foi possível iniciar comissionamento."}}finally{pass.fill('\u0000')}
         }
-    }){Text("Abrir configuração Matter")}
-    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}){Text("Revogar autorização local")}
-    Text(status)
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir configuração Matter")}
+    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização local")}
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||external)
 }

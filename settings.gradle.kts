@@ -1,4 +1,13 @@
 pluginManagement {
+    buildscript {
+        repositories {
+            google()
+            mavenCentral()
+        }
+        dependencies {
+            classpath(files("/data/data/com.termux/files/home/mmbr-integracoes/toolchain-v3p/r8-9.1.29.jar"))
+        }
+    }
     repositories {
         // KSP is published to Central. Resolve its exact implementation, not a portal mirror marker.
         mavenCentral { name = "KspCentral"; content { includeGroup("com.google.devtools.ksp") } }
@@ -6,8 +15,8 @@ pluginManagement {
     }
     resolutionStrategy {
         eachPlugin {
-            if (requested.id.id == "com.google.devtools.ksp" && requested.version == "2.0.21-1.0.28") {
-                useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28")
+            if (requested.id.id == "com.google.devtools.ksp" && requested.version == "2.3.11") {
+                useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.11")
             }
         }
     }

@@ -28,7 +28,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
     var recorded by rememberSaveable { mutableIntStateOf(0) }
     var spatialComplete by rememberSaveable { mutableStateOf(false) }
     var returnedTo2d by rememberSaveable { mutableStateOf(false) }
-    var permissionMessage by rememberSaveable { mutableStateOf("") }
+    val permissionNotice=remember{NoticeState("")};var permissionMessage by permissionNotice
     var requesting by remember { mutableStateOf(false) }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ granted->
         requesting=false
@@ -37,12 +37,12 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
     }
     val fullSet = (1 shl LocalVisualEffect.entries.size) - 1
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == Activity.RESULT_OK) spatialComplete = true
-        else returnedTo2d = true
+        if (it.resultCode == Activity.RESULT_OK){spatialComplete=true;permissionMessage="Nova conquista: missão espacial concluída."}
+        else {returnedTo2d=true;permissionMessage=it.data?.getStringExtra("mmbr.ar.fallback")?.take(500)?:"Missão espacial encerrada. O modo 2D continua disponível."}
     }
     val colors = MaterialTheme.colorScheme
     AccessibleSectionTitle("Missão dos três marcos", large = true)
-    Text("Reúna três símbolos no modo 2D ou fixe três objetos no modo espacial.")
+    MagicGuidance("Reúna três símbolos no modo 2D ou fixe três objetos no modo espacial.")
     if (arEnabled) {
         OutlinedButton(enabled=!requesting,onClick = {
             onStart()
@@ -57,16 +57,18 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
                 permissionMessage=""
                 launcher.launch(Intent(context, SpatialArActivity::class.java))
             }
-        }) { Text("Iniciar missão espacial") }
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Iniciar missão espacial") }
     }
-    if(permissionMessage.isNotEmpty())Text(permissionMessage)
-    if (returnedTo2d || !arEnabled) Text("Modo 2D disponível sem câmera.")
-    for (visual in LocalVisualEffect.entries) {
+    NoticeText(permissionMessage,revision=permissionNotice.revision,persistent=requesting)
+    if (returnedTo2d || !arEnabled) MagicGuidance("Modo 2D disponível sem câmera.")
+    MMBROptionGrid(LocalVisualEffect.entries.toList()) { visual ->
         OutlinedButton(onClick = {
             onStart()
             effect = visual
+            val before=recorded
             recorded = recorded or (1 shl visual.ordinal)
-        }) {
+            if(before!=fullSet&&recorded==fullSet)permissionMessage="Nova conquista: missão 2D concluída."
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) {
             Text(when (visual) {
                 LocalVisualEffect.LIGHT -> "Luz imaginária"
                 LocalVisualEffect.SHIELD -> "Escudo imaginário"
@@ -74,8 +76,8 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
             })
         }
     }
-    if (spatialComplete) Text("Missão espacial concluída.")
-    if (recorded == fullSet) Text("Missão 2D concluída.")
+    if (spatialComplete) MMBRSectionCard("Missão espacial concluída.") { MagicAchievementSeal(true) }
+    if (recorded == fullSet) MMBRSectionCard("Missão 2D concluída.") { MagicAchievementSeal(true) }
     val description=when(effect){LocalVisualEffect.LIGHT->"Círculos de luz";LocalVisualEffect.SHIELD->"Escudo circular";LocalVisualEffect.FLOWERS->"Flores geométricas";null->"Nenhum efeito"}
     Canvas(Modifier.fillMaxWidth().height(180.dp).background(colors.surfaceVariant).semantics{contentDescription=description}){
         val r=size.minDimension*0.3f
@@ -87,7 +89,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
         }
     }
     Text(description)
-    OutlinedButton(onClick = { effect = null; recorded = 0; spatialComplete = false }) {
+    OutlinedButton(onClick = { effect = null; recorded = 0; spatialComplete = false }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) {
         Text("Reiniciar missão")
     }
 }

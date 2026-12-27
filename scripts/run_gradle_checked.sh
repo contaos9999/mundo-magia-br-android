@@ -13,14 +13,16 @@ gradle "$@" 2>&1 | tee "$log"
 rc=${PIPESTATUS[0]}
 set -e
 if [ "$rc" -eq 0 ]; then exit 0; fi
-if ! grep -Fq "Plugin [id: 'com.google.devtools.ksp', version: '2.0.21-1.0.28'" "$log" ||
-   ! grep -Fq 'com.google.devtools.ksp:symbol-processing-gradle-plugin:2.0.21-1.0.28' "$log" ||
+# Read the version from the build being run, so an upgrade cannot silently disable this retry.
+version="$(sed -n 's/.*id("com\.google\.devtools\.ksp") version "\([0-9A-Za-z.-]*\)".*/\1/p' build.gradle.kts 2>/dev/null | head -n 1)"
+if [ -z "$version" ] ||
+   ! grep -Fq "Plugin [id: 'com.google.devtools.ksp', version: '$version'" "$log" ||
+   ! grep -Fq "com.google.devtools.ksp:symbol-processing-gradle-plugin:$version" "$log" ||
    ! grep -Fq 'could not resolve plugin artifact' "$log" ||
    grep -Eq '^> Task |tests? completed, .*failed' "$log"; then
   exit "$rc"
 fi
 echo 'KSP configuration lookup failed; checking one exact public Maven Central artifact.'
-version=2.0.21-1.0.28
 url="https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-gradle-plugin/$version/symbol-processing-gradle-plugin-$version.pom"
 probe_rc=0
 status="$(curl --proto '=https' --connect-timeout 10 --max-time 25 --silent --show-error --head \

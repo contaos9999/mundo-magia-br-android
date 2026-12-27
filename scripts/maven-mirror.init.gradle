@@ -1,0 +1,7 @@
+// CI only: ask Google's mirror of Maven Central first, so a rate limit on Central does not fail the build.
+// Each build keeps its own repositories after this one, Central included, as the fallback.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+beforeSettings { settings ->
+    settings.pluginManagement.repositories.maven { name = 'MavenCentralMirror'; url = uri(mirror) }
+    settings.dependencyResolutionManagement.repositories.maven { name = 'MavenCentralMirror'; url = uri(mirror) }
+}

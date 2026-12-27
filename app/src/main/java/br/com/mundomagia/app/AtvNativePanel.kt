@@ -26,7 +26,7 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
     var session by remember{mutableStateOf<Int?>(null)}
     var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var code by remember{mutableStateOf("")};var pending by remember{mutableStateOf<CompletableDeferred<String>?>(null)}
-    var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};var status by remember{mutableStateOf("Nenhuma operação.")}
+    var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma operação.") };var status by statusNotice
     fun cancel(){active.set(false);authority.revoke(panelGrant.getAndSet(null));pending?.cancel();pending=null;code="";pin="";consent=false}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)cancel()}
     DisposableEffect(Unit){onDispose{cancel()}}
@@ -68,21 +68,28 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
         }catch(e:TimeoutCancellationException){status="Prazo do pareamento encerrado."}catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');cancel();busy=false}}
     }
     AccessibleSectionTitle("Android / Google TV direto (Remote v2)")
-    Text("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")
-    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado")},enabled=!busy)
-    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado TV")},enabled=!busy)
-    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em TV própria")})
-    Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}){Text("Iniciar pareamento")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}){Text("Consultar estado pareado")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}){Text("Solicitar desligamento")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}){Text("Solicitar wake")}
-    OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}){Text("Revogar pareamento local")}
-    pending?.let{d->
-        OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'||c in 'a'..'f'||c in 'A'..'F'}.take(6)},label={Text("Código de pareamento da TV")})
-        Button(enabled=code.length==6,onClick={d.complete(code);code=""}){Text("Confirmar código")}
+    MagicGuidance("Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Wake via protocolo depende de TV acessível e suporte; nunca presume ligação.")
+    MMBRSectionCard("Conexão e certificado") {
+    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado TV")},enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     }
-    OutlinedButton(onClick={cancel();status="Operação cancelada."}){Text("Cancelar")}
-    Text(status)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em TV própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    MMBROptionGrid(listOf(0,1,2,3,4)) { action ->
+        when(action) {
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar pareamento")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar estado pareado")} }
+            2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar desligamento")} }
+            3 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Solicitar wake")} }
+            4 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar pareamento local")} }
+            else -> Unit
+        }
+    }
+    pending?.let{d->
+        OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'||c in 'a'..'f'||c in 'A'..'F'}.take(6)},label={Text("Código de pareamento da TV")}, shape = MMBRControlShape)
+        Button(enabled=code.length==6,onClick={d.complete(code);code=""}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar código")}
+    }
+    OutlinedButton(onClick={cancel();status="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||pending!=null)
 }

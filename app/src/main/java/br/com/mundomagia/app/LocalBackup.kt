@@ -21,9 +21,9 @@ object LocalBackup {
         return encrypted
     }
     suspend fun restoreAuthorized(db:LocalDatabase,file:ByteArray,password:CharArray,authority:ProtectedSessionAuthority,security:SecurityContext?,
-        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,security)):Int?{
+        delivery:ProfileContextDelivery?=ProfileSnapshots.context(authority,security),recoverMissing:Boolean=false):Int?{
         if(!permits(authority,security,delivery))return null
-        return try{restoreChecked(db,file,password){permits(authority,security,delivery)}}catch(_:RevokedBackup){null}
+        return try{restoreChecked(db,file,password,recoverMissing){permits(authority,security,delivery)}}catch(_:RevokedBackup){null}
     }
     private class RevokedBackup:IllegalStateException()
 
@@ -36,7 +36,7 @@ object LocalBackup {
         require(data.practicePreferences.all{it.profileId in ids})
         data.practicePreferences.forEach{ProfilePracticeRepository.checked(it)}
         require(data.spells.all{it.profileId in ids}&&PersonalSpellStore.validRows(data.spells))
-        require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)})
+        require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)&&validProfileHouse(it.house)})
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
             validId(it.id)&&it.profileId in ids&&it.simulated&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
         })
@@ -57,8 +57,8 @@ object LocalBackup {
         validate(data)
         fun arr(rows:List<JSONObject>)=JSONArray().apply{rows.forEach{put(it)}}
         return JSONObject().apply{
-            put("schema",9)
-            put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness)}))
+            put("schema",10)
+            put("profiles",arr(data.profiles.map{JSONObject().put("id",it.id).put("nickname",it.nickname).put("handedness",it.handedness).put("house",it.house)}))
             put("attempts",arr(data.attempts.map{JSONObject().put("id",it.id).put("profileId",it.profileId).put("gestureId",it.gestureId).put("accepted",it.accepted).put("simulated",it.simulated).put("createdAt",it.createdAt)}))
             put("favorites",arr(data.favorites.map{JSONObject().put("profileId",it.profileId).put("spellId",it.spellId)}))
             put("school",arr(data.school.map{JSONObject().put("profileId",it.profileId).put("lessonId",it.lessonId).put("rulesVersion",it.rulesVersion).put("completedAt",it.completedAt)}))
@@ -82,7 +82,7 @@ object LocalBackup {
         val text=Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
         val root=JSONObject(text)
         require(root.get("schema") is Int)
-        val version=root.getInt("schema");require(version in 1..9)
+        val version=root.getInt("schema");require(version in 1..10)
         val keys=setOf("schema","profiles","attempts","favorites")+(if(version>=2)setOf("school") else emptySet())+(if(version>=3)setOf("duels") else emptySet())+(if(version>=4)setOf("adventures") else emptySet())+(if(version>=5)setOf("games") else emptySet())+(if(version>=6)setOf("spells") else emptySet())+(if(version>=7)setOf("practicePreferences") else emptySet())
         require(root.keys().asSequence().toSet()==keys)
         fun <T> list(name:String,max:Int,read:(JSONObject)->T):List<T>{
@@ -90,7 +90,7 @@ object LocalBackup {
             return (0 until a.length()).map{read(a.getJSONObject(it))}
         }
         val data=BackupData(
-            list("profiles",100){fields(it,setOf("id","nickname","handedness"));ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"))},
+            list("profiles",100){fields(it,setOf("id","nickname","handedness")+(if(version>=10)setOf("house") else emptySet()));ProfileRow(it.getString("id"),it.getString("nickname"),it.getString("handedness"),if(version>=10)it.getString("house") else "")},
             list("attempts",10000){fields(it,setOf("id","profileId","gestureId"),longs=setOf("createdAt"),booleans=setOf("accepted","simulated"));PracticeRow(it.getString("id"),it.getString("profileId"),it.getString("gestureId"),it.getBoolean("accepted"),it.getBoolean("simulated"),it.getLong("createdAt"))},
             list("favorites",100*(CanonicalSpell62.SIZE+CanonicalSpell62.retiredIds.size)){fields(it,setOf("profileId","spellId"));FavoriteRow(it.getString("profileId"),it.getString("spellId"))},
             if(version>=2)list("school",2800){fields(it,setOf("profileId","lessonId"),ints=setOf("rulesVersion"),longs=setOf("completedAt"));SchoolCreditRow(it.getString("profileId"),it.getString("lessonId"),it.getInt("rulesVersion"),it.getLong("completedAt"))} else emptyList(),
@@ -114,14 +114,19 @@ object LocalBackup {
         return try{BackupCipher.encrypt(plain,password)}finally{plain.fill(0)}
     }
     /** Explicit merge: never overwrites a profile or progress. A collision aborts the whole import. */
-    suspend fun restore(db:LocalDatabase,file:ByteArray,password:CharArray):Int = restoreChecked(db,file,password){true}
-    private suspend fun restoreChecked(db:LocalDatabase,file:ByteArray,password:CharArray,authorized:()->Boolean):Int {
+    suspend fun restore(db:LocalDatabase,file:ByteArray,password:CharArray,recoverMissing:Boolean=false):Int = restoreChecked(db,file,password,recoverMissing){true}
+    private suspend fun restoreChecked(db:LocalDatabase,file:ByteArray,password:CharArray,recoverMissing:Boolean,authorized:()->Boolean):Int {
         if(!authorized())throw RevokedBackup()
         val plain=BackupCipher.decrypt(file,password)
         val data=try{decode(plain)}finally{plain.fill(0)}
         db.withTransaction {
             if(!authorized())throw RevokedBackup()
             val dao=db.dao()
+            if(recoverMissing){
+                recoverMissingRows(dao,data)
+                if(!authorized())throw RevokedBackup()
+                return@withTransaction
+            }
             require(data.profiles.none{row->dao.profiles().any{it.id==row.id}}){"Perfil já existe"}
             data.profiles.forEach{dao.createProfile(it)}
             data.attempts.forEach{dao.recordAttempt(it)}
@@ -138,5 +143,39 @@ object LocalBackup {
             if(!authorized())throw RevokedBackup()
         }
         return data.profiles.size
+    }
+
+    /** Explicit recovery mode: append missing records, reject conflicting values atomically. */
+    private suspend fun recoverMissingRows(dao:LocalDao,data:BackupData){
+        fun <T,K> missing(old:List<T>,incoming:List<T>,key:(T)->K,same:(T,T)->Boolean={a,b->a==b}):List<T>{
+            val existing=old.associateBy(key)
+            return incoming.filter{row->
+                val previous=existing[key(row)]
+                if(previous==null)true else {require(same(previous,row)){"Registro existente divergente"};false}
+            }
+        }
+        val old=BackupData(dao.profiles(),dao.allAttempts(),dao.allFavorites(),dao.allSchoolCredits(),dao.allDuels(),dao.allAdventures(),dao.allMiniGames(),dao.allPersonalSpells(),dao.allPracticePreferences())
+        val profiles=missing(old.profiles,data.profiles,{it.id})
+        val attempts=missing(old.attempts,data.attempts,{it.id})
+        val favorites=missing(old.favorites,data.favorites,{it.profileId to it.spellId})
+        val school=missing(old.school,data.school,{it.profileId to it.lessonId})
+        val duels=missing(old.duels,data.duels,{it.matchId}){a,b->a.copy(confirmedLocally=false)==b.copy(confirmedLocally=false)}.map{it.copy(confirmedLocally=false)}
+        val adventures=missing(old.adventures,data.adventures,{it.profileId to it.story})
+        val games=missing(old.games,data.games,{it.profileId to it.kind})
+        val spells=missing(old.spells,data.spells,{it.id})
+        val importedPrefs=data.practicePreferences.associateBy{it.profileId}
+        val incomingPrefs=data.practicePreferences+profiles.filter{it.id !in importedPrefs}.map{ProfilePracticeRepository.row(it.id,ProfilePracticePreferences())}
+        val preferences=missing(old.practicePreferences,incomingPrefs,{it.profileId})
+        validate(BackupData(old.profiles+profiles,old.attempts+attempts,old.favorites+favorites,old.school+school,
+            old.duels+duels,old.adventures+adventures,old.games+games,old.spells+spells,old.practicePreferences+preferences))
+        profiles.forEach{dao.createProfile(it)}
+        attempts.forEach{dao.recordAttempt(it)}
+        favorites.forEach{check(dao.addFavorite(it)!=-1L)}
+        school.forEach{dao.recordSchoolCredit(it)}
+        duels.forEach{dao.recordDuel(it)}
+        adventures.forEach{check(dao.importLegacyAdventure(it)!=-1L)}
+        games.forEach{dao.importMiniGame(it)}
+        spells.forEach{dao.insertPersonalSpell(it)}
+        preferences.forEach{check(dao.importPracticePreferences(it)!=-1L)}
     }
 }

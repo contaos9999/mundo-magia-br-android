@@ -1,14 +1,14 @@
 package br.com.mundomagia.domain
 
 enum class Sensitivity(val minConfidence: Double) { STANDARD(0.85), STRICT(0.90), VERY_STRICT(0.95) }
-data class LocalPreferences(val sound: Boolean = true, val sensitivity: Sensitivity = Sensitivity.STANDARD, val reducedMotion:Boolean = false) {
+data class LocalPreferences(val sound: Boolean = true, val sensitivity: Sensitivity = Sensitivity.STANDARD, val reducedMotion:Boolean = false, val narrationSound:Boolean = true, val spellSound:Boolean = true) {
     val language: String get() = "pt-BR"
 }
 object PreferencesSchema {
     const val VERSION = 1
-    fun decode(version: Int?, sound: Boolean?, sensitivity: String?, reducedMotion:Boolean?=null): LocalPreferences {
+    fun decode(version: Int?, sound: Boolean?, sensitivity: String?, reducedMotion:Boolean?=null, narrationSound:Boolean?=null, spellSound:Boolean?=null): LocalPreferences {
         require(version == null || version == 0 || version == VERSION) { "Versão de preferências incompatível" }
-        return LocalPreferences(sound ?: true, Sensitivity.entries.firstOrNull { it.name == sensitivity } ?: Sensitivity.STANDARD,reducedMotion?:false)
+        return LocalPreferences(sound ?: true, Sensitivity.entries.firstOrNull { it.name == sensitivity } ?: Sensitivity.STANDARD,reducedMotion?:false,narrationSound?:true,spellSound?:true)
     }
 }
 /** M12 -> M27. Canonical typed settings after the producer has decoded the

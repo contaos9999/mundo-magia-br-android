@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
     var reveal by remember{mutableStateOf(true)}
     var ready by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
-    var feedback by remember{mutableStateOf("Carregando desafios.")}
+    val feedbackNotice=remember{NoticeState("Carregando desafios.") };var feedback by feedbackNotice
     fun select(k:MiniGameKind){
         kind=k
         val row=records[k]
@@ -57,33 +57,36 @@ import kotlinx.coroutines.launch
         }
     }
     Text("Jogos de magia",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-    Text("Progresso por perfil. O desafio mestre desbloqueia ao concluir memória e quiz.")
-    for(k in MiniGameKind.entries){
+    MagicGuidance("Progresso por perfil. O desafio mestre desbloqueia ao concluir memória e quiz.")
+    MMBROptionGrid(MiniGameKind.entries.toList()) { k ->
         val unlocked=MiniGame.unlocked(k,records.mapValues{it.value.rounds})
         val label=when(k){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}
-        FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")})
+        FilterChip(selected=k==kind,onClick={onStart();select(k);feedback="Desafio selecionado."},enabled=ready&&!busy&&unlocked,label={Text(label+if(unlocked)"" else " (bloqueado)")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
-    Text("Rodadas concluídas: "+state.correct+"/3")
+    MMBRSectionCard("Progresso do desafio") { MagicProgressTrack("Rodadas concluídas: "+state.correct+"/3",state.correct,3) }
     if(!state.finished){
         if(kind==MiniGameKind.MEMORY){
             if(reveal){
                 val prompt="Memorize: "+game.sequence().mapNotNull{SpellBook.byId(it)?.name}.joinToString(" · ")
                 Text(prompt)
-                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(prompt)}){Text("Ouvir sequência")}
+                OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(prompt)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir sequência")}
             }
-            OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
-        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(game.question())}){Text("Ouvir pergunta")}}
+            OutlinedButton(enabled=ready&&!busy&&!state.paused,onClick={onStart();reveal=!reveal;game.resetInput()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(reveal)"Ocultar sequência e jogar" else "Rever sequência")}
+        }else{Text(game.question());OutlinedButton(enabled=ready&&!busy&&speech.ttsReady,onClick={speech.speakText(game.question())}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pergunta")}}
         val options=if(kind==MiniGameKind.MEMORY)listOf("lumos","nox","accio","reparo","protego","aguamenti") else game.sequence().sorted()
         fun submit(id:String,security:SecurityContext){
             if(!allowed(security)||busy||!ready||state.paused||state.finished||(kind==MiniGameKind.MEMORY&&reveal)||id !in options)return
             val old=state.round
             val ok=game.submitAuthorized(id,profile.id,authority,security) ?: return
-            val message=if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
+            val message=if(ok&&game.state.finished)"Desafio completo! Progresso salvo." else if(ok)"Resposta aceita." else "Tente novamente; nenhum ponto retirado."
             if(game.state.round!=old){reveal=true;persist(message,security)}else feedback=message
         }
-        for(id in options)OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id,authority.securityContext())}){Text(SpellBook.byId(id)?.name?:id)}
+        MMBROptionGrid((options).toList()) { id ->
+            OutlinedButton(enabled=ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),onClick={onStart();submit(id,authority.securityContext())}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(SpellBook.byId(id)?.name?:id)}
+        }
         VirtualSpellInputPanel(profile.id,kind.name+":"+state.round,options.toSet(),gestureEnabled&&ready&&!busy&&!state.paused&&(kind!=MiniGameKind.MEMORY||!reveal),stopEpoch,onStart,minimum,authority,speech,::submit)
-        OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}){Text(if(state.paused)"Retomar" else "Pausar")}
-    }else Text("Desafio completo! Progresso salvo.")
-    Text(feedback,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+        OutlinedButton(enabled=ready&&!busy,onClick={onStart();if(!allowed(authority.securityContext()))return@OutlinedButton;game.pause(!state.paused);persist(if(game.state.paused)"Pausa salva." else "Desafio retomado.")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(state.paused)"Retomar" else "Pausar")}
+    }else MMBRSectionCard("Desafio completo! Progresso salvo."){MagicAchievementSeal(true)}
+    NoticeText(feedback,revision=feedbackNotice.revision,persistent=busy||feedback=="Carregando desafios.")
+    if(!ready&&!busy&&feedback!="Carregando desafios.")MagicGuidance(feedback)
 }

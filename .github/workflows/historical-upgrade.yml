@@ -77,8 +77,10 @@ jobs:
         run: echo 'MMB_F06_EXACT_SEED=true' >> "$GITHUB_ENV"
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
           cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+      - name: Espelho do Maven Central
+        run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Recover exact canonical PIN native artifact without recompiling
@@ -120,11 +122,11 @@ jobs:
             if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
               offline=(--offline)
             fi
-            if ! (cd "$dir"; gradle "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
+            if ! (cd "$dir"; bash "$root/scripts/run_gradle_checked.sh" "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
               if [ "${#offline[@]}" -eq 1 ] &&
                  python3 "$root/scripts/historical_offline_recovery.py" "$log"; then
                 echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
-                (cd "$dir"; gradle "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+                (cd "$dir"; bash "$root/scripts/run_gradle_checked.sh" "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
               else
                 exit 1
               fi

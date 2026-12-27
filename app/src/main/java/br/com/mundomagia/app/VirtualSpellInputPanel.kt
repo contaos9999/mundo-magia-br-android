@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
         var context by remember { mutableStateOf<SecurityContext?>(null) }
         var guideId by remember { mutableStateOf<String?>(null) }
         var count by remember { mutableIntStateOf(0) }
-        var status by remember { mutableStateOf("") }
+        val statusNotice=remember { NoticeState("") };var status by statusNotice
         var recognizedId by remember { mutableStateOf<String?>(null) }
         var recognizedGeneration by remember { mutableStateOf<Int?>(null) }
         val currentEnabled by rememberUpdatedState(enabled)
@@ -59,14 +59,14 @@ import kotlinx.coroutines.delay
         }
         DisposableEffect(Unit) { onDispose { attempt?.cancel() } }
 
-        Text("Pronunciar o encantamento é opcional. Use o movimento para responder no jogo.")
-        if (confirmationBusy) Text("Aguarde o som terminar para executar outro gesto.")
+        MagicGuidance("Pronunciar o encantamento é opcional. Use o movimento para responder no jogo.")
+        if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
         val open = attempt
         if (open == null) {
             if (options.size <= 6) {
-                FilterChip(guideId == null, { guideId = null }, label = { Text("Bruxo avançado") })
-                for (id in options.sorted()) {
-                    FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) })
+                FilterChip(guideId == null, { guideId = null }, label = { Text("Bruxo avançado") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
+                MMBROptionGrid(options.sorted()) { id ->
+                    FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
                 }
             }
             OutlinedButton(enabled = enabled && !confirmationBusy, onClick = {
@@ -81,7 +81,7 @@ import kotlinx.coroutines.delay
                 } else null
                 context = original
                 status = if (attempt != null) "Faça os movimentos e finalize a sequência." else "Sessão indisponível."
-            }) { Text("Responder com gesto na tela") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Responder com gesto na tela") }
         } else {
             val guide = guideId?.let { CatalogueGuides.entries[it]?.getOrNull(count) }
             val active = enabled && context?.generation == stopEpoch
@@ -117,10 +117,10 @@ import kotlinx.coroutines.delay
                     }
                     onAnswer(result, original)
                 }
-            }) { Text("Finalizar sequência") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
-        if (status.isNotEmpty()) Text(status)
+        NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Faça os movimentos e finalize a sequência.")
         if(recognizedGeneration==stopEpoch)recognizedId?.let{CanonicalSpellVisualFeedback(it)}
     }
 }

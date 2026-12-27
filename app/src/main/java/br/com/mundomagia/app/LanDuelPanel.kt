@@ -54,12 +54,14 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     var sentTurn by remember{mutableIntStateOf(-1)}
     var mediaCue by remember{mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
     var mediaSecurity by remember{mutableStateOf<SecurityContext?>(null)}
-    var status by remember{mutableStateOf("Nenhuma partida Wi-Fi iniciada.")}
+    val statusNotice=remember{NoticeState("Nenhuma partida Wi-Fi iniciada.") };var status by statusNotice
     val epoch by rememberUpdatedState(stopEpoch)
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var scores by remember{mutableStateOf<List<LanPeerScore>>(emptyList())}
     var rankingError by remember{mutableStateOf(false)}
+    var archivedSnapshots by remember{mutableStateOf<List<String>>(emptyList())}
+    var archiveError by remember{mutableStateOf(false)}
     var refresh by remember{mutableIntStateOf(0)}
     LaunchedEffect(Unit){
         try{profiles=LocalDatabase.get(context).dao().profiles()}
@@ -67,8 +69,10 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         catch(_:Exception){rankingError=true}
     }
     LaunchedEffect(selected,refresh){
-        scores=emptyList();rankingError=false
+        scores=emptyList();rankingError=false;archivedSnapshots=emptyList();archiveError=false
         val id=selected?:return@LaunchedEffect
+        try{archivedSnapshots=withContext(Dispatchers.IO){PortableExperienceStore(context).read("lan/$id")?.let(PortableExperienceCodec::lan).orEmpty()}}
+        catch(e:CancellationException){throw e}catch(_:Exception){archiveError=true}
         try{scores=withContext(Dispatchers.IO){LanRankingVault(context,id).standings()}}
         catch(e:CancellationException){throw e}
         catch(_:Exception){rankingError=true}
@@ -108,7 +112,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
                 var created:LanDuelLink?=null
                 val gate=LanDuelSecurity(authority,issued,profile,bound,security,wifi::active)
                 val next=LanDuelLink(role,gate,{s->main.post{if(link===created&&gate.allowed()){state=s;invitation="";if(s.turn==0)refresh++}}},{message->main.post{
-                    if(link===created){status=message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){
+                    if(link===created){status=if(message.startsWith("Duelo concluído"))magicDuelOutcome(state?.outcome)?.let{"$it. $message"}?:message else message;if(message.startsWith("Partida encerrada")||message.startsWith("Duelo concluído")){
                         if(message.startsWith("Partida encerrada")){presentation.cancel();mediaCue=null;mediaSecurity=null}
                         authority.revoke(issued);grant=null;link=null;invitation="";refresh++
                     }}
@@ -135,14 +139,18 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")
-    Text("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
+    MagicGuidance("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
     if(link==null){
-        if(profiles.isEmpty())Text("Crie um perfil local antes de iniciar.")
-        for(profile in profiles)FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)})
-        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},enabled=!busy,visualTransformation=PasswordVisualTransformation())
-        Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}){Text("Criar partida Wi-Fi")}
-        OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3)
-        OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}){Text("Entrar na partida Wi-Fi")}
+        if(profiles.isEmpty())MagicGuidance("Crie seu perfil mágico antes de entrar na arena.")
+        MMBROptionGrid((profiles).toList()) { profile ->
+            FilterChip(selected=selected==profile.id,enabled=!busy,onClick={selected=profile.id},label={Text(profile.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        }
+        MMBRSectionCard("Autorização da partida") {
+        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável local")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+        }
+        Button(enabled=!busy&&selected!=null&&pin.length==6,onClick={begin(true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Criar partida Wi-Fi")}
+        OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite completo do anfitrião")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),maxLines=3, shape = MMBRControlShape)
+        OutlinedButton(enabled=!busy&&selected!=null&&pin.length==6&&entered.isNotBlank(),onClick={begin(false)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Entrar na partida Wi-Fi")}
     }
     val participant=link
     val participantGrant=grant
@@ -151,11 +159,11 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         val caster=ble.caster
         DisposableEffect(participant){onDispose{ble.disconnect()}}
         AccessibleSectionTitle("Varinha do jogador local")
-        Text("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
-        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}){Text("Buscar varinha Bluetooth")}
-        Text(ble.state)
-        ble.devices.forEach{device->OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}){Text(device.label)}}
-        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect){Text("Desconectar Bluetooth")}
+        MagicGuidance("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
+        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
+        MagicGuidance(ble.state)
+        MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
+        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
             val address=caster.wandAddress()
             val binding by produceState<WandBinding?>(null,participant,caster.connectionToken,address,profile){
@@ -164,10 +172,10 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
                     runCatching{WandBindingVault(context).read(address)}.getOrNull()?.takeIf{it.profileId==profile}
                 }
             }
-            if(binding==null)Text("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
+            if(binding==null)MagicGuidance("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
             else {
                 ParentPinPanel(caster,vault,participantGrant)
-                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe){Text("Habilitar movimentos")}
+                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar movimentos")}
                 val turn=state?.takeIf{it.turn%2==role&&sentTurn!=it.turn}?.turn
                 val wand=checkNotNull(binding)
                 key(participant,caster.connectionToken,wand.modelScope){
@@ -187,19 +195,28 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     }){cue->if(mediaCue==cue)mediaCue=null}
     if(invitation.isNotEmpty())SelectionContainer{Text(invitation)}
     state?.let{s->
-        Text("Jogador 1: "+s.first.life+" · Jogador 2: "+s.second.life+" · Turno "+s.turn)
-        Text(when(s.outcome){DuelOutcome.FIRST_WINS->"Jogador 1 venceu";DuelOutcome.SECOND_WINS->"Jogador 2 venceu";DuelOutcome.DRAW->"Empate";null->if(s.turn%2==role)"Seu turno" else "Turno do outro jogador"})
-        for(move in DuelMove.entries)OutlinedButton(enabled=link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn,onClick={
+        MagicArenaBoard("Jogador 1",s.first.life,s.first.shield,"Jogador 2",s.second.life,s.second.shield,
+            s.turn,magicDuelOutcome(s.outcome),if(s.turn%2==role)"Seu turno" else "Turno do outro jogador")
+        MMBROptionGrid(DuelMove.entries.toList()) { move -> OutlinedButton(enabled=link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn,onClick={
             if(session==epoch&&link?.submit(move)==true)sentTurn=s.turn
-        }){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}
+        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque virtual";DuelMove.DEFEND->"Defender";DuelMove.REST->"Recuperar energia"})}
+        }
     }
-    OutlinedButton(onClick={clear();status="Partida local encerrada."}){Text("Encerrar partida Wi-Fi")}
-    Text(status)
+    OutlinedButton(onClick={clear();status="Partida local encerrada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar partida Wi-Fi")}
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||invitation.isNotEmpty())
     if(selected!=null){
         AccessibleSectionTitle("Ranking privado deste perfil")
-        if(rankingError)Text("Histórico protegido indisponível; nenhuma pontuação presumida.")
-        else if(scores.isEmpty())Text("Nenhum resultado confirmado neste perfil.")
-        for(score in scores)Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints)
-        Text("Chaves e histórico permanecem neste aparelho e não são exportados no backup. Não é ranking global.")
+        if(rankingError)MagicGuidance("Histórico protegido indisponível; nenhuma pontuação presumida.")
+        else if(scores.isEmpty())MagicGuidance("Nenhum resultado confirmado neste perfil.")
+        MMBROptionGrid(scores.toList()) { score -> Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints) }
+        MagicGuidance("Chaves e recibos assinados ficam neste aparelho. Os resumos importados não adicionam pontos ao ranking atual.")
+        if(archiveError)MagicGuidance("Resumo histórico indisponível; dados preservados.")
+        if(archivedSnapshots.isNotEmpty())MMBRSectionCard("Histórico LAN importado — não competitivo"){
+            archivedSnapshots.forEach{snapshot->
+                val parts=snapshot.split(':')
+                Text("${parts[0]} partidas registradas · ${parts[1]} pontos próprios · ${parts[2]} pontos adversários")
+            }
+            MagicGuidance("Cada resumo é uma fotografia histórica; não some resumos nem use como resultado confirmado.")
+        }
     }
 }

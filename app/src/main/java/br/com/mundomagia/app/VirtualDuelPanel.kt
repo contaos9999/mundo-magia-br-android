@@ -22,7 +22,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     var state by remember(profile.id){mutableStateOf<DuelState?>(null)}
     var mediaCursor by remember(profile.id){mutableStateOf<OpenCasterDuelMediaCursor?>(null)}
     var mediaCue by remember(profile.id){mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
-    var message by remember(profile.id){mutableStateOf("Escolha o adversário virtual ou outro perfil neste aparelho.")}
+    val messageNotice=remember(profile.id){NoticeState("Escolha o adversário virtual ou outro perfil neste aparelho.") };var message by messageNotice
     val scope=rememberCoroutineScope()
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember(profile.id){mutableStateOf<Int?>(null)}
@@ -44,11 +44,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
-    AccessibleSectionTitle("V4.0 — Arena virtual",large=true)
-    Text("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
-    FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")})
-    for(p in profiles.filter{it.id!=profile.id})FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)})
-    if(opponent!="virtual-bot"&&game==null)OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para duelo de dois perfis")},visualTransformation=PasswordVisualTransformation(),enabled=!starting)
+    AccessibleSectionTitle("Arena de duelos virtuais",large=true)
+    MagicGuidance("Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
+    FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    MMBROptionGrid((profiles.filter{it.id!=profile.id}).toList()) { p ->
+        FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    if(opponent!="virtual-bot"&&game==null)OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para duelo de dois perfis")},visualTransformation=PasswordVisualTransformation(),enabled=!starting, shape = MMBRControlShape)
     Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
         val selected=opponent;val pass=pin.toCharArray();pin="";starting=true
         onStart();val security=authority.securityContext();val expected=security.generation;session=expected
@@ -67,19 +69,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Autorização indisponível."}
             finally{pass.fill('\u0000');starting=false}
         }
-    }){Text("Iniciar duelo")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
     state?.let{s->
-        Text(name(s.first.id)+": "+s.first.life+" de vida"+if(s.first.shield)" (escudo)" else "")
-        LinearProgressIndicator(progress={s.first.life/100f})
-        Text(name(s.second.id)+": "+s.second.life+" de vida"+if(s.second.shield)" (escudo)" else "")
-        LinearProgressIndicator(progress={s.second.life/100f})
+        MagicArenaBoard(name(s.first.id),s.first.life,s.first.shield,name(s.second.id),s.second.life,s.second.shield,
+            s.turn,magicDuelOutcome(s.outcome,name(s.first.id),name(s.second.id)),"Turno de "+name(game?.actor().orEmpty()))
         if(s.outcome==null){
-            Text("Turno de "+name(game?.actor().orEmpty()))
             if(handoff!=null&&acceptedTurn!=s.turn)Button(enabled=enabled&&!saving&&session==epoch,onClick={
                 val g=game?:return@Button
                 if(g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
-            }){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
-            for(move in DuelMove.entries)OutlinedButton(enabled=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn),onClick={
+            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
+            MMBROptionGrid(DuelMove.entries.toList()) { move -> OutlinedButton(enabled=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn),onClick={
                 val g=game?:return@OutlinedButton
                 if(session!=epoch||!g.isAuthorized(authority,gameContext))return@OutlinedButton
                 if(handoff!=null&&handoff?.consume(g,g.actor(),s.turn)!=true)return@OutlinedButton
@@ -101,11 +100,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                         catch(e:CancellationException){throw e}catch(_:Exception){message="Resultado não registrado ou já existente"}finally{saving=false}}
                     }
                 }
-            }){Text(when(move){DuelMove.ATTACK->"Ataque mágico virtual";DuelMove.DEFEND->"Escudo virtual";DuelMove.REST->"Recuperar energia"})}
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(move){DuelMove.ATTACK->"Ataque mágico virtual";DuelMove.DEFEND->"Escudo virtual";DuelMove.REST->"Recuperar energia"})}
+            }
         }
     }
-    OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}){Text("Encerrar duelo")}
-    Text(message)
+    OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar duelo")}
+    NoticeText(message,revision=messageNotice.revision,persistent=message=="Escolha o adversário virtual ou outro perfil neste aparelho.")
     OpenCasterDuelFeedback(mediaCue,gameContext,authority,motionAllowed,stillAllowed={
         session==epoch&&game?.isAuthorized(authority,gameContext)==true
     }){cue->if(mediaCue==cue)mediaCue=null}
@@ -113,9 +113,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     TvLanPanel(state,stopEpoch,activity,authority,pinVault)
     OptionalCastPanel(state,stopEpoch,activity,authority,pinVault)
     AccessibleSectionTitle("Ranking familiar confirmado neste aparelho",large=false)
-    for((id,score) in rankings.confirmed)Text(name(id)+": "+score+" pontos")
+    MMBROptionGrid(rankings.confirmed.toList()) { (id,score) -> Text(name(id)+": "+score+" pontos") }
     if (rankings.archived.isNotEmpty()) {
         AccessibleSectionTitle("Histórico de pontuação de duelos", large = false)
-        for ((id, score) in rankings.archived) Text(name(id)+": "+score+" pontos no histórico")
+        MMBROptionGrid(rankings.archived.toList()) { (id,score) -> Text(name(id)+": "+score+" pontos no histórico") }
     }
 }

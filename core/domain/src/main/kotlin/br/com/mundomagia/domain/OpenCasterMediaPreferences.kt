@@ -12,7 +12,7 @@ import java.security.MessageDigest
 class OpenCasterMediaPreferences(private val root: File) {
     enum class PatronusMode { NONE, RANDOM, FIXED }
     data class Value(
-        val spellVideos: Boolean = false,
+        val spellVideos: Boolean = true,
         val patronusMode: PatronusMode = PatronusMode.NONE,
         val patronusKey: String? = null,
         val mishapVideos: Boolean = false,
@@ -20,11 +20,16 @@ class OpenCasterMediaPreferences(private val root: File) {
         init { require(if (patronusMode == PatronusMode.FIXED) patronusKey?.matches(HEX) == true else patronusKey == null) }
     }
 
-    fun read(profileId: String?): Value = synchronized(LOCK) {
-        if (!validProfile(profileId) || !Files.isDirectory(root.toPath(), NOFOLLOW_LINKS)) return@synchronized Value()
-        val file = profileFile(checkNotNull(profileId))
-        runCatching {
-            require(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) && file.length() in 1L..256L)
+    fun read(profileId: String?): Value = if (!validProfile(profileId)) Value(spellVideos = false) else runCatching{readStored(profileId)?:Value()}.getOrDefault(Value(spellVideos = false))
+
+    /** Distinguish absent settings from an explicit default. Corrupt local data must not be replaced by import. */
+    fun readStored(profileId:String?):Value? = synchronized(LOCK) {
+        if(!validProfile(profileId))return@synchronized null
+        if(!Files.exists(root.toPath(),NOFOLLOW_LINKS))return@synchronized null
+        require(Files.isDirectory(root.toPath(),NOFOLLOW_LINKS))
+        val file=profileFile(checkNotNull(profileId))
+        if(!Files.exists(file.toPath(),NOFOLLOW_LINKS))return@synchronized null
+        require(Files.isRegularFile(file.toPath(),NOFOLLOW_LINKS) && file.length() in 1L..256L)
             val rows = file.readLines(Charsets.UTF_8)
             require(rows[1] in setOf("0", "1"))
             val mishaps = when {
@@ -32,8 +37,7 @@ class OpenCasterMediaPreferences(private val root: File) {
                 rows.size == 5 && rows[0] == "2" && rows[4] in setOf("0", "1") -> rows[4] == "1"
                 else -> error("Unsupported preference format")
             }
-            Value(rows[1] == "1", PatronusMode.valueOf(rows[2]), rows[3].takeUnless { it == "-" }, mishaps)
-        }.getOrDefault(Value())
+        Value(rows[1] == "1", PatronusMode.valueOf(rows[2]), rows[3].takeUnless { it == "-" }, mishaps)
     }
 
     /** Caller still owns session policy; a stale caller may not commit its pending preference. */

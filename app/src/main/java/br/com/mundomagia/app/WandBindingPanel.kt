@@ -21,7 +21,7 @@ import kotlinx.coroutines.*
     var pin by remember(connection){mutableStateOf("")}
     var ready by remember(connection){mutableStateOf(false)}
     var busy by remember(connection){mutableStateOf(false)}
-    var status by remember(connection){mutableStateOf("Carregando vínculo local.")}
+    val statusNotice=remember(connection){NoticeState("Carregando vínculo local.") };var status by statusNotice
     LaunchedEffect(connection){
         try{
             profiles=db.dao().profiles()
@@ -52,12 +52,16 @@ import kotlinx.coroutines.*
             finally{pass.fill('\u0000');busy=false}
         }
     }
+    MMBRSectionCard("Identificação do vínculo") {
     AccessibleSectionTitle("Vínculo da varinha ao jogador")
-    Text("Identificador local protegido; não comprova identidade criptográfica da varinha. Endereço variável pode exigir novo vínculo. Não concede autorização de comando.")
-    for(p in profiles)FilterChip(selected==p.id,onClick={selected=p.id},enabled=ready&&!busy&&!lab.capturing,label={Text(p.nickname)})
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para vínculo")},visualTransformation=PasswordVisualTransformation(),enabled=ready&&!busy&&!lab.capturing)
-    Button(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6&&binding==null,onClick={change(false)}){Text("Vincular varinha conectada")}
-    OutlinedButton(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6,onClick={change(true)}){Text("Revogar vínculo do perfil selecionado")}
-    Text(status)
+    MagicGuidance("Identificador local protegido; não comprova identidade criptográfica da varinha. Endereço variável pode exigir novo vínculo. Não concede autorização de comando.")
+    }
+    MMBROptionGrid((profiles).toList()) { p ->
+        FilterChip(selected==p.id,onClick={selected=p.id},enabled=ready&&!busy&&!lab.capturing,label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    }
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para vínculo")},visualTransformation=PasswordVisualTransformation(),enabled=ready&&!busy&&!lab.capturing, shape = MMBRControlShape)
+    Button(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6&&binding==null,onClick={change(false)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Vincular varinha conectada")}
+    OutlinedButton(enabled=ready&&!busy&&!lab.capturing&&selected!=null&&pin.length==6,onClick={change(true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar vínculo do perfil selecionado")}
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Varinha sem vínculo local reconhecido."||status=="Vínculo local registrado."||status=="Carregando vínculo local.")
     return binding?.takeIf{b->profiles.any{it.id==b.profileId}&&!busy}
 }

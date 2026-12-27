@@ -30,7 +30,8 @@ class AccessibleControlsTest {
             }
         }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading).and(hasText("Configurações locais"))).assertIsDisplayed()
-        compose.onNodeWithText("Parar tudo, inclusive programação").assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().assertHasClickAction()
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
         compose.runOnIdle{assertEquals(1,calls)}
     }
 
@@ -48,8 +49,12 @@ class AccessibleControlsTest {
                 }
             }
         }
-        compose.onNodeWithText("Som do simulador e narração local").performScrollTo()
+        compose.onNodeWithTag("localPreferenceNarration").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("localPreferenceSpellAudio").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Áudio geral").performScrollTo()
             .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertIsOff().performClick().assertIsOn()
+        compose.onNodeWithTag("localPreferenceNarration").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("localPreferenceSpellAudio").performScrollTo().assertIsEnabled()
         compose.onNodeWithText("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas")
             .performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick().assertIsOn()
         compose.onNodeWithText("Muito rigorosa").performScrollTo()
@@ -59,5 +64,23 @@ class AccessibleControlsTest {
             org.junit.Assert.assertTrue(value.value.reducedMotion)
             assertEquals(br.com.mundomagia.domain.Sensitivity.VERY_STRICT,value.value.sensitivity)
         }
+    }
+    @Test fun operationalCardsKeepIndependentActionsAtLargeFontScale(){
+        var calls=0
+        compose.setContent {
+            val density=LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density,2f)){
+                MaterialTheme {
+                    MMBROptionGrid(listOf("Ação disponível","Ação bloqueada")) { label ->
+                        androidx.compose.material3.Button(onClick={calls++},enabled=label=="Ação disponível") {
+                            androidx.compose.material3.Text(label)
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Ação disponível").assertIsDisplayed().assertHasClickAction().performClick()
+        compose.onNodeWithText("Ação bloqueada").assertIsNotEnabled()
+        compose.runOnIdle{assertEquals(1,calls)}
     }
 }

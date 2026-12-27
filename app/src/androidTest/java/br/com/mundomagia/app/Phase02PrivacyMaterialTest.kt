@@ -118,7 +118,10 @@ class Phase02PrivacyMaterialTest {
             try{
                 val json=JSONObject(plain.toString(Charsets.UTF_8))
                 assertEquals(setOf("schema","profiles","attempts","favorites","school","duels","adventures","games","spells","practicePreferences"),json.keys().asSequence().toSet())
-                assertEquals(setOf("id","nickname","handedness"),json.getJSONArray("profiles").getJSONObject(0).keys().asSequence().toSet())
+                assertEquals(10,json.getInt("schema"))
+                val exportedProfile=json.getJSONArray("profiles").getJSONObject(0)
+                assertEquals(setOf("id","nickname","handedness","house"),exportedProfile.keys().asSequence().toSet())
+                assertEquals("",exportedProfile.getString("house"))
                 assertFalse(json.toString().contains(canary))
                 assertFalse(json.toString().contains("\""+pin+"\""))
                 val diagnostic=DiagnosticEnvelope.encode(DiagnosticReport.create(DiagnosticMode.PHYSICAL_LAB,

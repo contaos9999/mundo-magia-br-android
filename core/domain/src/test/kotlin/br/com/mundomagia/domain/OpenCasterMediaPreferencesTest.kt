@@ -22,10 +22,11 @@ class OpenCasterMediaPreferencesTest {
         mapOf("lumos" to setOf("Lumos"), "expecto_patronum" to setOf("Expecto Patronum")))
     private fun fixed(media: OpenCasterMediaPack.Media) = OpenCasterMediaPreferences.Value(true,
         OpenCasterMediaPreferences.PatronusMode.FIXED, OpenCasterMediaPreferences.patronusKey(media))
-    @Test fun defaultsAreSilentAndProfilesStayIndependent() = temp { root ->
+    @Test fun defaultsEnableVideoAndProfilesStayIndependent() = temp { root ->
         val store = OpenCasterMediaPreferences(root)
         val defaults = OpenCasterMediaPreferences.Value()
-        assertEquals(defaults, store.read(null))
+        assertFalse(store.read(null).spellVideos)
+        assertTrue(defaults.spellVideos)
         assertEquals(defaults, store.read("ana"))
         assertTrue(store.save("ana", fixed(stag)))
         assertTrue(store.save("bia", fixed(otter)))
@@ -33,6 +34,8 @@ class OpenCasterMediaPreferencesTest {
         assertEquals(fixed(stag), reopened.read("ana"))
         assertEquals(fixed(otter), reopened.read("bia"))
         assertEquals(defaults, reopened.read("carla"))
+        assertTrue(store.save("carla", defaults.copy(spellVideos=false)))
+        assertFalse(reopened.read("carla").spellVideos)
         assertTrue(root.listFiles()!!.all { it.name.matches(Regex("[0-9a-f]{64}\\.prefs")) })
     }
     @Test fun revokedSaveKeepsPreviousPreferenceAndCleansTemporaryFile() = temp { root ->
@@ -51,7 +54,7 @@ class OpenCasterMediaPreferencesTest {
         val target = root.listFiles()!!.single()
         for (bad in listOf("2\n1\nFIXED\n${"a".repeat(64)}\n", "1\n1\nFIXED\n-\n", "1\n1\nRANDOM\n${"a".repeat(64)}\n", "x".repeat(257))) {
             target.writeText(bad)
-            assertEquals(OpenCasterMediaPreferences.Value(), store.read("ana"))
+            assertEquals(OpenCasterMediaPreferences.Value(spellVideos=false), store.read("ana"))
         }
         assertFails { store.save("", fixed(stag)) }
     }
@@ -62,15 +65,15 @@ class OpenCasterMediaPreferencesTest {
         val outside = File(root, "untouched").apply { writeText("sentinel") }
         Files.delete(target.toPath())
         Files.createSymbolicLink(target.toPath(), outside.toPath())
-        assertEquals(OpenCasterMediaPreferences.Value(), store.read("ana"))
+        assertEquals(OpenCasterMediaPreferences.Value(spellVideos=false), store.read("ana"))
         assertFails { store.save("ana", fixed(otter)) }
         assertEquals("sentinel", outside.readText())
     }
-    @Test fun automaticPresentationRequiresOptInAndMotionPolicy() {
+    @Test fun automaticPresentationRespectsOptOutAndMotionPolicy() {
         val lumos = asset("lumos_video_payoff.mp4")
         val c = catalog(lumos, stag)
         val disabled = OpenCasterMediaCatalog.Payoff(null, null)
-        assertEquals(disabled, OpenCasterMediaPreferences.presentation(c, "lumos", OpenCasterMediaPreferences.Value(), true))
+        assertEquals(disabled, OpenCasterMediaPreferences.presentation(c, "lumos", OpenCasterMediaPreferences.Value(spellVideos=false), true))
         assertEquals(disabled, OpenCasterMediaPreferences.presentation(c, "lumos", fixed(stag), false))
         assertEquals(lumos, OpenCasterMediaPreferences.presentation(c, "lumos", fixed(stag), true).video)
         assertNull(OpenCasterMediaPreferences.presentation(c, "lumos", fixed(stag), true).patronus)

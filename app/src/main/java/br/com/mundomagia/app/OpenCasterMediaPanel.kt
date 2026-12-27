@@ -6,6 +6,8 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -15,6 +17,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.platform.LocalConfiguration
+import android.media.MediaPlayer
+import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -37,6 +44,7 @@ internal fun OpenCasterMediaPanel(
     val context = LocalContext.current
     val root = storageRoot ?: File(context.noBackupFilesDir, "opencaster_media_v1")
     val pack = remember(root) { OpenCasterMediaPack(root) }
+    val bundledVideos = remember(context) { V3nSpellVideoLibrary(context) }
     val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
     val scope = rememberCoroutineScope()
     var installed by remember(pack) { mutableStateOf<OpenCasterMediaPack.Installed?>(null) }
@@ -50,7 +58,7 @@ internal fun OpenCasterMediaPanel(
     var importing by remember { mutableStateOf(false) }
     var operation by remember { mutableStateOf<Job?>(null) }
     var operationContext by remember { mutableStateOf<SecurityContext?>(null) }
-    var notice by remember { mutableStateOf("") }
+    val noticeState=remember{NoticeState("")};var notice by noticeState
     val progress = remember { AtomicLong(0L) }
     var processed by remember { mutableLongStateOf(0L) }
     var spellFilter by remember(initialSpellId) { mutableStateOf(initialSpellId) }
@@ -60,7 +68,7 @@ internal fun OpenCasterMediaPanel(
     var preview by remember { mutableStateOf<MediaPreviewRequest?>(null) }
     val currentMotion by rememberUpdatedState(motionAllowed)
     val index = remember(installed, names) { installed?.let { OpenCasterMediaCatalog(it, names) } }
-    val preferenceStore = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val preferenceStore = remember(context) { ExperienceMediaPreferences(context) }
     var profilePreference by remember(profileId, stopEpoch) { mutableStateOf<OpenCasterMediaPreferences.Value?>(null) }
 
     fun local(security: SecurityContext?) = authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY
@@ -200,19 +208,19 @@ internal fun OpenCasterMediaPanel(
     AccessibleSectionTitle("Central Multimídia Magic Caster", large = true)
     spellFilter?.let { id ->
         Text("Mídias do verbete: " + id.replace('_', ' '))
-        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }) { Text("Mostrar biblioteca completa") }
+        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Mostrar biblioteca completa") }
     }
-    Text("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
-    Text("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
+    MagicGuidance("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
+    MagicGuidance("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
     diagnostics?.let { info ->
         Text("Armazenamento livre: " + info.freeBytes / (1024L * 1024L) + " MiB")
         Text("Mídias locais: " + info.presentBytes / (1024L * 1024L) + " MiB; ausentes: " + info.missing + "; inválidas por estrutura/tamanho: " + info.invalid)
         if (info.state == OpenCasterLibraryMaintenance.State.MANIFEST_INVALID || info.state == OpenCasterLibraryMaintenance.State.INCOMPLETE)
-            Text("Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
+            MagicGuidance("Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
     }
     if (loading) Text("Consultando biblioteca local…")
     else {
-        if (installed == null) Text("Nenhum pacote adicional disponível.")
+        if (installed == null) MagicGuidance("Nenhum pacote adicional disponível.")
         val canSelect = !busy && preview == null && speech?.speaking != true && pickerRequest == null
         AccessibleCheckbox("Tenho autorização de uso dos arquivos que vou importar", authorized, canSelect, { authorized = it })
         if (installed == null) OutlinedButton(
@@ -221,7 +229,7 @@ internal fun OpenCasterMediaPanel(
             onClick = {
                 pickerRequest = MediaImportRequest(false, authority.securityContext().profileId)
                 picker.launch(arrayOf("application/zip", "application/octet-stream"))
-            },
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
         ) { Text("Importar ZIP autorizado") }
         OutlinedButton(
             enabled = authorized && canSelect,
@@ -229,18 +237,18 @@ internal fun OpenCasterMediaPanel(
             onClick = {
                 pickerRequest = MediaImportRequest(true, authority.securityContext().profileId)
                 picker.launch(arrayOf("application/zip", "application/octet-stream"))
-            },
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
         ) { Text("Reparar biblioteca com ZIP autorizado") }
-        Text("A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
+        MagicGuidance("A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
     }
-    OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }) { Text("Atualizar biblioteca") }
+    OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Atualizar biblioteca") }
     if (importing) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         Text("Processados: " + processed / (1024L * 1024L) + " MiB (leitura e extração).")
     }
-    if (busy) OutlinedButton(onClick = { operation?.cancel() }) { Text("Cancelar operação multimídia") }
-    if (notice.isNotEmpty()) Text(notice)
-    if (!motionAllowed) Text("Movimento reduzido: prévias de vídeo desativadas.")
+    if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Cancelar operação multimídia") }
+    if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing)
+    if (!motionAllowed) MagicGuidance("Movimento reduzido: prévias de vídeo desativadas.")
     preview?.let { request ->
         key(request) {
             Text("Demonstração: " + request.media.subject.replace('_', ' '))
@@ -248,20 +256,50 @@ internal fun OpenCasterMediaPanel(
                 preview = null
                 notice = message
             }
-            OutlinedButton(onClick = { preview = null; notice = "Demonstração encerrada." }) { Text("Parar vídeo") }
+            OutlinedButton(onClick = { preview = null; notice = "Demonstração encerrada." }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar vídeo") }
         }
     }
     if (speech?.supplementalPreviewActive == true) {
-        Text(speech.status)
-        OutlinedButton(onClick = { speech.stop(); notice = "Áudio complementar encerrado." }) { Text("Parar áudio complementar") }
+        MagicGuidance(speech.status)
+        OutlinedButton(onClick = { speech.stop(); notice = "Áudio complementar encerrado." }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar áudio complementar") }
+    }
+    profilePreference?.let { p ->
+        AccessibleCheckbox("Vídeos de execução após gesto correto", p.spellVideos, !busy,
+            { savePreference(p.copy(spellVideos = it)) })
+    }
+    Text("Animações integradas: " + V3nSpellVideoCatalogue.entries.size)
+    var builtinOffset by remember(spellFilter) { mutableIntStateOf(0) }
+    val builtinEntries = remember(spellFilter) {
+        V3nSpellVideoCatalogue.entries.filter { spellFilter == null || it.spellId == spellFilter }
+    }
+    MMBROptionGrid(builtinEntries.drop(builtinOffset).take(8)) { entry ->
+        val name = CanonicalSpell62.find(entry.spellId)?.spell?.name ?: entry.spellId
+        OutlinedButton(enabled = motionAllowed && !busy && preview == null && speech?.speaking != true,
+            onClick = {
+                val security = authority.securityContext()
+                if (local(security)) {
+                    busy = true
+                    operationContext = security
+                    operation = scope.launch {
+                        try {
+                            val media = withContext(Dispatchers.IO) { bundledVideos.resolve(entry.spellId) }
+                            if (media != null && local(security) && currentMotion && speech?.speaking != true)
+                                preview = MediaPreviewRequest(media, security)
+                            else notice = "Animação indisponível no contexto atual."
+                        } finally { busy = false; operationContext = null; operation = null }
+                    }
+                }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver " + name) }
+    }
+    if (builtinEntries.size > 8) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = builtinOffset > 0, onClick = { builtinOffset -= 8 }) { Text("Anteriores") }
+        OutlinedButton(enabled = builtinOffset + 8 < builtinEntries.size, onClick = { builtinOffset += 8 }) { Text("Próximas") }
     }
     index?.let { catalog ->
         val preference = profilePreference
-        if (profileId == null) Text("Selecione um perfil para personalizar vídeos e Patronos.")
-        else if (preference == null) Text("Consultando preferências deste perfil.")
+        if (profileId == null) MagicGuidance("Selecione um perfil para personalizar vídeos e Patronos.")
+        else if (preference == null) MagicGuidance("Consultando preferências deste perfil.")
         else {
-            AccessibleCheckbox("Vídeos opcionais após confirmação sonora", preference.spellVideos, !busy,
-                { savePreference(preference.copy(spellVideos = it)) })
             AccessibleCheckbox("Vídeos opcionais de tentativas rejeitadas no treino", preference.mishapVideos, !busy,
                 { savePreference(preference.copy(mishapVideos = it)) })
             val selected = catalog.patronuses.singleOrNull { OpenCasterMediaPreferences.patronusKey(it) == preference.patronusKey }
@@ -272,20 +310,20 @@ internal fun OpenCasterMediaPanel(
             })
             OutlinedButton(enabled = !busy, onClick = {
                 savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.NONE, patronusKey = null))
-            }) { Text("Sem Patrono adicional") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Sem Patrono adicional") }
             OutlinedButton(enabled = !busy && catalog.patronuses.isNotEmpty(), onClick = {
                 savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.RANDOM, patronusKey = null))
-            }) { Text("Patrono aleatório") }
+            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Patrono aleatório") }
         }
         Text("Arquivos audiovisuais disponíveis: " + catalog.items.size)
         Text("Patronos com identificação inequívoca: " + catalog.patronuses.size)
-        Text("A presença no catálogo não comprova decodificação em todos os dispositivos.")
-        FilterChip(selected = category == null, onClick = { category = null; offset = 0 }, label = { Text("Todos") })
-        for (kind in OpenCasterMediaPack.Kind.entries) {
+        MagicGuidance("A presença no catálogo não comprova decodificação em todos os dispositivos.")
+        FilterChip(selected = category == null, onClick = { category = null; offset = 0 }, label = { Text("Todos") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        MMBROptionGrid(OpenCasterMediaPack.Kind.entries.filter { catalog.count(it)>0 }) { kind ->
             if (catalog.count(kind) > 0) FilterChip(
                 selected = category == kind,
                 onClick = { category = kind; offset = 0 },
-                label = { Text(mediaKindTitle(kind) + " (" + catalog.count(kind) + ")") },
+                label = { Text(mediaKindTitle(kind) + " (" + catalog.count(kind) + ")") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
             )
         }
         OutlinedTextField(
@@ -293,34 +331,34 @@ internal fun OpenCasterMediaPanel(
             onValueChange = { query = it.take(128); offset = 0 },
             label = { Text("Buscar mídia") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth(), shape = MMBRControlShape
         )
         val page = remember(catalog, category, query, offset, spellFilter) {
             spellFilter?.let { catalog.browseSpell(it, category, query, offset, 20) }
                 ?: catalog.browse(category, query, offset, 20)
         }
         Text("Resultados: " + page.total)
-        page.items.forEach { item ->
+        MMBROptionGrid(page.items.toList()) { item ->
             val title = item.media.subject.replace('_', ' ')
             Text(title + " · " + mediaKindTitle(item.media.kind))
             item.spellId?.let { Text("Feitiço canônico: " + it) }
             if (item.media.file.extension == "mp4") {
                 OutlinedButton(enabled = motionAllowed && !busy && preview == null && speech?.speaking != true,
-                    onClick = { startPreview(item.media) }) { Text("Ver " + title) }
+                    onClick = { startPreview(item.media) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver " + title) }
             } else if (item.media.file.extension == "mp3" && speech != null) {
                 OutlinedButton(enabled = speech.spellAudioEnabled && !speech.speaking && !busy && preview == null,
-                    onClick = { startPreview(item.media) }) { Text("Ouvir " + title) }
+                    onClick = { startPreview(item.media) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ouvir " + title) }
             }
             if (preference != null && item.media.kind == OpenCasterMediaPack.Kind.PATRONUS && item.media in catalog.patronuses) {
                 OutlinedButton(enabled = !busy, onClick = {
                     savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.FIXED,
                         patronusKey = OpenCasterMediaPreferences.patronusKey(item.media)))
-                }) { Text("Escolher " + title + " como Patrono") }
+                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Escolher " + title + " como Patrono") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = offset > 0, onClick = { offset = (offset - 20).coerceAtLeast(0) }) { Text("Anterior") }
-            OutlinedButton(enabled = offset + 20 < page.total, onClick = { offset += 20 }) { Text("Próxima") }
+            OutlinedButton(enabled = offset > 0, onClick = { offset = (offset - 20).coerceAtLeast(0) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Anterior") }
+            OutlinedButton(enabled = offset + 20 < page.total, onClick = { offset += 20 }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Próxima") }
         }
     }
 }
@@ -353,6 +391,8 @@ private fun MutedMediaPreview(
     heightDp: Int = 220,
     priority: OpenCasterVideoArbiter.Priority = OpenCasterVideoArbiter.Priority.PREVIEW,
     stillAllowed: () -> Boolean = { true },
+    avGate: SpellAvStartGate? = null,
+    traceSerial: Long? = null,
     onFinish: (String, Boolean) -> Unit,
 ) {
     val context = LocalContext.current
@@ -396,9 +436,15 @@ private fun MutedMediaPreview(
                     try {
                         player.setVolume(0f, 0f)
                         player.isLooping = false
-                        view.start()
+                        val startVideo:()->Unit = { if(live()) { try { view.start() } catch (_:RuntimeException) { finish("Vídeo indisponível.") } } else finish("Demonstração revogada.") }
+                        if(avGate!=null) avGate.videoReady(startVideo) else startVideo()
                     } catch (_: RuntimeException) { finish("Vídeo indisponível.") }
                 } else finish("Demonstração revogada.")
+            }
+            view.setOnInfoListener { _, what, _ ->
+                if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && traceSerial!=null)
+                    Log.i("MMBR_AV", "serial=$traceSerial video_render_ms=${SystemClock.elapsedRealtime()}")
+                false
             }
             view.setOnCompletionListener { finish("Demonstração concluída.", true) }
             view.setOnErrorListener { _, _, _ -> finish("Vídeo incompatível ou indisponível."); true }
@@ -410,6 +456,7 @@ private fun MutedMediaPreview(
         onDispose {
             ended.set(true)
             owner.lifecycle.removeObserver(observer)
+            view.setOnInfoListener(null)
             view.setOnPreparedListener(null)
             view.setOnCompletionListener(null)
             view.setOnErrorListener(null)
@@ -432,14 +479,14 @@ private fun MutedMediaPreview(
     )
 }
 
-/** Optional, silent feedback derived only from a started canonical confirmation.
- * Verification runs after audio starts, never on the recognition or audio-start path. */
+/** Silent visual feedback derived from an accepted canonical receipt, independent of audio availability. */
 @Composable
 internal fun OpenCasterAutomaticFeedback(
     cue: OptionalSpellVisualCue?,
     authority: ProtectedSessionAuthority,
     motionAllowed: Boolean,
     onDismiss: (Long) -> Unit,
+    onEmergencyStop: () -> Unit,
 ) {
     if (cue == null) return
     val dismiss by rememberUpdatedState(onDismiss)
@@ -451,33 +498,63 @@ internal fun OpenCasterAutomaticFeedback(
     }
     val context = LocalContext.current
     val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
-    val store = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val store = remember(context) { ExperienceMediaPreferences(context) }
     val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
     var queue by remember(cue.serial) { mutableStateOf<List<OpenCasterMediaPack.Media>>(emptyList()) }
     var position by remember(cue.serial) { mutableIntStateOf(0) }
+    var fallback by remember(cue.serial) { mutableStateOf<OpenCasterMediaPack.Media?>(null) }
+    var unavailable by remember(cue.serial) { mutableStateOf(false) }
     fun live() = motion && runCatching { cue.stillLive() }.getOrDefault(false) &&
         authority.decisionForLocalContext(cue.security) == PolicyDecision.LOCAL_ONLY
     LaunchedEffect(cue.serial) {
         if (!live()) { dismiss(cue.serial); return@LaunchedEffect }
         val selected = withContext(Dispatchers.IO) {
             val preference = store.read(profile)
-            if (!preference.spellVideos) return@withContext emptyList()
-            val installed = pack.installed() ?: return@withContext emptyList()
-            val catalog = OpenCasterMediaCatalog(installed, names)
-            val randomIndex = if (catalog.patronuses.isEmpty()) -1 else kotlin.random.Random.nextInt(catalog.patronuses.size)
-            val plan = OpenCasterMediaPreferences.presentation(catalog, cue.spellId, preference, true, randomIndex)
-            listOfNotNull(plan.video, plan.patronus).filter(pack::verify)
+            if (!preference.spellVideos) return@withContext Triple(emptyList<OpenCasterMediaPack.Media>(), null, false)
+            val plan = pack.installed()?.let {
+                val catalog = OpenCasterMediaCatalog(it, names)
+                val randomIndex = if (catalog.patronuses.isEmpty()) -1 else kotlin.random.Random.nextInt(catalog.patronuses.size)
+                OpenCasterMediaPreferences.presentation(catalog, cue.spellId, preference, true, randomIndex)
+            }
+            val bundled = V3nSpellVideoLibrary(context).resolve(cue.spellId)
+            val external = plan?.video?.takeIf(pack::verify)?.takeUnless { cue.avGate!=null }
+            Triple(listOfNotNull(external ?: bundled, plan?.patronus?.takeIf(pack::verify)), bundled?.takeIf { external != null && it.sha256 != external.sha256 }, true)
         }
-        if (!live() || selected.isEmpty()) dismiss(cue.serial) else queue = selected
+        if (!live() || !selected.third) dismiss(cue.serial) else {
+            queue=selected.first; fallback=selected.second
+            if(queue.isEmpty()) unavailable=true
+        }
     }
-    val item = queue.getOrNull(position) ?: return
-    key(cue.serial, item.member) {
-        Text("Apresentação opcional: " + item.subject.replace('_', ' '))
-        MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
-            heightDp = 140, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }) { _, completed ->
-            if (completed && live() && position + 1 < queue.size) position++ else dismiss(cue.serial)
+    val item = queue.getOrNull(position)
+    if(item==null && !unavailable)return
+    val configuration=LocalConfiguration.current
+    val cinematicHeight=minOf((configuration.screenWidthDp*.88f).toInt(),(configuration.screenHeightDp*.48f).toInt()).coerceAtLeast(120)
+    key(cue.serial, item?.member ?: "unavailable") {
+        Dialog(onDismissRequest = { dismiss(cue.serial) }, properties=DialogProperties(usePlatformDefaultWidth=false)) {
+            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(.94f)) {
+                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick=onEmergencyStop, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
+                        colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error, contentColor=MaterialTheme.colorScheme.onError)) { Text("Parar tudo") }
+                    val spellName = CanonicalSpell62.find(cue.spellId)?.spell?.name ?: cue.spellId
+                    Text("Feitiço reconhecido: " + spellName, style = MaterialTheme.typography.titleMedium)
+                    if(unavailable) Text("Vídeo indisponível. O feitiço foi reconhecido.")
+                    else if(item!=null) MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
+                        heightDp = cinematicHeight, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }, avGate = cue.avGate, traceSerial = cue.serial) { message, completed ->
+                        if (!live()) dismiss(cue.serial)
+                        else if (completed && position + 1 < queue.size) position++
+                        else if (completed) dismiss(cue.serial)
+                        else if (position==0 && fallback!=null && message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) {
+                            val replacement=checkNotNull(fallback)
+                            fallback=null
+                            queue=listOf(replacement)+queue.drop(1)
+                        } else if (message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) unavailable=true
+                        else dismiss(cue.serial)
+                    }
+                    OutlinedButton(onClick = { dismiss(cue.serial) }, shape = MMBRControlShape,
+                        colors = MMBRSecondaryColors()) { Text("Dispensar vídeo") }
+                }
+            }
         }
-        OutlinedButton(onClick = { dismiss(cue.serial) }) { Text("Dispensar vídeo") }
     }
 }
 
@@ -507,7 +584,7 @@ internal fun OpenCasterDuelFeedback(
         runCatching { permission() }.getOrDefault(false)
     val context = LocalContext.current
     val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
-    val store = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val store = remember(context) { ExperienceMediaPreferences(context) }
     val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
     var media by remember(cue, security) { mutableStateOf<OpenCasterMediaPack.Media?>(null) }
     LaunchedEffect(cue, security) {
@@ -525,7 +602,7 @@ internal fun OpenCasterDuelFeedback(
         Text("Apresentação opcional do duelo")
         MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
             heightDp = 140, priority = OpenCasterVideoArbiter.Priority.DUEL, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
-        OutlinedButton(onClick = { dismiss(cue) }) { Text("Dispensar vídeo do duelo") }
+        OutlinedButton(onClick = { dismiss(cue) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Dispensar vídeo do duelo") }
     }
 }
 
@@ -549,7 +626,7 @@ internal fun OpenCasterPracticeMishapFeedback(
         runCatching { permission() }.getOrDefault(false)
     val context = LocalContext.current
     val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
-    val store = remember(context) { OpenCasterMediaPreferences(File(context.noBackupFilesDir, "opencaster_media_preferences_v1")) }
+    val store = remember(context) { ExperienceMediaPreferences(context) }
     val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
     var media by remember(cue, security) { mutableStateOf<OpenCasterMediaPack.Media?>(null) }
     LaunchedEffect(cue, security) {
@@ -568,6 +645,6 @@ internal fun OpenCasterPracticeMishapFeedback(
         Text("Tentativa não aceita. Vídeo opcional, sem avanço.")
         MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
             heightDp = 140, priority = OpenCasterVideoArbiter.Priority.PREVIEW, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
-        OutlinedButton(onClick = { dismiss(cue) }) { Text("Dispensar vídeo da tentativa") }
+        OutlinedButton(onClick = { dismiss(cue) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Dispensar vídeo da tentativa") }
     }
 }

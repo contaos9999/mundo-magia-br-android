@@ -32,7 +32,7 @@ class LocalGestureContinuationJourneyTest {
             }
         }}}
         fun start()=journey.click("Responder com gesto na tela")
-        fun finish(){journey.stroke(true);journey.click("Finalizar sequência")}
+        fun finish(){journey.stroke(true);journey.click("Finalizar sequência");journey.acknowledge("Gesto reconhecido.")}
         start();finish()
         compose.runOnIdle{assertEquals(1,stops);assertEquals(1,answers)}
         start()

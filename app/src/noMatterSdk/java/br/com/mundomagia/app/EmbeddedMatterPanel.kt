@@ -12,5 +12,5 @@ internal fun EmbeddedMatterPanel(
     stopEpoch: Int,
     stopAll: () -> Unit,
 ) {
-    Text("Controlador Matter no Android disponível na compilação com SDK nativo.")
+    MMBRSectionCard("Disponibilidade do SDK") { MagicGuidance("O controlador Matter exige uma versão do aplicativo com o SDK nativo. Nenhum comando será enviado por esta opção.") }
 }

@@ -23,10 +23,10 @@ import br.com.mundomagia.domain.*
     val secondary=MaterialTheme.colorScheme.secondary
     val seq=record.steps
     Column(Modifier.fillMaxWidth().testTag("canonical-feedback-"+id)){
-        Text("Identificação virtual: "+record.spell.name,style=MaterialTheme.typography.titleMedium)
-        Text(policy.visualFeedback)
+        MMBRSectionCard("Resultado do reconhecimento") { Text("Identificação virtual: "+record.spell.name,style=MaterialTheme.typography.titleMedium) }
+        MagicGuidance(policy.visualFeedback)
         if(policy.restrictedFiction){
-            Text("Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.")
+            MagicGuidance("Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.")
             return@Column
         }
         Canvas(Modifier.fillMaxWidth().height(116.dp).semantics{

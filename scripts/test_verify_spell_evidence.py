@@ -1,5 +1,5 @@
 import unittest
-from verify_spell_evidence import CLASS, METHOD, PAIR, TAG, verify_spell_logs, trusted_ids
+from verify_spell_evidence import CLASS, METHOD, PAIR, PAIRS, TAG, V3U_PAIR, pair_for, verify_spell_logs, trusted_ids
 from pathlib import Path
 import tempfile
 
@@ -41,6 +41,19 @@ class SpellEvidenceTest(unittest.TestCase):
                         metrics.replace(b"median_ms=20.0", b"median_ms=21.0"), metrics.replace(b"physical_claim=false",b"physical_claim=true"),
                         metrics.replace(b"start_request_proxy count=62", b"start_request_proxy count=61")):
             with self.assertRaises(ValueError): verify_spell_logs(raw, altered, IDS)
+
+    def test_serial_pair_line_is_bound_to_the_exact_identity(self):
+        raw, metrics = fixture()
+        (identity,) = PAIRS
+        self.assertEqual(V3U_PAIR, pair_for(*identity))
+        for index in range(3):
+            other = tuple("0" * 40 if i == index else value for i, value in enumerate(identity))
+            self.assertEqual(PAIR, pair_for(*other))
+        queued = metrics.replace(PAIR.encode(), V3U_PAIR.encode())
+        self.assertEqual(62, verify_spell_logs(raw, queued, IDS, V3U_PAIR)["count"])
+        for logs, pair in ((queued, PAIR), (metrics, V3U_PAIR)):
+            with self.assertRaisesRegex(ValueError, "serial playback"):
+                verify_spell_logs(raw, logs, IDS, pair)
 
     def test_consistent_but_slow_observations_fail(self):
         raw, metrics = fixture()
