@@ -1,6 +1,6 @@
 # Política de liberação proporcional ao risco
 
-**Situação:** aprovada pelo titular em 26/12/2026; **em implantação**. Passa a ser canônica quando o fluxo novo estiver na `main` e as regras de proteção apontarem para ele.
+**Situação:** aprovada pelo titular em 26/12/2026 e **canônica**: o fluxo está na `main` e a proteção do ramo exige o check `gate`.
 
 ## 1. Determinação do titular
 

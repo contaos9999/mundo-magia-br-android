@@ -18,6 +18,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -113,6 +116,16 @@ private fun RestorationFeatureCard(
             )
         )
 
+        if (feature.id == "ABOUT") {
+            // Information mark; the title below carries the accessible name.
+            Box(
+                Modifier.align(Alignment.Center).size(56.dp).clearAndSetSemantics { }
+                    .background(Color(0xCC07152C), CircleShape)
+                    .border(2.dp, Color(0xFFE2C17F), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Text("i", fontSize = 30.sp, color = Color(0xFFE2C17F)) }
+        }
+
         Text(
             text = feature.title,
             style = MaterialTheme.typography.titleLarge,
@@ -138,7 +151,8 @@ RestorationFeature("WAND", "Dispositivos", "wand"),
 RestorationFeature("HOME", "Casa encantada", "home"),
 RestorationFeature("TV", "Televisões", "tv"),
 RestorationFeature("VISUAL", "Efeitos e realidade aumentada", "visual"),
-RestorationFeature("SETTINGS", "Configurações", "settings"))
+RestorationFeature("SETTINGS", "Configurações", "settings"),
+RestorationFeature("ABOUT", "Sobre", "about"))
 
 internal fun restorationSubFeatures(category: String): List<RestorationFeature> = when(category) {
     "training" -> listOf(RestorationFeature("gesture", "Prática gestual", "gesture"),
