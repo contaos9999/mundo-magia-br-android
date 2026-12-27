@@ -38,6 +38,7 @@ private enum class MagicSection(val title: String) {
     TV("Televisões"),
     VISUAL("Efeitos e realidade aumentada"),
     SETTINGS("Configurações e diagnóstico"),
+    ABOUT("Sobre o criador"),
 }
 
 class MainActivity: androidx.fragment.app.FragmentActivity() {
@@ -252,7 +253,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 if (current != null && subFeatures.isNotEmpty() && selectedFeature == null) {
                                     RestorationFeatureGrid(subFeatures, ::openFeature)
                                 } else MMBROperationalFrame(
-                                    enabled = current != null && category != "book" &&
+                                    enabled = current != null && category != "book" && current != MagicSection.ABOUT &&
                                         featureId !in setOf("my_profile", "companion", "personal_spells")
                                 ) {
                                 when (current) {
@@ -266,6 +267,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                             }
                                         }
                                     }
+                                    MagicSection.ABOUT -> AboutCreatorScreen(featurePolicy().motion)
                                     MagicSection.WAND -> {
                                         if (featureId == "wand_control") {
                                         Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
