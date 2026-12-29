@@ -22,13 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
 @Composable fun AccessibleSectionTitle(label:String,large:Boolean=true){
-    Row(verticalAlignment=Alignment.CenterVertically){
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
         Canvas(Modifier.size(18.dp)){
             val c=Color(0xFFE7C77F);val w=size.width;val h=size.height
             drawLine(c,Offset(w*.5f,h*.08f),Offset(w*.5f,h*.92f),strokeWidth=w*.12f)
             drawLine(c,Offset(w*.08f,h*.5f),Offset(w*.92f,h*.5f),strokeWidth=w*.12f)
         }
-        Text(label,modifier=Modifier.weight(1f).semantics{heading()},color=Color(0xFFF5D99B),style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+        Text(label,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.weight(1f,fill=false).semantics{heading()},color=Color(0xFFF5D99B),style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
     }
 }
 /** Compact, always reachable stop. No confirmation, PIN or delayed action. */

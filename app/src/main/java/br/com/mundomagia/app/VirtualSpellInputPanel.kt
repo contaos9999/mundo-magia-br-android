@@ -57,7 +57,7 @@ import br.com.mundomagia.domain.*
         }
         DisposableEffect(Unit) { onDispose { attempt?.cancel() } }
 
-        MagicGuidance("Faça a magia passando o dedo na tela.")
+        if (attempt == null) MagicGuidance("Faça a magia passando o dedo na tela.")
         if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
         val open = attempt
         if (open == null) {
@@ -90,8 +90,11 @@ import br.com.mundomagia.domain.*
             TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque no botão para tentar de novo." }
             open.formed()?.let { id -> if (options.size > 6) MagicGuidance("Você já formou " + SpellBook.byId(id)?.name + "! Finalize ou continue.") }
             if (guideId == null && moves.isNotEmpty()) {
-                AccessibleSectionTitle("Escolha o movimento", large = false)
-                PersonalGestureGrid(picked, active, moves) { picked = it; hint = null; tries++ }
+                // Once chosen, the drawing area takes the place of the gallery.
+                if (picked == null) {
+                    AccessibleSectionTitle("Escolha o movimento", large = false)
+                    PersonalGestureGrid(null, active, moves) { picked = it; hint = null; tries++ }
+                } else TextButton(onClick = { picked = null; hint = null; tries++ }) { Text("Escolher outro movimento") }
             }
             key(count) {
                 if (moves.isNotEmpty()) TouchTrainingPad(target, active && (guideId == null || guide != null), onStart = {}, onComplete = { points ->

@@ -224,7 +224,8 @@ internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->
 @Composable internal fun PersonalGestureGrid(selected:LabGesture?,enabled:Boolean,moves:Collection<LabGesture> = LabGesture.entries,onSelect:(LabGesture)->Unit){
     val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()){
-    val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 3
+    // Three across even inside nested frames, so the drawing area stays near the choices.
+    val columns=if(maxWidth<150.dp)1 else if(maxWidth<220.dp||scale>=1.35f)2 else 3
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
         LabGesture.entries.filter{it in moves}.chunked(columns).forEach{group->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -232,7 +233,7 @@ internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->
                     val active=g==selected
                     val gold=Color(0xFFE7C77F)
                     val shape=RoundedCornerShape(12.dp)
-                    Column(Modifier.weight(1f).background(Color(0xFF101F38),shape).border(if(active)2.dp else 1.dp,if(active)gold else Color(0xFF77643E),shape).selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(g)}).padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    Column(Modifier.weight(1f).background(Color(0xFF101F38),shape).border(if(active)2.dp else 1.dp,if(active)gold else Color(0xFF77643E),shape).selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(g)}).padding(horizontal=2.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         PersonalGestureSymbol(g,Modifier.fillMaxWidth().height(62.dp),if(active)gold else Color.White)
                         Text(g.ptName(),color=Color.White,textAlign=TextAlign.Center,style=MaterialTheme.typography.bodySmall)
                     }

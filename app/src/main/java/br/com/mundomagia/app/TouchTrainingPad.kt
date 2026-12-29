@@ -48,7 +48,7 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
     val points=form.map{(x,y)->Offset(center.x+((x-(minX+maxX)/2)*factor).toFloat(),center.y-((y-(minY+maxY)/2)*factor).toFloat())}
     val path=Path().apply{moveTo(points[0].x,points[0].y);points.drop(1).forEach{lineTo(it.x,it.y)}}
     drawPath(path,color,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
-    for(i in if(gesture==LabGesture.CIRCLE||gesture==LabGesture.ZIGZAG)listOf(5,11,17,23) else listOf(12,23)){
+    for(i in when(gesture){LabGesture.CIRCLE->listOf(7,19);LabGesture.ZIGZAG->listOf(points.lastIndex);else->listOf(12,points.lastIndex)}){
         val v=points[i]-points[i-1];val length=v.getDistance()
         if(length>0f){
             val u=v/length;val n=Offset(-u.y,u.x);val w=stroke*2.6f;val p=points[i]
