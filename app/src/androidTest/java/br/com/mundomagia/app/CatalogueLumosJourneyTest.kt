@@ -62,7 +62,7 @@ class CatalogueLumosJourneyTest {
             compose.runOnIdle{speech.applyPreferences(LocalPreferences(sound=false))}
             click("Iniciar prática do feitiço")
             journey.stroke(up=false,description="Área de treino simulado. Gesto cima",requireFocusedWindow=true)
-            journey.acknowledge("Traçado não aceito. Repita esta etapa, sem perder as anteriores.")
+            compose.onNodeWithText("Quase! Suba o dedo bem retinho.").assertExists()
             assertEquals(0,count())
             journey.stroke(up=true,description="Área de treino simulado. Gesto cima",requireFocusedWindow=true)
             journey.acknowledge("Sequência virtual concluída. Progresso registrado. Nenhum efeito físico.")

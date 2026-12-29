@@ -75,7 +75,7 @@ class CataloguePracticeTest{
         run.cancel()
         assertEquals(CataloguePracticeResult.CLOSED,run.submit(TrajectoryRecognizer.fixture(LabGesture.UP,"p",2000),2000,.85))
         val expired=CataloguePractice("lumos","p",1000)
-        assertEquals(CataloguePracticeResult.CLOSED,expired.submit(TrajectoryRecognizer.fixture(LabGesture.UP,"p",61000),61000,.85))
+        assertEquals(CataloguePracticeResult.CLOSED,expired.submit(TrajectoryRecognizer.fixture(LabGesture.UP,"p",601000),601000,.85))
         assertEquals(0,expired.completedSteps)
     }
     @Test fun accessibleRehearsalIsExplicitAndCannotBeConfusedWithRecognition(){

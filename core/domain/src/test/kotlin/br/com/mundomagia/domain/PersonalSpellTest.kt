@@ -46,8 +46,10 @@ class PersonalSpellTest{
         fun candidate(g:LabGesture,confidence:Double=.95)=Candidate(g.id,confidence,"teste")
         assertFalse(run.submit(candidate(LabGesture.UP),Source.REAL))
         assertTrue(run.submit(candidate(LabGesture.UP),Source.SIMULATED))
-        assertFalse(run.submit(candidate(LabGesture.CIRCLE,.5),Source.SIMULATED));assertEquals(0,run.accepted)
-        repeat(2){assertTrue(run.submit(candidate(LabGesture.UP),Source.SIMULATED));assertTrue(run.submit(candidate(LabGesture.CIRCLE),Source.SIMULATED))}
+        assertFalse(run.submit(candidate(LabGesture.CIRCLE,.5),Source.SIMULATED));assertEquals(1,run.accepted)
+        assertFalse(run.submit(candidate(LabGesture.UP),Source.SIMULATED));assertEquals(LabGesture.CIRCLE,run.expected)
+        assertTrue(run.submit(candidate(LabGesture.CIRCLE),Source.SIMULATED))
+        assertTrue(run.submit(candidate(LabGesture.UP),Source.SIMULATED));assertTrue(run.submit(candidate(LabGesture.CIRCLE),Source.SIMULATED))
         assertTrue(run.complete);assertFalse(run.submit(candidate(LabGesture.UP),Source.SIMULATED))
     }
 }

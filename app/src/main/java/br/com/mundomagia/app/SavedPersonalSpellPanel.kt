@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
-import kotlinx.coroutines.delay
 import kotlin.math.*
 
 @Composable internal fun SavedPersonalSpellPanel(
@@ -28,18 +27,16 @@ import kotlin.math.*
     var session by remember(profile, spells) { mutableStateOf<Int?>(null) }
     var consumer by remember(profile, spells){mutableStateOf<PersonalTrainingSpellConsumer?>(null)}
     var count by remember(profile, spells) { mutableIntStateOf(0) }
+    var hint by remember(profile, spells) { mutableStateOf<String?>(null) };var tries by remember(profile, spells) { mutableIntStateOf(0) }
     var effect by remember(profile, spells) { mutableStateOf<PersonalEffect?>(null) }
     val statusNotice=remember(profile){NoticeState("Escolha um feitiço salvo para praticar.")};var status by statusNotice
 
-    fun clear() { attempt?.cancel(); attempt = null; consumer=null; session = null; count = 0; effect = null }
+    fun clear() { attempt?.cancel(); attempt = null; consumer=null; session = null; count = 0; effect = null; hint = null; tries = 0 }
     LaunchedEffect(stopEpoch, spells) {
         if (session != stopEpoch) clear()
         if (current == null && fixedSpellId == null) selected = spells.first().id
     }
     DisposableEffect(profile, spells) { onDispose { attempt?.cancel() } }
-    LaunchedEffect(attempt) {
-        if (attempt != null) { delay(GestureSpellSession.SESSION_MS); clear(); status = "Tempo de treino encerrado." }
-    }
     AccessibleSectionTitle("Praticar feitiços pessoais salvos")
     MagicGuidance("Trace os dois movimentos. Efeito apenas virtual.")
     if(fixedSpellId==null) MMBROptionGrid(spells.toList()) { spell ->
@@ -55,7 +52,7 @@ import kotlin.math.*
             onStopAll()
             val context = authority.securityContext()
             attempt = if (context.profileId == profile) GestureSpellSession.personal(
-                authority, context, Source.SIMULATED, SystemClock.elapsedRealtime(), .90, spells,
+                authority, context, Source.SIMULATED, SystemClock.elapsedRealtime(), .85, spells,
             ) else null
             consumer=attempt?.let{PersonalTrainingSpellConsumer(it.localEventSessionId,profile,current,context,authority)}
             session = context.generation
@@ -67,12 +64,19 @@ import kotlin.math.*
         if (open != null && session == stopEpoch) {
             LinearProgressIndicator(progress={count/2f},modifier=Modifier.fillMaxWidth(),color=Color(0xFFB89A58))
             MagicProgressTrack("Movimentos: $count/2",count,2)
+            GestureHint(hint)
+            TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque em iniciar para tentar de novo." }
             if (count < 2) key(count) {
                 TouchTrainingPad(if (count == 0) current.first else current.second, true, onStart = {}, onComplete = { points ->
-                    if (attempt === open && open.trace(GestureTrace(profile, Source.SIMULATED, points, true),
-                            SystemClock.elapsedRealtime())) {
-                        count++
-                    } else { clear(); status = "Traçado recusado. Reinicie a prática." }
+                    val wanted = if (count == 0) current.first else current.second
+                    val trace = GestureTrace(profile, Source.SIMULATED, points, true)
+                    val now = SystemClock.elapsedRealtime()
+                    val seen = open.identify(trace, now)
+                    tries++
+                    if (attempt !== open) Unit
+                    else if (seen != wanted) hint = GestureCoach.hint(wanted, points, seen)
+                    else if (open.trace(trace, now)) { hint = null; count++ }
+                    else { clear(); status = "A magia descansou. Toque em iniciar para tentar de novo." }
                 })
             }
             OutlinedButton(enabled = count == 2, onClick = {

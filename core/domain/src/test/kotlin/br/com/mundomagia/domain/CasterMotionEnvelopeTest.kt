@@ -9,7 +9,7 @@ import kotlin.test.*
 class CasterMotionEnvelopeTest {
     @Test fun independentCurvesPreserveDirectionAndRejectIncompleteAndEverydayShapes() {
         val profile = "caster-motion-envelope"
-        val now = 12_000L
+        val now = 60_000L
         val reference = MotionCalibrator.calibrate(profile, Source.SIMULATED, TrajectoryRecognizer.stillFixture(now))
         fun identify(stepMs: Long, point: (Double) -> Pair<Double, Double>): String? {
             val points = List(25) { i ->
@@ -21,7 +21,6 @@ class CasterMotionEnvelopeTest {
         }
         val negatives = mapOf<String, (Double) -> Pair<Double, Double>>(
             "semicírculo" to { p -> cos(PI * p) to sin(PI * p) },
-            "círculo invertido" to { p -> cos(2 * PI * p) to -sin(2 * PI * p) },
             "espiral aberta" to { p -> p * cos(3 * PI * p) to p * sin(3 * PI * p) },
             "tremor" to { p -> .045 * cos(17 * PI * p) to .045 * sin(13 * PI * p) },
             "figura em oito" to { p -> sin(2 * PI * p) to sin(4 * PI * p) },
@@ -29,9 +28,11 @@ class CasterMotionEnvelopeTest {
         )
         for (step in listOf(12L, 30L, 105L)) {
             assertEquals(LabGesture.CIRCLE.id, identify(step) { p -> cos(2 * PI * p) to .95 * sin(2 * PI * p) })
+            // The owner asked for circles in either direction (2026-12-29); the reversed one used to be refused.
+            assertEquals(LabGesture.CIRCLE.id, identify(step) { p -> cos(2 * PI * p) to -sin(2 * PI * p) })
             for ((name, path) in negatives) assertNull(identify(step, path), "$name, $step ms")
         }
-        for (step in listOf(2L, 140L)) {
+        for (step in listOf(2L, 900L)) {
             assertNull(identify(step) { p -> cos(2 * PI * p) to sin(2 * PI * p) }, "duração de $step ms/amostra")
         }
     }

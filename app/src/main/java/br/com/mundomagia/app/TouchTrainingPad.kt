@@ -1,56 +1,85 @@
 package br.com.mundomagia.app
 
 import android.os.SystemClock
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
+import kotlinx.coroutines.delay
+import kotlin.math.hypot
 import kotlin.math.min
 
 fun LabGesture.ptName()=when(this){
     LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"
 }
 
+private val GuideGold=Color(0xFFE7C77F)
+private val StartBlue=Color(0xFF7FD9FF)
+private val MagicTrail=Color(0xFFFFF4C9)
+
+/** Draws the movement from the same data the recognizer uses: blue dot where it starts, arrows for the way. */
+internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Float,color:Color,stroke:Float):List<Offset>{
+    val form=TrajectoryRecognizer.drawing(gesture)
+    val minX=form.minOf{it.first};val maxX=form.maxOf{it.first};val minY=form.minOf{it.second};val maxY=form.maxOf{it.second}
+    val factor=span/maxOf(maxX-minX,maxY-minY).toFloat()
+    val points=form.map{(x,y)->Offset(center.x+((x-(minX+maxX)/2)*factor).toFloat(),center.y-((y-(minY+maxY)/2)*factor).toFloat())}
+    val path=Path().apply{moveTo(points[0].x,points[0].y);points.drop(1).forEach{lineTo(it.x,it.y)}}
+    drawPath(path,color,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+    for(i in if(gesture==LabGesture.CIRCLE||gesture==LabGesture.ZIGZAG)listOf(5,11,17,23) else listOf(12,23)){
+        val v=points[i]-points[i-1];val length=v.getDistance()
+        if(length>0f){
+            val u=v/length;val n=Offset(-u.y,u.x);val w=stroke*2.6f;val p=points[i]
+            drawLine(Color.White,p,p-u*w+n*w*.7f,stroke*.7f,StrokeCap.Round)
+            drawLine(Color.White,p,p-u*w-n*w*.7f,stroke*.7f,StrokeCap.Round)
+        }
+    }
+    drawCircle(StartBlue,stroke*1.5f,points.first())
+    return points
+}
+
 /** Touch practice only; never uses physical gesture data or sends a wand command. */
-@Composable fun TouchTrainingPad(target:LabGesture?,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit, interactive:Boolean=false, motionAllowed:Boolean=false){
+@Composable fun TouchTrainingPad(target:LabGesture?,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit,
+    motionAllowed:Boolean=LocalMagicMotion.current){
     var points by remember(target){mutableStateOf<List<Point>>(emptyList())}
     val start by rememberUpdatedState(onStart);val complete by rememberUpdatedState(onComplete)
-    val guide=remember(target){target?.let { TrajectoryRecognizer.fixture(it,"guide",1000).points }}
-    var slow by remember(target){mutableStateOf(false)}
-    var running by remember(target){mutableStateOf(true)}
     var phase by remember(target){mutableFloatStateOf(0f)}
     var lastTrace by remember(target){mutableStateOf<List<Point>>(emptyList())}
-    LaunchedEffect(target,interactive,motionAllowed,running,slow){
-        if(interactive&&motionAllowed&&running&&guide!=null){
+    LaunchedEffect(target,motionAllowed){
+        if(motionAllowed&&target!=null){
             var previous=0L
-            while(true) withFrameNanos { now ->
-                if(previous!=0L) phase=(phase+((now-previous)/1e9/(if(slow) 4.0 else 2.0)).toFloat())%1f
+            while(true) withInfiniteAnimationFrameNanos { now ->
+                if(previous!=0L) phase=(phase+((now-previous)/2.4e9).toFloat())%1f
                 previous=now
             }
         }
     }
-    if(interactive&&guide!=null){
-        MagicGuidance("Início: círculo. Final: quadrado. Setas indicam a direção. "+target?.ptName())
-        if(motionAllowed) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedButton(onClick={running=!running}){Text(if(running) "Pausar" else "Animar")}
-            OutlinedButton(onClick={slow=!slow}){Text(if(slow) "Normal" else "Lento")}
-        }
-        if(lastTrace.isNotEmpty()) MagicGuidance("Último traçado em destaque. Compare com a guia; a aceitação continua a cargo do reconhecimento existente.")
-    }
-    val colors=MaterialTheme.colorScheme
-    MagicGuidance(if (guide != null) "Trace a guia com o dedo." else "Trace um movimento de cada vez.")
-    Canvas(Modifier.fillMaxWidth().height(220.dp).background(colors.surfaceVariant)
+    MagicGuidance(if(target!=null) "Comece na bolinha azul e siga as setas." else "Escolha um movimento e passe o dedo aqui.")
+    val shape=RoundedCornerShape(18.dp)
+    Canvas(Modifier.fillMaxWidth().height(240.dp).clip(shape)
+        .background(Brush.radialGradient(listOf(Color(0xFF24407A),Color(0xFF0A1730)))).border(1.5.dp,Color(0xFFB89A58),shape)
         .semantics{contentDescription="Área de treino simulado" + (target?.let { ". Gesto " + it.ptName() } ?: "")}
         .pointerInput(target,enabled){
             var uptimeToElapsed = 0L
@@ -63,40 +92,65 @@ fun LabGesture.ptName()=when(this){
                     lastTrace = emptyList()
                     points = emptyList()
                 },
-                onDragEnd={val captured=points;points=emptyList();if(interactive)lastTrace=captured;complete(captured)},
+                onDragEnd={
+                    // The finger may rest before lifting: the last position is still current at that moment.
+                    val lifted=SystemClock.elapsedRealtime()
+                    val captured=points.lastOrNull()?.takeIf{lifted-it.t>=5}?.let{points+it.copy(t=lifted)}?:points
+                    points=emptyList();lastTrace=captured;complete(captured)
+                },
                 onDragCancel={points=emptyList()},
                 onDrag={change,_->
                     change.consume()
                     val time = change.uptimeMillis + uptimeToElapsed
                     val scale = min(size.width,size.height).toDouble().coerceAtLeast(1.0)
-                    if (points.size < 300 && (points.isEmpty() || time - points.last().t >= 5)) {
-                        points = points + Point(change.position.x / scale, -change.position.y / scale, time)
+                    val x=change.position.x / scale;val y=-change.position.y / scale
+                    val last=points.lastOrNull()
+                    // Keep what moved, not every sensor report, so a slow drawing is never cut short.
+                    if (last==null || (points.size < TrajectoryRecognizer.MAX_POINTS-1 && time - last.t >= 5 && hypot(x-last.x,y-last.y)>=.004)) {
+                        points = points + Point(x, y, time)
                     }
                 })
         }){
-        if (guide != null) {
-            val minX=guide.minOf{it.x};val maxX=guide.maxOf{it.x};val minY=guide.minOf{it.y};val maxY=guide.maxOf{it.y}
-            val factor=size.minDimension*0.68f
-            fun display(q:Point)=Offset(size.width/2+((q.x-(minX+maxX)/2)*factor).toFloat(),size.height/2-((q.y-(minY+maxY)/2)*factor).toFloat())
-            val path=Path().apply{val first=display(guide.first());moveTo(first.x,first.y);guide.drop(1).forEach{val v=display(it);lineTo(v.x,v.y)}}
-            drawPath(path,colors.onSurfaceVariant.copy(alpha=0.6f),style=Stroke(width=4.dp.toPx()))
-            drawCircle(colors.primary,7.dp.toPx(),display(guide.first()))
-            if(interactive){
-                val end=display(guide.last()); val side=5.dp.toPx()
-                drawRect(colors.tertiary,Offset(end.x-side,end.y-side),androidx.compose.ui.geometry.Size(side*2,side*2))
-                for(i in listOf(5,12,19)){
-                    val p=display(guide[i]);val v=p-display(guide[i-1]);val length=v.getDistance()
-                    if(length>0f){val u=v/length;val n=Offset(-u.y,u.x);val w=7.dp.toPx()
-                        drawLine(colors.tertiary,p,p-u*w+n*w*.6f,strokeWidth=2.dp.toPx())
-                        drawLine(colors.tertiary,p,p-u*w-n*w*.6f,strokeWidth=2.dp.toPx())}
-                }
-                if(motionAllowed){val i=(phase*(guide.size-1)).toInt().coerceIn(0,guide.lastIndex)
-                    drawCircle(colors.tertiary.copy(alpha=.25f),14.dp.toPx(),display(guide[i]))
-                    drawCircle(colors.tertiary,6.dp.toPx(),display(guide[i]))}
+        if(target!=null){
+            val guide=gestureDrawing(target,Offset(size.width/2,size.height/2),size.minDimension*.68f,GuideGold.copy(alpha=.75f),5.dp.toPx())
+            drawCircle(StartBlue.copy(alpha=.28f),16.dp.toPx(),guide.first())
+            if(motionAllowed){
+                val at=phase*(guide.size-1);val i=at.toInt().coerceIn(0,guide.size-2)
+                val spark=guide[i]+(guide[i+1]-guide[i])*(at-i)
+                drawCircle(MagicTrail.copy(alpha=.22f),17.dp.toPx(),spark);drawCircle(MagicTrail,6.dp.toPx(),spark)
             }
         }
         val s=size.minDimension
-        if(interactive) lastTrace.zipWithNext().forEach{(a,b)->drawLine(colors.tertiary,Offset((a.x*s).toFloat(),(-a.y*s).toFloat()),Offset((b.x*s).toFloat(),(-b.y*s).toFloat()),strokeWidth=3.dp.toPx())}
-        points.zipWithNext().forEach{(a,b)->drawLine(colors.primary,Offset((a.x*s).toFloat(),(-a.y*s).toFloat()),Offset((b.x*s).toFloat(),(-b.y*s).toFloat()),strokeWidth=5.dp.toPx())}
+        fun trail(trace:List<Point>,strength:Float){
+            fun at(p:Point)=Offset((p.x*s).toFloat(),(-p.y*s).toFloat())
+            trace.zipWithNext().forEach{(a,b)->
+                drawLine(StartBlue.copy(alpha=.3f*strength),at(a),at(b),14.dp.toPx(),StrokeCap.Round)
+                drawLine(MagicTrail.copy(alpha=strength),at(a),at(b),5.dp.toPx(),StrokeCap.Round)
+            }
+        }
+        trail(lastTrace,.45f);trail(points,1f)
     }
+}
+
+/** A miss is a hint on the page, not a window to close. */
+@Composable internal fun GestureHint(text:String?){
+    if(text==null)return
+    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),color=Color(0xFF3B2F12),contentColor=Color(0xFFFFE9B8)){
+        Text(text,Modifier.padding(14.dp).fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},
+            textAlign=TextAlign.Center,style=MaterialTheme.typography.titleMedium)
+    }
+}
+
+private const val IDLE_SECONDS=120
+private const val WARNING_SECONDS=20
+
+/** Counts only idle time after the first movement, restarts on every [activity] and warns before ending. */
+@Composable internal fun TouchSessionClock(attempt:Any,activity:Any,begun:Boolean,onExpire:()->Unit){
+    val expire by rememberUpdatedState(onExpire)
+    var left by remember(attempt,activity,begun){mutableIntStateOf(if(begun)IDLE_SECONDS else (GestureSpellSession.TOUCH_SESSION_MS/1000).toInt()-10)}
+    LaunchedEffect(attempt,activity,begun){
+        while(left>0){delay(1000);left--}
+        expire()
+    }
+    if(left in 1..WARNING_SECONDS)GestureHint("Ainda está aí? A magia vai descansar em "+left+" segundos. Faça um movimento para continuar.")
 }

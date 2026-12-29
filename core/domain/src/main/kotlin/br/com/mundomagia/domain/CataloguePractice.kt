@@ -49,7 +49,7 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
     }
     /** Accessible rehearsal is an explicit choice, not a gesture recognition result. */
     fun choose(gesture:LabGesture,profile:String,now:Long):CataloguePracticeResult{
-        if(closed||now<started||now-started>=60000){cancel();return CataloguePracticeResult.CLOSED}
+        if(closed||now<started||now-started>=GestureSpellSession.TOUCH_SESSION_MS){cancel();return CataloguePracticeResult.CLOSED}
         if(input!=CatalogueInput.STEP_CHOICE||profile!=profileId||gesture!=expected||lastAcceptedAt?.let{now<=it}==true)return CataloguePracticeResult.RETRY
         return advance(now)
     }
@@ -73,7 +73,7 @@ class CataloguePractice internal constructor(val spellId:String, private val pro
 
     fun submit(trace:GestureTrace,now:Long,confidence:Double,
         calibration:MotionCalibration?=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))):CataloguePracticeResult{
-        if(closed||now<started||now-started>=60000){cancel();return CataloguePracticeResult.CLOSED}
+        if(closed||now<started||now-started>=GestureSpellSession.TOUCH_SESSION_MS){cancel();return CataloguePracticeResult.CLOSED}
         if(input!=CatalogueInput.TRACE||trace.profile!=profileId||trace.source!=Source.SIMULATED||trace.points.isEmpty()||
             trace.points.first().t<started||lastAcceptedAt?.let{trace.points.first().t<=it}==true)return CataloguePracticeResult.RETRY
         // The producer and consumer both validate the calibration. The

@@ -37,6 +37,8 @@ object TrajectoryRecognizer {
         LabGesture.CIRCLE to (0..24).map{ i->val a=2*PI*i/24;cos(a) to sin(a)},
         LabGesture.ZIGZAG to listOf(0.0 to 0.0,0.5 to 0.6,1.0 to 0.0,1.5 to 0.6,2.0 to 0.0)
     )
+    /** The one drawing of each movement. Every screen must render this, never its own version. */
+    fun drawing(gesture:LabGesture):List<Pair<Double,Double>> = checkNotNull(normalize(templates.getValue(gesture)))
     private fun normalize(path:List<Pair<Double,Double>>):List<Pair<Double,Double>>? {
         if(path.size<2)return null
         val first=path.first()
@@ -58,15 +60,19 @@ object TrajectoryRecognizer {
         // Real sensor timestamps/orientation must be validated before enabling physical classification.
         if(trace.source!=Source.SIMULATED || calibration==null || !calibration.valid() || calibration.source!=trace.source || calibration.profile!=trace.profile)return unknown("Calibração ou origem não validada")
         val p=trace.points
-        if(!trace.allContacts || p.size !in 5..300 || p.any{it.t<0||!it.x.isFinite()||!it.y.isFinite()} ||
-            p.zipWithNext().any{(a,b)->b.t-a.t !in 5..200})return unknown("Toque ou amostras inválidos")
-        if(now<p.last().t || now-p.last().t>500 || p.last().t-p.first().t !in 200..3000)return unknown("Janela temporal inválida")
-        val norm=normalize(p.map{it.x to it.y})?:return unknown("Amplitude ou trajetória inválida")
-        val scores=templates.map{(g,template)->g to norm.zip(normalize(template)!!).map{(a,b)->hypot(a.first-b.first,a.second-b.second)}.average()}.sortedBy{it.second}
-        val best=scores.first();val confidence=(1.0-best.second).coerceIn(0.0,1.0)
-        return if(minConfidence.isFinite()&&confidence>=minConfidence.coerceIn(0.85,1.0)&&scores[1].second-best.second>=0.10)
-            Candidate(best.first.id,confidence,"Trajetória sintética") else unknown("Gesto desconhecido")
+        // A child may draw slowly or stop for a moment. Only order, freshness and a bounded length matter.
+        if(!trace.allContacts || p.size !in 5..MAX_POINTS || p.any{it.t<0||!it.x.isFinite()||!it.y.isFinite()} ||
+            p.zipWithNext().any{(a,b)->b.t-a.t !in 1..MAX_PAUSE_MS})return unknown("Toque ou amostras inválidos")
+        if(now<p.last().t || now-p.last().t>500 || p.last().t-p.first().t !in 80..MAX_TRACE_MS)return unknown("Janela temporal inválida")
+        val shape=TouchShape.of(p)?:return unknown("Amplitude ou trajetória inválida")
+        val scores=LabGesture.entries.map{it to shape.confidence(it)}.sortedByDescending{it.second}
+        val (best,confidence)=scores.first()
+        return if(minConfidence.isFinite()&&confidence>=minConfidence.coerceIn(0.85,1.0)&&confidence-scores[1].second>=0.05)
+            Candidate(best.id,confidence,"Trajetória sintética") else unknown("Gesto desconhecido")
     }
+    const val MAX_POINTS=1200
+    const val MAX_TRACE_MS=20_000L
+    private const val MAX_PAUSE_MS=5_000L
     fun fixture(gesture:LabGesture,profile:String,now:Long,contacts:Boolean=true):GestureTrace {
         val points=normalize(templates.getValue(gesture))!!.mapIndexed{i,(x,y)->Point(x,y,now-600+i*25L)}
         return GestureTrace(profile,Source.SIMULATED,points,contacts)

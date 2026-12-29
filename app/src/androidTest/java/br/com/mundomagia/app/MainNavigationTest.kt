@@ -97,7 +97,11 @@ class MainNavigationTest {
     // outside the viewport. Scroll the actual ancestor, never click a hidden node.
     private fun revealCurrent(m:SemanticsMatcher,label:String):SemanticsNodeInteraction {
         val node=compose.onNode(m)
-        try{compose.waitUntil(20000){exists(m)}}catch(e:Exception){throw AssertionError("Controle ausente: "+label,e)}
+        try{compose.waitUntil(20000){exists(m)}}catch(e:Exception){
+            // Say what was on screen: a bare timeout hid the cause of an intermittent failure on Android 35.
+            val seen=runCatching{compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                .flatMap{it.config[SemanticsProperties.Text]}.map{it.text}.distinct().take(40)}.getOrDefault(emptyList())
+            throw AssertionError("Controle ausente: "+label+"; na tela: "+seen,e)}
         fun displayed()=runCatching{node.assertIsDisplayed();true}.getOrDefault(false)
         if(displayed())return node
         runCatching{node.performScrollTo()}

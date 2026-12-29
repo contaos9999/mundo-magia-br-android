@@ -49,9 +49,7 @@ import java.util.UUID
     val catalogueGridState=rememberLazyGridState()
     var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
     var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
-    var threshold by remember(context,active?.id){
-        mutableStateOf(active?.id?.let{PersonalThresholdStore(context,it).current()}?:AdaptiveThreshold.baseline)
-    }
+    var touchHint by remember(active?.id){mutableStateOf<String?>(null)}
     val practiceStore=remember(context,db){ProfilePracticeRepository(db,ProfilePracticeStore(context))}
     var profilePreferences by remember(active?.id){mutableStateOf<ProfilePracticePreferences?>(null)}
     val practiceStatusNotice=remember(active?.id){NoticeState("Carregando preferências do perfil.") };var practiceStatus by practiceStatusNotice
@@ -66,7 +64,8 @@ import java.util.UUID
         catch(e:CancellationException){throw e}catch(_:Exception){practiceStatus="Preferências incompatíveis; treino configurável indisponível."}
     }
     val effectivePreferences=profilePreferences.takeIf{globalPreferences!=null&&!savingPractice}
-    val minConfidence=effectivePreferences?.threshold(checkNotNull(globalPreferences),threshold)?:1.0
+    // The learned threshold could only make recognition stricter, so touch play no longer applies it. Stored data stays.
+    val minConfidence=effectivePreferences?.threshold(checkNotNull(globalPreferences),AdaptiveThreshold.baseline)?:1.0
     suspend fun refresh(profileId:String?,security:SecurityContext=authority.securityContext()){
         val next=checkNotNull(ProfileSnapshots.loadAuthorized(db,profileId,authority,security))
         check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)
@@ -210,13 +209,11 @@ import java.util.UUID
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed)
         HorizontalDivider()
         }
-        if (showTraining && display("practice_settings")) {
-        PersonalThresholdPanel(p,onProfileChange,onChange={threshold=it})
-        HorizontalDivider()
-        }
+        // PersonalThresholdPanel is not offered: it could only make recognition stricter. Stored models are kept.
         if (showTraining && display("touch")) {
         AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
-        MMBROptionGrid(LabGesture.entries.toList()) { g -> FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g},enabled=!busy,label={Text(g.ptName())}) }
+        MMBROptionGrid(LabGesture.entries.toList()) { g -> FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g;touchHint=null},enabled=!busy,label={Text(g.ptName())}) }
+        GestureHint(touchHint)
         TouchTrainingPad(target,ready&&!busy&&effectivePreferences!=null,onStart=onProfileChange,onComplete={points->
             if(!busy){
                 busy=true
@@ -227,7 +224,8 @@ import java.util.UUID
                 val security=authority.securityContext()
                 scope.launch{try{
                     check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()),authority,security))
-                    refresh(p.id,security);status=feedback.text
+                    refresh(p.id,security)
+                    touchHint=if(accepted)"Muito bem! Você fez o movimento." else GestureCoach.hint(expected,points,LabGesture.entries.firstOrNull{it.id==result.spellId})
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
             }
         })

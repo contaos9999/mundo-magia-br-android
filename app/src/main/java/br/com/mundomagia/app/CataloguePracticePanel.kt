@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
 import br.com.mundomagia.domain.*
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
@@ -29,6 +28,7 @@ import kotlinx.coroutines.CancellationException
     var saving by remember(spell.id,profileId){mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     var progress by remember(spell.id,profileId){mutableIntStateOf(0)}
+    var hint by remember(spell.id,profileId){mutableStateOf<String?>(null)};var tries by remember(spell.id,profileId){mutableIntStateOf(0)}
     var recognizedGeneration by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
     var retryReceipt by remember(spell.id,profileId,authority){mutableStateOf<GestureAudioReceipt?>(null)}
     val statusNotice=remember(spell.id,profileId){NoticeState("Escolha iniciar para praticar.") };var status by statusNotice
@@ -36,7 +36,7 @@ import kotlinx.coroutines.CancellationException
     val confirmationBusy = speech.gestureConfirmationBusy
     var mishapSerial by remember(spell.id,profileId){mutableIntStateOf(0)}
     var mishapCue by remember(spell.id,profileId){mutableStateOf<Int?>(null)}
-    fun close(){mishapCue=null;practice?.cancel();practice=null;session=null;original=null;attemptId=null}
+    fun close(){mishapCue=null;hint=null;tries=0;practice?.cancel();practice=null;session=null;original=null;attemptId=null}
     fun live(context:SecurityContext?)=context?.profileId==profileId&&
         authority.decisionForLocalContext(context)==PolicyDecision.LOCAL_ONLY
     fun saveCompleted(active:CataloguePractice,recognizedAt:Long){
@@ -65,17 +65,16 @@ import kotlinx.coroutines.CancellationException
         }
     }
     LaunchedEffect(stopEpoch){if(session!=null&&session!=stopEpoch){close();progress=0;status="Treino interrompido."}}
-    LaunchedEffect(practice){val active=practice;if(active!=null){delay(60000);if(practice===active){close();status="Tempo encerrado. Inicie novamente."}}}
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
     AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
-    MagicGuidance("Sequência editorial v"+CatalogueGuides.version+": "+guide.joinToString(" → "){it.ptName()}+". Exclusiva do treino na tela, sem equivalência com gesto oficial.")
+    MagicGuidance("Passe o dedo assim: "+guide.joinToString(" → "){it.ptName()}+".")
     var preview by remember(spell.id,profileId){mutableStateOf(false)}
     var previewStep by remember(spell.id,profileId){mutableIntStateOf(0)}
     if(practice==null&&!saving){
         OutlinedButton(onClick={preview=!preview}){Text(if(preview) "Fechar demonstração" else "Demonstrar movimento")}
         if(preview){
-            MagicGuidance("Etapa ${previewStep+1}/${guide.size}. Referência virtual; para a varinha física, use o modelo IMU calibrado.")
-            TouchTrainingPad(guide[previewStep],false,{}, {},interactive=true,motionAllowed=motionAllowed)
+            MagicGuidance("Movimento ${previewStep+1} de ${guide.size}. Olhe o brilho andar.")
+            TouchTrainingPad(guide[previewStep],false,{}, {},motionAllowed=motionAllowed)
             OutlinedButton(onClick={previewStep=(previewStep+1)%guide.size}){Text("Próxima etapa / repetir")}
         }
     }
@@ -107,29 +106,33 @@ import kotlinx.coroutines.CancellationException
     val active=practice
     if(active!=null&&session==currentEpoch){
         val expected=active.expected
+        GestureHint(hint)
+        TouchSessionClock(active,tries,tries>0){close();progress=0;status="A magia descansou. Toque em iniciar para tentar de novo."}
         if(expected!=null&&active.input==CatalogueInput.TRACE)key(progress){
             TouchTrainingPad(expected,!confirmationBusy,onStart={mishapCue=null},onComplete={points->
                 if(practice===active&&session==currentEpoch&&live(original)&&!speech.gestureConfirmationBusy){
                     val now=SystemClock.elapsedRealtime()
                     val calibration=MotionCalibrator.calibrate(profileId,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                     val result=active.submit(GestureTrace(profileId,Source.SIMULATED,points,true),now,threshold,calibration)
+                    tries++;hint=null
                     progress=active.completedSteps
-                    status=when(result){
-                        CataloguePracticeResult.STEP_ACCEPTED->"Etapa aceita. Continue."
-                        CataloguePracticeResult.COMPLETED->{saveCompleted(active,now);status}
+                    when(result){
+                        CataloguePracticeResult.STEP_ACCEPTED->hint="Muito bem! Agora faça o próximo."
+                        CataloguePracticeResult.COMPLETED->saveCompleted(active,now)
                         CataloguePracticeResult.RETRY->{
                             if(motionAllowed&&!speech.speaking&&live(original)){mishapSerial++;mishapCue=mishapSerial}
-                            "Traçado não aceito. Repita esta etapa, sem perder as anteriores."
+                            hint=GestureCoach.hint(expected,points)
                         }
-                        CataloguePracticeResult.CLOSED->{close();"Sessão encerrada."}
+                        CataloguePracticeResult.CLOSED->{close();status="Sessão encerrada."}
                     }
                 }
-            },interactive=true,motionAllowed=motionAllowed)
+            },motionAllowed=motionAllowed)
         }
         if(expected!=null&&active.input==CatalogueInput.STEP_CHOICE){
             MagicGuidance("Próxima etapa: "+expected.ptName())
             MMBROptionGrid(LabGesture.entries.toList()) { g -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={
                 if(practice===active&&session==currentEpoch&&live(original)){
+                    tries++
                     val result=active.choose(g,profileId,SystemClock.elapsedRealtime());progress=active.completedSteps
                     status=when(result){
                         CataloguePracticeResult.STEP_ACCEPTED->"Escolha correta. Continue."
