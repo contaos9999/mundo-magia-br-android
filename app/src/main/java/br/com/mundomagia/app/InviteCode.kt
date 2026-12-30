@@ -51,13 +51,25 @@ internal fun inviteMatrix(text: String): BitMatrix? = runCatching {
 }.getOrNull()
 
 /** Reads the code from the brightness plane of one camera picture. Nothing is stored or sent.
- * Uneven light needs the first way of separating black from white; a grainy picture needs the second. */
-internal fun readInvite(luminance: ByteArray, rowStride: Int, width: Int, height: Int): String? {
+ * Uneven light needs the first way of separating black from white; a grainy picture needs the second.
+ * The reader looks for the corners of the code row by row, and a few codes imitate a corner in one direction only:
+ * the same picture given a quarter turn reads them. */
+internal fun readInvite(luminance: ByteArray, rowStride: Int, width: Int, height: Int): String? =
+    readUpright(luminance, rowStride, width, height)
+        ?: quarterTurn(luminance, rowStride, width, height)?.let { readUpright(it, height, height, width) }
+
+private fun readUpright(luminance: ByteArray, rowStride: Int, width: Int, height: Int): String? {
     val source = runCatching { PlanarYUVLuminanceSource(luminance, rowStride, height, 0, 0, width, height, false) }.getOrNull() ?: return null
     return listOf(HybridBinarizer(source), GlobalHistogramBinarizer(source)).firstNotNullOfOrNull { way ->
         runCatching { QRCodeReader().decode(BinaryBitmap(way), mapOf(DecodeHintType.TRY_HARDER to true)).text }.getOrNull()
     }
 }
+
+private fun quarterTurn(luminance: ByteArray, rowStride: Int, width: Int, height: Int): ByteArray? = runCatching {
+    ByteArray(width * height).also { out ->
+        for (y in 0 until height) for (x in 0 until width) out[(width - 1 - x) * height + y] = luminance[y * rowStride + x]
+    }
+}.getOrNull()
 
 @Composable
 internal fun InviteCode(text: String) {

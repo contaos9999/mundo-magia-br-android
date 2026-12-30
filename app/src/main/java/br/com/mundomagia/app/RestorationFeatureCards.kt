@@ -185,20 +185,17 @@ RestorationFeature("missions", "Missões e aventuras", "missions"))
     "MULTIPLAYER" -> listOf(RestorationFeature("arena", "Arena local", "arena"),
 RestorationFeature("lan", "Duelo em rede", "lan"),
 RestorationFeature("private_room", "Sala privada", "private_room"))
-    "WAND" -> listOf(RestorationFeature("wand_control", "Conectar e controlar varinha", "wand"),
-RestorationFeature("wand_diag", "Estado e diagnóstico", "diagnostic"))
-    "HOME" -> listOf(RestorationFeature("virtual_home", "Casa virtual", "home"),
-RestorationFeature("integration", "Integrações", "integration"),
+    "WAND" -> listOf(RestorationFeature("wand_control", "Conectar a varinha", "wand"),
+RestorationFeature("wand_diag", "Bateria e sinal", "diagnostic"))
+    "HOME" -> listOf(RestorationFeature("virtual_home", "Quarto mágico", "home"),
+RestorationFeature("lighting", "Suas lâmpadas", "lighting"),
 RestorationFeature("scenes", "Cenas mágicas", "scenes"),
-RestorationFeature("home_diag", "Diagnóstico residencial", "diagnostic"),
-RestorationFeature("commission", "Parear Matter", "matter"),
-RestorationFeature("independent_matter", "Matter independente", "matter_independent"),
-RestorationFeature("embedded_matter", "Matter integrado", "matter_embedded"),
-RestorationFeature("lighting", "Iluminação", "lighting"),
-RestorationFeature("schedule", "Agendamento", "schedule"))
-    "TV" -> listOf(RestorationFeature("tv_probe", "Detectar TVs", "tv"),
+RestorationFeature("schedule", "Hora marcada", "schedule"),
+RestorationFeature("home_diag", "Como está a casa", "diagnostic"))
+    "TV" -> listOf(RestorationFeature("tv_probe", "Procurar minha TV", "tv"),
+RestorationFeature("samsung", "TV Samsung", "tv"),
 RestorationFeature("lg", "TV LG", "lg"),
-RestorationFeature("atv", "Android TV", "atv"))
+RestorationFeature("atv", "TV com Google", "atv"))
     "VISUAL" -> listOf(RestorationFeature("effects", "Caça aos símbolos", "visual"),
 RestorationFeature("media", "Galeria de magias", "media"),
 RestorationFeature("camera", "Realidade aumentada", "camera"))

@@ -46,6 +46,14 @@ class InviteCodeTest {
             assertEquals("Código não lido com $module pixels e $angle graus", invite, readInvite(picture(invite, module, angle), 1664, 1600, 1200))
     }
 
+    /** Fixed codes that the reader misses in one direction. A real invite changes every time and rarely shows this. */
+    @Test fun codesThatConfuseTheReaderInOneDirectionAreStillRead() {
+        for ((seed, module, angle) in listOf(Triple(51L, 4.5, 90.0), Triple(77L, 8.0, 0.0), Triple(101L, 6.0, 12.0))) {
+            val text = "MMB-LAN3|" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(410).also(Random(seed)::nextBytes))
+            assertEquals("Código $seed com $module pixels e $angle graus", text, readInvite(picture(text, module, angle), 1664, 1600, 1200))
+        }
+    }
+
     @Test fun nothingIsReadWithoutACodeAndOtherCodesAreNotInvites() {
         assertNull(readInvite(ByteArray(1664 * 1200).also(SecureRandom()::nextBytes), 1664, 1600, 1200))
         val other = "https://example.com/" + "a".repeat(120)

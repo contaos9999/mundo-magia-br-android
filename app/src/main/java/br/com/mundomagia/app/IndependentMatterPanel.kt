@@ -1,4 +1,5 @@
 package br.com.mundomagia.app
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -179,9 +180,9 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
     AccessibleSectionTitle("Matter independente (controlador CHIP Linux)")
     MagicGuidance("Acenda a sua lâmpada com a ajuda de um adulto.",details="Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
     MMBRSectionCard("Controlador e autorização") {
-    OutlinedTextField(origin,{origin=it.take(200);devices=emptyList();selected=null},label={Text("Origem HTTPS do controlador")},enabled=!busy, shape = MMBRControlShape)
-    OutlinedTextField(token,{token=it.take(64)},label={Text("Chave autorizada de operação")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    OutlinedTextField(origin,{origin=it.take(200);devices=emptyList();selected=null},label={Text("Origem HTTPS do controlador")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    OutlinedTextField(token,{token=it.take(64)},label={Text("Chave autorizada de operação")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação de iluminação")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     Button(enabled=!busy&&consent&&pin.length==6,onClick={execute("list")}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar luzes Matter autorizadas")}

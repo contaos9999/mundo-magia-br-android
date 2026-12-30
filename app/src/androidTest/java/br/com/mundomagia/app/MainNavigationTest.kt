@@ -339,7 +339,8 @@ class MainNavigationTest {
             showText(completeNode.text)
             clickAccessible(openScenes)
             compose.onNodeWithText("Cena opcional da aventura").assertIsDisplayed()
-            showText("Revisar execução manual")
+            showText("Criar uma cena")
+            compose.onNodeWithText("Usar esta cena").assertDoesNotExist()
             // Initial status is deliberately not emitted as a result window.
             compose.onNodeWithText("Nenhuma execução.").assertDoesNotExist()
             compose.onNodeWithText("Autorizar uma vez").assertDoesNotExist()
@@ -390,9 +391,9 @@ class MainNavigationTest {
         }
         fun review(pinText: String) {
             enter("PIN responsável", pinText)
-            enter("Credencial temporária", String(credential))
-            compose.onNodeWithText("Revisar execução manual").performScrollTo().performClick()
-            compose.onNodeWithText("Autorizar uma vez").performClick()
+            enter("Chave da casa (não fica guardada)", String(credential))
+            clickAccessible("Usar esta cena")
+            clickAccessible("Autorizar uma vez")
         }
 
         try {
@@ -405,12 +406,14 @@ class MainNavigationTest {
                 db.dao().createProfile(ProfileRow(profile, nickname, "RIGHT"))
                 db.dao().saveAdventure(progress)
             }
-            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
-            waitText("Selecionar $nickname")
-            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
-            waitText("Consultar cena residencial opcional")
-            compose.onNodeWithText("Consultar cena residencial opcional").performScrollTo().performClick()
-            compose.onNodeWithText(scene.name).performScrollTo().performClick()
+            profileAccessible()
+            selectAccessible(nickname,profile,db)
+            homeAccessible();missionsAccessible()
+            waitText(story.title)
+            clickAccessible(story.title)
+            clickAccessible("Consultar cena residencial opcional")
+            clickAccessible(scene.name)
+            showText("Passo 5 de 5")
             assertEquals("off", transport.read(endpoint))
             review("472851")
             waitText("Autorização recusada.")
@@ -456,7 +459,7 @@ class MainNavigationTest {
         val fixture = ResidentialScene("Cena virtual de TV", SceneProvider.HA, "https://10.0.2.2:8444",
             listOf(ResidentialStep("light.mmb_fixture_light", true), ResidentialStep("media_player.mmb_tv", false)),
             SceneWindow(0, 1439, "UTC"),definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=owner)
-        val review = "Revisar execução manual"
+        val review = "Usar esta cena"
         val confirm = "Autorizar uma vez"
         try {
             assertTrue(fixture.valid())
@@ -464,8 +467,7 @@ class MainNavigationTest {
             assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(fixture))).commit())
             clickAccessible("Casa encantada");clickAccessible("Cenas mágicas")
             clickAccessible(fixture.name)
-            noticeRevealed("Carregada; nenhuma ação enviada.")
-            compose.waitForIdle()
+            showText("Passo 5 de 5")
             clickAccessible(review)
             showText("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")
             revealCurrent(hasText(confirm),confirm).assertIsDisplayed().assertIsNotEnabled()
@@ -574,8 +576,9 @@ class MainNavigationTest {
         // path, not a claim that a physical hub was disconnected.
         assertFalse(NativeMatterSceneBridge.available())
         clickAccessible("Casa encantada");clickAccessible("Cenas mágicas")
-        showText("Matter independente")
-        compose.onNodeWithText("Matter direto no Android").assertDoesNotExist()
+        clickAccessible("Criar uma cena")
+        showText("Controlador Matter")
+        compose.onNodeWithText("Matter neste celular").assertDoesNotExist()
         backHome();simulator()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
         compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()

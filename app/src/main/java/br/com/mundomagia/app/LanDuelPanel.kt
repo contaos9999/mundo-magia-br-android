@@ -62,6 +62,12 @@ internal fun lanStatus(message:String):String?=when{
     else->message
 }
 
+/** A duel that ended closes its own link, which then looks like a lost network. Only a link still in use may be lost:
+ * without asking again after the wait, the winner's screen could be erased just as the duel ended. */
+internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->Unit){
+    while(inUse()){delay(500);if(inUse()&&!available()){lost();return}}
+}
+
 @Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,
     onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,motionAllowed:Boolean=false,network:(Context)->LanScope?=LanWifiScope::current,requestBluetooth:()->Unit){
     val context=LocalContext.current
@@ -116,7 +122,7 @@ internal fun lanStatus(message:String):String?=when{
     DisposableEffect(Unit){onDispose{authority.revoke(grant);link?.stop()}}
     LaunchedEffect(link){
         val current=link?:return@LaunchedEffect
-        while(link===current){delay(500);if(!current.networkAvailable()){clear();status="O Wi-Fi mudou e o duelo acabou.";break}}
+        watchLan({link===current},current::networkAvailable){clear();status="O Wi-Fi mudou e o duelo acabou."}
     }
     fun begin(host:Boolean){
         val profile=selected?.takeIf{id->profiles.any{it.id==id}}?:run{status="Escolha quem vai jogar.";return}
@@ -238,7 +244,7 @@ internal fun lanStatus(message:String):String?=when{
         MagicGuidance("Na sua vez, faça um feitiço: Stupefy ataca, Protego defende e Episkey cura.",details="Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
         Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
         MagicGuidance(ble.state)
-        MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
+        NearbyDevicesList(ble.devices,caster.kind==null&&!ble.connecting,ble::connect)
         if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
             val address=caster.wandAddress()

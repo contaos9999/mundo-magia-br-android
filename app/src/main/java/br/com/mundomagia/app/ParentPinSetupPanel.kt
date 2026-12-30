@@ -4,7 +4,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import br.com.mundomagia.domain.AudioSafetyPolicy
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,18 +35,24 @@ import kotlinx.coroutines.*
     var replacement by remember{mutableStateOf("")}
     var replacementConfirmation by remember{mutableStateOf("")}
     val statusNotice=remember{NoticeState(if(enrolled)"PIN do responsável configurado." else "Configure o PIN antes de usar as funções protegidas.") };var status by statusNotice
-    AccessibleSectionTitle("Controle do responsável",large=true)
     MagicGuidance("Esta parte é para um adulto.",details="Cadastro inicial local, sem Bluetooth. O PIN nunca libera automaticamente uma ação ou equipamento.")
-    AccessibleSectionTitle("Parada de emergência",large=false)
-    Text("O ícone vermelho no canto superior direito encerra as sessões, interrompe os efeitos locais, revoga as autorizações e cancela as programações residenciais. O acionamento é imediato, sem PIN ou confirmação. Confira se os efeitos físicos cessaram: um comando já enviado a um equipamento pode não ser reversível.")
+    MMBRSectionCard("Parada de emergência"){
+        Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(12.dp),Alignment.CenterVertically){
+            Canvas(Modifier.size(56.dp).clearAndSetSemantics{}){drawCircle(Color(0xFFD9363E));val a=size.minDimension*.3f;drawRect(Color.White,Offset(center.x-a/2,center.y-a/2),androidx.compose.ui.geometry.Size(a,a))}
+            Text("O botão vermelho, no alto da tela, para tudo na hora. Não pede senha.",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+        }
+        GuardianNote("O ícone vermelho no canto superior direito encerra as sessões, interrompe os efeitos locais, revoga as autorizações e cancela as programações residenciais. O acionamento é imediato, sem PIN ou confirmação. Confira se os efeitos físicos cessaram: um comando já enviado a um equipamento pode não ser reversível.")
+    }
+    AccessibleSectionTitle(if(enrolled)"Seu PIN" else "Crie o PIN",large=false)
+    if(!enrolled)MagicGuidance("São seis números que só o adulto sabe.",details="O PIN é pedido antes de qualquer ação em aparelhos reais. Escolha números que não sejam uma data da família.")
     if(!enrolled){
-        MMBRSectionCard("Cadastro do PIN") {
+        MMBRSectionCard {
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN do responsável")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupPin"), shape = MMBRControlShape)
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentSetupPin"), shape = MMBRControlShape)
         OutlinedTextField(confirmation,{confirmation=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar novo PIN")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentSetupConfirmation"), shape = MMBRControlShape)
+            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentSetupConfirmation"), shape = MMBRControlShape)
         }
         Button(enabled=!busy&&pin.length==6&&confirmation.length==6,onClick={
             val first=pin.toCharArray();val second=confirmation.toCharArray()
@@ -61,13 +74,13 @@ import kotlinx.coroutines.*
         if(changing){
             OutlinedTextField(currentPin,{currentPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN atual")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeCurrent"), shape = MMBRControlShape)
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentChangeCurrent"), shape = MMBRControlShape)
             OutlinedTextField(replacement,{replacement=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeNew"), shape = MMBRControlShape)
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentChangeNew"), shape = MMBRControlShape)
             OutlinedTextField(replacementConfirmation,{replacementConfirmation=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar novo PIN")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentChangeConfirmation"), shape = MMBRControlShape)
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentChangeConfirmation"), shape = MMBRControlShape)
             MagicGuidance("Para trocar a senha, um adulto precisa da senha atual.",details="A alteração exige o PIN atual e revoga as programações residenciais existentes.")
             Button(enabled=!busy&&currentPin.length==6&&replacement.length==6&&replacementConfirmation.length==6,onClick={
                 if(currentPin==replacement){
@@ -102,8 +115,8 @@ import kotlinx.coroutines.*
             }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar alteração do PIN")}
             NoticeText(status,revision=statusNotice.revision,persistent=busy,modifier=Modifier.testTag("parentChangeStatus"))
         }
-        MMBRSectionCard("Limite de áudio") {
-        Text("Limite local de áudio: $audioLimit% do ganho solicitado pelo aplicativo.")
+        MMBRSectionCard("Altura do som") {
+        MagicProgressTrack("Som até $audioLimit%",audioLimit,AudioSafetyPolicy.MAX_PERCENT)
         MagicGuidance("Escolha a altura máxima dos sons do aplicativo.",details="Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
         OutlinedButton(enabled=!busy&&!changing,onClick={
             audioEditing=!audioEditing;audioDraft=audioLimit;audioPin=""
@@ -115,7 +128,7 @@ import kotlinx.coroutines.*
                 valueRange=0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(),steps=AudioSafetyPolicy.MAX_PERCENT-1,enabled=!busy,modifier=Modifier.testTag("parentAudioLimit"))
             OutlinedTextField(audioPin,{audioPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.testTag("parentAudioPin"), shape = MMBRControlShape)
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentAudioPin"), shape = MMBRControlShape)
             Button(enabled=!busy&&audioPin.length==6,onClick={
                 val pass=audioPin.toCharArray();val requested=audioDraft
                 audioPin="";busy=true;onStopAll()

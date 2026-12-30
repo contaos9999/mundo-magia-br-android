@@ -71,7 +71,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"
         }else{
             pendingReportUri=uri
-            exportStatus="Destino selecionado. Confirme a exportação dentro do aplicativo."
+            exportStatus="Lugar escolhido. Agora toque em Confirmar e guardar."
         }
     }
     private var syntheticCalibration:MotionCalibration? by mutableStateOf(null)
@@ -141,6 +141,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             var featureId by rememberSaveable { mutableStateOf<String?>(null) }
             var returnToBook by rememberSaveable { mutableStateOf(false) }
             var trainMovement by rememberSaveable { mutableStateOf<String?>(null) }
+            var tvAddress by rememberSaveable { mutableStateOf("") }
             val bookStateHolder=rememberSaveableStateHolder()
 
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
@@ -156,6 +157,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             fun openFeature(id: String) {
                 stopAll()
                 trainMovement = null
+                tvAddress = ""
                 schoolDestination = null
                 featureId = id
             }
@@ -280,31 +282,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     }
                                     MagicSection.ABOUT -> AboutCreatorScreen(featurePolicy().motion)
                                     MagicSection.WAND -> {
-                                        if (featureId == "wand_control") {
-                                        Button(enabled=!lab.scanning,onClick={if(lab.hasPermissions())lab.scan() else permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))}){Text(if(lab.scanning)"Buscando..." else "Buscar dispositivos Bluetooth")}
-                                        MagicGuidance(lab.state)
-                                        if (lab.diagnostics.reconnectAttempts > 0) {
-                                            Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
-                                        }
-                                        for ((cause, total) in lab.diagnostics.failures) {
-                                            Text("${cause.title}: $total")
-                                        }
-                                        MMBROptionGrid(lab.devices.toList()) { d -> OutlinedButton(onClick={lab.connect(d)}){Text(d.label)} }
-                                        if(lab.canReconnect)OutlinedButton(enabled=!lab.connecting,onClick={lab.reconnect()}){Text("Reconectar ao último dispositivo")}
-                                        OutlinedButton(onClick=lab::requestDisconnect){Text("Desconectar")}
-                                        MMBRSectionCard("Inventário do dispositivo") { lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)} }
-                                        HorizontalDivider()
-                                        CasterPanel(lab.caster,pinVault,stopEpoch,speech)
-                                        } else {
-                                        MagicGuidance(lab.state)
-                                        if (lab.diagnostics.reconnectAttempts > 0) {
-                                            Text("Tentativas de reconexão: ${lab.diagnostics.reconnectAttempts}")
-                                        }
-                                        for ((cause, total) in lab.diagnostics.failures) {
-                                            Text("${cause.title}: $total")
-                                        }
-                                            MMBRSectionCard("Inventário do dispositivo") { lab.inventory.forEach{Text(it,style=MaterialTheme.typography.bodySmall)} }
-                                        }
+                                        if (featureId == "wand_control") DevicesPanel(lab, pinVault, stopEpoch, speech) {
+                                            permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
+                                        } else DeviceStatePanel(lab) { openFeature("wand_control") }
                                     }
                                     MagicSection.SCHOOL -> {
 IndependentV1Panel(
@@ -350,29 +330,15 @@ screenDestination = restorationNavDestination,
                                             "virtual_home" -> {
                                         VirtualHomePanel(::stopAll,protectedSessions,stopEpoch)
                                             }
-                                            "integration" -> {
-                                        HomeIntegrationPanel(pinVault,stopEpoch,protectedSessions,::stopAll)
-                                            }
                                             "scenes" -> {
                                         ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
                                             }
                                             "home_diag" -> {
                                         ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
                                             }
-                                            "commission" -> {
-                                        MatterCommissionPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                            }
-                                            "independent_matter" -> {
-                                        IndependentMatterPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
-                                            }
-                                            "embedded_matter" -> {
-                                        EmbeddedMatterPanel(pinVault, protectedSessions, stopEpoch, ::stopAll)
-                                            }
-                                            "lighting" -> {
-                                        NativeHomeLightPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions)
-                                            }
+                                            "lighting" -> LampPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions){openFeature("scenes")}
                                             "schedule" -> {
-                                        LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                        LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll){openFeature("scenes")}
                                             }
                                             else -> Unit
                                         }
@@ -383,13 +349,19 @@ screenDestination = restorationNavDestination,
                                     MagicSection.TV -> {
                                         when (featureId) {
                                             "tv_probe" -> {
-                                        NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        TvFinderPanel(stopEpoch,::stopAll,protectedSessions){brand,ip->
+                                            openFeature(when(brand){NativeTvBrand.SAMSUNG->"samsung";NativeTvBrand.LG_WEBOS->"lg";NativeTvBrand.ANDROID_TV->"atv"})
+                                            tvAddress=ip
+                                        }
+                                            }
+                                            "samsung" -> {
+                                        NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions,address=tvAddress)
                                             }
                                             "lg" -> {
-                                        LgWakePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        LgWakePanel(pinVault,stopEpoch,::stopAll,protectedSessions,tvAddress)
                                             }
                                             "atv" -> {
-                                        AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions,tvAddress)
                                             }
                                             else -> Unit
                                         }
@@ -445,18 +417,16 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                                             PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus,preferenceStatusNotice.revision)
                                             }
                                             "diagnostics" -> {
-                                        AccessibleSectionTitle("Diagnóstico técnico",large=true)
-                                        MagicGuidance("Um adulto pode guardar um relatório para pedir ajuda.",details="Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
-                                        MMBROptionGrid(listOf(0,1)) { action ->
-                                            when(action) {
-                                                0 -> { Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")} }
-                                                1 -> { OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Exportar diagnóstico simulado")} }
-                                                else -> Unit
-                                            }
+                                        MagicGuidance("Guarde um relatório para pedir ajuda.",details="Você escolhe onde guardar e confirma antes. Nada é enviado pela internet.")
+                                        MMBRSectionCard("O que vai no relatório"){
+                                            Text("Vai: versão do Android e do aplicativo e, da última conexão com a varinha, a bateria, o firmware e os códigos de falha.")
+                                            Text("Não vai: nomes, endereço do aparelho, PIN, senhas ou movimentos.")
                                         }
+                                        Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text("Guardar o relatório")}
+                                        AdultTools("Teste do relatório"){OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Guardar um relatório de teste")}}
                                         if(pendingReportUri!=null){
-                                            Button(enabled=!diagnosticWriting,onClick={confirmDiagnosticExport()}){Text("Confirmar gravação do diagnóstico")}
-                                            OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar diagnóstico")}
+                                            Button(enabled=!diagnosticWriting,onClick={confirmDiagnosticExport()}){Text("Confirmar e guardar")}
+                                            OutlinedButton(onClick={pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"}){Text("Cancelar")}
                                         }
                                         NoticeText(exportStatus,revision=exportStatusNotice.revision,persistent=pendingReportUri!=null)
                                             }
@@ -545,8 +515,10 @@ AccessibleSectionTitle("Simulador isolado",large=true)
     }
     internal fun prepareDiagnosticExport(mode: DiagnosticMode): String? {
         val c = lab.caster
-        val report = DiagnosticReport.create(mode, Build.VERSION.SDK_INT, c.kind, c.subscribed, c.batteryPercent,
-            c.firmware, lab.lastScanError, lab.lastGattStatus)
+        // Opening this page disconnects by safety: without a live link, the last reading is what can help.
+        val last = lab.lastSeen.takeIf { c.kind == null }
+        val report = DiagnosticReport.create(mode, Build.VERSION.SDK_INT, c.kind ?: last?.kind, c.subscribed, c.batteryPercent ?: last?.battery,
+            last?.firmware ?: c.firmware, lab.lastScanError, lab.lastGattStatus)
         return DiagnosticEnvelope.encodeAuthorized(report, protectedSessions, protectedSessions.securityContext())
     }
 
@@ -573,7 +545,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                         DiagnosticEnvelope.writeAuthorized(it,report,protectedSessions,security)
                     }?:false
                 }
-                exportStatus=if(ok)"Relatório sanitizado salvo" else "Gravação não confirmada; confira o destino."
+                exportStatus=if(ok)"Relatório guardado!" else "Não sei se foi guardado. Confira o lugar escolhido."
             }catch(e:CancellationException){throw e}catch(_:Exception){exportStatus="Não foi possível salvar o relatório"}
             finally{diagnosticWriting=false}
         }

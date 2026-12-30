@@ -1,5 +1,7 @@
 package br.com.mundomagia.app
 
+import androidx.compose.ui.semantics.SemanticsActions
+import kotlinx.coroutines.launch
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -72,9 +74,21 @@ class MultiplayerJourneyTest {
 
     private fun at(side: String, m: SemanticsMatcher) = m and hasAnyAncestor(hasTestTag(side))
     private fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    private fun wait(m: SemanticsMatcher, limit: Long = 20_000) = compose.waitUntil(limit) { exists(m) }
-    private fun tap(m: SemanticsMatcher) { wait(m and hasClickAction()); compose.onNode(m and hasClickAction()).performScrollTo().performClick() }
-    private fun type(m: SemanticsMatcher, text: String) = compose.onNode(m and hasSetTextAction()).performScrollTo().performTextInput(text)
+    private fun wait(m: SemanticsMatcher, limit: Long = 20_000) = try { compose.waitUntil(limit) { exists(m) } } catch (e: ComposeTimeoutException) {
+        // Says which screen was open instead, for each phone. The invite is a secret and never goes to a log.
+        val seen = listOf("casa", "visita").associateWith { side ->
+            compose.onAllNodes(hasAnyAncestor(hasTestTag(side))).fetchSemanticsNodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }.filter { it.length < 200 && "|" !in it && !it.startsWith("Convite: ") }
+        }
+        throw AssertionError("Não apareceu: ${m.description}; na tela: $seen", e)
+    }
+    /** Two phones share one page here: what appears on the first pushes the second down, even between finding a button and
+     * touching it. The action goes to the button itself, not to the place where it was, and only when it is enabled. */
+    private fun tap(m: SemanticsMatcher) {
+        val ready = m and hasClickAction() and isEnabled()
+        wait(ready); compose.onNode(ready).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    }
+    private fun type(m: SemanticsMatcher, text: String) { wait(m and hasSetTextAction()); compose.onNode(m and hasSetTextAction()).performScrollTo().performTextInput(text) }
     private fun textOf(m: SemanticsMatcher) = compose.onNode(m).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text }
 
     @Test fun twoPeopleFinishADuelOnTheSamePhoneWithTheRightScore() {
@@ -123,6 +137,21 @@ class MultiplayerJourneyTest {
         override fun bind(socket: Socket) = Unit
     }
 
+    @Test fun aDuelThatJustEndedIsNotMistakenForALostNetwork() = kotlinx.coroutines.runBlocking {
+        var inUse = true; var available = true; var lost = 0
+        suspend fun watchThen(change: () -> Unit) = kotlinx.coroutines.coroutineScope {
+            inUse = true; available = true; lost = 0
+            val watch = launch { watchLan({ inUse }, { available }) { lost++ } }
+            // The change happens during the wait, before the screen is drawn again.
+            kotlinx.coroutines.delay(100); change()
+            kotlinx.coroutines.withTimeout(5_000) { watch.join() }
+        }
+        watchThen { inUse = false; available = false }
+        assertEquals("O fim do duelo não é queda do Wi-Fi", 0, lost)
+        watchThen { available = false }
+        assertEquals("A queda do Wi-Fi continua encerrando o duelo", 1, lost)
+    }
+
     @Test fun twoScreensFinishANetworkDuelAndBothKeepTheSameScore() {
         class Side(val name: String) {
             val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
@@ -145,8 +174,8 @@ class MultiplayerJourneyTest {
                 tap(at(side, hasText(if (side == "casa") "Criar" else "Entrar")))
                 type(at(side, hasText("PIN do responsável")), "123456")
                 tap(at(side, hasText(if (side == "casa") "Criar duelo" else "Continuar")))
+                if (side == "casa") wait(at("casa", hasContentDescription("Código do convite")))
             }
-            wait(at("casa", hasContentDescription("Código do convite")))
             tap(at("casa", hasText("Ver o convite escrito")))
             val invite = textOf(at("casa", hasText("MMB-LAN3|", substring = true)))
             tap(at("visita", hasText("Usar o convite escrito")))
