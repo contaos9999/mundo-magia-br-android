@@ -339,7 +339,8 @@ class MainNavigationTest {
             showText(completeNode.text)
             clickAccessible(openScenes)
             compose.onNodeWithText("Cena opcional da aventura").assertIsDisplayed()
-            showText("Revisar execução manual")
+            showText("Criar uma cena")
+            compose.onNodeWithText("Usar esta cena").assertDoesNotExist()
             // Initial status is deliberately not emitted as a result window.
             compose.onNodeWithText("Nenhuma execução.").assertDoesNotExist()
             compose.onNodeWithText("Autorizar uma vez").assertDoesNotExist()
@@ -390,9 +391,9 @@ class MainNavigationTest {
         }
         fun review(pinText: String) {
             enter("PIN responsável", pinText)
-            enter("Credencial temporária", String(credential))
-            compose.onNodeWithText("Revisar execução manual").performScrollTo().performClick()
-            compose.onNodeWithText("Autorizar uma vez").performClick()
+            enter("Chave da casa (não fica guardada)", String(credential))
+            clickAccessible("Usar esta cena")
+            clickAccessible("Autorizar uma vez")
         }
 
         try {
@@ -405,12 +406,14 @@ class MainNavigationTest {
                 db.dao().createProfile(ProfileRow(profile, nickname, "RIGHT"))
                 db.dao().saveAdventure(progress)
             }
-            compose.onNodeWithText("Perfis, livro e escola").performScrollTo().performClick()
-            waitText("Selecionar $nickname")
-            compose.onNodeWithText("Selecionar $nickname").performScrollTo().performClick()
-            waitText("Consultar cena residencial opcional")
-            compose.onNodeWithText("Consultar cena residencial opcional").performScrollTo().performClick()
-            compose.onNodeWithText(scene.name).performScrollTo().performClick()
+            profileAccessible()
+            selectAccessible(nickname,profile,db)
+            homeAccessible();missionsAccessible()
+            waitText(story.title)
+            clickAccessible(story.title)
+            clickAccessible("Consultar cena residencial opcional")
+            clickAccessible(scene.name)
+            showText("Passo 5 de 5")
             assertEquals("off", transport.read(endpoint))
             review("472851")
             waitText("Autorização recusada.")
