@@ -227,8 +227,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     }
     fun close(){closed=true;lifecycleOwner?.lifecycle?.removeObserver(lifecycleObserver);stop();spellIo.shutdownNow();libraryIo.shutdownNow()}
     internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&pendingLookup==null&&spellFocus==null&&!speaking&&sessionContext==null&&confirmations.size==0&&optionalVisualCue==null
-    private fun deadline(token:Long,ms:Long){
-        cancelTimer();val task=Runnable{if(token==generation){if(activeConfirmation&&live(token))finishConfirmation("Tempo de confirmação encerrado") else {stop();status="Tempo de sessão encerrado"}}}
+    /** A decorative sound that runs late just stops; only what the person asked to hear reports the timeout. */
+    private fun deadline(token:Long,ms:Long,quiet:Boolean=false){
+        cancelTimer();val task=Runnable{if(token==generation){if(activeConfirmation&&live(token))finishConfirmation("Tempo de confirmação encerrado") else {stop();if(!quiet)status="Tempo de sessão encerrado"}}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
     }
     /** Explicit teaching playback is separate from success-event playback. */
@@ -378,8 +379,10 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         sessionContext=security;spellGain=gain
         val token=generation
         supplementalPreviewActive=supplemental;speaking=true
-        status="Preparando áudio local."
-        deadline(token,5000L)
+        // A decorative sound never writes a status: each status can open a window over the child's result.
+        fun tell(message:String){if(supplemental)status=message}
+        tell("Preparando áudio local.")
+        deadline(token,5000L,quiet=!supplemental)
         return try{
             pendingLookup=spellIo.submit{
                 val file=masteredAudio.resolve(entry)
@@ -387,7 +390,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                     if(token!=generation||closed)return@post
                     pendingLookup=null
                     if(!live(token)||!spellAllowed){stop();return@post}
-                    if(file==null&&fallbackAsset==null){stop();status="Áudio alternativo indisponível.";return@post}
+                    if(file==null&&fallbackAsset==null){stop();tell("Áudio alternativo indisponível.");return@post}
                     try{
                         val attributes=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                             .setContentType(if(supplemental)AudioAttributes.CONTENT_TYPE_SPEECH else AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -410,14 +413,14 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                             if(!live(token)||!spellAllowed||currentGain<=0f||audio.duration !in durations){stop();return@setOnPreparedListener}
                             try{
                                 audio.setVolume(currentGain,currentGain);audio.isLooping=false;audio.start()
-                                status=if(supplemental)"Áudio alternativo; não confirma feitiço." else "Efeito sonoro local."
-                                deadline(token,audio.duration.toLong()+1000)
+                                tell("Áudio alternativo; não confirma feitiço.")
+                                deadline(token,audio.duration.toLong()+1000,quiet=!supplemental)
                             }catch(_:Exception){stop()}
                         }
                         audio.setOnCompletionListener{if(player===audio&&token==generation)stop()}
-                        audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha no áudio local."};true}
-                        audio.prepareAsync();deadline(token,5000L)
-                    }catch(_:Exception){stop();status="Falha no áudio local."}
+                        audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();tell("Falha no áudio local.")};true}
+                        audio.prepareAsync();deadline(token,5000L,quiet=!supplemental)
+                    }catch(_:Exception){stop();tell("Falha no áudio local.")}
                 }
             }
             true
