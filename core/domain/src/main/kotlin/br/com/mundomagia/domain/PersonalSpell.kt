@@ -79,19 +79,23 @@ class PersonalEnrollment(
     }
     private val practice=PersonalSpellPractice(spell.first,spell.second)
     private var closed=false
+    private var completedAt:Long?=null
     val accepted get()=practice.accepted
     val expected get()=practice.expected
     val complete get()=!closed&&practice.complete
     fun cancel(){closed=true}
     fun submit(candidate:Candidate,source:Source,now:Long,profile:String):Boolean{
         if(closed||profile!=spell.profileId||now<startedAt||now-startedAt>=GestureSpellSession.TOUCH_SESSION_MS){cancel();return false}
-        return practice.submit(candidate,source)
+        return practice.submit(candidate,source).also{if(practice.complete&&completedAt==null)completedAt=now}
     }
     /** Consume the proof exactly once, immediately before the transactional write. */
     fun consume(now:Long,profile:String):Boolean{
-        if(closed||profile!=spell.profileId||now<startedAt||now-startedAt>=GestureSpellSession.TOUCH_SESSION_MS||!practice.complete){cancel();return false}
+        // Drawing may take longer; the PIN authorization keeps its original two minutes, counted from the last trace.
+        val finished=completedAt
+        if(closed||profile!=spell.profileId||finished==null||now<finished||now-finished>=AUTHORIZATION_MS||!practice.complete){cancel();return false}
         closed=true;return true
     }
+    companion object{const val AUTHORIZATION_MS=120_000L}
 }
 
 /** M15 -> M11, one local identification only. It cannot issue a physical grant. */
