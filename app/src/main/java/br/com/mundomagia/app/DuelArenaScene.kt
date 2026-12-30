@@ -101,7 +101,8 @@ internal fun DuelArenaScene(state: DuelState, first: String, second: String, cue
         }
     }
     val story = cues.joinToString(" ") { duelMoveStory(if (it.first) first else second, it.move) }
-    if (story.isNotEmpty()) Text(story, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, textAlign = TextAlign.Center)
+    // Always one line here: the drawing area below must not move after the first turn.
+    Text(story.ifEmpty { "A arena está pronta." }, Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, textAlign = TextAlign.Center)
     if (outcome == null) Text(turnLabel, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
     else Text(outcome, Modifier.fillMaxWidth().semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = FirstColor, textAlign = TextAlign.Center)
 }

@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
@@ -74,19 +76,20 @@ internal fun MovementTrainingPanel(
     val target = LabGesture.entries.firstOrNull { it.id == chosen }
     if (target == null) {
         AccessibleSectionTitle("Escolha um movimento", large = false)
-        history?.let { rows ->
+        // The professor keeps its place while the history loads, so nothing jumps under the finger.
+        history.orEmpty().let { rows ->
             val plan = AdaptiveCoach.recommend(rows.mapNotNull { r ->
                 LabGesture.entries.firstOrNull { it.id == r.gestureId }?.let { PracticeObservation(it, r.accepted) }
             })
             MagicGuidance(if (rows.isEmpty()) "O professor diz: comece pelo movimento para cima." else "O professor diz: vamos treinar " + plan.gesture.ptName() + "?")
-            Button(onClick = { chosen = plan.gesture.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            Button(enabled = history != null, onClick = { chosen = plan.gesture.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Treinar " + plan.gesture.ptName()) }
         }
         MovementGallery(history.orEmpty()) { chosen = it.id }
         return
     }
     AccessibleSectionTitle("Movimento: " + target.ptName(), large = false)
-    Constellation(target, movementStars(history.orEmpty().successesOf(target)), Modifier.fillMaxWidth().height(96.dp))
+    StarRow(movementStars(history.orEmpty().successesOf(target)))
     if (done) GestureHint("Muito bem! Você fez o movimento.") else GestureHint(hint)
     TouchTrainingPad(target, enabled && !saving, onStart = onStart, onComplete = { points ->
         if (!saving) {
@@ -168,6 +171,18 @@ private fun MovementCard(gesture: LabGesture, action: String, successes: Int, on
         Text(movementTitle(gesture), style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center)
         Text(when (successes) { 0 -> "Ainda sem estrelas"; 1 -> "1 acerto"; else -> "$successes acertos" },
             style = MaterialTheme.typography.bodySmall, color = StarGold, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun StarRow(lit: Int) {
+    val spoken = "$lit de $STARS_PER_MOVEMENT estrelas"
+    Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = spoken }) {
+        repeat(STARS_PER_MOVEMENT) { i ->
+            val at = Offset(center.x + (i - (STARS_PER_MOVEMENT - 1) / 2f) * 44.dp.toPx(), center.y)
+            if (i < lit) drawCircle(StarGold.copy(alpha = .22f), 20.dp.toPx(), at)
+            star(at, 15.dp.toPx(), if (i < lit) StarGold else Color(0xFF34486E))
+        }
     }
 }
 

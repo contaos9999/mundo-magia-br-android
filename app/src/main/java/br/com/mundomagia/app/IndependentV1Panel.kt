@@ -110,7 +110,7 @@ import java.util.UUID
         frame = !showBook,
     ) {
     if (!showBook) {
-    if ((showProfile && display("my_profile")) || (active == null && featureId != "backup")) {
+    if ((showProfile && display("my_profile")) || (ready && active == null && featureId != "backup")) {
     AccessibleSectionTitle("Meu perfil",large=true)
     ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
     active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
@@ -166,7 +166,6 @@ import java.util.UUID
             MovementTrainingPanel(db,p,attempts,ready&&!busy,minConfidence,authority,trainMovement,onProfileChange){security->refresh(p.id,security)}
         }
         }
-        HorizontalDivider()
         }
         if (showAdventures && display("school")) {
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
@@ -199,13 +198,12 @@ import java.util.UUID
         }
         if (showTraining && display("training_duel")) {
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed,minConfidence)
-        HorizontalDivider()
         }
         // PersonalThresholdPanel is not offered: it could only make recognition stricter. Stored models are kept.
     }}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Carregando perfis locais"||status=="Escolha ou crie um perfil.")
     if(!ready&&!busy&&status!="Carregando perfis locais")MagicGuidance(status)
-    if(!showBook)HorizontalDivider()
+    if(!showBook&&!showTraining)HorizontalDivider()
     if (showProfile && display("backup")) {
     LocalBackupPanel(db,onRestored={val keep=active?.id;val security=authority.securityContext();scope.launch{try{refresh(keep,security);status=if(keep==null)"Perfis importados; selecione um perfil" else "Dados importados; perfil ativo preservado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()

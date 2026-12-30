@@ -94,6 +94,7 @@ class MainNavigationTest {
     private fun simulator(){tapCurrent("Configurações");tapCurrent("Área do responsável");tapCurrent("Simulador e calibração")}
     private fun settings(){tapCurrent("Configurações");tapCurrent("Preferências e acessibilidade")}
     private fun practiceSettings(){tapCurrent("Treinamento");tapCurrent("Configurações de treino")}
+    private fun practiceLoaded()=compose.waitUntil(20000){exists(hasText("Som ligado") and isEnabled())}
     private fun missions(){tapCurrent("Aventuras");tapCurrent("Missões e aventuras")}
     // Exercise the real accessible onClick action (not coordinates or a private controller).
     // Partially visible cards can have their physical center obscured by the bottom bar.
@@ -733,14 +734,14 @@ class MainNavigationTest {
             }
             compose.activityRule.scenario.recreate()
             profile()
-            choose(firstName);backHome();practiceSettings();notice("Preferências do perfil carregadas.")
+            choose(firstName);backHome();practiceSettings();practiceLoaded()
             compose.onNodeWithText("Som ligado").performScrollTo().assertIsOff()
             backHome();simulator();audible(false)
-            backHome();profile();choose(secondName);backHome();practiceSettings();notice("Preferências do perfil carregadas.")
+            backHome();profile();choose(secondName);backHome();practiceSettings();practiceLoaded()
             compose.onNodeWithText("Som ligado").performScrollTo().assertIsOn()
             backHome();simulator();audible(true)
             backHome();practiceSettings()
-            notice("Preferências do perfil carregadas.")
+            practiceLoaded()
             compose.onNodeWithText("Som ligado").performScrollTo().assertIsOn().performClick()
             compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==false}}
             noticeAfterPending("Preferências salvas.");backHome();simulator();audible(false)
@@ -807,7 +808,7 @@ class MainNavigationTest {
             compose.activityRule.scenario.recreate()
             profileAccessible()
             selectAccessible(nickname,id,db)
-            homeAccessible();practiceSettingsAccessible();noticeRevealed("Preferências do perfil carregadas.")
+            homeAccessible();practiceSettingsAccessible();practiceLoaded()
             showText("Som ligado")
                 .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
             homeAccessible();simulatorAccessible()

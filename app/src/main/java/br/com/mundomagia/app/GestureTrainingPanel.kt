@@ -21,7 +21,7 @@ import br.com.mundomagia.domain.*
     var spells by rememberSaveable(profile.id) { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         listOf(false to "1. Movimentos",true to "2. Feitiços").forEach { (level,label) ->
-            FilterChip(spells==level,{if(spells!=level){onStopAll();spells=level}},label={Text(label)},
+            FilterChip(spells==level,{if(spells!=level){onStopAll();spells=level}},label={Text(label,Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center)},
                 modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRChoiceColors())
         }
     }

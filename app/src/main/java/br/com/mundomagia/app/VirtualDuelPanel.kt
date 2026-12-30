@@ -28,7 +28,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     var screens by remember(profile.id){mutableStateOf(false)}
     var mediaCursor by remember(profile.id){mutableStateOf<OpenCasterDuelMediaCursor?>(null)}
     var mediaCue by remember(profile.id){mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
-    val messageNotice=remember(profile.id){NoticeState("Escolha com quem você quer duelar.") };var message by messageNotice
+    val messageNotice=remember(profile.id){NoticeState("") };var message by messageNotice
     val scope=rememberCoroutineScope()
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember(profile.id){mutableStateOf<Int?>(null)}
@@ -50,8 +50,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
-    AccessibleSectionTitle("Arena de duelos",large=false)
+    AccessibleSectionTitle(if(game==null)"Com quem você quer duelar?" else "Arena de duelos",large=false)
     if(game==null)MagicGuidance("Uma vez cada um. Desenhe o seu feitiço!",details="Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
+    // Before the first turn the arena already shows who will meet in it.
+    if(state==null)DuelArenaScene(DuelState(DuelFighter(profile.id),DuelFighter(opponent)),profile.nickname,name(opponent),emptyList(),null,"Toque em Iniciar duelo.",motionAllowed)
+    if(game==null){
     FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     MMBROptionGrid((profiles.filter{it.id!=profile.id}).toList()) { p ->
         FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
@@ -75,7 +78,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Autorização indisponível."}
             finally{pass.fill('\u0000');starting=false}
         }
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
+    }, modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
+    }
     state?.let{s->
         val turnName=name(if(s.turn%2==0)s.first.id else s.second.id)
         DuelArenaScene(s,name(s.first.id),name(s.second.id),cues,
@@ -130,8 +134,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             }
         }
     }
-    if(game!=null)OutlinedButton(onClick={game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";message="Duelo encerrado"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar duelo")}
-    NoticeText(message,revision=messageNotice.revision,persistent=message=="Escolha com quem você quer duelar.")
+    fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";cues=emptyList();hint=null}
+    if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Duelar de novo")}
+    else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Encerrar duelo")}
+    NoticeText(message,revision=messageNotice.revision)
     OpenCasterDuelFeedback(mediaCue,gameContext,authority,motionAllowed,stillAllowed={
         session==epoch&&game?.isAuthorized(authority,gameContext)==true
     }){cue->if(mediaCue==cue)mediaCue=null}
