@@ -144,6 +144,8 @@ private fun RestorationFeatureCard(
 
 /** Technical tools, out of the way of the child. Opened from Configurações. */
 internal val guardianFeatures = listOf(RestorationFeature("backup", "Backup e restauração", "backup"),
+    RestorationFeature("media_tools", "Vídeos e sons extras", "media"),
+    RestorationFeature("room_server", "Servidor da sala privada", "private_room"),
     RestorationFeature("simulator", "Simulador e calibração", "simulator"))
 
 internal val restorationHomeFeatures = listOf(RestorationFeature("TRAINING", "Treinamento", "training"),
@@ -164,6 +166,10 @@ internal fun restorationSceneArtwork(category: String): String? = when(category)
     "ADVENTURE_SCENES" -> "scenes"
     else -> restorationHomeFeatures.firstOrNull { it.id == category }?.artwork
 }
+
+/** "Sala privada" only exists when an adult has already set the family's server. */
+internal fun visibleSubFeatures(category: String, roomServer: String?) =
+    restorationSubFeatures(category).filter { it.id != "private_room" || roomServer != null }
 
 internal fun restorationSubFeatures(category: String): List<RestorationFeature> = when(category) {
     "training" -> listOf(RestorationFeature("gesture", "Prática gestual", "gesture"),
@@ -193,8 +199,8 @@ RestorationFeature("schedule", "Agendamento", "schedule"))
     "TV" -> listOf(RestorationFeature("tv_probe", "Detectar TVs", "tv"),
 RestorationFeature("lg", "TV LG", "lg"),
 RestorationFeature("atv", "Android TV", "atv"))
-    "VISUAL" -> listOf(RestorationFeature("effects", "Efeitos 2D", "visual"),
-RestorationFeature("media", "Mídias dos feitiços", "media"),
+    "VISUAL" -> listOf(RestorationFeature("effects", "Caça aos símbolos", "visual"),
+RestorationFeature("media", "Galeria de magias", "media"),
 RestorationFeature("camera", "Realidade aumentada", "camera"))
     "SETTINGS" -> listOf(RestorationFeature("pin", "Segurança e PIN", "pin"),
 RestorationFeature("preferences", "Preferências e acessibilidade", "settings"),

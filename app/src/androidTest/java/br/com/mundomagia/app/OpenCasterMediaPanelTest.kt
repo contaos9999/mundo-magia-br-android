@@ -9,6 +9,7 @@ import androidx.compose.ui.test.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.mundomagia.domain.ProtectedSessionAuthority
+import br.com.mundomagia.domain.V3nSpellVideoCatalogue
 import java.nio.file.Files
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +25,7 @@ class OpenCasterMediaPanelTest {
             compose.setContent {
                 MaterialTheme {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        OpenCasterMediaPanel(ProtectedSessionAuthority { 1000L }, 0, false, root)
+                        OpenCasterMediaPanel(ProtectedSessionAuthority { 1000L }, 0, false, root, maintenance = true)
                     }
                 }
             }
@@ -40,5 +41,18 @@ class OpenCasterMediaPanelTest {
         } finally {
             root.deleteRecursively()
         }
+    }
+
+    @Test fun theGalleryShowsMagicsAndLeavesFilesToTheGuardianArea() {
+        compose.setContent {
+            MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) { OpenCasterMediaPanel(ProtectedSessionAuthority { 1000L }, 0, true) } }
+        }
+        val total = V3nSpellVideoCatalogue.entries.size
+        compose.onNodeWithTag("opencaster-import").assertDoesNotExist()
+        compose.onNodeWithTag("opencaster-repair").assertDoesNotExist()
+        compose.onNodeWithText("Tenho autorização de uso dos arquivos que vou importar").assertDoesNotExist()
+        compose.onNodeWithText("Página 1 de ${(total + 7) / 8}").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Próximas").performScrollTo().performClick()
+        compose.onNodeWithText("Página 2 de ${(total + 7) / 8}").assertExists()
     }
 }

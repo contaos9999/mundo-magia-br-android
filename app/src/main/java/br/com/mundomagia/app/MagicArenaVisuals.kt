@@ -24,10 +24,10 @@ import br.com.mundomagia.domain.DuelOutcome
 internal fun magicDuelOutcome(outcome:DuelOutcome?,first:String="Jogador 1",second:String="Jogador 2"):String? =
     when(outcome){ DuelOutcome.FIRST_WINS->"$first venceu";DuelOutcome.SECOND_WINS->"$second venceu";DuelOutcome.DRAW->"Empate";null->null }
 
-internal fun magicRemoteOutcome(outcome:String?):String? = when(outcome){
-    "FIRST_WINS"->magicDuelOutcome(DuelOutcome.FIRST_WINS)
-    "SECOND_WINS"->magicDuelOutcome(DuelOutcome.SECOND_WINS)
-    "DRAW"->magicDuelOutcome(DuelOutcome.DRAW)
+internal fun magicRemoteOutcome(outcome:String?,first:String="Jogador 1",second:String="Jogador 2"):String? = when(outcome){
+    "FIRST_WINS"->magicDuelOutcome(DuelOutcome.FIRST_WINS,first,second)
+    "SECOND_WINS"->magicDuelOutcome(DuelOutcome.SECOND_WINS,first,second)
+    "DRAW"->magicDuelOutcome(DuelOutcome.DRAW,first,second)
     null->null
     else->"Resultado indisponível"
 }
