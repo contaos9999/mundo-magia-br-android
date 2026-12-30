@@ -16,8 +16,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 
-private data class HouseOption(val id:String,val label:String,val crest:String)
-private val houseOptions=listOf(
+internal data class HouseOption(val id:String,val label:String,val crest:String)
+internal val houseOptions=listOf(
     HouseOption("gryffindor","Grifinória","mmbr_house_gryffindor"),
     HouseOption("hufflepuff","Lufa-Lufa","mmbr_house_hufflepuff"),
     HouseOption("ravenclaw","Corvinal","mmbr_house_ravenclaw"),
@@ -25,17 +25,8 @@ private val houseOptions=listOf(
 )
 internal fun validProfileHouse(id:String)=id.isEmpty()||houseOptions.any{it.id==id}
 
-@Composable internal fun ProfileHouseIdentity(nickname:String?,house:String){
-    val option=houseOptions.firstOrNull{it.id==house}
-    Column(Modifier.fillMaxWidth().padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
-        if(option!=null) Image(restorationHousePainter(option.crest),contentDescription=option.label,modifier=Modifier.size(100.dp))
-        else Text("Sua jornada começa aqui",style=MaterialTheme.typography.titleMedium)
-        if(nickname!=null) Text(nickname,style=MaterialTheme.typography.headlineSmall)
-        if(option!=null) Text(option.label,color=Color(0xFFFFD78A))
-    }
-}
 @Composable internal fun ProfileHousePicker(selected:String,enabled:Boolean,onSelect:(String)->Unit){
-    Text("Escolha sua casa",style=MaterialTheme.typography.titleLarge)
+    MagicGuidance("Escolha a sua casa.")
     val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()){
     val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 2
@@ -62,7 +53,7 @@ internal fun validProfileHouse(id:String)=id.isEmpty()||houseOptions.any{it.id==
 
 
 @androidx.compose.runtime.Composable
-private fun restorationHousePainter(
+internal fun restorationHousePainter(
     name: String
 ): androidx.compose.ui.graphics.painter.Painter {
     val context =

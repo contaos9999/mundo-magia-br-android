@@ -32,9 +32,9 @@ import java.util.UUID
     val scope=rememberCoroutineScope()
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
     var active by remember{mutableStateOf<ProfileRow?>(null)}
-    var nickname by remember{mutableStateOf("")}
-    var house by remember{mutableStateOf("")}
-    var left by remember{mutableStateOf(false)}
+    // null: closed; "new": another wizard; otherwise the profile being changed.
+    var editing by rememberSaveable{mutableStateOf<String?>(null)}
+    var draftHouse by remember{mutableStateOf<String?>(null)}
     var busy by remember{mutableStateOf(false)}
     var ready by remember{mutableStateOf(false)}
     val statusNotice=remember{NoticeState("Carregando perfis locais") };var status by statusNotice
@@ -78,11 +78,6 @@ import java.util.UUID
         try {
             onSelectedProfile(selectedProfileId)
             refresh(selectedProfileId)
-            active?.let {
-                nickname = it.nickname
-                left = it.handedness == "LEFT"
-                house = it.house
-            }
             ready = true
             status = if(active!=null) "" else "Escolha ou crie um perfil."
         } catch (e: CancellationException) {
@@ -110,43 +105,42 @@ import java.util.UUID
         frame = !showBook,
     ) {
     if (!showBook) {
-    if ((showProfile && display("my_profile")) || (ready && active == null && featureId != "backup")) {
-    AccessibleSectionTitle("Meu perfil",large=true)
-    ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
-    active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
-    MagicGuidance("Escolha o seu nome, a sua mão e a sua casa.")
-    OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected=!left,onClick={left=false},enabled=ready&&!busy,label={Text("Destro")})
-        FilterChip(selected=left,onClick={left=true},enabled=ready&&!busy,label={Text("Canhoto")})
-    }
-    ProfileHousePicker(house,ready&&!busy){selected->
-        if(house!=selected&&validProfileHouse(selected)){
-            house=selected
-            speech.playHouseSelection(authority.securityContext())
+    if ((showProfile && display("my_profile")) || (ready && active == null)) {
+    // On its own page the scene above already carries this title.
+    if(!showProfile)AccessibleSectionTitle("Meu perfil",large=true)
+    val creating=ready&&(editing=="new"||profiles.isEmpty())
+    val changing=active?.takeIf{editing==it.id}
+    ProfilePortrait(if(creating)null else active?.nickname,(if(creating||changing!=null)draftHouse else null)?:active?.takeIf{!creating}?.house.orEmpty())
+    if(!creating&&changing==null){
+        ProfileGallery(profiles,active?.id,ready&&!busy){p->
+            busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext()
+            scope.launch{try{refresh(p.id,security);status=""}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
         }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            active?.let{current->Button(modifier=Modifier.weight(1f).heightIn(min=48.dp),enabled=ready&&!busy,onClick={draftHouse=null;editing=current.id}){Text("Mudar meu perfil",textAlign=TextAlign.Center)}}
+            OutlinedButton(modifier=Modifier.weight(1f).heightIn(min=48.dp),enabled=ready&&!busy,onClick={draftHouse=null;editing="new"}){Text("Novo perfil",textAlign=TextAlign.Center)}
+        }
+        active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
     }
-    Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&house.isNotEmpty()&&validProfileHouse(house)&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
-        val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange();clearActive()
-        val row=ProfileRow(UUID.randomUUID().toString(),name,if(left)"LEFT" else "RIGHT",house)
-        val security=authority.securityContext()
-        scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);nickname=row.nickname;house=row.house;status=if(active?.id==row.id)"Perfil criado e ativo: "+row.nickname else "Perfil criado; ativação não confirmada."}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
-    }){Text(if(active==null)"Criar perfil" else "Criar outro perfil")}
-    MMBROptionGrid(profiles.toList()) { p -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
-        busy=true;onProfileChange();clearActive();onSelectedProfile(p.id);val security=authority.securityContext();scope.launch{try{refresh(p.id,security);nickname=p.nickname;left=p.handedness=="LEFT";house=p.house;status=""}catch(e:CancellationException){throw e}catch(_:Exception){active=null;status="Falha ao carregar perfil"}finally{busy=false}}
-    }){Text(if(active?.id==p.id)"Ativo: "+p.nickname else "Selecionar "+p.nickname)}
-    }
+    if(creating||changing!=null)key(changing?.id?:"new"){ProfileEditor(changing,ready&&!busy,
+        onHouse={chosen->draftHouse=chosen;speech.playHouseSelection(authority.securityContext())},
+        onCancel=if(profiles.isEmpty())null else {{editing=null;draftHouse=null}}){name,left,house->
+        busy=true;onProfileChange()
+        val hand=if(left)"LEFT" else "RIGHT"
+        if(changing==null){
+            clearActive()
+            val row=ProfileRow(UUID.randomUUID().toString(),name,hand,house)
+            val security=authority.securityContext()
+            scope.launch{try{check(ProfileSnapshots.createAuthorized(db,row,authority,security));check(authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY);onSelectedProfile(row.id);refresh(row.id);editing=null;draftHouse=null;status=if(active?.id==row.id)"Perfil criado e ativo: "+row.nickname else "Perfil criado; ativação não confirmada."}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível criar o perfil"}finally{busy=false}}
+        }else{
+            val edited=changing.copy(nickname=name,handedness=hand,house=house)
+            val security=authority.securityContext()
+            scope.launch{try{check(ProfileSnapshots.updateAuthorized(db,edited,authority,security));refresh(edited.id,security);editing=null;draftHouse=null;status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
+        }
+    }}
     }
     }
     active?.let{p->ProfileScopedContent(p.id){
-        if (showProfile && display("my_profile")) {
-        Button(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy&&house.isNotEmpty()&&validProfileHouse(house)&&ProfileRules.normalizeNickname(nickname)!=null,onClick={
-            val name=ProfileRules.normalizeNickname(nickname)?:return@Button;busy=true;onProfileChange()
-            val edited=p.copy(nickname=name,handedness=if(left)"LEFT" else "RIGHT",house=house)
-            val security=authority.securityContext()
-            scope.launch{try{check(ProfileSnapshots.updateAuthorized(db,edited,authority,security));refresh(edited.id,security);status="Perfil atualizado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao atualizar perfil"}finally{busy=false}}
-        }){Text("Salvar alterações do perfil")}
-        }
         if (showTraining && display("performance")) {
         MagicRoomSurface { MovementStarMap(db,p,attempts,onTrainMovement) }
         }
@@ -172,11 +166,9 @@ import java.util.UUID
         }
         if (showProfile && display("companion")) {
         CompanionPanel(db,p,speech,onProfileChange)
-        HorizontalDivider()
         }
         if (showProfile && display("personal_spells")) {
         key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech,authority)}
-        HorizontalDivider()
         }
         if (showAdventures && display("minigames")) {
         key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
@@ -196,11 +188,7 @@ import java.util.UUID
     }}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Carregando perfis locais"||status=="Escolha ou crie um perfil.")
     if(!ready&&!busy&&status!="Carregando perfis locais")MagicGuidance(status)
-    if(!showBook&&!showTraining)HorizontalDivider()
-    if (showProfile && display("backup")) {
-    LocalBackupPanel(db,onRestored={val keep=active?.id;val security=authority.securityContext();scope.launch{try{refresh(keep,security);status=if(keep==null)"Perfis importados; selecione um perfil" else "Dados importados; perfil ativo preservado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
-    HorizontalDivider()
-    }
+    if(showAdventures)HorizontalDivider()
     }
     if (showBook) {
     MagicRoomSurface(

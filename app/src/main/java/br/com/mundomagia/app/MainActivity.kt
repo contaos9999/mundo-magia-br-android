@@ -414,6 +414,10 @@ screenDestination = restorationNavDestination,
                                                 MagicGuidance("Aqui ficam as ferramentas para um adulto.")
                                                 RestorationFeatureGrid(guardianFeatures, ::openFeature)
                                             }
+                                            "backup" -> MagicRoomSurface {
+                                            // Profiles are read again when the Perfil page opens.
+                                            LocalBackupPanel(LocalDatabase.get(this@MainActivity),::stopAll,protectedSessions)
+                                            }
                                             "simulator" -> {
 AccessibleSectionTitle("Simulador isolado",large=true)
                                         MMBROptionGrid(listOf(0,1)) { action ->

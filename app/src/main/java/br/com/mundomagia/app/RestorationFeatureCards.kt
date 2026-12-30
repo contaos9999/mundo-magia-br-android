@@ -143,7 +143,8 @@ private fun RestorationFeatureCard(
 
 
 /** Technical tools, out of the way of the child. Opened from Configurações. */
-internal val guardianFeatures = listOf(RestorationFeature("simulator", "Simulador e calibração", "simulator"))
+internal val guardianFeatures = listOf(RestorationFeature("backup", "Backup e restauração", "backup"),
+    RestorationFeature("simulator", "Simulador e calibração", "simulator"))
 
 internal val restorationHomeFeatures = listOf(RestorationFeature("TRAINING", "Treinamento", "training"),
 RestorationFeature("BOOK", "Livro de feitiços", "book"),
@@ -171,8 +172,7 @@ RestorationFeature("training_duel", "Duelo de treinamento", "arena"),
 RestorationFeature("practice_settings", "Configurações de treino", "practice_settings"))
     "profile" -> listOf(RestorationFeature("my_profile", "Meu perfil", "profile"),
 RestorationFeature("companion", "Companheiro mágico", "companion"),
-RestorationFeature("personal_spells", "Meus feitiços", "personal_spells"),
-RestorationFeature("backup", "Backup e restauração", "backup"))
+RestorationFeature("personal_spells", "Meus feitiços", "personal_spells"))
     "adventures" -> listOf(RestorationFeature("school", "Escola de magia", "school"),
 RestorationFeature("minigames", "Minijogos", "minigames"),
 RestorationFeature("missions", "Missões e aventuras", "missions"))
