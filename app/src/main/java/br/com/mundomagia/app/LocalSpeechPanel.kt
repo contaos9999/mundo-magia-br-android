@@ -30,6 +30,7 @@ import br.com.mundomagia.domain.SpellBook
             else -> Unit
         }
     }
+    if(lab.silent)MagicGuidance("O som está desligado. Veja os desenhos e os textos.")
     NoticeText(lab.status,revision=lab.statusRevision,persistent=importing||lab.speaking)
     NoticeText(lab.confirmationNotice,revision=lab.confirmationRevision)
 }
