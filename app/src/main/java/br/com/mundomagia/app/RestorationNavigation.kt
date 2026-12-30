@@ -78,7 +78,7 @@ internal fun RestorationNavigation(
         RestorationNavItem(
             "Multiplayer",
             "multiplayer",
-            selected == "Sala privada",
+            selected == "Multiplayer",
             onMultiplayer,
         ),
         RestorationNavItem(

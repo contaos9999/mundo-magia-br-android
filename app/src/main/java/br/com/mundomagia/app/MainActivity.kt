@@ -32,7 +32,7 @@ import kotlinx.coroutines.CancellationException
 private enum class MagicSection(val title: String) {
     WAND("Varinha e caixa"),
     SCHOOL("Perfis, livro e escola"),
-    MULTIPLAYER("Sala privada"),
+    MULTIPLAYER("Multiplayer"),
     HOME("Casa encantada"),
     ADVENTURE_SCENES("Cena opcional da aventura"),
     TV("Televisões"),
@@ -88,8 +88,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         val selectionStore=ActiveProfileSelection(this)
+        val roomServers=RoomServerStore(this)
         setContent {
             var selectionReady by remember { mutableStateOf(false) }
+            var roomServer by remember { mutableStateOf(roomServers.read()) }
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
             var selectedProfileId by remember { mutableStateOf<String?>(null) }
             var adventureStoryId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -232,7 +234,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             }
                             else -> current?.name.orEmpty()
                         }
-                        val subFeatures = restorationSubFeatures(category)
+                        val subFeatures = visibleSubFeatures(category, roomServer)
                         val selectedFeature = (subFeatures + if (current == MagicSection.SETTINGS) guardianFeatures else emptyList()).firstOrNull { it.id == featureId }
                         if (current == null) Spacer(Modifier.height(12.dp))
                         val page: @Composable () -> Unit = {
@@ -338,7 +340,7 @@ screenDestination = restorationNavDestination,
                                         }
                                             }
                                             "private_room" -> {
-                                        PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions)
+                                        roomServer?.let { PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions, it, featurePolicy().motion) }
                                             }
                                             else -> Unit
                                         }
@@ -395,7 +397,7 @@ screenDestination = restorationNavDestination,
                                     MagicSection.VISUAL -> {
                                         when (featureId) {
                                             "effects" -> {
-                                        LocalVisualPanel(::stopAll, protectedSessions, arEnabled = featurePolicy().motion)
+                                        LocalVisualPanel(::stopAll)
                                             }
                                             "media" -> {
                                         OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech, initialSpellId = mediaSpellFilter)
@@ -403,7 +405,7 @@ screenDestination = restorationNavDestination,
                                             "camera" -> {
                                         if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)
-                                        }else MagicGuidance("A câmera mágica está desligada. As brincadeiras na tela continuam.",details="Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
+                                        }else MagicGuidance("A câmera mágica está desligada. A caça aos símbolos continua.",details="Movimento reduzido: câmera e realidade aumentada desativadas.")
                                             }
                                             else -> Unit
                                         }
@@ -418,6 +420,8 @@ screenDestination = restorationNavDestination,
                                             // Profiles are read again when the Perfil page opens.
                                             LocalBackupPanel(LocalDatabase.get(this@MainActivity),::stopAll,protectedSessions)
                                             }
+                                            "media_tools" -> OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech, maintenance = true)
+                                            "room_server" -> RoomServerPanel(pinVault, roomServers) { roomServer = roomServers.read() }
                                             "simulator" -> {
 AccessibleSectionTitle("Simulador isolado",large=true)
                                         MMBROptionGrid(listOf(0,1)) { action ->

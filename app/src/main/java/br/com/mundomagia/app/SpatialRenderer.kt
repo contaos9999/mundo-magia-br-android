@@ -68,7 +68,7 @@ class SpatialRenderer(
             cameraProgram=program("attribute vec2 aPosition; attribute vec2 aUv; varying vec2 vUv; void main(){gl_Position=vec4(aPosition,0.0,1.0);vUv=aUv;}","#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES camera; varying vec2 vUv; void main(){gl_FragColor=texture2D(camera,vUv);}")
             crystalProgram=program("attribute vec3 vertex;uniform mat4 mvp;void main(){gl_Position=mvp*vec4(vertex,1.0);}","precision mediump float;void main(){gl_FragColor=vec4(0.9,0.72,0.22,1.0);}")
             needsTexture.set(true);glClearColor(0f,0f,0f,1f)
-        }catch(_:Exception){failed=true;fail("Renderizador AR indisponível.")}
+        }catch(_:Exception){failed=true;fail("Os cristais não abriram.")}
     }
     override fun onSurfaceChanged(gl:GL10?,w:Int,h:Int){width=w.coerceAtLeast(1);height=h.coerceAtLeast(1);glViewport(0,0,width,height)}
     override fun onDrawFrame(gl:GL10?){
@@ -88,14 +88,14 @@ class SpatialRenderer(
                 glEnableVertexAttribArray(p);glEnableVertexAttribArray(u);glDrawArrays(GL_TRIANGLE_STRIP,0,4);glDisableVertexAttribArray(p);glDisableVertexAttribArray(u);glDepthMask(true)
             }
             if(clearRequested.getAndSet(false))releaseAnchors()
-            if(camera.trackingState!=TrackingState.TRACKING){pending.set(null);showTracked(0);notify("Rastreando ambiente. Mantenha-se parado e aponte para uma superfície livre.");return}
+            if(camera.trackingState!=TrackingState.TRACKING){pending.set(null);showTracked(0);notify("Procurando um lugar. Fique parado e mexa o celular devagar.");return}
             val tap=pending.getAndSet(null)
             if(tap!=null&&anchors.size<5){
                 val hit=frame.hitTest(tap.first,tap.second).firstOrNull{h->val plane=h.trackable as? Plane;plane!=null&&plane.trackingState==TrackingState.TRACKING&&plane.isPoseInPolygon(h.hitPose)}
                 if(hit!=null)anchors.add(hit.createAnchor())
             }
             val stopped=anchors.filter{it.trackingState==TrackingState.STOPPED};stopped.forEach{it.detach()};anchors.removeAll(stopped.toSet())
-            notify("Rastreamento ativo. Objetos fixados: "+anchors.size+"/5. Toque em uma superfície detectada.")
+            notify(if(anchors.size>=3)"Você colocou "+anchors.size+" cristais! Toque em Terminar a missão." else "Toque no chão ou na mesa. Cristais: "+anchors.size+" de 3.")
             val projection=FloatArray(16);val view=FloatArray(16);val pv=FloatArray(16)
             camera.getProjectionMatrix(projection,0,.05f,50f);camera.getViewMatrix(view,0);Matrix.multiplyMM(pv,0,projection,0,view,0)
             glEnable(GL_DEPTH_TEST);glUseProgram(crystalProgram);val vertex=glGetAttribLocation(crystalProgram,"vertex");val uniform=glGetUniformLocation(crystalProgram,"mvp")
@@ -106,6 +106,6 @@ class SpatialRenderer(
             }
             glDisableVertexAttribArray(vertex)
             showTracked(visible.size)
-        }catch(_:Exception){failed=true;fail("Sessão AR interrompida.")}
+        }catch(_:Exception){failed=true;fail("Os cristais foram embora.")}
     }
 }

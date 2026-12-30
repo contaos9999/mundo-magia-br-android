@@ -40,6 +40,8 @@ internal fun OpenCasterMediaPanel(
     storageRoot: File? = null,
     speech: LocalSpeechLab? = null,
     initialSpellId: String? = null,
+    /** The adult's page: install, repair and check. The child's page is only the gallery. */
+    maintenance: Boolean = false,
 ) {
     val context = LocalContext.current
     val root = storageRoot ?: File(context.noBackupFilesDir, "opencaster_media_v1")
@@ -205,163 +207,182 @@ internal fun OpenCasterMediaPanel(
         }
     }
 
-    AccessibleSectionTitle("Central Multimídia Magic Caster", large = true)
-    spellFilter?.let { id ->
-        Text("Mídias do verbete: " + id.replace('_', ' '))
-        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Mostrar biblioteca completa") }
+    if (maintenance) {
+        AccessibleSectionTitle("Vídeos e sons extras", large = false)
+        MagicGuidance("Aqui ficam mais vídeos e sons, se um adulto quiser instalar.",details="Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
+        MagicGuidance("Os vídeos ficam guardados só neste aplicativo.",details="Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
+        diagnostics?.let { info ->
+            Text("Armazenamento livre: " + info.freeBytes / (1024L * 1024L) + " MiB")
+            Text("Mídias locais: " + info.presentBytes / (1024L * 1024L) + " MiB; ausentes: " + info.missing + "; com defeito: " + info.invalid)
+            if (info.state == OpenCasterLibraryMaintenance.State.MANIFEST_INVALID || info.state == OpenCasterLibraryMaintenance.State.INCOMPLETE)
+                MagicGuidance("Faltam vídeos. Peça a um adulto para consertar.",details="Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
+        }
+        if (loading) Text("Consultando biblioteca local…")
+        else {
+            if (installed == null) MagicGuidance("Nenhum pacote adicional disponível.")
+            val canSelect = !busy && preview == null && speech?.speaking != true && pickerRequest == null
+            AccessibleCheckbox("Tenho autorização de uso dos arquivos que vou importar", authorized, canSelect, { authorized = it })
+            if (installed == null) OutlinedButton(
+                enabled = authorized && canSelect,
+                modifier = Modifier.testTag("opencaster-import"),
+                onClick = {
+                    pickerRequest = MediaImportRequest(false, authority.securityContext().profileId)
+                    picker.launch(arrayOf("application/zip", "application/octet-stream"))
+                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
+            ) { Text("Importar ZIP autorizado") }
+            OutlinedButton(
+                enabled = authorized && canSelect,
+                modifier = Modifier.testTag("opencaster-repair"),
+                onClick = {
+                    pickerRequest = MediaImportRequest(true, authority.securityContext().profileId)
+                    picker.launch(arrayOf("application/zip", "application/octet-stream"))
+                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
+            ) { Text("Reparar biblioteca com ZIP autorizado") }
+            MagicGuidance("Um adulto pode consertar os vídeos aqui.",details="A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
+        }
+        OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Atualizar biblioteca") }
+        if (!motionAllowed) MagicGuidance("Movimento reduzido: prévias de vídeo desativadas.")
+        index?.let { Text("Arquivos instalados: " + it.items.size + ". Patronos identificados: " + it.patronuses.size + ".") }
     }
-    MagicGuidance("Aqui ficam mais vídeos e sons, se um adulto quiser instalar.",details="Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
-    MagicGuidance("Os vídeos ficam guardados só neste aplicativo.",details="Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
-    diagnostics?.let { info ->
-        Text("Armazenamento livre: " + info.freeBytes / (1024L * 1024L) + " MiB")
-        Text("Mídias locais: " + info.presentBytes / (1024L * 1024L) + " MiB; ausentes: " + info.missing + "; inválidas por estrutura/tamanho: " + info.invalid)
-        if (info.state == OpenCasterLibraryMaintenance.State.MANIFEST_INVALID || info.state == OpenCasterLibraryMaintenance.State.INCOMPLETE)
-            MagicGuidance("Faltam vídeos. Peça a um adulto para consertar.",details="Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
-    }
-    if (loading) Text("Consultando biblioteca local…")
-    else {
-        if (installed == null) MagicGuidance("Nenhum pacote adicional disponível.")
-        val canSelect = !busy && preview == null && speech?.speaking != true && pickerRequest == null
-        AccessibleCheckbox("Tenho autorização de uso dos arquivos que vou importar", authorized, canSelect, { authorized = it })
-        if (installed == null) OutlinedButton(
-            enabled = authorized && canSelect,
-            modifier = Modifier.testTag("opencaster-import"),
-            onClick = {
-                pickerRequest = MediaImportRequest(false, authority.securityContext().profileId)
-                picker.launch(arrayOf("application/zip", "application/octet-stream"))
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
-        ) { Text("Importar ZIP autorizado") }
-        OutlinedButton(
-            enabled = authorized && canSelect,
-            modifier = Modifier.testTag("opencaster-repair"),
-            onClick = {
-                pickerRequest = MediaImportRequest(true, authority.securityContext().profileId)
-                picker.launch(arrayOf("application/zip", "application/octet-stream"))
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
-        ) { Text("Reparar biblioteca com ZIP autorizado") }
-        MagicGuidance("Um adulto pode consertar os vídeos aqui.",details="A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
-    }
-    OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Atualizar biblioteca") }
     if (importing) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         Text("Processados: " + processed / (1024L * 1024L) + " MiB (leitura e extração).")
     }
-    if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Cancelar operação multimídia") }
+    if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Cancelar") }
     if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing)
-    if (!motionAllowed) MagicGuidance("Movimento reduzido: prévias de vídeo desativadas.")
+    if (maintenance) return
+
+    val free = !busy && preview == null && speech?.speaking != true
+    val wide = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    val spellName = spellFilter?.let { CanonicalSpell62.find(it)?.spell?.name ?: it.replace('_', ' ') }
+    if (spellName != null) {
+        AccessibleSectionTitle(spellName, large = false)
+        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, modifier = wide, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver todas as magias") }
+    }
+    if (motionAllowed) MagicGuidance("Toque para assistir.", details = "Os vídeos tocam sem som e não contam como feitiço feito. Pacotes extras são instalados em Configurações, na Área do responsável.")
+    else MagicGuidance("Os vídeos estão desligados.", details = "Movimento reduzido: prévias de vídeo desativadas. Mude em Configurações, Preferências e acessibilidade.")
     preview?.let { request ->
         key(request) {
-            Text("Demonstração: " + request.media.subject.replace('_', ' '))
+            AccessibleSectionTitle(request.media.subject.replace('_', ' ').replaceFirstChar { it.uppercase() }, large = false)
             MutedMediaPreview(request, authority, motionAllowed) { message, _ ->
                 preview = null
-                notice = message
+                notice = if (message == "Demonstração concluída.") "" else message
             }
-            OutlinedButton(onClick = { preview = null; notice = "Demonstração encerrada." }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar vídeo") }
+            Button(onClick = { preview = null; notice = "" }, modifier = wide, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Parar vídeo") }
         }
     }
     if (speech?.supplementalPreviewActive == true) {
-        if(speech.silent)MagicGuidance("O som está desligado. Veja os desenhos e os textos.")
-        else MagicGuidance(speech.status)
-        OutlinedButton(onClick = { speech.stop(); notice = "Áudio complementar encerrado." }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar áudio complementar") }
+        MagicGuidance(if (speech.silent) "O som está desligado." else speech.status)
+        Button(onClick = { speech.stop(); notice = "" }, modifier = wide, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Parar som") }
     }
-    profilePreference?.let { p ->
-        AccessibleCheckbox("Vídeos de execução após gesto correto", p.spellVideos, !busy,
-            { savePreference(p.copy(spellVideos = it)) })
-    }
-    Text("Animações integradas: " + V3nSpellVideoCatalogue.entries.size)
+    if (loading) MagicGuidance("Um instante...")
     var builtinOffset by remember(spellFilter) { mutableIntStateOf(0) }
     val builtinEntries = remember(spellFilter) {
         V3nSpellVideoCatalogue.entries.filter { spellFilter == null || it.spellId == spellFilter }
     }
-    MMBROptionGrid(builtinEntries.drop(builtinOffset).take(8)) { entry ->
-        val name = CanonicalSpell62.find(entry.spellId)?.spell?.name ?: entry.spellId
-        OutlinedButton(enabled = motionAllowed && !busy && preview == null && speech?.speaking != true,
-            onClick = {
-                val security = authority.securityContext()
-                if (local(security)) {
-                    busy = true
-                    operationContext = security
-                    operation = scope.launch {
-                        try {
-                            val media = withContext(Dispatchers.IO) { bundledVideos.resolve(entry.spellId) }
-                            if (media != null && local(security) && currentMotion && speech?.speaking != true)
-                                preview = MediaPreviewRequest(media, security)
-                            else notice = "Animação indisponível no contexto atual."
-                        } finally { busy = false; operationContext = null; operation = null }
-                    }
+    PictureGrid(builtinEntries.drop(builtinOffset).take(GALLERY_PAGE)) { entry ->
+        SpellCard(entry.spellId, enabled = motionAllowed && free) {
+            val security = authority.securityContext()
+            if (local(security)) {
+                busy = true
+                operationContext = security
+                operation = scope.launch {
+                    try {
+                        val media = withContext(Dispatchers.IO) { bundledVideos.resolve(entry.spellId) }
+                        if (media != null && local(security) && currentMotion && speech?.speaking != true)
+                            preview = MediaPreviewRequest(media, security)
+                        else notice = "Este vídeo não abriu."
+                    } finally { busy = false; operationContext = null; operation = null }
                 }
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver " + name) }
+            }
+        }
     }
-    if (builtinEntries.size > 8) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = builtinOffset > 0, onClick = { builtinOffset -= 8 }) { Text("Anteriores") }
-        OutlinedButton(enabled = builtinOffset + 8 < builtinEntries.size, onClick = { builtinOffset += 8 }) { Text("Próximas") }
+    GalleryPages(builtinOffset, builtinEntries.size) { builtinOffset = it }
+    profilePreference?.let { p ->
+        AccessibleCheckbox("Mostrar o vídeo quando eu acertar o feitiço", p.spellVideos, !busy, { savePreference(p.copy(spellVideos = it)) })
     }
     index?.let { catalog ->
         val preference = profilePreference
-        if (profileId == null) MagicGuidance("Escolha o seu perfil para ter o seu Patrono.",details="Selecione um perfil para personalizar vídeos e Patronos.")
+        AccessibleSectionTitle("Vídeos e sons extras", large = false)
+        if (profileId == null) MagicGuidance("Escolha o seu perfil para ter o seu Patrono.", details = "Selecione um perfil para personalizar vídeos e Patronos.")
         else if (preference == null) MagicGuidance("Um instante...")
         else {
-            AccessibleCheckbox("Vídeos opcionais de tentativas rejeitadas no treino", preference.mishapVideos, !busy,
-                { savePreference(preference.copy(mishapVideos = it)) })
+            AccessibleCheckbox("Mostrar vídeos engraçados quando eu errar no treino", preference.mishapVideos, !busy, { savePreference(preference.copy(mishapVideos = it)) })
             val selected = catalog.patronuses.singleOrNull { OpenCasterMediaPreferences.patronusKey(it) == preference.patronusKey }
             Text(when (preference.patronusMode) {
-                OpenCasterMediaPreferences.PatronusMode.NONE -> "Patrono: não selecionado"
-                OpenCasterMediaPreferences.PatronusMode.RANDOM -> "Patrono: escolha aleatória"
-                OpenCasterMediaPreferences.PatronusMode.FIXED -> "Patrono: " + (selected?.subject?.replace('_', ' ') ?: "seleção indisponível")
-            })
-            OutlinedButton(enabled = !busy, onClick = {
-                savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.NONE, patronusKey = null))
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Sem Patrono adicional") }
-            OutlinedButton(enabled = !busy && catalog.patronuses.isNotEmpty(), onClick = {
-                savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.RANDOM, patronusKey = null))
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Patrono aleatório") }
+                OpenCasterMediaPreferences.PatronusMode.NONE -> "Meu Patrono: nenhum"
+                OpenCasterMediaPreferences.PatronusMode.RANDOM -> "Meu Patrono: surpresa"
+                OpenCasterMediaPreferences.PatronusMode.FIXED -> "Meu Patrono: " + (selected?.subject?.replace('_', ' ') ?: "não encontrado")
+            }, style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = {
+                    savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.NONE, patronusKey = null))
+                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Sem Patrono") }
+                OutlinedButton(enabled = !busy && catalog.patronuses.isNotEmpty(), modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = {
+                    savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.RANDOM, patronusKey = null))
+                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Surpresa") }
+            }
         }
-        Text("Arquivos audiovisuais disponíveis: " + catalog.items.size)
-        Text("Patronos com identificação inequívoca: " + catalog.patronuses.size)
-        MagicGuidance("Alguns vídeos podem não abrir neste celular.",details="A presença no catálogo não comprova decodificação em todos os dispositivos.")
-        FilterChip(selected = category == null, onClick = { category = null; offset = 0 }, label = { Text("Todos") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
-        MMBROptionGrid(OpenCasterMediaPack.Kind.entries.filter { catalog.count(it)>0 }) { kind ->
-            if (catalog.count(kind) > 0) FilterChip(
-                selected = category == kind,
-                onClick = { category = kind; offset = 0 },
-                label = { Text(mediaKindTitle(kind) + " (" + catalog.count(kind) + ")") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
-            )
+        MMBROptionGrid(listOf<OpenCasterMediaPack.Kind?>(null) + OpenCasterMediaPack.Kind.entries.filter { catalog.count(it) > 0 }) { kind ->
+            FilterChip(selected = category == kind, onClick = { category = kind; offset = 0 },
+                label = { Text(if (kind == null) "Todos" else mediaKindTitle(kind) + " (" + catalog.count(kind) + ")") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it.take(128); offset = 0 },
-            label = { Text("Buscar mídia") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(), shape = MMBRControlShape
-        )
+        OutlinedTextField(value = query, onValueChange = { query = it.take(128); offset = 0 }, label = { Text("Procurar pelo nome") },
+            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MMBRControlShape)
         val page = remember(catalog, category, query, offset, spellFilter) {
-            spellFilter?.let { catalog.browseSpell(it, category, query, offset, 20) }
-                ?: catalog.browse(category, query, offset, 20)
+            spellFilter?.let { catalog.browseSpell(it, category, query, offset, GALLERY_PAGE) }
+                ?: catalog.browse(category, query, offset, GALLERY_PAGE)
         }
-        Text("Resultados: " + page.total)
-        MMBROptionGrid(page.items.toList()) { item ->
+        if (page.total == 0) MagicGuidance("Não achei nada com esse nome.")
+        PictureGrid(page.items.toList()) { item ->
             val title = item.media.subject.replace('_', ' ')
-            Text(title + " · " + mediaKindTitle(item.media.kind))
-            item.spellId?.let { Text("Feitiço canônico: " + it) }
-            if (item.media.file.extension == "mp4") {
-                OutlinedButton(enabled = motionAllowed && !busy && preview == null && speech?.speaking != true,
-                    onClick = { startPreview(item.media) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver " + title) }
-            } else if (item.media.file.extension == "mp3" && speech != null) {
-                OutlinedButton(enabled = speech.spellAudioEnabled && !speech.speaking && !busy && preview == null,
-                    onClick = { startPreview(item.media) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ouvir " + title) }
-            }
-            if (preference != null && item.media.kind == OpenCasterMediaPack.Kind.PATRONUS && item.media in catalog.patronuses) {
-                OutlinedButton(enabled = !busy, onClick = {
-                    savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.FIXED,
-                        patronusKey = OpenCasterMediaPreferences.patronusKey(item.media)))
-                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Escolher " + title + " como Patrono") }
+            val video = item.media.file.extension == "mp4"
+            val audio = item.media.file.extension == "mp3"
+            val playable = free && if (video) motionAllowed else audio && speech?.spellAudioEnabled == true
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                PictureCard(title, { startPreview(item.media) }, playable, note = mediaKindTitle(item.media.kind),
+                    action = (if (video) "Ver " else "Ouvir ") + title) { MediaPicture(item.media.kind, item.spellId, Modifier.fillMaxWidth().height(84.dp)) }
+                if (preference != null && item.media.kind == OpenCasterMediaPack.Kind.PATRONUS && item.media in catalog.patronuses)
+                    OutlinedButton(enabled = !busy, modifier = wide, onClick = {
+                        savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.FIXED,
+                            patronusKey = OpenCasterMediaPreferences.patronusKey(item.media)))
+                    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Escolher") }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = offset > 0, onClick = { offset = (offset - 20).coerceAtLeast(0) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Anterior") }
-            OutlinedButton(enabled = offset + 20 < page.total, onClick = { offset += 20 }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Próxima") }
-        }
+        GalleryPages(offset, page.total) { offset = it }
     }
+}
+
+private const val GALLERY_PAGE = 8
+
+@Composable
+private fun GalleryPages(offset: Int, total: Int, onMove: (Int) -> Unit) {
+    if (total <= GALLERY_PAGE) return
+    Text("Página ${offset / GALLERY_PAGE + 1} de ${(total + GALLERY_PAGE - 1) / GALLERY_PAGE}", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = offset > 0, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = { onMove((offset - GALLERY_PAGE).coerceAtLeast(0)) },
+            shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Anteriores") }
+        OutlinedButton(enabled = offset + GALLERY_PAGE < total, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = { onMove(offset + GALLERY_PAGE) },
+            shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Próximas") }
+    }
+}
+
+/** A spell shows its own movement; the other kinds show what they are. */
+@Composable
+private fun MediaPicture(kind: OpenCasterMediaPack.Kind, spellId: String?, modifier: Modifier) {
+    val guide = spellId?.let { CatalogueGuides.entries[it] }
+    if (guide != null) SpellGestureSymbol(guide, modifier.semantics { })
+    else PictureTile(when (kind) {
+        OpenCasterMediaPack.Kind.SPELL_SOUND, OpenCasterMediaPack.Kind.SPELL_VIDEO -> AdventurePicture.OPENBOOK
+        OpenCasterMediaPack.Kind.PATRONUS -> AdventurePicture.MOON
+        OpenCasterMediaPack.Kind.MISHAP -> AdventurePicture.CLOUD
+        OpenCasterMediaPack.Kind.CELEBRATION -> AdventurePicture.MEDAL
+        OpenCasterMediaPack.Kind.DUEL_INTRO -> AdventurePicture.WANDS
+        OpenCasterMediaPack.Kind.WAKE -> AdventurePicture.STAR
+        OpenCasterMediaPack.Kind.MOVEMENT -> AdventurePicture.FEATHER
+        OpenCasterMediaPack.Kind.HOUSE -> AdventurePicture.SHIELD
+        OpenCasterMediaPack.Kind.SUPPLEMENTAL -> AdventurePicture.BOX
+    }, modifier)
 }
 
 private data class MediaImportRequest(val repair: Boolean, val profileId: String?)

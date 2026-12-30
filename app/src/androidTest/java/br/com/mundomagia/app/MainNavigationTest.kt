@@ -221,8 +221,9 @@ class MainNavigationTest {
         assertEquals("Clean emulator must not pregrant camera",denied,ctx.checkSelfPermission(permission))
         compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
         clickAccessible("Efeitos e realidade aumentada")
-        clickAccessible("Efeitos 2D")
-        compose.waitUntil(20000){exists(hasText("Iniciar missão espacial") and hasClickAction())}
+        clickAccessible("Realidade aumentada")
+        clickAccessible("Cristais na sala")
+        compose.waitUntil(20000){exists(hasText("Procurar cristais") and hasClickAction())}
         // PermissionController is a different window/process. Do not change
         // package permission flags under a running Activity or ask Compose to
         // find a system dialog. Interact with the real native denial control.
@@ -233,7 +234,7 @@ class MainNavigationTest {
             AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         automation.serviceInfo=info
         try{
-            clickAccessible("Iniciar missão espacial")
+            clickAccessible("Procurar cristais")
             tapSystemCameraDenial(automation)
             val returnDeadline=android.os.SystemClock.elapsedRealtime()+10000
             var resumed=false
@@ -245,17 +246,16 @@ class MainNavigationTest {
             }
             assertTrue("MainActivity did not resume after permission denial",resumed)
             compose.waitUntil(10000){
-                runCatching{compose.onAllNodes(hasText("Câmera recusada; modo 2D permanece disponível.")).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
+                runCatching{compose.onAllNodes(hasText(CAMERA_OFF)).fetchSemanticsNodes().isNotEmpty()}.getOrDefault(false)
             }
-            noticeRevealed("Câmera recusada; modo 2D permanece disponível.")
-            showText("Modo 2D disponível sem câmera.")
+            noticeRevealed(CAMERA_OFF)
             assertEquals(denied,ctx.checkSelfPermission(permission))
-            compose.onNodeWithText("Missão espacial concluída.").assertDoesNotExist()
-            for(symbol in listOf("Luz imaginária","Escudo imaginário","Flores imaginárias")){
-                clickAccessible(symbol)
-            }
-            noticeRevealed("Nova conquista: missão 2D concluída.")
-            showText("Missão 2D concluída.")
+            compose.onNodeWithText("Missão dos cristais concluída.").assertDoesNotExist()
+            clickAccessible("Voltar ao menu")
+            clickAccessible("Caça aos símbolos")
+            for(place in hiddenSymbols(0).keys)tabAccessible("Olhar "+place.label)
+            noticeRevealed("Nova conquista: você achou os três símbolos!")
+            showText("3 de 3 símbolos")
             assertEquals(denied,ctx.checkSelfPermission(permission))
         }finally{
             val restored=automation.serviceInfo
@@ -533,8 +533,12 @@ class MainNavigationTest {
         instrumentation.uiAutomation.grantRuntimePermission(activity.packageName, permission)
         assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, activity.checkSelfPermission(permission))
         compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
-        val open = "Abrir câmera local"
-        val close = "Fechar câmera"
+        compose.waitUntil(10000) { exists(hasText("Realidade aumentada") and hasClickAction()) }
+        compose.onNode(hasText("Realidade aumentada") and hasClickAction()).performScrollTo().performClick()
+        compose.waitUntil(10000) { exists(hasText("Escudo") and hasClickAction()) }
+        compose.onNode(hasText("Escudo") and hasClickAction()).performScrollTo().performClick()
+        val open = "Abrir a câmera"
+        val close = "Fechar a câmera"
         compose.waitUntil(10000) { compose.onAllNodes(hasText(open)).fetchSemanticsNodes().size == 1 }
         compose.onNodeWithText(open).performScrollTo().performClick()
 
@@ -558,7 +562,8 @@ class MainNavigationTest {
         }
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        compose.onNodeWithText(close).performScrollTo().assertIsNotEnabled()
+        compose.waitUntil(10000) { exists(hasText(open)) }
+        compose.onNodeWithText(close).assertDoesNotExist()
         instrumentation.runOnMainSync { assertNull(findPreview(activity.window.decorView)) }
         // The isolated camera lab owns this emulator instance. Grant revocation is
         // left to emulator disposal because package revocation can kill this runner.

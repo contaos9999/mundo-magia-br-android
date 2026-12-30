@@ -34,12 +34,12 @@ class SpatialArActivity:ComponentActivity(){
         authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion,
         checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED,
         lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
-    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok){label.text="Permissão concedida. Toque novamente em Abrir AR.";if(!isFinishing&&!isDestroyed)MagicNativeVisuals.acknowledge(this,"Câmera autorizada","Toque novamente em Abrir AR para iniciar a missão espacial.")} else fallback("Câmera recusada.")}
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok){label.text="Pronto! Toque de novo em Ligar a câmera.";if(!isFinishing&&!isDestroyed)MagicNativeVisuals.acknowledge(this,"Câmera autorizada","Toque de novo em Ligar a câmera.")} else fallback("A câmera ficou desligada.")}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        label=TextView(this).apply{MagicNativeVisuals.label(this,16f);text="Aponte para uma superfície livre. Toque para fixar um objeto. Permaneça parado."}
+        label=TextView(this).apply{MagicNativeVisuals.label(this,16f);text="Fique parado. Ligue a câmera, aponte para o chão ou a mesa e toque na tela para colocar um cristal."}
         val finishMission = Button(this).apply {
-            text = "Concluir missão espacial"
+            text = "Terminar a missão"
             isEnabled = false
             setOnClickListener {
                 if (running && capturePermitted() && renderer.countTrackedAnchors() >= 3) {
@@ -64,7 +64,7 @@ class SpatialArActivity:ComponentActivity(){
             setOnTouchListener{v,e->if(e.action==MotionEvent.ACTION_UP){renderer.tap(e.x,e.y);v.performClick()};true}
         }
         val open=Button(this).apply{
-            text="Abrir AR local"
+            text="Ligar a câmera"
             setOnClickListener{
                 val requested=authority.securityContext()
                 lifecycleScope.launch{
@@ -73,13 +73,13 @@ class SpatialArActivity:ComponentActivity(){
                         if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)||authority.decisionForLocalContext(requested)!=PolicyDecision.LOCAL_ONLY)return@launch
                         settings=loaded
                         security=requested
-                        if(permitted())startAr() else fallback("Política de movimento não autoriza AR.")
-                    }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){fallback("Preferências locais indisponíveis.")}
+                        if(permitted())startAr() else fallback("A câmera está desligada nas preferências.")
+                    }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){fallback("Não consegui ler as preferências.")}
                 }
             }
         }
-        val clear=Button(this).apply{text="Remover objetos";setOnClickListener{renderer.clearRequested.set(true)}}
-        val exit=Button(this).apply{text="Voltar ao modo 2D";setOnClickListener{finish()}}
+        val clear=Button(this).apply{text="Tirar os cristais";setOnClickListener{renderer.clearRequested.set(true)}}
+        val exit=Button(this).apply{text="Voltar";setOnClickListener{finish()}}
         setContentView(LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL
             background=MagicNativeVisuals.panel(this@SpatialArActivity)
@@ -90,7 +90,7 @@ class SpatialArActivity:ComponentActivity(){
     }
     private fun startAr(){
         if(running||isFinishing)return
-        if(!permitted()){fallback("Contexto AR indisponível.");return}
+        if(!permitted()){fallback("Não deu para abrir os cristais.");return}
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             if(!permissionRequested){permissionRequested=true;permission.launch(Manifest.permission.CAMERA)}
             return
@@ -101,17 +101,17 @@ class SpatialArActivity:ComponentActivity(){
                 val now = SystemClock.elapsedRealtime()
                 val started = compatibilityStarted ?: now.also { compatibilityStarted = it }
                 if (now - started >= 5000) {
-                    fallback("Compatibilidade AR não confirmada.")
+                    fallback("Não consegui saber se este celular mostra cristais.")
                     return
                 }
-                label.text = "Verificando compatibilidade AR."
+                label.text = "Um instante..."
                 surface.postDelayed({
                     if (permitted()&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) startAr()
                 }, 250)
                 return
             }
             compatibilityStarted = null
-            if(!availability.isSupported){fallback("ARCore não suportado.");return}
+            if(!availability.isSupported){fallback("Este celular não mostra os cristais.");return}
             if(session==null){
                 if(ArCoreApk.getInstance().requestInstall(this,!requestedInstall)==ArCoreApk.InstallStatus.INSTALL_REQUESTED){requestedInstall=true;return}
                 val s=Session(this)
@@ -119,9 +119,9 @@ class SpatialArActivity:ComponentActivity(){
                 session=s
             }
             check(capturePermitted());session!!.resume();running=true;renderer.resetTexture();surface.visibility=android.view.View.VISIBLE;surface.onResume()
-        }catch(_:Exception){fallback("AR espacial indisponível.")}
+        }catch(_:Exception){fallback("Os cristais não abriram.")}
     }
-    private fun fallback(reason:String){if(isFinishing)return;setResult(Activity.RESULT_CANCELED,android.content.Intent().putExtra("mmbr.ar.fallback",reason+" O modo 2D continua disponível."));finish()}
+    private fun fallback(reason:String){if(isFinishing)return;setResult(Activity.RESULT_CANCELED,android.content.Intent().putExtra("mmbr.ar.fallback",reason+" A caça aos símbolos funciona sem câmera."));finish()}
     override fun onPause(){
         authority.revokeAll();security=null
         if(running){running=false;surface.onPause();surface.visibility=android.view.View.GONE;renderer.releaseAnchors();runCatching{session?.pause()}}

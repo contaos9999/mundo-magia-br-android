@@ -14,8 +14,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 
-@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault,authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,minConfidence:Double=.85){
+@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault,authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,minConfidence:Double=.85,arena:Boolean=false,onLeaveArena:()->Unit={}){
     var opponent by remember(profile.id){mutableStateOf("virtual-bot")}
+    // The arena asks one thing per page: who is second, then the adult's PIN when two people play.
+    var askingPin by remember(profile.id){mutableStateOf(false)}
     var pin by remember(profile.id){mutableStateOf("")}
     var handoff by remember(profile.id){mutableStateOf<LocalDuelHandoff?>(null)}
     var acceptedTurn by remember(profile.id){mutableStateOf<Int?>(null)}
@@ -23,8 +25,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     var game by remember(profile.id){mutableStateOf<VirtualDuel?>(null)}
     var state by remember(profile.id){mutableStateOf<DuelState?>(null)}
     var cues by remember(profile.id){mutableStateOf<List<DuelCue>>(emptyList())}
-    var hint by remember(profile.id){mutableStateOf<String?>(null)}
-    var withButtons by remember(profile.id){mutableStateOf(false)}
+    val buttons=remember(profile.id){mutableStateOf(false)}
     var screens by remember(profile.id){mutableStateOf(false)}
     var mediaCursor by remember(profile.id){mutableStateOf<OpenCasterDuelMediaCursor?>(null)}
     var mediaCue by remember(profile.id){mutableStateOf<OpenCasterEventMedia.Cue?>(null)}
@@ -50,17 +51,25 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
-    AccessibleSectionTitle(if(game==null)"Com quem você quer duelar?" else "Arena de duelos",large=false)
-    if(game==null)MagicGuidance("Uma vez cada um. Desenhe o seu feitiço!",details="Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
-    // Before the first turn the arena already shows who will meet in it.
-    if(state==null)DuelArenaScene(DuelState(DuelFighter(profile.id),DuelFighter(opponent)),profile.nickname,name(opponent),emptyList(),null,"Toque em Iniciar duelo.",motionAllowed)
+    fun house(id:String)=profiles.firstOrNull{it.id==id}?.house.orEmpty()
+    if(arena&&game==null)StepTrack(if(askingPin)3 else 2,3)
+    AccessibleSectionTitle(if(askingPin&&game==null)"Chame um adulto" else if(game==null)"Com quem você quer duelar?" else "Arena de duelos",large=false)
+    if(askingPin&&game==null)MagicGuidance("O adulto digita o PIN para começar.")
+    else if(game==null)MagicGuidance("Um joga de cada vez.",details="Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
+    // Before the first turn the training duel already shows who will meet. In the arena the choice comes first.
+    if(state==null&&!arena)DuelArenaScene(DuelState(DuelFighter(profile.id),DuelFighter(opponent)),profile.nickname,name(opponent),emptyList(),null,"Toque em Iniciar duelo.",motionAllowed)
     if(game==null){
-    FilterChip(selected=opponent=="virtual-bot",enabled=game==null&&!starting&&!saving,onClick={opponent="virtual-bot";pin=""},label={Text("Guardião virtual")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
-    MMBROptionGrid((profiles.filter{it.id!=profile.id}).toList()) { p ->
-        FilterChip(selected=opponent==p.id,enabled=game==null&&!starting&&!saving,onClick={opponent=p.id;pin=""},label={Text(p.nickname)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    val choosing=!starting&&!saving
+    if(!askingPin)PictureGrid(listOf("virtual-bot")+profiles.filter{it.id!=profile.id}.map{it.id}){id->
+        PictureCard(name(id),{opponent=id;pin=""},choosing,if(id=="virtual-bot")"Treina com você" else null,highlighted=opponent==id,chosen=opponent==id){
+            if(id=="virtual-bot")PictureTile(AdventurePicture.WANDS,Modifier.size(84.dp)) else ProfileCrest(house(id),Modifier.size(84.dp))
+        }
     }
-    if(opponent!="virtual-bot"&&game==null)OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para duelo de dois perfis")},visualTransformation=PasswordVisualTransformation(),enabled=!starting, shape = MMBRControlShape)
-    Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
+    val two=opponent!="virtual-bot"
+    if(two&&(askingPin||!arena))OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),
+        keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),enabled=!starting,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    if(arena&&two&&!askingPin)Button(enabled=choosing,onClick={askingPin=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar")}
+    else Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
         val selected=opponent;val pass=pin.toCharArray();pin="";starting=true
         onStart();val security=authority.securityContext();val expected=security.generation;session=expected
         scope.launch{
@@ -72,23 +81,24 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                 val g=VirtualDuel.authorized(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime(),authority,security)
                     ?:run{session=null;message="Contexto de segurança recusado.";return@launch}
                 gameContext=security
-                game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null;cues=emptyList();hint=null
+                game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null;cues=emptyList();askingPin=false
                 mediaCursor=OpenCasterDuelMediaCursor().also{mediaCue=it.start()}
                 message=""
             }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Autorização indisponível."}
             finally{pass.fill('\u0000');starting=false}
         }
     }, modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
+    if(arena)OutlinedButton(enabled=choosing,onClick={pin="";if(askingPin)askingPin=false else onLeaveArena()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar um passo")}
     }
     state?.let{s->
         val turnName=name(if(s.turn%2==0)s.first.id else s.second.id)
         DuelArenaScene(s,name(s.first.id),name(s.second.id),cues,
             magicDuelOutcome(s.outcome,name(s.first.id),name(s.second.id)),"Agora é a vez de "+turnName,motionAllowed)
         if(s.outcome==null){
-            if(handoff!=null&&acceptedTurn!=s.turn)Button(enabled=enabled&&!saving&&session==epoch,onClick={
-                val g=game?:return@Button
-                if(g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
-            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Estou pronto: "+name(game?.actor().orEmpty()))}
+            if(handoff!=null&&acceptedTurn!=s.turn)PassThePhone(turnName,house(if(s.turn%2==0)s.first.id else s.second.id),enabled&&!saving&&session==epoch){
+                val g=game
+                if(g!=null&&g.isAuthorized(authority,gameContext)&&handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
+            }
             val canPlay=enabled&&!saving&&session==epoch&&(handoff==null||acceptedTurn==s.turn)
             fun play(move:DuelMove){
                 val g=game?:return
@@ -105,7 +115,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                 }
                 if(!send(move)){message="Turno recusado ou sessão expirada"}else{
                     if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove())
-                    state=g.state;cues=played.toList();hint=null
+                    state=g.state;cues=played.toList()
                     message=when(g.state.outcome){DuelOutcome.FIRST_WINS->name(g.state.first.id)+" venceu";DuelOutcome.SECOND_WINS->name(g.state.second.id)+" venceu";DuelOutcome.DRAW->"Empate";null->""}
                     g.state.outcome?.let{outcome->
                         mediaCue=mediaCursor?.finish(outcome==DuelOutcome.FIRST_WINS)
@@ -115,26 +125,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                     }
                 }
             }
-            if(canPlay){
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    duelGestures.forEach{(move,gesture)->Column(Modifier.weight(1f),horizontalAlignment=androidx.compose.ui.Alignment.CenterHorizontally){
-                        SpellGestureSymbol(listOf(gesture),Modifier.fillMaxWidth().height(84.dp),motion=motionAllowed)
-                        if(withButtons)OutlinedButton(onClick={play(move)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),contentPadding=PaddingValues(4.dp),
-                            shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text(duelMoveName(move))}
-                        else Text(duelMoveName(move),style=MaterialTheme.typography.titleMedium)
-                    }}
-                }
-                GestureHint(hint)
-                if(!withButtons)key(s.turn){TouchTrainingPad(null,true,onStart={},onComplete={points->
-                    val seen=recognizeTouch(profile.id,points,minConfidence).spellId
-                    val move=duelGestures.entries.firstOrNull{it.value.id==seen}?.key
-                    if(move!=null)play(move) else hint=if(points.size<5)GestureCoach.hint(null,points) else "Quase! Faça um dos três desenhos."
-                },motionAllowed=motionAllowed,guidance="Faça um dos três desenhos aqui.")}
-                TextButton(onClick={withButtons=!withButtons;hint=null},modifier=Modifier.heightIn(min=48.dp)){Text(if(withButtons)"Jogar com desenhos" else "Jogar com botões")}
-            }
+            if(canPlay)DuelMovePad(s.turn,game?.actor()?:profile.id,motionAllowed,buttons,minConfidence,::play)
         }
     }
-    fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";cues=emptyList();hint=null}
+    fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";cues=emptyList();askingPin=false}
     if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Duelar de novo")}
     else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Encerrar duelo")}
     NoticeText(message,revision=messageNotice.revision)

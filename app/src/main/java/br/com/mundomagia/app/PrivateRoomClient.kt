@@ -25,7 +25,7 @@ internal object PrivateRoomClient{
     private val secret=Regex("[0-9a-f]{64}")
     private val client=OkHttpClient.Builder().proxy(Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(8,TimeUnit.SECONDS).build()
-    private fun transport(gate:RequestGate)=PrivateRoomTransport(client,gate)
+    fun transport(gate:RequestGate)=PrivateRoomTransport(client,gate)
     fun connect(base: HttpUrl, key: String, room: String?, rankingKey: String? = null,gate:RequestGate,active: () -> Boolean) =
         transport(gate).connect(base, key, room, rankingKey, active)
     fun standing(base: HttpUrl, rankingKey: String,gate:RequestGate,active: () -> Boolean) = transport(gate).standing(base, rankingKey, active)

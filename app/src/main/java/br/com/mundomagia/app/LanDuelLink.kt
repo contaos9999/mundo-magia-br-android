@@ -200,7 +200,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
             check(permitted())
             require(TvWire.privateIp(address)==address||(port==0&&address=="127.0.0.1"))
             val local=InetAddress.getByName(address)
-            val held=HeldCertificate.Builder().commonName("Mundo Magia LAN temporário").rsa2048().addSubjectAlternativeName(address)
+            val held=HeldCertificate.Builder().commonName("Mundo Magia LAN temporário").ecdsa256().addSubjectAlternativeName(address)
                 .duration(10,TimeUnit.MINUTES).build()
             val secret=ByteArray(32).also(SecureRandom()::nextBytes)
             try{
