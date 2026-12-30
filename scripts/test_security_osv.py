@@ -1,5 +1,7 @@
 import unittest
+from audit_pin_openssl import review
 from security_osv import scan, query_batch
+from verify_pin_kdf import UPSTREAM_COMMIT
 class OsvTest(unittest.TestCase):
     def test_pagination_and_findings(self):
         calls=[]
@@ -20,4 +22,13 @@ class OsvTest(unittest.TestCase):
     def test_repeating_page_is_error(self):
         with self.assertRaises(ValueError):
             query_batch([{"version":"1"}],lambda q:{"results":[{"next_page_token":"same"}]})
+    def test_accepted_openssl_finding_is_exact_and_expires(self):
+        cve="CVE-2026-72896"
+        blocking,accepted=review([cve],UPSTREAM_COMMIT,lambda tag:False)
+        self.assertEqual(([],[cve]),(blocking,[a["id"] for a in accepted]))
+        self.assertEqual([cve],review([cve],UPSTREAM_COMMIT,lambda tag:tag=="openssl-3.5.11")[0])
+        self.assertEqual([cve],review([cve],"0"*40,lambda tag:False)[0])
+        self.assertEqual(["CVE-2026-99999"],review(["CVE-2026-99999",cve],UPSTREAM_COMMIT,lambda tag:False)[0])
+        def offline(tag): raise OSError("offline")
+        with self.assertRaises(OSError): review([cve],UPSTREAM_COMMIT,offline)
 if __name__=="__main__": unittest.main()
