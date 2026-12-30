@@ -66,6 +66,7 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
 }
 
 /** Touch practice only; never uses physical gesture data or sends a wand command. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable fun TouchTrainingPad(target:LabGesture?,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit,
     motionAllowed:Boolean=LocalMagicMotion.current){
     var points by remember(target){mutableStateOf<List<Point>>(emptyList())}
@@ -106,14 +107,21 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
                 onDragCancel={points=emptyList()},
                 onDrag={change,_->
                     change.consume()
-                    val time = change.uptimeMillis + uptimeToElapsed
                     val scale = min(size.width,size.height).toDouble().coerceAtLeast(1.0)
-                    val x=change.position.x / scale;val y=-change.position.y / scale
-                    val last=points.lastOrNull()
+                    var drawn=points
                     // Keep what moved, not every sensor report, so a slow drawing is never cut short.
-                    if (last==null || (points.size < TrajectoryRecognizer.MAX_POINTS-1 && time - last.t >= 5 && hypot(x-last.x,y-last.y)>=.004)) {
-                        points = points + Point(x, y, time)
+                    fun keep(at:Offset,uptime:Long){
+                        val time=uptime+uptimeToElapsed;val x=at.x/scale;val y=-at.y/scale
+                        val last=drawn.lastOrNull()
+                        if (last==null || (drawn.size < TrajectoryRecognizer.MAX_POINTS-1 && time - last.t >= 5 && hypot(x-last.x,y-last.y)>=.004)) {
+                            drawn = drawn + Point(x, y, time)
+                        }
                     }
+                    // When the phone is busy Android packs many positions in one event. Reading only the
+                    // last one threw the drawing away and refused a movement that was right.
+                    change.historical.forEach{keep(it.position,it.uptimeMillis)}
+                    keep(change.position,change.uptimeMillis)
+                    points=drawn
                 })
         }){
         if(target!=null){
