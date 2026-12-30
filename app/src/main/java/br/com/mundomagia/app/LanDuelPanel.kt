@@ -62,6 +62,12 @@ internal fun lanStatus(message:String):String?=when{
     else->message
 }
 
+/** A duel that ended closes its own link, which then looks like a lost network. Only a link still in use may be lost:
+ * without asking again after the wait, the winner's screen could be erased just as the duel ended. */
+internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->Unit){
+    while(inUse()){delay(500);if(inUse()&&!available()){lost();return}}
+}
+
 @Composable internal fun LanDuelPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,
     onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,motionAllowed:Boolean=false,network:(Context)->LanScope?=LanWifiScope::current,requestBluetooth:()->Unit){
     val context=LocalContext.current
@@ -116,7 +122,7 @@ internal fun lanStatus(message:String):String?=when{
     DisposableEffect(Unit){onDispose{authority.revoke(grant);link?.stop()}}
     LaunchedEffect(link){
         val current=link?:return@LaunchedEffect
-        while(link===current){delay(500);if(!current.networkAvailable()){clear();status="O Wi-Fi mudou e o duelo acabou.";break}}
+        watchLan({link===current},current::networkAvailable){clear();status="O Wi-Fi mudou e o duelo acabou."}
     }
     fun begin(host:Boolean){
         val profile=selected?.takeIf{id->profiles.any{it.id==id}}?:run{status="Escolha quem vai jogar.";return}

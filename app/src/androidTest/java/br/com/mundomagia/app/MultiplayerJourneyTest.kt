@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import kotlinx.coroutines.launch
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
@@ -121,6 +122,21 @@ class MultiplayerJourneyTest {
         override fun active() = true
         override fun peer(address: InetAddress) = address.isLoopbackAddress
         override fun bind(socket: Socket) = Unit
+    }
+
+    @Test fun aDuelThatJustEndedIsNotMistakenForALostNetwork() = kotlinx.coroutines.runBlocking {
+        var inUse = true; var available = true; var lost = 0
+        suspend fun watchThen(change: () -> Unit) = kotlinx.coroutines.coroutineScope {
+            inUse = true; available = true; lost = 0
+            val watch = launch { watchLan({ inUse }, { available }) { lost++ } }
+            // The change happens during the wait, before the screen is drawn again.
+            kotlinx.coroutines.delay(100); change()
+            kotlinx.coroutines.withTimeout(5_000) { watch.join() }
+        }
+        watchThen { inUse = false; available = false }
+        assertEquals("O fim do duelo não é queda do Wi-Fi", 0, lost)
+        watchThen { available = false }
+        assertEquals("A queda do Wi-Fi continua encerrando o duelo", 1, lost)
     }
 
     @Test fun twoScreensFinishANetworkDuelAndBothKeepTheSameScore() {
