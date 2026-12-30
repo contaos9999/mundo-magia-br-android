@@ -142,6 +142,9 @@ private fun RestorationFeatureCard(
 }
 
 
+/** Technical tools, out of the way of the child. Opened from Configurações. */
+internal val guardianFeatures = listOf(RestorationFeature("simulator", "Simulador e calibração", "simulator"))
+
 internal val restorationHomeFeatures = listOf(RestorationFeature("TRAINING", "Treinamento", "training"),
 RestorationFeature("BOOK", "Livro de feitiços", "book"),
 RestorationFeature("ADVENTURES", "Aventuras", "adventures"),
@@ -163,11 +166,9 @@ internal fun restorationSceneArtwork(category: String): String? = when(category)
 
 internal fun restorationSubFeatures(category: String): List<RestorationFeature> = when(category) {
     "training" -> listOf(RestorationFeature("gesture", "Prática gestual", "gesture"),
-RestorationFeature("touch", "Treino por toque", "touch"),
-RestorationFeature("simulator", "Simulador e calibração", "simulator"),
 RestorationFeature("performance", "Desempenho", "performance"),
-RestorationFeature("practice_settings", "Configurações de treino", "practice_settings"),
-RestorationFeature("training_duel", "Duelo de treinamento", "arena"))
+RestorationFeature("training_duel", "Duelo de treinamento", "arena"),
+RestorationFeature("practice_settings", "Configurações de treino", "practice_settings"))
     "profile" -> listOf(RestorationFeature("my_profile", "Meu perfil", "profile"),
 RestorationFeature("companion", "Companheiro mágico", "companion"),
 RestorationFeature("personal_spells", "Meus feitiços", "personal_spells"),
@@ -198,6 +199,7 @@ RestorationFeature("media", "Mídias dos feitiços", "media"),
 RestorationFeature("camera", "Realidade aumentada", "camera"))
     "SETTINGS" -> listOf(RestorationFeature("pin", "Segurança e PIN", "pin"),
 RestorationFeature("preferences", "Preferências e acessibilidade", "settings"),
-RestorationFeature("diagnostics", "Diagnóstico técnico", "diagnostic"))
+RestorationFeature("diagnostics", "Diagnóstico técnico", "diagnostic"),
+RestorationFeature("guardian", "Área do responsável", "pin"))
     else -> emptyList()
 }

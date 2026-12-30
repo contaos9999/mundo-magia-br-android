@@ -176,6 +176,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     /** Free text needs the device voice; false once it proved missing. */
     val canSpeakText get()=narrationAllowed&&!fallbackUnavailable
     private var narrationFinished:(()->Unit)?=null
+    /** No sound may play now. */
+    val silent get()=!spellAllowed&&!narrationAllowed
     val ttsReady get()=narrationAllowed&&(prerecorded.isNotEmpty()||!fallbackUnavailable)
     private val statusNotice=NoticeState("Narração disponível conforme as preferências")
     var status by statusNotice;private set
@@ -185,8 +187,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val changed=spellAllowed!=nextSpell||narrationAllowed!=nextNarration
         spellAllowed=nextSpell;narrationAllowed=nextNarration
         // Revocation or a toggle cancels pending playback/confirmations; no channel can bypass the master gate.
-        if(changed){stop();if(!nextSpell&&!nextNarration)status="Áudio desativado. Consulte o conteúdo visual."}
-
+        // Silence is a state shown on the page ([silent]), never an event: a profile being loaded silences
+        // the sound for an instant, and an event would open a false window later.
+        if(changed){stop();status=""}
     }
     private fun cancelTimer(){timer?.let(main::removeCallbacks);timer=null}
     private val guard=object:Runnable{

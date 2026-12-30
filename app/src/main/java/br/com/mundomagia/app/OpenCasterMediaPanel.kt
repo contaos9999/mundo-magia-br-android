@@ -260,7 +260,8 @@ internal fun OpenCasterMediaPanel(
         }
     }
     if (speech?.supplementalPreviewActive == true) {
-        MagicGuidance(speech.status)
+        if(speech.silent)MagicGuidance("O som está desligado. Veja os desenhos e os textos.")
+        else MagicGuidance(speech.status)
         OutlinedButton(onClick = { speech.stop(); notice = "Áudio complementar encerrado." }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Parar áudio complementar") }
     }
     profilePreference?.let { p ->

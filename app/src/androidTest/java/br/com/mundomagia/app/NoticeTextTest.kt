@@ -77,4 +77,25 @@ class NoticeTextTest {
         compose.onNodeWithText("Ver de novo como se faz").performClick()
         compose.onNodeWithText("Escolha um desenho.").assertIsDisplayed()
     }
+    /** Opening the app with a saved profile silences the sound for an instant. That is not news for the player. */
+    @Test fun soundSilencedWhileTheProfileLoadsDoesNotLeaveAFalseNotice(){
+        lateinit var speech:LocalSpeechLab
+        val on=br.com.mundomagia.domain.LocalPreferences(sound=true,spellSound=true,narrationSound=true)
+        val silent="O som está desligado. Veja os desenhos e os textos."
+        var open by mutableStateOf(false)
+        compose.setContent{
+            val context=androidx.compose.ui.platform.LocalContext.current
+            speech=remember{LocalSpeechLab(context,br.com.mundomagia.domain.ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime))}
+            MaterialTheme{MagicNoticeScope("test"){Column(Modifier.fillMaxSize()){MagicNoticeViewport(Modifier.weight(1f).fillMaxWidth()){Column{if(open)LocalSpeechPanel(speech)}}}}}
+        }
+        compose.runOnIdle{speech.applyPreferences(on);speech.applyPreferences(null);speech.applyPreferences(on);open=true}
+        compose.waitForIdle()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.onNodeWithText(silent).assertDoesNotExist()
+        // Really off: said on the page, without a window to close.
+        compose.runOnIdle{speech.applyPreferences(on.copy(sound=false))}
+        compose.onNodeWithText(silent).assertExists()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        compose.runOnIdle{speech.close()}
+    }
 }

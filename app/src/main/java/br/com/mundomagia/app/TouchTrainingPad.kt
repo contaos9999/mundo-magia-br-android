@@ -68,7 +68,8 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
 /** Touch practice only; never uses physical gesture data or sends a wand command. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable fun TouchTrainingPad(target:LabGesture?,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit,
-    motionAllowed:Boolean=LocalMagicMotion.current){
+    motionAllowed:Boolean=LocalMagicMotion.current,
+    guidance:String=if(target!=null) "Comece na bolinha azul e siga as setas." else "Escolha um movimento e passe o dedo aqui."){
     var points by remember(target){mutableStateOf<List<Point>>(emptyList())}
     val start by rememberUpdatedState(onStart);val complete by rememberUpdatedState(onComplete)
     var phase by remember(target){mutableFloatStateOf(0f)}
@@ -82,7 +83,7 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
             }
         }
     }
-    MagicGuidance(if(target!=null) "Comece na bolinha azul e siga as setas." else "Escolha um movimento e passe o dedo aqui.")
+    MagicGuidance(guidance)
     val shape=RoundedCornerShape(18.dp)
     Canvas(Modifier.fillMaxWidth().height(240.dp).clip(shape)
         .background(Brush.radialGradient(listOf(Color(0xFF24407A),Color(0xFF0A1730)))).border(1.5.dp,Color(0xFFB89A58),shape)

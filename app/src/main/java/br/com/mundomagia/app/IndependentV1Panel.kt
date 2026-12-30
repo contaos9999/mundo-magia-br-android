@@ -25,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null,onResumeJourney:(()->Unit)?=null,bookScroll:androidx.compose.foundation.ScrollState?=null){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null,onResumeJourney:(()->Unit)?=null,bookScroll:androidx.compose.foundation.ScrollState?=null,trainMovement:String?=null,onTrainMovement:(LabGesture)->Unit={}){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -49,8 +49,6 @@ import java.util.UUID
     var favoritesOnly by rememberSaveable{mutableStateOf(false)}
     val catalogueGridState=rememberLazyGridState()
     var guideSpell by remember(active?.id){mutableStateOf<String?>(null)}
-    var target by remember(active?.id){mutableStateOf(LabGesture.UP)}
-    var touchHint by remember(active?.id){mutableStateOf<String?>(null)}
     val practiceStore=remember(context,db){ProfilePracticeRepository(db,ProfilePracticeStore(context))}
     var profilePreferences by remember(active?.id){mutableStateOf<ProfilePracticePreferences?>(null)}
     val practiceStatusNotice=remember(active?.id){NoticeState("Carregando preferências do perfil.") };var practiceStatus by practiceStatusNotice
@@ -112,7 +110,7 @@ import java.util.UUID
         frame = !showBook,
     ) {
     if (!showBook) {
-    if ((showProfile && display("my_profile")) || (active == null && featureId != "backup")) {
+    if ((showProfile && display("my_profile")) || (ready && active == null && featureId != "backup")) {
     AccessibleSectionTitle("Meu perfil",large=true)
     ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
     active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
@@ -150,16 +148,7 @@ import java.util.UUID
         }){Text("Salvar alterações do perfil")}
         }
         if (showTraining && display("performance")) {
-        Text("Treino simulado: "+successes+" acertos / "+attempts+" tentativas")
-        MMBROptionGrid(LabGesture.entries.toList()) { g -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=ready&&!busy,onClick={
-            busy=true
-            val now=SystemClock.elapsedRealtime();val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
-            val candidate=TrajectoryRecognizer.recognize(TrajectoryRecognizer.fixture(g,p.id,now),cal,now,0.85)
-            val accepted=candidate.matches(g,0.85)
-            val security=authority.securityContext()
-            scope.launch{try{check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,g.id,accepted,true,System.currentTimeMillis()),authority,security));refresh(p.id,security);status=if(accepted)"Trajetória simulada reconhecida" else "Trajetória simulada rejeitada"}catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível registrar tentativa"}finally{busy=false}}
-        }){Text("Amostra simulada: "+when(g){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})}
-        }
+        MagicRoomSurface { MovementStarMap(db,p,attempts,onTrainMovement) }
         }
         if (showTraining && (display("gesture") || display("practice_settings"))) {
         MagicRoomSurface(
@@ -173,9 +162,10 @@ import java.util.UUID
                 finally{if(active?.id==selected)savingPractice=false}}
             }
         },practiceStatus,practiceStatusNotice.revision)
-        if (display("gesture") && effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority,speech)
+        if (display("gesture") && effectivePreferences != null) GestureTrainingPanel(p,stopEpoch,onProfileChange,minConfidence,authority,speech){
+            MovementTrainingPanel(db,p,attempts,ready&&!busy,minConfidence,authority,trainMovement,onProfileChange){security->refresh(p.id,security)}
         }
-        HorizontalDivider()
+        }
         }
         if (showAdventures && display("school")) {
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
@@ -207,34 +197,13 @@ import java.util.UUID
         HorizontalDivider()
         }
         if (showTraining && display("training_duel")) {
-        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed)
-        HorizontalDivider()
+        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed,minConfidence)
         }
         // PersonalThresholdPanel is not offered: it could only make recognition stricter. Stored models are kept.
-        if (showTraining && display("touch")) {
-        AccessibleSectionTitle("Treino por toque — trajetória sintética",large=false)
-        MMBROptionGrid(LabGesture.entries.toList()) { g -> FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=target==g,onClick={target=g;touchHint=null},enabled=!busy,label={Text(g.ptName())}) }
-        GestureHint(touchHint)
-        TouchTrainingPad(target,ready&&!busy&&effectivePreferences!=null,onStart=onProfileChange,onComplete={points->
-            if(!busy){
-                busy=true
-                val now=SystemClock.elapsedRealtime()
-                val cal=MotionCalibrator.calibrate(p.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
-                val result=TrajectoryRecognizer.recognize(GestureTrace(p.id,Source.SIMULATED,points,true),cal,now,minConfidence)
-                val expected=target;val feedback=LocalTutor.assessAuthorized(expected,result,minConfidence,false,p.id,authority,authority.securityContext());val accepted=feedback.verdict==TutorVerdict.ACCEPTED
-                val security=authority.securityContext()
-                scope.launch{try{
-                    check(ProfileSnapshots.recordAuthorized(db,PracticeRow(UUID.randomUUID().toString(),p.id,expected.id,accepted,true,System.currentTimeMillis()),authority,security))
-                    refresh(p.id,security)
-                    touchHint=if(accepted)"Muito bem! Você fez o movimento." else GestureCoach.hint(expected,points,LabGesture.entries.firstOrNull{it.id==result.spellId})
-                }catch(e:CancellationException){throw e}catch(_:Exception){status="Não foi possível salvar o treino"}finally{busy=false}}
-            }
-        })
-        }
     }}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Carregando perfis locais"||status=="Escolha ou crie um perfil.")
     if(!ready&&!busy&&status!="Carregando perfis locais")MagicGuidance(status)
-    if(!showBook)HorizontalDivider()
+    if(!showBook&&!showTraining)HorizontalDivider()
     if (showProfile && display("backup")) {
     LocalBackupPanel(db,onRestored={val keep=active?.id;val security=authority.securityContext();scope.launch{try{refresh(keep,security);status=if(keep==null)"Perfis importados; selecione um perfil" else "Dados importados; perfil ativo preservado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()

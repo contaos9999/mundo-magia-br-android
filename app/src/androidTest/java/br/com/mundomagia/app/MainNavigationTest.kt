@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -85,19 +86,49 @@ class MainNavigationTest {
         notice(label)
     }
     private fun backHome(){
-        if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")
+        // The guardian area adds one level between a tool and the menu.
+        repeat(2){if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")}
         tapCurrent("Voltar ao início")
         compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
     }
     private fun profile(){tab("Perfil");tapCurrent("Meu perfil")}
-    private fun simulator(){tapCurrent("Treinamento");tapCurrent("Simulador e calibração")}
+    private fun simulator(){tapCurrent("Configurações");tapCurrent("Área do responsável");tapCurrent("Simulador e calibração")}
     private fun settings(){tapCurrent("Configurações");tapCurrent("Preferências e acessibilidade")}
     private fun practiceSettings(){tapCurrent("Treinamento");tapCurrent("Configurações de treino")}
+    private fun practiceLoaded()=compose.waitUntil(20000){exists(hasText("Som ligado") and isEnabled())}
     private fun missions(){tapCurrent("Aventuras");tapCurrent("Missões e aventuras")}
     // Exercise the real accessible onClick action (not coordinates or a private controller).
     // Partially visible cards can have their physical center obscured by the bottom bar.
     // Compose's single performScrollTo can return while a clipped child remains
     // outside the viewport. Scroll the actual ancestor, never click a hidden node.
+    /** ui-test prints everything inside a node it finds, on the test thread. For a page or the book grid that
+     * walk races with the UI thread still drawing ("Detected multithreaded access to SnapshotStateObserver").
+     * Large containers are therefore read and moved only on the UI thread. */
+    private fun <T> onContainer(m:SemanticsMatcher,index:Int=0,use:(SemanticsNode)->T):T{
+        val container=compose.onAllNodes(m).fetchSemanticsNodes()[index]
+        return compose.runOnIdle{use(container)}
+    }
+    private fun scrollContainer(m:SemanticsMatcher,index:Int,delta:Float){
+        onContainer(m,index){checkNotNull(it.config[SemanticsActions.ScrollBy].action)(0f,delta)}
+        compose.waitForIdle()
+    }
+    /** Walks a lazy grid from its start until the item is composed. */
+    private fun scrollGridTo(grid:SemanticsMatcher,item:SemanticsMatcher,label:String){
+        compose.waitUntil(20000){exists(grid)}
+        if(exists(item))return
+        onContainer(grid){checkNotNull(it.config[SemanticsActions.ScrollToIndex].action)(0)}
+        compose.waitForIdle()
+        repeat(80){
+            if(exists(item))return
+            val before=onContainer(grid){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}
+            scrollContainer(grid,0,onContainer(grid){it.boundsInRoot.height*0.65f}.coerceAtLeast(48f))
+            if(onContainer(grid){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}==before){
+                if(exists(item))return
+                throw AssertionError("Item ausente da grade: "+label+"; na tela: "+onScreen())
+            }
+        }
+        throw AssertionError("Item não encontrado na grade: "+label)
+    }
     private fun revealCurrent(m:SemanticsMatcher,label:String):SemanticsNodeInteraction {
         val node=compose.onNode(m)
         try{compose.waitUntil(20000){exists(m)}}catch(e:Throwable){
@@ -113,15 +144,12 @@ class MainNavigationTest {
         val deadline=SystemClock.elapsedRealtime()+25000L
         val samples=mutableListOf<String>()
         for(index in ancestors.indices){
-            val container=compose.onAllNodes(scrollMatcher)[index]
-            if(!runCatching{container.assertIsDisplayed();true}.getOrDefault(false))continue
-            fun axis()=container.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
-            fun scroll(delta:Float){
-                container.performSemanticsAction(SemanticsActions.ScrollBy){action->action(0f,delta)}
-                compose.waitForIdle()
-            }
-            val initial=axis().value()
-            val endValue=axis().maxValue()
+            if(!runCatching{onContainer(scrollMatcher,index){it.layoutInfo.isPlaced&&!it.boundsInRoot.isEmpty}}.getOrDefault(false))continue
+            fun position()=onContainer(scrollMatcher,index){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}
+            fun end()=onContainer(scrollMatcher,index){it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue()}
+            fun scroll(delta:Float)=scrollContainer(scrollMatcher,index,delta)
+            val initial=position()
+            val endValue=end()
             if(!initial.isFinite()||!endValue.isFinite()||endValue<=0f)continue
             // Search from start in measured viewport increments, checking actual
             // visibility after every real scroll rather than trusting action return.
@@ -130,14 +158,14 @@ class MainNavigationTest {
             for(stepNumber in 0 until 60){
                 if(displayed())return node
                 if(SystemClock.elapsedRealtime()>deadline)break
-                val before=axis().value();val limit=axis().maxValue()
+                val before=position();val limit=end()
                 if(before>=limit-1f||stalled>=3)break
-                val step=(container.fetchSemanticsNode().boundsInRoot.height*0.65f).coerceAtLeast(48f)
+                val step=(onContainer(scrollMatcher,index){it.boundsInRoot.height}*0.65f).coerceAtLeast(48f)
                 scroll(minOf(step,limit-before))
-                val after=axis().value()
+                val after=position()
                 stalled=if(kotlin.math.abs(after-before)<0.5f)stalled+1 else 0
             }
-            samples.add("ancestor="+index+" start="+initial+" end="+axis().value()+" max="+axis().maxValue())
+            samples.add("ancestor="+index+" start="+initial+" end="+position()+" max="+end())
             if(displayed())return node
         }
         throw AssertionError("Controle permanece fora da janela: "+label+"; scrollAncestors="+ancestors.size+"; "+samples.joinToString())
@@ -155,7 +183,7 @@ class MainNavigationTest {
     private fun clickAccessible(label:String)=activateCurrent(hasText(label) and hasClickAction() and isEnabled(),label)
     private fun tabAccessible(label:String)=activateCurrent(hasContentDescription(label) and hasClickAction() and isEnabled(),label)
     private fun homeAccessible(){
-        repeat(2){
+        repeat(3){
             if(exists(hasText("Treinamento") and hasClickAction()))return
             when{
                 exists(hasText("Voltar ao menu") and hasClickAction())->clickAccessible("Voltar ao menu")
@@ -166,7 +194,7 @@ class MainNavigationTest {
         compose.waitUntil(20000){exists(hasText("Treinamento") and hasClickAction())}
     }
     private fun profileAccessible(){tabAccessible("Perfil");clickAccessible("Meu perfil")}
-    private fun simulatorAccessible(){clickAccessible("Treinamento");clickAccessible("Simulador e calibração")}
+    private fun simulatorAccessible(){clickAccessible("Configurações");clickAccessible("Área do responsável");clickAccessible("Simulador e calibração")}
     private fun practiceSettingsAccessible(){clickAccessible("Treinamento");clickAccessible("Configurações de treino")}
     private fun missionsAccessible(){clickAccessible("Aventuras");clickAccessible("Missões e aventuras")}
     private fun selectAccessible(name:String, id:String, db:LocalDatabase){
@@ -732,15 +760,15 @@ class MainNavigationTest {
             }
             compose.activityRule.scenario.recreate()
             profile()
-            choose(firstName);backHome();practiceSettings();notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOff()
+            choose(firstName);backHome();practiceSettings();practiceLoaded()
+            compose.onNodeWithText("Som ligado").performScrollTo().assertIsOff()
             backHome();simulator();audible(false)
-            backHome();profile();choose(secondName);backHome();practiceSettings();notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn()
+            backHome();profile();choose(secondName);backHome();practiceSettings();practiceLoaded()
+            compose.onNodeWithText("Som ligado").performScrollTo().assertIsOn()
             backHome();simulator();audible(true)
             backHome();practiceSettings()
-            notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn().performClick()
+            practiceLoaded()
+            compose.onNodeWithText("Som ligado").performScrollTo().assertIsOn().performClick()
             compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==false}}
             noticeAfterPending("Preferências salvas.");backHome();simulator();audible(false)
             compose.activityRule.scenario.recreate()
@@ -748,7 +776,7 @@ class MainNavigationTest {
             backHome();profile()
             compose.waitUntil(20000){exists(hasText("Ativo: "+secondName))}
             backHome();practiceSettings()
-            val restoredSound=hasText("Som neste perfil (respeita os limites gerais)") and isEnabled()
+            val restoredSound=hasText("Som ligado") and isEnabled()
             compose.waitUntil(20000){exists(restoredSound)}
             assertEquals(false,runBlocking{db.dao().practicePreferences(second)?.sound})
             compose.onNode(restoredSound).performScrollTo().assertIsOff().performClick()
@@ -806,8 +834,8 @@ class MainNavigationTest {
             compose.activityRule.scenario.recreate()
             profileAccessible()
             selectAccessible(nickname,id,db)
-            homeAccessible();practiceSettingsAccessible();noticeRevealed("Preferências do perfil carregadas.")
-            showText("Som neste perfil (respeita os limites gerais)")
+            homeAccessible();practiceSettingsAccessible();practiceLoaded()
+            showText("Som ligado")
                 .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
             homeAccessible();simulatorAccessible()
             revealCurrent(hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos"),"Gravação Lumos").assertIsDisplayed().assertIsNotEnabled()
@@ -819,8 +847,7 @@ class MainNavigationTest {
             val heading=hasClickAction()
             fun spellHeading(name:String)=compose.onNode(heading.and(hasText(name)))
             fun shown(name:String){
-                revealCurrent(hasTestTag("catalogueLazyGrid"),"Grade do catálogo").performScrollToNode(heading.and(hasText(name)))
-                compose.waitUntil(20000){exists(heading.and(hasText(name)))}
+                scrollGridTo(hasTestTag("catalogueLazyGrid"),heading.and(hasText(name)),name)
                 revealCurrent(heading.and(hasText(name)),name).assertIsDisplayed()
             }
             fun searchFor(query:String){revealCurrent(hasTestTag("catalogueSearch"),"Pesquisa do catálogo").performTextReplacement(query)}

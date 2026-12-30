@@ -44,7 +44,17 @@ if [[ -n "${MMB_NARRATION_DIR:-}" ]]; then
   test -f "$MMB_NARRATION_DIR/SHA256SUMS"
   narration_args=(-PmmbNarrationDir="$MMB_NARRATION_DIR")
 fi
+# A frozen system process (not the app) shows an error window that keeps the focus until someone taps it,
+# and every later test that touches the screen fails. Google's own test images ship with this setting on.
+# A crash or freeze of the app itself still fails its test.
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 bash scripts/run_gradle_checked.sh "${narration_args[@]}" :app:connectedDebugAndroidTest --no-daemon || suite_rc=$?
+if [ "$suite_rc" -ne 0 ]; then
+  echo "Janela em foco e travamentos registrados pelo Android:"
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
+  adb logcat -b events -d | grep -E 'am_anr|am_crash' | cut -c1-300 | tail -n 20 || true
+fi
 # One dedicated capture on the already-running API 35 emulator, not another workflow.
 # The existing Android artifact carries the raw receipts; unresolved privacy evidence
 # is kept separate from XML adjudication and is never converted to a contract PASS.
