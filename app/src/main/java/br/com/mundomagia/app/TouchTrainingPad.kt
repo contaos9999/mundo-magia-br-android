@@ -40,12 +40,17 @@ private val GuideGold=Color(0xFFE7C77F)
 private val StartBlue=Color(0xFF7FD9FF)
 private val MagicTrail=Color(0xFFFFF4C9)
 
-/** Draws the movement from the same data the recognizer uses: blue dot where it starts, arrows for the way. */
-internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Float,color:Color,stroke:Float):List<Offset>{
+/** The movement on the screen, from the same data the recognizer uses. */
+internal fun gesturePoints(gesture:LabGesture,center:Offset,span:Float):List<Offset>{
     val form=TrajectoryRecognizer.drawing(gesture)
     val minX=form.minOf{it.first};val maxX=form.maxOf{it.first};val minY=form.minOf{it.second};val maxY=form.maxOf{it.second}
     val factor=span/maxOf(maxX-minX,maxY-minY).toFloat()
-    val points=form.map{(x,y)->Offset(center.x+((x-(minX+maxX)/2)*factor).toFloat(),center.y-((y-(minY+maxY)/2)*factor).toFloat())}
+    return form.map{(x,y)->Offset(center.x+((x-(minX+maxX)/2)*factor).toFloat(),center.y-((y-(minY+maxY)/2)*factor).toFloat())}
+}
+
+/** Blue dot where the movement starts, arrows for the way. */
+internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Float,color:Color,stroke:Float):List<Offset>{
+    val points=gesturePoints(gesture,center,span)
     val path=Path().apply{moveTo(points[0].x,points[0].y);points.drop(1).forEach{lineTo(it.x,it.y)}}
     drawPath(path,color,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
     for(i in when(gesture){LabGesture.CIRCLE->listOf(7,19);LabGesture.ZIGZAG->listOf(points.lastIndex);else->listOf(12,points.lastIndex)}){

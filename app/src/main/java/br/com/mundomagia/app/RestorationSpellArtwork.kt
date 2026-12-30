@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import androidx.compose.ui.graphics.painter.Painter
 
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -19,7 +18,6 @@ import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
@@ -44,6 +42,7 @@ import java.util.Locale
 @Composable
 internal fun RestorationSpellArtwork(
     spellName: String,
+    steps: List<br.com.mundomagia.domain.LabGesture>,
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
 ) {
@@ -59,10 +58,6 @@ internal fun RestorationSpellArtwork(
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
 
-    val gesture = restorationGesturePainter("gestures/spell_${slug}_image_gesture.png"
-    ) ?: restorationGesturePainter("gestures/spell_${slug}_spell_path.png"
-    )
-
     val titleFont = restorationTitleFont()
     val layer1 = spellLayerPainter(slug, 1)
     val layer2 = spellLayerPainter(slug, 2)
@@ -75,7 +70,7 @@ internal fun RestorationSpellArtwork(
 
     Surface(
         modifier = modifier
-            .aspectRatio(9f / 16f)
+            .aspectRatio(4f / 5f)
             .clip(shape)
             .then(action),
         shape = shape,
@@ -118,27 +113,8 @@ internal fun RestorationSpellArtwork(
                 )
             )
 
-            if (!hasArtwork && gesture != null) {
-                Image(
-                    painter = gesture,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth(.58f)
-                        .aspectRatio(1f),
-                )
-            } else if (gesture != null) {
-                Image(
-                    painter = gesture,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .fillMaxWidth(.65f)
-                        .aspectRatio(1f),
-                )
-            }
+            // Same movement the recognizer expects. Ready-made figures here once disagreed with it.
+            SpellGestureSymbol(steps, Modifier.align(Alignment.Center).fillMaxWidth(.9f).height(104.dp), motion = false)
 
             if (onOpen != null) {
                 Text(
@@ -202,6 +178,7 @@ internal fun restorationTitleFont(): FontFamily {
 internal fun RestorationSpellDetailHeader(
     spellName: String,
     meaning: String,
+    steps: List<br.com.mundomagia.domain.LabGesture>,
     modifier: Modifier = Modifier,
 ) {
     val slug = Normalizer.normalize(
@@ -215,12 +192,6 @@ internal fun RestorationSpellDetailHeader(
         .lowercase(Locale.ROOT)
         .replace(Regex("[^a-z0-9]+"), "_")
         .trim('_')
-
-    val symbol = restorationGesturePainter("gestures/spell_${slug}_image_gesture.png"
-    )
-
-    val trajectory = restorationGesturePainter("gestures/spell_${slug}_spell_path.png"
-    )
 
     val layer1 = spellLayerPainter(slug, 1)
     val layer2 = spellLayerPainter(slug, 2)
@@ -272,20 +243,7 @@ internal fun RestorationSpellDetailHeader(
                 )
             )
 
-            val guide = symbol ?: trajectory
-
-            if (guide != null) {
-                Image(
-                    painter = guide,
-                    contentDescription = "Símbolo de $spellName",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(.50f)
-                        .heightIn(max = 105.dp)
-                        .padding(bottom = 14.dp),
-                )
-            }
+            SpellGestureSymbol(steps, Modifier.align(Alignment.Center).fillMaxWidth(.92f).height(170.dp))
         }
 
         Spacer(Modifier.height(10.dp))
@@ -302,67 +260,19 @@ internal fun RestorationSpellDetailHeader(
 
         Spacer(Modifier.height(6.dp))
 
-        Text(
-            text = meaning,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            fontFamily = bodyFont,
-            fontSize = 17.sp,
-            lineHeight = 24.sp,
-            color = Color.White,
-            textAlign = TextAlign.Center,
-        )
-
-        if (trajectory != null) {
-            Spacer(Modifier.height(12.dp))
-
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Movimento do feitiço",
+                text = meaning,
+                modifier = Modifier.weight(1f),
+                style = JustifiedParagraph,
                 fontFamily = bodyFont,
                 fontSize = 17.sp,
                 lineHeight = 24.sp,
                 color = Color.White,
             )
-
-            Spacer(Modifier.height(10.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(.76f)
-                    .height(140.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color(0x22000000)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = trajectory,
-                    colorFilter = ColorFilter.tint(Color.White),
-                    contentDescription = "Trajetória de $spellName",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 14.dp),
-                )
-            }
+            ListenButton(meaning)
         }
 
         Spacer(Modifier.height(8.dp))
     }
-}
-
-
-@Composable
-private fun restorationGesturePainter(
-    path: String,
-): Painter? {
-    val bitmap = privateVisualPainter(path)
-
-    if (bitmap != null) return bitmap
-
-    val file = path
-        .substringAfterLast('/')
-        .removeSuffix(".png") + ".xml"
-
-    return restorationGestureVectorPainter(file)
 }

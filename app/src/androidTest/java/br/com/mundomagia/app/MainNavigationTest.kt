@@ -857,7 +857,7 @@ class MainNavigationTest {
             visible("Remover Lumos dos favoritos")
             revealCurrent(hasTestTag("catalogueExplanation-lumos") and hasText("Ouvir explicação de Lumos"),"Explicação de Lumos").assertIsDisplayed().assertIsNotEnabled()
             click("Praticar Lumos")
-            visible("Guia virtual: Lumos")
+            visible("Desenhe Lumos")
             click("Alternativa por botões (sem reconhecimento)")
             click("Iniciar prática do feitiço")
             click("Escolher baixo")
@@ -890,7 +890,7 @@ class MainNavigationTest {
         tab("Livro de feitiços")
         compose.waitForIdle()
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
-        compose.onNode(heading.and(hasText("Livro de feitiços — catálogo inicial"))).assertIsDisplayed()
+        compose.onNode(heading.and(hasText("Escolha um feitiço"))).assertIsDisplayed()
         compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed().assertHasClickAction()
     }
 

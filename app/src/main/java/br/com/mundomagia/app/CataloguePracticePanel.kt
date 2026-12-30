@@ -2,6 +2,8 @@ package br.com.mundomagia.app
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -66,7 +68,8 @@ import kotlinx.coroutines.CancellationException
     }
     LaunchedEffect(stopEpoch){if(session!=null&&session!=stopEpoch){close();progress=0;status="Treino interrompido."}}
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
-    AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
+    AccessibleSectionTitle("Desenhe "+spell.name,large=false)
+    SpellGestureSymbol(guide,Modifier.fillMaxWidth().height(120.dp),done=if(practice!=null||progress>0)progress else null,motion=motionAllowed)
     MagicGuidance("Passe o dedo assim: "+guide.joinToString(" → "){it.ptName()}+".")
     var preview by remember(spell.id,profileId){mutableStateOf(false)}
     var previewStep by remember(spell.id,profileId){mutableIntStateOf(0)}

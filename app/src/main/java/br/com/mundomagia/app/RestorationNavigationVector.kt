@@ -159,25 +159,3 @@ internal fun restorationNavigationPainter(
         rememberVectorPainter(vector)
     else null
 }
-
-
-@Composable
-internal fun restorationGestureVectorPainter(
-    file: String,
-): Painter? {
-    val context = LocalContext.current
-
-    val vector = remember(context, file) {
-        runCatching {
-            loadNavigationVector(
-                context,
-                file,
-                directory = "gestures",
-            )
-        }.getOrNull()
-    }
-
-    return if (vector != null)
-        rememberVectorPainter(vector)
-    else null
-}
