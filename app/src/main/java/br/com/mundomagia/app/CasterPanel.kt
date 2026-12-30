@@ -4,17 +4,56 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.CasterKind
 
 @Composable
 fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpeechLab) {
-    AccessibleSectionTitle("Laboratório da varinha e caixa",large=true)
-    MagicGuidance(lab.status)
     val kind=lab.kind ?: return
-    Text(if(kind==CasterKind.WAND)"Varinha identificada por GATT" else "Caixa identificada por GATT")
-    MagicGuidance("Use só a sua varinha e a sua caixa.",details="Autorize somente dispositivo próprio.")
     ParentPinPanel(lab,vault)
     val ready=lab.authorized&&!lab.busy&&!lab.capturing
+    val commands=ready&&lab.subscribed&&!lab.capturing
+    // After the adult's PIN: listen to the device and read its battery, once per connection.
+    var listened by remember(lab.connectionToken){mutableStateOf(false)}
+    var measured by remember(lab.connectionToken){mutableStateOf(false)}
+    LaunchedEffect(ready,lab.subscribed){
+        if(ready&&!lab.subscribed&&!listened){listened=true;lab.subscribe()}
+        else if(ready&&lab.subscribed&&!measured){measured=true;lab.readBattery()}
+    }
+    if(lab.authorized){
+        if(!commands)MagicGuidance(if(lab.capturing)"Lendo o movimento..." else if(lab.busy||!lab.subscribed)"Falando com o aparelho..." else "Quase pronto...")
+        if(kind==CasterKind.WAND)PictureGrid(listOf("LIGHT","SHAKE")){id->
+            if(id=="LIGHT")PictureCard("Acender a luz",lab::ledProbe,commands){DevicePicture(br.com.mundomagia.domain.NearbyKind.WAND,Modifier.size(84.dp))}
+            else PictureCard("Fazer tremer",lab::vibrate,commands){ShakePicture(Modifier.size(84.dp))}
+        }else{
+            BoxLook(lab)
+            Button(enabled=commands,onClick={lab.boxQuery(0x10)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Olhar a caixa")}
+            OutlinedButton(enabled=commands,onClick=lab::ledProbe,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Acender a luz")}
+        }
+        MagicGuidance("Olhe bem: ela acendeu ou tremeu?",details="O envio por Bluetooth não comprova que a luz ou a vibração aconteceu. Observe o aparelho. Pare a captura antes de desconectar.")
+    }
+    if(kind==CasterKind.WAND){
+        if(lab.ledProbeAccepted&&lab.authorized){
+            FilterChip(
+                selected = lab.effectCapabilities.led,
+                onClick = { lab.setLedObserved(!lab.effectCapabilities.led) },
+                label = { Text("Eu vi a luz: usar nos feitiços") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
+            )
+            if (lab.effectCapabilities.led && lab.motorProbeAccepted) {
+                FilterChip(
+                    selected = lab.effectCapabilities.vibration,
+                    onClick = { lab.setMotorObserved(!lab.effectCapabilities.vibration) },
+                    label = { Text("Eu senti tremer: usar nos feitiços") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
+                )
+            }
+        }
+        val binding=WandBindingPanel(lab,vault,stopEpoch)
+        if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech,vault)}
+    }
+    AdultTools("Ferramentas técnicas"){
+    Text(lab.status)
     MMBROptionGrid(listOf(0,1)) { action ->
         when(action) {
             0 -> { Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar notificações")} }
@@ -22,8 +61,6 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             else -> Unit
         }
     }
-    Text("Bateria: "+(lab.batteryPercent?.let{"$it%"}?:"Não confirmada"))
-    val commands=ready&&lab.subscribed&&!lab.capturing
     OutlinedButton(enabled=commands,onClick=lab::firmwareQuery, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar firmware")}
     Text("Firmware: "+lab.firmware)
     Text("MTU: " + (lab.negotiatedMtu?.toString() ?: "Não confirmado"))
@@ -52,30 +89,13 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
                 }
             }
         }
-        MMBROptionGrid(listOf(0,1,2)) { action ->
+        MMBROptionGrid(listOf(0,1)) { action ->
             when(action) {
                 0 -> { Button(enabled=commands,onClick=lab::startImu, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar captura IMU")} }
-                1 -> { OutlinedButton(enabled=commands,onClick=lab::stopImu, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Parar captura IMU")} }
-                2 -> { Button(enabled=commands&&!lab.capturing,onClick=lab::vibrate, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Testar um pulso de vibração")} }
+                1 -> { OutlinedButton(enabled=lab.capturing,onClick=lab::stopImu, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Parar captura IMU")} }
                 else -> Unit
             }
         }
-        if (lab.ledProbeAccepted && lab.authorized) {
-            FilterChip(
-                selected = lab.effectCapabilities.led,
-                onClick = { lab.setLedObserved(!lab.effectCapabilities.led) },
-                label = { Text("LED observado · habilitar retorno de feitiços") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
-            )
-            if (lab.effectCapabilities.led && lab.motorProbeAccepted) {
-                FilterChip(
-                    selected = lab.effectCapabilities.vibration,
-                    onClick = { lab.setMotorObserved(!lab.effectCapabilities.vibration) },
-                    label = { Text("Vibração observada · incluir pulso") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
-                )
-            }
-        }
-        val binding=WandBindingPanel(lab,vault,stopEpoch)
-        if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech,vault)}
     } else {
         Text("Tampa: "+lab.lid+" · Varinha: "+lab.presence+" · USB: "+lab.usb)
         MMBROptionGrid(listOf(0,1,2,3)) { action ->
@@ -88,12 +108,24 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             }
         }
     }
-    MMBROptionGrid(listOf(0,1)) { action ->
-        when(action) {
-            0 -> { Button(enabled=commands,onClick=lab::ledProbe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Testar LED breve")} }
-            1 -> { OutlinedButton(enabled=commands,onClick=lab::clearLed, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Apagar LEDs")} }
-            else -> Unit
-        }
+    OutlinedButton(enabled=commands,onClick=lab::clearLed, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Apagar a luz")}
     }
-    MagicGuidance("Olhe a varinha: ela acendeu ou tremeu? Pare antes de desconectar.",details="O envio BLE não comprova a atuação. Observe a luz, vibração e sensores reais. Pare a captura antes de desconectar.")
+}
+
+@Composable private fun ShakePicture(modifier:Modifier){
+    val phase=scenePhase(LocalMagicMotion.current,900,still=.5f)
+    androidx.compose.foundation.Canvas(modifier.clearAndSetSemantics{}){
+        val move=kotlin.math.sin(phase.value*2*Math.PI.toFloat())*size.minDimension*.05f
+        devicePicture(br.com.mundomagia.domain.NearbyKind.WAND,center.copy(x=center.x+move),size.minDimension*.8f,.2f)
+        val p=Pen(this,center,size.minDimension/100f)
+        listOf(-1f,1f).forEach{s->p.arc(DeviceGold,s*34f,14f,9f,if(s<0)110f else -70f,140f,3f);p.arc(DeviceGold.copy(alpha=.5f),s*40f,14f,15f,if(s<0)110f else -70f,140f,3f)}
+    }
+}
+
+/** The box as it says it is. Nothing is drawn as certain before the box answers. */
+@Composable private fun BoxLook(lab:CasterLab){
+    val lid=when(lab.lid){"Aberta"->"A tampa está aberta.";"Fechada"->"A tampa está fechada.";else->"Ainda não sei da tampa."}
+    val wand=when(lab.presence){"Presente"->"A varinha está guardada.";"Ausente"->"A varinha está fora da caixa.";else->"Ainda não sei da varinha."}
+    val cable=when(lab.usb){"Conectado"->"O cabo está ligado.";"Desconectado"->"O cabo está solto.";else->null}
+    MagicGuidance(listOfNotNull(lid,wand,cable).joinToString(" "))
 }

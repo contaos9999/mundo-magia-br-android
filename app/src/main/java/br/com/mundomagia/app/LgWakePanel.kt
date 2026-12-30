@@ -1,6 +1,9 @@
 package br.com.mundomagia.app
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
@@ -8,12 +11,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.*
 
-@Composable fun LgWakePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
+@Composable fun LgWakePanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,address:String=""){
+    var page by remember{mutableIntStateOf(1)};var checking by remember{mutableStateOf(false)}
     val context=LocalContext.current;val credentials=remember(context){TvCredentialVault(context)};val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     val panelGrant=remember{AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember{mutableStateOf<Int?>(null)}
-    var ip by remember{mutableStateOf("")};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
+    var ip by remember{mutableStateOf(address)};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
     var mac by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma operação.") };var status by statusNotice
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);pin="";key="";consent=false}}
@@ -21,8 +25,8 @@ import kotlinx.coroutines.*
     fun execute(mode:Int){
         if(busy||!consent||pin.length!=6)return
         val target=if(mode!=2)NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,ip,fingerprint) else null
-        if(mode!=2&&target==null){status="Endereço ou certificado inválido.";return}
-        val trust=if(mode in 0..1)PinnedTvTrust.parse(checkNotNull(target),certificatePem)?:run{status="Certificado PEM não corresponde ao SHA-256 conferido.";return} else null
+        if(mode!=2&&target==null){status="Confira o número da TV e o código dela.";return}
+        val trust=if(mode in 0..1)PinnedTvTrust.parse(checkNotNull(target),certificatePem)?:run{status="O documento da TV não combinou. Nada foi enviado.";return} else null
         val pass=pin.toCharArray();val secret=key.toCharArray();val host=ip;val address=mac
         pin="";key="";consent=false;busy=true;onStopAll();val security=authority.securityContext();val generation=security.generation;session=generation;active.set(true)
         val access=when(mode){0,1->LgNativeRemote.scope(mode==1);2->ProtectedScope.TV_POWER;else->ProtectedScope.TV_REVOKE}
@@ -39,9 +43,9 @@ import kotlinx.coroutines.*
                 if(!permitted())return@withContext "Autorização recusada."
                 if(mode==2){
                     if(TvWake.send(context,host,address,verified,true,permitted,
-                        dispatch={send->gate.dispatch(send)}))"Pacote wake aceito para envio; ligação NÃO confirmada." else "Wake bloqueado ou indisponível."
+                        dispatch={send->gate.dispatch(send)}))"Chamei a TV. Olhe se ela acordou." else "Não deu para chamar a TV."
                 }else if(mode==3){
-                    if(credentials.revoke(checkNotNull(target),verified&&permitted()))"Chave local removida. Remova também a autorização na TV." else "Revogação não confirmada."
+                    if(credentials.revoke(checkNotNull(target),verified&&permitted()))"Esqueci esta TV. Na TV, remova também o aplicativo." else "Não sei se a TV foi esquecida."
                 }else{
                     val device=checkNotNull(target);val generation=credentials.generation(device)
                     val saved=if(secret.isEmpty()&&verified)credentials.readWhileAuthorized(device,permitted) else null
@@ -51,37 +55,47 @@ import kotlinx.coroutines.*
                         }
                     },active=permitted,dispatch={enqueue->gate.dispatch(enqueue)},
                         watchRevocation={cancel->gate.watch(cancel)})){
-                    LgResult.BLOCKED->"Operação bloqueada."
-                    LgResult.NOT_CONFIRMED->"Pareamento, permissão ou estado não confirmado."
-                    LgResult.ACTIVE_REPORTED->"TV informa estado ativo."
-                    LgResult.OFF_REQUEST_ACKNOWLEDGED->"Solicitação aceita; desligamento físico não confirmado."
-                    LgResult.OFF_REQUEST_UNCERTAIN->"Envio incerto; não foi repetido."
+                    LgResult.BLOCKED->"O pedido foi bloqueado."
+                    LgResult.NOT_CONFIRMED->"A TV não confirmou. Aceite o aviso que aparece nela."
+                    LgResult.ACTIVE_REPORTED->"Pronto! A TV diz que está ligada."
+                    LgResult.OFF_REQUEST_ACKNOWLEDGED->"A TV aceitou o pedido. Olhe se ela desligou."
+                    LgResult.OFF_REQUEST_UNCERTAIN->"Não sei se funcionou. Olhe a TV."
                     }}finally{saved?.fill('\u0000')}
                 }
             }
             if(active.get()&&authority.generation()==generation)status=result
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Operação não confirmada."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="A TV não confirmou."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
     }
-    AccessibleSectionTitle("LG direto e despertar TV na rede local")
-    MagicGuidance("Ligue o aplicativo à TV LG com a ajuda de um adulto.",details="LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Wake: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
-    MMBRSectionCard("Conexão e credenciais da TV") {
-    OutlinedTextField(ip,{ip=it.take(15)},label={Text("IPv4 privado da TV")},enabled=!busy, shape = MMBRControlShape)
-    OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado LG")},enabled=!busy, shape = MMBRControlShape)
-    OutlinedTextField(certificatePem,{certificatePem=it.take(8192)},label={Text("Certificado público PEM conferido")},enabled=!busy,maxLines=4, shape = MMBRControlShape)
-    OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional; validação na TV)")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
-    OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para wake (xx:xx:xx:xx:xx:xx)")},enabled=!busy, shape = MMBRControlShape)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+    if(checking){
+        NativeTvProbePanel(vault,stopEpoch,onStopAll,authority,NativeTvBrand.LG_WEBOS,ip,fingerprint,certificatePem,3)
+        OutlinedButton(onClick={onStopAll();checking=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar ao controle da TV")}
+        return
     }
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma ação em TV própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    GuidedPages(page,3,{page=it},canGo=!busy&&(page!=1||tvAddressOk(NativeTvBrand.LG_WEBOS,ip))){
+    when(page){
+    1->TvAddressStep(NativeTvBrand.LG_WEBOS,ip,!busy){ip=it}
+    2->TvCertificateStep(NativeTvBrand.LG_WEBOS,ip,fingerprint,certificatePem,!busy,{fingerprint=it},{certificatePem=it})
+    else->{
+    AccessibleSectionTitle("O que você quer fazer?",large=false)
+    MagicGuidance("Na primeira vez, aceite o aviso na TV.",details="LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Acordar: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=NumberPin,enabled=!busy, shape = MMBRControlShape)
+    AdultTools("Dados extras da TV LG"){
+    OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional)")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para acordar (xx:xx:xx:xx:xx:xx)")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    }
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a TV é nossa")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
-            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={execute(0)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("LG: parear e consultar")} }
-            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("LG: parear e solicitar desligamento")} }
-            2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Enviar wake uma vez")} }
-            3 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(3)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar chave LG local")} }
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={execute(0)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Ligar o aplicativo à TV")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(1)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desligar a TV")} }
+            2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6&&WakePacket.build(mac)!=null,onClick={execute(2)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Acordar a TV")} }
+            3 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute(3)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Esquecer esta TV")} }
             else -> Unit
         }
     }
-    OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Operação interrompida; mensagem já aceita pelo transporte pode ter efeito."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+    TextButton(onClick={onStopAll();checking=true},modifier=Modifier.heightIn(min=48.dp)){Text("Só conferir a conexão")}
+    }}
+    }
+    if(busy)OutlinedButton(onClick={onStopAll();active.set(false);pin="";key="";consent=false;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

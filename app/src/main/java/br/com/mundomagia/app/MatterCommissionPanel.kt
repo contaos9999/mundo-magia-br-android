@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -26,11 +27,11 @@ import kotlinx.coroutines.*
     var consent by remember{mutableStateOf(false)};var external by remember{mutableStateOf(false)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
     fun cancel(){val old=grant;grant=null;security=null;sessionEpoch=null;authority.revoke(old)}
-    val statusNotice=remember{NoticeState("Nenhum comissionamento iniciado.") };var status by statusNotice
+    val statusNotice=remember{NoticeState("Nenhuma lâmpada juntada ainda.") };var status by statusNotice
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
         external=false;busy=false;cancel()
-        status=if(result.resultCode==Activity.RESULT_OK)"Android retornou RESULT_OK para comissionamento. Controle pelo app não comprovado."
-        else "Comissionamento cancelado ou não confirmado."
+        status=if(result.resultCode==Activity.RESULT_OK)"O celular guardou a lâmpada. Para acender por aqui, ela precisa aparecer também no Google Home."
+        else "A lâmpada não foi guardada. Você pode tentar de novo."
     }
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch&&!external){cancel();busy=false;consent=false;pin=""}}
     DisposableEffect(owner){
@@ -46,11 +47,12 @@ import kotlinx.coroutines.*
         while(grant===issued&&!external&&authority.decisionForContext(issued,access,bound,captured)==PolicyDecision.ALLOW)delay(100)
         if(grant===issued&&!external){cancel();busy=false;status="Autorização local expirada ou revogada."}
     }
-    AccessibleSectionTitle("Matter — comissionamento Android",large=true)
-    MagicGuidance("Um adulto pode juntar uma lâmpada nova aqui.",details="Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
+    AccessibleSectionTitle("Juntar uma lâmpada nova",large=false)
+    MagicStepGuide("new_lamp",newLampSteps)
+    MagicGuidance("Chame um adulto para esta parte.",details="Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
     MMBRSectionCard("Autorizar pareamento") {
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo configurar equipamento próprio")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("A lâmpada é da nossa casa")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     Button(enabled=!busy&&consent&&pin.length==6,onClick={
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected
@@ -67,7 +69,7 @@ import kotlinx.coroutines.*
                     !authority.beginOnceForContext(issued,access,bound,captured)){
                     cancel();busy=false;status="Autorização recusada.";return@launch
                 }
-                status="Solicitando tela de configuração do Android."
+                status="Abrindo a tela do celular..."
                 val started=authority.dispatchForContext(issued,access,bound,captured){
                     Matter.getCommissioningClient(context).commissionDevice(CommissioningRequest.builder().build())
                         .addOnSuccessListener{sender->
@@ -78,16 +80,16 @@ import kotlinx.coroutines.*
                                         else{external=true;launcher.launch(IntentSenderRequest.Builder(sender).build());true}
                                     }
                                     if(!launched){cancel();busy=false;status="Autorização expirada ou cancelada."}
-                                }catch(_:Exception){external=false;cancel();busy=false;status="Tela de comissionamento indisponível."}
+                                }catch(_:Exception){external=false;cancel();busy=false;status="A tela do celular não abriu. Tente de novo."}
                             }
                         }
-                        .addOnFailureListener{if(grant===issued){cancel();busy=false;status="Serviço Matter indisponível ou solicitação recusada."}}
+                        .addOnFailureListener{if(grant===issued){cancel();busy=false;status="Este celular não abriu o serviço Matter. Um adulto pode atualizar o Google Play Services."}}
                     true
                 }
                 if(!started){cancel();busy=false;status="Autorização revogada."}
-            }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não foi possível iniciar comissionamento."}}finally{pass.fill('\u0000')}
+            }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não deu para começar. Tente de novo."}}finally{pass.fill('\u0000')}
         }
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir configuração Matter")}
-    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Revogar autorização local")}
+    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Juntar a lâmpada")}
+    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||external)
 }

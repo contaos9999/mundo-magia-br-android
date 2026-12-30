@@ -31,7 +31,13 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         }
     }
     private fun watch(){main.removeCallbacks(guard);main.postDelayed(guard,100)}
-    data class Peripheral(val label: String, val device: BluetoothDevice)
+    /** The name may arrive after the first answer, so it and the signal are updated in place. */
+    class Peripheral internal constructor(val device: BluetoothDevice, name: String?, rssi: Int?) {
+        var name by mutableStateOf(name); internal set
+        var rssi by mutableStateOf(rssi); internal set
+        val kind get() = NearbyDevices.kind(name)
+        val label get() = name ?: NearbyDevices.UNNAMED
+    }
     private val main = Handler(Looper.getMainLooper())
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
     private fun bluetoothReady() = runCatching { adapter?.isEnabled == true }.getOrDefault(false)
@@ -58,7 +64,19 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     var diagnostics by mutableStateOf(CasterConnectionDiagnostics()); private set
     var lastScanError: Int? by mutableStateOf(null); private set
     var lastGattStatus: Int? by mutableStateOf(null); private set
+    /** Strength of the open connection, only after it was measured. */
+    var linkRssi: Int? by mutableStateOf(null); private set
+    /** What the last connection told, kept only while the app is open: leaving a page always disconnects. */
+    class LastSeen internal constructor(val kind: CasterKind, val name: String?, val battery: Int?, val rssi: Int?, val firmware: String,
+        val diagnostics: CasterConnectionDiagnostics, val inventory: List<String>)
+    var lastSeen: LastSeen? by mutableStateOf(null); private set
+    /** The device chosen for the open connection. */
+    val linked: Peripheral? get() = previous
     fun hasPermissions() = allowed()
+    fun measureSignal() {
+        if (connecting || caster.capturing || !contextLive() || !allowed()) return
+        try { gatt?.readRemoteRssi() } catch (_: SecurityException) {}
+    }
     internal fun acquisitionIdle()=!scanning&&!connecting&&!discovering&&!negotiatingMtu&&scanner==null&&activeCallback==null&&
         gatt==null&&retryTask==null&&scanTimeout==null&&timeout==null&&caster.acquisitionIdle()
     private fun failScan(callback: ScanCallback, errorCode: Int) {
@@ -91,29 +109,31 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     }
     private fun beginScan() {
         if(!contextLive()){state="Contexto Bluetooth revogado";return}
-        if(!allowed()){state="Permita Dispositivos próximos nas configurações do aplicativo.";return}
+        if(!allowed()){state="Um adulto precisa permitir Dispositivos próximos nas configurações do celular.";return}
         try {
-            if(adapter?.isEnabled != true){state="Bluetooth desligado ou indisponível";return}
+            if(adapter?.isEnabled != true){state="O Bluetooth está desligado. Peça a um adulto para ligar.";return}
             val s=adapter?.bluetoothLeScanner
             if(s==null){state="Scanner BLE indisponível; desligue e reative o Bluetooth.";return}
             val callback=object: ScanCallback(){
                 override fun onScanResult(callbackType:Int,result:ScanResult){main.post{
                     if(activeCallback!==this || !allowed() || !contextLive())return@post
                     try {
-                        if(seen.add(result.device.address)){
-                            val label=result.scanRecord?.deviceName ?: "Dispositivo BLE ${devices.size+1}"
-                            devices.add(Peripheral(label.take(80),result.device))
+                        val announced=result.scanRecord?.deviceName?:result.device.name
+                        if(seen.add(result.device.address))devices.add(Peripheral(result.device,NearbyDevices.name(announced),result.rssi))
+                        else devices.firstOrNull{it.device.address==result.device.address}?.let{known->
+                            known.name=NearbyDevices.better(known.name,announced)
+                            known.rssi=result.rssi
                         }
                     } catch(_:SecurityException){stopScan();state="Permissão Bluetooth revogada"}
                 }}
                 override fun onScanFailed(errorCode:Int){main.post{failScan(this,errorCode)}}
             }
             scanner=s;activeCallback=callback;scanning=true
-            state="Buscando dispositivos por 12 segundos"
+            state="Procurando aparelhos por perto..."
             val settings=ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
             if(!contextLive()||!allowed()){stopScan();state="Contexto Bluetooth revogado";return}
             s.startScan(null,settings,callback)
-            val task=Runnable{if(activeCallback===callback){stopScan();state=if(devices.isEmpty())"Nenhum dispositivo encontrado. Confira carga e modo de descoberta da varinha." else "Busca concluída: selecione seu dispositivo."}}
+            val task=Runnable{if(activeCallback===callback){stopScan();state=if(devices.isEmpty())"Não achei nenhum aparelho. Veja se a varinha está carregada e bem perto." else "Procura terminada."}}
             scanTimeout=task;main.postDelayed(task,12000)
         } catch(_:SecurityException){stopScan();state="Permissão Bluetooth revogada"}
           catch(_:IllegalStateException){stopScan();state="Bluetooth indisponível; desligue e reative."}
@@ -126,7 +146,9 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         if(old!=null && callback!=null)try{old.stopScan(callback)}catch(_:SecurityException){}catch(_:IllegalStateException){}
     }
     private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
-    private fun closeGatt(){connecting=false;discovering=false;negotiatingMtu=false;negotiation.clear();caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+    private fun closeGatt(){
+        caster.kind?.let{lastSeen=LastSeen(it,previous?.name,caster.batteryPercent,linkRssi,caster.firmware,diagnostics,inventory)}
+        connecting=false;linkRssi=null;discovering=false;negotiatingMtu=false;negotiation.clear();caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
 
     private fun attachDiscovered(g: BluetoothGatt, mtu: Int?) {
         if (gatt !== g || !connecting) return
@@ -141,7 +163,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             }
         }
         caster.attach(g, linkContext, mtu)
-        state = if (mtu == null) "GATT descoberto · MTU não confirmado" else "GATT descoberto · MTU $mtu"
+        state = "Conectado."
     }
     // The selected device belongs to the original scan/connection context.
     // Cleanup may revoke a Caster grant and advance the central generation.
@@ -164,7 +186,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         if(!contextLive()||!allowed()){disconnect();state="Permissão revogada";return}
         if(isRetry) diagnostics = diagnostics.reconnected()
         previous=peripheral;connecting=true;canReconnect=false
-        state="Conectando ao dispositivo selecionado"
+        state="Conectando..."
         try {
             val connection=peripheral.device.connectGatt(context,false,object:BluetoothGattCallback(){
                 private val notificationBudget = CasterNotificationBudget()
@@ -205,17 +227,18 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                         closeGatt()
                         canReconnect=contextLive()&&previous!=null
                         if(!canReconnect)main.removeCallbacks(guard)
-                        state=if(canReconnect) "Conexão encerrada; reconexão manual disponível" else "Conexão encerrada; inicie nova busca"
+                        state=if(canReconnect) "A conexão caiu. Toque em Conectar de novo." else "A conexão caiu. Procure de novo."
                         return@post
                     }
                     if(!contextLive()||!allowed()){disconnect();return@post}
                     if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering&&!negotiatingMtu){
-                        discovering=true;state="Descobrindo serviços GATT"
+                        discovering=true;state="Conhecendo o aparelho..."
                         try {
                             if(!g.discoverServices()){diagnostics=diagnostics.failed(CasterLinkFailure.DISCOVERY_FAILED);closeGatt();state="Descoberta recusada"}
                         } catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);closeGatt();state="Permissão revogada"}
                     }
                 }}
+                override fun onReadRemoteRssi(g:BluetoothGatt,rssi:Int,status:Int){main.post{if(gatt===g&&contextLive()&&status==BluetoothGatt.GATT_SUCCESS)linkRssi=rssi}}
                 override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
                 override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
                 override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,status:Int){val p=value.copyOf();main.post{caster.onRead(g,c,p,status)}}
@@ -252,7 +275,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                         return@post
                     }
                     negotiatingMtu = true
-                    state = "Aguardando MTU efetivo"
+                    state = "Quase pronto..."
                     val task = Runnable {
                         if (gatt === g && negotiation.expire(ticket)) {
                             diagnostics = diagnostics.failed(CasterLinkFailure.MTU_TIMEOUT)
@@ -267,7 +290,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             },BluetoothDevice.TRANSPORT_LE)
             gatt=connection;watch()
             if(connection==null){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_REFUSED);connecting=false;canReconnect=previous!=null;state="Não foi possível conectar";return}
-            timeout=Runnable{if(gatt===connection&&connecting){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_TIMEOUT);closeGatt();canReconnect=contextLive()&&previous!=null;state="Tempo de conexão/descoberta excedido"}};main.postDelayed(timeout!!,15000)
+            timeout=Runnable{if(gatt===connection&&connecting){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_TIMEOUT);closeGatt();canReconnect=contextLive()&&previous!=null;state="Demorou demais para conectar. Chegue mais perto e tente de novo."}};main.postDelayed(timeout!!,15000)
         }catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);closeGatt();state="Permissão revogada"}
     }
     fun requestDisconnect(){if(!caster.closeGracefully())disconnect()}

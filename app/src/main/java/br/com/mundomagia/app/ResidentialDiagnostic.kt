@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import br.com.mundomagia.domain.HomeHealth
 import br.com.mundomagia.domain.ResidentialDiagnosticEndpoint
 import org.json.JSONObject
 import java.net.Proxy
@@ -20,6 +21,10 @@ object ResidentialDiagnostic {
             else->null
         }
     }
+
+    /** Only what the reading said: off and standby are yellow; no trusted reading is red. */
+    internal fun health(reading:String?)=HomeHealth.of(reading!=null,
+        reading!=null&&listOf(": desligado",": off",": standby",": idle").none{it in reading})
 
     private fun climateStatus(state: String, attributes: JSONObject): String? {
         val modes = attributes.optJSONArray("hvac_modes") ?: return null

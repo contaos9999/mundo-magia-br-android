@@ -238,7 +238,7 @@ internal fun lanStatus(message:String):String?=when{
         MagicGuidance("Na sua vez, faça um feitiço: Stupefy ataca, Protego defende e Episkey cura.",details="Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
         Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
         MagicGuidance(ble.state)
-        MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
+        NearbyDevicesList(ble.devices,caster.kind==null&&!ble.connecting,ble::connect)
         if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
             val address=caster.wandAddress()

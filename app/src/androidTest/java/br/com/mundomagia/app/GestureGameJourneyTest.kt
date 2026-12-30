@@ -19,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -145,11 +147,15 @@ internal class GestureGameJourneySupport(private val compose: ComposeContentTest
     // Follow the actual modal contract: no touch injection through a result window.
     private fun nextNotice(messages: List<String>): String {
         var visible: String? = null
-        compose.waitUntil(15000) {
+        try { compose.waitUntil(15000) {
             visible = messages.firstOrNull { message ->
                 runCatching { compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
             }
             visible != null
+        } } catch (e: Throwable) {
+            val shown = runCatching { compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+                .flatMap { it.config[SemanticsProperties.Text] }.map { it.text } }.getOrDefault(emptyList())
+            throw AssertionError("Aviso ausente: $messages; na tela: $shown", e)
         }
         val message = checkNotNull(visible)
         compose.onNodeWithText(message).assertIsDisplayed()

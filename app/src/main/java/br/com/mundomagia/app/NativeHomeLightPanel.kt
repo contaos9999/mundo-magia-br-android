@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -13,15 +14,15 @@ interface NativeHomeLightAccess:NativeLightPort{
     suspend fun discover():List<NativeHomeLight>
 }
 @Composable fun NativeHomeLightPanel(access:NativeHomeLightAccess?,vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
-    AccessibleSectionTitle("Controle de iluminação pelo SDK Google Home")
-    if(access==null){Text("SDK completo não configurado neste APK. Comissionamento Android e demais funções continuam disponíveis.");return}
+    AccessibleSectionTitle("Suas lâmpadas",large=false)
+    if(access==null){MagicGuidance("Este aplicativo veio sem o Google Home.",details="O controle pelo Google Home só existe no aplicativo completo. As outras lâmpadas e as cenas continuam funcionando.");return}
     MagicGuidance("Acenda a luz da sua casa com a ajuda de um adulto.",details="Acesso autorizado ao ecossistema Google Home, sem Home Assistant. O SDK pode usar hub ou serviços Google; não comprova fabric própria ou transporte Matter para cada dispositivo.")
     val scope=rememberCoroutineScope()
     var session by remember{mutableStateOf<Int?>(null)}
     var devices by remember{mutableStateOf<List<NativeHomeLight>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var pin by remember{mutableStateOf("")};var consent by remember{mutableStateOf(false)}
-    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Aguardando autorização.") };var status by statusNotice
+    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Aguardando um adulto.") };var status by statusNotice
     var level by remember{mutableIntStateOf(127)}
     var operation by remember{mutableStateOf<Job?>(null)}
     val currentGrant=remember(authority){AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
@@ -61,50 +62,50 @@ interface NativeHomeLightAccess:NativeLightPort{
                 if(authorize){
                     if(!authority.beginOnce(issued,accessScope,bound)||!permitted())return@launch
                     val allowed=withTimeout(120000){access.requestAccess()}
-                    if(permitted())status=if(allowed)"Permissão recebida; atualize a lista com novo PIN." else "Permissão não confirmada."
+                    if(permitted())status=if(allowed)"Pronto! Agora digite o PIN e toque em Ver minhas lâmpadas." else "O Google Home não confirmou a permissão."
                 }else if(command==null){
                     if(!authority.beginOnce(issued,accessScope,bound)||!permitted())return@launch
                     val found=withTimeout(15000){access.discover()}
-                    if(permitted()){devices=found;selected=null;status="Luzes acessíveis: "+devices.size}
+                    if(permitted()){devices=found;selected=null;status=if(devices.isEmpty())"Não achei lâmpadas. Confira no aplicativo Google Home." else "Lâmpadas encontradas: "+devices.size}
                 }else if(target!=null){
                     val result=withTimeout(15000){NativeLightPolicy.execute(access,target,command,desired,authority,issued)}
                     if(permitted())status=when(result.first){
-                        NativeLightResult.BLOCKED->"Operação bloqueada ou capacidade ausente."
-                        NativeLightResult.UNAVAILABLE->"Estado indisponível."
-                        NativeLightResult.STATE_REPORTED->"Estado reportado: "+result.second
-                        NativeLightResult.COMMAND_ACKNOWLEDGED->"Comando aceito pelo SDK; estado reportado: "+result.second+". Confira fisicamente."
-                        NativeLightResult.REQUEST_UNCONFIRMED->"Solicitação não confirmada; sem repetição."
+                        NativeLightResult.BLOCKED->"Esta lâmpada não aceita esse pedido."
+                        NativeLightResult.UNAVAILABLE->"A lâmpada não respondeu."
+                        NativeLightResult.STATE_REPORTED->"A lâmpada diz: "+result.second
+                        NativeLightResult.COMMAND_ACKNOWLEDGED->"Pedido enviado. A lâmpada diz: "+result.second+". Olhe se ela mudou."
+                        NativeLightResult.REQUEST_UNCONFIRMED->"Não sei se funcionou. Olhe a lâmpada antes de tentar de novo."
                     }
                 }
-            }catch(e:TimeoutCancellationException){status="Prazo encerrado; não repetir automaticamente."}
+            }catch(e:TimeoutCancellationException){status="Demorou demais. Olhe a lâmpada antes de tentar de novo."}
             catch(e:CancellationException){throw e}
-            catch(_:Exception){status="SDK indisponível ou acesso revogado."}
+            catch(_:Exception){status="O Google Home não respondeu ou perdeu a permissão."}
             finally{
                 watch?.close();authority.revoke(grant);currentGrant.compareAndSet(grant,null)
                 pass.fill('\u0000');busy=false
             }
         }
     }
-    MMBRSectionCard("Autorização de iluminação") {
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma operação em iluminação própria")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    MMBRSectionCard("Um adulto autoriza") {
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a lâmpada é nossa")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     MMBROptionGrid(listOf(0,1)) { action ->
         when(action) {
-            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar dispositivos no Google Home")} }
-            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar luzes autorizadas")} }
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Ligar ao Google Home")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ver minhas lâmpadas")} }
             else -> Unit
         }
     }
-    MMBROptionGrid(devices.toList()) { device -> FilterChip(selected=selected==device.id,enabled=!busy,onClick={selected=device.id},label={Text(device.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())}
+    PictureGrid(devices) { device -> PictureCard(device.name,{selected=device.id},!busy,highlighted=selected==device.id,chosen=selected==device.id){HomePicture(HomeDrawing.LAMP)} }
     if(selected!=null){
         MMBROptionGrid((listOf(NativeLightCommand.READ,NativeLightCommand.ON,NativeLightCommand.OFF)).toList()) { command ->
-            OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Consultar estado";NativeLightCommand.ON->"Ligar";else->"Desligar"})}
+            OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Ver como está";NativeLightCommand.ON->"Acender";else->"Apagar"})}
         }
-        Text("Nível solicitado: "+level+" de 254")
+        Text("Força da luz: "+level*100/254+"%")
         Slider(value=level.toFloat(),onValueChange={level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)
-        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ajustar nível com luz ligada")}
+        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Mudar a força da luz")}
     }
-    OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Sessão local cancelada; solicitações já enviadas podem ter efeito. Remova a autorização no Google Home para revogação de conta."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar sessão local")}
+    OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

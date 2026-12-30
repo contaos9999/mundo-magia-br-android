@@ -92,27 +92,3 @@ internal fun magicTvOutcome(result:Int):String? = when(result){
         }
     }
 }
-@Composable internal fun MagicVirtualDeviceBoard(light:Boolean,brightness:Int?,tv:Boolean){
-    MMBRSectionCard("Estado virtual dos dispositivos"){
-        MMBROptionGrid(listOf(true,false)){isLight->
-            val on=if(isLight)light else tv
-            val c=if(on)Color(0xFFE2C17F) else Color(0xFF9CA9BA)
-            Canvas(Modifier.fillMaxWidth().height(78.dp)){
-                val w=size.width;val h=size.height
-                if(isLight){
-                    if(on)drawCircle(c.copy(alpha=.18f),h*.47f,center)
-                    drawCircle(c,h*.25f,Offset(center.x,h*.35f),style=Stroke(3.dp.toPx()))
-                    drawLine(c,Offset(center.x-h*.15f,h*.64f),Offset(center.x+h*.15f,h*.64f),strokeWidth=3.dp.toPx())
-                    drawLine(c,Offset(center.x-h*.09f,h*.74f),Offset(center.x+h*.09f,h*.74f),strokeWidth=3.dp.toPx())
-                }else{
-                    val left=Offset(w*.15f,h*.14f);val sz=Size(w*.7f,h*.62f)
-                    if(on)drawRect(c.copy(alpha=.2f),left,sz)
-                    drawRect(c,left,sz,style=Stroke(3.dp.toPx()))
-                    drawLine(c,Offset(w*.4f,h*.86f),Offset(w*.6f,h*.86f),strokeWidth=3.dp.toPx())
-                }
-            }
-            Text((if(isLight)"Lâmpada virtual " else "TV virtual ")+(if(on)"ligada" else "desligada"))
-            if(isLight&&brightness!=null)MagicProgressTrack("Brilho: $brightness%",brightness,100)
-        }
-    }
-}

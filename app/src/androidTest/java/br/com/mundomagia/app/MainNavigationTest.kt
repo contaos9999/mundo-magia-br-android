@@ -456,7 +456,7 @@ class MainNavigationTest {
         val fixture = ResidentialScene("Cena virtual de TV", SceneProvider.HA, "https://10.0.2.2:8444",
             listOf(ResidentialStep("light.mmb_fixture_light", true), ResidentialStep("media_player.mmb_tv", false)),
             SceneWindow(0, 1439, "UTC"),definitionId=java.util.UUID.randomUUID().toString(),revision=1,ownerProfileId=owner)
-        val review = "Revisar execução manual"
+        val review = "Usar esta cena"
         val confirm = "Autorizar uma vez"
         try {
             assertTrue(fixture.valid())
@@ -464,8 +464,7 @@ class MainNavigationTest {
             assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(fixture))).commit())
             clickAccessible("Casa encantada");clickAccessible("Cenas mágicas")
             clickAccessible(fixture.name)
-            noticeRevealed("Carregada; nenhuma ação enviada.")
-            compose.waitForIdle()
+            showText("Passo 5 de 5")
             clickAccessible(review)
             showText("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")
             revealCurrent(hasText(confirm),confirm).assertIsDisplayed().assertIsNotEnabled()
@@ -574,8 +573,9 @@ class MainNavigationTest {
         // path, not a claim that a physical hub was disconnected.
         assertFalse(NativeMatterSceneBridge.available())
         clickAccessible("Casa encantada");clickAccessible("Cenas mágicas")
-        showText("Matter independente")
-        compose.onNodeWithText("Matter direto no Android").assertDoesNotExist()
+        clickAccessible("Criar uma cena")
+        showText("Controlador Matter")
+        compose.onNodeWithText("Matter neste celular").assertDoesNotExist()
         backHome();simulator()
         compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
         compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()

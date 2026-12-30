@@ -1,4 +1,5 @@
 package br.com.mundomagia.app
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -152,18 +153,18 @@ import br.com.mundomagia.domain.*
     AccessibleSectionTitle("Home Assistant — integração real experimental",large=true)
     MagicGuidance("Ligue a sua casa ao aplicativo com a ajuda de um adulto.",details="Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token temporário por padrão; cofre opcional por perfil e entidade, sem backup. O envio não garante atuação.")
     if(!enrolled){
-        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy, shape = MMBRControlShape)
-        OutlinedTextField(value=confirmPin,onValueChange={confirmPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
+        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        OutlinedTextField(value=confirmPin,onValueChange={confirmPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
         Button(enabled=!busy&&pin.length==6&&pin==confirmPin,onClick={
             val a=pin.toCharArray();val b=confirmPin.toCharArray();pin="";confirmPin="";busy=true
             scope.launch{try{val ok=withContext(Dispatchers.IO){vault.enroll(a,b)};enrolled=vault.enrolled();message=if(ok)"PIN criado" else "Não foi possível criar PIN"}catch(e:CancellationException){throw e}catch(_:Exception){message="Proteção indisponível"}finally{a.fill('\u0000');b.fill('\u0000');busy=false}}
         }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Criar PIN")}
     }else{
         MMBRSectionCard("Servidor e credenciais") {
-        OutlinedTextField(value=url,onValueChange={url=it.take(100)},label={Text("URL HTTPS do servidor local")},enabled=!busy,singleLine=true, shape = MMBRControlShape)
-        OutlinedTextField(value=entity,onValueChange={entity=it.take(100)},label={Text("Entidade, ex.: light.sala")},enabled=!busy,singleLine=true, shape = MMBRControlShape)
-        OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Token Home Assistant (não salvo)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true, shape = MMBRControlShape)
-        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy, shape = MMBRControlShape)
+        OutlinedTextField(value=url,onValueChange={url=it.take(100)},label={Text("URL HTTPS do servidor local")},enabled=!busy,singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        OutlinedTextField(value=entity,onValueChange={entity=it.take(100)},label={Text("Entidade, ex.: light.sala")},enabled=!busy,singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Token Home Assistant (não salvo)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
         }
         FilterChip(selected=useSaved,enabled=!busy,onClick={useSaved=!useSaved;token="";ask=null},label={Text("Usar credencial do cofre")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
         MMBROptionGrid(listOf(0,1,2)) { action ->
