@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -26,7 +25,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class EssentialContractMaterialTest{
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun realAccessibleCatalogueConsumerRejectsMissingAndUnsupportedPresentation(){
         var delivery by mutableStateOf<AccessibleUI?>(null)
         compose.setContent{MaterialTheme(colorScheme=essentialColorScheme()){

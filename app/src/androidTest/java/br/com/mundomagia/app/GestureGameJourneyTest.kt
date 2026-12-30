@@ -24,7 +24,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,7 +43,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GestureGameJourneyTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = screenRule()
 
     @Test fun quizProgressRequiresMatchingGestureAndLiveContextWithMicrophoneDenied() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -79,9 +78,7 @@ class GestureGameJourneyTest {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 speech.applyPreferences(LocalPreferences(sound = false, reducedMotion = true))
             }
-            journey.acknowledge("Progresso local carregado.")
             click("Quiz")
-            journey.acknowledge("Desafio selecionado.")
 
             click("Responder com gesto na tela")
             stroke(up = true, short = true)
@@ -92,7 +89,8 @@ class GestureGameJourneyTest {
             // A valid downward stroke identifies Nox, which is the wrong quiz answer.
             stroke(up = false)
             click("Finalizar sequência")
-            journey.acknowledge("Gesto reconhecido.", "Tente novamente; nenhum ponto retirado.")
+            journey.acknowledge("Gesto reconhecido.")
+            compose.onNodeWithText("Quase! Tente outra. Você não perde pontos.").performScrollTo().assertIsDisplayed()
             assertEquals(0, progress(db, profile.id))
 
             // Central revocation while an otherwise valid stroke awaits finalization.
@@ -106,8 +104,8 @@ class GestureGameJourneyTest {
             click("Responder com gesto na tela")
             stroke(up = true)
             click("Finalizar sequência")
-            journey.acknowledgeUntil("Resposta aceita.", "Gesto reconhecido.")
-            compose.waitUntil(5_000) {
+            // The next question replaces this one at once, so the round itself is the confirmation.
+            compose.waitUntil(15_000) {
                 runCatching { compose.onAllNodes(hasText("Rodadas concluídas: 1/3")).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
             }
             compose.onNodeWithText("Rodadas concluídas: 1/3").performScrollTo().assertIsDisplayed()

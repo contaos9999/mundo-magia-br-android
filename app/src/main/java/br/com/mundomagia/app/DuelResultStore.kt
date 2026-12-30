@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import androidx.room.withTransaction
 import br.com.mundomagia.domain.*
 import java.util.UUID
 

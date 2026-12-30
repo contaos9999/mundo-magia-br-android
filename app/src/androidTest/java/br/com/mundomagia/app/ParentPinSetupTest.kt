@@ -9,7 +9,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Modifier
 import br.com.mundomagia.domain.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Test
 import org.junit.Rule
 import org.junit.Assert.*
@@ -19,7 +18,7 @@ import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ParentPinSetupTest{
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun protectedSettingsRejectWrongPinWithoutChangingPolicy(){
         val context=ApplicationProvider.getApplicationContext<Context>()
         val namespace="policy-ui-"+UUID.randomUUID()

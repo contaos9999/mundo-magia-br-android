@@ -6,7 +6,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import br.com.mundomagia.domain.ProtectedSessionAuthority
@@ -17,7 +16,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OpenCasterMediaPanelTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = screenRule()
     @Test fun emptyLibraryIsOptionalAndImportRequiresExplicitAuthorization() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val root = Files.createTempDirectory(context.cacheDir.toPath(), "mmbr-media-ui-").toFile()

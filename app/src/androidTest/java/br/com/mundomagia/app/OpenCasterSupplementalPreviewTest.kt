@@ -2,7 +2,6 @@ package br.com.mundomagia.app
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,7 +14,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class OpenCasterSupplementalPreviewTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = screenRule()
 
     @Test fun disabledRevokedAndUntrustedAudioNeverCreatesConfirmation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

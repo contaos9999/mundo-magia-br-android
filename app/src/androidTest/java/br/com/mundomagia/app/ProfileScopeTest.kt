@@ -2,7 +2,6 @@ package br.com.mundomagia.app
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,7 +19,7 @@ import br.com.mundomagia.domain.PolicyDecision
 
 @RunWith(AndroidJUnit4::class)
 class ProfileScopeTest{
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun switchingProfileDisposesOldSessionAndResetsChildState(){
         val disposed=mutableListOf<String>()
         compose.setContent{

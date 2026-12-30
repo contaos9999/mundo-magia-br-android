@@ -39,6 +39,9 @@ object SchoolBook {
     )
     val allLessons=lessons+advanced
     fun prerequisites(lesson:SchoolLesson):List<SchoolLesson> = if(lesson.id.startsWith("advanced-")) lessons.filter{it.year<=lesson.year}+advanced.takeWhile{it.id!=lesson.id}.filter{it.year<=lesson.year} else lessons.filter{it.year<lesson.year}
+    /** The four places of a year in the order they open. */
+    fun yearLessons(year:Int):List<SchoolLesson> = allLessons.filter{it.year==year}
+    fun open(lesson:SchoolLesson,completed:Set<String>):Boolean = lesson.id !in completed&&prerequisites(lesson).all{it.id in completed}
     fun valid(completed:Set<String>):Boolean {
         if(completed.any{id->allLessons.none{it.id==id}})return false
         return allLessons.filter{it.id in completed}.all{lesson->prerequisites(lesson).all{it.id in completed}}

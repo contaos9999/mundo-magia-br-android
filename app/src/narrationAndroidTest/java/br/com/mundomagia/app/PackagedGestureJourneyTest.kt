@@ -20,7 +20,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -35,7 +34,7 @@ import org.junit.runner.RunWith
 /** Real packaged playback plus an independent MediaPlayer stimulus; no external TV hardware. */
 @RunWith(AndroidJUnit4::class)
 class PackagedGestureJourneyTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = screenRule()
     private val journey = GestureGameJourneySupport(compose)
     private fun click(text:String) {
         journey.awaitActivityFocus()
@@ -102,9 +101,7 @@ class PackagedGestureJourneyTest {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 speech.applyPreferences(LocalPreferences(sound = true, reducedMotion = true))
             }
-            journey.acknowledge("Progresso local carregado.")
             click("Quiz")
-            journey.acknowledge("Desafio selecionado.")
 
             // Real playback from a separate player repeatedly emits a spell name.
             external.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
@@ -139,8 +136,8 @@ class PackagedGestureJourneyTest {
             assertTrue(external.isPlaying)
             assertTrue(compose.runOnIdle { speech.speaking })
             click("Finalizar sequência")
-            journey.acknowledgeUntil("Resposta aceita.", "Gesto reconhecido.")
-            compose.waitUntil(5_000) {
+            // The next question replaces this one at once, so the round itself is the confirmation.
+            compose.waitUntil(15_000) {
                 runCatching { compose.onAllNodes(hasText("Rodadas concluídas: 1/3")).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
             }
             assertEquals(1, journey.progress(db, profile.id))

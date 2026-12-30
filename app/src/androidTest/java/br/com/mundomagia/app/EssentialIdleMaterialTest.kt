@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Rule
@@ -14,7 +13,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class EssentialIdleMaterialTest{
-    @get:Rule val compose=createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose=activityRule<MainActivity>()
     @Test fun essentialIdleNavigationAndBackgroundOwnNoBleImuOrAudioAcquisition(){
         fun idle(){compose.runOnIdle{
             assertTrue(compose.activity.essentialAcquisitionIdle())

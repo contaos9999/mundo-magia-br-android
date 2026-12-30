@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,7 +27,7 @@ import org.junit.runner.RunWith
 /** The symbol in the book must be the movement itself: copying what is drawn has to complete the spell. */
 @RunWith(AndroidJUnit4::class)
 class SpellSymbolTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
 
     /** A finger following the drawn line, in the same units the touch pad reports. */
     private fun follow(line:List<Offset>,scale:Float,started:Long)=line.mapIndexed{i,p->

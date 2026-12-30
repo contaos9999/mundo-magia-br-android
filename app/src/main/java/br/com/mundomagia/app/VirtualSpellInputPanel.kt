@@ -2,9 +2,13 @@ package br.com.mundomagia.app
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 
 /** Touch input for a virtual game or rehearsal. It cannot dispatch physical commands. */
@@ -28,7 +32,6 @@ import br.com.mundomagia.domain.*
     key(profile, step, options) {
         var attempt by remember { mutableStateOf<GestureSpellSession?>(null) }
         var context by remember { mutableStateOf<SecurityContext?>(null) }
-        var guideId by remember { mutableStateOf<String?>(null) }
         var count by remember { mutableIntStateOf(0) }
         var picked by remember { mutableStateOf<LabGesture?>(null) }
         var hint by remember { mutableStateOf<String?>(null) }
@@ -61,13 +64,7 @@ import br.com.mundomagia.domain.*
         if (confirmationBusy) MagicGuidance("Espere o som acabar.")
         val open = attempt
         if (open == null) {
-            if (options.size <= 6) {
-                FilterChip(guideId == null, { guideId = null }, label = { Text("Bruxo avançado") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
-                MMBROptionGrid(options.sorted()) { id ->
-                    FilterChip(guideId == id, { guideId = id }, label = { Text("Aprendiz · " + SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
-                }
-            }
-            OutlinedButton(enabled = enabled && !confirmationBusy, onClick = {
+            OutlinedButton(enabled = enabled && !confirmationBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), onClick = {
                 if (speech?.gestureConfirmationBusy == true) return@OutlinedButton
                 recognizedId=null;recognizedGeneration=null
                 val previous=retryReceipt;retryReceipt=null
@@ -81,15 +78,14 @@ import br.com.mundomagia.domain.*
                 status = if (attempt != null) "Faça os movimentos e finalize a sequência." else "Sessão indisponível."
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Responder com gesto na tela") }
         } else {
-            val guide = guideId?.let { CatalogueGuides.entries[it]?.getOrNull(count) }
             val active = enabled && context?.generation == stopEpoch
             val consumer=remember(open,context){context?.let{LocalTrainingSpellConsumer(open.localEventSessionId,profile,options,it,authority)}}
             val moves = remember(open, count) { open.nextMoves() }
-            val target = guide ?: picked
+            val target = picked
             GestureHint(hint)
             TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque no botão para tentar de novo." }
             open.formed()?.let { id -> if (options.size > 6) MagicGuidance("Você já formou " + SpellBook.byId(id)?.name + "! Finalize ou continue.") }
-            if (guideId == null && moves.isNotEmpty()) {
+            if (moves.isNotEmpty()) {
                 // Once chosen, the drawing area takes the place of the gallery.
                 if (picked == null) {
                     AccessibleSectionTitle("Escolha o movimento", large = false)
@@ -97,7 +93,7 @@ import br.com.mundomagia.domain.*
                 } else TextButton(onClick = { picked = null; hint = null; tries++ }) { Text("Escolher outro movimento") }
             }
             key(count) {
-                if (moves.isNotEmpty()) TouchTrainingPad(target, active && (guideId == null || guide != null), onStart = {}, onComplete = { points ->
+                if (moves.isNotEmpty()) TouchTrainingPad(target, active, onStart = {}, onComplete = { points ->
                     val now = SystemClock.elapsedRealtime()
                     val trace = GestureTrace(profile, Source.SIMULATED, points, true)
                     val seen = if (currentEnabled && attempt === open) open.identify(trace, now) else null

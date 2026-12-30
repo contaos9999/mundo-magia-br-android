@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,7 +23,7 @@ import kotlin.math.sin
 /** The owner's report: circle and zigzag drawn with a finger were always refused. */
 @RunWith(AndroidJUnit4::class)
 class CircleAndZigzagJourneyTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = screenRule()
 
     @Test fun naturalCircleAndZigzagCastASavedSpellAndAMissKeepsWhatWasDone() {
         val context = ApplicationProvider.getApplicationContext<Context>()

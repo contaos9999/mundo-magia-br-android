@@ -174,7 +174,6 @@ RestorationFeature("companion", "Companheiro mágico", "companion"),
 RestorationFeature("personal_spells", "Meus feitiços", "personal_spells"),
 RestorationFeature("backup", "Backup e restauração", "backup"))
     "adventures" -> listOf(RestorationFeature("school", "Escola de magia", "school"),
-RestorationFeature("adaptive", "Aventuras adaptativas", "forest"),
 RestorationFeature("minigames", "Minijogos", "minigames"),
 RestorationFeature("missions", "Missões e aventuras", "missions"))
     "MULTIPLAYER" -> listOf(RestorationFeature("arena", "Arena local", "arena"),
