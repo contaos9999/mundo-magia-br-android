@@ -126,11 +126,26 @@ if(virtualNativeDir!=null){
 }
 val castReceiverId=providers.gradleProperty("mmbCastReceiverId").orElse("").get()
 require(castReceiverId.isEmpty()||castReceiverId.matches(Regex("[0-9a-fA-F]{8}")))
+// The commit the source came from, read straight from the checkout: no git command, so it also
+// works where git refuses a tree owned by another user. Empty outside a checkout.
+fun sourceCommit():String {
+    val dot=rootProject.file(".git")
+    val git=if(dot.isFile) rootProject.file(dot.readText().trim().removePrefix("gitdir: ")) else dot
+    if(!git.resolve("HEAD").isFile) return ""
+    val head=git.resolve("HEAD").readText().trim()
+    val common=git.resolve("commondir").takeIf{it.isFile}?.let{git.resolve(it.readText().trim())}?:git
+    val sha=if(!head.startsWith("ref: ")) head else {
+        val ref=head.removePrefix("ref: ")
+        listOf(git,common).map{it.resolve(ref)}.firstOrNull{it.isFile}?.readText()?.trim()
+            ?:common.resolve("packed-refs").takeIf{it.isFile}?.readLines()?.firstOrNull{it.endsWith(" "+ref)}?.substringBefore(' ').orEmpty()
+    }
+    return sha.takeIf{it.matches(Regex("[0-9a-f]{40}"))}.orEmpty()
+}
 android {
     namespace = "br.com.mundomagia.app"
     androidResources.noCompress.add("ogg")
     compileSdk = 35
-    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 13; versionName = "5.0.0-dev-preview.8"; testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
+    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 13; versionName = "5.0.0-dev-preview.8"; buildConfigField("String","SOURCE_COMMIT","\""+sourceCommit()+"\""); testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").jniLibs.srcDir(pinNativeDir.resolve("jni"))
     providers.gradleProperty("mmbV3pExtraAssets").orNull?.let {
         sourceSets.getByName("debug").assets.srcDir(file(it))

@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,35 +109,31 @@ internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
 }
 
 @Composable
-internal fun MagicSceneHeader(title: String) {
+internal fun MagicSceneHeader(title: String, artwork: String? = null) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, Color(0xFFB89A58)),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Image(
-                painter = privateVisualPainter(
-                    if (title == "Mundo Magia BR")
-                        "login_background.webp"
-                    else
-                        "hogwarts_generic_background.webp"
-                ) ?: painterResource(R.drawable.magic_academy_twilight),
-                contentDescription = null,
+            LivingScene(
+                painter = artwork?.let { privateVisualPainter("menus/$it.webp") }
+                    ?: privateVisualPainter("hogwarts_generic_background.webp")
+                    ?: painterResource(R.drawable.magic_academy_twilight),
                 modifier = Modifier.matchParentSize(),
-                contentScale = ContentScale.Crop,
             )
             Box(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        .5f to Color(0x99010E1F),
-                        .76f to Color(0xF2010E1F),
+                        .3f to Color(0x8C010E1F),
+                        .7f to Color(0x8C010E1F),
+                        1f to Color(0x40010E1F),
                     ),
                 ),
             )
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(16.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
@@ -169,19 +166,25 @@ internal fun MagicRoomSurface(
             onArrived()
         }
     }
+    // Inside another frame this is only a column: one border around each page is enough.
+    val depth = LocalFrameDepth.current
+    val framed = depth == 0
     Surface(
         modifier = Modifier.fillMaxWidth()
             .bringIntoViewRequester(requester)
             .onGloballyPositioned { positioned = true },
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = if (framed) MaterialTheme.colorScheme.surface else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = if (framed) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content,
-        )
+        CompositionLocalProvider(LocalFrameDepth provides depth + 1) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(if (framed) 16.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
+            )
+        }
     }
 }
 

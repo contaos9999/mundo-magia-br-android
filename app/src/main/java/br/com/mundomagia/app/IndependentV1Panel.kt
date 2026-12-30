@@ -113,7 +113,7 @@ import java.util.UUID
     AccessibleSectionTitle("Meu perfil",large=true)
     ProfileHouseIdentity(active?.nickname, active?.house.orEmpty())
     active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
-    MagicGuidance("Escolha seu nome, mão dominante e casa de Hogwarts.")
+    MagicGuidance("Escolha o seu nome, a sua mão e a sua casa.")
     OutlinedTextField(value=nickname,onValueChange={nickname=it.take(30)},label={Text("Apelido do perfil")},singleLine=true,enabled=ready&&!busy)
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         FilterChip(selected=!left,onClick={left=false},enabled=ready&&!busy,label={Text("Destro")})
@@ -163,8 +163,6 @@ import java.util.UUID
             arrivalRequested = destination == SchoolDestination.TRAINING,
             onArrived = onDestinationReached,
         ) {
-        AccessibleSectionTitle("Sala de treino")
-        MagicGuidance("Pratique seus movimentos e aperfeiçoe seus feitiços.")
         if (display("practice_settings")) ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
                 scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;onProfilePreferences(selected,next,security);practiceStatus="Preferências salvas."}}
@@ -246,7 +244,7 @@ import java.util.UUID
     ) {
     AccessibleCatalogueContent(AccessibleUI()){targetSize->
     AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
-    MagicGuidance("Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
+    MagicGuidance("Escolha um feitiço e aprenda o movimento.",details="Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
@@ -260,7 +258,7 @@ import java.util.UUID
     PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
     Text("${visibleSpells.size} de ${SpellBook.entries.size} feitiços canônicos")
-    if(visibleSpells.isEmpty())MagicGuidance("Nenhum feitiço corresponde à sua busca. Use Todos para limpar os filtros ou procure outro encantamento.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+    if(visibleSpells.isEmpty())MagicGuidance("Não achei esse feitiço. Toque em Todos para ver o livro inteiro.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
     val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
     fun closeArtwork(){
         onProfileChange();guideSpell=null;selectedArtworkId=null;restoreCatalogueScroll=true

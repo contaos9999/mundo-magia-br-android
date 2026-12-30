@@ -105,9 +105,9 @@ import java.util.Locale
         if(duelSubmit!=null&&sequence!=null&&capturedTurn!=duelTurn)closeGesture()
     }
     Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
-    MagicGuidance("Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
+    MagicGuidance("Ensine os seus movimentos à varinha.",details="Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
     selected?.let{Text("Perfil vinculado: "+it.nickname)}
-    if(selected==null){MagicGuidance("Crie um perfil no aplicativo e retorne ao laboratório.");return}
+    if(selected==null){MagicGuidance("Primeiro, crie o seu perfil.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     MMBROptionGrid((LabGesture.entries).toList()) { g ->
         FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = MMBRChoiceColors())
@@ -362,16 +362,16 @@ import java.util.Locale
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Reverter modelo físico")}
     HorizontalDivider()
     AccessibleSectionTitle("Reconhecimento gestual da varinha")
-    MagicGuidance("Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
+    MagicGuidance("Segure a varinha, faça os movimentos e termine. Falar o feitiço é opcional.",details="Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
     val profileId = selected.id
     val linked = lab.gestureLinkActive(profileId, connection)
     val confirmationBusy = speech.gestureConfirmationBusy
-    if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
+    if (confirmationBusy) MagicGuidance("Espere o som acabar.")
     if(duelSubmit==null)FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
         label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
     val compatibleModel = model?.compatibleWith(calibration) == true
     if(model!=null && calibration!=null && !compatibleModel)
-        MagicGuidance("Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
+        MagicGuidance("A varinha precisa aprender de novo os seus movimentos.",details="Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
     Button(enabled = ready && linked && !lab.capturing && compatibleModel && !confirmationBusy &&
         (!personalMode || !personalSpells.isNullOrEmpty()) && (duelSubmit==null||duelTurn!=null), onClick = {
         if (speech.gestureConfirmationBusy) return@Button

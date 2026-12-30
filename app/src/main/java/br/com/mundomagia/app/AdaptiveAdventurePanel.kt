@@ -19,5 +19,5 @@ import kotlinx.coroutines.CancellationException
         MagicGuidance(guidance)
         if(speech!=null)OutlinedButton(enabled=speech.ttsReady,onClick={onStart();speech.speakText(guidance.take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir orientação do professor")}
     }
-    MagicGuidance("Recomendação baseada no histórico local; não modifica o classificador físico.")
+    MagicGuidance("O professor escolheu este treino para você.",details="Recomendação baseada no histórico local; não modifica o classificador físico.")
 }

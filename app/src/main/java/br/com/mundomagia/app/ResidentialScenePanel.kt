@@ -260,14 +260,14 @@ internal object ResidentialSceneStorage {
         }
         DisposableEffect(physicalLab){onDispose{physicalLab.cancelSceneHandoff()}}
         AccessibleSectionTitle("Cena residencial por gesto — experimental")
-        MagicGuidance("Somente cena previamente salva, gesto físico identificado, PIN e confirmação do destino em até 15 segundos. Reconhecimento físico experimental; nenhuma ação automática.")
+        MagicGuidance("Faça o feitiço e chame um adulto para confirmar em até 15 segundos.",details="Somente cena previamente salva, gesto físico identificado, PIN e confirmação do destino em até 15 segundos. Reconhecimento físico experimental; nenhuma ação automática.")
         LaunchedEffect(personalRows,intent){
             if(intent?.personalSpell!=null&&personalRows!=null&&sceneFor(intent,personalRows)==null)physicalLab.discardSceneIntent(intent)
         }
         if(intent!=null&&!busy){
             val scene=sceneFor(intent,personalRows)
             if(scene==null||(scene.provider==SceneProvider.NATIVE_MATTER&&!NativeMatterSceneBridge.available())){
-                MagicGuidance("Não há cena elegível ou o SDK Matter não está disponível neste APK.")
+                MagicGuidance("Ainda não há uma cena pronta.",details="Não há cena elegível ou o SDK Matter não está disponível neste APK.")
             }else{
                 Text(scene.name+" · "+scene.base)
                 scene.steps.forEach{Text(it.resource+" — "+if(it.on)"ligar" else "desligar")}
@@ -287,7 +287,7 @@ internal object ResidentialSceneStorage {
         return
     }
     AccessibleSectionTitle("Cenas residenciais reais — experimental",large=true)
-    MagicGuidance("Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
+    MagicGuidance("Monte uma cena para a sua casa. Um adulto confirma sempre que ela for usada.",details="Definições persistem sem segredos. Até seis ações, apenas equipamentos próprios não críticos. A janela é uma autorização de horário, não uma promessa de execução em segundo plano. Cada execução exige PIN e confirmação; sem repetição ou restauração automática.")
     MMBROptionGrid((SceneProvider.entries.filter{it!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available()}).toList()) { p ->
         FilterChip(selected=p==provider,enabled=!busy,onClick={provider=p;steps=emptyList();spellId=null;base="";resource="";token=""},label={Text(when(p){SceneProvider.HA->"Home Assistant";SceneProvider.MATTER_HA->"Matter via HA";SceneProvider.INDEPENDENT_MATTER->"Matter independente";SceneProvider.NATIVE_MATTER->"Matter direto no Android";SceneProvider.HUE->"Hue direto";SceneProvider.SAMSUNG_HA->"Samsung TV via HA";SceneProvider.LG_WEBOS_HA->"LG webOS via HA";SceneProvider.ANDROID_TV_HA->"Android TV Remote via HA"})}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
@@ -312,15 +312,15 @@ internal object ResidentialSceneStorage {
                 label = { Text(SpellBook.byId(id)!!.name) }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         }
     }
-    MagicGuidance("Associação pessoal opcional: selecione expressamente um feitiço deste perfil e salve com PIN. Sem seleção, não há atuação residencial pessoal.")
+    MagicGuidance("Escolha um feitiço seu para esta cena, se quiser.",details="Associação pessoal opcional: selecione expressamente um feitiço deste perfil e salve com PIN. Sem seleção, não há atuação residencial pessoal.")
     MMBROptionGrid(PersonalResidentialAssociation.eligible(true,profile,personalRows).orEmpty().toList()) { spell ->
         val reference=PersonalResidentialAssociation.reference(spell)!!
         FilterChip(selected=spellId==reference,enabled=!busy,onClick={spellId=reference},label={Text("Pessoal: "+spell.name)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
     if(PersonalResidentialAssociation.isReference(spellId)&&personalRows?.none{PersonalResidentialAssociation.reference(it)==spellId}!=false)
-        MagicGuidance("Associação pessoal indisponível ou alterada. Remova ou escolha novamente antes de salvar.")
+        MagicGuidance("Escolha o feitiço de novo antes de salvar.",details="Associação pessoal indisponível ou alterada. Remova ou escolha novamente antes de salvar.")
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
-    if(editorSettings?.compatible()!=true)MagicGuidance("Preferências do editor indisponíveis; alterações bloqueadas.")
+    if(editorSettings?.compatible()!=true)MagicGuidance("Não dá para mudar a cena agora.",details="Preferências do editor indisponíveis; alterações bloqueadas.")
     Button(enabled = !busy && saved != null && editorSettings?.compatible()==true && pin.length == 6, onClick = {
         val scene = definition()
         if (scene == null) { status = "Definição ou associação inválida."; return@Button }
@@ -328,7 +328,7 @@ internal object ResidentialSceneStorage {
         if (!ResidentialDefinitions.permitsEdit(saved.orEmpty(),rows,profile)) { status = "Nome, feitiço, perfil ou revisão em conflito."; return@Button }
         save(rows, "Definição salva e programação anterior revogada.")
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Salvar definição com PIN") }
-    if(saved==null)MagicGuidance("Definições incompatíveis; dados preservados, edição bloqueada.")
+    if(saved==null)MagicGuidance("Não consegui abrir as cenas. Elas continuam guardadas.",details="Definições incompatíveis; dados preservados, edição bloqueada.")
     OutlinedButton(enabled=!busy,onClick={
         onStopAll();editing=null;draftId=java.util.UUID.randomUUID().toString();name="";base="";resource="";steps=emptyList();spellId=null;status="Nova definição."
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Nova cena")}
@@ -344,9 +344,9 @@ internal object ResidentialSceneStorage {
     Button(enabled=!busy&&!PersonalResidentialAssociation.isReference(spellId),onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Cena inválida."}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Revisar execução manual")}
     pending?.let{s->MagicConfirmDialog(onDismissRequest={pending=null},title={Text("Confirmar ação residencial")},text={Column{
         Text(s.name+" · "+s.provider.name+" · "+s.base+"\n"+s.steps.joinToString("\n"){it.resource+" — "+if(it.on)"ligar" else "desligar"}+"\nJanela: "+clock(s.window.startMinute)+"–"+clock(s.window.endMinute)+" "+s.window.zone)
-        MagicGuidance("Capacidade declarada da rota; disponibilidade e estado reais serão verificados antes de qualquer envio.")
+        MagicGuidance("Vou conferir o aparelho antes de fazer a magia.",details="Capacidade declarada da rota; disponibilidade e estado reais serão verificados antes de qualquer envio.")
         if(s.requiresTvShutdownConfirmation()){
-            MagicGuidance("A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
+            MagicGuidance("Alguém pode estar vendo a TV. Pergunte antes de desligar.",details="A TV pode estar sendo usada para exibição. O desligamento pode interromper a transmissão.")
             Row{Checkbox(tvShutdownConfirmed,{tvShutdownConfirmed=it});Text("Autorizo expressamente desligar a TV indicada, mesmo se estiver em uso.")}
         }
     }},confirmButton={Button(enabled=!s.requiresTvShutdownConfirmation()||tvShutdownConfirmed,onClick={execute(s)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={pending=null}){Text("Cancelar")}})}

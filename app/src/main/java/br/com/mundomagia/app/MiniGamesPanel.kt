@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
         }
     }
     Text("Jogos de magia",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-    MagicGuidance("Progresso por perfil. O desafio mestre desbloqueia ao concluir memória e quiz.")
+    MagicGuidance("Jogue a memória e o quiz para abrir o desafio mestre.")
     MMBROptionGrid(MiniGameKind.entries.toList()) { k ->
         val unlocked=MiniGame.unlocked(k,records.mapValues{it.value.rounds})
         val label=when(k){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}

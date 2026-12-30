@@ -836,7 +836,7 @@ class MainNavigationTest {
             // An empty result is a separate assertion, not an assumption about
             // the former 52-spell inventory. Keep the accent and filter checks.
             searchFor("mmbsemresultadocatalogo62")
-            visible("Nenhum feitiço corresponde à sua busca. Use Todos para limpar os filtros ou procure outro encantamento.")
+            visible("Não achei esse feitiço. Toque em Todos para ver o livro inteiro.")
             spellHeading("Lumos Maxima").assertDoesNotExist()
             spellHeading("Lumos Solem").assertDoesNotExist()
             searchFor("lúmos")

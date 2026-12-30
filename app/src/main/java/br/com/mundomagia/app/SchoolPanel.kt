@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Progresso indisponível; dados preservados"}
     }
     AccessibleSectionTitle("Escola de magia",large=true)
-    MagicGuidance("Sete anos, 28 lições e exames, com créditos anteriores preservados. Sem varinha, rede ou efeitos físicos.")
+    MagicGuidance("Aprenda uma lição de cada vez.",details="Sete anos, 28 lições e exames, com créditos anteriores preservados. Sem varinha, rede ou efeitos físicos.")
     NoticeText("Professor virtual: "+status,revision=statusNotice.revision,persistent=busy||status=="Carregando escola"||status=="Progresso local carregado")
     if(!ready){return}
     val progress=SchoolBook.progress(completed)
@@ -38,13 +38,13 @@ import kotlinx.coroutines.launch
         Text(explanation)
         OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText((old.title+". "+old.options[old.answer]+". "+explanation).take(500))}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir revisão")}
     }
-    MagicGuidance("Créditos escolares contribuem para as conquistas da companheira Aurora.")
+    MagicGuidance("Cada lição ajuda a Aurora a crescer.")
     MMBRSectionCard("Medalhas da escola"){
-        if(progress.medals.isEmpty())MagicGuidance("Nenhuma medalha escolar registrada.")
+        if(progress.medals.isEmpty())MagicGuidance("Faça uma lição para ganhar a primeira medalha.")
         else {MagicAchievementSeal(true);Text("Medalhas: "+progress.medals.joinToString(", "))}
     }
     val lesson=progress.nextLesson
-    if(lesson==null){MMBRSectionCard("Jornada escolar concluída"){MagicAchievementSeal(true);MagicGuidance("Todas as lições foram concluídas. Você pode revisitar as lições e ouvir as orientações do professor.")};return}
+    if(lesson==null){MMBRSectionCard("Jornada escolar concluída"){MagicAchievementSeal(true);MagicGuidance("Você fez todas as lições! Pode ouvir o professor de novo.")};return}
     MMBRSectionCard("Lição atual") {
     Text("Ano "+lesson.year+" — "+lesson.title,style=MaterialTheme.typography.titleMedium)
     Text(lesson.story)
@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
         if (prompt != null) {
             MagicGuidance(prompt.text)
             OutlinedButton(enabled=!busy&&speech.ttsReady,onClick={onStart();speech.speakText(prompt.text)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir orientação")}
-        } else MagicGuidance("Orientação indisponível para esta lição.")
+        } else MagicGuidance("O professor não tem dica para esta lição.")
         var studyContext by remember(profile.id) { mutableStateOf<SchoolStudyContext?>(null) }
         LaunchedEffect(profile.id, completed) {
             try { studyContext = SchoolProgressRepository.studyContext(db, profile.id) }

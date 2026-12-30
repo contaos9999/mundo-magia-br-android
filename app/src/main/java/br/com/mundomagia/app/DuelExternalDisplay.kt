@@ -106,8 +106,8 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
     LaunchedEffect(stopEpoch){close()}
     LaunchedEffect(state,screen){val s=state;if(s==null||!allowed()){if(screen!=null||busy&&s==null)close();return@LaunchedEffect};val p=screen?:return@LaunchedEffect;val gate=displayGate?:run{close();return@LaunchedEffect};if(!gate.update(p.display.displayId,p.display.isValid){p.update(s.first.life,s.second.life,s.first.shield,s.second.shield,s.turn,s.outcome);true})close()}
     Text("Tela externa Android",style=MaterialTheme.typography.titleMedium)
-    MagicGuidance("Conecte primeiro uma tela compatível pelo sistema. A saída é somente leitura e não envia nomes, perfis ou credenciais. Não é um receptor universal de Smart TV.")
-    if(displays.isEmpty())MagicGuidance("Nenhuma tela compatível encontrada. Conecte uma tela pelo Android e volte a esta arena.")
+    MagicGuidance("Veja o duelo em uma tela grande.",details="Conecte primeiro uma tela compatível pelo sistema. A saída é somente leitura e não envia nomes, perfis ou credenciais. Não é um receptor universal de Smart TV.")
+    if(displays.isEmpty())MagicGuidance("Não achei outra tela. Peça ajuda a um adulto para ligar uma.",details="Nenhuma tela compatível encontrada. Conecte uma tela pelo Android e volte a esta arena.")
     LaunchedEffect(screen){while(screen!=null){if(!allowed()){close();break};delay(50)}}
     OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável para tela externa")},enabled=!busy&&screen==null,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
     MMBROptionGrid(displays.withIndex().toList()) { (i,display) -> OutlinedButton(enabled=!busy&&screen==null&&state!=null&&pin.length==6,onClick={

@@ -31,7 +31,7 @@ import java.util.UUID
     DisposableEffect(engine){onDispose{engine.stop()}}
     LaunchedEffect(stopEpoch){if(session!=null&&sessionContext?.generation!=stopEpoch){engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}}
     AccessibleSectionTitle("Casa encantada virtual")
-    MagicGuidance("Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
+    MagicGuidance("Esta casa é de faz de conta. Toque e veja a magia!",details="Somente simulação. Não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
     MMBRSectionCard("Configuração da cena virtual") {
     OutlinedTextField(value=name,onValueChange={name=it.take(40)},label={Text("Nome da cena")},singleLine=true, shape = MMBRControlShape)
     Row{Checkbox(checked=light,onCheckedChange={light=it});Text("Lâmpada virtual ligada")}
@@ -43,7 +43,7 @@ import java.util.UUID
     }
     fun draft()=VirtualScene(name,listOf(VirtualAction(VirtualOperation.LIGHT_POWER,if(light)1 else 0),VirtualAction(VirtualOperation.LIGHT_BRIGHTNESS,if(light)brightness.toInt() else 0),VirtualAction(VirtualOperation.TV_POWER,if(tv)1 else 0)),
         if(schedule)(savedWindow?:SceneWindow(480,1320,ZoneId.systemDefault().id)) else null)
-    MagicGuidance("Cenas virtuais salvas neste aparelho (até 20). Não contêm destinos reais, PIN ou credenciais.")
+    MagicGuidance("Guarde aqui as suas cenas de faz de conta.",details="Cenas virtuais salvas neste aparelho (até 20). Não contêm destinos reais, PIN ou credenciais.")
     fun saveScenes(rows:List<VirtualScene>):Boolean {
         if(rows.size>20)return false
         return runCatching{store.edit().putStringSet("scenes",rows.map(VirtualSceneCodec::encode).toSet()).commit()}.getOrDefault(false)
@@ -55,7 +55,7 @@ import java.util.UUID
         if(saveScenes(next)){saved=next;report="Cena virtual salva; nenhuma ação executada."}
         else report="Limite ou falha ao salvar; lista anterior mantida."
     }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Salvar cena virtual")}
-    if(saved==null)MagicGuidance("Cenas incompatíveis ou corrompidas. Dados preservados; edição de cenas salvas bloqueada.")
+    if(saved==null)MagicGuidance("Não consegui abrir as suas cenas. Elas continuam guardadas.",details="Cenas incompatíveis ou corrompidas. Dados preservados; edição de cenas salvas bloqueada.")
     MMBROptionGrid(saved.orEmpty().toList()) { item ->
         androidx.compose.foundation.layout.Column{
             OutlinedButton(onClick={

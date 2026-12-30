@@ -14,5 +14,5 @@ import br.com.mundomagia.domain.*
     }
     NoticeText(status,revision=noticeRevision,persistent=busy||status=="Carregando preferências do perfil."||status=="Preferências do perfil carregadas.")
     if(value==null&&!busy&&status!="Carregando preferências do perfil.")MagicGuidance(status)
-    MagicGuidance("Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
+    MagicGuidance("Escolha como você quer treinar.",details="Configuração local; incluída no backup cifrado; não vincula varinha nem autoriza automação.")
 }

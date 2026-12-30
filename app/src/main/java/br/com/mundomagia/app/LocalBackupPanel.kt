@@ -39,11 +39,11 @@ import java.io.ByteArrayOutputStream
         message=if(uri==null)"Importação cancelada" else "Arquivo selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     AccessibleSectionTitle("Backup local cifrado",large=true)
-    MagicGuidance("Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
+    MagicGuidance("Guarde uma cópia da sua magia.",details="Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
     MMBRSectionCard("Tipo de arquivo"){
         AccessibleRadio("Progresso e perfis (.mmb)",!portable,!busy&&destination==null,{portable=false})
         AccessibleRadio("Preferências portáteis (.mme)",portable,!busy&&destination==null,{portable=true})
-        if(portable)MagicGuidance("Complemento cifrado: áudio, acessibilidade, perfil ativo, modelo de sensibilidade, última aventura, mídia/Patrono, cenas somente virtuais e resumos históricos LAN sem chaves. Importe os perfis primeiro. Divergências recusam o complemento inteiro; as configurações atuais não serão substituídas. Reabra o aplicativo após importar.")
+        if(portable)MagicGuidance("Guarde também os seus ajustes.",details="Complemento cifrado: áudio, acessibilidade, perfil ativo, modelo de sensibilidade, última aventura, mídia/Patrono, cenas somente virtuais e resumos históricos LAN sem chaves. Importe os perfis primeiro. Divergências recusam o complemento inteiro; as configurações atuais não serão substituídas. Reabra o aplicativo após importar.")
     }
     MMBRSectionCard("Exportação e restauração") {
     Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
@@ -60,7 +60,7 @@ import java.io.ByteArrayOutputStream
         if(!exporting&&!portable){
             MMBRSectionCard("Modo de importação"){
                 FilterChip(selected=recoverMissing,enabled=!busy,onClick={recoverMissing=!recoverMissing},label={Text("Recuperar registros faltantes")})
-                if(recoverMissing)MagicGuidance("Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
+                if(recoverMissing)MagicGuidance("Traga de volta o que foi apagado. Nada do que existe hoje será trocado.",details="Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
             }
         }
         OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)

@@ -66,7 +66,7 @@ import java.util.UUID
         navigate(if(page=="practice"||page=="edit") "detail" else "menu")
     }){Text("Voltar aos meus feitiços")}
     if(page=="menu"){
-        MagicGuidance("Abra seu grimório: crie um encantamento ou pratique um feitiço da sua coleção.")
+        MagicGuidance("Crie o seu próprio feitiço!")
         if(ready&&!busy) RestorationFeatureGrid(
             listOf(RestorationFeature("create","Criar feitiço","personal_spells")) +
                 rows.map{RestorationFeature(it.id,it.name,artwork(it))},
@@ -76,13 +76,13 @@ import java.util.UUID
                 }else{selectedId=id;navigate("detail")}
             }
         )
-        if(ready&&rows.isEmpty())MagicGuidance("Seu grimório pessoal está vazio. Crie seu primeiro feitiço para iniciar a coleção.")
+        if(ready&&rows.isEmpty())MagicGuidance("Seu livro está vazio. Vamos criar o primeiro feitiço?")
     }
     if(page=="detail"&&selectedSpell!=null){
         AccessibleSectionTitle(selectedSpell.name)
         Text(selectedSpell.first.ptName()+" + "+selectedSpell.second.ptName())
         val valid=PersonalSpellRules.valid(selectedSpell,rows)
-        if(!valid)MagicGuidance("Registro inativo por conflito com o catálogo. Edite com autorização do responsável.")
+        if(!valid)MagicGuidance("Este feitiço precisa de conserto. Chame um adulto.",details="Registro inativo por conflito com o catálogo. Edite com autorização do responsável.")
         if(!busy&&removal==null) RestorationFeatureGrid(
             (if(valid) listOf(RestorationFeature("practice","Praticar feitiço","gesture")) else emptyList()) +
             listOf(RestorationFeature("edit","Editar feitiço","practice_settings"),
@@ -118,7 +118,7 @@ import java.util.UUID
             if(step>0) OutlinedButton(enabled=!busy,onClick={step--}){Text("Anterior")}
             Button(enabled=ready&&!busy&&(step!=0||name.trim().isNotEmpty())&&(step!=1||first!=second),onClick={step++}){Text("Continuar")}
         }
-        if(step==1&&first==second)MagicGuidance("Escolha dois movimentos distintos.")
+        if(step==1&&first==second)MagicGuidance("Escolha dois movimentos diferentes.")
     }
     if(step==3){
     MMBRSectionCard("Resumo do feitiço") {

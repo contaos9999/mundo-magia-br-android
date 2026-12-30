@@ -84,7 +84,7 @@ import kotlinx.coroutines.CancellationException
                 AccessibleSectionTitle("Minha companheira")
                 Text(p.stage,style=MaterialTheme.typography.titleMedium)
                 MagicGuidance(p.message)
-                MagicGuidance("Aurora evolui com as atividades deste perfil, sem compras ou conta externa.")
+                MagicGuidance("Brinque e veja a Aurora crescer!",details="Aurora evolui com as atividades deste perfil, sem compras ou conta externa.")
             }
             "progress"->{
                 AccessibleSectionTitle("Evolução e nível")
@@ -92,7 +92,7 @@ import kotlinx.coroutines.CancellationException
                 MagicGuidance(p.message,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
                 Text("Medalhas da jornada: ${(p.medals+p.archivedMedals).distinctBy{it.id}.size}/${CompanionRewards.catalog.size}")
                 LinearProgressIndicator(progress={(p.medals+p.archivedMedals).distinctBy{it.id}.size.toFloat()/CompanionRewards.catalog.size.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
-                MagicGuidance("O progresso é atualizado pelas atividades registradas neste perfil.")
+                MagicGuidance("Cada brincadeira conta para a Aurora.")
                 OutlinedButton(onClick={page="medals"}){Text("Ver conquistas")}
             }
             "medals"->{
@@ -115,7 +115,7 @@ import kotlinx.coroutines.CancellationException
                     "history"->m in p.archivedMedals && m !in p.medals
                     else->true
                 }}
-                if(visible.isEmpty())MagicGuidance("Nenhuma medalha nesta categoria. Explore as atividades para descobrir novas conquistas.")
+                if(visible.isEmpty())MagicGuidance("Ainda não há medalhas aqui. Vamos brincar para ganhar?")
                 visible.forEach{m->
                     val label=when(m){in p.medals->"Conquistada";in p.archivedMedals->"Conquistada · duelo no histórico";else->"Ainda não conquistada"}
                     MMBRSectionCard(m.title){
@@ -131,7 +131,7 @@ import kotlinx.coroutines.CancellationException
             "voice"->{
                 AccessibleSectionTitle("Ouvir Aurora")
                 MagicGuidance(p.message)
-                if(speech==null || !speech.ttsReady)MagicGuidance("Áudio indisponível. Confira as preferências e os recursos de voz do perfil.")
+                if(speech==null || !speech.ttsReady)MagicGuidance("A voz está desligada.",details="Áudio indisponível. Confira as preferências e os recursos de voz do perfil.")
                 Button(enabled=speech?.ttsReady==true,onClick={onStart();speech?.speakText(("Nível "+p.level+". "+p.stage+". "+p.message).take(500))}){Text("Ouvir mensagem")}
                 OutlinedButton(onClick={onStart()}){Text("Parar reprodução")}
             }

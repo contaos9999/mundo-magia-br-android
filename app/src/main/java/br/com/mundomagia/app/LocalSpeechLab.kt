@@ -173,6 +173,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private var fallbackUnavailable by mutableStateOf(false)
     private var spellAllowed by mutableStateOf(false)
     private var narrationAllowed by mutableStateOf(false)
+    /** Free text needs the device voice; false once it proved missing. */
+    val canSpeakText get()=narrationAllowed&&!fallbackUnavailable
+    private var narrationFinished:(()->Unit)?=null
     val ttsReady get()=narrationAllowed&&(prerecorded.isNotEmpty()||!fallbackUnavailable)
     private val statusNotice=NoticeState("Narração disponível conforme as preferências")
     var status by statusNotice;private set
@@ -214,7 +217,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     }
     private fun resetPlayback(preserveVisual:Boolean=false){
         if(!preserveVisual)clearVisual()
-        supplementalPreviewActive=false
+        supplementalPreviewActive=false;narrationFinished=null
         activeConfirmation=false;observationGeneration=null
         generation++;sessionContext=null;spellGuard=null;spellGain=null;cancelTimer();main.removeCallbacks(guard)
         pendingLookup?.cancel(true);pendingLookup=null
@@ -500,13 +503,14 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                     catch(_:Exception){stop();status="Falha na reprodução offline"}
                 }else if(player===audio&&token==generation){stop();status="Contexto de áudio revogado"}
             }
-            audio.setOnCompletionListener{if(player===audio&&token==generation){val authorized=live(token);stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado"}}
+            audio.setOnCompletionListener{if(player===audio&&token==generation){val authorized=live(token);val next=narrationFinished;stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado";if(authorized)next?.invoke()}}
             audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha na reprodução offline"};true}
             speaking=true;status="Preparando áudio offline";audio.prepareAsync();deadline(token,5000);true
         }catch(_:Exception){val failed=player;player=null;runCatching{failed?.release()};speaking=false;false}
     }
     fun speakText(text:String)=speakAuthorized(text,authority.securityContext())
-    internal fun speakAuthorized(text:String,security:SecurityContext?){
+    /** [finished] runs only when the reading reached its end: never after a stop, a failure or a timeout. */
+    internal fun speakAuthorized(text:String,security:SecurityContext?,finished:(()->Unit)?=null){
         if(text.length !in 1..500)return
         if(closed)return
         if(gestureConfirmationBusy){confirmationNotice="A confirmação gestual tem prioridade sobre a narração.";return}
@@ -516,7 +520,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
         if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
         sessionContext=security
-        val token=generation
+        val token=generation;narrationFinished=finished
         if(!live(token)){stop();status="Contexto de áudio indisponível";return}
         if(playRecorded(text,token,gain))return
         // New catalogue editorial recordings are not authorized for synthetic
@@ -546,7 +550,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         try{
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?){}
-                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){val authorized=live(token)&&narrationAllowed;stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado"}}}
+                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){val authorized=live(token)&&narrationAllowed;val next=narrationFinished;stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado";if(authorized)next?.invoke()}}}
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"

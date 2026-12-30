@@ -38,7 +38,7 @@ import kotlin.math.*
     }
     DisposableEffect(profile, spells) { onDispose { attempt?.cancel() } }
     AccessibleSectionTitle("Praticar feitiços pessoais salvos")
-    MagicGuidance("Trace os dois movimentos. Efeito apenas virtual.")
+    MagicGuidance("Faça os dois movimentos com o dedo.",details="Trace os dois movimentos. Efeito apenas virtual.")
     if(fixedSpellId==null) MMBROptionGrid(spells.toList()) { spell ->
         FilterChip(selected == spell.id, { selected = spell.id; clear() }, enabled = attempt == null, label = { Text(spell.name) })
     }

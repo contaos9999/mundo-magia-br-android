@@ -16,7 +16,7 @@ import br.com.mundomagia.domain.*
         if(!expanded){link.disconnect();connected=false;status="Protocolo simulado desconectado"}
     }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Laboratório de protocolo simulado") }
     if(!expanded)return
-    MagicGuidance("SIMULADO: sem Bluetooth e sem comandos externos.")
+    MagicGuidance("Varinha de faz de conta. Nada de verdade acende.",details="SIMULADO: sem Bluetooth e sem comandos externos.")
     fun open(kind:CasterKind,available:Boolean=true) {
         connected=link.connect(kind,available=available)
         if(connected) {

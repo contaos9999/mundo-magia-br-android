@@ -21,10 +21,18 @@ class CanonicalSpellVisualFeedbackTest {
             compose.runOnIdle{selected.value=id}
             compose.onNodeWithTag("canonical-feedback-"+id).assertExists()
             compose.onNodeWithText("Identificação virtual: "+record.spell.name).assertExists()
-            if(CanonicalSpellPolicy.find(id)!!.restrictedFiction)
-                compose.onNodeWithText("Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.").assertExists()
+            if(CanonicalSpellPolicy.find(id)!!.restrictedFiction){
+                compose.onNodeWithText("Este feitiço é só da história.").assertExists()
+                compose.onNodeWithContentDescription("Selo virtual de ",substring=true).assertDoesNotExist()
+            }
             else compose.onNodeWithContentDescription("Selo virtual de "+record.spell.name+": "+record.steps.joinToString(" → "){it.ptName()}).assertExists()
         }
+        // The complete restriction stays one touch away for the adult.
+        val restricted=CanonicalSpell62.records.first{CanonicalSpellPolicy.find(it.spell.id)!!.restrictedFiction}.spell.id
+        compose.runOnIdle{selected.value="lumos"}
+        compose.runOnIdle{selected.value=restricted}
+        compose.onNodeWithText("Para o responsável",substring=true).performClick()
+        compose.onNodeWithText("Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.").assertExists()
         compose.runOnIdle{selected.value="avis"}
         compose.onNodeWithTag("canonical-feedback-avis").assertDoesNotExist()
     }
