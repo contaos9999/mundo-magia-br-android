@@ -2,6 +2,8 @@ package br.com.mundomagia.app
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -66,30 +68,12 @@ import kotlinx.coroutines.CancellationException
     }
     LaunchedEffect(stopEpoch){if(session!=null&&session!=stopEpoch){close();progress=0;status="Treino interrompido."}}
     DisposableEffect(spell.id,profileId){onDispose{practice?.cancel()}}
-    AccessibleSectionTitle("Guia virtual: "+spell.name,large=false)
-    MagicGuidance("Passe o dedo assim: "+guide.joinToString(" → "){it.ptName()}+".")
-    var preview by remember(spell.id,profileId){mutableStateOf(false)}
-    var previewStep by remember(spell.id,profileId){mutableIntStateOf(0)}
-    if(practice==null&&!saving){
-        OutlinedButton(onClick={preview=!preview}){Text(if(preview) "Fechar demonstração" else "Demonstrar movimento")}
-        if(preview){
-            MagicGuidance("Movimento ${previewStep+1} de ${guide.size}. Olhe o brilho andar.")
-            TouchTrainingPad(guide[previewStep],false,{}, {},motionAllowed=motionAllowed)
-            OutlinedButton(onClick={previewStep=(previewStep+1)%guide.size}){Text("Próxima etapa / repetir")}
-        }
-    }
+    AccessibleSectionTitle("Desenhe "+spell.name,large=false)
+    SpellGestureSymbol(guide,Modifier.fillMaxWidth().height(120.dp),done=if(practice!=null||progress>0)progress else null,motion=motionAllowed)
+    MagicGuidance("Passe o dedo assim: "+guide.joinToString(", depois "){it.ptName()}+".")
     MagicProgressTrack("Etapas: "+progress+"/"+guide.size,progress,guide.size)
     if (confirmationBusy) MagicGuidance("Espere o som acabar.")
-    MMBROptionGrid(listOf(0,1,2,3)) { action ->
-        when(action) {
-            0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
-            1 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
-            2 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pronúncia individual")} }
-            3 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir instruções do Aprendiz")} }
-            else -> Unit
-        }
-    }
-    Button(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&!confirmationBusy,onClick={
+    if(practice==null)Button(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!saving&&!confirmationBusy,onClick={
         if(speech.gestureConfirmationBusy)return@Button
         recognizedGeneration=null
         val previous=retryReceipt;retryReceipt=null
@@ -145,6 +129,26 @@ import kotlinx.coroutines.CancellationException
             }
         }
         OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar prática do feitiço")}
+    }
+    // Other ways to practise stay after the drawing, so the first button a child sees is the one that starts.
+    MMBROptionGrid(listOf(0,1,2,3)) { action ->
+        when(action) {
+            0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
+            1 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
+            2 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pronúncia individual")} }
+            3 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir instruções do Aprendiz")} }
+            else -> Unit
+        }
+    }
+    var preview by remember(spell.id,profileId){mutableStateOf(false)}
+    var previewStep by remember(spell.id,profileId){mutableIntStateOf(0)}
+    if(practice==null&&!saving){
+        OutlinedButton(onClick={preview=!preview}){Text(if(preview) "Fechar demonstração" else "Demonstrar movimento")}
+        if(preview){
+            MagicGuidance("Movimento ${previewStep+1} de ${guide.size}. Olhe o brilho andar.")
+            TouchTrainingPad(guide[previewStep],false,{}, {},motionAllowed=motionAllowed)
+            OutlinedButton(onClick={previewStep=(previewStep+1)%guide.size}){Text("Próxima etapa / repetir")}
+        }
     }
     OpenCasterPracticeMishapFeedback(mishapCue, original, authority, motionAllowed,
         stillAllowed={practice!=null&&session==currentEpoch&&live(original)&&!speech.speaking&&!speech.gestureConfirmationBusy},

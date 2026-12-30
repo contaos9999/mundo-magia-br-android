@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -107,6 +108,8 @@ import java.util.UUID
     MagicRoomSurface(
         arrivalRequested = ready && active == null &&
             (destination == SchoolDestination.TRAINING || destination == SchoolDestination.ADVENTURES),
+        // The book has its own page; here only its notices remain, without an empty frame.
+        frame = !showBook,
     ) {
     if (!showBook) {
     if ((showProfile && display("my_profile")) || (active == null && featureId != "backup")) {
@@ -231,7 +234,7 @@ import java.util.UUID
     }}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||status=="Carregando perfis locais"||status=="Escolha ou crie um perfil.")
     if(!ready&&!busy&&status!="Carregando perfis locais")MagicGuidance(status)
-    HorizontalDivider()
+    if(!showBook)HorizontalDivider()
     if (showProfile && display("backup")) {
     LocalBackupPanel(db,onRestored={val keep=active?.id;val security=authority.securityContext();scope.launch{try{refresh(keep,security);status=if(keep==null)"Perfis importados; selecione um perfil" else "Dados importados; perfil ativo preservado"}catch(e:CancellationException){throw e}catch(_:Exception){status="Reabra o aplicativo para atualizar os perfis"}}},onStart=onProfileChange,authority=authority)
     HorizontalDivider()
@@ -243,8 +246,13 @@ import java.util.UUID
         onArrived = onDestinationReached,
     ) {
     AccessibleCatalogueContent(AccessibleUI()){targetSize->
-    AccessibleSectionTitle("Livro de feitiços — catálogo inicial",large=true)
-    MagicGuidance("Escolha um feitiço e aprenda o movimento.",details="Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
+    Column(Modifier.fillMaxWidth().turningPage("livro",cover=true),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
+    val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
+    // An open page takes the whole book: search and filters wait until it closes.
+    if(selectedArtwork==null){
+    AccessibleSectionTitle("Escolha um feitiço",large=true)
+    MagicGuidance("Toque em um desenho para abrir a página dele.",details="Explore os ${SpellBook.entries.size} feitiços, ouça suas referências e pratique os gestos no modo virtual. O treino virtual não aciona dispositivos.")
     OutlinedTextField(value=query,onValueChange={query=it.take(80)},label={Text("Pesquisar feitiço")},singleLine=true,modifier=Modifier.fillMaxWidth().testTag("catalogueSearch"))
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
@@ -255,11 +263,9 @@ import java.util.UUID
             else -> Unit
         }
     }
-    PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
-    val visibleSpells=SpellBook.search(query,difficulty).filter{!favoritesOnly||it.id in favorites}
-    Text("${visibleSpells.size} de ${SpellBook.entries.size} feitiços canônicos")
+    Text("${visibleSpells.size} de ${SpellBook.entries.size} feitiços",Modifier.fillMaxWidth(),textAlign=TextAlign.Center)
     if(visibleSpells.isEmpty())MagicGuidance("Não achei esse feitiço. Toque em Todos para ver o livro inteiro.",modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
-    val selectedArtwork = visibleSpells.firstOrNull { it.id == selectedArtworkId }
+    }
     fun closeArtwork(){
         onProfileChange();guideSpell=null;selectedArtworkId=null;restoreCatalogueScroll=true
     }
@@ -287,7 +293,7 @@ import java.util.UUID
             modifier=Modifier.fillMaxWidth().height(viewport).testTag("catalogueLazyGrid"),
             verticalArrangement=Arrangement.spacedBy(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
             items(visibleSpells,key={it.id}){spell->
-                RestorationSpellArtwork(spell.name, Modifier.fillMaxWidth()) {
+                RestorationSpellArtwork(spell.name, CatalogueGuides.entries.getValue(spell.id), Modifier.fillMaxWidth()) {
                     onProfileChange()
                     guideSpell=null
                     catalogueReturnScroll=bookScroll?.value?:0
@@ -297,15 +303,33 @@ import java.util.UUID
             }
         }
         }
+        PersonalCataloguePanel(db,active,query,difficulty==null&&!favoritesOnly)
     } else {
         val spell = selectedArtwork
         OutlinedButton(onClick = { closeArtwork() }, modifier = Modifier.heightIn(min = targetSize)) { Text("Voltar ao livro de feitiços") }
         key(spell.id) {
         MagicRoomSurface {
+        Column(Modifier.fillMaxWidth().turningPage("pagina-"+spell.id,cover=false),verticalArrangement=Arrangement.spacedBy(10.dp)){
         RestorationSpellDetailHeader(
             spellName = spell.name,
             meaning = br.com.mundomagia.domain.NarrationContent.spell(spell),
+            steps = CatalogueGuides.entries.getValue(spell.id),
         )
+        val profile=active
+        if(profile!=null){
+            Button(modifier=Modifier.fillMaxWidth().heightIn(min=targetSize),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
+            if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence,authority,motionAllowed){practice,id,security->
+                val saved=ProfileSnapshots.recordGuideAuthorized(db,practice,id,authority,security)
+                if(saved&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)refresh(profile.id,security)
+                saved
+            }}
+        }
+        if(profile!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=ready&&!busy,onClick={
+            busy=true
+            val security=authority.securityContext();val remove=spell.id in favorites
+            scope.launch{try{check(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow(profile.id,spell.id),remove,authority,security));refresh(profile.id,security)}
+            catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
+        }){Text(if(spell.id in favorites)"Remover "+spell.name+" dos favoritos" else "Adicionar "+spell.name+" aos favoritos")}
         MMBRSectionCard("Áudio e mídias do feitiço") {
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=speech.spellAudioEnabled,onClick={onProfileChange();speech.speakSpellReference(spell)}){Text("Ouvir pronúncia individual de "+spell.name)}
         OutlinedButton(modifier=Modifier.heightIn(min=targetSize).testTag("catalogueExplanation-"+spell.id),enabled=speech.ttsReady,onClick={onProfileChange();speech.speak(spell)}){Text("Ouvir explicação de "+spell.name)}
@@ -322,23 +346,16 @@ import java.util.UUID
         }
         if(onOpenSpellMedia!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onOpenSpellMedia(spell.id)}){Text("Ver mídias opcionais de "+spell.name)}
         }
-        val profile=active
-        if(profile!=null){
-            OutlinedButton(modifier=Modifier.heightIn(min=targetSize),onClick={onProfileChange();guideSpell=if(guideSpell==spell.id)null else spell.id}){Text(if(guideSpell==spell.id)"Fechar guia virtual" else "Praticar "+spell.name)}
-            if(guideSpell==spell.id&&effectivePreferences!=null)key(profile.id,spell.id){CataloguePracticePanel(spell,profile.id,speech,stopEpoch,onProfileChange,minConfidence,authority,motionAllowed){practice,id,security->
-                val saved=ProfileSnapshots.recordGuideAuthorized(db,practice,id,authority,security)
-                if(saved&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)refresh(profile.id,security)
-                saved
-            }}
-        }
-        if(profile!=null)OutlinedButton(modifier=Modifier.heightIn(min=targetSize),enabled=ready&&!busy,onClick={
-            busy=true
-            val security=authority.securityContext();val remove=spell.id in favorites
-            scope.launch{try{check(ProfileSnapshots.favoriteAuthorized(db,FavoriteRow(profile.id,spell.id),remove,authority,security));refresh(profile.id,security)}
-            catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar favorito"}finally{busy=false}}
-        }){Text(if(spell.id in favorites)"Remover "+spell.name+" dos favoritos" else "Adicionar "+spell.name+" aos favoritos")}
+        val page=visibleSpells.indexOf(spell)
+        fun turnTo(index:Int){onProfileChange();guideSpell=null;selectedArtworkId=visibleSpells[index].id;bookScroll?.let{scroll->scope.launch{scroll.scrollTo(0)}}}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            OutlinedButton(modifier=Modifier.weight(1f).heightIn(min=targetSize),enabled=page>0,onClick={turnTo(page-1)}){Text("Página anterior",textAlign=TextAlign.Center)}
+            OutlinedButton(modifier=Modifier.weight(1f).heightIn(min=targetSize),enabled=page<visibleSpells.lastIndex,onClick={turnTo(page+1)}){Text("Próxima página",textAlign=TextAlign.Center)}
         }
         }
+        }
+        }
+    }
     }
     }
     }

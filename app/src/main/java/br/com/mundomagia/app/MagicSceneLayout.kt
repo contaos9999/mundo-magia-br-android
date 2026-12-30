@@ -155,6 +155,7 @@ internal fun MagicSceneHeader(title: String, artwork: String? = null) {
 internal fun MagicRoomSurface(
     arrivalRequested: Boolean = false,
     onArrived: () -> Unit = {},
+    frame: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val requester = remember { BringIntoViewRequester() }
@@ -168,7 +169,7 @@ internal fun MagicRoomSurface(
     }
     // Inside another frame this is only a column: one border around each page is enough.
     val depth = LocalFrameDepth.current
-    val framed = depth == 0
+    val framed = frame && depth == 0
     Surface(
         modifier = Modifier.fillMaxWidth()
             .bringIntoViewRequester(requester)
@@ -178,7 +179,7 @@ internal fun MagicRoomSurface(
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = if (framed) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
-        CompositionLocalProvider(LocalFrameDepth provides depth + 1) {
+        CompositionLocalProvider(LocalFrameDepth provides if (frame) depth + 1 else depth) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(if (framed) 16.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

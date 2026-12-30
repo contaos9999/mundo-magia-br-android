@@ -49,7 +49,8 @@ internal fun essentialTypography(): Typography {
         bodyLarge = defaults.bodyLarge.copy(fontFamily = body).merge(JustifiedParagraph),
         bodyMedium = defaults.bodyMedium.copy(fontFamily = body).merge(JustifiedParagraph),
         bodySmall = defaults.bodySmall.copy(fontFamily = body).merge(JustifiedParagraph),
-        labelLarge = defaults.labelLarge.copy(fontFamily = body),
+        // Buttons merge this over the paragraph style; without its own alignment they came out justified.
+        labelLarge = defaults.labelLarge.copy(fontFamily = body, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
         labelMedium = defaults.labelMedium.copy(fontFamily = body),
         labelSmall = defaults.labelSmall.copy(fontFamily = body),
     )
