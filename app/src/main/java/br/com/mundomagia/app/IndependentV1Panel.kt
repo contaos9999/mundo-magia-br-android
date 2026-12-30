@@ -169,11 +169,6 @@ import java.util.UUID
         }
         if (showAdventures && display("school")) {
         SchoolPanel(db,p,ready&&!busy,onProfileChange,speech)
-        HorizontalDivider()
-        }
-        if (showAdventures && display("adaptive")) {
-        AdaptiveAdventurePanel(db,p,attempts,onProfileChange,speech)
-        HorizontalDivider()
         }
         if (showProfile && display("companion")) {
         CompanionPanel(db,p,speech,onProfileChange)
@@ -185,7 +180,6 @@ import java.util.UUID
         }
         if (showAdventures && display("minigames")) {
         key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
-        HorizontalDivider()
         }
         if (showAdventures && display("missions")) {
         MagicRoomSurface(
@@ -194,7 +188,6 @@ import java.util.UUID
         ) {
             AdditionalAdventurePanel(db,p,speech,onProfileChange,stopEpoch,minConfidence,effectivePreferences!=null,authority,adventureStoryId,onOpenAdventureScenes)
         }
-        HorizontalDivider()
         }
         if (showTraining && display("training_duel")) {
         VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed,minConfidence)

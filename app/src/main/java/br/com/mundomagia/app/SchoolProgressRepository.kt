@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import androidx.room.withTransaction
 import br.com.mundomagia.domain.CompanionRewards
 import br.com.mundomagia.domain.LocalMedal
 import br.com.mundomagia.domain.SchoolBook

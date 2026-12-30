@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 import android.content.Context
-import androidx.room.withTransaction
 import br.com.mundomagia.domain.*
 import org.json.JSONObject
 

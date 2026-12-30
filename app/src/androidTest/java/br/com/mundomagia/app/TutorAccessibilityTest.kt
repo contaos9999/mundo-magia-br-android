@@ -3,7 +3,6 @@ import android.content.Context
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.unit.Density
@@ -15,7 +14,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class TutorAccessibilityTest{
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun m26TutorConsumesPolicyWithoutFalseEvaluationOrPhysicalAction(){
         val authority=ProtectedSessionAuthority{100L}
         authority.bindProfile("learner");val live=authority.securityContext()

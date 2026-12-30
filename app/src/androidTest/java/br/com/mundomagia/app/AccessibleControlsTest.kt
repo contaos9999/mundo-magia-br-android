@@ -9,7 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import org.junit.Rule
@@ -17,7 +16,7 @@ import org.junit.Test
 import org.junit.Assert.assertEquals
 
 class AccessibleControlsTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun headingAndStopAtDoubleFontScale(){
         var calls=0
         compose.setContent {

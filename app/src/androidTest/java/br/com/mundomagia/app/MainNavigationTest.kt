@@ -19,7 +19,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,7 +36,7 @@ import org.junit.Assert.*
 import br.com.mundomagia.domain.*
 
 class MainNavigationTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = activityRule<MainActivity>()
     private fun exists(m:SemanticsMatcher):Boolean = runCatching { compose.onAllNodes(m).fetchSemanticsNodes().size==1 }.getOrDefault(false)
     private fun tapCurrent(label:String) {
         val m=hasText(label) and hasClickAction() and isEnabled()

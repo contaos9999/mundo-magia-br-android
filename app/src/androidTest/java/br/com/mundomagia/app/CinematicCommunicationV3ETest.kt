@@ -7,12 +7,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
 
 class CinematicCommunicationV3ETest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun distinctEqualResultsRequireDistinctAcknowledgments(){
         val queue=MagicNoticeQueue();var acknowledged=0
         queue.offer(MagicNoticeEvent(1,"Feitiço salvo.",MagicNoticeKind.SUCCESS,onAcknowledged={acknowledged++}))

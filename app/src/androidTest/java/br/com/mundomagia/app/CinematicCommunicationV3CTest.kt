@@ -7,12 +7,11 @@ import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
 
 class CinematicCommunicationV3CTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun confirmationPreservesExplicitActionAndEmergency(){
         var confirmed=0;var stopped=0;var cancelled=0
         compose.setContent{MaterialTheme{MagicNoticeScope("test",onEmergency={stopped++}){

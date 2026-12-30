@@ -1,7 +1,6 @@
 package br.com.mundomagia.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.room.withTransaction
 import br.com.mundomagia.domain.*
 
 data class ProfileSnapshot(val profiles:List<ProfileRow>,val active:ProfileRow?,val attempts:Int,val successes:Int,val favorites:Set<String>)

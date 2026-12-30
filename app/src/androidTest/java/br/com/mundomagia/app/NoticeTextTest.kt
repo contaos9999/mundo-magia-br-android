@@ -6,12 +6,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Rule
 import org.junit.Test
 
 class NoticeTextTest {
-    @get:Rule val compose=createComposeRule()
+    @get:Rule val compose=screenRule()
     @Test fun resultStaysUntilExplicitAcknowledgmentAndRepeatedActionCanBeShown(){
         val notice=NoticeState("");var message by notice
         compose.setContent{MaterialTheme{MagicNoticeScope("test"){Column(Modifier.fillMaxSize()){

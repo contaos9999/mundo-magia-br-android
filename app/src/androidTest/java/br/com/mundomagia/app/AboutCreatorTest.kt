@@ -3,7 +3,6 @@ package br.com.mundomagia.app
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -12,7 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 
 class AboutCreatorTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val compose = activityRule<MainActivity>()
 
     private fun capture(name: String) {
         val folder = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null) ?: return

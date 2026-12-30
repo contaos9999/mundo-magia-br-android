@@ -1,7 +1,6 @@
 package br.com.mundomagia.app
 
 import android.content.Context
-import androidx.room.withTransaction
 import br.com.mundomagia.domain.*
 
 /** Local data upgrade only. A schema or data migration never restores a transport grant.
