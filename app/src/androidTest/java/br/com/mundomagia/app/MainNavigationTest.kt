@@ -85,12 +85,13 @@ class MainNavigationTest {
         notice(label)
     }
     private fun backHome(){
-        if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")
+        // The guardian area adds one level between a tool and the menu.
+        repeat(2){if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")}
         tapCurrent("Voltar ao início")
         compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
     }
     private fun profile(){tab("Perfil");tapCurrent("Meu perfil")}
-    private fun simulator(){tapCurrent("Treinamento");tapCurrent("Simulador e calibração")}
+    private fun simulator(){tapCurrent("Configurações");tapCurrent("Área do responsável");tapCurrent("Simulador e calibração")}
     private fun settings(){tapCurrent("Configurações");tapCurrent("Preferências e acessibilidade")}
     private fun practiceSettings(){tapCurrent("Treinamento");tapCurrent("Configurações de treino")}
     private fun missions(){tapCurrent("Aventuras");tapCurrent("Missões e aventuras")}
@@ -155,7 +156,7 @@ class MainNavigationTest {
     private fun clickAccessible(label:String)=activateCurrent(hasText(label) and hasClickAction() and isEnabled(),label)
     private fun tabAccessible(label:String)=activateCurrent(hasContentDescription(label) and hasClickAction() and isEnabled(),label)
     private fun homeAccessible(){
-        repeat(2){
+        repeat(3){
             if(exists(hasText("Treinamento") and hasClickAction()))return
             when{
                 exists(hasText("Voltar ao menu") and hasClickAction())->clickAccessible("Voltar ao menu")
@@ -166,7 +167,7 @@ class MainNavigationTest {
         compose.waitUntil(20000){exists(hasText("Treinamento") and hasClickAction())}
     }
     private fun profileAccessible(){tabAccessible("Perfil");clickAccessible("Meu perfil")}
-    private fun simulatorAccessible(){clickAccessible("Treinamento");clickAccessible("Simulador e calibração")}
+    private fun simulatorAccessible(){clickAccessible("Configurações");clickAccessible("Área do responsável");clickAccessible("Simulador e calibração")}
     private fun practiceSettingsAccessible(){clickAccessible("Treinamento");clickAccessible("Configurações de treino")}
     private fun missionsAccessible(){clickAccessible("Aventuras");clickAccessible("Missões e aventuras")}
     private fun selectAccessible(name:String, id:String, db:LocalDatabase){
@@ -733,14 +734,14 @@ class MainNavigationTest {
             compose.activityRule.scenario.recreate()
             profile()
             choose(firstName);backHome();practiceSettings();notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOff()
+            compose.onNodeWithText("Som ligado").performScrollTo().assertIsOff()
             backHome();simulator();audible(false)
             backHome();profile();choose(secondName);backHome();practiceSettings();notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn()
+            compose.onNodeWithText("Som ligado").performScrollTo().assertIsOn()
             backHome();simulator();audible(true)
             backHome();practiceSettings()
             notice("Preferências do perfil carregadas.")
-            compose.onNodeWithText("Som neste perfil (respeita os limites gerais)").performScrollTo().assertIsOn().performClick()
+            compose.onNodeWithText("Som ligado").performScrollTo().assertIsOn().performClick()
             compose.waitUntil(15000){runBlocking{db.dao().practicePreferences(second)?.sound==false}}
             noticeAfterPending("Preferências salvas.");backHome();simulator();audible(false)
             compose.activityRule.scenario.recreate()
@@ -748,7 +749,7 @@ class MainNavigationTest {
             backHome();profile()
             compose.waitUntil(20000){exists(hasText("Ativo: "+secondName))}
             backHome();practiceSettings()
-            val restoredSound=hasText("Som neste perfil (respeita os limites gerais)") and isEnabled()
+            val restoredSound=hasText("Som ligado") and isEnabled()
             compose.waitUntil(20000){exists(restoredSound)}
             assertEquals(false,runBlocking{db.dao().practicePreferences(second)?.sound})
             compose.onNode(restoredSound).performScrollTo().assertIsOff().performClick()
@@ -807,7 +808,7 @@ class MainNavigationTest {
             profileAccessible()
             selectAccessible(nickname,id,db)
             homeAccessible();practiceSettingsAccessible();noticeRevealed("Preferências do perfil carregadas.")
-            showText("Som neste perfil (respeita os limites gerais)")
+            showText("Som ligado")
                 .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
             homeAccessible();simulatorAccessible()
             revealCurrent(hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos"),"Gravação Lumos").assertIsDisplayed().assertIsNotEnabled()

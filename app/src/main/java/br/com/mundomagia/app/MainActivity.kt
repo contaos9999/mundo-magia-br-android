@@ -138,6 +138,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
 
             var featureId by rememberSaveable { mutableStateOf<String?>(null) }
             var returnToBook by rememberSaveable { mutableStateOf(false) }
+            var trainMovement by rememberSaveable { mutableStateOf<String?>(null) }
             val bookStateHolder=rememberSaveableStateHolder()
 
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
@@ -152,6 +153,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
 
             fun openFeature(id: String) {
                 stopAll()
+                trainMovement = null
                 schoolDestination = null
                 featureId = id
             }
@@ -164,7 +166,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                     returnToBook -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
                     featureId != null -> {
                         stopAll()
-                        featureId = null
+                        featureId = if (guardianFeatures.any { it.id == featureId }) "guardian" else null
                         mediaSpellFilter = null
                         pendingReport = null
                         pendingReportUri = null
@@ -231,7 +233,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             else -> current?.name.orEmpty()
                         }
                         val subFeatures = restorationSubFeatures(category)
-                        val selectedFeature = subFeatures.firstOrNull { it.id == featureId }
+                        val selectedFeature = (subFeatures + if (current == MagicSection.SETTINGS) guardianFeatures else emptyList()).firstOrNull { it.id == featureId }
                         if (current == null) Spacer(Modifier.height(12.dp))
                         val page: @Composable () -> Unit = {
                         key(current, restorationNavDestination, featureId) {
@@ -303,23 +305,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         }
                                     }
                                     MagicSection.SCHOOL -> {
-                                        if (featureId == "simulator") {
-AccessibleSectionTitle("Simulador isolado",large=true)
-                                        MMBROptionGrid(listOf(0,1)) { action ->
-                                            when(action) {
-                                                0 -> { Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")} }
-                                                1 -> { Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")} }
-                                                else -> Unit
-                                            }
-                                        }
-                                        MMBROptionGrid(LabGesture.entries.toList()) { gesture -> OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})} }
-                                        OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
-                                        NoticeText(result,revision=resultNotice.revision,persistent=session!=null&&result=="Sessão simulada iniciada")
-                                        key(stopEpoch){VirtualCasterPanel()}
-                                        LocalSpeechPanel(speech)
-                                        HorizontalDivider()
-                                        }
-if (featureId != "simulator") IndependentV1Panel(
+IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
                                             selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
                                             onProfilePreferences=::acceptProfileAudio,
@@ -337,6 +323,8 @@ screenDestination = restorationNavDestination,
                                             onDestinationReached = { schoolDestination = null },
                                             onOpenSpellMedia = { id -> open(MagicSection.VISUAL); mediaSpellFilter = id; featureId = "media"; returnToBook = true },
                                             motionAllowed = featurePolicy().motion,
+                                            trainMovement = trainMovement,
+                                            onTrainMovement = { gesture -> openFeature("gesture"); trainMovement = gesture.id },
                                         )
                                     }
                                     MagicSection.MULTIPLAYER -> {
@@ -422,6 +410,26 @@ screenDestination = restorationNavDestination,
                                     }
                                     MagicSection.SETTINGS -> {
                                         when (featureId) {
+                                            "guardian" -> {
+                                                MagicGuidance("Aqui ficam as ferramentas para um adulto.")
+                                                RestorationFeatureGrid(guardianFeatures, ::openFeature)
+                                            }
+                                            "simulator" -> {
+AccessibleSectionTitle("Simulador isolado",large=true)
+                                        MMBROptionGrid(listOf(0,1)) { action ->
+                                            when(action) {
+                                                0 -> { Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")} }
+                                                1 -> { Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")} }
+                                                else -> Unit
+                                            }
+                                        }
+                                        MMBROptionGrid(LabGesture.entries.toList()) { gesture -> OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(gesture)}){Text("Simular "+when(gesture){LabGesture.UP->"cima";LabGesture.DOWN->"baixo";LabGesture.RIGHT->"direita";LabGesture.LEFT->"esquerda";LabGesture.CIRCLE->"círculo";LabGesture.ZIGZAG->"zigue-zague"})} }
+                                        OutlinedButton(enabled=session!=null&&syntheticCalibration!=null,onClick={simulate(LabGesture.UP,false)}){Text("Testar toque incompleto")}
+                                        NoticeText(result,revision=resultNotice.revision,persistent=session!=null&&result=="Sessão simulada iniciada")
+                                        key(stopEpoch){VirtualCasterPanel()}
+                                        LocalSpeechPanel(speech)
+                                        HorizontalDivider()
+                                            }
                                             "pin" -> MagicRoomSurface {
                                             ParentPinSetupPanel(pinVault,::stopAll)
                                             }
