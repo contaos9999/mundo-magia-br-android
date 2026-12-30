@@ -163,8 +163,6 @@ import java.util.UUID
             arrivalRequested = destination == SchoolDestination.TRAINING,
             onArrived = onDestinationReached,
         ) {
-        AccessibleSectionTitle("Sala de treino")
-        MagicGuidance("Vamos treinar!")
         if (display("practice_settings")) ProfilePracticeSettingsPanel(profilePreferences,savingPractice,{next->
             if(!savingPractice){savingPractice=true;onProfileChange();val selected=p.id;val security=authority.securityContext()
                 scope.launch{try{practiceStore.save(selected,next){security.profileId==selected&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY};if(active?.id==selected){profilePreferences=next;onProfilePreferences(selected,next,security);practiceStatus="Preferências salvas."}}

@@ -13,7 +13,7 @@ import br.com.mundomagia.domain.*
     speech: LocalSpeechLab?=null,
 ) {
     val resultNotice=remember(profile.id) { NoticeState<String?>(null) };var result by resultNotice
-    AccessibleSectionTitle("Bruxo avançado · magia não verbal")
+    AccessibleSectionTitle("Magia com o dedo")
     MagicStepGuide("touch-gestures",touchGestureSteps)
     VirtualSpellInputPanel(profile.id, "gesture-rehearsal", CatalogueGuides.entries.keys, true,
         stopEpoch, onStopAll, minConfidence, authority, speech) { id, _ ->
