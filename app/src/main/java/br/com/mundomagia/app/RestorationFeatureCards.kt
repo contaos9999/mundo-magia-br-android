@@ -154,6 +154,13 @@ RestorationFeature("VISUAL", "Efeitos e realidade aumentada", "visual"),
 RestorationFeature("SETTINGS", "Configurações", "settings"),
 RestorationFeature("ABOUT", "Sobre", "about"))
 
+/** The room keeps the picture of the card that opened it. */
+internal fun restorationSceneArtwork(category: String): String? = when(category) {
+    "training", "adventures", "book", "profile" -> category
+    "ADVENTURE_SCENES" -> "scenes"
+    else -> restorationHomeFeatures.firstOrNull { it.id == category }?.artwork
+}
+
 internal fun restorationSubFeatures(category: String): List<RestorationFeature> = when(category) {
     "training" -> listOf(RestorationFeature("gesture", "Prática gestual", "gesture"),
 RestorationFeature("touch", "Treino por toque", "touch"),

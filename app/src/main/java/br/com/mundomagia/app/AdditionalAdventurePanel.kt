@@ -38,7 +38,7 @@ import kotlinx.coroutines.*
             catch(e:CancellationException){throw e}catch(_:Exception){status="Falha ao salvar; progresso anterior mantido."}finally{busy=false}}
     }
     AccessibleSectionTitle("Aventuras narradas adicionais")
-    MagicGuidance("Quatro histórias originais, retomada por perfil e backup cifrado; sem atuação física.")
+    MagicGuidance("Escolha uma história e entre na aventura.",details="Quatro histórias originais, retomada por perfil e backup cifrado; sem atuação física.")
     MMBROptionGrid((AdventureBook.stories).toList()) { s ->
         FilterChip(selected=story.id==s.id,enabled=!busy,onClick={onStart();story=s},label={Text(s.title)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
     }
@@ -53,7 +53,7 @@ import kotlinx.coroutines.*
         VirtualSpellInputPanel(profile.id,story.id+":"+n.id,spells.keys,gestureEnabled&&!busy&&!paused&&!n.complete,stopEpoch,onStart,minimum,authority,speech){id, security->spells[id]?.let{i->change(security){it.choose(i)}}}
         OutlinedButton(enabled=!busy,onClick={onStart();change{it.pause(!paused);if(it.paused)"Pausada." else "Retomada."}}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(paused)"Retomar" else "Pausar")}
         if (n.complete) {
-            MagicGuidance("Missão concluída.")
+            MagicGuidance("Missão cumprida! Muito bem!")
             if (onOpenScenes != null) {
                 OutlinedButton(enabled = !busy, onClick = {
                     val security = authority.securityContext()

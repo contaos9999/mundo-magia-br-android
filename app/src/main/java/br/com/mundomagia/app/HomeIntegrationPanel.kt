@@ -150,7 +150,7 @@ import br.com.mundomagia.domain.*
     }
 
     AccessibleSectionTitle("Home Assistant — integração real experimental",large=true)
-    MagicGuidance("Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token temporário por padrão; cofre opcional por perfil e entidade, sem backup. O envio não garante atuação.")
+    MagicGuidance("Ligue a sua casa ao aplicativo com a ajuda de um adulto.",details="Apenas conexão HTTPS com certificado válido e IP da rede privada; luz e TV. Nenhuma ação disparada por magia. Token temporário por padrão; cofre opcional por perfil e entidade, sem backup. O envio não garante atuação.")
     if(!enrolled){
         OutlinedTextField(value=pin,onValueChange={pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Criar PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy, shape = MMBRControlShape)
         OutlinedTextField(value=confirmPin,onValueChange={confirmPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirmar PIN")},visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)

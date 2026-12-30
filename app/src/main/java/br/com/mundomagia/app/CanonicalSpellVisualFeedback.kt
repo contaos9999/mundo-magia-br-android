@@ -26,7 +26,7 @@ import br.com.mundomagia.domain.*
         MMBRSectionCard("Resultado do reconhecimento") { Text("Identificação virtual: "+record.spell.name,style=MaterialTheme.typography.titleMedium) }
         MagicGuidance(policy.visualFeedback)
         if(policy.restrictedFiction){
-            MagicGuidance("Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.")
+            MagicGuidance("Este feitiço é só da história.",details="Somente identificação e estudo fictício. Nenhum efeito perigoso ou residencial.")
             return@Column
         }
         Canvas(Modifier.fillMaxWidth().height(116.dp).semantics{

@@ -19,16 +19,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +65,10 @@ internal val creatorStory = listOf(
     "Dedico este projeto à minha filha Emily, minha maior inspiração e a verdadeira razão de tudo isso.",
 )
 
+/** Number and commit of the source on GitHub that generated this app. */
+internal fun versionLabel(name: String = BuildConfig.VERSION_NAME, commit: String = BuildConfig.SOURCE_COMMIT): String =
+    if (commit.isEmpty()) "Versão $name" else "Versão $name · código ${commit.take(7)} no GitHub"
+
 /** Static, offline "About" page. No permission, network or stored data. */
 @Composable
 internal fun AboutCreatorScreen(motion: Boolean) {
@@ -89,9 +96,26 @@ internal fun AboutCreatorScreen(motion: Boolean) {
             Text("Advogado, Analista de Sistemas e apaixonado por tecnologia.", textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             GoldCard {
-                Text("Como nasceu o Mundo Magia BR", Modifier.semantics { heading() },
+                Text("Como nasceu o Mundo Magia BR", Modifier.fillMaxWidth().semantics { heading() }, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge, color = Gold)
-                creatorStory.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                val voice = LocalMagicVoice.current
+                // The reading turns its own page only when a paragraph was heard to the end.
+                var reading by remember { mutableIntStateOf(-1) }
+                fun read(index: Int) {
+                    if (voice == null || index !in creatorStory.indices || !voice.available()) { reading = -1; return }
+                    reading = index
+                    voice.speak(creatorStory[index]) { read(index + 1) }
+                }
+                // An emergency stop or a missing voice also ends the reading.
+                val heard = if (voice?.speaking() == true) reading else -1
+                if (voice?.available() == true) OutlinedButton(
+                    onClick = { if (heard >= 0) { reading = -1; voice.stop() } else read(0) },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(if (heard >= 0) "Parar a história" else "Ouvir a história") }
+                creatorStory.forEachIndexed { i, text ->
+                    Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge,
+                        color = if (i == heard) Gold else Color.Unspecified)
+                }
             }
             Text(
                 "“Porque a verdadeira magia nasce do amor.”",
@@ -105,7 +129,7 @@ internal fun AboutCreatorScreen(motion: Boolean) {
             listOf(
                 "Mundo Magia BR",
                 "Idealização e desenvolvimento: $CREATOR_NAME",
-                "Versão ${BuildConfig.VERSION_NAME}",
+                versionLabel(),
                 "Criado em $PROJECT_YEAR",
                 "Projeto independente, sem afiliação oficial com os fabricantes da Magic Caster Wand.",
             ).forEach {

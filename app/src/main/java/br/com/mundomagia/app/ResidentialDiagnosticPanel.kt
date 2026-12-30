@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){cancel();pin="";token=""}}
     DisposableEffect(Unit){onDispose{cancel()}}
     AccessibleSectionTitle("Diagnóstico residencial ampliado",large=true)
-    MagicGuidance("Consulta autenticada via Home Assistant: tomada, climatização e alto-falante. Somente leitura; não identifica Echo/Alexa nem autoriza acionamento ou automação.")
+    MagicGuidance("Veja como estão os aparelhos da casa. Aqui nada liga nem desliga.",details="Consulta autenticada via Home Assistant: tomada, climatização e alto-falante. Somente leitura; não identifica Echo/Alexa nem autoriza acionamento ou automação.")
     MMBRSectionCard("Destino e autorização") {
     OutlinedTextField(base,{base=it.take(100)},label={Text("URL HTTPS privada do HA")},enabled=!busy, shape = MMBRControlShape)
     OutlinedTextField(entity,{entity=it.take(100)},label={Text("switch, climate ou media_player")},enabled=!busy, shape = MMBRControlShape)

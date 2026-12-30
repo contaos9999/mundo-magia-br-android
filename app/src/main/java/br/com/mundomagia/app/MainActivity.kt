@@ -187,6 +187,12 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     MagicNoticeScope(selectedProfileId,onEmergency=::emergencyStop,motionAllowed=featurePolicy().motion) {
                     selectedProfileId?.let{id->MagicJourneyCelebrations(LocalDatabase.get(this@MainActivity),id)}
+                    val voice=remember{MagicVoice(
+                        available={speech.canSpeakText&&!speech.gestureConfirmationBusy},
+                        speak={text,finished->speech.speakAuthorized(text,protectedSessions.securityContext(),finished)},
+                        stop={if(speech.speaking&&!speech.gestureConfirmationBusy)speech.stop()},
+                        speaking={speech.speaking})}
+                    CompositionLocalProvider(LocalMagicVoice provides voice) {
                     Column(
                         Modifier
                             .privateStarBackground()
@@ -247,7 +253,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                     "Aventuras"
                 else -> "Perfil"
             }
-        else current.title
+        else current.title,
+        artwork = selectedFeature?.artwork ?: restorationSceneArtwork(category)
     )
                                 }
                                 if (current != null && subFeatures.isNotEmpty() && selectedFeature == null) {
@@ -408,7 +415,7 @@ screenDestination = restorationNavDestination,
                                             "camera" -> {
                                         if(featurePolicy().motion){
                                             CameraEffectsPanel(this@MainActivity,stopEpoch,::stopAll,protectedSessions,featurePolicy().motion)
-                                        }else MagicGuidance("Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
+                                        }else MagicGuidance("A câmera mágica está desligada. As brincadeiras na tela continuam.",details="Modo estático: câmera e AR desativadas. Efeitos 2D e texto disponíveis.")
                                             }
                                             else -> Unit
                                         }
@@ -423,7 +430,7 @@ screenDestination = restorationNavDestination,
                                             }
                                             "diagnostics" -> {
                                         AccessibleSectionTitle("Diagnóstico técnico",large=true)
-                                        MagicGuidance("Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
+                                        MagicGuidance("Um adulto pode guardar um relatório para pedir ajuda.",details="Exportação voluntária: versão do Android, estado BLE, bateria, firmware e códigos de falha. Sem nomes, MAC, áudio ou credenciais.")
                                         MMBROptionGrid(listOf(0,1)) { action ->
                                             when(action) {
                                                 0 -> { Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)}){Text("Exportar diagnóstico BLE")} }
@@ -465,6 +472,7 @@ screenDestination = restorationNavDestination,
                                 open(MagicSection.SCHOOL)
                             },
                         )
+                    }
                     }
                     }
                 }

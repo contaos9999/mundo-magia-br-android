@@ -26,5 +26,5 @@ import br.com.mundomagia.domain.*
     }
     }
     NoticeText(status,revision=noticeRevision,persistent=!enabled,style=MaterialTheme.typography.bodySmall)
-    MagicGuidance("Estas preferências ajustam sua experiência. Ações físicas exigem autorização própria e os controles de segurança; as integrações ainda têm limitações.",style=MaterialTheme.typography.bodySmall)
+    MagicGuidance("Deixe o aplicativo do seu jeito.",details="Estas preferências ajustam sua experiência. Ações físicas exigem autorização própria e os controles de segurança; as integrações ainda têm limitações.",style=MaterialTheme.typography.bodySmall)
 }

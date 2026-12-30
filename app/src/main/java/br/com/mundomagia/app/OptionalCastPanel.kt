@@ -40,7 +40,7 @@ class MundoCastOptions:OptionsProvider{
 @Composable fun OptionalCastPanel(state:DuelState?,stopEpoch:Int,activity:ComponentActivity,authority:ProtectedSessionAuthority,vault:ParentPinVault){
     Text("Google Cast — receptor Web opcional",style=MaterialTheme.typography.titleMedium)
     if(BuildConfig.CAST_RECEIVER_ID.isBlank()){
-        MagicGuidance("Receptor ainda não registrado. Use Android TV LAN ou tela externa. Nenhum serviço será iniciado.")
+        MagicGuidance("Esta forma de usar a TV ainda não está pronta.",details="Receptor ainda não registrado. Use Android TV LAN ou tela externa. Nenhum serviço será iniciado.")
         return
     }
     val scope=rememberCoroutineScope()

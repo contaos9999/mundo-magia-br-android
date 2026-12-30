@@ -139,7 +139,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         }
     }
     AccessibleSectionTitle("Duelo privado entre dois celulares")
-    MagicGuidance("Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
+    MagicGuidance("Chame um amigo que esteja na mesma casa, com outro celular.",details="Use a mesma rede Wi-Fi privada e compartilhe o convite pessoalmente. Cada celular usa seu perfil e PIN. Os dois aparelhos assinam o resultado para o ranking privado.")
     if(link==null){
         if(profiles.isEmpty())MagicGuidance("Crie seu perfil mágico antes de entrar na arena.")
         MMBROptionGrid((profiles).toList()) { profile ->
@@ -159,7 +159,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
         val caster=ble.caster
         DisposableEffect(participant){onDispose{ble.disconnect()}}
         AccessibleSectionTitle("Varinha do jogador local")
-        MagicGuidance("Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
+        MagicGuidance("Na sua vez, faça um feitiço: Stupefy ataca, Protego defende e Episkey cura.",details="Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
         Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
         MagicGuidance(ble.state)
         MMBROptionGrid(ble.devices.toList()) { device -> OutlinedButton(enabled=caster.kind==null&&!ble.connecting,onClick={ble.connect(device)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(device.label)}}
@@ -172,7 +172,7 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
                     runCatching{WandBindingVault(context).read(address)}.getOrNull()?.takeIf{it.profileId==profile}
                 }
             }
-            if(binding==null)MagicGuidance("Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
+            if(binding==null)MagicGuidance("Primeiro, diga qual varinha é a sua, em Dispositivos.",details="Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
             else {
                 ParentPinPanel(caster,vault,participantGrant)
                 Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar movimentos")}
@@ -206,17 +206,17 @@ internal class LanWifiScope(private val manager:ConnectivityManager,val network:
     NoticeText(status,revision=statusNotice.revision,persistent=busy||invitation.isNotEmpty())
     if(selected!=null){
         AccessibleSectionTitle("Ranking privado deste perfil")
-        if(rankingError)MagicGuidance("Histórico protegido indisponível; nenhuma pontuação presumida.")
-        else if(scores.isEmpty())MagicGuidance("Nenhum resultado confirmado neste perfil.")
+        if(rankingError)MagicGuidance("Não consegui abrir os resultados antigos.",details="Histórico protegido indisponível; nenhuma pontuação presumida.")
+        else if(scores.isEmpty())MagicGuidance("Você ainda não terminou nenhum duelo aqui.")
         MMBROptionGrid(scores.toList()) { score -> Text("Adversário "+score.peer.take(12)+" · "+score.matches+" partida(s) · Seus pontos: "+score.points+" · Adversário: "+score.peerPoints) }
-        MagicGuidance("Chaves e recibos assinados ficam neste aparelho. Os resumos importados não adicionam pontos ao ranking atual.")
-        if(archiveError)MagicGuidance("Resumo histórico indisponível; dados preservados.")
+        MagicGuidance("Seus resultados ficam guardados neste celular.",details="Chaves e recibos assinados ficam neste aparelho. Os resumos importados não adicionam pontos ao ranking atual.")
+        if(archiveError)MagicGuidance("Não consegui abrir o resumo antigo. Ele continua guardado.",details="Resumo histórico indisponível; dados preservados.")
         if(archivedSnapshots.isNotEmpty())MMBRSectionCard("Histórico LAN importado — não competitivo"){
             archivedSnapshots.forEach{snapshot->
                 val parts=snapshot.split(':')
                 Text("${parts[0]} partidas registradas · ${parts[1]} pontos próprios · ${parts[2]} pontos adversários")
             }
-            MagicGuidance("Cada resumo é uma fotografia histórica; não some resumos nem use como resultado confirmado.")
+            MagicGuidance("Estes são resultados de antes.",details="Cada resumo é uma fotografia histórica; não some resumos nem use como resultado confirmado.")
         }
     }
 }

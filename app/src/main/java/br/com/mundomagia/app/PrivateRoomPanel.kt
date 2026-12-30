@@ -25,7 +25,7 @@ import br.com.mundomagia.domain.*
     DisposableEffect(Unit){onDispose{clear()}}
     LaunchedEffect(requestGate){val current=requestGate?:return@LaunchedEffect;while(current.allowed())delay(100);if(requestGate===current){clear();status="Autorização encerrada; eventual sala remota expira."}}
     AccessibleSectionTitle("Sala privada de duelo virtual")
-    MagicGuidance("Servidor HTTPS próprio, convite único, sessão de cinco minutos. Com chave da liga, ambos os jogadores disputam uma partida com pontuação persistente. A arena local funciona sem servidor.")
+    MagicGuidance("Jogue com um amigo que está longe. Um adulto precisa preparar.",details="Servidor HTTPS próprio, convite único, sessão de cinco minutos. Com chave da liga, ambos os jogadores disputam uma partida com pontuação persistente. A arena local funciona sem servidor.")
     if(room==null){
         MMBRSectionCard("Conexão e autorização") {
         OutlinedTextField(origin,{origin=it.take(200)},label={Text("Origem HTTPS autorizada")},enabled=!busy, shape = MMBRControlShape)

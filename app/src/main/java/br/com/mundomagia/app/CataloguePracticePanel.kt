@@ -79,7 +79,7 @@ import kotlinx.coroutines.CancellationException
         }
     }
     MagicProgressTrack("Etapas: "+progress+"/"+guide.size,progress,guide.size)
-    if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
+    if (confirmationBusy) MagicGuidance("Espere o som acabar.")
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
             0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }

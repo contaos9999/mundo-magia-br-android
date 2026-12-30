@@ -58,7 +58,7 @@ import br.com.mundomagia.domain.*
         DisposableEffect(Unit) { onDispose { attempt?.cancel() } }
 
         if (attempt == null) MagicGuidance("Faça a magia passando o dedo na tela.")
-        if (confirmationBusy) MagicGuidance("Aguarde o som terminar para executar outro gesto.")
+        if (confirmationBusy) MagicGuidance("Espere o som acabar.")
         val open = attempt
         if (open == null) {
             if (options.size <= 6) {

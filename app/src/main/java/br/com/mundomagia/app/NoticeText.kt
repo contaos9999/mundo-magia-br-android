@@ -159,18 +159,52 @@ internal val LocalMagicMotion=compositionLocalOf{false}
     }
 }
 
-/** Stable instructions and live progress are not modal events. */
-@Composable internal fun MagicGuidance(message:String,modifier:Modifier=Modifier,style:TextStyle=LocalTextStyle.current){
-    if(message.isBlank())return
-    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),color=Color(0xFF14243B),contentColor=Color(0xFFF8F1E2),border=BorderStroke(1.dp,Color(0xFF8C7548))){
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                MagicNoticeSymbol(MagicNoticeKind.INFORMATION)
-                Text("Orientação da jornada",style=MaterialTheme.typography.labelMedium,color=Color(0xFFE7C77F),modifier=Modifier.weight(1f))
-            }
-            Text(message,modifier=modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},style=style.merge(JustifiedParagraph))
+/** Reads a short text aloud with the narration already installed on this device. */
+internal class MagicVoice(val available:()->Boolean,val speak:(String,()->Unit)->Unit,val stop:()->Unit,val speaking:()->Boolean={false})
+internal val LocalMagicVoice=staticCompositionLocalOf<MagicVoice?>{null}
+
+/** Hidden, not disabled, when there is no voice: the text already says everything. */
+@Composable internal fun ListenButton(text:String){
+    val voice=LocalMagicVoice.current
+    if(voice==null||text.length !in 1..500||!voice.available())return
+    IconButton(onClick={voice.speak(text){}},modifier=Modifier.size(48.dp).semantics{contentDescription="Ouvir"}){
+        Canvas(Modifier.size(26.dp)){
+            val c=Color(0xFFFFD27E);val w=size.width
+            drawPath(androidx.compose.ui.graphics.Path().apply{
+                moveTo(w*.06f,w*.36f);lineTo(w*.26f,w*.36f);lineTo(w*.52f,w*.12f);lineTo(w*.52f,w*.88f);lineTo(w*.26f,w*.64f);lineTo(w*.06f,w*.64f);close()
+            },c)
+            listOf(.16f,.32f).forEach{r->drawArc(c,-50f,100f,false,Offset(w*(.58f-r),w*(.5f-r)),androidx.compose.ui.geometry.Size(w*2*r,w*2*r),style=Stroke(w*.07f,cap=StrokeCap.Round))}
         }
     }
+}
+
+/** Stable instructions and live progress are not modal events. One short sentence with a voice;
+ * [details] keeps the complete text for the adult, folded. */
+@Composable internal fun MagicGuidance(message:String,modifier:Modifier=Modifier,style:TextStyle=LocalTextStyle.current,details:String?=null){
+    if(message.isBlank())return
+    val glow=scenePhase(LocalMagicMotion.current,2_400,androidx.compose.animation.core.RepeatMode.Reverse,still=1f)
+    Surface(modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),color=Color(0xFF14243B),contentColor=Color(0xFFF8F1E2)){
+        Column(Modifier.padding(horizontal=12.dp,vertical=6.dp)){
+            Row(Modifier.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                Canvas(Modifier.size(28.dp)){
+                    drawCircle(Color(0xFFFFD27E).copy(alpha=.10f+.18f*glow.value),size.minDimension*.5f)
+                    star(center,size.minDimension*.36f)
+                }
+                Text(message,modifier=modifier.weight(1f).semantics{liveRegion=LiveRegionMode.Polite},style=style.merge(JustifiedParagraph))
+                ListenButton(message)
+            }
+            if(details!=null)GuardianNote(details)
+        }
+    }
+}
+
+/** Technical explanations stay complete and one touch away, without being the first thing a child sees. */
+@Composable internal fun GuardianNote(text:String){
+    var open by androidx.compose.runtime.saveable.rememberSaveable(text){mutableStateOf(false)}
+    TextButton(onClick={open=!open},modifier=Modifier.heightIn(min=48.dp),contentPadding=PaddingValues(0.dp)){
+        Text(if(open)"Para o responsável  −" else "Para o responsável  +",style=MaterialTheme.typography.labelLarge,color=Color(0xFFE7C77F))
+    }
+    if(open)Text(text,Modifier.fillMaxWidth().padding(bottom=8.dp),style=MaterialTheme.typography.bodyMedium.merge(JustifiedParagraph))
 }
 
 /** Justified on both margins; Portuguese hyphenation avoids wide gaps between words. */

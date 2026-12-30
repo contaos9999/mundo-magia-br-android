@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
@@ -23,13 +25,19 @@ private val MMBRInk = Color(0xFF071426)
     containerColor = Color(0xFF101F38), labelColor = Color.White,
     selectedContainerColor = Color(0xFF59471F), selectedLabelColor = Color(0xFFFFE3A3))
 
+/** How many framed surfaces already surround this content. Only the first one draws a border. */
+internal val LocalFrameDepth=compositionLocalOf{0}
+
 /** Non-clickable surface: its original controls retain their semantics and authorization. */
 @Composable internal fun MMBRSectionCard(title:String?=null, modifier:Modifier=Modifier, content:@Composable ()->Unit) {
-    Surface(modifier.fillMaxWidth(),shape=MMBRControlShape,color=Color(0xFF101F38),
-        border=BorderStroke(1.dp,Color(0xFF79663D))) {
-        Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(title!=null) AccessibleSectionTitle(title,large=false)
-            content()
+    val depth=LocalFrameDepth.current
+    CompositionLocalProvider(LocalFrameDepth provides depth+1) {
+        Surface(modifier.fillMaxWidth(),shape=MMBRControlShape,color=if(depth==0)Color(0xFF101F38) else Color(0x66182943),
+            border=if(depth==0)BorderStroke(1.dp,Color(0xFF79663D)) else null) {
+            Column(Modifier.fillMaxWidth().padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                if(title!=null) AccessibleSectionTitle(title,large=false)
+                content()
+            }
         }
     }
 }
@@ -43,8 +51,8 @@ private val MMBRInk = Color(0xFF071426)
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     pair.forEach { item ->
                         Box(Modifier.weight(1f)) {
-                            MMBRSectionCard { Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
-                                verticalArrangement=Arrangement.spacedBy(6.dp)) { content(item) } }
+                            Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                                verticalArrangement=Arrangement.spacedBy(6.dp)) { content(item) }
                         }
                     }
                     if(pair.size<columns)Spacer(Modifier.weight(1f))
@@ -66,7 +74,9 @@ private val MMBRInk = Color(0xFF071426)
         Surface(Modifier.fillMaxWidth(), shape = MMBRControlShape,
             color = Color(0xE6091426), border = BorderStroke(1.dp, Color(0xFF79663D))) {
             Column(Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CompositionLocalProvider(LocalFrameDepth provides LocalFrameDepth.current + 1, content = content)
+            }
         }
     }
 }

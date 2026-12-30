@@ -210,13 +210,13 @@ internal fun OpenCasterMediaPanel(
         Text("Mídias do verbete: " + id.replace('_', ' '))
         OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Mostrar biblioteca completa") }
     }
-    MagicGuidance("Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
-    MagicGuidance("Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
+    MagicGuidance("Aqui ficam mais vídeos e sons, se um adulto quiser instalar.",details="Pacote adicional opcional. A biblioteca canônica de sons e narrações permanece independente.")
+    MagicGuidance("Os vídeos ficam guardados só neste aplicativo.",details="Os arquivos ficam no armazenamento do aplicativo, fora do backup. Não são enviados ao GitHub. A desinstalação remove a biblioteca local.")
     diagnostics?.let { info ->
         Text("Armazenamento livre: " + info.freeBytes / (1024L * 1024L) + " MiB")
         Text("Mídias locais: " + info.presentBytes / (1024L * 1024L) + " MiB; ausentes: " + info.missing + "; inválidas por estrutura/tamanho: " + info.invalid)
         if (info.state == OpenCasterLibraryMaintenance.State.MANIFEST_INVALID || info.state == OpenCasterLibraryMaintenance.State.INCOMPLETE)
-            MagicGuidance("Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
+            MagicGuidance("Faltam vídeos. Peça a um adulto para consertar.",details="Biblioteca incompleta ou inválida. Utilize a reparação com o ZIP autorizado.")
     }
     if (loading) Text("Consultando biblioteca local…")
     else {
@@ -239,7 +239,7 @@ internal fun OpenCasterMediaPanel(
                 picker.launch(arrayOf("application/zip", "application/octet-stream"))
             }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
         ) { Text("Reparar biblioteca com ZIP autorizado") }
-        MagicGuidance("A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
+        MagicGuidance("Um adulto pode consertar os vídeos aqui.",details="A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
     }
     OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Atualizar biblioteca") }
     if (importing) {
@@ -297,8 +297,8 @@ internal fun OpenCasterMediaPanel(
     }
     index?.let { catalog ->
         val preference = profilePreference
-        if (profileId == null) MagicGuidance("Selecione um perfil para personalizar vídeos e Patronos.")
-        else if (preference == null) MagicGuidance("Consultando preferências deste perfil.")
+        if (profileId == null) MagicGuidance("Escolha o seu perfil para ter o seu Patrono.",details="Selecione um perfil para personalizar vídeos e Patronos.")
+        else if (preference == null) MagicGuidance("Um instante...")
         else {
             AccessibleCheckbox("Vídeos opcionais de tentativas rejeitadas no treino", preference.mishapVideos, !busy,
                 { savePreference(preference.copy(mishapVideos = it)) })
@@ -317,7 +317,7 @@ internal fun OpenCasterMediaPanel(
         }
         Text("Arquivos audiovisuais disponíveis: " + catalog.items.size)
         Text("Patronos com identificação inequívoca: " + catalog.patronuses.size)
-        MagicGuidance("A presença no catálogo não comprova decodificação em todos os dispositivos.")
+        MagicGuidance("Alguns vídeos podem não abrir neste celular.",details="A presença no catálogo não comprova decodificação em todos os dispositivos.")
         FilterChip(selected = category == null, onClick = { category = null; offset = 0 }, label = { Text("Todos") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
         MMBROptionGrid(OpenCasterMediaPack.Kind.entries.filter { catalog.count(it)>0 }) { kind ->
             if (catalog.count(kind) > 0) FilterChip(

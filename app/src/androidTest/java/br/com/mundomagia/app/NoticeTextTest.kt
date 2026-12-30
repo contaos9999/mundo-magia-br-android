@@ -51,4 +51,30 @@ class NoticeTextTest {
         compose.onNodeWithText("Escolha o movimento").assertIsDisplayed()
         compose.onNodeWithText("OK").assertDoesNotExist()
     }
+    @Test fun guidanceKeepsTheFullTextFoldedAndReadsOnlyTheShortSentence(){
+        val spoken=mutableListOf<String>();var hasVoice by mutableStateOf(true)
+        compose.setContent{MaterialTheme{CompositionLocalProvider(LocalMagicVoice provides MagicVoice({hasVoice},{t,_->spoken+=t},{})){
+            MagicGuidance("Peça ajuda a um adulto.",details="Conexão com certificado conferido.")
+        }}}
+        compose.onNodeWithText("Peça ajuda a um adulto.").assertIsDisplayed()
+        compose.onNodeWithText("Conexão com certificado conferido.").assertDoesNotExist()
+        compose.onNodeWithText("Para o responsável",substring=true).performClick()
+        compose.onNodeWithText("Conexão com certificado conferido.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Ouvir").performClick()
+        compose.runOnIdle{check(spoken==listOf("Peça ajuda a um adulto."));hasVoice=false}
+        compose.onNodeWithContentDescription("Ouvir").assertDoesNotExist()
+    }
+    @Test fun stepGuideAdvancesFoldsAndOpensAgain(){
+        val id="test-"+System.nanoTime()
+        compose.setContent{MaterialTheme{MagicStepGuide(id,touchGestureSteps)}}
+        compose.onNodeWithText("Escolha um desenho.").assertIsDisplayed()
+        compose.onNodeWithText("Próximo").performClick()
+        compose.onNodeWithText("Voltar").performClick()
+        compose.onNodeWithText("Escolha um desenho.").assertIsDisplayed()
+        repeat(2){compose.onNodeWithText("Próximo").performClick()}
+        compose.onNodeWithText("Já sei!").performClick()
+        compose.onNodeWithText("Próximo").assertDoesNotExist()
+        compose.onNodeWithText("Ver de novo como se faz").performClick()
+        compose.onNodeWithText("Escolha um desenho.").assertIsDisplayed()
+    }
 }

@@ -42,7 +42,7 @@ fun LocalVisualPanel(onStart: () -> Unit, authority:ProtectedSessionAuthority, a
     }
     val colors = MaterialTheme.colorScheme
     AccessibleSectionTitle("Missão dos três marcos", large = true)
-    MagicGuidance("Reúna três símbolos no modo 2D ou fixe três objetos no modo espacial.")
+    MagicGuidance("Encontre três símbolos mágicos.",details="Reúna três símbolos no modo 2D ou fixe três objetos no modo espacial.")
     if (arEnabled) {
         OutlinedButton(enabled=!requesting,onClick = {
             onStart()
