@@ -85,11 +85,11 @@ class GestureGameJourneyTest {
 
             click("Responder com gesto na tela")
             stroke(up = true, short = true)
-            journey.acknowledge("Movimento recusado. Inicie uma nova tentativa.")
+            // A miss is a hint on the page and keeps the attempt open: no window, no restart.
+            compose.onNodeWithText("Quase!", substring = true).assertExists()
             assertEquals(0, progress(db, profile.id))
 
             // A valid downward stroke identifies Nox, which is the wrong quiz answer.
-            click("Responder com gesto na tela")
             stroke(up = false)
             click("Finalizar sequência")
             journey.acknowledge("Gesto reconhecido.", "Tente novamente; nenhum ponto retirado.")
@@ -270,6 +270,27 @@ internal class GestureGameJourneySupport(private val compose: ComposeContentTest
             send(MotionEvent.ACTION_MOVE, first + (last - first) * (i.toFloat() / steps))
         }
         send(MotionEvent.ACTION_UP, last)
+    }
+
+    /** Draws a free form with real platform events; coordinates are fractions of the pad's shorter side from its centre. */
+    fun draw(description: String, form: List<Offset>) {
+        awaitActivityFocus()
+        val node = compose.onNodeWithContentDescription(description)
+        node.performScrollTo()
+        compose.waitForIdle()
+        val pad = node.fetchSemanticsNode()
+        val center = pad.positionOnScreen + Offset(pad.size.width / 2f, pad.size.height / 2f)
+        val side = minOf(pad.size.width, pad.size.height)
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, p: Offset) {
+            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, center.x + p.x * side, center.y + p.y * side, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            try { InstrumentationRegistry.getInstrumentation().sendPointerSync(event) } finally { event.recycle() }
+        }
+        send(MotionEvent.ACTION_DOWN, form.first())
+        form.drop(1).forEach { SystemClock.sleep(20); send(MotionEvent.ACTION_MOVE, it) }
+        send(MotionEvent.ACTION_UP, form.last())
+        compose.waitForIdle()
     }
 
     fun progress(db: LocalDatabase, profile: String): Int = runBlocking {

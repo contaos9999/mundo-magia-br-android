@@ -25,6 +25,29 @@ class GestureSpellSession private constructor(
         synchronized(this) { closed = true }
     }
 
+    /** Touch play waits for a child; the physical wand keeps its short window. */
+    private val sessionMs = if (source == Source.SIMULATED) TOUCH_SESSION_MS else SESSION_MS
+    private val gapMs = if (source == Source.SIMULATED) TOUCH_SESSION_MS else MAX_GAP_MS
+
+    /** Movements that can still lead to a spell. Informative only: it accepts nothing. */
+    fun nextMoves(): Set<LabGesture> = synchronized(this) {
+        if (closed) emptySet() else entries.values
+            .filter { it.size > steps.size && it.take(steps.size) == steps }.map { it[steps.size] }.toSet()
+    }
+
+    /** The spell already formed by the accepted movements, if any. It is only cast by finishing. */
+    fun formed(): String? = synchronized(this) {
+        if (closed || steps.isEmpty()) null else entries.entries.singleOrNull { it.value == steps }?.key
+    }
+
+    /** Reads a trace without consuming the attempt, so an unclear drawing can simply be repeated. */
+    fun identify(trace: GestureTrace, now: Long): LabGesture? {
+        if (source != Source.SIMULATED || trace.profile != context.profileId) return null
+        val calibration = MotionCalibrator.calibrate(trace.profile, Source.SIMULATED, TrajectoryRecognizer.stillFixture(now))
+        val candidate = TrajectoryRecognizer.recognize(trace, calibration, now, minimum)
+        return LabGesture.entries.singleOrNull { candidate.matches(it, minimum) }
+    }
+
     fun trace(trace: GestureTrace, now: Long): Boolean {
         val calibration = MotionCalibrator.calibrate(trace.profile, Source.SIMULATED, TrajectoryRecognizer.stillFixture(now))
         val candidate = TrajectoryRecognizer.recognize(trace, calibration, now, minimum)
@@ -53,10 +76,10 @@ class GestureSpellSession private constructor(
             synchronized(this) {
                 val previous = previousEnd
                 if (closed || physicalOrigin?.let { !authority.physicalGestureLive(it) } == true ||
-                    !(now inSession startedAt) || gesture == null || source != origin ||
+                    !inSession(now) || gesture == null || source != origin ||
                     start == null || end == null || start < startedAt || end <= start || end > now ||
-                    now - end > MAX_GAP_MS ||
-                    (previous != null && (start <= previous || start - previous > MAX_GAP_MS))
+                    now - end > gapMs ||
+                    (previous != null && (start <= previous || start - previous > gapMs))
                 ) {
                     closed = true
                     return@synchronized false
@@ -69,13 +92,15 @@ class GestureSpellSession private constructor(
             }
         } ?: false
 
+    private fun inSession(now: Long): Boolean = now >= startedAt && now - startedAt < sessionMs
+
     /** Finalization consumes the attempt, including failed and incomplete attempts. */
     fun finish(now: Long): String? {
         val result = authority.localSimulation(context) {
             synchronized(this) {
                 val end = previousEnd
                 val accepted = !closed && physicalOrigin?.let { authority.physicalGestureLive(it) } != false &&
-                    now inSession startedAt && end != null && now - end in 0..MAX_GAP_MS
+                    inSession(now) && end != null && now - end in 0..gapMs
                 closed = true
                 if (accepted) entries.entries.singleOrNull { it.value == steps }?.key ?: "" else ""
             }
@@ -104,8 +129,7 @@ class GestureSpellSession private constructor(
     companion object {
         const val SESSION_MS = 30_000L
         private const val MAX_GAP_MS = 6_000L
-        private infix fun Long.inSession(startedAt: Long): Boolean =
-            this >= startedAt && this - startedAt < SESSION_MS
+        const val TOUCH_SESSION_MS = 600_000L
 
         fun official(
             authority: ProtectedSessionAuthority,

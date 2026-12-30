@@ -51,9 +51,12 @@ class MainNavigationTest {
         compose.waitUntil(20000){exists(m)}
         compose.onNode(m).assertIsDisplayed().performClick()
     }
+    /** A bare timeout hid the cause of intermittent failures: say what was on screen. */
+    private fun onScreen()=runCatching{compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+        .flatMap{it.config[SemanticsProperties.Text]}.map{it.text}.distinct().take(40)}.getOrDefault(emptyList())
     private fun notice(label:String,substring:Boolean=false,critical:Boolean=false){
         val m=hasText(label,substring=substring)
-        compose.waitUntil(20000){exists(m)}
+        try{compose.waitUntil(20000){exists(m)}}catch(e:Throwable){throw AssertionError("Aviso ausente: "+label+"; na tela: "+onScreen(),e)}
         val node=compose.onNode(m)
         if(exists(m and hasAnyAncestor(isDialog()))){
             node.assertIsDisplayed()
@@ -97,7 +100,8 @@ class MainNavigationTest {
     // outside the viewport. Scroll the actual ancestor, never click a hidden node.
     private fun revealCurrent(m:SemanticsMatcher,label:String):SemanticsNodeInteraction {
         val node=compose.onNode(m)
-        try{compose.waitUntil(20000){exists(m)}}catch(e:Exception){throw AssertionError("Controle ausente: "+label,e)}
+        try{compose.waitUntil(20000){exists(m)}}catch(e:Throwable){
+            throw AssertionError("Controle ausente: "+label+"; na tela: "+onScreen(),e)}
         fun displayed()=runCatching{node.assertIsDisplayed();true}.getOrDefault(false)
         if(displayed())return node
         runCatching{node.performScrollTo()}
@@ -774,7 +778,7 @@ class MainNavigationTest {
             val matcher=if(enabled) hasText(label) and isEnabled() else hasText(label)
             try{
                 compose.waitUntil(20000){exists(matcher)}
-            }catch(e:Exception){
+            }catch(e:Throwable){
                 val status=listOf("Ativo: "+nickname,"Carregando preferências do perfil.",
                     "Preferências incompatíveis; treino configurável indisponível.","Falha ao carregar perfil",
                     "Banco indisponível; dados preservados.","Preferências do perfil carregadas.")

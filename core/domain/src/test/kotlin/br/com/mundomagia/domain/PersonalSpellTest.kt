@@ -46,8 +46,24 @@ class PersonalSpellTest{
         fun candidate(g:LabGesture,confidence:Double=.95)=Candidate(g.id,confidence,"teste")
         assertFalse(run.submit(candidate(LabGesture.UP),Source.REAL))
         assertTrue(run.submit(candidate(LabGesture.UP),Source.SIMULATED))
-        assertFalse(run.submit(candidate(LabGesture.CIRCLE,.5),Source.SIMULATED));assertEquals(0,run.accepted)
-        repeat(2){assertTrue(run.submit(candidate(LabGesture.UP),Source.SIMULATED));assertTrue(run.submit(candidate(LabGesture.CIRCLE),Source.SIMULATED))}
+        assertFalse(run.submit(candidate(LabGesture.CIRCLE,.5),Source.SIMULATED));assertEquals(1,run.accepted)
+        assertFalse(run.submit(candidate(LabGesture.UP),Source.SIMULATED));assertEquals(LabGesture.CIRCLE,run.expected)
+        assertTrue(run.submit(candidate(LabGesture.CIRCLE),Source.SIMULATED))
+        assertTrue(run.submit(candidate(LabGesture.UP),Source.SIMULATED));assertTrue(run.submit(candidate(LabGesture.CIRCLE),Source.SIMULATED))
         assertTrue(run.complete);assertFalse(run.submit(candidate(LabGesture.UP),Source.SIMULATED))
+    }
+    @Test fun slowTrainingIsAllowedButThePinAuthorizationStillExpiresInTwoMinutes(){
+        val spell=PersonalSpell("x","p","Brilho Sereno",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
+        fun trained():PersonalEnrollment{
+            val run=PersonalEnrollment(spell,1000)
+            for((i,g) in listOf(LabGesture.UP,LabGesture.CIRCLE,LabGesture.UP,LabGesture.CIRCLE).withIndex())
+                assertTrue(run.submit(Candidate(g.id,.95,"teste"),Source.SIMULATED,1000L+i*100_000,"p"))
+            return run
+        }
+        val end=301_000L
+        assertTrue(trained().consume(end+119_999,"p"))
+        assertFalse(trained().consume(end+120_000,"p"))
+        assertFalse(trained().consume(end-1,"p"))
+        assertFalse(PersonalEnrollment(spell,1000).submit(Candidate(LabGesture.UP.id,.95,"teste"),Source.SIMULATED,601_000,"p"))
     }
 }

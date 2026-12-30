@@ -109,13 +109,34 @@ class GestureSpellSessionTest {
         }
         val expired = open()
         val now = feed(expired, listOf(LabGesture.UP), 25)
-        assertNull(expired.finish(now + GestureSpellSession.SESSION_MS))
+        assertNull(expired.finish(now + GestureSpellSession.TOUCH_SESSION_MS))
+        val patient = open()
+        val drawn = feed(patient, listOf(LabGesture.UP), 25)
+        assertEquals("lumos", patient.finish(drawn + GestureSpellSession.SESSION_MS), "touch play waits for the child")
         val revoked = open()
         val before = feed(revoked, listOf(LabGesture.UP), 25)
         authority.revokeAll()
         assertNull(revoked.finish(before))
         assertFalse(revoked.trace(TrajectoryRecognizer.fixture(LabGesture.UP, profile, before), before))
         assertNull(GestureSpellSession.official(authority, active, Source.SIMULATED, started, .85))
+    }
+
+    @Test fun readingATraceOffersTheNextMovesWithoutConsumingTheAttempt() {
+        val session = open(options = setOf("lumos", "expelliarmus", "nox"))
+        assertEquals(setOf(LabGesture.UP, LabGesture.DOWN), session.nextMoves())
+        val now = started + 800
+        val up = TrajectoryRecognizer.fixture(LabGesture.UP, profile, now)
+        val scribble = up.copy(points = up.points.map { it.copy(x = it.y) })
+        assertNull(session.identify(scribble, now))
+        assertNull(session.identify(up.copy(profile = "outro"), now))
+        assertEquals(LabGesture.UP, session.identify(up, now))
+        assertNull(session.formed(), "reading must not advance")
+        assertTrue(session.trace(up, now))
+        assertEquals("lumos", session.formed())
+        assertEquals(setOf(LabGesture.CIRCLE), session.nextMoves())
+        session.cancel()
+        assertTrue(session.nextMoves().isEmpty())
+        assertNull(session.formed())
     }
 
     @Test fun personalGestureIsExplicitlyFinalizedAndScopedToProfile() {

@@ -35,6 +35,7 @@ import java.util.UUID
     var practice by remember{mutableStateOf<PersonalEnrollment?>(null)}
     var expected by remember{mutableStateOf(LabGesture.UP)}
     var count by remember{mutableIntStateOf(0)}
+    var hint by remember{mutableStateOf<String?>(null)};var tries by remember{mutableIntStateOf(0)}
     var editing by remember { mutableStateOf<PersonalSpell?>(null) }
     var removal by remember { mutableStateOf<PersonalSpell?>(null) }
     var session by remember{mutableStateOf<Int?>(null)}
@@ -46,7 +47,7 @@ import java.util.UUID
     suspend fun reload(){
         rows=checkNotNull(PersonalCatalogueSource.observe(db,profile.id,true,activeOnly=false).first());ready=true
     }
-    fun cancel(){practice?.cancel();practice=null;removal=null;count=0;session=null;enrollmentContext=null;pin=""}
+    fun cancel(){practice?.cancel();practice=null;hint=null;tries=0;removal=null;count=0;session=null;enrollmentContext=null;pin=""}
     LaunchedEffect(db,profile.id){try{reload();status="Crie um feitiço de treino."}catch(e:CancellationException){throw e}catch(_:Exception){ready=false;status="Dados incompatíveis; nenhum dado alterado."}}
     LaunchedEffect(stopEpoch){if(session!=stopEpoch)cancel()}
     DisposableEffect(profile.id){onDispose{practice?.cancel()}}
@@ -140,7 +141,8 @@ import java.util.UUID
         LinearProgressIndicator(progress={count/4f},modifier=Modifier.fillMaxWidth(),color=Color(0xFFB89A58))
         if(!current.complete) {
             Text("Próximo movimento: "+expected.ptName())
-            PersonalGestureSymbol(expected, Modifier.fillMaxWidth().height(84.dp), Color(0xFFE7C77F))
+            GestureHint(hint)
+            TouchSessionClock(current,tries,tries>0){cancel();status="A magia descansou. Toque em iniciar para tentar de novo."}
         }
         if(!current.complete){
             key(expected,count){TouchTrainingPad(expected,!busy,onStart={},onComplete={points->
@@ -148,8 +150,8 @@ import java.util.UUID
                     val now=SystemClock.elapsedRealtime()
                     val calibration=MotionCalibrator.calibrate(profile.id,Source.SIMULATED,TrajectoryRecognizer.stillFixture(now))
                     val candidate=TrajectoryRecognizer.recognize(GestureTrace(profile.id,Source.SIMULATED,points,true),calibration,now,0.85)
-                    val ok=current.submit(candidate,Source.SIMULATED,now,profile.id);count=current.accepted;expected=current.expected
-                    status=if(!ok)"Sequência não reconhecida; recomece com o primeiro gesto." else if(current.complete)"Treino concluído. Autorize o registro com PIN." else "Gesto aceito. Siga a próxima guia."
+                    val ok=current.submit(candidate,Source.SIMULATED,now,profile.id);tries++;hint=if(ok)"Muito bem! Agora faça o próximo." else GestureCoach.hint(expected,points,LabGesture.entries.firstOrNull{candidate.matches(it,.85)});count=current.accepted;expected=current.expected
+                    if(current.complete)status="Treino concluído. Autorize o registro com PIN."
                 }
             })}
         }else{
@@ -219,18 +221,19 @@ import java.util.UUID
 
 internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->"Estrela";PersonalEffect.SHIELD->"Escudo";PersonalEffect.FLOWER->"Flor"}
 
-@Composable internal fun PersonalGestureGrid(selected:LabGesture,enabled:Boolean,onSelect:(LabGesture)->Unit){
+@Composable internal fun PersonalGestureGrid(selected:LabGesture?,enabled:Boolean,moves:Collection<LabGesture> = LabGesture.entries,onSelect:(LabGesture)->Unit){
     val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()){
-    val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 3
+    // Three across even inside nested frames, so the drawing area stays near the choices.
+    val columns=if(maxWidth<150.dp)1 else if(maxWidth<220.dp||scale>=1.35f)2 else 3
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-        LabGesture.entries.chunked(columns).forEach{group->
+        LabGesture.entries.filter{it in moves}.chunked(columns).forEach{group->
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 group.forEach{g->
                     val active=g==selected
                     val gold=Color(0xFFE7C77F)
                     val shape=RoundedCornerShape(12.dp)
-                    Column(Modifier.weight(1f).background(Color(0xFF101F38),shape).border(if(active)2.dp else 1.dp,if(active)gold else Color(0xFF77643E),shape).selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(g)}).padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                    Column(Modifier.weight(1f).background(Color(0xFF101F38),shape).border(if(active)2.dp else 1.dp,if(active)gold else Color(0xFF77643E),shape).selectable(selected=active,enabled=enabled,role=Role.RadioButton,onClick={onSelect(g)}).padding(horizontal=2.dp,vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         PersonalGestureSymbol(g,Modifier.fillMaxWidth().height(62.dp),if(active)gold else Color.White)
                         Text(g.ptName(),color=Color.White,textAlign=TextAlign.Center,style=MaterialTheme.typography.bodySmall)
                     }
@@ -240,19 +243,10 @@ internal fun personalEffectLabel(e:PersonalEffect)=when(e){PersonalEffect.STAR->
     }
     }
 }
+/** Same drawing the recognizer expects; a separate sketch here once taught children a "Z" that was always refused. */
 @Composable internal fun PersonalGestureSymbol(g:LabGesture,modifier:Modifier,color:Color){
     Canvas(modifier){
         val unit=size.minDimension/100f
-        val origin=Offset((size.width-100*unit)/2,(size.height-100*unit)/2)
-        fun point(x:Float,y:Float)=origin+Offset(x*unit,y*unit)
-        fun segment(x:Float,y:Float,a:Float,b:Float){drawLine(color,point(x,y),point(a,b),strokeWidth=5*unit,cap=StrokeCap.Round)}
-        when(g){
-            LabGesture.UP->{segment(50f,83f,50f,17f);segment(32f,35f,50f,17f);segment(68f,35f,50f,17f)}
-            LabGesture.DOWN->{segment(50f,17f,50f,83f);segment(32f,65f,50f,83f);segment(68f,65f,50f,83f)}
-            LabGesture.RIGHT->{segment(17f,50f,83f,50f);segment(65f,32f,83f,50f);segment(65f,68f,83f,50f)}
-            LabGesture.LEFT->{segment(83f,50f,17f,50f);segment(35f,32f,17f,50f);segment(35f,68f,17f,50f)}
-            LabGesture.CIRCLE->{drawCircle(color,32*unit,point(50f,50f),style=Stroke(5*unit))}
-            LabGesture.ZIGZAG->{segment(15f,22f,80f,22f);segment(80f,22f,20f,78f);segment(20f,78f,85f,78f)}
-        }
+        gestureDrawing(g,Offset(size.width/2,size.height/2),66*unit,color,5*unit)
     }
 }

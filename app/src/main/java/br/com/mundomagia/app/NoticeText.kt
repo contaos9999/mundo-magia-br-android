@@ -151,7 +151,7 @@ internal val LocalMagicMotion=compositionLocalOf{false}
                     }
                 }
                 HorizontalDivider(color=accent.copy(alpha=.4f))
-                Text(event.message,modifier=event.modifier,color=Color(0xFFF8F1E2),style=MaterialTheme.typography.bodyLarge)
+                Text(event.message,modifier=event.modifier.fillMaxWidth(),color=Color(0xFFF8F1E2),style=MaterialTheme.typography.bodyLarge.merge(JustifiedParagraph))
                 if(count>1)Text("${count-1} comunicado(s) aguardando leitura",style=MaterialTheme.typography.labelMedium,color=accent)
             }
             Button(onClick=onClose,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color(0xFF091426))){Text(event.kind.action)}
@@ -168,10 +168,15 @@ internal val LocalMagicMotion=compositionLocalOf{false}
                 MagicNoticeSymbol(MagicNoticeKind.INFORMATION)
                 Text("Orientação da jornada",style=MaterialTheme.typography.labelMedium,color=Color(0xFFE7C77F),modifier=Modifier.weight(1f))
             }
-            Text(message,modifier=modifier.semantics{liveRegion=LiveRegionMode.Polite},style=style)
+            Text(message,modifier=modifier.fillMaxWidth().semantics{liveRegion=LiveRegionMode.Polite},style=style.merge(JustifiedParagraph))
         }
     }
 }
+
+/** Justified on both margins; Portuguese hyphenation avoids wide gaps between words. */
+internal val JustifiedParagraph=TextStyle(textAlign=androidx.compose.ui.text.style.TextAlign.Justify,
+    hyphens=androidx.compose.ui.text.style.Hyphens.Auto,lineBreak=androidx.compose.ui.text.style.LineBreak.Paragraph,
+    localeList=androidx.compose.ui.text.intl.LocaleList("pt-BR"))
 
 /** No layout node for results. Persistent means instruction/progress, never a timer. */
 @Composable internal fun NoticeText(message:String?,revision:Long=0L,persistent:Boolean=false,modifier:Modifier=Modifier,style:TextStyle=LocalTextStyle.current,critical:Boolean=false,onAcknowledged:(()->Unit)?=null){

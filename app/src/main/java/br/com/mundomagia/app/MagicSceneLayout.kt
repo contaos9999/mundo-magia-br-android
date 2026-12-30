@@ -114,7 +114,7 @@ internal fun MagicSceneHeader(title: String) {
         shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, Color(0xFFB89A58)),
     ) {
-        Box(contentAlignment = Alignment.BottomStart) {
+        Box(contentAlignment = Alignment.Center) {
             Image(
                 painter = privateVisualPainter(
                     if (title == "Mundo Magia BR")
@@ -130,20 +130,23 @@ internal fun MagicSceneHeader(title: String) {
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        .36f to Color(0x40000000),
+                        .5f to Color(0x99010E1F),
                         .76f to Color(0xF2010E1F),
                     ),
                 ),
             )
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp).padding(16.dp),
-                verticalArrangement = Arrangement.Bottom,
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text(
                     title,
                     color = Color(0xFFFFF2DA),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 12f),
+                    ),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
             }
         }
