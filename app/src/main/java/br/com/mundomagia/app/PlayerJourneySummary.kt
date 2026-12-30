@@ -3,7 +3,10 @@ package br.com.mundomagia.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.CancellationException
@@ -27,13 +30,20 @@ import kotlinx.coroutines.CancellationException
             val reward=CompanionRewards.evaluate(f)
             val earned=(reward.medals+reward.archivedMedals).distinctBy{it.id}.size
             Text("Aurora · Nível ${reward.level} · ${reward.stage}",style=MaterialTheme.typography.titleMedium)
-            val items=listOf("Medalhas" to "$earned/${CompanionRewards.catalog.size}",
-                "Lições" to "${f.completedLessons}/${SchoolBook.allLessons.size}",
-                "Aventuras" to "${f.completedAdventures}/${AdventureBook.stories.size}",
-                "Jogos" to "${f.completedGames}/${MiniGameKind.entries.size}",
-                "Treinos aceitos" to "$successes/$attempts", "Favoritos" to favorites.toString(),
-                "Meus feitiços" to spells.toString())
-            MMBROptionGrid(items){(label,value)->Text(value,style=MaterialTheme.typography.titleLarge);Text(label)}
+            val items=listOf(
+                Triple(AdventurePicture.MEDAL,"Medalhas","$earned/${CompanionRewards.catalog.size}"),
+                Triple(AdventurePicture.BOOKS,"Lições","${f.completedLessons}/${SchoolBook.allLessons.size}"),
+                Triple(AdventurePicture.MAP,"Aventuras","${f.completedAdventures}/${AdventureBook.stories.size}"),
+                Triple(AdventurePicture.HOURGLASS,"Jogos","${f.completedGames}/${MiniGameKind.entries.size}"),
+                Triple(AdventurePicture.WANDS,"Treinos certos","$successes/$attempts"),
+                Triple(AdventurePicture.STAR,"Favoritos",favorites.toString()),
+                Triple(AdventurePicture.OPENBOOK,"Meus feitiços",spells.toString()))
+            MMBROptionGrid(items){(picture,label,value)->
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants=true){},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    PictureTile(picture,Modifier.size(46.dp))
+                    Column(Modifier.weight(1f)){Text(value,style=MaterialTheme.typography.titleLarge,color=Color(0xFFFFD27E));Text(label,style=MaterialTheme.typography.bodyMedium)}
+                }
+            }
             if(onResume!=null)Button(onClick=onResume,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar aventura")}
         }
     }

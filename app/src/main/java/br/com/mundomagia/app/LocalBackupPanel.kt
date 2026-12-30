@@ -4,9 +4,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -20,55 +21,64 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.io.ByteArrayOutputStream
 
-@Composable fun LocalBackupPanel(db:LocalDatabase,onRestored:()->Unit,onStart:()->Unit,authority:ProtectedSessionAuthority){
+@Composable fun LocalBackupPanel(db:LocalDatabase,onStart:()->Unit,authority:ProtectedSessionAuthority){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var password by remember{mutableStateOf("")}
     var confirmation by remember{mutableStateOf("")}
     var destination by remember{mutableStateOf<Uri?>(null)}
-    var exporting by remember{mutableStateOf(false)}
-    var portable by remember{mutableStateOf(false)}
+    // The system file picker may recreate the screen: what was being done must survive it.
+    var exporting by rememberSaveable{mutableStateOf<Boolean?>(null)}
+    var portable by rememberSaveable{mutableStateOf(false)}
+    var choosing by remember{mutableStateOf(false)}
     var recoverMissing by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     val messageNotice=remember{NoticeState("Nenhum backup realizado.") };var message by messageNotice
     val create=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
-        destination=uri;exporting=true;password="";confirmation="";busy=false
+        destination=uri;password="";confirmation="";busy=false
         message=if(uri==null)"Exportação cancelada" else "Destino selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     val open=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){uri->
-        destination=uri;exporting=false;recoverMissing=false;password="";confirmation="";busy=false
+        destination=uri;recoverMissing=false;password="";confirmation="";busy=false
         message=if(uri==null)"Importação cancelada" else "Arquivo selecionado. Informe a senha e confirme dentro do aplicativo."
     }
-    AccessibleSectionTitle("Backup local cifrado",large=true)
-    MagicGuidance("Guarde uma cópia da sua magia.",details="Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
-    MMBRSectionCard("Tipo de arquivo"){
-        AccessibleRadio("Progresso e perfis (.mmb)",!portable,!busy&&destination==null,{portable=false})
-        AccessibleRadio("Preferências portáteis (.mme)",portable,!busy&&destination==null,{portable=true})
-        if(portable)MagicGuidance("Guarde também os seus ajustes.",details="Complemento cifrado: áudio, acessibilidade, perfil ativo, modelo de sensibilidade, última aventura, mídia/Patrono, cenas somente virtuais e resumos históricos LAN sem chaves. Importe os perfis primeiro. Divergências recusam o complemento inteiro; as configurações atuais não serão substituídas. Reabra o aplicativo após importar.")
-    }
-    MMBRSectionCard("Exportação e restauração") {
-    Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
-        onStart();destination=null;password="";confirmation="";busy=true
-        try{create.launch(if(portable)"mundo-magia-preferencias.mme" else "mundo-magia.mmb")}catch(_:Exception){busy=false;message="Seletor indisponível"}
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Escolher destino do backup")}
-    OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={
-        onStart();destination=null;password="";confirmation="";busy=true
-        try{open.launch(arrayOf("application/octet-stream","*/*"))}catch(_:Exception){busy=false;message="Seletor indisponível"}
-    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Escolher arquivo para importar")}
-    }
-    if(destination!=null){
-        MMBRSectionCard("Senha do arquivo") {
-        if(!exporting&&!portable){
-            MMBRSectionCard("Modo de importação"){
-                FilterChip(selected=recoverMissing,enabled=!busy,onClick={recoverMissing=!recoverMissing},label={Text("Recuperar registros faltantes")})
-                if(recoverMissing)MagicGuidance("Traga de volta o que foi apagado. Nada do que existe hoje será trocado.",details="Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
+    val saving=exporting
+    val step=if(saving==null)1 else if(destination==null)2 else 3
+    AccessibleSectionTitle(if(saving==null)"Cópia dos perfis" else if(saving)"Guardar uma cópia" else "Trazer de volta",large=true)
+    MagicProgressTrack("Passo $step de 3",step,3)
+    if(saving==null){
+        MagicGuidance("O que você quer fazer?",details="Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
+        PictureGrid(listOf(true,false)){save->
+            PictureCard(if(save)"Guardar uma cópia" else "Trazer de volta",{exporting=save},!busy,note=if(save)"Salva em um arquivo" else "Abre uma cópia salva"){
+                PictureTile(if(save)AdventurePicture.BOX else AdventurePicture.OPENBOOK,Modifier.fillMaxWidth().height(110.dp),moving=true)
             }
         }
-        OutlinedTextField(value=password,onValueChange={password=it.take(128)},label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
-        if(exporting)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},label={Text("Confirmar senha para exportar")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
+    }
+    if(saving!=null&&destination==null){
+        MagicGuidance(if(saving)"Onde vamos guardar?" else "Onde está a cópia?")
+        Button(modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),enabled=!busy,onClick={
+            onStart();password="";confirmation="";busy=true
+            try{if(saving)create.launch(if(portable)"mundo-magia-preferencias.mme" else "mundo-magia.mmb") else open.launch(arrayOf("application/octet-stream","*/*"))}catch(_:Exception){busy=false;message="Seletor indisponível"}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(saving)"Escolher onde guardar" else "Escolher o arquivo")}
+        TextButton(onClick={choosing=!choosing},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(choosing)"Esconder os tipos de arquivo" else "Tipo de arquivo: "+(if(portable)"ajustes (.mme)" else "perfis (.mmb)"))}
+        if(choosing)MMBRSectionCard("Tipo de arquivo"){
+            AccessibleRadio("Progresso e perfis (.mmb)",!portable,!busy,{portable=false})
+            AccessibleRadio("Preferências portáteis (.mme)",portable,!busy,{portable=true})
+            if(portable)MagicGuidance("Guarde também os seus ajustes.",details="Complemento cifrado: áudio, acessibilidade, perfil ativo, modelo de sensibilidade, última aventura, mídia/Patrono, cenas somente virtuais e resumos históricos LAN sem chaves. Importe os perfis primeiro. Divergências recusam o complemento inteiro; as configurações atuais não serão substituídas. Reabra o aplicativo após importar.")
         }
-        Button(modifier=Modifier.heightIn(min=48.dp),enabled=!busy&&password.length>=12&&(!exporting||password==confirmation),onClick={
+        OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy,onClick={exporting=null;portable=false;choosing=false}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Voltar um passo")}
+    }
+    if(saving!=null&&destination!=null){
+        MagicGuidance(if(saving)"Crie uma senha e guarde bem. Sem ela, a cópia não abre." else "Digite a senha dessa cópia.")
+        OutlinedTextField(value=password,onValueChange={password=it.take(128)},modifier=Modifier.fillMaxWidth(),label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
+        if(saving)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},modifier=Modifier.fillMaxWidth(),label={Text("Digite a senha de novo")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
+        if(saving&&confirmation.isNotEmpty()&&!password.startsWith(confirmation))GestureHint("As duas senhas estão diferentes.")
+        if(!saving&&!portable){
+            AccessibleCheckbox("Recuperar registros faltantes",recoverMissing,!busy,{recoverMissing=it})
+            if(recoverMissing)MagicGuidance("Traz de volta o que foi apagado. Nada do que existe hoje será trocado.",details="Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
+        }
+        Button(modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),enabled=!busy&&password.length>=12&&(!saving||password==confirmation),onClick={
             val uri=destination?:return@Button
-            val export=exporting
+            val export=saving
             val portableMode=portable
             val recovery=!export&&!portableMode&&recoverMissing
             val pass=password.toCharArray()
@@ -108,15 +118,16 @@ import java.io.ByteArrayOutputStream
                         }
                         if(portableMode)message="Preferências portáteis conferidas: $count registros. Reabra o aplicativo para carregar as opções ausentes. Nenhuma sessão ou ranking foi reativado."
                         else{
-                            onRestored();message=if(recovery)"Recuperação concluída: $count perfis conferidos, sem substituir dados existentes." else "Importados "+count+" perfis, sem substituir os existentes."
+                            message=if(recovery)"Recuperação concluída: $count perfis conferidos, sem substituir dados existentes." else "Importados "+count+" perfis, sem substituir os existentes."
                         }
                     }
+                    exporting=null;portable=false // Done: back to the first question. After a refusal the same choice stays open.
                 }catch(e:CancellationException){throw e}catch(_:Exception){
                     message=if(export)"Exportação não confirmada. Confira o arquivo de destino." else "Importação recusada: contexto, senha, integridade, versão ou conflito."
                 }finally{pass.fill('\u0000');busy=false}
             }
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(exporting)"Exportar backup protegido" else if(portable)"Importar preferências ausentes" else if(recoverMissing)"Recuperar registros faltantes" else "Importar perfis sem sobrescrever")}
-        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=!busy,onClick={destination=null;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar backup")}
+        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(saving)"Guardar a cópia" else if(portable)"Trazer os ajustes" else "Trazer os perfis")}
+        OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy,onClick={destination=null;exporting=null;portable=false;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
     }
     NoticeText(message,revision=messageNotice.revision,persistent=destination!=null||busy)
 }

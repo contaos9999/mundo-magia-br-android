@@ -24,6 +24,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.unit.dp
@@ -51,7 +53,7 @@ private val Red = Color(0xFFD9606A)
 private val Ink = Color(0xFF14243B)
 
 /** Coordinates go from -50 to 50 around the centre of the picture. */
-private class Pen(val scope: DrawScope, val center: Offset, val unit: Float) {
+internal class Pen(val scope: DrawScope, val center: Offset, val unit: Float) {
     fun at(x: Float, y: Float) = Offset(center.x + x * unit, center.y + y * unit)
     fun line(color: Color, x1: Float, y1: Float, x2: Float, y2: Float, width: Float = 3f) =
         scope.drawLine(color, at(x1, y1), at(x2, y2), width * unit, StrokeCap.Round)
@@ -310,12 +312,13 @@ internal fun PictureTile(picture: AdventurePicture, modifier: Modifier = Modifie
 
 /** One choice: a drawing, its name and the whole card as the button. */
 @Composable
-internal fun PictureCard(title: String, onClick: () -> Unit, enabled: Boolean = true, note: String? = null, highlighted: Boolean = false, action: String? = null, picture: @Composable () -> Unit) {
+internal fun PictureCard(title: String, onClick: () -> Unit, enabled: Boolean = true, note: String? = null, highlighted: Boolean = false, action: String? = null, chosen: Boolean? = null, picture: @Composable () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else .5f).clip(shape)
         .background(Brush.verticalGradient(if (highlighted) listOf(Color(0xFF6A5420), Color(0xFF2B2A3C)) else listOf(Color(0xFF1B2F5C), Color(0xFF0A1730))))
         .border(if (highlighted) 2.dp else 1.dp, if (highlighted) Gold else Color(0xFFB89A58), shape)
-        .clickable(enabled = enabled, role = Role.Button, onClickLabel = action, onClick = onClick)
+        .clickable(enabled = enabled, role = if (chosen == null) Role.Button else Role.RadioButton, onClickLabel = action, onClick = onClick)
+        .then(if (chosen == null) Modifier else Modifier.semantics { selected = chosen })
         .padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         picture()
         Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center)

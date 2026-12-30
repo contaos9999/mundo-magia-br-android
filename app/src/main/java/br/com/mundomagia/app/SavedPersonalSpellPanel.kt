@@ -89,6 +89,6 @@ import kotlin.math.*
             TextButton(onClick = { clear(); status = "Prática encerrada." }) { Text("Cancelar prática") }
         }
     }
-    effect?.let{result->MagicPersonalEffectPreview(result,preview=false)}
+    effect?.let{result->MagicPersonalEffectPreview(result)}
     NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Sessão virtual iniciada.")
 }

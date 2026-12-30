@@ -174,7 +174,8 @@ internal fun MagicRoomSurface(
         modifier = Modifier.fillMaxWidth()
             .bringIntoViewRequester(requester)
             .onGloballyPositioned { positioned = true },
-        shape = RoundedCornerShape(16.dp),
+        // Without a border, rounded corners would only cut the last button.
+        shape = if (framed) RoundedCornerShape(16.dp) else androidx.compose.ui.graphics.RectangleShape,
         color = if (framed) MaterialTheme.colorScheme.surface else Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = if (framed) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
