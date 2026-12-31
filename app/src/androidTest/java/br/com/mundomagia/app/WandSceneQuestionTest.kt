@@ -46,6 +46,7 @@ class WandSceneQuestionTest {
         listOf(ResidentialStep("light.mmb_question", true)), SceneWindow(0, 1439, "UTC"), "lumos", UUID.randomUUID().toString(), 1, profile)
     private var original: Set<String>? = null
     private lateinit var binding: WandBinding
+    private var probedAt = 0L
 
     @Before fun prepare() {
         original = definitions.getStringSet("definitions", null)?.toSet()
@@ -57,7 +58,7 @@ class WandSceneQuestionTest {
             assertTrue(lab.grant(lab.connectionToken, authority.securityContext()))
             lab.subscribe(); lab.onSubscribed(link, true)
             lab.onNotification(link, byteArrayOf(0, 1, 2))
-            lab.ledProbe(); lab.onWritten(link, true); lab.setLedObserved(true)
+            probedAt = SystemClock.elapsedRealtime(); lab.ledProbe(); lab.onWritten(link, true); lab.setLedObserved(true)
         }
     }
 
@@ -87,7 +88,8 @@ class WandSceneQuestionTest {
             if (it == LabGesture.UP) feature.feature else ImuFeature(List(96) { -.9 })
         }, calibration)
         val attempt = compose.runOnUiThread { checkNotNull(lab.openGestureSession(binding, model, null)) }
-        while (SystemClock.elapsedRealtime() <= feature.lastPacketAt) SystemClock.sleep(20)
+        // Two lights of the wand are at least 2.5 seconds apart; a fast phone would arrive before that.
+        while (SystemClock.elapsedRealtime() <= maxOf(feature.lastPacketAt, probedAt + 2_600)) SystemClock.sleep(20)
         compose.runOnUiThread {
             assertEquals(LabGesture.UP, attempt.imu(feature, model, SystemClock.elapsedRealtime()))
             assertEquals("lumos", lab.finishOfficialGesture(attempt, binding, model.version) {})
@@ -102,7 +104,7 @@ class WandSceneQuestionTest {
         castLumos()
         compose.waitUntil(10_000) { exists(hasText("Tem certeza?")) }
         // The answer light is still on its way to the wand: the tap waits for it instead of being refused.
-        compose.runOnUiThread { assertTrue(lab.busy) }
+        compose.runOnUiThread { assertTrue("a luz da resposta foi pedida", lab.busy) }
         compose.onNodeWithText("Sim, fazer a magia").performClick()
         compose.runOnUiThread { assertFalse(lab.sceneRunning) }
         compose.runOnUiThread { while (lab.busy) lab.onWritten(link, true) }
