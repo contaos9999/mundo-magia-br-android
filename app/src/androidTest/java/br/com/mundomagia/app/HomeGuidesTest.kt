@@ -109,7 +109,10 @@ class HomeGuidesTest {
         type("Endereço (https)", "https://192.168.1.8"); type("Nome do aparelho", "light.sala")
         journey.click("Juntar à cena"); journey.click("Continuar")
         wait(hasText("Passo 3 de 5")); compose.onAllNodesWithText("Uma hora depois").onFirst().performScrollTo().performClick()
-        journey.click("Continuar"); wait(hasText("Passo 4 de 5")); journey.click("Continuar")
+        journey.click("Continuar"); wait(hasText("Passo 4 de 5"))
+        // A scene that lights a lamp only offers the spells that light it.
+        wait(hasText("Lumos", substring = true)); assertFalse(exists(hasText("Nox", substring = true)))
+        journey.click("Continuar")
         wait(hasText(HomeSentences.scene(listOf(ResidentialStep("light.sala", true)), null, "09:00", "22:00")))
         type("Nome da cena", "Hora do conto")
         compose.waitUntil(20_000) { !exists(hasText("Não dá para mudar a cena agora.")) }
@@ -126,6 +129,17 @@ class HomeGuidesTest {
         journey.click("Apagar esta cena"); answer("Sim, apagar")
         journey.acknowledge("Cena apagada. Se havia um horário marcado, ele foi cancelado.")
         assertTrue(scenes.getStringSet("definitions", null).isNullOrEmpty())
+    }
+
+    @Test fun everyEndOfAMarkedHourIsSaidInPlainWords() {
+        val records = listOf("Última ocorrência: estado confirmado.", "Ocorrência não confirmada; programação revogada, sem repetição.",
+            "Falha; programação revogada, sem repetição.", "Autorização expirada ou relógio/reinício detectado.",
+            "Cena ausente ou inválida; programação revogada.", "Programação inválida; autorização removida.")
+        for (record in records) {
+            val said = scheduleWords(record)
+            assertNotEquals(record, said)
+            assertFalse(said, said.contains("programação") || said.contains("Ocorrência") || said.contains("autorização"))
+        }
     }
 
     @Test fun anHourIsMarkedInStepsAndStillAsksAnAdult() {

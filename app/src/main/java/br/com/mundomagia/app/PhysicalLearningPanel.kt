@@ -59,6 +59,9 @@ import java.util.Locale
         }
     }
     var busy by remember{mutableStateOf(false)}
+    fun keepExamples(taught:List<PhysicalExample>,checked:List<PhysicalExample>) {
+        if (training.isEmpty() && validation.isEmpty()) { training = taught; validation = checked }
+    }
     val messageNotice=remember{NoticeState("Modelo físico experimental, somente diagnóstico.") };var message by messageNotice
     var recognizedOfficialId by remember(connection){mutableStateOf<String?>(null)}
     var recognizedGeneration by remember(connection){mutableStateOf<Int?>(null)}
@@ -72,11 +75,13 @@ import java.util.Locale
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            message = "Armazenamento de aprendizado protegido indisponível."
+            message = "Não consegui abrir o que a varinha já aprendeu. Volte ao menu e entre de novo."
         }
     }
     DisposableEffect(connection) { onDispose { closeGesture(); if(lab.connectionToken == connection) lab.discardExample() } }
-    LaunchedEffect(stopEpoch, lab.authorized, lab.subscribed, selected?.id, connection) {
+    // The session ends and opens again after a house scene; what was taught on this same connection stays.
+    LaunchedEffect(lab.authorized) { closeGesture(); calibrating = false }
+    LaunchedEffect(stopEpoch, lab.subscribed, selected?.id, connection) {
         closeGesture()
         calibration = null
         calibrating = false
@@ -339,10 +344,13 @@ import java.util.Locale
                 }
             }
             if (lab.gestureLinkActive(selected.id, connection)) {
-                if(next!=null){model=next;message="Modelo diagnóstico aceito pela validação local."}
-                else message="Modelo recusado: evidência insuficiente ou degradação."
+                if(next!=null){model=next;message="Pronto! A varinha aprendeu os seus movimentos."}
+                else{keepExamples(tr,va);message="A varinha ainda não aprendeu. Seus exemplos continuam aqui: ensine mais alguns e tente de novo."}
             }
-        }catch(e:CancellationException){throw e}catch(_:Exception){message="Falha de armazenamento seguro."}finally{busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){
+            if (lab.gestureLinkActive(selected.id, connection)) keepExamples(tr,va)
+            message="Não deu para guardar. Tente de novo."
+        }finally{busy=false}}
     }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Treinar, validar e salvar modelo")}
     OutlinedButton(enabled=canCapture&&!lab.capturing,onClick={
         val authorize=lab.modelWriteGate(selected.id,connection) ?: return@OutlinedButton
@@ -356,7 +364,7 @@ import java.util.Locale
                 }
                 if(lab.gestureLinkActive(selected.id,connection)){model=restored;message="Modelo revertido."}
             } catch(e:CancellationException){throw e}
-            catch(_:Exception){message="Reversão indisponível."}
+            catch(_:Exception){message="Não há um aprendizado anterior para voltar."}
             finally{busy=false}
         }
     }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Reverter modelo físico")}
@@ -442,5 +450,5 @@ import java.util.Locale
     NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing)
     if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
         recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
-    if(duelSubmit==null)ResidentialScenePanel(lab.authority,stopEpoch,lab::revoke,lab,binding)
+    if(duelSubmit==null)ResidentialScenePanel(lab.authority,stopEpoch,lab::revoke,lab,binding,speech)
 }

@@ -144,7 +144,7 @@ class BleLab internal constructor(private val context: Context,private val autho
         stopScan()
         if(retry && contextLive() && allowed() && adapter?.isEnabled == true) {
             scanning=true
-            state="Android não registrou a busca (2). Nova tentativa única em 5 segundos."
+            state="O celular não começou a busca. Tento de novo em 5 segundos."
             val task=Runnable { retryTask=null; scanning=false; beginScan() }
             retryTask=task; main.postDelayed(task,5000)
         } else {
@@ -157,21 +157,21 @@ class BleLab internal constructor(private val context: Context,private val autho
         scanAuthorized(authority.securityContext())
     }
     internal fun scanAuthorized(security:SecurityContext?) {
-        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth indisponível";return}
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="A busca não começou. Tente de novo.";return}
         if(scanning) return
         val now=android.os.SystemClock.elapsedRealtime()
         if(!scanGuard.begin(now)){state="Aguarde alguns segundos antes de buscar novamente.";return}
         disconnect(); devices.clear(); seen.clear(); inventory=emptyList();lastScanError=null;lastGattStatus=null
-        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth revogado";return}
+        if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="A busca parou. Toque em buscar de novo.";return}
         searchContext=security;beginScan();watch()
     }
     private fun beginScan() {
-        if(!contextLive()){state="Contexto Bluetooth revogado";return}
+        if(!contextLive()){state="A busca parou. Toque em buscar de novo.";return}
         if(!allowed()){state="Um adulto precisa permitir Dispositivos próximos nas configurações do celular.";return}
         try {
             if(adapter?.isEnabled != true){state="O Bluetooth está desligado. Peça a um adulto para ligar.";return}
             val s=adapter?.bluetoothLeScanner
-            if(s==null){state="Scanner BLE indisponível; desligue e reative o Bluetooth.";return}
+            if(s==null){state="O Bluetooth não respondeu. Desligue e ligue o Bluetooth do celular.";return}
             val callback=object: ScanCallback(){
                 override fun onScanResult(callbackType:Int,result:ScanResult){main.post{
                     if(activeCallback!==this || !allowed() || !contextLive())return@post
@@ -182,19 +182,19 @@ class BleLab internal constructor(private val context: Context,private val autho
                             known.name=NearbyDevices.better(known.name,announced)
                             known.rssi=result.rssi
                         }
-                    } catch(_:SecurityException){stopScan();state="Permissão Bluetooth revogada"}
+                    } catch(_:SecurityException){stopScan();state="A permissão de Dispositivos próximos foi desligada. Um adulto pode ligar nas configurações do celular."}
                 }}
                 override fun onScanFailed(errorCode:Int){main.post{failScan(this,errorCode)}}
             }
             scanner=s;activeCallback=callback;scanning=true
             state="Procurando aparelhos por perto..."
             val settings=ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-            if(!contextLive()||!allowed()){stopScan();state="Contexto Bluetooth revogado";return}
+            if(!contextLive()||!allowed()){stopScan();state="A busca parou. Toque em buscar de novo.";return}
             s.startScan(null,settings,callback)
             val task=Runnable{if(activeCallback===callback){stopScan();state=if(devices.isEmpty())"Não achei nenhum aparelho. Veja se a varinha está carregada e bem perto." else "Procura terminada."}}
             scanTimeout=task;main.postDelayed(task,12000)
-        } catch(_:SecurityException){stopScan();state="Permissão Bluetooth revogada"}
-          catch(_:IllegalStateException){stopScan();state="Bluetooth indisponível; desligue e reative."}
+        } catch(_:SecurityException){stopScan();state="A permissão de Dispositivos próximos foi desligada. Um adulto pode ligar nas configurações do celular."}
+          catch(_:IllegalStateException){stopScan();state="O Bluetooth não respondeu. Desligue e ligue o Bluetooth do celular."}
     }
     private fun stopScan(){
         retryTask?.let(main::removeCallbacks);retryTask=null

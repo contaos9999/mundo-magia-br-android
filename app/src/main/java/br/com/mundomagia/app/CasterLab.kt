@@ -491,7 +491,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         val ticket=operationSlot.begin(link,type)?:return false
         busy=true; passive=false; status=message
         val ok=try { centralTarget?.let{authority.dispatchForContext(centralGrant,ProtectedScope.CASTER_LAB,it,centralContext){transportLive()&&operation()}}==true } catch(_:SecurityException){false} catch(_:IllegalStateException){false}
-        if(!ok){clearPending(); fail(); status="Operação recusada";return false}
+        // The phone refused before anything left: the line is kept, and only a line that stays stuck is replaced.
+        if(!ok){clearPending();stalled("O celular não enviou agora; toque de novo");return false}
         pending=Runnable {if(operationSlot.expire(ticket)){clearPending();fail();status="Tempo excedido; o comando não será repetido"}}
         main.postDelayed(pending!!,5000)
         return true

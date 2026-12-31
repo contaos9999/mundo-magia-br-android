@@ -678,6 +678,28 @@ class MainNavigationTest {
         }finally{runBlocking{store.save(initial)}}
     }
 
+    /** A new activity would end the connection of the wand. */
+    @Test fun darkModeAndLetterSizeKeepTheSameScreenAndTheWand(){
+        fun shell(command:String)=android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)).bufferedReader().use{it.readText().trim()}
+        val first=compose.activity
+        val scale=shell("settings get system font_scale")
+        val night=shell("cmd uimode night").substringAfter(": ","auto")
+        fun dark()=first.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK==android.content.res.Configuration.UI_MODE_NIGHT_YES
+        try{
+            val before=dark()
+            shell("cmd uimode night "+if(before)"no" else "yes")
+            compose.waitUntil(20000){dark()!=before}
+            shell("settings put system font_scale 1.15")
+            compose.waitUntil(20000){first.resources.configuration.fontScale==1.15f}
+            compose.waitForIdle()
+            compose.activityRule.scenario.onActivity{assertSame(first,it);assertFalse(it.isDestroyed)}
+        }finally{
+            shell("cmd uimode night "+night)
+            shell(if(scale.toFloatOrNull()==null)"settings delete system font_scale" else "settings put system font_scale "+scale)
+        }
+    }
+
     @Test fun switchingProfileRevokesPersistedScheduleBeforeAnotherProfileCanUseIt(){
         val ctx=compose.activity.applicationContext
         val db=LocalDatabase.get(ctx)
@@ -715,6 +737,11 @@ class MainNavigationTest {
             authority.revokeAll()
             val id=checkNotNull(records.getString("id",null))
             assertTrue(vault.configured())
+            // Opening the app again with the same profile keeps the marked hour.
+            compose.activityRule.scenario.recreate()
+            compose.waitUntil(20000){compose.onAllNodes(hasText("Ativo: "+firstName)).fetchSemanticsNodes().size==1}
+            assertTrue(vault.configured())
+            checkNotNull(vault.read(id)).secret.fill('\u0000')
             choose(secondName)
             compose.waitUntil(5000){!vault.configured()}
             assertNull(vault.read(id))

@@ -2,6 +2,8 @@
 
 > A revisão Gesture First de 06/12/2026 está em [Gesture First](GESTURE_FIRST.md). Este documento preserva os critérios e registros da baseline 1.2.
 
+> **O aplicativo não usa mais PIN.** Onde os casos abaixo pedem PIN, vale o que está em [Varinha e proteção](VARINHA_E_PROTECAO.md): a digital ou o bloqueio de tela do celular só na chave da casa e no pareamento, na sala pela internet e no limite de volume; nas outras ações, um toque de confirmação. O caso B01 não se aplica.
+
 **Decisão do titular:** não solicitar instalações/testes manuais intermediários. Manter todos os casos físicos pendentes até entregar um único APK cumulativo com as funcionalidades independentes desenvolvidas e CI verde. Os testes automatizados devem ser executados durante todo o desenvolvimento. A campanha final deve registrar HEAD, SHA-256 do APK, versão Android, modelo de aparelho, versão de firmware (quando disponível), resultado observado PASS/FAIL/NÃO EXECUTADO, mensagens e evidências opt-in sanitizadas. Sem MAC, número de série, senhas, áudio bruto ou dados pessoais. Nenhum caso desta lista é aprovado por sua mera inclusão.
 
 ## A. Instalação, interface, acessibilidade, ciclo de vida

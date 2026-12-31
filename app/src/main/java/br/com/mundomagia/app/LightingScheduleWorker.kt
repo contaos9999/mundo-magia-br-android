@@ -160,6 +160,14 @@ internal class LightingScheduleVault(private val context:Context){
         val due=plan.due(System.currentTimeMillis(),SystemClock.elapsedRealtime(),boot(context),prefs.getLong("claim",0))?:return@synchronized null
         if(!prefs.saved{putLong("claim",due);putString("status","Ocorrência reservada; estado ainda não confirmado.")})null else due
     }
+    /** The hour marked by [profile] stays; one that belongs to another profile is cancelled.
+     * A record that cannot be read now is left for the worker, which refuses it on its own. */
+    fun keepOnlyFor(profile:String){
+        val id=synchronized(mutex){prefs.getString("id",null)}?:return
+        val record=runCatching{read(id)}.getOrNull()?:return
+        record.secret.fill('\u0000')
+        if(!record.plan.scene.ownedBy(profile))revoke(id)
+    }
     fun report(id:String,message:String)=synchronized(mutex){if(active(id))prefs.saved{putString("status",message)}}
     fun revoke(id:String?=null,message:String="Programação revogada; comando em trânsito pode ter efeito.")=synchronized(mutex){
         if(id!=null&&prefs.getString("id",null)!=id)return@synchronized

@@ -54,7 +54,7 @@ class Phase02CentralContractTest {
                 for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),live.copy(generation=-1),live.copy(profileId="other"))){
                     lab.scanAuthorized(bad)
                     assertFalse(lab.scanning);assertTrue(lab.devices.isEmpty())
-                    assertEquals("Contexto Bluetooth indisponível",lab.state)
+                    assertEquals("A busca não começou. Tente de novo.",lab.state)
                     assertFalse(lab.caster.grant(lab.caster.connectionToken,bad))
                 }
                 a.revokeAll()
