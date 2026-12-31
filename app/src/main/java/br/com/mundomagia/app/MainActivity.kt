@@ -62,6 +62,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var pendingReport: String? by mutableStateOf(null)
     private var pendingReportUri:android.net.Uri? by mutableStateOf(null)
     private var diagnosticWriting by mutableStateOf(false)
+    private var closings by mutableStateOf<List<AppClosing>>(emptyList())
     private val exportDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")){uri->
         if(uri==null||pendingReport==null){
             pendingReport=null;pendingReportUri=null;exportStatus="Exportação cancelada"
@@ -430,8 +431,10 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                                             }
                                             "diagnostics" -> {
                                         MagicGuidance("Guarde um relatório para pedir ajuda.",details="Você escolhe onde guardar e confirma antes. Nada é enviado pela internet.")
+                                        LaunchedEffect(Unit){closings=withContext(Dispatchers.IO){CrashNotes.read(applicationContext)}}
+                                        AppClosingsCard(closings)
                                         MMBRSectionCard("O que vai no relatório"){
-                                            Text("Vai: versão do Android e do aplicativo e, da última conexão com a varinha, a bateria, o firmware e os códigos de falha.")
+                                            Text("Vai: versão do Android e do aplicativo e, da última conexão com a varinha, a bateria, o firmware e os códigos de falha. Se o aplicativo fechou sozinho, vai também o motivo.")
                                             Text("Não vai: nomes, endereço do aparelho, senhas ou movimentos.")
                                         }
                                         Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text("Guardar o relatório")}
@@ -530,7 +533,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
         // Without a live link, the last reading is what can help.
         val last = lab.lastSeen.takeIf { c.kind == null }
         val report = DiagnosticReport.create(mode, Build.VERSION.SDK_INT, c.kind ?: last?.kind, c.subscribed, c.batteryPercent ?: last?.battery,
-            last?.firmware ?: c.firmware, lab.lastScanError, lab.lastGattStatus)
+            last?.firmware ?: c.firmware, lab.lastScanError, lab.lastGattStatus, closings = closings)
         return DiagnosticEnvelope.encodeAuthorized(report, protectedSessions, protectedSessions.securityContext())
     }
 

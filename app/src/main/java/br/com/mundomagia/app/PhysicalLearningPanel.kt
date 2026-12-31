@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.*
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.Locale
+import java.util.UUID
 
 @Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab,
     duelTurn:Int?=null,duelSubmit:((PhysicalGestureIntent,Int)->Boolean)?=null){
@@ -37,6 +38,7 @@ import java.util.Locale
     var sequence by remember(connection, selected?.id) { mutableStateOf<GestureSpellSession?>(null) }
     var takingPart by remember(connection) { mutableStateOf(false) }
     var parts by remember(connection) { mutableIntStateOf(0) }
+    var done by remember(connection) { mutableStateOf<List<LabGesture>>(emptyList()) }
     var capturedTurn by remember(connection) { mutableStateOf<Int?>(null) }
     var personalMode by remember(selected?.id) { mutableStateOf(false) }
     var personalSpells by remember(selected?.id) { mutableStateOf<List<PersonalSpell>?>(null) }
@@ -45,6 +47,7 @@ import java.util.Locale
         sequence = null
         capturedTurn = null
         parts = 0
+        done = emptyList()
         if (takingPart && lab.connectionToken == connection) lab.discardExample()
         takingPart = false
     }
@@ -410,6 +413,7 @@ import java.util.Locale
             } else null
             if (gesture != null) {
                 parts++
+                done = done + gesture
                 message = "Movimento reconhecido: " + gesture.ptName() + "."
             } else {
                 closeGesture()
@@ -439,10 +443,17 @@ import java.util.Locale
             }
             val spell = if (personalMode) null else id?.let(SpellBook::byId)
             val name = if (personalMode) personalSpells?.singleOrNull { it.id == id }?.name else spell?.name
+            val right = done
             closeGesture()
             message = if (name == null) "Sequência incompleta ou desconhecida." else "Identificação local: " + name + "."
             if (name != null && original != null && lab.gestureLinkContext(profileId, connection) == original) {
                 if(personalMode)speech.speakAuthorized(name, original)
+                // A duel has its own medals; here the wand earns the same stars as the finger.
+                if(duelSubmit==null)scope.launch {
+                    val kept = try { ProfileSnapshots.recordWandAuthorized(LocalDatabase.get(context), right, UUID.randomUUID().toString(), lab.authority, original) }
+                        catch (e: CancellationException) { throw e } catch (_: Exception) { false }
+                    message += if (kept) " Contou para as suas estrelas!" else " Não consegui guardar este treino."
+                }
             }
         } }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }

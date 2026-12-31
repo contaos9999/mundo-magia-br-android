@@ -54,6 +54,21 @@ object ProfileSnapshots{
             }
         }catch(_:android.database.sqlite.SQLiteConstraintException){false}
     }
+    /** What the real wand did right counts like the drawing on the screen: one line for each recognized movement. */
+    internal suspend fun recordWandAuthorized(db:LocalDatabase,gestures:List<LabGesture>,attemptId:String,
+        authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean {
+        val profile=context?.profileId?:return false
+        if(gestures.isEmpty()||gestures.size>3)return false
+        return try {
+            mutate(db,profile,authority,context){
+                val time=System.currentTimeMillis()
+                gestures.forEachIndexed{index,gesture->
+                    val id=java.util.UUID.nameUUIDFromBytes(("wand:"+attemptId+":"+index).toByteArray(Charsets.UTF_8)).toString()
+                    db.dao().recordAttempt(PracticeRow(id,profile,gesture.id,true,false,time))
+                }
+            }
+        }catch(_:android.database.sqlite.SQLiteConstraintException){false}
+    }
     suspend fun favoriteAuthorized(db:LocalDatabase,row:FavoriteRow,remove:Boolean,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         if(!Catalogue62Migration.validStoredId(row.spellId)||(!remove&&Catalogue62Migration.state(row.spellId)!=Catalogue62Migration.State.ACTIVE))false
         else mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
