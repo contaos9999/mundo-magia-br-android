@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import android.app.Presentation
 import android.content.Context
 import android.hardware.display.DisplayManager
@@ -13,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.*
 
 internal class ExternalDisplayPolicyGate(private val authority:ProtectedSessionAuthority,
@@ -77,21 +75,21 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
         resultLabel?.text=magicDuelOutcome(s.outcome)?:context.getString(R.string.tv_turn,s.turn)
     }
 }
-@Composable fun DuelExternalDisplay(state:DuelState?,stopEpoch:Int,activity:androidx.activity.ComponentActivity,authority:ProtectedSessionAuthority,vault:ParentPinVault){
+@Composable fun DuelExternalDisplay(state:DuelState?,stopEpoch:Int,activity:androidx.activity.ComponentActivity,authority:ProtectedSessionAuthority){
     val context=LocalContext.current
     val manager=remember(context){context.getSystemService(DisplayManager::class.java)}
     var displays by remember{mutableStateOf<List<Display>>(emptyList())}
     var screen by remember{mutableStateOf<DuelPresentation?>(null)}
     val messageNotice=remember{NoticeState("Nenhuma tela externa selecionada.")};var message by messageNotice
     val scope=rememberCoroutineScope()
-    var pin by remember{mutableStateOf("")}
+    
     var busy by remember{mutableStateOf(false)}
     var attempt by remember{mutableIntStateOf(0)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var displayGate by remember{mutableStateOf<ExternalDisplayPolicyGate?>(null)}
     val latest by rememberUpdatedState(state)
     fun allowed()=screen?.display?.let{displayGate?.allowed(it.displayId,it.isValid)==true}==true
-    fun close(){attempt++;val p=screen;screen=null;val old=grant;grant=null;displayGate=null;pin="";p?.dismiss();authority.revoke(old)}
+    fun close(){attempt++;val p=screen;screen=null;val old=grant;grant=null;displayGate=null;p?.dismiss();authority.revoke(old)}
     DisposableEffect(manager){
         val listener=object:DisplayManager.DisplayListener{
             override fun onDisplayAdded(id:Int){displays=manager?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)?.toList().orEmpty()}
@@ -111,18 +109,16 @@ private class DuelPresentation(context:Context,display:Display):Presentation(con
     MagicGuidance("Veja o duelo em uma tela grande.",details="Conecte primeiro uma tela compatível pelo sistema. A saída é somente leitura e não envia nomes, perfis ou credenciais. Não é um receptor universal de Smart TV.")
     if(displays.isEmpty())MagicGuidance("Não achei outra tela. Peça ajuda a um adulto para ligar uma.",details="Nenhuma tela compatível encontrada. Conecte uma tela pelo Android e volte a esta arena.")
     LaunchedEffect(screen){while(screen!=null){if(!allowed()){close();break};delay(50)}}
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável para a tela")},enabled=!busy&&screen==null,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape,modifier=androidx.compose.ui.Modifier.fillMaxWidth())
-    MMBROptionGrid(displays.withIndex().toList()) { (i,display) -> OutlinedButton(enabled=!busy&&screen==null&&state!=null&&pin.length==6,onClick={
-        val pass=pin.toCharArray();pin="";busy=true;val ticket=++attempt;val security=authority.securityContext();val expected=security.generation;val destination=protectedActionTarget("external-display",display.displayId.toString())
+    MMBROptionGrid(displays.withIndex().toList()) { (i,display) -> OutlinedButton(enabled=!busy&&screen==null&&state!=null,onClick={
+        busy=true;val ticket=++attempt;val security=authority.securityContext();val expected=security.generation;val destination=protectedActionTarget("external-display",display.displayId.toString())
         scope.launch{try{
-            val verified=withContext(Dispatchers.IO){vault.verify(pass)}
             if(ticket!=attempt||latest==null||!display.isValid||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY)return@launch
-            val issued=authority.issue(expected,ProtectedScope.TV_EXTERNAL_DISPLAY,destination,verified,true)?:run{message="Não deu certo. Confira o PIN.";return@launch}
+            val issued=authority.issue(expected,ProtectedScope.TV_EXTERNAL_DISPLAY,destination,true)?:run{message="Não deu certo. Tente de novo.";return@launch}
             grant=issued;val gate=ExternalDisplayPolicyGate(authority,issued,security,display.displayId);displayGate=gate
             val p=DuelPresentation(context,display);screen=p;p.setOnDismissListener{if(screen===p)close()}
             if(!gate.open(display.displayId,display.isValid){p.show();true}){close();return@launch}
             message="Saída aberta na tela externa."
-        }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Não foi possível abrir a tela externa."}finally{pass.fill('\u0000');busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Não foi possível abrir a tela externa."}finally{busy=false}}
     }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Transmitir para tela "+(i+1))}
     }
     OutlinedButton(onClick={close();message="Saída encerrada; jogo permanece no celular."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Encerrar transmissão")}

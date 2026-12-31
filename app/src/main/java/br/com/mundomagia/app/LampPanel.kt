@@ -18,9 +18,9 @@ private enum class Lamp(val title: String, val note: String, val drawing: HomeDr
     PHONE("Matter neste celular", "Experimental", HomeDrawing.NEW_LAMP),
 }
 
-/** One question joins the five lamp entries. Every way keeps its own page, PIN and confirmation. */
+/** One question joins the five lamp entries. Every way keeps its own page and confirmation. */
 @Composable
-internal fun LampPanel(access: NativeHomeLightAccess?, vault: ParentPinVault, stopEpoch: Int, onStopAll: () -> Unit, authority: ProtectedSessionAuthority, onScenes: () -> Unit) {
+internal fun LampPanel(access: NativeHomeLightAccess?, stopEpoch: Int, onStopAll: () -> Unit, authority: ProtectedSessionAuthority, onScenes: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val lamp = Lamp.entries.firstOrNull { it.name == chosen }
     if (lamp == null || lamp == Lamp.OTHER) {
@@ -31,13 +31,13 @@ internal fun LampPanel(access: NativeHomeLightAccess?, vault: ParentPinVault, st
             PictureCard(item.title, { onStopAll(); chosen = item.name }, note = item.note) { HomePicture(item.drawing) }
         }
     } else when (lamp) {
-        Lamp.GOOGLE -> NativeHomeLightPanel(access, vault, stopEpoch, onStopAll, authority)
-        Lamp.NEW -> MatterCommissionPanel(vault, stopEpoch, onStopAll, authority)
-        Lamp.ASSISTANT -> HomeIntegrationPanel(vault, stopEpoch, authority, onStopAll)
-        Lamp.CONTROLLER -> IndependentMatterPanel(vault, stopEpoch, onStopAll, authority)
-        Lamp.PHONE -> EmbeddedMatterPanel(vault, authority, stopEpoch, onStopAll)
+        Lamp.GOOGLE -> NativeHomeLightPanel(access, stopEpoch, onStopAll, authority)
+        Lamp.NEW -> MatterCommissionPanel(stopEpoch, onStopAll, authority)
+        Lamp.ASSISTANT -> HomeIntegrationPanel(stopEpoch, authority, onStopAll)
+        Lamp.CONTROLLER -> IndependentMatterPanel(stopEpoch, onStopAll, authority)
+        Lamp.PHONE -> EmbeddedMatterPanel(authority, stopEpoch, onStopAll)
         else -> {
-            MagicGuidance("A Hue acende com uma cena mágica.", details = "Na cena, escolha Philips Hue e informe o endereço da caixinha branca, a chave e o certificado dela. Cada uso pede o PIN.")
+            MagicGuidance("A Hue acende com uma cena mágica.", details = "Na cena, escolha Philips Hue e informe o endereço da caixinha branca, a chave e o certificado dela. Cada uso pede uma confirmação.")
             HomePicture(HomeDrawing.BRIDGE, Modifier.fillMaxWidth().height(130.dp))
             Button(onClick = onScenes, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ir para Cenas mágicas") }
         }

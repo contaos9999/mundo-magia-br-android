@@ -36,8 +36,8 @@ class PhysicalGestureHandoffTest {
             return assertNotNull(session.finishPhysical(now)).also{assertEquals("lumos",it.spellId);assertNull(session.finishPhysical(now))}
         }
         fun handoff(intent:PhysicalGestureIntent,scene:ResidentialScene=this.scene,connection:Long=this.connection,
-            binding:String=this.binding,version:Int=this.version,pin:Boolean=true,confirmed:Boolean=true,wall:Long=this.wall)=
-            authority.handoffPhysicalScene(intent,scene,"",connection,binding,version,pin,confirmed,wall)
+            binding:String=this.binding,version:Int=this.version,confirmed:Boolean=true,wall:Long=this.wall)=
+            authority.handoffPhysicalScene(intent,scene,"",connection,binding,version,confirmed,wall)
     }
 
     @Test fun boundImuSessionRejectsWrongCalibrationAndSameVersionSubstitution(){
@@ -110,7 +110,6 @@ class PhysicalGestureHandoffTest {
 
     @Test fun failedConfirmationConsumesIntentAndNeverReusesIt(){
         for(attempt in listOf<(Fixture,PhysicalGestureIntent)->ProtectedSessionAuthority.Grant?>(
-            {f,i->f.handoff(i,pin=false)},
             {f,i->f.handoff(i,confirmed=false)},
             {f,i->f.handoff(i,connection=f.connection+1)},
             {f,i->f.handoff(i,binding="other")},

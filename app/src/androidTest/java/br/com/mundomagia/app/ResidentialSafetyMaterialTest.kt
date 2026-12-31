@@ -28,7 +28,7 @@ class ResidentialSafetyMaterialTest{
         assertEquals(scene,decoded)
         val port=FixturePort("media_player.tv")
         val grant=ResidentialGrant(decoded,1000)
-        val report=grant.execute(true,true,port,{1001},{wall},{true})
+        val report=grant.execute(true,port,{1001},{wall},{true})
         assertEquals(listOf("light.a","media_player.tv"),port.writes)
         assertEquals(listOf(HomeResult.CONFIRMED,HomeResult.REQUESTED_UNCONFIRMED),report.steps.map{it.result.result})
         assertEquals(1,report.remaining)
@@ -38,7 +38,7 @@ class ResidentialSafetyMaterialTest{
         assertTrue(summary.contains("light.a: estado confirmado"))
         assertTrue(summary.contains("media_player.tv: pedido sem confirmação"))
         assertTrue(summary.contains("Não iniciadas: 1"))
-        assertEquals(3,grant.execute(true,true,port,{1002},{wall},{true}).remaining)
+        assertEquals(3,grant.execute(true,port,{1002},{wall},{true}).remaining)
         assertEquals(2,port.writes.size)
     }
     @Test fun sceneCannotShutdownTvWithoutExplicitConfirmationEvenAfterDisplayGrantEnds(){
@@ -55,7 +55,7 @@ class ResidentialSafetyMaterialTest{
         val g=checkNotNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,target,true,true))
         val live=a.securityContext()
         val port=FixturePort().apply{state["media_player.tv"]=true}
-        fun execute(confirmed:Boolean)=ResidentialGrant(shutdown,1000).executeAuthorized(true,true,port,
+        fun execute(confirmed:Boolean)=ResidentialGrant(shutdown,1000).executeAuthorized(true,port,
             {1001},{wall},a,g,false,"",live,confirmed){true}
         assertEquals(2,execute(false).remaining)
         assertTrue(port.writes.isEmpty())
@@ -74,14 +74,14 @@ class ResidentialSafetyMaterialTest{
         var active=true
         val port=FixturePort(onWrite={active=false})
         val grant=ResidentialGrant(scene,1000)
-        val result=grant.execute(true,true,port,{1001},{wall},{active})
+        val result=grant.execute(true,port,{1001},{wall},{active})
         assertEquals(listOf("light.a"),port.writes)
         assertEquals(2,result.remaining)
         assertEquals(HomeResult.REQUESTED_UNCONFIRMED,result.steps.single().result.result)
         active=true
-        assertEquals(3,grant.execute(true,true,port,{1002},{wall},{active}).remaining)
-        assertEquals(3,ResidentialGrant(scene,1000).execute(false,true,port,{1002},{wall},{true}).remaining)
-        assertEquals(3,ResidentialGrant(scene,1000).execute(true,true,port,{1002},{wall-12*3600000L},{true}).remaining)
+        assertEquals(3,grant.execute(true,port,{1002},{wall},{active}).remaining)
+        assertEquals(3,ResidentialGrant(scene,1000).execute(false,port,{1002},{wall},{true}).remaining)
+        assertEquals(3,ResidentialGrant(scene,1000).execute(true,port,{1002},{wall-12*3600000L},{true}).remaining)
         assertEquals(listOf("light.a"),port.writes)
     }
     @Test fun emergencyStopCoordinatesLiveSceneQueueAndRealPersistedScheduleEvenOnLocalFailure(){
@@ -116,7 +116,7 @@ class ResidentialSafetyMaterialTest{
             })
             val start=android.os.SystemClock.elapsedRealtime()
             val run=ResidentialGrant(scene,start)
-            val report=run.executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,false,"",live){true}
+            val report=run.executeAuthorized(true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,false,"",live){true}
             assertEquals(EmergencyStopCoordinator.Result(false,true),stopped)
             assertEquals(listOf("light.a"),port.writes)
             assertEquals(2,report.remaining)
@@ -124,7 +124,7 @@ class ResidentialSafetyMaterialTest{
             assertFalse(a.allows(grant,scope,target))
             assertFalse(vault.configured());assertNull(vault.read(id))
             assertFalse(vault.occurrenceGate(id,123L){true}.dispatch{fail("Revoked schedule dispatched");true})
-            assertEquals(3,ResidentialGrant(scene,start).executeAuthorized(true,true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,false,"",live){true}.remaining)
+            assertEquals(3,ResidentialGrant(scene,start).executeAuthorized(true,port,android.os.SystemClock::elapsedRealtime,{wall},a,grant,false,"",live){true}.remaining)
             assertEquals(listOf("light.a"),port.writes)
         }finally{
             a.revokeAll();secret.fill('\u0000');vault.revoke()
@@ -148,7 +148,7 @@ class ResidentialSafetyMaterialTest{
             override fun read(step:ResidentialStep):Boolean{calls.add("read");return state[step.resource]?:false}
             override fun write(step:ResidentialStep):Boolean{calls.add("write");state[step.resource]=step.on;return true}
         }
-        fun run(c:SecurityContext?)=ResidentialGrant(scene,1000).executeAuthorized(true,true,port,{1001},{wall},a,g,false,"",c){true}
+        fun run(c:SecurityContext?)=ResidentialGrant(scene,1000).executeAuthorized(true,port,{1001},{wall},a,g,false,"",c){true}
         for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),ctx.copy(generation=-1),ctx.copy(profileId="b"))){
             assertEquals(scene.steps.size,run(bad).remaining)
         }
@@ -168,7 +168,7 @@ class ResidentialSafetyMaterialTest{
         val wrong=checkNotNull(a.issue(a.generation(),ProtectedScope.TV_POWER,bound,true,true))
         val port=FixturePort()
         fun run(g:ProtectedSessionAuthority.Grant?,cert:String,c:SecurityContext?,p:ResidentialPort=port)=
-            ResidentialGrant(scene,1000).executeAuthorized(true,true,p,{1001},{wall},a,g,false,cert,c){true}
+            ResidentialGrant(scene,1000).executeAuthorized(true,p,{1001},{wall},a,g,false,cert,c){true}
         val wrongContext=a.securityContext()
         assertEquals(3,run(wrong,"",wrongContext).remaining)
         assertEquals(3,run(null,"",wrongContext).remaining)
@@ -253,13 +253,13 @@ class ResidentialSafetyMaterialTest{
             val grant=checkNotNull(a.issue(a.generation(),ProtectedScope.RESIDENTIAL_SCENE,target,true,true))
             val live=a.securityContext()
             val runner=ResidentialGrant(stored,1000)
-            val result=runner.executeDelivered(ResidentialAdapterDelivery.forScene(stored,port),true,true,{1001},{wall},
+            val result=runner.executeDelivered(ResidentialAdapterDelivery.forScene(stored,port),true,{1001},{wall},
                 a,grant,false,"",live,active={true})
             assertEquals(0,result.remaining)
             assertEquals(listOf(HomeResult.CONFIRMED,HomeResult.CONFIRMED),result.steps.map{it.result.result})
             assertEquals(listOf("light.a","media_player.tv"),port.writes)
             assertEquals(true,port.state["light.a"]);assertEquals(true,port.state["media_player.tv"])
-            assertEquals(2,runner.executeDelivered(ResidentialAdapterDelivery.forScene(stored,port),true,true,{1002},{wall},
+            assertEquals(2,runner.executeDelivered(ResidentialAdapterDelivery.forScene(stored,port),true,{1002},{wall},
                 a,grant,false,"",live,active={true}).remaining)
             assertEquals(2,port.writes.size)
         }finally{

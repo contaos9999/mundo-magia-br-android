@@ -54,9 +54,9 @@ internal class TvLanSender(private val address:String,private val authority:Prot
             var session:ByteArray?=null
             try{
                 val host=TvWire.privateIp(address)?:error("IP")
-                val listener=ServerSocket();server=listener;if(!permitted()){listener.close();return@Thread};listener.reuseAddress=false;listener.bind(InetSocketAddress(host,45831),1);listener.soTimeout=20000
+                val listener=ServerSocket();server=listener;if(!permitted()){listener.close();return@Thread};listener.reuseAddress=false;listener.bind(InetSocketAddress(host,45831),1);listener.soTimeout=180_000
                 if(!permitted())return@Thread
-                onStatus("Aguardando receptor por até 20 segundos.")
+                onStatus("Aguardando receptor por até 3 minutos.")
                 val socket=listener.accept();peer=socket;listener.close()
                 if(!permitted()||!network.accepts(socket.inetAddress)){onStatus("Sessão encerrada: receptor recusado.");return@Thread}
                 socket.soTimeout=5000

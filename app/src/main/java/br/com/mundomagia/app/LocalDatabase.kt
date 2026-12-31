@@ -30,6 +30,8 @@ data class MiniGameProgressRow(val profileId:String,val kind:String,val rounds:I
 data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val name:String,val normalizedName:String,val firstGesture:String,val secondGesture:String,val effect:String)
 @Entity(tableName="profile_practice_preferences",foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)])
 data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,val modality:String,val sensitivity:String,@ColumnInfo(defaultValue="1") val sound:Boolean=true)
+/** Every saved success of one movement, however old. */
+data class MovementTotal(val gestureId:String,val total:Int)
 @Dao interface LocalDao {
     @Query("SELECT * FROM profile_practice_preferences WHERE profileId=:id") suspend fun practicePreferences(id:String):ProfilePracticeRow?
     @Query("SELECT * FROM profile_practice_preferences ORDER BY profileId") suspend fun allPracticePreferences():List<ProfilePracticeRow>
@@ -70,6 +72,9 @@ data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,v
     @Query("SELECT * FROM school_credits ORDER BY profileId,lessonId") suspend fun allSchoolCredits():List<SchoolCreditRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun recordSchoolCredit(row:SchoolCreditRow)
     @Query("SELECT * FROM practice_attempts ORDER BY id") suspend fun allAttempts():List<PracticeRow>
+    @Query("SELECT * FROM practice_attempts ORDER BY accepted DESC,createdAt DESC,id LIMIT :limit") suspend fun attemptsForBackup(limit:Int):List<PracticeRow>
+    @Query("SELECT * FROM duel_results ORDER BY completedAt DESC,matchId LIMIT :limit") suspend fun duelsForBackup(limit:Int):List<DuelResultRow>
+    @Query("SELECT gestureId,COUNT(*) AS total FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1 GROUP BY gestureId") suspend fun successesByMovement(profileId:String):List<MovementTotal>
     @Query("SELECT * FROM favorites ORDER BY profileId,spellId") suspend fun allFavorites():List<FavoriteRow>
     @Query("SELECT spellId FROM favorites WHERE profileId=:profileId ORDER BY spellId") suspend fun favorites(profileId:String):List<String>
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addFavorite(row:FavoriteRow):Long

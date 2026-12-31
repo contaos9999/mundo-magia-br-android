@@ -42,17 +42,24 @@ internal fun recognizeTouch(profile: String, points: List<Point>, minimum: Doubl
     return TrajectoryRecognizer.recognize(GestureTrace(profile, Source.SIMULATED, points, true), calibration, now, minimum)
 }
 
-/** Saved trainings of the profile, reloaded whenever [attempts] changes. Null while loading or unavailable. */
-@Composable
-internal fun rememberTrainingHistory(db: LocalDatabase, profileId: String, attempts: Int): List<PracticeRow>? {
-    var rows by remember(profileId) { mutableStateOf<List<PracticeRow>?>(null) }
-    LaunchedEffect(profileId, attempts) {
-        try { rows = db.dao().recentPractice(profileId) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-    }
-    return rows
+/** The latest trainings guide the professor; the stars count every success, however old. */
+internal class TrainingHistory(val recent: List<PracticeRow>, private val totals: Map<String, Int>, val failed: Boolean = false) {
+    fun successesOf(gesture: LabGesture) = totals[gesture.id] ?: 0
 }
 
-private fun List<PracticeRow>.successesOf(gesture: LabGesture) = count { it.accepted && it.gestureId == gesture.id }
+/** Saved trainings of the profile, reloaded whenever [attempts] changes. Null while loading. */
+@Composable
+internal fun rememberTrainingHistory(db: LocalDatabase, profileId: String, attempts: Int): TrainingHistory? {
+    var history by remember(profileId) { mutableStateOf<TrainingHistory?>(null) }
+    LaunchedEffect(profileId, attempts) {
+        try { history = TrainingHistory(db.dao().recentPractice(profileId), db.dao().successesByMovement(profileId).associate { it.gestureId to it.total }) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { if (history == null) history = TrainingHistory(emptyList(), emptyMap(), failed = true) }
+    }
+    return history
+}
+
+private const val HISTORY_FAILED = "Não consegui abrir as suas estrelas. Elas continuam guardadas."
 
 /** First level of the practice: see one movement, copy it, earn a star. */
 @Composable
@@ -77,7 +84,8 @@ internal fun MovementTrainingPanel(
     if (target == null) {
         AccessibleSectionTitle("Escolha um movimento", large = false)
         // The professor keeps its place while the history loads, so nothing jumps under the finger.
-        history.orEmpty().let { rows ->
+        if (history?.failed == true) MagicGuidance(HISTORY_FAILED)
+        history?.recent.orEmpty().let { rows ->
             val plan = AdaptiveCoach.recommend(rows.mapNotNull { r ->
                 LabGesture.entries.firstOrNull { it.id == r.gestureId }?.let { PracticeObservation(it, r.accepted) }
             })
@@ -85,11 +93,11 @@ internal fun MovementTrainingPanel(
             Button(enabled = history != null, onClick = { chosen = plan.gesture.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Treinar " + plan.gesture.ptName()) }
         }
-        MovementGallery(history.orEmpty()) { chosen = it.id }
+        MovementGallery(history) { chosen = it.id }
         return
     }
     AccessibleSectionTitle("Movimento: " + target.ptName(), large = false)
-    StarRow(movementStars(history.orEmpty().successesOf(target)))
+    StarRow(movementStars(history?.successesOf(target) ?: 0))
     if (done) GestureHint("Muito bem! Você fez o movimento.") else GestureHint(hint)
     TouchTrainingPad(target, enabled && !saving, onStart = onStart, onComplete = { points ->
         if (!saving) {
@@ -117,9 +125,9 @@ internal fun MovementTrainingPanel(
 }
 
 @Composable
-private fun MovementGallery(rows: List<PracticeRow>, onOpen: (LabGesture) -> Unit) {
+private fun MovementGallery(history: TrainingHistory?, onOpen: (LabGesture) -> Unit) {
     MovementCards { gesture ->
-        MovementCard(gesture, "Treinar", rows.successesOf(gesture), { onOpen(gesture) }) {
+        MovementCard(gesture, "Treinar", history?.successesOf(gesture) ?: 0, { onOpen(gesture) }) {
             SpellGestureSymbol(listOf(gesture), Modifier.fillMaxWidth().height(104.dp).clearAndSetSemantics { })
         }
     }
@@ -128,16 +136,17 @@ private fun MovementGallery(rows: List<PracticeRow>, onOpen: (LabGesture) -> Uni
 /** Each movement is a constellation with its own shape. Only saved trainings light the stars. */
 @Composable
 internal fun MovementStarMap(db: LocalDatabase, profile: ProfileRow, attempts: Int, onTrain: (LabGesture) -> Unit) {
-    val rows = rememberTrainingHistory(db, profile.id, attempts)
+    val history = rememberTrainingHistory(db, profile.id, attempts)
     AccessibleSectionTitle("Seu mapa de estrelas", large = false)
     MagicGuidance("Cada acerto acende uma estrela. Toque em um desenho para treinar.",
         details = "O mapa conta os treinos guardados neste perfil. Versões antigas do aplicativo tinham botões que gravavam acertos prontos, e eles não podem ser separados dos treinos reais.")
-    if (rows == null) return
-    val lit = LabGesture.entries.sumOf { movementStars(rows.successesOf(it)) }
+    if (history == null) return
+    if (history.failed) { MagicGuidance(HISTORY_FAILED); return }
+    val lit = LabGesture.entries.sumOf { movementStars(history.successesOf(it)) }
     val total = LabGesture.entries.size * STARS_PER_MOVEMENT
     MagicProgressTrack("$lit de $total estrelas acesas", lit, total)
     MovementCards { gesture ->
-        val successes = rows.successesOf(gesture)
+        val successes = history.successesOf(gesture)
         MovementCard(gesture, "Treinar", successes, { onTrain(gesture) }) {
             Constellation(gesture, movementStars(successes), Modifier.fillMaxWidth().height(116.dp))
         }

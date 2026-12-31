@@ -4,6 +4,15 @@ import argparse,json,pathlib,subprocess
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 manifest=json.loads((ROOT/"docs/auditoria/historical_versions.json").read_text())
 def emit(version,output):
+    # The PIN left the app; the volume limit stays in the same file and the old password must be erased from it.
+    current=version["key"]=="current"
+    pin_seed="" if current else 'assertTrue(ParentPinVault(context).enroll("123456".toCharArray(),"123456".toCharArray()))'
+    pin_verify='''AudioLimit(context).forgetFormerPin()
+        assertTrue((context.getSharedPreferences("parent_pin_private",0).all.keys-"audio_ceiling_percent").isEmpty())
+        assertFalse(java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null)}.containsAlias("mundomagia.parent.pin.hmac.v1"))
+        assertEquals(AudioSafetyPolicy.DEFAULT_PERCENT,AudioLimit(context).percent())''' if current else '''assertTrue(ParentPinVault(context).enrolled())
+        assertFalse(ParentPinVault(context).verify("999999".toCharArray()))
+        assertTrue(ParentPinVault(context).verify("123456".toCharArray()))'''
     schema=version["schema"]
     favorite_seed='dao.addFavorite(FavoriteRow(P,"lumos"))' if schema>=3 else ""
     school_seed='dao.recordSchoolCredit(SchoolCreditRow(P,"year1-light",1,10))' if schema>=4 else ""
@@ -11,11 +20,11 @@ def emit(version,output):
     school_verify='assertEquals(if(origin>=4)listOf("year1-light") else emptyList<String>(),dao.schoolCredits(P).map{it.lessonId})' if schema>=4 else ""
     personal_seed = '''
         val custom = exampleSpell()
-        assertTrue(PersonalSpellStore.save(db, custom, verifiedPin = true, practiceComplete = true))
+        assertTrue(PersonalSpellStore.save(db, custom, VERIFIEDpracticeComplete = true))
         val scene = exampleScene()
         val scenePrefs = context.getSharedPreferences("residential_scene_defs", 0)
         assertTrue(scenePrefs.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
-    ''' if schema >= 8 else ""
+    '''.replace("VERIFIED","" if current else "verifiedPin = true, ") if schema >= 8 else ""
     personal_verify = '''
         checkPersonalData(db, origin)
         if (origin >= 8) {
@@ -149,7 +158,7 @@ class HistoricalUpgradeTest{{
         {personal_seed}
         {backup_seed}
         LocalPreferencesStore(context).save(LocalPreferences(false,Sensitivity.STRICT))
-        assertTrue(ParentPinVault(context).enroll("123456".toCharArray(),"123456".toCharArray()))
+        {pin_seed}
         assertEquals(1,dao.successes(P))
         Unit
     }}
@@ -167,9 +176,7 @@ class HistoricalUpgradeTest{{
         {practice_verify}
         val settings=LocalPreferencesStore(context).read()
         assertFalse(settings.sound);assertEquals(Sensitivity.STRICT,settings.sensitivity)
-        assertTrue(ParentPinVault(context).enrolled())
-        assertFalse(ParentPinVault(context).verify("999999".toCharArray()))
-        assertTrue(ParentPinVault(context).verify("123456".toCharArray()))
+        {pin_verify}
         dao.recordAttempt(PracticeRow("00000000-0000-4000-8000-000000000005",P,"lab.line.up",true,true,12))
         assertEquals(2,dao.successes(P))
         Unit

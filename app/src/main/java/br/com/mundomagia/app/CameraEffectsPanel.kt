@@ -23,6 +23,9 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
 
 private const val CRYSTALS="CRYSTALS"
+/** Android stops asking after some refusals; then only the settings of the phone can turn the camera on. */
+internal const val CAMERA_BLOCKED="A câmera está desligada para este aplicativo. Um adulto pode ligar nas configurações do celular, em Permissões."
+internal fun cameraRefusal(activity:android.app.Activity?)=if(activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)==false)CAMERA_BLOCKED else CAMERA_OFF
 internal const val CAMERA_OFF="A câmera ficou desligada. A caça aos símbolos funciona sem ela."
 
 /** How to hold the phone, shown before any camera opens. */
@@ -48,11 +51,12 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
 /** The crystals mission is its own window because ARCore owns the camera there. */
 @Composable internal fun SpatialMissionEntry(onStart:()->Unit,authority:ProtectedSessionAuthority){
     val context=androidx.compose.ui.platform.LocalContext.current
+    val activity=remember(context){generateSequence(context){(it as? android.content.ContextWrapper)?.baseContext}.filterIsInstance<android.app.Activity>().firstOrNull()}
     var complete by rememberSaveable{mutableStateOf(false)}
     var requesting by remember{mutableStateOf(false)}
     val notice=remember{NoticeState("")};var message by notice
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-        requesting=false;message=if(granted)"Pronto! Toque de novo em Procurar cristais." else CAMERA_OFF}
+        requesting=false;message=if(granted)"Pronto! Toque de novo em Procurar cristais." else cameraRefusal(activity)}
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){
         if(it.resultCode==android.app.Activity.RESULT_OK){complete=true;message="Nova conquista: missão dos cristais concluída!"}
         else message=it.data?.getStringExtra("mmbr.ar.fallback")?.take(500)?:""
@@ -77,7 +81,7 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
         activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
     val opened=requestedContext!=null&&allowed(requestedContext)
     val messageNotice=remember{NoticeState("") };var message by messageNotice
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->message=if(ok)"Pronto! Toque de novo em Abrir a câmera." else CAMERA_OFF}
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){ok->message=if(ok)"Pronto! Toque de novo em Abrir a câmera." else cameraRefusal(activity)}
     DisposableEffect(activity){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE)requestedContext=null}
         activity.lifecycle.addObserver(observer);onDispose{activity.lifecycle.removeObserver(observer)}

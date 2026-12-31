@@ -11,24 +11,26 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
-@Composable fun LightingSchedulePanel(pinVault:ParentPinVault,authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit,onScenes:()->Unit){
+@Composable fun LightingSchedulePanel(authority:ProtectedSessionAuthority,stopEpoch:Int,onStopAll:()->Unit,onScenes:()->Unit){
     val ctx=LocalContext.current;val scope=rememberCoroutineScope();val vault=remember{LightingScheduleVault(ctx)}
     val profile=authority.securityContext().profileId
+    var scenesFailed by remember(profile){mutableStateOf(false)};var cancelling by remember(profile){mutableStateOf(false)}
     var scenes by remember(profile){mutableStateOf<List<ResidentialScene>>(emptyList())}
     var selected by remember(profile){mutableStateOf<ResidentialScene?>(null)}
     var hour by remember(profile){mutableStateOf("19:00")};var days by remember(profile){mutableStateOf((1..7).toSet())}
-    var token by remember(profile){mutableStateOf("")};var pin by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
+    var token by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
     var ask by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
     var situation by remember{mutableStateOf(vault.status())};var page by remember(profile){mutableIntStateOf(1)}
     val statusNotice=remember{NoticeState("")};var status by statusNotice
     val active=remember{java.util.concurrent.atomic.AtomicBoolean(false)}
     var session by remember{mutableStateOf<Int?>(null)}
-    LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);ask=null;pin="";token=""}}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);ask=null;token=""}}
     DisposableEffect(Unit){onDispose{active.set(false)}}
     val wide=Modifier.fillMaxWidth().heightIn(min=56.dp)
     // Only scenes with one light can have an hour; the list is read when the page opens.
     LaunchedEffect(profile){
-        scenes=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{it.ownedBy(authority.securityContext().profileId)&&LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}.getOrDefault(emptyList())
+        val read=runCatching{ctx.getSharedPreferences("residential_scene_defs",Context.MODE_PRIVATE).getStringSet("definitions",emptySet())!!.map(ResidentialSceneStorage::decode).filter{it.ownedBy(authority.securityContext().profileId)&&LightingSchedule(it,0,setOf(1),1,0,0).valid()}.sortedBy{it.name}}
+        scenes=read.getOrDefault(emptyList());scenesFailed=read.isFailure
     }
     MMBRSectionCard("Horário marcado"){Text(scheduleWords(situation))}
     MagicGuidance("Escolha a hora de a luz mudar.",details="Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
@@ -36,7 +38,8 @@ import kotlinx.coroutines.*
         when(page){
             1->{
                 AccessibleSectionTitle("Qual cena?",large=false)
-                if(scenes.isEmpty()){
+                if(scenesFailed)MagicGuidance("Não consegui abrir as cenas. Elas continuam guardadas.",details="Definições incompatíveis; dados preservados.")
+                else if(scenes.isEmpty()){
                     MagicGuidance("Primeiro crie uma cena com uma luz só.")
                     Button(onClick=onScenes,modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Ir para Cenas mágicas")}
                 }
@@ -57,7 +60,6 @@ import kotlinx.coroutines.*
                 MagicGuidance("Chame um adulto para terminar.")
                 OutlinedTextField(token,{token=it.take(2048)},label={Text("Chave da casa (fica cifrada)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
                 if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
-                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=NumberPin, shape = MMBRControlShape)
                 Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected},modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Marcar o horário")}
             }
         }
@@ -67,22 +69,24 @@ import kotlinx.coroutines.*
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()
         if(minute==null){status="Horário inválido.";return@Button}
         val plan=LightingSchedule(s,minute,days.toSet(),System.currentTimeMillis(),SystemClock.elapsedRealtime(),LightingScheduleVault.boot(ctx))
-        val storedGeneration=vault.generation();val pass=pin.toCharArray();val secret=token.toCharArray();val cert=fingerprint;pin="";token="";busy=true
+        val storedGeneration=vault.generation();val secret=token.toCharArray();val cert=fingerprint;token="";busy=true
         onStopAll();val generation=authority.generation();session=generation;active.set(true)
         val access=ProtectedScope.SCHEDULE_INSTALL
         val bound=scheduleInstallTarget(plan,cert)
         scope.launch{
         var grant:ProtectedSessionAuthority.Grant?=null
         try{
-            val verified=withContext(Dispatchers.IO){pinVault.verify(pass)}
-            val issued=authority.issue(generation,access,bound,verified,active.get());grant=issued
+            val issued=authority.issue(generation,access,bound,active.get());grant=issued
             val security=authority.securityContext()
             val ok=withContext(Dispatchers.IO){vault.installAuthorized(plan,secret,cert,storedGeneration,authority,issued,security){active.get()}}
-            if(authority.generation()==generation)status=if(ok)"Horário marcado! Nada muda agora." else "O horário não foi marcado. Confira o PIN."
+            if(authority.generation()==generation)status=if(ok)"Horário marcado! Nada muda agora." else "O horário não foi marcado. Confira a chave da casa."
             situation=vault.status()
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);pass.fill('\u0000');secret.fill('\u0000');busy=false}}
-    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Liberar com o PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
-    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();"Horário cancelado. Um pedido já enviado ainda pode acontecer."}.getOrDefault("Não sei se o horário foi cancelado. Use o botão vermelho.");situation=vault.status()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar o horário marcado")}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);secret.fill('\u0000');busy=false}}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Marcar o horário")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
+    if(cancelling)MagicConfirmDialog(onDismissRequest={cancelling=false},title={Text("Tem certeza?")},text={Text("O horário marcado será cancelado. Para usar de novo, é preciso marcar outra vez.")},
+        confirmButton={TextButton(onClick={cancelling=false;active.set(false);ask=null;token="";status=runCatching{vault.revoke();"Horário cancelado. Um pedido já enviado ainda pode acontecer."}.getOrDefault("Não sei se o horário foi cancelado. Use o botão vermelho.");situation=vault.status()}){Text("Sim, cancelar")}},
+        dismissButton={TextButton(onClick={cancelling=false}){Text("Não")}})
+    OutlinedButton(enabled=remember(situation,busy){vault.configured()},onClick={cancelling=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar o horário marcado")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }
 private const val SCHEDULE_PAGES=4

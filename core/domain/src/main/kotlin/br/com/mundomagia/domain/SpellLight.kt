@@ -23,21 +23,21 @@ data class VoiceLightEvent(val id:String,val spellId:String,val confidence:Doubl
 class ArmedLightSession(private val target:LightTarget,private val armedAt:Long,private val expected:LightOperation){
     private var consumed=false
     @Synchronized fun revoke(){consumed=true}
-    @Synchronized fun consume(event:VoiceLightEvent,now:Long,pinVerified:Boolean,active:Boolean):LightOperation?{
-        if(consumed||!pinVerified||!active||now<armedAt||now-armedAt>=20000||event.issuedAt !in armedAt..now||now-event.issuedAt>1500||event.id.isBlank()||event.source!=Source.REAL||event.confidence !in .95..1.0)return null
+    @Synchronized fun consume(event:VoiceLightEvent,now:Long,active:Boolean):LightOperation?{
+        if(consumed||!active||now<armedAt||now-armedAt>=20000||event.issuedAt !in armedAt..now||now-event.issuedAt>1500||event.id.isBlank()||event.source!=Source.REAL||event.confidence !in .95..1.0)return null
         val op=when(event.spellId){"lumos"->LightOperation.ON;"nox"->LightOperation.OFF;else->null}?:return null
         if(op!=expected)return null
         consumed=true;return op
     }
     /** Only this one-shot boundary may accept a voice event and construct the
-     * interactive transport. Simulation events cannot enter it, even with a live PIN grant. */
-    fun executeAuthorized(event:VoiceLightEvent?,now:Long,pinVerified:Boolean,
+     * interactive transport. Simulation events cannot enter it, even with a live grant. */
+    fun executeAuthorized(event:VoiceLightEvent?,now:Long,
         authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?,
         certificate:String,createAdapter:(()->Boolean)->LightAdapter?):HomeObservation{
         val bound=voiceLightTarget(target,expected,certificate)
         val scope=ProtectedScope.VOICE_LIGHT
         val active={authority.decisionForContext(grant,scope,bound,security)==PolicyDecision.ALLOW}
-        val op=event?.let{consume(it,now,pinVerified,active())}
+        val op=event?.let{consume(it,now,active())}
             ?:return HomeObservation(HomeResult.BLOCKED,null)
         if(!authority.beginOnceForContext(grant,scope,bound,security)||!active())return HomeObservation(HomeResult.BLOCKED,null)
         val adapter=createAdapter(active)?:return HomeObservation(HomeResult.BLOCKED,null)

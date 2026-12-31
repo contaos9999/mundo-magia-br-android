@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.Dp
         }.padding(start=26.dp).semantics{heading()},
         color=Color(0xFFF5D99B),style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
 }
-/** Compact, always reachable stop. No confirmation, PIN or delayed action. */
+/** Compact, always reachable stop. No confirmation, password or delayed action. */
 @Composable fun AccessibleEmergencyStop(onStop:()->Unit){
     IconButton(
         onClick=onStop,

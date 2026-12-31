@@ -17,10 +17,12 @@ class CasterLabMaterialTest {
         override val driver = DriverRegistry.builtIn.candidates().single { it.kind == CasterKind.WAND }
         override val hasBattery = false
         val writes = mutableListOf<ByteArray>()
+        var accept = true
         override fun address() = "02:00:00:00:00:01"
         override fun subscribe() = true
         override fun readBattery() = false
         override fun write(value: ByteArray): Boolean {
+            if (!accept) return false
             writes.add(value.copyOf())
             return true
         }
@@ -41,8 +43,8 @@ class CasterLabMaterialTest {
             lab.reset()
             authority.bindProfile(profileId)
             val context = authority.securityContext()
-            lab.attach(link, context, mtu)
-            assertTrue(lab.grant(lab.connectionToken, true, context))
+            lab.attach(link, mtu)
+            assertTrue(lab.grant(lab.connectionToken, context))
             lab.subscribe()
             lab.onSubscribed(link, true)
             assertTrue(lab.subscribed)
@@ -101,7 +103,7 @@ class CasterLabMaterialTest {
         } finally { lab.reset() }
     }
 
-    @Test fun revocationDuringRecoveryPreventsRestartAndQueuedModelWrites() {
+    @Test fun revocationDuringRecoveryPreventsRestartAndKeepsTheConnection() {
         val link = Link()
         lateinit var fixture: Fixture
         lateinit var authorize: ((() -> Unit) -> Boolean)
@@ -121,9 +123,13 @@ class CasterLabMaterialTest {
                 fixture.lab.onWritten(link, true)
                 fixture.authority.revokeAll()
             }
-            awaitOnMain(2_000) { fixture.aborted == 1 }
+            awaitOnMain(2_000) { !fixture.lab.authorized }
             SystemClock.sleep(350)
-            onMain { assertEquals(2, link.writes.size) }
+            onMain {
+                assertEquals(2, link.writes.size)
+                assertEquals("O fim da sessão não derruba a varinha", 0, fixture.aborted)
+                assertEquals(CasterKind.WAND, fixture.lab.kind)
+            }
             val app = ApplicationProvider.getApplicationContext<Context>()
             val vault = PhysicalModelVault(app, fixture.profile)
             val sample = PhysicalImuCalibration(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 2048.0), 5.0)
@@ -134,7 +140,7 @@ class CasterLabMaterialTest {
         } finally { onMain { fixture.lab.reset() } }
     }
 
-    @Test fun writeTimeoutClosesTheLinkAndRetiresItsLateCallback() {
+    @Test fun aSilentReplyIsToleratedAndASilentCommandReplacesTheLink() {
         val old = Link()
         val current = Link()
         lateinit var fixture: Fixture
@@ -145,6 +151,13 @@ class CasterLabMaterialTest {
             assertTrue(fixture.lab.busy)
         }
         try {
+            awaitOnMain(7_000) { !fixture.lab.busy }
+            onMain {
+                assertEquals("Uma resposta perdida não derruba a varinha", 0, fixture.aborted)
+                assertTrue(fixture.lab.authorized)
+                fixture.lab.ledProbe()
+                assertTrue(fixture.lab.busy)
+            }
             awaitOnMain(7_000) { fixture.aborted == 1 }
             onMain {
                 fixture.bind(current, 235)
@@ -157,6 +170,78 @@ class CasterLabMaterialTest {
                 assertEquals(1, current.writes.size)
             }
         } finally { onMain { fixture.lab.reset() } }
+    }
+
+    @Test fun aTouchDuringAQuietAnswerWaitsForItAndTheMotionButtonFollowsTheSensor() = onMain {
+        val link = Link()
+        val fixture = Fixture()
+        val lab = fixture.lab
+        try {
+            fixture.bind(link, 235)
+            lab.onNotification(link, byteArrayOf(1))
+            assertTrue(lab.busy)
+            assertFalse("Uma resposta automática não apaga os botões", lab.occupied)
+            lab.whenFree(lab::startImu)
+            assertEquals(1, link.writes.size)
+            assertFalse(lab.streaming)
+            lab.onWritten(link, true)
+            assertEquals("O toque vale assim que a linha fica livre", 2, link.writes.size)
+            assertTrue(lab.streaming)
+            assertFalse(lab.capturing)
+            lab.onWritten(link, true)
+            assertTrue(lab.streaming)
+            lab.stopImu(); lab.onWritten(link, true)
+            assertFalse(lab.streaming)
+            // A touch still waiting dies with the session: nothing is sent later.
+            val sent = link.writes.size
+            lab.firmwareQuery()
+            assertTrue(lab.busy)
+            lab.whenFree(lab::ledProbe)
+            lab.revoke()
+            lab.onWritten(link, true)
+            assertEquals(sent + 1, link.writes.size)
+        } finally { lab.reset() }
+    }
+
+    @Test fun aMotionStopWithoutAnswerIsAskedAgainUntilTheWandIsStill() {
+        val link = Link()
+        lateinit var fixture: Fixture
+        onMain {
+            fixture = Fixture(); fixture.bind(link, 235)
+            fixture.lab.startInformation(); fixture.lab.startImu(); fixture.lab.onWritten(link, true)
+            fixture.authority.revokeAll()
+        }
+        try {
+            // The first stop is lost; information keeps the line and asks again.
+            awaitOnMain(9_000) { link.writes.count { it.contentEquals(byteArrayOf(0x31)) } == 2 }
+            onMain {
+                fixture.lab.onWritten(link, true)
+                assertEquals(0, fixture.aborted)
+                assertTrue(fixture.lab.openSession()); assertTrue(fixture.lab.beginExample())
+            }
+        } finally { onMain { fixture.lab.reset() } }
+    }
+
+    @Test fun fourSilencesInARowReplaceTheLine() {
+        val link = Link()
+        lateinit var fixture: Fixture
+        onMain { fixture = Fixture(); fixture.bind(link, 235); link.accept = false; repeat(3) { fixture.lab.firmwareQuery() }
+            assertEquals(0, fixture.aborted); fixture.lab.firmwareQuery(); assertEquals(1, fixture.aborted) }
+    }
+
+    @Test fun aChallengeWaitsForTheLineAndIsAnsweredWithoutASession() = onMain {
+        val link = Link()
+        val fixture = Fixture()
+        try {
+            fixture.bind(link, 235)
+            fixture.lab.revoke()
+            fixture.lab.firmwareQuery()
+            fixture.lab.onNotification(link, byteArrayOf(1))
+            assertEquals(1, link.writes.size)
+            fixture.lab.onWritten(link, true)
+            assertArrayEquals(byteArrayOf(1), link.writes[1])
+            assertFalse(fixture.lab.authorized)
+        } finally { fixture.lab.reset() }
     }
 
     @Test fun authorizedDisconnectStopsTheStreamThenClearsTheObservedProbe() = onMain {

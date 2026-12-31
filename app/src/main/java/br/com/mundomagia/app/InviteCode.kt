@@ -102,7 +102,7 @@ internal fun InviteScanner(activity: ComponentActivity, authority: ProtectedSess
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; refused = !it }
     if (!motionAllowed) { MagicGuidance("A câmera está desligada.", details = "Ela foi desligada em Configurações, Preferências e acessibilidade. No modo com movimento reduzido a câmera fica desligada. Use o convite escrito."); return }
     if (!granted) {
-        MagicGuidance(if (refused) "A câmera ficou desligada." else "A câmera vai ler o código do amigo.",
+        MagicGuidance(if (refused) cameraRefusal(activity).let { if (it == CAMERA_BLOCKED) it else "A câmera ficou desligada." } else "A câmera vai ler o código do amigo.",
             details = "A imagem é usada só para ler o código. Nada é gravado nem enviado. Sem a câmera, use o convite escrito.")
         Button(onClick = { try { permission.launch(Manifest.permission.CAMERA) } catch (_: Exception) { refused = true } },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ligar a câmera") }

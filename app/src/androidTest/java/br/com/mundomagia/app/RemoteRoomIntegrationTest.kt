@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.com.mundomagia.domain.*
-import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.tls.HandshakeCertificates
 import org.junit.Assert.*
@@ -13,8 +12,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import java.security.KeyStore
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.net.Proxy
 import java.io.IOException
@@ -96,23 +93,19 @@ class RemoteRoomIntegrationTest{
         val base=checkNotNull(PrivateRoomClient.endpoint("https://10.0.2.2:8443/"))
         assertNull(PrivateRoomClient.endpoint("http://10.0.2.2:8443/"))
         val hostClient=client();val guestClient=client()
-        val a="room-test-"+UUID.randomUUID();val b="room-test-"+UUID.randomUUID()
-        val hostVault=ParentPinVault(ctx,a);val guestVault=ParentPinVault(ctx,b)
         try{
-            assertTrue(hostVault.enroll("123456".toCharArray(),"123456".toCharArray()))
-            assertTrue(guestVault.enroll("654321".toCharArray(),"654321".toCharArray()))
-            assertTrue(runCatching{PrivateRoomAuthorization.connect(hostVault,"999999".toCharArray(),base,key,null,{true},hostClient)}.isFailure)
+            assertTrue(runCatching{hostClient.connect(base,key,null){false}}.isFailure)
             assertEquals(RoomStanding(0, 0, null), hostClient.standing(base, hostMember) { true })
             assertTrue(runCatching { hostClient.standing(base, key) { true } }.isFailure)
-            val host=PrivateRoomAuthorization.connect(hostVault,"123456".toCharArray(),base,key,null,{true},hostClient,hostMember)
+            val host=hostClient.connect(base,key,null,hostMember){true}
             assertFalse(hostClient.state(host,null,null){true}.joined)
             val other = hostClient.connect(base, key, null) { true }
             val otherWithHostToken = PrivateRoom(base, other.room, host.token, host.role, null)
             assertTrue(runCatching { hostClient.state(otherWithHostToken, null, null) { true } }.isFailure)
             assertFalse(hostClient.state(other, null, null) { true }.joined)
             assertTrue(hostClient.leave(other) { true })
-            assertTrue(runCatching{PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,"0".repeat(64),host.room,{true},guestClient)}.isFailure)
-            val guest=PrivateRoomAuthorization.connect(guestVault,"654321".toCharArray(),base,checkNotNull(host.invite),host.room,{true},guestClient,guestMember)
+            assertTrue(runCatching{guestClient.connect(base,"0".repeat(64),host.room){true}}.isFailure)
+            val guest=guestClient.connect(base,checkNotNull(host.invite),host.room,guestMember){true}
             assertTrue(runCatching{guestClient.connect(base,checkNotNull(host.invite),host.room){true}}.isFailure)
             val central=ProtectedSessionAuthority{android.os.SystemClock.elapsedRealtime()}
             val access=ProtectedScope.REMOTE_ROOM
@@ -187,17 +180,6 @@ class RemoteRoomIntegrationTest{
             assertTrue(offline.play(DuelEvent("offline-1","offline","host",0,DuelMove.ATTACK,Source.SIMULATED,br.com.mundomagia.domain.Context.GAME,1001),1001))
             assertEquals(80,offline.state.second.life)
         }finally{
-            for(ns in listOf(a,b)){ctx.deleteSharedPreferences(ns);KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}}
         }
-    }
-}
-
-internal object PrivateRoomAuthorization{
-    fun connect(vault:ParentPinVault,pin:CharArray,base:HttpUrl,key:String,room:String?,active:()->Boolean,
-                transport:PrivateRoomTransport, rankingKey: String? = null):PrivateRoom{
-        try{
-            check(active()&&vault.verify(pin)&&active())
-            return transport.connect(base, key, room, rankingKey, active)
-        }finally{pin.fill('\u0000')}
     }
 }

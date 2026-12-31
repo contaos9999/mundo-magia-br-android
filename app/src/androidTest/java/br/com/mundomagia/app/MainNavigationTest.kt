@@ -70,12 +70,14 @@ class MainNavigationTest {
     private fun noticeAfterPending(label:String){
         val target=hasText(label) and hasAnyAncestor(isDialog())
         val actions=MagicNoticeKind.entries.map{it.action}.distinct()
+        // The expected window may open between the look and the tap: only a window without it is closed.
+        val other=hasAnyAncestor(isDialog() and hasAnyDescendant(hasText(label)).not())
         val dismissed=mutableListOf<String>()
         try{
             compose.waitUntil(20000){
                 if(exists(target))true else{
                     actions.firstOrNull{action->
-                        val button=hasText(action) and hasClickAction() and hasAnyAncestor(isDialog())
+                        val button=hasText(action) and hasClickAction() and hasAnyAncestor(isDialog()) and other
                         exists(button)&&runCatching{compose.onNode(button).performClick()}.isSuccess
                     }?.let{dismissed.add(it)}
                     false
@@ -380,7 +382,6 @@ class MainNavigationTest {
         val credential = assets.open("mmb-ha-ci-token.txt").bufferedReader().use { it.readText().trim().toCharArray() }
         val tls = okhttp3.tls.HandshakeCertificates.Builder().addTrustedCertificate(cert).build()
         val transport = HomeAssistantTransport(credential, { true }, tls, null)
-        val pin = "815703".toCharArray()
         fun waitText(text: String) {
             compose.waitUntil(12000) {
                 compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -389,17 +390,8 @@ class MainNavigationTest {
         fun enter(label: String, value: String) {
             compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
         }
-        fun review(pinText: String) {
-            enter("PIN do responsável", pinText)
-            enter("Chave da casa (não fica guardada)", String(credential))
-            clickAccessible("Usar esta cena")
-            clickAccessible("Autorizar uma vez")
-        }
 
         try {
-            val vault = ParentPinVault(context)
-            assertFalse("Fixture must own the parent PIN namespace", vault.enrolled())
-            assertTrue(vault.enroll(pin.copyOf(), pin.copyOf()))
             assertEquals("off", transport.read(endpoint))
             assertTrue(definitions.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
             kotlinx.coroutines.runBlocking {
@@ -415,10 +407,13 @@ class MainNavigationTest {
             clickAccessible(scene.name)
             showText("Passo 5 de 5")
             assertEquals("off", transport.read(endpoint))
-            review("472851")
-            waitText("Autorização recusada.")
+            // One look at the scene and a "no" send nothing.
+            enter("Chave da casa (não fica guardada)", String(credential))
+            clickAccessible("Usar esta cena")
+            clickAccessible("Cancelar")
             assertEquals("off", transport.read(endpoint))
-            review(String(pin))
+            clickAccessible("Usar esta cena")
+            clickAccessible("Autorizar uma vez")
             waitText("Cena confirmada")
             assertEquals("on", transport.read(endpoint))
             compose.onNodeWithText("Voltar à aventura").performClick()
@@ -430,7 +425,6 @@ class MainNavigationTest {
             if (original == null) restore.remove("definitions") else restore.putStringSet("definitions", original)
             restore.commit()
             credential.fill('\u0000')
-            pin.fill('\u0000')
         }
     }
 
@@ -915,7 +909,7 @@ class MainNavigationTest {
         val stop="Parada de emergência"
         compose.onNodeWithContentDescription(stop).assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp)
         tapCurrent("Configurações")
-        tapCurrent("Segurança e PIN")
+        tapCurrent("Segurança e volume")
         compose.onNodeWithContentDescription(stop).assertIsDisplayed().assertHasClickAction().performClick()
         compose.onNode(hasText("Parada de emergência") and hasAnyAncestor(isDialog())).assertIsDisplayed()
         notice("Sessões encerradas. Confira se os efeitos físicos cessaram.",critical=true)

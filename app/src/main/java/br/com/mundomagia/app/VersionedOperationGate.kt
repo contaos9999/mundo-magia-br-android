@@ -6,7 +6,7 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
 import br.com.mundomagia.domain.SecurityContext
 
 /** A single consumer operation bound to the original, versioned security context.
- * Retain this object across asynchronous PIN verification and transport callbacks.
+ * Retain this object across asynchronous confirmations and transport callbacks.
  * The authority, not a copied Boolean or a refreshed context, controls the grant. */
 internal class VersionedOperationGate(
     private val authority: ProtectedSessionAuthority,

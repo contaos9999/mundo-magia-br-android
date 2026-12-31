@@ -2,7 +2,6 @@ package br.com.mundomagia.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,11 +13,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import br.com.mundomagia.domain.CasterConnectionDiagnostics
 import br.com.mundomagia.domain.CasterKind
 import br.com.mundomagia.domain.NearbyDevices
 import br.com.mundomagia.domain.NearbyKind
-import kotlinx.coroutines.delay
 
 internal val DeviceGold = Color(0xFFFFD27E)
 private val DeviceWood = Color(0xFFA9713F)
@@ -117,32 +114,32 @@ private val findWandSteps = listOf(
 )
 
 @Composable
-internal fun DevicesPanel(lab: BleLab, vault: ParentPinVault, stopEpoch: Int, speech: LocalSpeechLab, requestBluetooth: () -> Unit) {
+internal fun DevicesPanel(lab: BleLab, stopEpoch: Int, speech: LocalSpeechLab, requestBluetooth: () -> Unit) {
     val kind = lab.caster.kind
     val wide = Modifier.fillMaxWidth().heightIn(min = 56.dp)
     if (kind == null) {
         MagicStepGuide("find_wand", findWandSteps)
-        Button(enabled = !lab.scanning && !lab.connecting, onClick = { if (lab.hasPermissions()) lab.scan() else requestBluetooth() },
+        Button(enabled = !lab.scanning && !lab.connecting && !lab.reconnecting, onClick = { if (lab.hasPermissions()) lab.scan() else requestBluetooth() },
             modifier = wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text(if (lab.scanning) "Procurando..." else "Procurar minha varinha") }
         if (lab.state != "Desconectado") MagicGuidance(lab.state)
         val looked = !lab.scanning && lab.devices.isNotEmpty() && lab.devices.none { it.kind != NearbyKind.OTHER }
         if (looked) MagicGuidance("Não achei a sua varinha. Chegue mais perto e procure de novo.",
             details = "A varinha se apresenta com um nome que começa com MCW e a caixa com MCB. Se ela estiver ligada a outro celular, desconecte de lá primeiro. Um aparelho sem nome também pode ser ela: veja em Outros aparelhos.")
-        NearbyDevicesList(lab.devices, !lab.connecting, lab::connect)
+        NearbyDevicesList(lab.devices, !lab.connecting && !lab.reconnecting, lab::connect)
         if (lab.canReconnect) OutlinedButton(enabled = !lab.connecting, onClick = lab::reconnect, modifier = wide, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Conectar de novo") }
-        if (lab.scanning || lab.connecting || lab.canReconnect) TextButton(onClick = lab::requestDisconnect, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
+        if (lab.scanning || lab.connecting || lab.reconnecting || lab.canReconnect) TextButton(onClick = lab::requestDisconnect, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
+        WandInformationPanel(lab)
         return
     }
     DeviceNow(lab, kind)
-    CasterPanel(lab.caster, vault, stopEpoch, speech)
-    DeviceRecord(lab.diagnostics, lab.inventory, lab.linkRssi, lab.caster.firmware)
+    WandInformationPanel(lab)
+    CasterPanel(lab.caster, stopEpoch, speech)
     OutlinedButton(onClick = lab::requestDisconnect, modifier = wide, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Desconectar") }
 }
 
-/** Who is connected, its battery and its signal, measured again while the page is open. */
+/** Who is connected, its battery and its signal, measured again by the connection itself. */
 @Composable
 private fun DeviceNow(lab: BleLab, kind: CasterKind) {
-    LaunchedEffect(lab, lab.caster.connectionToken) { while (true) { lab.measureSignal(); delay(5_000) } }
     val near = if (kind == CasterKind.WAND) NearbyKind.WAND else NearbyKind.BOX
     MMBRSectionCard(null) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
@@ -157,31 +154,26 @@ private fun DeviceNow(lab: BleLab, kind: CasterKind) {
     }
 }
 
-/** Leaving the connection page disconnects by safety, so this page shows the last reading and says so. */
+/** The state on its own page: live while the wand is connected, otherwise the last reading, and it says which. */
 @Composable
 internal fun DeviceStatePanel(lab: BleLab, onConnect: () -> Unit) {
-    val last = lab.lastSeen
-    if (last == null) MagicGuidance("Ainda não vi a sua varinha hoje.", details = "A bateria e o sinal aparecem depois que a varinha é conectada e um adulto autoriza com o PIN.")
+    val kind = lab.caster.kind
+    if (kind != null) DeviceNow(lab, kind)
     else {
-        MagicGuidance("Foi assim na última vez.", details = "Ao sair da página de conexão, o aplicativo desconecta por segurança. Estes valores são da última conexão desde que o aplicativo abriu.")
-        DevicePicture(if (last.kind == CasterKind.WAND) NearbyKind.WAND else NearbyKind.BOX, Modifier.fillMaxWidth().height(110.dp))
-        last.name?.let { Text(it, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = DeviceGold) }
+        val last = lab.lastSeen
+        if (last == null) MagicGuidance("Ainda não vi a sua varinha hoje.", details = "A bateria, o sinal e as outras informações aparecem assim que a varinha é conectada.")
+        else {
+            MagicGuidance("Foi assim na última vez.", details = "A varinha não está conectada agora. Estes valores são da última conexão desde que o aplicativo abriu.")
+            DevicePicture(if (last.kind == CasterKind.WAND) NearbyKind.WAND else NearbyKind.BOX, Modifier.fillMaxWidth().height(110.dp))
+            last.name?.let { Text(it, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = DeviceGold) }
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { BatteryPicture(last?.battery) }
+            Box(Modifier.weight(1f)) { SignalPicture(last?.rssi) }
+        }
     }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.weight(1f)) { BatteryPicture(last?.battery) }
-        Box(Modifier.weight(1f)) { SignalPicture(last?.rssi) }
-    }
-    Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Conectar a varinha") }
-    if (last != null) DeviceRecord(last.diagnostics, last.inventory, last.rssi, last.firmware)
-}
-
-@Composable
-private fun DeviceRecord(diagnostics: CasterConnectionDiagnostics, inventory: List<String>, rssi: Int?, firmware: String) = AdultTools("Registro técnico") {
-    Text("Tentativas de reconexão: ${diagnostics.reconnectAttempts}")
-    for ((cause, total) in diagnostics.failures) Text("${cause.title}: $total")
-    Text("Firmware: $firmware")
-    rssi?.let { Text("Sinal medido: $it dBm") }
-    if (inventory.isNotEmpty()) SelectionContainer { Text(inventory.joinToString("\n"), style = MaterialTheme.typography.bodySmall) }
+    Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text(if (kind == null) "Conectar a varinha" else "Usar a varinha") }
+    WandInformationPanel(lab)
 }
 
 /** Technical controls stay complete and one touch away, out of the child's path. */

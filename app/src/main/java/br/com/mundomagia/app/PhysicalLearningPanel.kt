@@ -5,17 +5,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.*
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.Locale
 
 @Composable internal fun PhysicalLearningPanel(lab:CasterLab,stopEpoch:Int,binding:WandBinding,speech:LocalSpeechLab,
-    pinVault:ParentPinVault,duelTurn:Int?=null,duelSubmit:((PhysicalGestureIntent,Int)->Boolean)?=null){
+    duelTurn:Int?=null,duelSubmit:((PhysicalGestureIntent,Int)->Boolean)?=null){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     val view = LocalView.current
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
+    var profilesFailed by remember{mutableStateOf(false)}
     val selected=profiles.singleOrNull{it.id==binding.profileId}
     var label by remember{mutableStateOf<LabGesture?>(LabGesture.UP)}
     var reserve by remember{mutableStateOf(false)}
@@ -63,7 +63,7 @@ import java.util.Locale
     var recognizedOfficialId by remember(connection){mutableStateOf<String?>(null)}
     var recognizedGeneration by remember(connection){mutableStateOf<Int?>(null)}
     val vault=remember(binding.modelScope){PhysicalModelVault(context,binding.modelScope)}
-    LaunchedEffect(Unit){try{profiles=LocalDatabase.get(context).dao().profiles()}catch(e:CancellationException){throw e}catch(_:Exception){}}
+    LaunchedEffect(Unit){try{profiles=LocalDatabase.get(context).dao().profiles()}catch(e:CancellationException){throw e}catch(_:Exception){profilesFailed=true}}
     LaunchedEffect(vault) {
         try {
             val stored = withContext(Dispatchers.IO) { vault.read() to vault.readCalibration() }
@@ -105,27 +105,27 @@ import java.util.Locale
         if(duelSubmit!=null&&sequence!=null&&capturedTurn!=duelTurn)closeGesture()
     }
     Text("A varinha aprende com você",style=MaterialTheme.typography.titleMedium)
-    MagicGuidance("Ensine os seus movimentos à varinha.",details="Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
+    MagicGuidance("Ensine os seus movimentos à varinha.",details="Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino.")
     selected?.let{Text("Perfil: "+it.nickname)}
-    if(selected==null){MagicGuidance("Primeiro, crie o seu perfil.");return}
+    if(selected==null){MagicGuidance(if(profilesFailed)"Não consegui abrir os perfis. Volte ao menu e entre de novo." else "Primeiro, crie o seu perfil.");return}
     FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Para conferir" else "Treino")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     MMBROptionGrid((LabGesture.entries).toList()) { g ->
         FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
     MMBRSectionCard("Qual movimento você vai fazer?") { FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Um movimento errado, de propósito")}, shape = MMBRControlShape, colors = mmbrChoiceColors()) }
-    val canCapture = lab.authorized && lab.subscribed && !lab.busy && !busy && sequence == null
+    val canCapture = lab.authorized && lab.subscribed && !lab.occupied && !busy && sequence == null
     MMBRSectionCard("Varinha parada") { Text("Segure os quatro pontos da varinha e não mexa a mão.") }
     val storedInterval = priorCalibration?.intervalMs
     if (storedInterval != null) {
         Text("Intervalo estimado da última calibração: " + String.format(Locale.forLanguageTag("pt-BR"), "%.1f ms", storedInterval))
     }
-    Button(enabled = canCapture && !lab.capturing, onClick = {
+    Button(enabled = canCapture && !lab.capturing, onClick = { lab.whenFree {
         if (lab.beginExample()) {
             calibration = null
             calibrating = true
             message = "Fique parado mais um pouquinho."
         } else message = "Não deu para começar. Tente de novo."
-    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Começar com a varinha parada") }
+    } }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Começar com a varinha parada") }
     OutlinedButton(enabled = canCapture && lab.capturing && calibrating && lab.capturedCount >= 32, onClick = {
         val authorize = lab.modelWriteGate(selected.id, connection) ?: return@OutlinedButton
         val current = lab.finishCalibration()
@@ -189,7 +189,7 @@ import java.util.Locale
         }
     }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Guardar a posição parada") }
     val ready = canCapture && calibration != null && !calibrating
-    Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={message=if(lab.beginExample())"Faça o movimento agora. Você tem 10 segundos." else "Não deu para começar. Tente de novo."}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Capturar exemplo físico")}
+    Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={lab.whenFree{message=if(lab.beginExample())"Faça o movimento agora. Você tem 10 segundos." else "Não deu para começar. Tente de novo."}}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Capturar exemplo físico")}
     Text("Amostras IMU: "+lab.capturedCount)
     Button(enabled=ready&&lab.capturing,onClick={
         val reference = calibration ?: return@Button
@@ -384,11 +384,13 @@ import java.util.Locale
     }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Iniciar feitiço por gesto") }
     val attempt = sequence
     if (attempt != null) {
-        OutlinedButton(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts < (if (personalMode) 2 else 3), onClick = {
-            if (lab.beginExample()) takingPart = true
-            else { closeGesture(); message = "Não deu para começar. Tente de novo." }
-        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Capturar movimento") }
-        OutlinedButton(enabled = linked && lab.capturing && !lab.busy && takingPart, onClick = {
+        OutlinedButton(enabled = linked && !lab.capturing && !lab.occupied && !takingPart && parts < (if (personalMode) 2 else 3), onClick = { lab.whenFree {
+            if (sequence === attempt) {
+                if (lab.beginExample()) takingPart = true
+                else { closeGesture(); message = "Não deu para começar. Tente de novo." }
+            }
+        } }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Capturar movimento") }
+        OutlinedButton(enabled = linked && lab.capturing && !lab.occupied && takingPart, onClick = {
             val reference = calibration ?: return@OutlinedButton
             val currentModel = model?.takeIf { it.compatibleWith(reference) }
             if (currentModel == null) { closeGesture(); message = "Modelo incompatível com a calibração."; return@OutlinedButton }
@@ -407,8 +409,8 @@ import java.util.Locale
                 message = "Movimento recusado. Nenhum efeito."
             }
         }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Finalizar movimento") }
-        Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0 && !confirmationBusy, onClick = {
-            if (speech.gestureConfirmationBusy) return@Button
+        Button(enabled = linked && !lab.capturing && !lab.occupied && !takingPart && parts > 0 && !confirmationBusy, onClick = { lab.whenFree {
+            if (speech.gestureConfirmationBusy || sequence !== attempt) return@whenFree
             recognizedOfficialId=null;recognizedGeneration=null
             val original = lab.gestureLinkContext(profileId, connection)
             val id = original?.let {
@@ -434,11 +436,11 @@ import java.util.Locale
             if (name != null && original != null && lab.gestureLinkContext(profileId, connection) == original) {
                 if(personalMode)speech.speakAuthorized(name, original)
             }
-        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Finalizar sequência") }
+        } }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
     NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing)
     if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
         recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
-    if(duelSubmit==null)ResidentialScenePanel(pinVault,lab.authority,stopEpoch,lab::revoke,lab,binding)
+    if(duelSubmit==null)ResidentialScenePanel(lab.authority,stopEpoch,lab::revoke,lab,binding)
 }

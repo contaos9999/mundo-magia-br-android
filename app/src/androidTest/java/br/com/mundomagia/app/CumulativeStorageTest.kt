@@ -49,12 +49,12 @@ class CumulativeStorageTest {
         val ns="e2e-backup-"+UUID.randomUUID()
         val pin="815703"
         val secret=("synthetic-credential-"+UUID.randomUUID()).toCharArray()
-        val vault=ParentPinVault(ctx,ns)
         val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.100.27",UUID.randomUUID().toString().replace("-","").repeat(2)))
         val tv=TvCredentialVault(ctx)
         val destination=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
         try{
-            assertTrue(vault.enroll(pin.toCharArray(),pin.toCharArray()))
+            // A password kept by an older version never travels in the copy.
+            assertTrue(ctx.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().putString("verifier",pin).commit())
             assertTrue(tv.save(target,secret,true,tv.generation(target)))
             val stored=checkNotNull(tv.read(target,true))
             try{assertArrayEquals(secret,stored)}finally{stored.fill('\u0000')}
@@ -114,7 +114,6 @@ class CumulativeStorageTest {
             destination.close();ctx.deleteDatabase(name)
             job.cancel();job.join();prefsFile.delete()
             tv.revoke(target,true);ctx.deleteSharedPreferences(ns)
-            java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}
         }
         Unit
     }
@@ -185,7 +184,7 @@ class CumulativeStorageTest {
                         }
                     }
                     val spell=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
-                    assertTrue(PersonalSpellStore.save(db,spell,true,true))
+                    assertTrue(PersonalSpellStore.save(db,spell,true))
                     assertEquals(spell,PersonalSpellStore.checked(dao.personalSpells(p).single{it.id==spell.id}))
                 }finally{db.close()}
             }finally{ctx.deleteDatabase(name)}
@@ -207,7 +206,7 @@ class CumulativeStorageTest {
                 dao.recordDuel(DuelResultRow(UUID.randomUUID().toString(),p,"virtual-bot","FIRST_WINS",10))
                 dao.saveAdventure(AdventureProgressRow(p,"library",1,"end",false))
                 dao.saveMiniGame(MiniGameProgressRow(p,"MEMORY",3,false))
-                assertTrue(PersonalSpellStore.save(src,PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR),true,true))
+                assertTrue(PersonalSpellStore.save(src,PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR),true))
                 dao.savePracticePreferences(ProfilePracticeRepository.row(p,ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT,sound=false)))
                 val plain=BackupCipher.decrypt(LocalBackup.export(src,pass),pass)
                 try{

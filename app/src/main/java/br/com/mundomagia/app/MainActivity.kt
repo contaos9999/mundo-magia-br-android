@@ -15,11 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import br.com.mundomagia.domain.*
 import java.util.UUID
 import android.os.Build
@@ -46,7 +42,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private var stopEpoch by mutableIntStateOf(0)
     private val protectedSessions=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
     private lateinit var speech:LocalSpeechLab
-    private lateinit var pinVault:ParentPinVault
+    private lateinit var audioLimit:AudioLimit
     private var nativeHome:NativeHomeLightAccess?=null
     private val policy=SessionPolicy()
     private val fake=SimulatedWand()
@@ -81,15 +77,22 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private val emergencyStatusNotice=NoticeState<String?>(null)
     private var emergencyStatus by emergencyStatusNotice
     private val permissions=registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
-        result=if(lab.hasPermissions())"Permissões concedidas. Toque novamente para buscar." else "Permissões Bluetooth negadas"
+        // The answer shows on the page that asked for it: the search starts, or the page says what is missing.
+        if(lab.hasPermissions())lab.scan() else lab.permissionRefused(
+            listOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT).any(::shouldShowRequestPermissionRationale))
     }
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);audioLimit=AudioLimit(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         val selectionStore=ActiveProfileSelection(this)
         val roomServers=RoomServerStore(this)
+        val deviceOwner=AndroidDeviceOwner(this)
+        lifecycleScope.launch(Dispatchers.IO){runCatching{audioLimit.forgetFormerPin()}}
         setContent {
+            // The screen stays on while the wand is connected; a locked phone would end the connection.
+            val wandOn=lab.caster.kind!=null||lab.connecting||lab.reconnecting
+            SideEffect{if(wandOn)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
             var selectionReady by remember { mutableStateOf(false) }
             var roomServer by remember { mutableStateOf(roomServers.read()) }
             var section by rememberSaveable { mutableStateOf<MagicSection?>(null) }
@@ -198,7 +201,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         speak={text,finished->speech.speakAuthorized(text,protectedSessions.securityContext(),finished)},
                         stop={if(speech.speaking&&!speech.gestureConfirmationBusy)speech.stop()},
                         speaking={speech.speaking})}
-                    CompositionLocalProvider(LocalMagicVoice provides voice) {
+                    CompositionLocalProvider(LocalMagicVoice provides voice, LocalDeviceOwner provides deviceOwner) {
                     Column(
                         Modifier
                             .privateStarBackground()
@@ -282,13 +285,13 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     }
                                     MagicSection.ABOUT -> AboutCreatorScreen(featurePolicy().motion)
                                     MagicSection.WAND -> {
-                                        if (featureId == "wand_control") DevicesPanel(lab, pinVault, stopEpoch, speech) {
+                                        if (featureId == "wand_control") DevicesPanel(lab, stopEpoch, speech) {
                                             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
                                         } else DeviceStatePanel(lab) { openFeature("wand_control") }
                                     }
                                     MagicSection.SCHOOL -> {
 IndependentV1Panel(
-                                            ::stopAll, speech, stopEpoch, this@MainActivity, pinVault,
+                                            ::stopAll, speech, stopEpoch, this@MainActivity,
                                             selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,
                                             onProfilePreferences=::acceptProfileAudio,
                                             adventureStoryId = adventureStoryId,
@@ -312,15 +315,15 @@ screenDestination = restorationNavDestination,
                                     MagicSection.MULTIPLAYER -> {
                                         when (featureId) {
                                             "arena" -> {
-                                        LocalArenaEntry(pinVault,stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile,featurePolicy().motion)
+                                        LocalArenaEntry(stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile,featurePolicy().motion)
                                             }
                                             "lan" -> {
-                                        LanDuelPanel(pinVault,stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech,motionAllowed=featurePolicy().motion){
+                                        LanDuelPanel(stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech,motionAllowed=featurePolicy().motion){
                                             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
                                         }
                                             }
                                             "private_room" -> {
-                                        roomServer?.let { PrivateRoomPanel(pinVault, stopEpoch, ::stopAll, protectedSessions, it, featurePolicy().motion) }
+                                        roomServer?.let { PrivateRoomPanel(stopEpoch, ::stopAll, protectedSessions, it, featurePolicy().motion) }
                                             }
                                             else -> Unit
                                         }
@@ -331,20 +334,20 @@ screenDestination = restorationNavDestination,
                                         VirtualHomePanel(::stopAll,protectedSessions,stopEpoch)
                                             }
                                             "scenes" -> {
-                                        ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                        ResidentialScenePanel(protectedSessions,stopEpoch,::stopAll)
                                             }
                                             "home_diag" -> {
-                                        ResidentialDiagnosticPanel(pinVault,stopEpoch,::stopAll,protectedSessions)
+                                        ResidentialDiagnosticPanel(stopEpoch,::stopAll,protectedSessions)
                                             }
-                                            "lighting" -> LampPanel(nativeHome,pinVault,stopEpoch,::stopAll,protectedSessions){openFeature("scenes")}
+                                            "lighting" -> LampPanel(nativeHome,stopEpoch,::stopAll,protectedSessions){openFeature("scenes")}
                                             "schedule" -> {
-                                        LightingSchedulePanel(pinVault,protectedSessions,stopEpoch,::stopAll){openFeature("scenes")}
+                                        LightingSchedulePanel(protectedSessions,stopEpoch,::stopAll){openFeature("scenes")}
                                             }
                                             else -> Unit
                                         }
                                     }
                                     MagicSection.ADVENTURE_SCENES -> {
-                                        ResidentialScenePanel(pinVault,protectedSessions,stopEpoch,::stopAll)
+                                        ResidentialScenePanel(protectedSessions,stopEpoch,::stopAll)
                                     }
                                     MagicSection.TV -> {
                                         when (featureId) {
@@ -355,13 +358,13 @@ screenDestination = restorationNavDestination,
                                         }
                                             }
                                             "samsung" -> {
-                                        NativeTvProbePanel(pinVault,stopEpoch,::stopAll,protectedSessions,address=tvAddress)
+                                        NativeTvProbePanel(stopEpoch,::stopAll,protectedSessions,address=tvAddress)
                                             }
                                             "lg" -> {
-                                        LgWakePanel(pinVault,stopEpoch,::stopAll,protectedSessions,tvAddress)
+                                        LgWakePanel(stopEpoch,::stopAll,protectedSessions,tvAddress)
                                             }
                                             "atv" -> {
-                                        AtvNativePanel(pinVault,stopEpoch,::stopAll,protectedSessions,tvAddress)
+                                        AtvNativePanel(stopEpoch,::stopAll,protectedSessions,tvAddress)
                                             }
                                             else -> Unit
                                         }
@@ -393,7 +396,7 @@ screenDestination = restorationNavDestination,
                                             LocalBackupPanel(LocalDatabase.get(this@MainActivity),::stopAll,protectedSessions)
                                             }
                                             "media_tools" -> OpenCasterMediaPanel(protectedSessions, stopEpoch, featurePolicy().motion, speech = speech, maintenance = true)
-                                            "room_server" -> RoomServerPanel(pinVault, roomServers) { roomServer = roomServers.read() }
+                                            "room_server" -> RoomServerPanel(roomServers) { roomServer = roomServers.read() }
                                             "simulator" -> {
 AccessibleSectionTitle("Simulador isolado",large=true)
                                         MMBROptionGrid(listOf(0,1)) { action ->
@@ -411,7 +414,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                                         HorizontalDivider()
                                             }
                                             "pin" -> MagicRoomSurface {
-                                            ParentPinSetupPanel(pinVault,::stopAll)
+                                            GuardianSafetyPanel(audioLimit,::stopAll)
                                             }
                                             "preferences" -> MagicRoomSurface {
                                             PreferencesPanel(preferences,preferencesReady&&!saving,::savePreferences,preferenceStatus,preferenceStatusNotice.revision)
@@ -420,7 +423,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                                         MagicGuidance("Guarde um relatório para pedir ajuda.",details="Você escolhe onde guardar e confirma antes. Nada é enviado pela internet.")
                                         MMBRSectionCard("O que vai no relatório"){
                                             Text("Vai: versão do Android e do aplicativo e, da última conexão com a varinha, a bateria, o firmware e os códigos de falha.")
-                                            Text("Não vai: nomes, endereço do aparelho, PIN, senhas ou movimentos.")
+                                            Text("Não vai: nomes, endereço do aparelho, senhas ou movimentos.")
                                         }
                                         Button(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.PHYSICAL_LAB)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text("Guardar o relatório")}
                                         AdultTools("Teste do relatório"){OutlinedButton(enabled=pendingReport==null&&!diagnosticWriting,onClick={exportReport(DiagnosticMode.SIMULATOR)}){Text("Guardar um relatório de teste")}}
@@ -515,7 +518,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
     }
     internal fun prepareDiagnosticExport(mode: DiagnosticMode): String? {
         val c = lab.caster
-        // Opening this page disconnects by safety: without a live link, the last reading is what can help.
+        // Without a live link, the last reading is what can help.
         val last = lab.lastSeen.takeIf { c.kind == null }
         val report = DiagnosticReport.create(mode, Build.VERSION.SDK_INT, c.kind ?: last?.kind, c.subscribed, c.batteryPercent ?: last?.battery,
             last?.firmware ?: c.firmware, lab.lastScanError, lab.lastGattStatus)
@@ -552,7 +555,12 @@ AccessibleSectionTitle("Simulador isolado",large=true)
     }
     private fun emergencyStop() {
         pendingReport=null;pendingReportUri=null
-        val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this),::closeLocalSessions)
+        val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this)){epoch->
+            // The wand goes first: nothing else may delay it.
+            val wand=runCatching{lab.disconnect(WandEventCause.EMERGENCY)}.isSuccess
+            closeLocalSessions(epoch)
+            check(wand){"Encerramento local não confirmado"}
+        }
         emergencyStatus=when{
             stopped.local&&stopped.schedule->"Sessões encerradas. Confira se os efeitos físicos cessaram."
             !stopped.schedule->"Revogação da programação não confirmada; confira os equipamentos."
@@ -578,11 +586,12 @@ AccessibleSectionTitle("Simulador isolado",large=true)
         attempt{speech.stop()}
         attempt{policy.stop()}
         attempt{fake.stop()}
-        attempt{lab.disconnect()}
+        attempt{lab.endSession()}
         check(closed){"Encerramento local não confirmado"}
     }
     /** Read-only virtual evidence of acquisition ownership, not a hardware energy measurement. */
     internal fun essentialAcquisitionIdle()=lab.acquisitionIdle()&&speech.acquisitionIdle()
-    override fun onStop(){stopAll();super.onStop()}
-    override fun onDestroy(){speech.close();super.onDestroy()}
+    override fun onStart(){super.onStart();lab.onForeground()}
+    override fun onStop(){stopAll();lab.onBackground();super.onStop()}
+    override fun onDestroy(){lab.disconnect(WandEventCause.CLOSED);speech.close();super.onDestroy()}
 }

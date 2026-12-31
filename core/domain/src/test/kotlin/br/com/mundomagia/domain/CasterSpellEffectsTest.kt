@@ -39,7 +39,7 @@ class CasterSpellEffectsTest {
         assertEquals(0x10, light[8].toInt())
         assertEquals(0x50, both[8].toInt())
         val gate = LabSecurity()
-        assertTrue(gate.grant(gate.bind(CasterKind.WAND), true, 0))
+        assertTrue(gate.open(gate.bind(CasterKind.WAND), 0))
         assertFalse(gate.allow(LabAction.SPELL_EFFECT, Source.SIMULATED, 0, true))
         assertFalse(gate.allow(LabAction.SPELL_EFFECT, Source.REAL, 0, false))
         assertTrue(gate.allow(LabAction.SPELL_EFFECT, Source.REAL, 0, true))
@@ -47,7 +47,7 @@ class CasterSpellEffectsTest {
         assertTrue(gate.allow(LabAction.SPELL_EFFECT, Source.REAL, 2500, true))
         gate.revoke()
         assertFalse(gate.allow(LabAction.SPELL_EFFECT, Source.REAL, 5000, true))
-        assertTrue(gate.grant(gate.bind(CasterKind.BOX), true, 5000))
+        assertTrue(gate.open(gate.bind(CasterKind.BOX), 5000))
         assertFalse(gate.allow(LabAction.SPELL_EFFECT, Source.REAL, 5000, true))
     }
 }

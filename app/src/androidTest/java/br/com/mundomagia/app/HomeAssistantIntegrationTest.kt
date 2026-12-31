@@ -87,7 +87,7 @@ class HomeAssistantIntegrationTest {
     }
 
 
-    /** E2E-008 Gesture First: real isolated HA, real PIN vault and TLS; IMU/BLE provenance is a virtual fixture. */
+    /** E2E-008 Gesture First: real isolated HA and TLS; IMU/BLE provenance is a virtual fixture. */
     @Test fun gestureFirstLumosAndNoxEachWriteOnceToRealHomeAssistant() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val assets = inst.context.assets
@@ -106,8 +106,6 @@ class HomeAssistantIntegrationTest {
             android.util.Log.i("MMBR_RNF06","HA_READBACK method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs}")
         }
         val context = inst.targetContext.applicationContext
-        val namespace = "gesture-ha-" + java.util.UUID.randomUUID()
-        val vault = ParentPinVault(context, namespace)
         val pin = "815703".toCharArray()
         val calibration = PhysicalImuCalibration(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 1000.0), 10.0)
         fun capture(direction: Int, start: Long, amplitude: Int): TimedImuFeature {
@@ -157,8 +155,8 @@ class HomeAssistantIntegrationTest {
                 assertNull(session.finishPhysical(SystemClock.elapsedRealtime()))
                 return result
             }
-            fun handoff(intent: PhysicalGestureIntent, scene: ResidentialScene, verified: Boolean, confirmed: Boolean = true) =
-                authority.handoffPhysicalScene(intent, scene, "", 17, "fixture-binding", 1, verified, confirmed, wall)
+            fun handoff(intent: PhysicalGestureIntent, scene: ResidentialScene, confirmed: Boolean = true) =
+                authority.handoffPhysicalScene(intent, scene, "", 17, "fixture-binding", 1, confirmed, wall)
             fun execute(scene: ResidentialScene, grant: ProtectedSessionAuthority.Grant, diagnostic: ((HomeRequestTiming)->Unit)? = null): SceneExecution {
                 val bound = residentialExecutionTarget(scene, false, "")
                 val active = { authority.decisionForContext(grant, ProtectedScope.RESIDENTIAL_SCENE, bound, original) == PolicyDecision.ALLOW }
@@ -171,13 +169,12 @@ class HomeAssistantIntegrationTest {
                         ha.power(checkNotNull(HomeEndpoint.parse(base, step.resource)), step.on)
                 }
                 return ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeDelivered(
-                    ResidentialAdapterDelivery.forScene(scene,port),true,true,SystemClock::elapsedRealtime,{ wall },authority,
+                    ResidentialAdapterDelivery.forScene(scene,port),true,SystemClock::elapsedRealtime,{ wall },authority,
                     grant,false,"",original,false,active)
             }
             fun close() { authority.revokeAll(); watch.close() }
         }
         try {
-            assertTrue(vault.enroll(pin.copyOf(), pin.copyOf()))
             assertEquals("off", readback.read(endpoint))
             assertEquals("off", readback.read(other))
             val initial = commandCount()
@@ -205,20 +202,13 @@ class HomeAssistantIntegrationTest {
                 try {
                     val intent = denied.intent(direction)
                     assertEquals(spell, intent.spellId)
-                    val invalid = vault.verify("472851".toCharArray())
-                    assertFalse(invalid)
-                    assertNull(denied.handoff(intent, scene, invalid))
-                    assertNull(denied.handoff(intent, scene, true))
+                    assertNull(denied.handoff(intent, scene, confirmed = false))
+                    assertNull(denied.handoff(intent, scene))
                 } finally { denied.close() }
-                val unconfirmed = Session()
-                try {
-                    val intent = unconfirmed.intent(direction)
-                    assertNull(unconfirmed.handoff(intent, scene, vault.verify(pin.copyOf()), false))
-                } finally { unconfirmed.close() }
                 val lost = Session()
                 try {
                     val intent = lost.intent(direction)
-                    val grant = checkNotNull(lost.handoff(intent, scene, vault.verify(pin.copyOf())))
+                    val grant = checkNotNull(lost.handoff(intent, scene))
                     lost.watch.close()
                     lost.fence.lose()
                     assertEquals(1, lost.execute(scene, grant).remaining)
@@ -230,9 +220,7 @@ class HomeAssistantIntegrationTest {
                 try {
                     val intent = live.intent(direction)
                     assertEquals(spell, intent.spellId)
-                    val verified = vault.verify(pin.copyOf())
-                    assertTrue(verified)
-                    val grant = checkNotNull(live.handoff(intent, scene, verified))
+                    val grant = checkNotNull(live.handoff(intent, scene))
                     assertFalse(live.authority.allows(live.caster, ProtectedScope.CASTER_LAB, live.target))
                     live.watch.close()
                     val different = scene.copy(steps = listOf(ResidentialStep(other.entity, direction > 0)))
@@ -244,7 +232,7 @@ class HomeAssistantIntegrationTest {
                     assertEquals(expected, readback.read(endpoint))
                     assertEquals("off", readback.read(other))
                     assertEquals(1, live.execute(scene, grant).remaining)
-                    assertNull(live.handoff(intent, scene, verified))
+                    assertNull(live.handoff(intent, scene))
                     live.fence.lose()
                     assertEquals(1, live.execute(scene, grant).remaining)
                     assertEquals(initial + index + 1, commandCount())
@@ -274,21 +262,14 @@ class HomeAssistantIntegrationTest {
                         val intent = live.intent(direction)
                         val start = intent.issuedAt
                         assertEquals(spell, intent.spellId)
-                        val pinStart=SystemClock.elapsedRealtime()
-                        val pinCpuStart=android.os.Debug.threadCpuTimeNanos()
-                        assertTrue(vault.verify(pin.copyOf()))
-                        val pinCpuEnd=android.os.Debug.threadCpuTimeNanos()
-                        val pinMs=SystemClock.elapsedRealtime()-pinStart
-                        val pinThreadCpuMs=if(pinCpuStart>=0&&pinCpuEnd>=pinCpuStart)
-                            (pinCpuEnd-pinCpuStart)/1_000_000L else null
-                        val grant = checkNotNull(live.handoff(intent, scene, true))
+                        val grant = checkNotNull(live.handoff(intent, scene))
                         live.watch.close()
                         val dispatchStart=SystemClock.elapsedRealtime()
                         val report = live.execute(scene, grant){timing->
                             android.util.Log.i("MMBR_RNF06","RNF06_HTTP index=${index+1} method=${timing.method} outcome=${timing.outcome} status=${timing.httpStatus} elapsed_ms=${timing.elapsedMs} tcp_ms=${timing.tcpMs} tls_ms=${timing.tlsMs} headers_ms=${timing.responseHeadersMs}")
                         }
                         val elapsed = SystemClock.elapsedRealtime() - start
-                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} pin_ms=$pinMs pin_thread_cpu_ms=$pinThreadCpuMs before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
+                        android.util.Log.i("MMBR_RNF06","RNF06_PHASE index=${index+1} before_dispatch_ms=${dispatchStart-start} dispatch_ms=${SystemClock.elapsedRealtime()-dispatchStart}")
                         val observation = report.steps.singleOrNull()?.result
                         if (observation != HomeObservation(HomeResult.CONFIRMED, expected)) uncertain++
                         android.util.Log.i("MMBR_RNF06",
@@ -319,8 +300,6 @@ class HomeAssistantIntegrationTest {
         } finally {
             secret.fill('\u0000')
             pin.fill('\u0000')
-            context.getSharedPreferences(namespace, android.content.Context.MODE_PRIVATE).edit().clear().commit()
-            java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("mundomagia.test.$namespace") }
         }
     }
 
@@ -336,17 +315,14 @@ class HomeAssistantIntegrationTest {
         val other=checkNotNull(HomeEndpoint.parse(endpoint.base,"light.mmb_other_light"))
         val context=inst.targetContext.applicationContext
         val profile=java.util.UUID.randomUUID().toString()
-        val namespace="ha-vault-"+profile
-        val parent=ParentPinVault(context,namespace)
         val pin="815703".toCharArray()
         val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
         val vault=HomeAssistantCredentialVault(context)
         val scope=ProtectedScope.HOME_ASSISTANT_CREDENTIAL
         try{
             authority.bindProfile(profile)
-            assertTrue(parent.enroll(pin.copyOf(),pin.copyOf()))
             val target=haCredentialTarget(endpoint,true)
-            val grant=checkNotNull(authority.issue(authority.generation(),scope,target,parent.verify(pin.copyOf()),true))
+            val grant=checkNotNull(authority.issue(authority.generation(),scope,target,true,deviceVerified=true))
             val security=authority.securityContext()
             val active={authority.decisionForContext(grant,scope,target,security)==PolicyDecision.ALLOW}
             val verified=HomeAssistantTransport(secret,active,tls,HomeRequestGate(authority,grant,scope,target,security)).read(endpoint)
@@ -356,7 +332,7 @@ class HomeAssistantIntegrationTest {
             val operation=HomeOperation.READ
             val readScope=ProtectedScope.HOME_ASSISTANT_READ
             val bound=protectedActionTarget(endpoint.base,endpoint.entity,operation.name)
-            val g=checkNotNull(authority.issue(authority.generation(),readScope,bound,parent.verify(pin.copyOf()),true))
+            val g=checkNotNull(authority.issue(authority.generation(),readScope,bound,true))
             val ctx=authority.securityContext()
             val allowed={authority.decisionForContext(g,readScope,bound,ctx)==PolicyDecision.ALLOW}
             val reopened=HomeAssistantCredentialVault(context)
@@ -369,7 +345,7 @@ class HomeAssistantIntegrationTest {
                 assertTrue(observation.state in setOf("on","off"))
             }finally{loaded.fill('\u0000')}
             authority.revoke(g)
-            val revoke=checkNotNull(authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),parent.verify(pin.copyOf()),true))
+            val revoke=checkNotNull(authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),true,deviceVerified=true))
             assertTrue(vault.revokeAuthorized(endpoint,authority,revoke,authority.securityContext()))
             authority.revoke(revoke)
             val after=checkNotNull(authority.issue(authority.generation(),readScope,bound,true,true))
@@ -379,8 +355,6 @@ class HomeAssistantIntegrationTest {
             val cleanup=authority.issue(authority.generation(),scope,haCredentialTarget(endpoint,false),true,true)
             runCatching{vault.revokeAuthorized(endpoint,authority,cleanup,authority.securityContext())}
             authority.revokeAll();secret.fill('\u0000');pin.fill('\u0000')
-            context.getSharedPreferences(namespace,android.content.Context.MODE_PRIVATE).edit().clear().commit()
-            java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$namespace")}
         }
     }
 
@@ -431,7 +405,7 @@ class HomeAssistantIntegrationTest {
                 val context = authority.securityContext()
                 val event = VoiceLightEvent("ha-lab-$spell", spell, .99, Source.REAL, start)
                 fun dispatch(candidate: VoiceLightEvent, security: SecurityContext?) =
-                    session.executeAuthorized(candidate, SystemClock.elapsedRealtime(), true, authority, grant, security, "") { active ->
+                    session.executeAuthorized(candidate, SystemClock.elapsedRealtime(), authority, grant, security, "") { active ->
                         HaLightAdapter(HomeAssistantTransport(secret, active, tls, HomeRequestGate(authority, grant, scope, bound, security)))
                     }
                 assertEquals(HomeResult.BLOCKED, dispatch(event.copy(source = Source.SIMULATED), context).result)
@@ -661,7 +635,7 @@ class HomeAssistantIntegrationTest {
                 }
                 val wall = java.time.Instant.parse("2026-11-30T15:00:00Z").toEpochMilli()
                 fun run(consent: Boolean) = ResidentialGrant(scene, SystemClock.elapsedRealtime()).executeAuthorized(
-                    true, true, port, SystemClock::elapsedRealtime, { wall }, authority, grant, false, "", security, consent, active)
+                    true, port, SystemClock::elapsedRealtime, { wall }, authority, grant, false, "", security, consent, active)
                 assertEquals(3, run(false).remaining)
                 val report = run(true)
                 assertEquals(listOf(HomeResult.CONFIRMED, HomeResult.REQUESTED_UNCONFIRMED), report.steps.map { it.result.result })
@@ -758,7 +732,7 @@ class HomeAssistantIntegrationTest {
                 val event=VoiceLightEvent("synthetic-event","lumos",.99,Source.SIMULATED,now)
                 var created=0
                 fun attempt(source:VoiceLightEvent,grant:ProtectedSessionAuthority.Grant?,context:SecurityContext?,t:LightTarget=target):HomeObservation=
-                    ArmedLightSession(t,now,LightOperation.ON).executeAuthorized(source,SystemClock.elapsedRealtime(),true,authority,grant,context,""){active->
+                    ArmedLightSession(t,now,LightOperation.ON).executeAuthorized(source,SystemClock.elapsedRealtime(),authority,grant,context,""){active->
                         created++
                         HaLightAdapter(HomeAssistantTransport(secret,active,clientTls,HomeRequestGate(authority,checkNotNull(grant),scope,bound,context)))
                     }

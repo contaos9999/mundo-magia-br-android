@@ -19,7 +19,7 @@ class PersonalCatalogueIntegrationTest{
         val spell=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
         try{
             db.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"));db.dao().createProfile(ProfileRow(q,"Outro","LEFT"))
-            assertTrue(PersonalSpellStore.save(db,spell,true,true))
+            assertTrue(PersonalSpellStore.save(db,spell,true))
             val rows=PersonalCatalogueSource.observe(db,p,true).first()
             assertEquals(listOf(spell),PersonalCatalogue.compose(true,p,"estrela",rows).entries)
             assertTrue(PersonalCatalogue.compose(false,p,"",rows).entries.isEmpty())
@@ -44,7 +44,7 @@ class PersonalCatalogueIntegrationTest{
         val spell=PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR)
         try{
             db.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"));db.dao().createProfile(ProfileRow(q,"Outro","LEFT"))
-            assertTrue(PersonalSpellStore.save(db,spell,true,true))
+            assertTrue(PersonalSpellStore.save(db,spell,true))
             val rows=PersonalCatalogueSource.observe(db,p,true).first()
             assertEquals(spell,PersonalModelPort.voice(true,p,rows,"Éstrela Serena",.99f))
             assertNull(PersonalModelPort.voice(false,p,rows,spell.name,.99f))
@@ -90,7 +90,7 @@ class PersonalCatalogueIntegrationTest{
             source.dao().createProfile(ProfileRow(p,"Aprendiz","RIGHT"))
             // Historical fixture: direct insertion represents a previously accepted stored row.
             source.dao().insertPersonalSpell(PersonalSpellStore.row(dormant))
-            assertTrue(PersonalSpellStore.save(source,valid,true,true))
+            assertTrue(PersonalSpellStore.save(source,valid,true))
             assertEquals(20,retired.size)
             for(id in retired){
                 val favorite=FavoriteRow(p,id)

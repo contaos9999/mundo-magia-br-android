@@ -54,13 +54,13 @@ class PersonalResidentialAssociationTest {
             if(kind==4)f.fence.lose()
             if(kind==6)f.now+=PhysicalGestureIntent.CONFIRM_MS
             if(kind==7)f.authority.bindProfile("other")
-            assertNull(f.authority.handoffPhysicalScene(i,target,"",17,"model",1,kind!=3,true,wall,kind!=0,current))
-            assertNull(f.authority.handoffPhysicalScene(i,scene,"",17,"model",1,true,true,wall,true,listOf(spell)))
+            assertNull(f.authority.handoffPhysicalScene(i,target,"",17,"model",1,kind!=3,wall,kind!=0,current))
+            assertNull(f.authority.handoffPhysicalScene(i,scene,"",17,"model",1,true,wall,true,listOf(spell)))
         }
     }
     @Test fun exactPhysicalHandoffUsesOneProtectedSceneAndNeverReplays(){
         val f=Fixture(spell);val i=f.recognize()
-        val next=assertNotNull(f.authority.handoffPhysicalScene(i,scene,"",17,"model",1,true,true,wall,true,listOf(spell)))
+        val next=assertNotNull(f.authority.handoffPhysicalScene(i,scene,"",17,"model",1,true,wall,true,listOf(spell)))
         val target=residentialExecutionTarget(scene,false,"")
         assertEquals(PolicyDecision.ALLOW,f.authority.decisionForContext(next,ProtectedScope.RESIDENTIAL_SCENE,target,f.context))
         var state=false;var writes=0
@@ -68,10 +68,10 @@ class PersonalResidentialAssociationTest {
             override fun read(step:ResidentialStep)=state
             override fun write(step:ResidentialStep):Boolean{writes++;state=step.on;return true}
         }
-        assertEquals(0,ResidentialGrant(scene,f.now).executeAuthorized(true,true,port,{f.now},{wall},f.authority,next,false,"",f.context){true}.remaining)
+        assertEquals(0,ResidentialGrant(scene,f.now).executeAuthorized(true,port,{f.now},{wall},f.authority,next,false,"",f.context){true}.remaining)
         assertEquals(1,writes)
-        assertEquals(1,ResidentialGrant(scene,f.now).executeAuthorized(true,true,port,{f.now},{wall},f.authority,next,false,"",f.context){true}.remaining)
-        assertNull(f.authority.handoffPhysicalScene(i,scene,"",17,"model",1,true,true,wall,true,listOf(spell)))
+        assertEquals(1,ResidentialGrant(scene,f.now).executeAuthorized(true,port,{f.now},{wall},f.authority,next,false,"",f.context){true}.remaining)
+        assertNull(f.authority.handoffPhysicalScene(i,scene,"",17,"model",1,true,wall,true,listOf(spell)))
         f.fence.lose()
         assertFalse(f.authority.allows(next,ProtectedScope.RESIDENTIAL_SCENE,target))
     }
@@ -93,7 +93,7 @@ class PersonalResidentialAssociationTest {
     @Test fun catalogueChangeRevokesExactActiveGrantAndCannotReviveIt(){
         for(kind in 0..4){
             val f=Fixture(spell)
-            val grant=assertNotNull(f.authority.handoffPhysicalScene(f.recognize(),scene,"",17,"model",1,true,true,wall,true,listOf(spell)))
+            val grant=assertNotNull(f.authority.handoffPhysicalScene(f.recognize(),scene,"",17,"model",1,true,wall,true,listOf(spell)))
             val target=residentialExecutionTarget(scene,false,"")
             var cancellations=0
             val watch=assertNotNull(f.authority.watchForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,f.context){cancellations++})
@@ -112,7 +112,7 @@ class PersonalResidentialAssociationTest {
     @Test fun genuinePersonalNativeGrantBindsExactTargetAndStopsAfterCatalogueRevocation(){
         val f=Fixture(spell)
         val native=scene.copy(provider=SceneProvider.NATIVE_MATTER,base="matter-fabric:a",steps=listOf(ResidentialStep("42/1",true)))
-        val grant=assertNotNull(f.authority.handoffPhysicalScene(f.recognize(),native,"",17,"model",1,true,true,wall,true,listOf(spell)))
+        val grant=assertNotNull(f.authority.handoffPhysicalScene(f.recognize(),native,"",17,"model",1,true,wall,true,listOf(spell)))
         val bound=residentialExecutionTarget(native,false,"")
         assertTrue(f.authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,bound,f.context))
         val gate=NativeMatterSceneAdmission(f.authority,grant,f.context,native){wall}
@@ -135,7 +135,7 @@ class PersonalResidentialAssociationTest {
         f.authority.revokeAll()
         val g=assertNotNull(f.authority.issue(f.authority.generation(),ProtectedScope.RESIDENTIAL_SCENE,residentialExecutionTarget(scene,false,""),true,true))
         val port=object:ResidentialPort{override fun read(step:ResidentialStep):Boolean?=fail("unauthorized read");override fun write(step:ResidentialStep):Boolean=fail("unauthorized write")}
-        assertEquals(1,ResidentialGrant(scene,f.now).executeAuthorized(true,true,port,{f.now},{wall},f.authority,g,false,"",f.authority.securityContext()){true}.remaining)
-        assertEquals(1,ResidentialGrant(scene,f.now).execute(true,true,port,{f.now},{wall}){true}.remaining)
+        assertEquals(1,ResidentialGrant(scene,f.now).executeAuthorized(true,port,{f.now},{wall},f.authority,g,false,"",f.authority.securityContext()){true}.remaining)
+        assertEquals(1,ResidentialGrant(scene,f.now).execute(true,port,{f.now},{wall}){true}.remaining)
     }
 }

@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import android.os.SystemClock
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -25,7 +24,7 @@ import kotlinx.coroutines.CancellationException
 import java.util.UUID
 
 /** Local V1 preview; never invokes a physical effect or microphone. */
-@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault, selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null,onResumeJourney:(()->Unit)?=null,bookScroll:androidx.compose.foundation.ScrollState?=null,trainMovement:String?=null,onTrainMovement:(LabGesture)->Unit={}){
+@Composable fun IndependentV1Panel(onProfileChange:()->Unit,speech:LocalSpeechLab,stopEpoch:Int,activity:androidx.activity.ComponentActivity,selectedProfileId: String?, onSelectedProfile: (String?) -> Unit, globalPreferences:LocalPreferences?=null,authority:ProtectedSessionAuthority,adventureStoryId:String? = null,onOpenAdventureScenes:((String)->Unit)? = null,onProfilePreferences:(String,ProfilePracticePreferences,SecurityContext)->Unit={_,_,_->},destination:SchoolDestination?=null,onDestinationReached:()->Unit={},motionAllowed:Boolean=false,onOpenSpellMedia:((String)->Unit)?=null,bookOnly:Boolean=false,screenDestination:SchoolDestination?=null,featureId:String?=null,onResumeJourney:(()->Unit)?=null,bookScroll:androidx.compose.foundation.ScrollState?=null,trainMovement:String?=null,onTrainMovement:(LabGesture)->Unit={}){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     val dao=db.dao()
@@ -168,7 +167,7 @@ import java.util.UUID
         CompanionPanel(db,p,speech,onProfileChange)
         }
         if (showProfile && display("personal_spells")) {
-        key(p.id){PersonalSpellPanel(db,p,pinVault,stopEpoch,onProfileChange,speech,authority)}
+        key(p.id){PersonalSpellPanel(db,p,stopEpoch,onProfileChange,speech,authority)}
         }
         if (showAdventures && display("minigames")) {
         key(p.id){MiniGamesPanel(db,p,speech,stopEpoch,onProfileChange,minConfidence,effectivePreferences!=null,authority)}
@@ -182,7 +181,7 @@ import java.util.UUID
         }
         }
         if (showTraining && display("training_duel")) {
-        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,pinVault,authority,motionAllowed,minConfidence)
+        VirtualDuelPanel(db,p,profiles,ready&&!busy,onProfileChange,stopEpoch,activity,authority,motionAllowed,minConfidence)
         }
         // PersonalThresholdPanel is not offered: it could only make recognition stricter. Stored models are kept.
     }}

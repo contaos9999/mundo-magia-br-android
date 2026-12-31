@@ -119,32 +119,30 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         }
     }
 }
-@Composable fun IndependentMatterPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
+@Composable fun IndependentMatterPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     var session by remember{mutableStateOf<Int?>(null)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
-    var origin by remember{mutableStateOf("")};var token by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
+    var origin by remember{mutableStateOf("")};var token by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var devices by remember{mutableStateOf<List<Pair<String,Boolean>>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
     var level by remember{mutableIntStateOf(127)}
     val statusNotice=remember{NoticeState("Um adulto preenche o endereço do controlador.") };var status by statusNotice
-    LaunchedEffect(stopEpoch){if(session!=stopEpoch){authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;devices=emptyList();selected=null}}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){authority.revoke(grant);grant=null;active.set(false);token="";consent=false;devices=emptyList();selected=null}}
     DisposableEffect(Unit){onDispose{authority.revoke(grant);active.set(false)}}
     fun execute(op:String,action:String?=null){
-        if(busy||!consent||pin.length!=6||!PrivateRoomClient.validSecret(token))return
+        if(busy||!consent||!PrivateRoomClient.validSecret(token))return
         val host=origin;val key=token;val id=selected;val requested=level
         if(op!="list"&&id==null)return
-        val pass = pin.toCharArray()
         val accessScope=if(op=="set")ProtectedScope.MATTER_LIGHT else ProtectedScope.MATTER_READ
         val operationId=id.takeUnless{op=="list"}
         val operationLevel=requested.takeIf{action=="level"}
-        val target=runCatching{matterOperationTarget(host,operationId,op,action,operationLevel)}.getOrElse{status="Este endereço não serve. Ele começa com https.";pass.fill('\u0000');return}
-        onStopAll();val expected=authority.generation();session=expected;active.set(true);token="";pin="";consent=false;busy=true
+        val target=runCatching{matterOperationTarget(host,operationId,op,action,operationLevel)}.getOrElse{status="Este endereço não serve. Ele começa com https.";return}
+        onStopAll();val expected=authority.generation();session=expected;active.set(true);token="";consent=false;busy=true
         scope.launch{try{
-            val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-            check(active.get()&&verified)
-            val issued=checkNotNull(authority.issue(expected,accessScope,target,verified,true))
+            check(active.get())
+            val issued=checkNotNull(authority.issue(expected,accessScope,target,true))
             grant=issued
             check(authority.beginOnce(issued,accessScope,target))
             val security=authority.securityContext()
@@ -175,35 +173,34 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
                         (report.level?.let { " · nível " + it } ?: "") + ". Confira fisicamente."
                 }
             }
-        }catch(e:CancellationException){throw e}catch(_:Exception){status="Não sei se funcionou. Olhe a lâmpada antes de tentar de novo."}finally{pass.fill('\u0000');authority.revoke(grant);grant=null;active.set(false);busy=false}}
+        }catch(e:CancellationException){throw e}catch(_:Exception){status="Não sei se funcionou. Olhe a lâmpada antes de tentar de novo."}finally{authority.revoke(grant);grant=null;active.set(false);busy=false}}
     }
     AccessibleSectionTitle("Controlador Matter")
     MagicGuidance("Acenda a sua lâmpada com a ajuda de um adulto.",details="Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
     MMBRSectionCard("Um adulto preenche") {
     OutlinedTextField(origin,{origin=it.take(200);devices=emptyList();selected=null},label={Text("Endereço do controlador (https)")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
     OutlinedTextField(token,{token=it.take(64)},label={Text("Chave do controlador")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a lâmpada é nossa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
-    Button(enabled=!busy&&consent&&pin.length==6,onClick={execute("list")}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ver as lâmpadas")}
+    Button(enabled=!busy&&consent,onClick={execute("list")}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ver as lâmpadas")}
     MMBROptionGrid((devices).toList()) { (id,_) ->
         FilterChip(selected=selected==id,enabled=!busy,onClick={selected=id},label={Text(id)}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
     if(selected!=null){
         MMBROptionGrid(listOf(0,1,2)) { action ->
             when(action) {
-                0 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("read")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ver como está agora")} }
-                1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","on")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ligar")} }
-                2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","off")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Desligar")} }
+                0 -> { OutlinedButton(enabled=!busy&&consent,onClick={execute("read")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ver como está agora")} }
+                1 -> { OutlinedButton(enabled=!busy&&consent,onClick={execute("set","on")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ligar")} }
+                2 -> { OutlinedButton(enabled=!busy&&consent,onClick={execute("set","off")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Desligar")} }
                 else -> Unit
             }
         }
         if(devices.any{it.first==selected&&it.second}){
             Text("Nível "+level+" / 254")
             Slider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)
-            OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={execute("set","level")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Mudar a força da luz")}
+            OutlinedButton(enabled=!busy&&consent,onClick={execute("set","level")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Mudar a força da luz")}
         }
     }
-    OutlinedButton(onClick={authority.revoke(grant);grant=null;active.set(false);token="";pin="";consent=false;status="Cancelado neste celular. Um adulto pode cancelar também no controlador."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar operação")}
+    OutlinedButton(onClick={authority.revoke(grant);grant=null;active.set(false);token="";consent=false;status="Cancelado neste celular. Um adulto pode cancelar também no controlador."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar operação")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

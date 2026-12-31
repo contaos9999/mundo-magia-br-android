@@ -1,12 +1,10 @@
 package br.com.mundomagia.app
 import android.content.Context
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -22,41 +20,42 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
 }
 
 /** Área do responsável: without an address here, "Sala privada" does not appear in Multiplayer. */
-@Composable internal fun RoomServerPanel(vault:ParentPinVault,store:RoomServerStore,onChange:()->Unit){
+@Composable internal fun RoomServerPanel(store:RoomServerStore,onChange:()->Unit){
     val scope=rememberCoroutineScope()
+    val owner=LocalDeviceOwner.current
     var saved by remember{mutableStateOf(store.read())}
     var origin by remember{mutableStateOf(saved.orEmpty())}
-    var pin by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
     val notice=remember{NoticeState("")};var message by notice
     AccessibleSectionTitle("Servidor da sala privada",large=false)
     MagicGuidance("Para amigos de longe.",details="A sala privada precisa de um servidor próprio na internet, com endereço HTTPS. Sem servidor, o jogo no mesmo celular e no mesmo Wi-Fi continua funcionando. As chaves são pedidas a cada partida e não ficam guardadas.")
     Text(saved?.let{"Servidor atual: $it"}?:"Nenhum servidor configurado.")
     OutlinedTextField(origin,{origin=it.take(200)},label={Text("Endereço do servidor (https)")},enabled=!busy,singleLine=true,modifier=Modifier.fillMaxWidth(),shape=MMBRControlShape)
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),
-        keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth(),shape=MMBRControlShape)
     fun change(done:String,action:()->Boolean){
-        val pass=pin.toCharArray();pin="";busy=true
+        busy=true
         scope.launch{
             try{
-                val ok=withContext(Dispatchers.IO){vault.verify(pass)&&action()}
-                saved=store.read();if(ok)origin=saved.orEmpty();message=if(ok)done else "Não foi salvo. Confira o PIN."
+                val answer=owner.confirm("Mudar o servidor da sala privada")
+                if(answer!=DeviceOwnerAnswer.CONFIRMED){message=answer.message;return@launch}
+                val ok=withContext(Dispatchers.IO){action()}
+                saved=store.read();if(ok)origin=saved.orEmpty();message=if(ok)done else "Não foi salvo. Tente de novo."
                 if(ok)onChange()
             }catch(e:CancellationException){throw e}catch(_:Exception){message="Não foi salvo. Tente de novo."}
-            finally{pass.fill('\u0000');busy=false}
+            finally{busy=false}
         }
     }
     val wide=Modifier.fillMaxWidth().heightIn(min=48.dp)
-    Button(enabled=!busy&&pin.length==6&&origin.isNotBlank(),modifier=wide,onClick={
+    Button(enabled=!busy&&origin.isNotBlank(),modifier=wide,onClick={
         val typed=origin.trim()
         if(PrivateRoomClient.endpoint(typed)==null)message="Endereço inválido. Ele começa com https." else change("Servidor salvo."){store.save(typed)}
     },shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Salvar servidor")}
-    if(saved!=null)OutlinedButton(enabled=!busy&&pin.length==6,modifier=wide,onClick={change("Servidor removido."){store.clear()}},shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Remover servidor")}
+    if(saved!=null)OutlinedButton(enabled=!busy,modifier=wide,onClick={change("Servidor removido."){store.clear()}},shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Remover servidor")}
     NoticeText(message,revision=notice.revision)
 }
 
-@Composable internal fun PrivateRoomPanel(vault:ParentPinVault,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,origin:String,motionAllowed:Boolean=false,transport:(RequestGate)->PrivateRoomTransport=PrivateRoomClient::transport){
+@Composable internal fun PrivateRoomPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,origin:String,motionAllowed:Boolean=false,transport:(RequestGate)->PrivateRoomTransport=PrivateRoomClient::transport){
     val scope=rememberCoroutineScope()
+    val owner=LocalDeviceOwner.current
     val active=remember{AtomicBoolean(false)}
     var generation by remember{mutableStateOf<Int?>(null)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
@@ -65,14 +64,14 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
     var cues by remember{mutableStateOf<List<DuelCue>>(emptyList())}
     val buttons=remember{mutableStateOf(false)}
     var roomId by remember{mutableStateOf("")}
-    var key by remember{mutableStateOf("")};var pin by remember{mutableStateOf("")}
+    var key by remember{mutableStateOf("")}
     var leagueKey by remember { mutableStateOf("") }
     var standing by remember { mutableStateOf<RoomStanding?>(null) }
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var room by remember{mutableStateOf<PrivateRoom?>(null)}
     var state by remember{mutableStateOf<PrivateRoomState?>(null)}
     val statusNotice=remember{NoticeState("") };var status by statusNotice
-    fun clear(){authority.revoke(grant);grant=null;requestGate=null;active.set(false);room=null;state=null;cues=emptyList();key="";pin="";leagueKey="";standing=null;consent=false;generation=null}
+    fun clear(){authority.revoke(grant);grant=null;requestGate=null;active.set(false);room=null;state=null;cues=emptyList();key="";leagueKey="";standing=null;consent=false;generation=null}
     LaunchedEffect(stopEpoch){if(generation!=stopEpoch){clear()}}
     DisposableEffect(Unit){onDispose{clear()}}
     LaunchedEffect(requestGate){val current=requestGate?:return@LaunchedEffect;while(current.allowed())delay(100);if(requestGate===current){clear();status="O tempo da sala acabou."}}
@@ -88,24 +87,26 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         MMBRSectionCard(null) {
         if(joining==true)OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("Número da sala")},enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
         OutlinedTextField(key,{key=it.take(64)},label={Text(if(joining==true)"Convite" else "Chave do responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
-        OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
         AccessibleCheckbox("Autorizo somente este duelo privado",consent,!busy,{consent=it})
         TextButton(onClick={details=!details},modifier=Modifier.heightIn(min=48.dp)){Text(if(details)"Esconder a liga" else "Jogar valendo pontos da liga")}
         if(details)OutlinedTextField(leagueKey, { leagueKey = it.take(64) }, label = { Text("Chave da liga") },
             visualTransformation = PasswordVisualTransformation(), enabled = !busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
         }
-        Button(modifier=wide,enabled=!busy&&consent&&pin.length==6&&(joining==false||roomId.isNotBlank())&&PrivateRoomClient.validSecret(key)&&
+        Button(modifier=wide,enabled=!busy&&consent&&(joining==false||roomId.isNotBlank())&&PrivateRoomClient.validSecret(key)&&
             (leagueKey.isEmpty()||PrivateRoomClient.validSecret(leagueKey)),onClick={
             val base=PrivateRoomClient.endpoint(origin)
             if(base==null){status="O endereço do servidor não serve.";return@Button}
-            val pass=pin.toCharArray();val auth=key;val target=roomId.takeIf{joining==true}?.ifBlank{null}
+            val auth=key;val target=roomId.takeIf{joining==true}?.ifBlank{null}
             val ranked = leagueKey.ifEmpty { null }
-            onStopAll();val expected=authority.generation();generation=expected;active.set(true);pin="";key="";leagueKey="";standing=null;busy=true
+            key="";leagueKey="";standing=null;busy=true
             scope.launch{try{
-                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
+                val answer=owner.confirm(if(target==null)"Criar a sala pela internet" else "Entrar na sala pela internet")
+                // Nothing was used yet: what the adult typed stays for the next try.
+                if(answer!=DeviceOwnerAnswer.CONFIRMED){key=auth;leagueKey=ranked.orEmpty();status=answer.message;return@launch}
+                onStopAll();val expected=authority.generation();generation=expected;active.set(true)
                 val access=ProtectedScope.REMOTE_ROOM
                 val bound=protectedActionTarget(base.toString(),target.orEmpty(),if(ranked==null)"unranked" else "ranked")
-                val issued=checkNotNull(authority.issue(expected,access,bound,verified&&active.get(),true))
+                val issued=checkNotNull(authority.issue(expected,access,bound,active.get(),deviceVerified=true))
                 grant=issued
                 check(authority.beginOnce(issued,access,bound))
                 val gate=RemoteRoomGate(authority,issued,access,base,target,ranked,authority.securityContext())
@@ -115,28 +116,25 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
                 }
                 if(active.get()&&gate.allowed()){room=connected;status="Sala pronta!"}
                 else clear()
-            }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="A sala não abriu. Confira o convite e o PIN."}finally{pass.fill('\u0000');busy=false}}
+            }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="A sala não abriu. Confira o convite."}finally{busy=false}}
         }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text(if(joining==true)"Entrar na sala" else "Criar sala")}
-        if(details)OutlinedButton(modifier=wide,enabled = !busy && consent && pin.length == 6 && PrivateRoomClient.validSecret(leagueKey), onClick = {
+        if(details)OutlinedButton(modifier=wide,enabled = !busy && consent && PrivateRoomClient.validSecret(leagueKey), onClick = {
             val base = PrivateRoomClient.endpoint(origin)
             if (base == null) { status = "O endereço do servidor não serve."; return@OutlinedButton }
-            val pass = pin.toCharArray()
             val credential = leagueKey
             onStopAll()
             val expected=authority.generation()
             generation = expected
             active.set(true)
-            pin = ""
             key = ""
             leagueKey = ""
             standing = null
             busy = true
             scope.launch {
                 try {
-                    val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                     val access=ProtectedScope.REMOTE_RANKING
                     val bound=protectedActionTarget(base.toString(),"ranking")
-                    val issued=checkNotNull(authority.issue(expected,access,bound,verified&&active.get(),true))
+                    val issued=checkNotNull(authority.issue(expected,access,bound,active.get()))
                     grant=issued
                     check(authority.beginOnce(issued,access,bound))
                     val gate=RemoteRoomGate(authority,issued,access,base,null,credential,authority.securityContext())
@@ -151,7 +149,6 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
                     if (active.get()) status = "Classificação indisponível ou não autorizada."
                 } finally {
                     authority.revoke(grant);grant=null;requestGate=null;active.set(false)
-                    pass.fill('\u0000')
                     busy = false
                 }
             }

@@ -9,13 +9,14 @@ class LabSecurity {
     fun bind(kind:CasterKind?):Long { epoch++;device=kind;revoke();return epoch }
     fun token()=epoch
     fun revoke(){grantedAt=null;lastEffect=null}
-    fun grant(token:Long,pinVerified:Boolean,now:Long):Boolean {
-        if(token!=epoch || device==null || !pinVerified || now<0)return false
+    /** The owner decided that the wand asks no password: a session belongs to one open connection. */
+    fun open(token:Long,now:Long):Boolean {
+        if(token!=epoch || device==null || now<0)return false
         grantedAt=now;lastEffect=null;return true
     }
     fun active(now:Long):Boolean {
         val start=grantedAt?:return false
-        return now>=start && now-start<300_000
+        return now>=start
     }
     fun allow(action:LabAction,source:Source,now:Long,subscribed:Boolean):Boolean {
         val kind=device?:return false
@@ -30,18 +31,5 @@ class LabSecurity {
             lastEffect=now
         }
         return true
-    }
-}
-object PinRules {
-    fun valid(pin:CharArray)=pin.size==6 && pin.all { it in '0'..'9' }
-    fun blocked(now:Long,until:Long,last:Long)=now<last || now<until
-    fun lockout(failures:Int)=if(failures>=5)60_000L else 0L
-    fun blockedMonotonic(now:Long,last:Long,until:Long,boot:Int,lastBoot:Int):Boolean {
-        if(now<0||last<0||until<=last)return true
-        if(boot>=0&&lastBoot>=0){
-            if(boot!=lastBoot)return now<lockout(5)
-            if(now<last)return true
-        }else if(now<last)return now<lockout(5)
-        return now<until
     }
 }

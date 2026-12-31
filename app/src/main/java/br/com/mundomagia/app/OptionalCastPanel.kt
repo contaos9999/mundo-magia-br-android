@@ -1,5 +1,4 @@
 package br.com.mundomagia.app
-import androidx.compose.foundation.layout.fillMaxWidth
 import android.content.Context
 import com.google.android.gms.cast.framework.*
 import android.os.SystemClock
@@ -10,7 +9,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.mediarouter.app.MediaRouteButton
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import org.json.JSONObject
 import java.util.UUID
 
@@ -38,7 +36,7 @@ class MundoCastOptions:OptionsProvider{
         .setStopReceiverApplicationWhenEndingSession(true).build()
     override fun getAdditionalSessionProviders(context:Context):List<SessionProvider>?=null
 }
-@Composable fun OptionalCastPanel(state:DuelState?,stopEpoch:Int,activity:ComponentActivity,authority:ProtectedSessionAuthority,vault:ParentPinVault){
+@Composable fun OptionalCastPanel(state:DuelState?,stopEpoch:Int,activity:ComponentActivity,authority:ProtectedSessionAuthority){
     Text("Google Cast",style=MaterialTheme.typography.titleMedium)
     if(BuildConfig.CAST_RECEIVER_ID.isBlank()){
         MagicGuidance("Esta forma de usar a TV ainda não está pronta.",details="Receptor ainda não registrado. Use Android TV LAN ou tela externa. Nenhum serviço será iniciado.")
@@ -47,7 +45,7 @@ class MundoCastOptions:OptionsProvider{
     val scope=rememberCoroutineScope()
     val target=remember{protectedActionTarget("cast-selection",BuildConfig.CAST_RECEIVER_ID)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
-    var pin by remember{mutableStateOf("")}
+    
     var busy by remember{mutableStateOf(false)}
     var attempt by remember{mutableIntStateOf(0)}
     var security by remember{mutableStateOf<SecurityContext?>(null)}
@@ -61,7 +59,7 @@ class MundoCastOptions:OptionsProvider{
     var armed by remember{mutableStateOf(false)}
     val latest by rememberUpdatedState(state)
     fun stop(){attempt++;
-        armed=false;requested=false;connected=false;pin=""
+        armed=false;requested=false;connected=false;
         val old=grant;grant=null;security=null;displayGate=null
         runCatching{cast?.sessionManager?.endCurrentSession(true)};cast=null
         authority.revoke(old)
@@ -73,17 +71,15 @@ class MundoCastOptions:OptionsProvider{
     LaunchedEffect(stopEpoch){if(requested||busy)stop()}
     LaunchedEffect(state==null){if(state==null&&(requested||busy))stop()}
     if(!requested){
-        MMBRSectionCard("Um adulto autoriza") { OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável para o Cast")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape,modifier=androidx.compose.ui.Modifier.fillMaxWidth()) }
-        Button(enabled=!busy&&pin.length==6&&state!=null,onClick={
-            val pass=pin.toCharArray();pin="";busy=true;val expected=authority.generation();val ticket=++attempt
+        Button(enabled=!busy&&state!=null,onClick={
+            busy=true;val expected=authority.generation();val ticket=++attempt
             scope.launch{try{
-                val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                 if(ticket!=attempt||latest==null)return@launch
-                val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,verified,true)
-                if(issued==null){message="Não deu certo. Confira o PIN.";return@launch}
+                val issued=authority.issue(expected,ProtectedScope.CAST_DISPLAY,target,true)
+                if(issued==null){message="Não deu certo. Tente de novo.";return@launch}
                 grant=issued;security=authority.securityContext();requested=true
                 CastContext.getSharedInstance(activity,activity.mainExecutor).addOnSuccessListener{if(grant===issued&&allowed())cast=it}.addOnFailureListener{if(grant===issued){stop();message="O Google Cast não abriu."}}
-            }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="O Google Cast não abriu."}finally{pass.fill('\u0000');busy=false}}
+            }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="O Google Cast não abriu."}finally{busy=false}}
         }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Procurar a TV")}
     }
     LaunchedEffect(requested){while(requested){if(!allowed()){stop();message="A exibição foi parada.";break};delay(50)}}
@@ -94,24 +90,22 @@ class MundoCastOptions:OptionsProvider{
         }})
         LaunchedEffect(cast){while(true){val wasConnected=connected;connected=runCatching{cast?.sessionManager?.currentCastSession?.isConnected==true}.getOrDefault(false);if(wasConnected&&!connected){stop();message="A TV saiu. O duelo continua no celular.";break};delay(300)}}
         if(connected&&!armed){
-            OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Confirme o PIN para esta TV")},enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape,modifier=androidx.compose.ui.Modifier.fillMaxWidth())
-            Button(enabled=!busy&&pin.length==6&&allowed(),onClick={
+            Button(enabled=!busy&&allowed(),onClick={
                 val selected=cast?.sessionManager?.currentCastSession?:return@Button
                 val receiver=deviceId()?.takeIf{it.isNotBlank()}?:return@Button
                 val prior=grant?:return@Button
-                val pass=pin.toCharArray();pin="";busy=true;val ticket=attempt
+                busy=true;val ticket=attempt
                 scope.launch{
                     try{
-                        val verified=withContext(Dispatchers.IO){vault.verify(pass)}
-                        if(!verified||ticket!=attempt||grant!==prior||!allowed()||deviceId()!=receiver||cast?.sessionManager?.currentCastSession!==selected)return@launch
+                        if(ticket!=attempt||grant!==prior||!allowed()||deviceId()!=receiver||cast?.sessionManager?.currentCastSession!==selected)return@launch
                         authority.revoke(prior)
-                        val issued=authority.issue(authority.generation(),ProtectedScope.CAST_DISPLAY,castDeviceTarget(BuildConfig.CAST_RECEIVER_ID,receiver),verified,true)
-                        if(issued==null){stop();message="O PIN não confere.";return@launch}
+                        val issued=authority.issue(authority.generation(),ProtectedScope.CAST_DISPLAY,castDeviceTarget(BuildConfig.CAST_RECEIVER_ID,receiver),true)
+                        if(issued==null){stop();message="Não deu certo. Tente de novo.";return@launch}
                         grant=issued;security=authority.securityContext()
                         displayGate=CastDisplayGate(authority,issued,security,BuildConfig.CAST_RECEIVER_ID,receiver)
                         armed=true;message="Pedido enviado. Olhe para a TV."
                     }catch(e:CancellationException){throw e}catch(_:Exception){stop();message="Não deu para usar esta TV."}
-                    finally{pass.fill('\u0000');busy=false}
+                    finally{busy=false}
                 }
             }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Mostrar o duelo na TV")}
         }
@@ -128,7 +122,7 @@ class MundoCastOptions:OptionsProvider{
                         session.sendMessage(NAMESPACE,payload).setResultCallback{r->if(!r.isSuccess&&armed&&grant===activeGrant){stop();message="A TV parou de receber. O duelo continua no celular."}};true
                     }
                 }
-                if(!sent){stop();message="Não deu certo. Confira o PIN.";break}
+                if(!sent){stop();message="Não deu certo. Tente de novo.";break}
                 delay(500)
             }
             if(armed){stop();message="Parou por aqui."}

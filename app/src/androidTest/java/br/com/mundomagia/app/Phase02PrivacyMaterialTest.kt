@@ -11,7 +11,6 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import java.security.KeyStore
 import java.util.UUID
 
 /** Synthetic, isolated records only. This exercises real Keystore/preferences,
@@ -96,19 +95,19 @@ class Phase02PrivacyMaterialTest {
         val pass=("backup-fixture-"+UUID.randomUUID()).toCharArray()
         val target=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.100.27",
             UUID.randomUUID().toString().replace("-","").repeat(2)))
-        val pinVault=ParentPinVault(ctx,ns)
         val tvVault=TvCredentialVault(ctx)
         val source=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
         val destination=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
         try{
-            assertTrue(pinVault.enroll(pin.toCharArray(),pin.toCharArray()))
+            ctx.getSharedPreferences(ns,Context.MODE_PRIVATE).edit().putString("verifier",pin).putInt("audio_ceiling_percent",12).commit()
+            AudioLimit(ctx,ns).forgetFormerPin()
             assertTrue(tvVault.save(target,secret,true,tvVault.generation(target)))
             val restored=checkNotNull(tvVault.read(target,true))
             try{assertArrayEquals(secret,restored)}finally{restored.fill('\u0000')}
             val prefsRoot=File(ctx.applicationInfo.dataDir,"shared_prefs")
             val pinXml=File(prefsRoot,ns+".xml").readText()
-            assertFalse(pinXml.contains(">"+pin+"</string>"))
-            assertFalse(pinXml.contains("value=\""+pin+"\""))
+            assertFalse(pinXml.contains(pin));assertFalse(pinXml.contains("verifier"))
+            assertEquals(12,AudioLimit(ctx,ns).percent())
             val tvXml=File(prefsRoot,"tv_pairing_private.xml").readText()
             assertFalse(tvXml.contains(canary))
             val id=UUID.randomUUID().toString()
@@ -145,7 +144,6 @@ class Phase02PrivacyMaterialTest {
             source.close();destination.close();secret.fill('\u0000');pass.fill('\u0000')
             tvVault.revoke(target,true)
             ctx.deleteSharedPreferences(ns)
-            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}
         }
         Unit
     }

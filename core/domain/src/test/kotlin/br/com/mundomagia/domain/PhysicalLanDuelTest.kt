@@ -10,7 +10,7 @@ class PhysicalLanDuelTest {
         val context = authority.run { bindProfile(name); securityContext() }
         val parent = authority.issue(context.generation, ProtectedScope.LAN_DUEL, "match-$name", true, true)!!
         val target = protectedActionTarget("duel-wand", name)
-        val caster = authority.issueDuelCaster(parent, target, context, true)!!
+        val caster = authority.issueDuelCaster(parent, target, context)!!
         val fence = PhysicalLinkFence(authority).apply { check(bind(caster)) }
 
         fun intent(spell: String): PhysicalGestureIntent {
@@ -57,7 +57,7 @@ class PhysicalLanDuelTest {
     @Test fun unknownMovesExpiredIntentsAndProfileChangesFailClosed() {
         val player = Player("profile")
         val reject: (DuelMove, () -> Boolean) -> Boolean = { _, _ -> error("invalid gesture dispatched") }
-        assertNull(player.authority.issueDuelCaster(player.parent, player.target, player.context, true))
+        assertNull(player.authority.issueDuelCaster(player.parent, player.target, player.context))
         assertFalse(player.authority.submitDuelGesture(player.parent, player.intent("lumos"), reject))
         val expired = player.intent("episkey")
         player.now += 5000

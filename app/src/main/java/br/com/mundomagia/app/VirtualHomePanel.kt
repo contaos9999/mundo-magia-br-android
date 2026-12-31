@@ -25,6 +25,7 @@ import java.util.UUID
     val engine=remember{VirtualSceneEngine()}
     val context=LocalContext.current
     val store=remember{context.getSharedPreferences("virtual_scenes_v1",AndroidContext.MODE_PRIVATE)}
+    var removing by remember{mutableStateOf<String?>(null)}
     var saved by remember{mutableStateOf(runCatching{(if(store.contains("scenes"))checkNotNull(store.getStringSet("scenes",null)).map(VirtualSceneCodec::decode)else PortableExperienceStore(context).read("scenes")?.let(PortableExperienceCodec::scenes).orEmpty()).sortedBy{it.name}.also{require(it.size<=20 && it.map{scene->scene.name}.distinct().size==it.size)}}.getOrNull())}
     var session by remember{mutableStateOf<PreviewSession?>(null)}
     var sessionContext by remember{mutableStateOf<SecurityContext?>(null)}
@@ -99,13 +100,18 @@ import java.util.UUID
                     schedule=item.window!=null;savedWindow=item.window;fault=false
                     play()
                 }){Row{HomePicture(if(lamp)HomeDrawing.LAMP else HomeDrawing.LAMP_OFF,Modifier.size(60.dp));HomePicture(if(screen)HomeDrawing.TV else HomeDrawing.TV_OFF,Modifier.size(60.dp))}}
-                TextButton(onClick={
-                    val next=saved.orEmpty().filterNot{it.name==item.name}
-                    if(saveScenes(next)){saved=next;report="Quarto apagado."}else report="Não deu para apagar. Nada mudou."
-                },modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription="Apagar "+item.name}){Text("Apagar")}
+                TextButton(onClick={removing=item.name},modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription="Apagar "+item.name}){Text("Apagar")}
             }
         }
     }
+    removing?.let{old->MagicConfirmDialog(onDismissRequest={removing=null},title={Text("Tem certeza?")},
+        text={Text("O quarto "+old+" será apagado e não dá para desfazer.")},
+        confirmButton={TextButton(onClick={
+            removing=null
+            val next=saved.orEmpty().filterNot{it.name==old}
+            if(saveScenes(next)){saved=next;report="Quarto apagado."}else report="Não deu para apagar. Nada mudou."
+        }){Text("Sim, apagar")}},
+        dismissButton={TextButton(onClick={removing=null}){Text("Não")}})}
     AdultTools("Testes da casa de faz de conta"){
         AccessibleCheckbox(if(schedule&&savedWindow!=null)"Só no horário guardado: "+HomeSentences.clock(savedWindow!!.startMinute)+" às "+HomeSentences.clock(savedWindow!!.endMinute) else "Só funcionar das 08:00 às 22:00",schedule,true,{schedule=it;savedWindow=null})
         AccessibleCheckbox("Fingir que a televisão falhou",fault,true,{fault=it})

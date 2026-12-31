@@ -19,6 +19,9 @@ sealed interface CasterReport {
     data class Imu(val firstIndex: Int, val samples: List<ImuSample>): CasterReport
     data class Firmware(val version: String): CasterReport
     data class BoxStatus(val lidRemoved: Boolean?, val wandPresent: Boolean?, val usbConnected: Boolean?): CasterReport
+    /** Model, product or serial number, as the wand wrote it. */
+    data class Product(val step: WandInfoStep, val value: String): CasterReport
+    data class BoxAddress(val value: String?): CasterReport
     data object KeepaliveChallenge : CasterReport
     data object ChallengeResponse : CasterReport
     data object KeepalivePong : CasterReport
@@ -53,6 +56,9 @@ object CasterProtocol {
                 3 -> CasterReport.ChallengeResponse
                 else -> null
             }
+            0x09 -> if (p.size < 7) null else p.copyOfRange(1, 7).reversed().joinToString(":") { "%02X".format(it.u()) }
+                .let { CasterReport.BoxAddress(it.takeIf { a -> a != "00:00:00:00:00:00" }) }
+            0x0e -> product(p)
             0x02 -> CasterReport.KeepalivePong.takeIf { p.size == 1 }
             0x10 -> if(p.size==2) CasterReport.Touch(p[1].u() and 15) else null
             0x24 -> {
@@ -75,6 +81,15 @@ object CasterProtocol {
             }
             else -> null
         }
+    }
+    private fun product(p: ByteArray): CasterReport.Product? {
+        if (p.size < 3) return null
+        val step = when (p[1].u()) { 1 -> WandInfoStep.SERIAL; 2 -> WandInfoStep.PRODUCT; 4 -> WandInfoStep.MODEL; else -> return null }
+        if (step == WandInfoStep.SERIAL) return if (p.size < 6) null else
+            CasterReport.Product(step, (0..3).sumOf { p[2 + it].u().toLong() shl (8 * it) }.toString())
+        val text = p.copyOfRange(2, p.size).toString(Charsets.US_ASCII).trimEnd('\u0000', ' ')
+        return if (text.isEmpty() || text.length > 40 || !text.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' }) null
+            else CasterReport.Product(step, text)
     }
     fun firmware()=byteArrayOf(0)
     fun keepalive(kind: CasterKind): ByteArray? =
