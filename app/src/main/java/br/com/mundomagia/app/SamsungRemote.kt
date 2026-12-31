@@ -26,9 +26,9 @@ object SamsungRemote {
             token.indices.all{token[it]==returned[it]}
     }
     internal fun payload()=JSONObject().put("method","ms.remote.control").put("params",JSONObject().put("Cmd","Click").put("DataOfCmd","KEY_POWEROFF").put("Option","false").put("TypeOfRemote","SendRemoteKey"))
-    internal fun off(target:NativeTvEndpoint,trust:PinnedTvTrust,token:CharArray,pinVerified:Boolean,confirmed:Boolean,
+    internal fun off(target:NativeTvEndpoint,trust:PinnedTvTrust,token:CharArray,confirmed:Boolean,
         active:()->Boolean,dispatch:((()->Boolean)->Boolean),watchRevocation:((()->Unit)->AutoCloseable?)):SamsungCommandResult{
-        if(target.brand!=NativeTvBrand.SAMSUNG||!pinVerified||!confirmed||!active()||token.size !in 1..64||token.any{it !in '0'..'9'})return SamsungCommandResult.BLOCKED
+        if(target.brand!=NativeTvBrand.SAMSUNG||!confirmed||!active()||token.size !in 1..64||token.any{it !in '0'..'9'})return SamsungCommandResult.BLOCKED
         if(NativeTvProbe.probe(target,trust,active)!=NativeTvObservation.ON||!active())return SamsungCommandResult.NOT_SENT
         val ssl=trust.context()
         val client=OkHttpClient.Builder().sslSocketFactory(ssl.socketFactory,trust.manager)

@@ -18,7 +18,7 @@ class LanDuelLinkTest{
             val target=protectedActionTarget("lan-duel",profile)
             val parent=checkNotNull(authority.issue(context.generation,ProtectedScope.LAN_DUEL,target,true,true))
             val casterTarget=protectedActionTarget("caster",profile)
-            val caster=checkNotNull(authority.issueDuelCaster(parent,casterTarget,context,true))
+            val caster=checkNotNull(authority.issueDuelCaster(parent,casterTarget,context))
             val link=PhysicalLinkFence(authority).apply{check(bind(caster))}
             val calibration=PhysicalImuCalibration(listOf(0.0,0.0,0.0),listOf(0.0,0.0,1000.0),10.0)
 

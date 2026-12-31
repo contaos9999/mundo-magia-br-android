@@ -90,7 +90,7 @@ class PersonalEnrollment(
     }
     /** Consume the proof exactly once, immediately before the transactional write. */
     fun consume(now:Long,profile:String):Boolean{
-        // Drawing may take longer; the PIN authorization keeps its original two minutes, counted from the last trace.
+        // Drawing may take longer; the authorization keeps its original two minutes, counted from the last trace.
         val finished=completedAt
         if(closed||profile!=spell.profileId||finished==null||now<finished||now-finished>=AUTHORIZATION_MS||!practice.complete){cancel();return false}
         closed=true;return true

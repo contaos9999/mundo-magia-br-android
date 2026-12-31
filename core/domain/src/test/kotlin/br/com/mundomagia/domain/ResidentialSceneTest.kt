@@ -34,7 +34,7 @@ class ResidentialSceneTest {
         }
         val valid=ResidentialAdapterDelivery.forScene(s,port)
         val runner=ResidentialGrant(s,100)
-        fun execute(delivery:ResidentialAdapterDelivery?)=runner.executeDelivered(delivery,true,true,{101},{0},a,g,false,"",context){true}
+        fun execute(delivery:ResidentialAdapterDelivery?)=runner.executeDelivered(delivery,true,{101},{0},a,g,false,"",context){true}
         for(bad in listOf(null,valid.copy(schemaVersion=0),valid.copy(schemaVersion=2),valid.copy(port=null),valid.copy(base="https://192.168.1.9"),
             valid.copy(provider=SceneProvider.HUE),valid.copy(steps=listOf(ResidentialStep("light.a",false))))){
             assertEquals(1,execute(bad).remaining)
@@ -59,7 +59,7 @@ class ResidentialSceneTest {
         val live=a.securityContext()
         val p=Port()
         fun run(s:ResidentialScene,voice:Boolean=false,cert:String="",context:SecurityContext?=live)=
-            ResidentialGrant(s,100).executeAuthorized(true,true,p,{101},{wall},a,grant,voice,cert,context){true}
+            ResidentialGrant(s,100).executeAuthorized(true,p,{101},{wall},a,grant,voice,cert,context){true}
         assertEquals(2,run(scene.copy(steps=scene.steps.reversed())).remaining)
         assertEquals(2,run(scene.copy(base="https://192.168.1.9")).remaining)
         assertEquals(2,run(scene.copy(steps=scene.steps.map{it.copy(on=false)})).remaining)
@@ -75,18 +75,18 @@ class ResidentialSceneTest {
     }
     @Test fun oneShotAndReadback(){
         val p=Port();val g=ResidentialGrant(scene,100)
-        assertTrue(scene.valid());assertEquals(0,g.execute(true,true,p,{101},{wall},{true}).remaining)
-        assertEquals(2,p.writes);assertEquals(2,g.execute(true,true,p,{102},{wall},{true}).remaining);assertEquals(2,p.writes)
+        assertTrue(scene.valid());assertEquals(0,g.execute(true,p,{101},{wall},{true}).remaining)
+        assertEquals(2,p.writes);assertEquals(2,g.execute(true,p,{102},{wall},{true}).remaining);assertEquals(2,p.writes)
     }
     @Test fun denialExpiryAndUncertainStop(){
         val p=Port()
         for(g in listOf(ResidentialGrant(scene,0),ResidentialGrant(scene,100))){
-            val res=g.execute(false,true,p,{101},{wall},{true});assertEquals(2,res.remaining)
+            val res=g.execute(false,p,{101},{wall},{true});assertEquals(2,res.remaining)
         }
-        assertEquals(2,ResidentialGrant(scene,0).execute(true,true,p,{60000},{wall},{true}).remaining)
-        assertEquals(2,ResidentialGrant(scene,0).execute(true,true,p,{1},{wall-12*3600000},{true}).remaining)
+        assertEquals(2,ResidentialGrant(scene,0).execute(true,p,{60000},{wall},{true}).remaining)
+        assertEquals(2,ResidentialGrant(scene,0).execute(true,p,{1},{wall-12*3600000},{true}).remaining)
         assertEquals(0,p.writes)
-        p.fail=true;val res=ResidentialGrant(scene,0).execute(true,true,p,{1},{wall},{true})
+        p.fail=true;val res=ResidentialGrant(scene,0).execute(true,p,{1},{wall},{true})
         assertEquals(1,res.remaining);assertEquals(HomeResult.REQUESTED_UNCONFIRMED,res.steps.single().result.result);assertEquals(1,p.writes)
     }
     @Test fun invalidAndRevocation(){
@@ -97,7 +97,7 @@ class ResidentialSceneTest {
         assertFalse(scene.copy(steps=listOf(ResidentialStep("lock.front",true))).valid())
         assertFalse(scene.copy(steps=scene.steps+scene.steps.first()).valid())
         val p=Port();var checks=0
-        val res=ResidentialGrant(scene,0).execute(true,true,p,{1},{wall},{++checks<3})
+        val res=ResidentialGrant(scene,0).execute(true,p,{1},{wall},{++checks<3})
         assertEquals(1,p.writes);assertEquals(1,res.remaining);assertEquals(HomeResult.REQUESTED_UNCONFIRMED,res.steps.single().result.result)
     }
     @Test fun nativeMatterSceneBindsFabricNodeEndpointAndOneShotVoice(){
@@ -124,9 +124,9 @@ class ResidentialSceneTest {
             override fun write(step:ResidentialStep):Boolean{writes++;on=step.on;return true}
         }
         val grant=ResidentialGrant(native,1000)
-        assertEquals(0,grant.execute(true,true,port,{1200},{wall},{true}).remaining)
+        assertEquals(0,grant.execute(true,port,{1200},{wall},{true}).remaining)
         assertEquals(1,port.writes)
-        assertEquals(1,grant.execute(true,true,port,{1201},{wall},{true}).remaining)
+        assertEquals(1,grant.execute(true,port,{1201},{wall},{true}).remaining)
         assertEquals(1,port.writes)
     }
     @Test fun independentMatterSceneValidatesRealBrokerAddressAndRestrictedSpellBindings() {

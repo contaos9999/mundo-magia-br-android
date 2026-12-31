@@ -30,6 +30,8 @@ internal val spellPictures=mapOf("lumos" to AdventurePicture.STAIRS,"nox" to Adv
 
 private fun gameTitle(kind:MiniGameKind)=when(kind){MiniGameKind.MEMORY->"Memória";MiniGameKind.SPELL_QUIZ->"Quiz";MiniGameKind.MASTER_QUIZ->"Desafio mestre"}
 
+private const val GAMES_CLOSED="Não consegui abrir os jogos. Seu progresso está guardado."
+
 private val gameSteps=listOf(
     MagicStep("Olhe as pedras acenderem."){phase->adventurePicture(AdventurePicture.RUNES,center,size.height*.95f,phase)},
     MagicStep("Toque nas pedras na mesma ordem."){phase->adventurePicture(AdventurePicture.RUNES,center,size.height*.95f,phase);drawCircle(Color(0xFFFFE0C2),9.dp.toPx(),center+Offset(size.height*.1f,size.height*.3f))},
@@ -52,13 +54,14 @@ private val gameSteps=listOf(
     var hint by remember{mutableStateOf<String?>(null)}
     fun begin(next:MiniGame,again:Boolean){game=next;state=next.state;replay=again;reveal=true;entered=0;hint=null}
     fun select(k:MiniGameKind){kind=k;val row=records[k];begin(MiniGame(k,row?.rounds?:0,row?.paused?:false),false)}
-    LaunchedEffect(profile.id){try{
+    // A stop during the first reading only starts it again.
+    LaunchedEffect(profile.id,stopEpoch){if(ready||problem!=null&&problem!=GAMES_CLOSED)return@LaunchedEffect;try{
         val rows=checkNotNull(MiniGameProgressRepository.loadAuthorized(db,profile.id,authority,authority.securityContext()))
         val loaded=rows.associateBy{MiniGameKind.valueOf(it.kind)}
         require(loaded.values.all{it.rounds in 0..3})
         require(loaded.keys.all{MiniGame.unlocked(it,loaded.mapValues{e->e.value.rounds})})
-        records=loaded;ready=true
-    }catch(e:CancellationException){throw e}catch(_:Exception){ready=false;problem="Não consegui abrir os jogos. Seu progresso está guardado."}}
+        records=loaded;problem=null;ready=true
+    }catch(e:CancellationException){throw e}catch(_:Exception){ready=false;problem=GAMES_CLOSED}}
     fun persist(played:MiniGameKind,message:String?,security:SecurityContext=authority.securityContext()){
         val next=game.state;val prior=records[played]
         if(!allowed(security)){ready=false;problem="O jogo parou. Volte ao menu e entre de novo.";return}

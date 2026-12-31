@@ -168,7 +168,7 @@ internal fun OpenCasterMediaPanel(
                 if (saved && local(security)) {
                     profilePreference = value
                     notice = "Preferência multimídia deste perfil atualizada."
-                }
+                } else if (local(security)) notice = "Não foi possível salvar a preferência."
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { notice = "Não foi possível salvar a preferência." }
             finally { busy = false; operationContext = null; operation = null }
@@ -292,7 +292,9 @@ internal fun OpenCasterMediaPanel(
                         if (media != null && local(security) && currentMotion && speech?.speaking != true)
                             preview = MediaPreviewRequest(media, security)
                         else notice = "Este vídeo não abriu."
-                    } finally { busy = false; operationContext = null; operation = null }
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { notice = "Este vídeo não abriu." }
+                    finally { busy = false; operationContext = null; operation = null }
                 }
             }
         }

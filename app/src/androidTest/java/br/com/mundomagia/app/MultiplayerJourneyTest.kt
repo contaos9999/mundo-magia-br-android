@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,13 +50,11 @@ class MultiplayerJourneyTest {
     private val ana = ProfileRow(UUID.randomUUID().toString(), "Ana Teste", "RIGHT")
     private val beto = ProfileRow(UUID.randomUUID().toString(), "Beto Teste", "RIGHT")
     private val space = "duelo-" + UUID.randomUUID()
-    private val vault = ParentPinVault(context, space)
 
     /** Who starts always attacks. By the rules: 100, 80, 60, back to 70, 50, 42 behind the shield, 22, 2, 0. */
     private val moves = listOf("Ataque", "Ataque", "Ataque", "Cura", "Ataque", "Escudo", "Ataque", "Ataque", "Ataque", "Ataque", "Ataque", "Ataque", "Ataque")
 
     @Before fun prepare() {
-        assertTrue(vault.enroll("123456".toCharArray(), "123456".toCharArray()))
         runBlocking { db.dao().createProfile(ana); db.dao().createProfile(beto) }
     }
 
@@ -67,7 +66,7 @@ class MultiplayerJourneyTest {
         }
         context.deleteSharedPreferences(space)
         KeyStore.getInstance("AndroidKeyStore").apply {
-            load(null); deleteEntry("mundomagia.test.$space")
+            load(null)
             for (id in listOf(ana.id, beto.id)) deleteEntry("mundomagia.lan.rank.$id")
         }
     }
@@ -96,19 +95,12 @@ class MultiplayerJourneyTest {
         val epoch = mutableIntStateOf(authority.generation())
         fun stop() { epoch.intValue = authority.revokeAll() }
         compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-            LocalArenaEntry(vault, epoch.intValue, ::stop, LocalContext.current as ComponentActivity, authority, { epoch.intValue = authority.bindProfile(it) })
+            LocalArenaEntry(epoch.intValue, ::stop, LocalContext.current as ComponentActivity, authority, { epoch.intValue = authority.bindProfile(it) })
         } } }
-        wait(hasText("Passo 1 de 3"))
+        wait(hasText("Passo 1 de 2"))
         tap(hasText("Ana Teste"))
-        wait(hasText("Passo 2 de 3"))
+        wait(hasText("Passo 2 de 2"))
         tap(hasText("Beto Teste"))
-        journey.click("Continuar")
-        wait(hasText("Chame um adulto"))
-        // A wrong PIN never starts a match between two people.
-        type(hasText("PIN do responsável"), "000000")
-        journey.click("Iniciar duelo")
-        journey.acknowledge("Duelo não autorizado.")
-        type(hasText("PIN do responsável"), "123456")
         journey.click("Iniciar duelo")
         moves.forEachIndexed { turn, move ->
             wait(hasText("Passe o celular para " + if (turn % 2 == 0) "Ana Teste" else "Beto Teste"))
@@ -165,15 +157,13 @@ class MultiplayerJourneyTest {
         try {
             compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
                 sides.forEach { s -> Column(Modifier.testTag(s.name)) {
-                    LanDuelPanel(vault, s.epoch.intValue, s::stop, s.authority, { s.epoch.intValue = s.authority.bindProfile(it) }, s.ble, s.speech,
+                    LanDuelPanel(s.epoch.intValue, s::stop, s.authority, { s.epoch.intValue = s.authority.bindProfile(it) }, s.ble, s.speech,
                         network = { InsideThisDevice() }) {}
                 } }
             } } }
             listOf("casa" to "Ana Teste", "visita" to "Beto Teste").forEach { (side, player) ->
                 tap(at(side, hasText(player)))
                 tap(at(side, hasText(if (side == "casa") "Criar" else "Entrar")))
-                type(at(side, hasText("PIN do responsável")), "123456")
-                tap(at(side, hasText(if (side == "casa") "Criar duelo" else "Continuar")))
                 if (side == "casa") wait(at("casa", hasContentDescription("Código do convite")))
             }
             tap(at("casa", hasText("Ver o convite escrito")))
@@ -209,7 +199,7 @@ class MultiplayerJourneyTest {
     @Test fun twoScreensFinishAPrivateRoomDuelOnTheRealServer() {
         val assets = InstrumentationRegistry.getInstrumentation().context.assets
         val certificate = assets.open("mmb-room-fixture.pem").use { CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate }
-        val owner = assets.open("mmb-room-fixture-key.txt").bufferedReader().use { it.readText().trim() }
+        val roomKey = assets.open("mmb-room-fixture-key.txt").bufferedReader().use { it.readText().trim() }
         // An emulator without a network reaches the same server through "adb reverse" at 127.0.0.1.
         val server = "https://" + (InstrumentationRegistry.getArguments().getString("mmbRoomHost") ?: "10.0.2.2") + ":8443/"
         val tls = HandshakeCertificates.Builder().addTrustedCertificate(certificate).build()
@@ -217,20 +207,27 @@ class MultiplayerJourneyTest {
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(8, TimeUnit.SECONDS).build()
         val authorities = listOf("casa", "visita").associateWith { ProtectedSessionAuthority(SystemClock::elapsedRealtime).apply { bindProfile(it) } }
         val epochs = authorities.mapValues { mutableIntStateOf(it.value.generation()) }
+        val answers = ArrayDeque(listOf(DeviceOwnerAnswer.REFUSED))
+        var asked = 0
+        val owner = DeviceOwner { asked++; answers.removeFirstOrNull() ?: DeviceOwnerAnswer.CONFIRMED }
         try {
-            compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
+            compose.setContent { MaterialTheme { CompositionLocalProvider(LocalDeviceOwner provides owner) { Column(Modifier.verticalScroll(rememberScrollState())) {
                 authorities.forEach { (side, authority) -> Column(Modifier.testTag(side)) {
-                    PrivateRoomPanel(vault, epochs.getValue(side).intValue, { epochs.getValue(side).intValue = authority.revokeAll() }, authority,
+                    PrivateRoomPanel(epochs.getValue(side).intValue, { epochs.getValue(side).intValue = authority.revokeAll() }, authority,
                         server, transport = { PrivateRoomTransport(http, it) })
                 } }
-            } } }
+            } } } }
             fun allow(side: String) {
-                type(at(side, hasText("PIN do responsável")), "123456")
                 tap(at(side, hasText("Autorizo somente este duelo privado")))
             }
             tap(at("casa", hasText("Criar")))
-            type(at("casa", hasText("Chave do responsável")), owner)
+            type(at("casa", hasText("Chave do responsável")), roomKey)
             allow("casa")
+            tap(at("casa", hasText("Criar sala")))
+            // The phone did not recognize its owner: no room is opened.
+            journey.acknowledge(DeviceOwnerAnswer.REFUSED.message)
+            compose.onNode(at("casa", hasText("Ver se o amigo entrou"))).assertDoesNotExist()
+            // What was typed stays, so the next try is one tap.
             tap(at("casa", hasText("Criar sala")))
             journey.acknowledge("Sala pronta!")
             wait(at("casa", hasText("Ver se o amigo entrou")))
@@ -265,27 +262,28 @@ class MultiplayerJourneyTest {
 
     @Test fun thePrivateRoomOnlyAppearsAfterAnAdultSetsTheServer() {
         val store = RoomServerStore(context, "$space-servidor")
+        var answer = DeviceOwnerAnswer.REFUSED
         val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
         fun shown() = visibleSubFeatures("MULTIPLAYER", store.read()).any { it.id == "private_room" }
         assertEquals(restorationSubFeatures("MULTIPLAYER").size - 1, visibleSubFeatures("MULTIPLAYER", null).size)
         try {
-            compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) { RoomServerPanel(vault, store) {} } } }
+            compose.setContent { MaterialTheme { CompositionLocalProvider(LocalDeviceOwner provides DeviceOwner { answer }) { Column(Modifier.verticalScroll(rememberScrollState())) { RoomServerPanel(store) {} } } } }
             assertTrue(!shown())
             type(hasText("Endereço do servidor (https)"), "http://sala.example")
-            type(hasText("PIN do responsável"), "123456")
             journey.click("Salvar servidor")
             journey.acknowledge("Endereço inválido. Ele começa com https.")
             compose.onNode(hasText("Endereço do servidor (https)") and hasSetTextAction()).performTextReplacement("https://sala.example")
-            compose.onNode(hasText("PIN do responsável") and hasSetTextAction()).performTextReplacement("000000")
-            journey.click("Salvar servidor")
-            journey.acknowledge("Não foi salvo. Confira o PIN.")
-            assertNull(store.read())
-            type(hasText("PIN do responsável"), "123456")
+            for (denied in listOf(DeviceOwnerAnswer.REFUSED, DeviceOwnerAnswer.NO_LOCK)) {
+                answer = denied
+                journey.click("Salvar servidor")
+                journey.acknowledge(denied.message)
+                assertNull(store.read())
+            }
+            answer = DeviceOwnerAnswer.CONFIRMED
             journey.click("Salvar servidor")
             journey.acknowledge("Servidor salvo.")
             assertEquals("https://sala.example/", store.read())
             assertTrue(shown())
-            type(hasText("PIN do responsável"), "123456")
             journey.click("Remover servidor")
             journey.acknowledge("Servidor removido.")
             assertTrue(!shown())

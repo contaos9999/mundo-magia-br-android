@@ -53,7 +53,7 @@ internal data class OptionalSpellVisualCue(
 /** Local playback only. This component has no recognition input or protected-effect callback. */
 class LocalSpeechLab(private val context:Context,private val authority:ProtectedSessionAuthority,private val visualHostAvailable:Boolean=false) {
     private val main=Handler(Looper.getMainLooper())
-    private val parentAudio=ParentPinVault(context)
+    private val parentAudio=AudioLimit(context)
     private var tts:TextToSpeech?=null
     private var player:MediaPlayer?=null
     private val spellLibrary=PrivateSpellAudioLibrary(context)
@@ -123,7 +123,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         confirmationContext=next.context
         // V3U: audio-only consumers must not wait for an absent visual host.
         if(visualHostAvailable)publishSpellVisual(next.record,next.context,next.stillLive)
-        if(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.audioCeiling())>0f)
+        if(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.percent())>0f)
             playSpell(next.record,next.context,next.issuedAt,next.stillLive)
     }
     internal var lastSpellPlayback:SpellPlaybackObservation?=null;private set
@@ -197,7 +197,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             if(!speaking)return
             if(!live(generation)){stop();status="O som parou.";return}
             spellGain?.let{initial->
-                val current=minOf(initial,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                val current=minOf(initial,AudioSafetyPolicy.gain(parentAudio.percent()))
                 if(!spellAllowed||current<=0f){finishConfirmation("O som está desligado.");return}
                 runCatching{player?.setVolume(current,current)}
             }
@@ -266,7 +266,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(closed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
         val token=++visualSerial
         optionalVisualCue=OptionalSpellVisualCue(record.spell.id,security,token,
-            if(record.spell.id=="lumos") SpellAvStartGate(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.audioCeiling())>0f) else null){
+            if(record.spell.id=="lumos") SpellAvStartGate(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.percent())>0f) else null){
             optionalVisualCue?.serial==token&&!closed&&
                 authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY&&
                 runCatching{stillLive?.invoke()!=false}.getOrDefault(false)
@@ -278,7 +278,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     }
     private fun playSpell(record:CanonicalSpellRecord,security:SecurityContext?,issuedAt:Long?,stillLive:(()->Boolean)?){
         if(closed||!spellAllowed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
-        val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
+        val gain=AudioSafetyPolicy.gain(parentAudio.percent())
         if(gain<=0f){status="O som foi desligado por um adulto.";return}
         resetPlayback(preserveVisual=issuedAt!=null)
         activeConfirmation=issuedAt!=null
@@ -320,13 +320,13 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             audio.setDataSource(file.absolutePath)
             audio.setOnPreparedListener{
                 if(player!==audio||token!=generation)return@setOnPreparedListener
-                val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.percent()))
                 if(!live(token)||!spellAllowed||currentGain<=0f||audio.duration !in 100..10000){
                     finishConfirmation("Confirmação sonora indisponível ou expirada.");return@setOnPreparedListener
                 }
                 val startAudio:()->Unit = start@{
                 if(player!==audio||token!=generation||!live(token)||!spellAllowed)return@start
-                val safeGain=minOf(currentGain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                val safeGain=minOf(currentGain,AudioSafetyPolicy.gain(parentAudio.percent()))
                 if(safeGain<=0f){finishConfirmation("O som está desligado.");return@start}
                 try{
                     audio.setVolume(safeGain,safeGain)
@@ -379,7 +379,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         cap:Int,supplemental:Boolean,fallbackAsset:String?):Boolean{
         if(closed||gestureConfirmationBusy||!V3kAudioCatalogue.authorizedOptional(spellAllowed,speaking,activeConfirmation,confirmations.size,
             authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY))return false
-        val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling(),cap)
+        val gain=AudioSafetyPolicy.gain(parentAudio.percent(),cap)
         if(gain<=0f)return false
         resetPlayback()
         sessionContext=security;spellGain=gain
@@ -415,7 +415,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                         }
                         audio.setOnPreparedListener{
                             if(player!==audio||token!=generation)return@setOnPreparedListener
-                            val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling(),cap))
+                            val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.percent(),cap))
                             if(!live(token)||!spellAllowed||currentGain<=0f||audio.duration !in durations){stop();return@setOnPreparedListener}
                             try{
                                 audio.setVolume(currentGain,currentGain);audio.isLooping=false;audio.start()
@@ -442,7 +442,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(file.parentFile!=root||!file.name.matches(Regex("[0-9a-f]{64}\\.mp3"))||
             !java.nio.file.Files.isRegularFile(file.toPath(),java.nio.file.LinkOption.NOFOLLOW_LINKS)||
             file.length() !in 1L..(256L*1024*1024))return false
-        val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
+        val gain=AudioSafetyPolicy.gain(parentAudio.percent())
         if(gain<=0f)return false
         resetPlayback()
         sessionContext=security;spellGain=gain
@@ -464,7 +464,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             audio.setOnPreparedListener{
                 if(player!==audio||token!=generation)return@setOnPreparedListener
                 try{
-                    val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                    val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.percent()))
                     if(!live(token)||!spellAllowed||currentGain<=0f||audio.duration !in 100..120000){
                         stop();status="Áudio complementar bloqueado ou incompatível.";return@setOnPreparedListener
                     }
@@ -497,7 +497,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             context.assets.openFd("narration/"+key+".ogg").use{fd->audio.setDataSource(fd.fileDescriptor,fd.startOffset,fd.length)}
             audio.setOnPreparedListener{
                 if(player===audio&&live(token)&&narrationAllowed){
-                    val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+                    val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.percent()))
                     if(currentGain<=0f){stop();status="O som foi desligado por um adulto.";return@setOnPreparedListener}
                     audio.setVolume(currentGain,currentGain)
                     val duration=audio.duration
@@ -520,7 +520,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de áudio indisponível";return}
         stop()
         if(!narrationAllowed){status="Narração desativada. Consulte o texto.";return}
-        val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
+        val gain=AudioSafetyPolicy.gain(parentAudio.percent())
         if(gain<=0f){status="O som foi desligado por um adulto.";return}
         sessionContext=security
         val token=generation;narrationFinished=finished
@@ -557,7 +557,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"
-            val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
+            val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.percent()))
             if(currentGain<=0f){stop();status="O som foi desligado por um adulto.";return}
             val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,currentGain)}
             if(!live(token)){stop();status="O som parou.";return}

@@ -9,16 +9,10 @@ import br.com.mundomagia.domain.*
 import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 
-@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,pinVault:ParentPinVault,authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,minConfidence:Double=.85,arena:Boolean=false,onLeaveArena:()->Unit={}){
+@Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,minConfidence:Double=.85,arena:Boolean=false,onLeaveArena:()->Unit={}){
     var opponent by remember(profile.id){mutableStateOf("virtual-bot")}
-    // The arena asks one thing per page: who is second, then the adult's PIN when two people play.
-    var askingPin by remember(profile.id){mutableStateOf(false)}
-    var pin by remember(profile.id){mutableStateOf("")}
     var handoff by remember(profile.id){mutableStateOf<LocalDuelHandoff?>(null)}
     var acceptedTurn by remember(profile.id){mutableStateOf<Int?>(null)}
     var starting by remember(profile.id){mutableStateOf(false)}
@@ -39,7 +33,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     suspend fun reloadRanking(){rankings=DuelResultStore.rankings(db)}
     LaunchedEffect(profile.id){try{reloadRanking()}catch(e:CancellationException){throw e}catch(_:Exception){message="Ranking indisponível"}}
     DisposableEffect(profile.id){onDispose{game?.stop();handoff?.stop()}}
-    LaunchedEffect(stopEpoch){if(session!=stopEpoch){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin=""}}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;}}
     LaunchedEffect(game,gameContext){
         val current=game?:return@LaunchedEffect
         while(game===current){
@@ -52,43 +46,37 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     }
     fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
     fun house(id:String)=profiles.firstOrNull{it.id==id}?.house.orEmpty()
-    if(arena&&game==null)StepTrack(if(askingPin)3 else 2,3)
-    AccessibleSectionTitle(if(askingPin&&game==null)"Chame um adulto" else if(game==null)"Com quem você quer duelar?" else "Arena de duelos",large=false)
-    if(askingPin&&game==null)MagicGuidance("O adulto digita o PIN para começar.")
-    else if(game==null)MagicGuidance("Um joga de cada vez.",details="Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
+    if(arena&&game==null)StepTrack(2,2)
+    AccessibleSectionTitle(if(game==null)"Com quem você quer duelar?" else "Arena de duelos",large=false)
+    if(game==null)MagicGuidance("Um joga de cada vez.",details="Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
     // Before the first turn the training duel already shows who will meet. In the arena the choice comes first.
     if(state==null&&!arena)DuelArenaScene(DuelState(DuelFighter(profile.id),DuelFighter(opponent)),profile.nickname,name(opponent),emptyList(),null,"Toque em Iniciar duelo.",motionAllowed)
     if(game==null){
     val choosing=!starting&&!saving
-    if(!askingPin)PictureGrid(listOf("virtual-bot")+profiles.filter{it.id!=profile.id}.map{it.id}){id->
-        PictureCard(name(id),{opponent=id;pin=""},choosing,if(id=="virtual-bot")"Treina com você" else null,highlighted=opponent==id,chosen=opponent==id){
+    PictureGrid(listOf("virtual-bot")+profiles.filter{it.id!=profile.id}.map{it.id}){id->
+        PictureCard(name(id),{opponent=id},choosing,if(id=="virtual-bot")"Treina com você" else null,highlighted=opponent==id,chosen=opponent==id){
             if(id=="virtual-bot")PictureTile(AdventurePicture.WANDS,Modifier.size(84.dp)) else ProfileCrest(house(id),Modifier.size(84.dp))
         }
     }
-    val two=opponent!="virtual-bot"
-    if(two&&(askingPin||!arena))OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),
-        keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),enabled=!starting,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    if(arena&&two&&!askingPin)Button(enabled=choosing,onClick={askingPin=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Continuar")}
-    else Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
-        val selected=opponent;val pass=pin.toCharArray();pin="";starting=true
+    Button(enabled=enabled&&!saving&&!starting&&game==null,onClick={
+        val selected=opponent;starting=true
         onStart();val security=authority.securityContext();val expected=security.generation;session=expected
         scope.launch{
             try{
-                val authorized=selected=="virtual-bot"||withContext(Dispatchers.IO){pinVault.verify(pass)}
                 // Wait for Compose to observe the central stop generation before starting either mode.
-                if(authorized&&epoch!=expected)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it==expected}}
-                if(!authorized||session!=expected||epoch!=expected){session=null;message="Duelo não autorizado.";return@launch}
+                if(epoch!=expected)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it==expected}}
+                if(session!=expected||epoch!=expected){session=null;message="Duelo não autorizado.";return@launch}
                 val g=VirtualDuel.authorized(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime(),authority,security)
                     ?:run{session=null;message="Não deu para começar. Tente de novo.";return@launch}
                 gameContext=security
-                game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null;cues=emptyList();askingPin=false
+                game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null;cues=emptyList()
                 mediaCursor=OpenCasterDuelMediaCursor().also{mediaCue=it.start()}
                 message=""
-            }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Não deu para conferir o PIN. Tente de novo."}
-            finally{pass.fill('\u0000');starting=false}
+            }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Não deu para começar. Tente de novo."}
+            finally{starting=false}
         }
     }, modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Iniciar duelo")}
-    if(arena)OutlinedButton(enabled=choosing,onClick={pin="";if(askingPin)askingPin=false else onLeaveArena()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar um passo")}
+    if(arena)OutlinedButton(enabled=choosing,onClick=onLeaveArena,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar um passo")}
     }
     state?.let{s->
         val turnName=name(if(s.turn%2==0)s.first.id else s.second.id)
@@ -128,7 +116,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
             if(canPlay)DuelMovePad(s.turn,game?.actor()?:profile.id,motionAllowed,buttons,minConfidence,::play)
         }
     }
-    fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";cues=emptyList();askingPin=false}
+    fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;cues=emptyList()}
     if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Duelar de novo")}
     else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Encerrar duelo")}
     NoticeText(message,revision=messageNotice.revision)
@@ -143,8 +131,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     }
     TextButton(onClick={screens=!screens},modifier=Modifier.heightIn(min=48.dp)){Text(if(screens)"Fechar opções de televisão" else "Mostrar o duelo na televisão")}
     if(screens){
-        DuelExternalDisplay(state,stopEpoch,activity,authority,pinVault)
-        TvLanPanel(state,stopEpoch,activity,authority,pinVault)
-        OptionalCastPanel(state,stopEpoch,activity,authority,pinVault)
+        DuelExternalDisplay(state,stopEpoch,activity,authority)
+        TvLanPanel(state,stopEpoch,activity,authority)
+        OptionalCastPanel(state,stopEpoch,activity,authority)
     }
 }

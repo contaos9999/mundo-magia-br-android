@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
@@ -44,32 +43,30 @@ class TvReceiverActivity:ComponentActivity(){
             MagicNoticeScope("tv-receiver",onEmergency=::stopFromUI){
             MagicNoticeViewport(Modifier.fillMaxSize()){
             var ip by remember{mutableStateOf("")};var code by remember{mutableStateOf("")}
-            var pin by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
-            val vault=remember{ParentPinVault(this@TvReceiverActivity)};val scope=rememberCoroutineScope()
+            var busy by remember{mutableStateOf(false)}
+            val scope=rememberCoroutineScope()
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 MagicHomeHeader(::stopFromUI)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 AccessibleSectionTitle("Duelo na TV")
                 MMBRSectionCard("Ligar ao celular") {
                 OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP do celular")},enabled=!connected,modifier=androidx.compose.ui.Modifier.fillMaxWidth())
-                OutlinedTextField(value=code,onValueChange={code=it.take(32)},label={Text("Chave que aparece no celular")},enabled=!connected,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth())
-                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável nesta TV")},enabled=!connected&&!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth())
+                OutlinedTextField(value=code,onValueChange={code=it.filterNot(Char::isWhitespace).take(32)},label={Text("Chave que aparece no celular")},enabled=!connected,modifier=androidx.compose.ui.Modifier.fillMaxWidth())
                 }
-                Button(enabled=!busy&&!connected&&TvWire.privateIp(ip)!=null&&code.length==32&&pin.length==6,onClick={
+                Button(enabled=!busy&&!connected&&TvWire.privateIp(ip)!=null&&code.length==32,onClick={
                     val wifi=LanWifiScope.current(this@TvReceiverActivity)
                     if(wifi==null||!wifi.peer(java.net.InetAddress.getByName(ip))){message="O celular não está neste Wi-Fi.";return@Button}
-                    val secret=TvWire.parseKey(code)?:return@Button;code="";val pass=pin.toCharArray();pin="";val address=ip;close();busy=true;val expected=authority.generation()
+                    val secret=TvWire.parseKey(code)?:return@Button;code="";val address=ip;close();busy=true;val expected=authority.generation()
                     scope.launch{var handedOff=false;try{
-                        val verified=withContext(Dispatchers.IO){vault.verify(pass)}
                         val target=protectedActionTarget("tv-lan-receive",address)
-                        val issued=authority.issue(expected,ProtectedScope.TV_LAN_DISPLAY,target,verified,true)
-                        if(issued==null){message="Autorização central recusada. Configure o PIN no aplicativo.";return@launch}
+                        val issued=authority.issue(expected,ProtectedScope.TV_LAN_DISPLAY,target,true)
+                        if(issued==null){message="Não deu certo. Tente de novo.";return@launch}
                         grant=issued;connected=true
                         var receiver:TvLanReceiver?=null
                         val security=authority.securityContext()
                         val created=TvLanReceiver(address,secret,authority,issued,security,wifi.tvGate(),{f->main.post{if(link===receiver&&authority.decisionForContext(issued,ProtectedScope.TV_LAN_DISPLAY,target,security)==PolicyDecision.ALLOW&&wifi.active())renderFrame(f)}},{m->main.post{if(link===receiver){message=tvStatus(m);if(!m.startsWith("Sessão autenticada"))close()}}})
                         receiver=created;link=created;handedOff=true;created.start()
-                    }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Conexão indisponível."}finally{if(!handedOff)secret.fill(0);pass.fill('\u0000');busy=false}}
+                    }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Conexão indisponível."}finally{if(!handedOff)secret.fill(0);busy=false}}
                 }){Text("Conectar")}
                 frame?.let{f->
                     MagicArenaBoard("Jogador 1",f.life1,null,"Jogador 2",f.life2,null,f.turn,magicTvOutcome(f.result),"Em andamento")

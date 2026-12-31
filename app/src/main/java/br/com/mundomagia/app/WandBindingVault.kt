@@ -39,8 +39,8 @@ internal class WandBindingVault(context:Context,namespace:String="wand_binding_p
         require(k.matches(Regex("[0-9a-f]{64}")));parse(v as String)
     }.also{require(it.size<=100&&it.values.map{b->b.profileId}.distinct().size==it.size)}
     fun read(address:String):WandBinding?=synchronized(lock){entries()[token(address)]}
-    fun bind(address:String,profile:String,verified:Boolean,active:()->Boolean):WandBinding?=synchronized(lock){
-        if(!verified||!active())return@synchronized null
+    fun bind(address:String,profile:String,active:()->Boolean):WandBinding?=synchronized(lock){
+        if(!active())return@synchronized null
         require(UUID.fromString(profile).toString()==profile)
         val rows=entries();val id=token(address);val old=rows[id]
         if(old!=null)return@synchronized old.takeIf{it.profileId==profile&&active()}
@@ -48,8 +48,8 @@ internal class WandBindingVault(context:Context,namespace:String="wand_binding_p
         val next=WandBinding(profile,UUID.randomUUID().toString())
         if(prefs.saved{putString(id,next.profileId+"|"+next.modelScope)})next else null
     }
-    fun revoke(profile:String,verified:Boolean,active:()->Boolean):Boolean=synchronized(lock){
-        if(!verified||!active())return@synchronized false
+    fun revoke(profile:String,active:()->Boolean):Boolean=synchronized(lock){
+        if(!active())return@synchronized false
         val row=entries().entries.singleOrNull{it.value.profileId==profile}?:return@synchronized false
         active()&&prefs.saved{remove(row.key)}
     }

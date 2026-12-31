@@ -9,9 +9,9 @@ import java.nio.channels.DatagramChannel
 
 /** One local Wi-Fi broadcast, no discovery, remote forwarding, repeated packets or assumed success. */
 object TvWake {
-    fun send(context:Context,ip:String,mac:String,pinVerified:Boolean,consent:Boolean,active:()->Boolean,
+    fun send(context:Context,ip:String,mac:String,consent:Boolean,active:()->Boolean,
         dispatch:((()->Boolean)->Boolean)):Boolean=try{
-        require(pinVerified&&consent&&active())
+        require(consent&&active())
         val ep=HomeEndpoint.parse("https://"+ip,"light.probe")?:error("target")
         require(ep.base=="https://"+ip)
         val packet=WakePacket.build(mac)?:error("mac")

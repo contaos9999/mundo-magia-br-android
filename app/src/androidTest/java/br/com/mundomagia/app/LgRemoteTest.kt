@@ -47,7 +47,7 @@ class LgRemoteTest {
                     assertFalse(operation.allowed())
                     assertFalse(operation.dispatch{fail("Rejected context dispatched");true})
                     assertNull(operation.watch{fail("Rejected context installed watcher")})
-                    assertEquals(LgResult.BLOCKED,LgNativeRemote.run(target,trust,CharArray(0),false,true,true,
+                    assertEquals(LgResult.BLOCKED,LgNativeRemote.run(target,trust,CharArray(0),false,true,
                         onRegistered={fail("Rejected context stored credential");false},
                         active={operation.allowed()},dispatch={send->operation.dispatch(send)},
                         watchRevocation={cancel->operation.watch(cancel)}))
@@ -150,7 +150,7 @@ class LgRemoteTest {
                     }
                 }
                 val result=pool.submit<LgResult>{
-                    LgNativeRemote.run(target,trust,CharArray(0),true,true,true,
+                    LgNativeRemote.run(target,trust,CharArray(0),true,true,
                         onRegistered={true},
                         active={authority.allows(grant,ProtectedScope.TV_POWER,"lg")},
                         dispatch={send->
@@ -229,7 +229,7 @@ class LgRemoteTest {
                             }
                         }
                         val result=pool.submit<SamsungCommandResult>{
-                            SamsungRemote.off(target,trust,"123".toCharArray(),true,true,
+                            SamsungRemote.off(target,trust,"123".toCharArray(),true,
                                 active={authority.allows(grant,ProtectedScope.TV_POWER,"samsung")},
                                 dispatch={send->
                                     if(mode=="pending"&&calls.incrementAndGet()==2){pending.countDown();check(release.await(10,TimeUnit.SECONDS))}

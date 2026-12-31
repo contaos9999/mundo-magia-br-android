@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
@@ -37,6 +38,30 @@ class LocalBackupTest {
             assertEquals(1,LocalBackup.restoreAuthorized(to,encrypted,pass,a,a.securityContext()))
             assertEquals(from.dao().profiles(),to.dao().profiles())
         }finally{encrypted.fill(0)}
+    }finally{pass.fill('\u0000');from.close();to.close()}
+    Unit
+ }
+ @Test fun yearsOfPracticeStillFitInTheCopyAndEveryStarIsCounted()=runBlocking{
+    val ctx=ApplicationProvider.getApplicationContext<Context>()
+    val from=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val to=Room.inMemoryDatabaseBuilder(ctx,LocalDatabase::class.java).build()
+    val p=UUID.randomUUID().toString();val pass="senha longa de teste".toCharArray()
+    try{
+        from.dao().createProfile(ProfileRow(p,"Aprendiz","LEFT"))
+        from.withTransaction{
+            // The successes are the oldest rows: the recent list no longer reaches them.
+            repeat(40){from.dao().recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,"lab.line.up",true,true,1L+it))}
+            repeat(12_000){from.dao().recordAttempt(PracticeRow(UUID.randomUUID().toString(),p,"lab.line.down",false,true,1_000L+it))}
+        }
+        assertTrue(from.dao().recentPractice(p).none{it.accepted})
+        assertEquals(listOf(MovementTotal("lab.line.up",40)),from.dao().successesByMovement(p))
+        val file=LocalBackup.export(from,pass)
+        assertEquals(1,LocalBackup.restore(to,file,pass))
+        assertEquals("Nenhuma estrela fica fora da cópia",40,to.dao().successes(p))
+        assertTrue(to.dao().allAttempts().size in 1_000..10_000)
+        // The phone that already holds more than one copy can hold still accepts its own copy.
+        LocalBackup.restore(from,file,pass,recoverMissing=true)
+        assertEquals(12_040,from.dao().allAttempts().size)
     }finally{pass.fill('\u0000');from.close();to.close()}
     Unit
  }

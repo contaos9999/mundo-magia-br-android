@@ -16,9 +16,7 @@ import androidx.compose.ui.test.*
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.com.mundomagia.domain.*
-import java.security.KeyStore
 import java.security.MessageDigest
-import java.util.UUID
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.*
@@ -34,8 +32,6 @@ class HomeGuidesTest {
     @get:Rule val compose = screenRule()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val journey = GestureGameJourneySupport(compose)
-    private val space = "casa-" + UUID.randomUUID()
-    private val vault = ParentPinVault(context, space)
     private val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
     private val epoch = mutableIntStateOf(authority.generation())
     private val scenes = context.getSharedPreferences("residential_scene_defs", Context.MODE_PRIVATE)
@@ -44,7 +40,6 @@ class HomeGuidesTest {
     private var hadRooms: Set<String>? = null
 
     @Before fun prepare() {
-        assertTrue(vault.enroll("123456".toCharArray(), "123456".toCharArray()))
         hadScenes = scenes.getStringSet("definitions", null)?.toSet(); hadRooms = rooms.getStringSet("scenes", null)?.toSet()
         scenes.edit().remove("definitions").commit(); rooms.edit().putStringSet("scenes", emptySet()).commit()
     }
@@ -53,8 +48,6 @@ class HomeGuidesTest {
         authority.revokeAll()
         scenes.edit().apply { hadScenes?.let { putStringSet("definitions", it) } ?: remove("definitions") }.commit()
         rooms.edit().apply { hadRooms?.let { putStringSet("scenes", it) } ?: remove("scenes") }.commit()
-        context.deleteSharedPreferences(space)
-        KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("mundomagia.test.$space") }
     }
 
     private fun stop() { epoch.intValue = authority.revokeAll() }
@@ -62,6 +55,8 @@ class HomeGuidesTest {
     private fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     private fun wait(m: SemanticsMatcher) = compose.waitUntil(20_000) { exists(m) }
     private fun tap(m: SemanticsMatcher) { wait(m and hasClickAction()); compose.onNode(m and hasClickAction()).performScrollTo().performClick() }
+    /** The question opens in its own window, which does not scroll. */
+    private fun answer(text: String) { wait(hasText(text) and hasClickAction()); compose.onNode(hasText(text) and hasClickAction()).performClick() }
     private fun type(label: String, text: String) { compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text) }
     private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 
@@ -80,18 +75,20 @@ class HomeGuidesTest {
         tap(lamp); wait(lamp and hasState("Apagada"))
         tap(hasText("Meu quarto") and !hasSetTextAction())
         wait(lamp and hasState("Acesa"))
-        tap(hasContentDescription("Apagar Meu quarto")); journey.acknowledge("Quarto apagado.")
+        tap(hasContentDescription("Apagar Meu quarto")); wait(hasText("Tem certeza?")); answer("Não")
+        assertEquals(1, rooms.getStringSet("scenes", null)!!.size)
+        tap(hasContentDescription("Apagar Meu quarto")); answer("Sim, apagar"); journey.acknowledge("Quarto apagado.")
         assertEquals(0, rooms.getStringSet("scenes", null)!!.size)
     }
 
     @Test fun oneQuestionLeadsToEveryKindOfLamp() {
         var asked = false
-        show { LampPanel(null, vault, epoch.intValue, ::stop, authority) { asked = true } }
+        show { LampPanel(null, epoch.intValue, ::stop, authority) { asked = true } }
         val back = "Escolher outra lâmpada"
         wait(hasText("Qual lâmpada você tem?"))
         tap(hasText("Está no Google Home")); wait(hasText("Este aplicativo veio sem o Google Home.")); journey.click(back)
         tap(hasText("É nova, na caixa")); wait(hasText("Juntar a lâmpada"))
-        // Nothing starts before the PIN and the adult's consent.
+        // Nothing starts before the adult's consent.
         compose.onNode(hasText("Juntar a lâmpada") and hasClickAction()).assertIsNotEnabled()
         journey.click(back)
         tap(hasText("É Philips Hue")); journey.click("Ir para Cenas mágicas"); assertTrue(asked); journey.click(back)
@@ -103,8 +100,8 @@ class HomeGuidesTest {
         }
     }
 
-    @Test fun aSceneIsBuiltStepByStepAndOnlySavedWithTheRightPin() {
-        show { ResidentialScenePanel(vault, authority, epoch.intValue, ::stop) }
+    @Test fun aSceneIsBuiltStepByStepAndErasedOnlyAfterTheQuestion() {
+        show { ResidentialScenePanel(authority, epoch.intValue, ::stop) }
         journey.click("Criar uma cena")
         wait(hasText("Passo 1 de 5")); tap(hasText("Home Assistant"))
         wait(hasText("Passo 2 de 5"))
@@ -116,22 +113,25 @@ class HomeGuidesTest {
         wait(hasText(HomeSentences.scene(listOf(ResidentialStep("light.sala", true)), null, "09:00", "22:00")))
         type("Nome da cena", "Hora do conto")
         compose.waitUntil(20_000) { !exists(hasText("Não dá para mudar a cena agora.")) }
-        type("PIN do responsável", "000000"); journey.click("Guardar a cena")
-        journey.acknowledge("Não foi guardada. Confira o PIN e tente de novo.")
-        assertNull(scenes.getStringSet("definitions", null))
-        type("PIN do responsável", "123456"); journey.click("Guardar a cena")
+        assertFalse(exists(hasText("PIN", substring = true)))
+        journey.click("Guardar a cena")
         journey.acknowledge("Cena guardada! Se havia um horário marcado, ele foi cancelado.")
         val kept = ResidentialSceneStorage.decode(scenes.getStringSet("definitions", null)!!.single())
         assertEquals("Hora do conto", kept.name); assertEquals(540, kept.window.startMinute)
         assertEquals(listOf(ResidentialStep("light.sala", true)), kept.steps)
         journey.click("Ver todas as cenas")
-        wait(hasText("Criar uma cena")); wait(hasText("Hora do conto"))
+        wait(hasText("Criar uma cena")); tap(hasText("Hora do conto"))
+        journey.click("Apagar esta cena"); wait(hasText("Tem certeza?")); answer("Não")
+        assertEquals(1, scenes.getStringSet("definitions", null)!!.size)
+        journey.click("Apagar esta cena"); answer("Sim, apagar")
+        journey.acknowledge("Cena apagada. Se havia um horário marcado, ele foi cancelado.")
+        assertTrue(scenes.getStringSet("definitions", null).isNullOrEmpty())
     }
 
     @Test fun anHourIsMarkedInStepsAndStillAsksAnAdult() {
         val scene = ResidentialScene("Luz da noite", SceneProvider.HA, "https://192.168.1.8", listOf(ResidentialStep("light.quarto", true)), SceneWindow(0, 1439, "UTC"))
         assertTrue(scenes.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
-        show { LightingSchedulePanel(vault, authority, epoch.intValue, ::stop) {} }
+        show { LightingSchedulePanel(authority, epoch.intValue, ::stop) {} }
         wait(hasText("Luz da noite"))
         compose.onNodeWithText("Continuar").assertIsNotEnabled()
         tap(hasText("Luz da noite")); journey.click("Continuar")
@@ -149,9 +149,9 @@ class HomeGuidesTest {
         val code = MessageDigest.getInstance("SHA-256").digest(held.certificate.encoded).joinToString("") { "%02x".format(it.toInt() and 255) }
         val shown = mutableStateOf("lg")
         show { when (shown.value) {
-            "lg" -> LgWakePanel(vault, epoch.intValue, ::stop, authority)
-            "atv" -> AtvNativePanel(vault, epoch.intValue, ::stop, authority, "192.168.1.21")
-            else -> NativeTvProbePanel(vault, epoch.intValue, ::stop, authority, address = "192.168.1.21")
+            "lg" -> LgWakePanel(epoch.intValue, ::stop, authority)
+            "atv" -> AtvNativePanel(epoch.intValue, ::stop, authority, "192.168.1.21")
+            else -> NativeTvProbePanel(epoch.intValue, ::stop, authority, address = "192.168.1.21")
         } }
         wait(hasText("Passo 1 de 3"))
         compose.onNodeWithText("Continuar").assertIsNotEnabled()
@@ -166,8 +166,8 @@ class HomeGuidesTest {
             compose.onNode(hasSetTextAction() and hasText("0".repeat(64))).performTextReplacement(code)
             wait(hasText("Combinou! É a nossa TV."))
             journey.click("Continuar"); wait(hasText("Passo 3 de 3"))
-            // Without the PIN there is nothing to tap.
-            compose.onNode(hasText(action) and hasClickAction()).assertIsNotEnabled()
+            // Commands wait for the adult to mark the consent; only looking at a Samsung is free.
+            compose.onNode(hasText(action) and hasClickAction()).run { if (which == "samsung") assertIsEnabled() else assertIsNotEnabled() }
         }
     }
 

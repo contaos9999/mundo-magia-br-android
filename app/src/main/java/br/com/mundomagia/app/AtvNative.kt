@@ -62,8 +62,8 @@ object AtvNative {
         val ks=store();ks.deleteEntry(name);ks.deleteEntry(legacy)
         return !ks.containsAlias(name)&&!ks.containsAlias(legacy)
     }
-    internal suspend fun pair(context:Context,target:NativeTvEndpoint,trust:PinnedTvTrust,pinVerified:Boolean,active:()->Boolean,code:suspend ()->String):Boolean=withContext(Dispatchers.IO){
-        if(!pinVerified||!active()||target.brand!=NativeTvBrand.ANDROID_TV)return@withContext false
+    internal suspend fun pair(context:Context,target:NativeTvEndpoint,trust:PinnedTvTrust,active:()->Boolean,code:suspend ()->String):Boolean=withContext(Dispatchers.IO){
+        if(!active()||target.brand!=NativeTvBrand.ANDROID_TV)return@withContext false
         try{
             val entry=key(target,true)
             socket(target,trust,entry,6467).use{s->
@@ -84,8 +84,8 @@ object AtvNative {
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){false}
     }
-    internal fun operate(context:Context,target:NativeTvEndpoint,trust:PinnedTvTrust,action:AtvAction,pinVerified:Boolean,active:()->Boolean):AtvResult{
-        if(target.brand!=NativeTvBrand.ANDROID_TV||!pinVerified||!active()||!paired(context).getBoolean(alias(target),false))return AtvResult.BLOCKED
+    internal fun operate(context:Context,target:NativeTvEndpoint,trust:PinnedTvTrust,action:AtvAction,active:()->Boolean):AtvResult{
+        if(target.brand!=NativeTvBrand.ANDROID_TV||!active()||!paired(context).getBoolean(alias(target),false))return AtvResult.BLOCKED
         var sent=false
         try{
             socket(target,trust,key(target,false),6466).use{s->

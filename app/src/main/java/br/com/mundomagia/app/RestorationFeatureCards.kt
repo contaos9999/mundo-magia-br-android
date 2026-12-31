@@ -199,7 +199,7 @@ RestorationFeature("atv", "TV com Google", "atv"))
     "VISUAL" -> listOf(RestorationFeature("effects", "Caça aos símbolos", "visual"),
 RestorationFeature("media", "Galeria de magias", "media"),
 RestorationFeature("camera", "Realidade aumentada", "camera"))
-    "SETTINGS" -> listOf(RestorationFeature("pin", "Segurança e PIN", "pin"),
+    "SETTINGS" -> listOf(RestorationFeature("pin", "Segurança e volume", "pin"),
 RestorationFeature("preferences", "Preferências e acessibilidade", "settings"),
 RestorationFeature("diagnostics", "Diagnóstico técnico", "diagnostic"),
 RestorationFeature("guardian", "Área do responsável", "pin"))

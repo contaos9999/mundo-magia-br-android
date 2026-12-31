@@ -94,43 +94,43 @@ data class ResidentialAdapterDelivery(val provider:SceneProvider,val base:String
 class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
     private val scene=scene.copy(steps=scene.steps.toList())
     private var consumed=false
-    fun executeDelivered(delivery:ResidentialAdapterDelivery?,pin:Boolean,confirmed:Boolean,
+    fun executeDelivered(delivery:ResidentialAdapterDelivery?,confirmed:Boolean,
         monotonic:()->Long,wall:()->Long,authority:ProtectedSessionAuthority,
         grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
         tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution{
         if(delivery?.compatible(scene)!=true)return SceneExecution(emptyList(),scene.steps.size)
-        return executeAuthorized(pin,confirmed,checkNotNull(delivery.port),monotonic,wall,authority,grant,voice,certificate,context,tvShutdownConfirmed,active)
+        return executeAuthorized(confirmed,checkNotNull(delivery.port),monotonic,wall,authority,grant,voice,certificate,context,tvShutdownConfirmed,active)
     }
     fun executeScheduledDelivery(delivery:ResidentialAdapterDelivery?,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution{
         if(delivery?.compatible(scene)!=true)return SceneExecution(emptyList(),scene.steps.size)
-        return execute(true,true,checkNotNull(delivery.port),monotonic,wall,active)
+        return execute(true,checkNotNull(delivery.port),monotonic,wall,active)
     }
     /** Interactive scene consumer: bind every step and readback to the original
      * grant and versioned context; the scheduled path has a separate durable gate. */
-    @Synchronized fun executeAuthorized(pin:Boolean,confirmed:Boolean,port:ResidentialPort,
+    @Synchronized fun executeAuthorized(confirmed:Boolean,port:ResidentialPort,
         monotonic:()->Long,wall:()->Long,authority:ProtectedSessionAuthority,
         grant:ProtectedSessionAuthority.Grant?,voice:Boolean,certificate:String,context:SecurityContext?,
         tvShutdownConfirmed:Boolean=false,active:()->Boolean):SceneExecution {
         val target=residentialExecutionTarget(scene,voice,certificate)
-        if(consumed||!pin||!confirmed||(PersonalResidentialAssociation.isReference(scene.spellId)&&(grant?.physicalOrigin==null||voice||grant.personalSpell?.let(PersonalResidentialAssociation::reference)!=scene.spellId))||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
+        if(consumed||!confirmed||(PersonalResidentialAssociation.isReference(scene.spellId)&&(grant?.physicalOrigin==null||voice||grant.personalSpell?.let(PersonalResidentialAssociation::reference)!=scene.spellId))||(scene.identified()&&!scene.ownedBy(context?.profileId))||(scene.requiresTvShutdownConfirmation()&&!tvShutdownConfirmed)||!scene.valid()||!active()||
             !authority.beginOnceForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context))
             return SceneExecution(emptyList(),scene.steps.size)
-        return executeInternal(pin,confirmed,port,monotonic,wall){
+        return executeInternal(confirmed,port,monotonic,wall){
             active()&&authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,target,context)==PolicyDecision.ALLOW
         }
     }
 
-    @Synchronized fun execute(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
+    @Synchronized fun execute(confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
         if(PersonalResidentialAssociation.isReference(scene.spellId))return SceneExecution(emptyList(),scene.steps.size)
-        return executeInternal(pin,confirmed,port,monotonic,wall,active)
+        return executeInternal(confirmed,port,monotonic,wall,active)
     }
-    private fun executeInternal(pin:Boolean,confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
+    private fun executeInternal(confirmed:Boolean,port:ResidentialPort,monotonic:()->Long,wall:()->Long,active:()->Boolean):SceneExecution {
         if(consumed)return SceneExecution(emptyList(),scene.steps.size)
         consumed=true
         val results=mutableListOf<SceneStepResult>()
         fun permitted():Boolean {
             val now=monotonic()
-            return pin&&confirmed&&scene.valid()&&active()&&now>=start&&now-start<60000&&scene.window.permits(wall())
+            return confirmed&&scene.valid()&&active()&&now>=start&&now-start<60000&&scene.window.permits(wall())
         }
         for(step in scene.steps){
             if(!permitted())break

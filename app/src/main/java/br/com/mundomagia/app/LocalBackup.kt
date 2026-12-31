@@ -8,6 +8,7 @@ import java.util.UUID
 data class BackupData(val profiles:List<ProfileRow>,val attempts:List<PracticeRow>,val favorites:List<FavoriteRow>,val school:List<SchoolCreditRow>,val duels:List<DuelResultRow>,val adventures:List<AdventureProgressRow>,val games:List<MiniGameProgressRow>,val spells:List<PersonalSpellRow>,val practicePreferences:List<ProfilePracticeRow>)
 
 object LocalBackup {
+    private const val LIMIT=10_000
     private fun permits(authority:ProtectedSessionAuthority,security:SecurityContext?,delivery:ProfileContextDelivery?) =
         delivery?.matches(security,security?.profileId,allowGlobal=true)==true&&
         authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
@@ -27,8 +28,9 @@ object LocalBackup {
     private class RevokedBackup:IllegalStateException()
 
     private fun validId(value:String)=runCatching{UUID.fromString(value).toString()==value}.getOrDefault(false)
-    private fun validate(data:BackupData) {
-        require(data.profiles.size<=100 && data.attempts.size<=10000 && data.favorites.size<=100*(CanonicalSpell62.SIZE+CanonicalSpell62.retiredIds.size) && data.school.size<=2800 && data.duels.size<=10000)
+    /** [file] limits only what fits in one copy; what already lives on the phone may be larger. */
+    private fun validate(data:BackupData,file:Boolean=true) {
+        require(data.profiles.size<=100 && (!file||data.attempts.size<=LIMIT) && data.favorites.size<=100*(CanonicalSpell62.SIZE+CanonicalSpell62.retiredIds.size) && data.school.size<=2800 && (!file||data.duels.size<=LIMIT))
         require(data.adventures.size<=400 && data.games.size<=300 && data.spells.size<=3000)
         val ids=data.profiles.map{it.id}.toSet()
         require(data.practicePreferences.size<=100&&data.practicePreferences.map{it.profileId}.distinct().size==data.practicePreferences.size)
@@ -67,6 +69,16 @@ object LocalBackup {
             put("practicePreferences",arr(data.practicePreferences.map{JSONObject().put("profileId",it.profileId).put("version",ProfilePracticeSchema.VERSION).put("modality",it.modality).put("sensitivity",it.sensitivity).put("sound",it.sound)}))
             put("duels",arr(data.duels.map{JSONObject().put("matchId",it.matchId).put("firstId",it.firstId).put("secondId",it.secondId).put("outcome",it.outcome).put("completedAt",it.completedAt)}))
         }.toString().toByteArray(Charsets.UTF_8)
+    }
+    /** Years of practice must not stop the copy: only the oldest misses and matches are left out, never a profile or a spell. */
+    private fun encodeWithinFile(data:BackupData):ByteArray {
+        var kept=data
+        while(true){
+            val plain=encode(kept)
+            if(plain.size<=BackupCipher.MAX_PAYLOAD||(kept.attempts.isEmpty()&&kept.duels.isEmpty()))return plain
+            plain.fill(0)
+            kept=if(kept.attempts.size>=kept.duels.size)kept.copy(attempts=kept.attempts.take(kept.attempts.size*4/5)) else kept.copy(duels=kept.duels.take(kept.duels.size*4/5))
+        }
     }
     /** Reject coercion and unexpected nested data before opening the import transaction. */
     private fun fields(row:JSONObject,strings:Set<String>,ints:Set<String> = emptySet(),
@@ -108,8 +120,8 @@ object LocalBackup {
         validate(data);return data
     }
     suspend fun export(db:LocalDatabase,password:CharArray):ByteArray {
-        val data=db.withTransaction{val dao=db.dao();BackupData(dao.profiles(),dao.allAttempts(),dao.allFavorites(),dao.allSchoolCredits(),dao.allDuels(),dao.allAdventures(),dao.allMiniGames(),dao.allPersonalSpells(),dao.allPracticePreferences())}
-        val plain=encode(data)
+        val data=db.withTransaction{val dao=db.dao();BackupData(dao.profiles(),dao.attemptsForBackup(LIMIT),dao.allFavorites(),dao.allSchoolCredits(),dao.duelsForBackup(LIMIT),dao.allAdventures(),dao.allMiniGames(),dao.allPersonalSpells(),dao.allPracticePreferences())}
+        val plain=encodeWithinFile(data)
         return try{BackupCipher.encrypt(plain,password)}finally{plain.fill(0)}
     }
     /** Explicit merge: never overwrites a profile or progress. A collision aborts the whole import. */
@@ -166,7 +178,7 @@ object LocalBackup {
         val incomingPrefs=data.practicePreferences+profiles.filter{it.id !in importedPrefs}.map{ProfilePracticeRepository.row(it.id,ProfilePracticePreferences())}
         val preferences=missing(old.practicePreferences,incomingPrefs,{it.profileId})
         validate(BackupData(old.profiles+profiles,old.attempts+attempts,old.favorites+favorites,old.school+school,
-            old.duels+duels,old.adventures+adventures,old.games+games,old.spells+spells,old.practicePreferences+preferences))
+            old.duels+duels,old.adventures+adventures,old.games+games,old.spells+spells,old.practicePreferences+preferences),file=false)
         profiles.forEach{dao.createProfile(it)}
         attempts.forEach{dao.recordAttempt(it)}
         favorites.forEach{check(dao.addFavorite(it)!=-1L)}

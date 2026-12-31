@@ -24,7 +24,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.com.mundomagia.domain.*
 import java.io.File
-import java.security.KeyStore
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -90,19 +89,16 @@ class ProfileScreensTest {
         } finally { db.close() }
     }
 
-    @Test fun aSpellIsBornInTheWorkshopAndOnlyThePinStoresIt() {
+    @Test fun aSpellIsBornInTheWorkshopAndStoredWithOneTap() {
         val db = database()
         val profile = ProfileRow(id, "Aprendiz", "RIGHT")
-        val space = "atelier-" + UUID.randomUUID()
-        val vault = ParentPinVault(context, space)
         val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
         val epoch = mutableIntStateOf(authority.bindProfile(id))
         val speech = LocalSpeechLab(context, authority)
         fun stored() = runBlocking { db.dao().personalSpells(id) }
         try {
-            assertTrue(vault.enroll("123456".toCharArray(), "123456".toCharArray()))
             runBlocking { db.dao().createProfile(profile) }
-            screen { PersonalSpellPanel(db, profile, vault, epoch.intValue, { epoch.intValue = authority.revokeAll() }, speech, authority) }
+            screen { PersonalSpellPanel(db, profile, epoch.intValue, { epoch.intValue = authority.revokeAll() }, speech, authority) }
             await("Seu livro está vazio. Vamos criar o primeiro feitiço?")
             journey.click("Criar feitiço")
             compose.onNodeWithContentDescription("Caldeirão mágico: vazio").assertExists()
@@ -127,19 +123,14 @@ class ProfileScreensTest {
                 compose.onNodeWithText("Movimentos: ${round * 2 + 1}/4").assertExists()
                 journey.draw("Área de treino simulado. Gesto círculo", circle)
             }
-            await("Seu feitiço nasceu! Chame um adulto para guardar.")
-            compose.onNodeWithText("PIN do responsável").performScrollTo().performTextInput("000000")
-            journey.click("Autorizar e salvar feitiço")
-            journey.acknowledge("Registro recusado. Confira o PIN e os conflitos.")
+            await("Seu feitiço nasceu! Agora é só guardar.")
             assertTrue(stored().isEmpty())
-            compose.onNodeWithText("PIN do responsável").performScrollTo().performTextInput("123456")
-            journey.click("Autorizar e salvar feitiço")
+            journey.click("Guardar meu feitiço")
             await("Praticar feitiço")
             assertEquals(listOf("Estrela Serena", "UP", "CIRCLE", "STAR"), stored().single().let { listOf(it.name, it.firstGesture, it.secondGesture, it.effect) })
         } finally {
             compose.runOnIdle { speech.close() }
-            db.close(); context.deleteSharedPreferences(space)
-            KeyStore.getInstance("AndroidKeyStore").apply { load(null); deleteEntry("mundomagia.test.$space") }
+            db.close()
         }
     }
 
@@ -157,7 +148,7 @@ class ProfileScreensTest {
                 db.dao().createProfile(profile)
                 listOf(good, broken).forEach { db.dao().insertPersonalSpell(PersonalSpellStore.row(it)) }
             }
-            screen { PersonalSpellPanel(db, profile, ParentPinVault(context), epoch.intValue, { epoch.intValue = authority.revokeAll() }, speech, authority) }
+            screen { PersonalSpellPanel(db, profile, epoch.intValue, { epoch.intValue = authority.revokeAll() }, speech, authority) }
             await("Estrela Serena")
             compose.onNodeWithText("Precisa de conserto").assertExists()
             journey.click("Estrela Serena")
@@ -165,7 +156,7 @@ class ProfileScreensTest {
             compose.onNodeWithText("Iniciar prática pessoal").assertExists()
             repeat(2) { journey.click("Voltar aos meus feitiços") }
             journey.click("Glacius")
-            compose.onNodeWithText("Este feitiço precisa de conserto. Chame um adulto.").assertExists()
+            compose.onNodeWithText("Este feitiço precisa de conserto. Toque em Editar feitiço.").assertExists()
             compose.onNodeWithText("Praticar feitiço").assertDoesNotExist()
             compose.onNodeWithText("Editar feitiço").assertExists()
         } finally { compose.runOnIdle { speech.close() }; db.close() }

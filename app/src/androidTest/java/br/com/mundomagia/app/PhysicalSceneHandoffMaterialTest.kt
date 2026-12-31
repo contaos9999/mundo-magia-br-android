@@ -47,7 +47,7 @@ class PhysicalSceneHandoffMaterialTest {
             return checkNotNull(session.finishPhysical(clock.get())).also{assertEquals("lumos",it.spellId)}
         }
         fun handoff(intent:PhysicalGestureIntent,scene:ResidentialScene,wall:Long)=
-            authority.handoffPhysicalScene(intent,scene,"",17,"binding",1,true,true,wall)
+            authority.handoffPhysicalScene(intent,scene,"",17,"binding",1,true,wall)
     }
 
     @Test fun imuFixtureHandoffDispatchesOneExactTlsEffectAndDisconnectBlocksReplay(){
@@ -113,7 +113,7 @@ class PhysicalSceneHandoffMaterialTest {
                         override fun read(step:ResidentialStep)=ha.readPowerForScene(checkNotNull(HomeEndpoint.parse(base,step.resource)),step.on)
                         override fun write(step:ResidentialStep)=ha.power(checkNotNull(HomeEndpoint.parse(base,step.resource)),step.on)
                     }
-                    return ResidentialGrant(scene,f.clock.get()).executeAuthorized(true,true,port,f.clock::get,{wall},
+                    return ResidentialGrant(scene,f.clock.get()).executeAuthorized(true,port,f.clock::get,{wall},
                         f.authority,g,false,"",f.original,false,active)
                 }
                 val lost=Fixture()

@@ -78,14 +78,13 @@ class TrainingRoomTest {
         val db = database()
         val authority = ProtectedSessionAuthority(SystemClock::elapsedRealtime)
         val epoch = mutableIntStateOf(authority.bindProfile(profile.id))
-        val vault = ParentPinVault(context)
         val journey = GestureGameJourneySupport(compose)
         try {
             assertEquals(DuelMove.entries.toSet(), duelGestures.keys)
             assertEquals(3, duelGestures.values.toSet().size)
             compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
                 VirtualDuelPanel(db, profile, listOf(profile), true, { epoch.intValue = authority.revokeAll() }, epoch.intValue,
-                    LocalContext.current as ComponentActivity, vault, authority)
+                    LocalContext.current as ComponentActivity, authority)
             } } }
             compose.onNodeWithText("Iniciar duelo").performScrollTo().performClick()
             waitText("Agora é a vez de Aprendiz")

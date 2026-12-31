@@ -52,38 +52,6 @@ class LocalSecurityAndPreferencesTest {
     assertEquals(domains,excluded["device-transfer"])
  }
 
- @Test fun pinKeystorePersistsAndBlocksFiveWrongAttempts(){
-    val ctx=ApplicationProvider.getApplicationContext<Context>()
-    val ns="pin_test_"+UUID.randomUUID().toString()
-    val alias="mundomagia.test.$ns"
-    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
-    try {
-        val v=ParentPinVault(ctx,ns)
-        assertFalse(v.verify("123456".toCharArray()))
-        assertFalse(v.enroll("123456".toCharArray(),"123457".toCharArray()))
-        assertTrue(v.enroll("123456".toCharArray(),"123456".toCharArray()))
-        assertFalse(v.enroll("654321".toCharArray(),"654321".toCharArray()))
-        val reopened=ParentPinVault(ctx,ns)
-        assertTrue(reopened.enrolled())
-        assertTrue(reopened.verify("123456".toCharArray()))
-        assertTrue(KeyStore.getInstance("AndroidKeyStore").apply{load(null)}.containsAlias(alias))
-        assertFalse(prefs.all.values.any{it=="123456"})
-        repeat(5){assertFalse(reopened.verify("999999".toCharArray()))}
-        assertEquals(5,prefs.getInt("failures",0))
-        assertTrue(prefs.getLong("until",0)>System.currentTimeMillis())
-        assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
-        assertTrue(prefs.edit().putLong("until",1).putLong("last",1).commit())
-        assertFalse("Advancing the wall clock must not bypass the lockout",ParentPinVault(ctx,ns).verify("123456".toCharArray()))
-        assertTrue(prefs.edit().remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit())
-        assertFalse("A legacy lockout must be migrated conservatively",ParentPinVault(ctx,ns).verify("123456".toCharArray()))
-        assertTrue(prefs.getLong("elapsedUntil",0)>android.os.SystemClock.elapsedRealtime())
-    } finally {
-        prefs.edit().clear().commit()
-        ctx.deleteSharedPreferences(ns)
-        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
-    }
- }
-
  @Test fun m32ConsumesVersionedAppSettingsFromRealDataStoreWithoutPhysicalPermission()=runBlocking{
     val ctx=ApplicationProvider.getApplicationContext<Context>()
     val file=File(ctx.cacheDir,"policy-prefs-"+UUID.randomUUID()+".preferences_pb")
@@ -159,99 +127,29 @@ class LocalSecurityAndPreferencesTest {
     Unit
  }
 
- @Test fun concurrentVaultInstancesCannotOverwriteEnrollmentOrLoseAttempts(){
-    val ctx=ApplicationProvider.getApplicationContext<Context>()
-    val ns="pin_concurrent_"+UUID.randomUUID().toString()
-    val alias="mundomagia.test.$ns"
-    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
-    val pool=java.util.concurrent.Executors.newFixedThreadPool(6)
-    try {
-        val start=java.util.concurrent.CountDownLatch(1)
-        val first=pool.submit<Boolean>{start.await();ParentPinVault(ctx,ns).enroll("123456".toCharArray(),"123456".toCharArray())}
-        val second=pool.submit<Boolean>{start.await();ParentPinVault(ctx,ns).enroll("654321".toCharArray(),"654321".toCharArray())}
-        start.countDown()
-        val a=first.get(60,java.util.concurrent.TimeUnit.SECONDS)
-        val b=second.get(60,java.util.concurrent.TimeUnit.SECONDS)
-        assertTrue(a.xor(b))
-        val winner=if(a)"123456" else "654321"
-        assertTrue(ParentPinVault(ctx,ns).verify(winner.toCharArray()))
-        val attemptsStart=java.util.concurrent.CountDownLatch(1)
-        val attempts=(1..6).map{pool.submit<Boolean>{attemptsStart.await();ParentPinVault(ctx,ns).verify("999999".toCharArray())}}
-        attemptsStart.countDown()
-        attempts.forEach{assertFalse(it.get(60,java.util.concurrent.TimeUnit.SECONDS))}
-        assertEquals(5,prefs.getInt("failures",0))
-        assertTrue(prefs.getLong("until",0)>System.currentTimeMillis())
-        assertFalse(ParentPinVault(ctx,ns).verify(winner.toCharArray()))
-    }finally{
-        pool.shutdownNow()
-        prefs.edit().clear().commit()
-        ctx.deleteSharedPreferences(ns)
-        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
-    }
- }
-
- @Test fun rotationRequiresCurrentPinAndDurableRevocationAcrossVaultInstances(){
-    val ctx=ApplicationProvider.getApplicationContext<Context>()
-    val ns="pin_rotation_"+UUID.randomUUID()
-    val alias="mundomagia.test.$ns"
-    val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
-    val vault=ParentPinVault(ctx,ns)
-    try{
-        assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
-        val salt=prefs.getString("salt",null)
-        val verifier=prefs.getString("verifier",null)
-        var revocations=0
-        val old="999999".toCharArray();val next="654321".toCharArray();val confirmation="654321".toCharArray()
-        assertFalse(vault.change(old,next,confirmation){revocations++;true})
-        assertTrue(old.all{it=='\u0000'}&&next.all{it=='\u0000'}&&confirmation.all{it=='\u0000'})
-        assertEquals(0,revocations)
-        assertFalse(vault.change("123456".toCharArray(),"654321".toCharArray(),"654320".toCharArray()){revocations++;true})
-        assertEquals(0,revocations)
-        assertFalse(vault.change("123456".toCharArray(),"654321".toCharArray(),"654321".toCharArray()){revocations++;false})
-        assertEquals(1,revocations)
-        assertEquals(salt,prefs.getString("salt",null));assertEquals(verifier,prefs.getString("verifier",null))
-        assertTrue(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
-        assertTrue(vault.change("123456".toCharArray(),"654321".toCharArray(),"654321".toCharArray()){revocations++;true})
-        assertEquals(2,revocations)
-        assertNotEquals(salt,prefs.getString("salt",null));assertNotEquals(verifier,prefs.getString("verifier",null))
-        assertFalse(ParentPinVault(ctx,ns).verify("123456".toCharArray()))
-        assertTrue(ParentPinVault(ctx,ns).verify("654321".toCharArray()))
-        assertFalse(prefs.all.values.any{it=="123456"||it=="654321"})
-        repeat(5){assertFalse(ParentPinVault(ctx,ns).verify("999999".toCharArray()))}
-        assertFalse(vault.change("654321".toCharArray(),"123456".toCharArray(),"123456".toCharArray()){revocations++;true})
-        assertEquals(2,revocations)
-    }finally{
-        ctx.deleteSharedPreferences(ns)
-        KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}
-    }
- }
-
- @Test fun protectedAudioCeilingPersistsAndInvalidValuesFailSilent(){
+ @Test fun volumeLimitSurvivesTheUpdateAndTheFormerPasswordIsErased(){
     val ctx=ApplicationProvider.getApplicationContext<Context>()
     val ns="audio_limit_"+UUID.randomUUID()
     val alias="mundomagia.test.$ns"
     val prefs=ctx.getSharedPreferences(ns,Context.MODE_PRIVATE)
-    val vault=ParentPinVault(ctx,ns)
+    val ok=DeviceOwnerAnswer.CONFIRMED
     try{
-        assertEquals(35,vault.audioCeiling())
-        assertFalse(vault.setAudioCeiling("123456".toCharArray(),10))
-        assertTrue(vault.enroll("123456".toCharArray(),"123456".toCharArray()))
-        val wrong="999999".toCharArray()
-        assertFalse(vault.setAudioCeiling(wrong,10))
-        assertTrue(wrong.all{it=='\u0000'})
-        assertFalse(vault.setAudioCeiling("123456".toCharArray(),36))
-        assertEquals(35,vault.audioCeiling())
-        assertTrue(vault.setAudioCeiling("123456".toCharArray(),10))
-        val reopened=ParentPinVault(ctx,ns)
-        assertEquals(10,reopened.audioCeiling())
-        assertTrue(reopened.setAudioCeiling("123456".toCharArray(),0))
-        assertEquals(0,vault.audioCeiling())
-        assertTrue(prefs.edit().putInt("audio_ceiling_percent",100).commit())
-        assertEquals(0,reopened.audioCeiling())
-        assertTrue(prefs.edit().putString("audio_ceiling_percent","invalid").commit())
-        assertEquals(0,vault.audioCeiling())
-        assertTrue(reopened.setAudioCeiling("123456".toCharArray(),20))
-        assertEquals(20,vault.audioCeiling())
+        // As an older version left it: the verifier, the counters, the key and the limit.
+        assertTrue(prefs.edit().putString("salt","s").putString("verifier","v").putInt("failures",5).putLong("until",9).putLong("elapsedUntil",9).putInt("audio_ceiling_percent",10).commit())
+        javax.crypto.KeyGenerator.getInstance("HmacSHA256","AndroidKeyStore").apply{init(android.security.keystore.KeyGenParameterSpec.Builder(alias,android.security.keystore.KeyProperties.PURPOSE_SIGN).build())}.generateKey()
+        val limit=AudioLimit(ctx,ns)
+        limit.forgetFormerPin()
+        assertEquals(setOf("audio_ceiling_percent"),prefs.all.keys)
+        assertFalse(KeyStore.getInstance("AndroidKeyStore").apply{load(null)}.containsAlias(alias))
+        assertEquals(10,limit.percent())
+        limit.forgetFormerPin();assertEquals(10,AudioLimit(ctx,ns).percent())
+        for(denied in listOf(DeviceOwnerAnswer.REFUSED,DeviceOwnerAnswer.NO_LOCK))assertFalse(limit.save(20,denied))
+        assertFalse(limit.save(36,ok));assertEquals(10,limit.percent())
+        assertTrue(limit.save(0,ok));assertEquals(0,AudioLimit(ctx,ns).percent())
+        assertTrue(prefs.edit().putInt("audio_ceiling_percent",100).commit());assertEquals(0,limit.percent())
+        assertTrue(prefs.edit().putString("audio_ceiling_percent","invalid").commit());assertEquals(0,limit.percent())
+        assertTrue(limit.save(20,ok));assertEquals(20,limit.percent())
+        assertTrue(prefs.edit().clear().commit());assertEquals(35,limit.percent())
     }finally{
         ctx.deleteSharedPreferences(ns)
         KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry(alias)}

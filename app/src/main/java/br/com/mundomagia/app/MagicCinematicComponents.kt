@@ -20,7 +20,7 @@ import androidx.compose.ui.window.DialogProperties
 import br.com.mundomagia.domain.CompanionRewards
 import kotlinx.coroutines.CancellationException
 
-/** Keeps all original confirmation and dismissal callbacks, including PIN and policy checks. */
+/** Keeps all original confirmation and dismissal callbacks, including policy checks. */
 @Composable internal fun MagicConfirmDialog(onDismissRequest:()->Unit,confirmButton:@Composable ()->Unit,
     dismissButton:(@Composable ()->Unit)?=null,title:(@Composable ()->Unit)?=null,text:(@Composable ()->Unit)?=null){
     val queue=LocalMagicNoticeQueue.current

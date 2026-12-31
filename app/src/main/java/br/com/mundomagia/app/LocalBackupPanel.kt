@@ -10,9 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -46,7 +43,7 @@ import java.io.ByteArrayOutputStream
     AccessibleSectionTitle(if(saving==null)"Cópia dos perfis" else if(saving)"Guardar uma cópia" else "Trazer de volta",large=true)
     MagicProgressTrack("Passo $step de 3",step,3)
     if(saving==null){
-        MagicGuidance("O que você quer fazer?",details="Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui PIN, chaves, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
+        MagicGuidance("O que você quer fazer?",details="Exporta perfis, favoritos, treino simulado, créditos da escola, resultados dos duelos, progresso dos jogos e das quatro aventuras narradas, feitiços personalizados e preferências de treino por perfil. As partidas restauradas aparecem no histórico. Não inclui as chaves da casa, endereços BLE nem áudio. A importação padrão aceita somente perfis novos. A recuperação opcional incorpora dados ausentes; qualquer registro divergente interrompe toda a operação, sem sobrescrever dados.")
         PictureGrid(listOf(true,false)){save->
             PictureCard(if(save)"Guardar uma cópia" else "Trazer de volta",{exporting=save},!busy,note=if(save)"Salva em um arquivo" else "Abre uma cópia salva"){
                 PictureTile(if(save)AdventurePicture.BOX else AdventurePicture.OPENBOOK,Modifier.fillMaxWidth().height(110.dp),moving=true)

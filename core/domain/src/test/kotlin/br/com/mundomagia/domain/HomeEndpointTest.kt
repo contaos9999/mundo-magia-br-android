@@ -33,10 +33,8 @@ class HomeEndpointTest {
     var now=100L
     val authority=ProtectedSessionAuthority{now}
     val powerTarget=protectedActionTarget(ep.base,ep.entity,HomeOperation.TURN_ON.name)
-    val badPin=authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,powerTarget,false,true)
-    val noConfirmation=authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,powerTarget,true,false)
-    assertNull(badPin);assertNull(noConfirmation)
-    assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,badPin,fake).result)
+    val noConfirmation=authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,powerTarget,explicit=false)
+    assertNull(noConfirmation)
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,noConfirmation,fake).result)
     assertEquals(0,writes)
     val grant=assertNotNull(authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,powerTarget,true,true))

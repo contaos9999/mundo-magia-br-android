@@ -7,23 +7,17 @@ import br.com.mundomagia.domain.*
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.security.KeyStore
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class Phase02CentralContractTest {
-    @Test fun m32ConsumesVersionedSecurityContextFromM33WithRealPinAndFailClosedDispatch(){
-        val context=ApplicationProvider.getApplicationContext<AndroidContext>()
-        val ns="phase02-contract-"+UUID.randomUUID()
-        val vault=ParentPinVault(context,ns)
+    @Test fun m32ConsumesVersionedSecurityContextFromM33WithExplicitTapAndFailClosedDispatch(){
         val a=ProtectedSessionAuthority{100L}
         try{
-            assertTrue(vault.enroll("815703".toCharArray(),"815703".toCharArray()))
             a.bindProfile("child-fixture")
             val scope=ProtectedScope.RESIDENTIAL_DIAGNOSTIC
             val target=protectedActionTarget("fixture","switch.plug","READ")
-            assertNull(a.issue(a.generation(),scope,target,vault.verify("815704".toCharArray()),true))
-            val g=checkNotNull(a.issue(a.generation(),scope,target,vault.verify("815703".toCharArray()),true))
+            assertNull(a.issue(a.generation(),scope,target,explicit=false))
+            val g=checkNotNull(a.issue(a.generation(),scope,target,explicit=true))
             val live=a.securityContext()
             var calls=0
             for(bad in listOf(null,live.copy(schemaVersion=0),live.copy(schemaVersion=2),
@@ -45,8 +39,7 @@ class Phase02CentralContractTest {
             assertEquals(1,calls)
             watch.close()
         }finally{
-            a.revokeAll();context.deleteSharedPreferences(ns)
-            KeyStore.getInstance("AndroidKeyStore").apply{load(null);deleteEntry("mundomagia.test.$ns")}
+            a.revokeAll()
         }
     }
 
@@ -62,12 +55,12 @@ class Phase02CentralContractTest {
                     lab.scanAuthorized(bad)
                     assertFalse(lab.scanning);assertTrue(lab.devices.isEmpty())
                     assertEquals("Contexto Bluetooth indisponível",lab.state)
-                    assertFalse(lab.caster.grant(lab.caster.connectionToken,true,bad))
+                    assertFalse(lab.caster.grant(lab.caster.connectionToken,bad))
                 }
                 a.revokeAll()
                 lab.scanAuthorized(live)
                 assertFalse(lab.scanning);assertTrue(lab.devices.isEmpty())
-                assertFalse(lab.caster.grant(lab.caster.connectionToken,true,live))
+                assertFalse(lab.caster.grant(lab.caster.connectionToken,live))
                 assertFalse(lab.caster.authorized)
             }finally{lab.disconnect()}
         }

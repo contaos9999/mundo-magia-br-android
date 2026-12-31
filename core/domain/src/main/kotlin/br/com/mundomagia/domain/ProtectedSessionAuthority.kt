@@ -2,27 +2,30 @@ package br.com.mundomagia.domain
 
 import java.security.MessageDigest
 
-/** Volatile authorization. No persisted, simulated or transferable grant. */
-enum class ProtectedScope(val maximumMs:Long) {
+/** Volatile authorization. No persisted, simulated or transferable grant.
+ * The house key, the pairing of lamps and the room over the internet also need the phone's own fingerprint or lock. */
+enum class ProtectedScope(val maximumMs:Long,val needsDeviceOwner:Boolean=false) {
     LAN_DUEL(480_000),
-    CASTER_LAB(300_000),
-    TV_LAN_DISPLAY(300_000),
+    /** The wand asks no password and has no short limit; the connection itself ends the session. */
+    CASTER_LAB(43_200_000),
+    /** Three minutes to type the key on the television, then five of game. */
+    TV_LAN_DISPLAY(480_000),
     CAST_DISPLAY(300_000),
     TV_EXTERNAL_DISPLAY(300_000),
     RESIDENTIAL_DIAGNOSTIC(30_000),
-    REMOTE_ROOM(300_000),
+    REMOTE_ROOM(300_000,true),
     REMOTE_RANKING(30_000),
-    MATTER_PLATFORM_COMMISSION(15_000),
+    MATTER_PLATFORM_COMMISSION(15_000,true),
     MATTER_FABRIC(30_000),
     MATTER_DISCOVER(30_000),
     MATTER_TRUST_REVIEW(150_000),
-    MATTER_PAIR(240_000),
-    MATTER_REMOVE(60_000),
+    MATTER_PAIR(240_000,true),
+    MATTER_REMOVE(60_000,true),
     MATTER_READ(120_000),
     MATTER_LIGHT(120_000),
     HOME_ASSISTANT_READ(120_000),
     HOME_ASSISTANT_POWER(30_000),
-    HOME_ASSISTANT_CREDENTIAL(30_000),
+    HOME_ASSISTANT_CREDENTIAL(30_000,true),
     GOOGLE_HOME_ACCESS(120_000),
     GOOGLE_HOME_DISCOVER(30_000),
     GOOGLE_HOME_LIGHT_READ(30_000),
@@ -111,18 +114,17 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         cancel?.invoke()
         return next
     }
-    @Synchronized fun issue(expected:Int,scope:ProtectedScope,target:String,pinVerified:Boolean,explicit:Boolean,
+    @Synchronized fun issue(expected:Int,scope:ProtectedScope,target:String,explicit:Boolean,deviceVerified:Boolean=false,
         durationMs:Long=scope.maximumMs):Grant?{
         val now=monotonic()
-        if(expected!=epoch||current!=null||!pinVerified||!explicit||target.isBlank()||target.length>512||
+        if(expected!=epoch||current!=null||(!deviceVerified&&scope.needsDeviceOwner)||!explicit||target.isBlank()||target.length>512||
             target.any{it.isISOControl()}||durationMs !in 1..scope.maximumMs||now<0||now>Long.MAX_VALUE-durationMs)return null
         return Grant(securityContext(),scope,target,now,now+durationMs).also{current=it}
     }
 
     /** One capture-only Caster connection per authenticated LAN participant. */
-    @Synchronized fun issueDuelCaster(parent:Grant,target:String,context:SecurityContext,
-        pinVerified:Boolean):Grant? {
-        if(!pinVerified||duelCaster!=null||context.profileId==null||!target.matches(Regex("[0-9a-f]{64}"))||
+    @Synchronized fun issueDuelCaster(parent:Grant,target:String,context:SecurityContext):Grant? {
+        if(duelCaster!=null||context.profileId==null||!target.matches(Regex("[0-9a-f]{64}"))||
             decisionForContext(parent,ProtectedScope.LAN_DUEL,parent.target,context)!=PolicyDecision.ALLOW)return null
         val now=monotonic()
         if(now<parent.issued||now>=parent.expires||now>Long.MAX_VALUE-ProtectedScope.CASTER_LAB.maximumMs)return null
@@ -204,7 +206,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
      * The new grant's normal watcher slot remains available to the HTTP transport.
      */
     @Synchronized fun handoffPhysicalScene(intent:PhysicalGestureIntent,scene:ResidentialScene,certificate:String,
-        connection:Long,modelScope:String,modelVersion:Int,pinVerified:Boolean,explicit:Boolean,wall:Long,
+        connection:Long,modelScope:String,modelVersion:Int,explicit:Boolean,wall:Long,
         personalEnabled:Boolean=false,currentPersonal:List<PersonalSpell>?=null):Grant?{
         val origin=intent.origin
         val old=origin.grant
@@ -212,7 +214,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
         // Consume even an unsuccessful confirmation; a retry needs a new gesture.
         old.physicalIntent=null
         val now=monotonic()
-        if(!pinVerified||!explicit||old.onRevoked==null||
+        if(!explicit||old.onRevoked==null||
             decisionForContext(old,ProtectedScope.CASTER_LAB,origin.target,origin.context)!=PolicyDecision.ALLOW||
             !intent.matchesLink(origin.context,connection,modelScope,modelVersion)||
             now<intent.issuedAt||now-intent.issuedAt>=PhysicalGestureIntent.CONFIRM_MS||

@@ -168,16 +168,16 @@ class NativeTvProbeTest{
                         try { remote.accept().use {}; false } catch (_: SocketTimeoutException) { true }
                     }
                     val (pairGrant, pairGate) = gate(ProtectedScope.TV_PAIR, "pair")
-                    assertTrue(AtvNative.pair(context, target, trust, true, pairGate::allowed) { fixtureCode })
+                    assertTrue(AtvNative.pair(context, target, trust, pairGate::allowed) { fixtureCode })
                     authority.revoke(pairGrant)
-                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.SLEEP, true, pairGate::allowed))
+                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.SLEEP, pairGate::allowed))
                     val (powerGrant, powerGate) = gate(ProtectedScope.TV_POWER, AtvAction.SLEEP.name)
                     assertEquals(AtvResult.STATE_CONFIRMED,
-                        AtvNative.operate(context, target, trust, AtvAction.SLEEP, true, powerGate::allowed))
+                        AtvNative.operate(context, target, trust, AtvAction.SLEEP, powerGate::allowed))
                     authority.revoke(powerGrant)
-                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.SLEEP, true, powerGate::allowed))
+                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.SLEEP, powerGate::allowed))
                     assertTrue(AtvNative.revoke(context, target, true))
-                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.READ, true) { true })
+                    assertEquals(AtvResult.BLOCKED, AtvNative.operate(context, target, trust, AtvAction.READ) { true })
                     assertTrue("Unexpected socket after local revocation", peer.get(5, TimeUnit.SECONDS))
                 }
             }

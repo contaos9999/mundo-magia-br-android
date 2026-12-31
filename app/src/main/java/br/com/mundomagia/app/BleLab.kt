@@ -13,26 +13,79 @@ import br.com.mundomagia.domain.*
 
 // GATT discovery and explicitly authorized laboratory commands.
 @SuppressLint("MissingPermission")
-class BleLab(private val context: Context,private val authority:ProtectedSessionAuthority) {
-    val caster = CasterLab(authority,{contextLive()&&allowed()&&bluetoothReady()}) { disconnect() }
-    private var linkContext:SecurityContext?=null
-    private fun contextLive()=authority.decisionForLocalContext(linkContext)==PolicyDecision.LOCAL_ONLY
+class BleLab internal constructor(private val context: Context,private val authority:ProtectedSessionAuthority,private val dialer:WandDialer,
+    private val log:WandLog=WandLog(context),private val backgroundMs:Long=120_000L,private val bluetoothOn:(()->Boolean)?=null) {
+    constructor(context: Context,authority:ProtectedSessionAuthority):this(context,authority,AndroidWandDialer(context))
+    val caster = CasterLab(authority,{gatt!=null&&allowed()&&bluetoothReady()},::lineStuck) { disconnect() }
+    /** Only the search and the choice of a device belong to a page and a profile. The open link does not:
+     * it ends by the person, the emergency, two minutes in the background, Bluetooth off or a loss. */
+    private var searchContext:SecurityContext?=null
+    private fun contextLive()=authority.decisionForLocalContext(searchContext)==PolicyDecision.LOCAL_ONLY
     private val guard=object:Runnable{
         override fun run(){
-            if(!contextLive()){disconnect();state="Contexto Bluetooth revogado";return}
-            if(!allowed()||!bluetoothReady()){
-                val observed = diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE)
-                disconnect()
-                diagnostics = observed
-                state="Bluetooth indisponível"
+            if(scanning&&!contextLive()){endSearch();state="Procura encerrada."}
+            if((scanning||gatt!=null||reconnectTask!=null)&&(!allowed()||!bluetoothReady())){
+                lost(WandEventCause.BLUETOOTH_OFF,CasterLinkFailure.BLUETOOTH_UNAVAILABLE)
+                stopScan()
+                state="O Bluetooth está desligado. Peça a um adulto para ligar."
                 return
             }
-            if(scanning||gatt!=null||retryTask!=null)main.postDelayed(this,100)
+            if(gatt!=null&&!inBackground&&now()-signalAt>=5000)measureSignal()
+            if(scanning||gatt!=null||retryTask!=null||reconnectTask!=null)main.postDelayed(this,if(scanning)100 else 500)
         }
     }
+    private fun now()=android.os.SystemClock.elapsedRealtime()
     private fun watch(){main.removeCallbacks(guard);main.postDelayed(guard,100)}
+    val events get()=log.events
+    /** How many times the link fell by itself since the application opened. */
+    var drops by mutableIntStateOf(0); private set
+    private val retries=WandReconnect()
+    private var reconnectTask:Runnable?=null
+    var reconnecting by mutableStateOf(false); private set
+    private var signalAt=0L
+    private var inBackground=false
+    private var leaving=false
+    private val backgroundEnd=Runnable{
+        if(gatt!=null||reconnectTask!=null){
+            val known=previous
+            record(WandEventCause.BACKGROUND);stopReconnecting();closeGatt();previous=known
+            canReconnect=known!=null;state="A varinha descansou enquanto o aplicativo estava fechado."
+        }
+    }
+    /** Another application or a locked phone: the link waits two minutes. */
+    fun onBackground(){inBackground=true;main.removeCallbacks(backgroundEnd);main.postDelayed(backgroundEnd,backgroundMs)}
+    fun onForeground(){inBackground=false;main.removeCallbacks(backgroundEnd)}
+    private fun record(cause:WandEventCause,status:Int?=null){
+        val seconds=caster.connectedSince.takeIf{it>0}?.let{((now()-it)/1000).toInt()}
+        log.add(WandEvent(System.currentTimeMillis(),cause,seconds,linkRssi,caster.batteryPercent,status))
+    }
+    private fun lineStuck(){
+        if(leaving){disconnect();return}
+        lost(caster.fault?:WandEventCause.STUCK,CasterLinkFailure.GATT_ERROR)
+    }
+    /** Every unwanted end comes here: it is written down and, when it makes sense, tried again without a new search. */
+    private fun lost(cause:WandEventCause,failure:CasterLinkFailure,status:Int?=null){
+        if(gatt==null&&reconnectTask==null)return
+        val known=previous
+        val wasLinked=caster.kind!=null
+        diagnostics=diagnostics.failed(failure)
+        record(cause,status)
+        if(wasLinked)drops++
+        stopReconnecting();closeGatt();previous=known
+        if(leaving){disconnect();return}
+        val wait=if(known!=null&&allowed()&&bluetoothReady())retries.lost(now()) else null
+        if(wait==null){
+            retries.reset();canReconnect=known!=null
+            state=if(wasLinked)"A conexão caiu. Toque em Conectar de novo." else "Não deu para conectar. Chegue mais perto e tente de novo."
+            return
+        }
+        reconnecting=true;state="Reconectando sozinho: tentativa ${retries.attempt} de ${WandReconnect.WAITS.size}..."
+        val task=Runnable{reconnectTask=null;open(checkNotNull(known),true)}
+        reconnectTask=task;main.postDelayed(task,wait);watch()
+    }
+    private fun stopReconnecting(){reconnectTask?.let(main::removeCallbacks);reconnectTask=null;reconnecting=false}
     /** The name may arrive after the first answer, so it and the signal are updated in place. */
-    class Peripheral internal constructor(val device: BluetoothDevice, name: String?, rssi: Int?) {
+    class Peripheral internal constructor(val device: BluetoothDevice?, name: String?, rssi: Int?) {
         var name by mutableStateOf(name); internal set
         var rssi by mutableStateOf(rssi); internal set
         val kind get() = NearbyDevices.kind(name)
@@ -40,9 +93,9 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     }
     private val main = Handler(Looper.getMainLooper())
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
-    private fun bluetoothReady() = runCatching { adapter?.isEnabled == true }.getOrDefault(false)
+    private fun bluetoothReady() = bluetoothOn?.invoke() ?: runCatching { adapter?.isEnabled == true }.getOrDefault(false)
     private var scanner: BluetoothLeScanner? = null
-    private var gatt: BluetoothGatt? = null
+    private var gatt: WandGatt? = null
     private var discovering = false
     private var negotiatingMtu = false
     private val negotiation = GattOperationSlot()
@@ -52,7 +105,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     val devices = mutableStateListOf<Peripheral>()
     var state by mutableStateOf("Desconectado"); private set
     var inventory by mutableStateOf<List<String>>(emptyList()); private set
-    private fun allowed() = listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+    private fun allowed() = bluetoothOn != null || listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT).all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
     private var activeCallback: ScanCallback? = null
     private var retryTask: Runnable? = null
     private val scanGuard = br.com.mundomagia.domain.ScanGuard()
@@ -60,25 +113,30 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     private var previous:Peripheral?=null
     var canReconnect by mutableStateOf(false); private set
     var connecting by mutableStateOf(false); private set
-    fun reconnect(){val p=previous?:return;if(canReconnect && !connecting)connect(p,isRetry=true)}
+    fun reconnect(){val p=previous?:return;if(canReconnect && !connecting){retries.reset();open(p,true)}}
     var diagnostics by mutableStateOf(CasterConnectionDiagnostics()); private set
     var lastScanError: Int? by mutableStateOf(null); private set
     var lastGattStatus: Int? by mutableStateOf(null); private set
     /** Strength of the open connection, only after it was measured. */
     var linkRssi: Int? by mutableStateOf(null); private set
-    /** What the last connection told, kept only while the app is open: leaving a page always disconnects. */
+    /** What the last connection told, kept only while the app is open. */
     class LastSeen internal constructor(val kind: CasterKind, val name: String?, val battery: Int?, val rssi: Int?, val firmware: String,
-        val diagnostics: CasterConnectionDiagnostics, val inventory: List<String>)
+        val diagnostics: CasterConnectionDiagnostics, val inventory: List<String>, val facts: Map<WandInfoStep, String>, val mtu: Int?)
     var lastSeen: LastSeen? by mutableStateOf(null); private set
     /** The device chosen for the open connection. */
     val linked: Peripheral? get() = previous
     fun hasPermissions() = allowed()
+    fun permissionRefused(canAskAgain:Boolean){
+        state=if(canAskAgain)"Sem essa permissão eu não acho a varinha. Toque de novo e escolha Permitir."
+            else "Um adulto precisa permitir Dispositivos próximos nas configurações do celular."
+    }
     fun measureSignal() {
-        if (connecting || caster.capturing || !contextLive() || !allowed()) return
-        try { gatt?.readRemoteRssi() } catch (_: SecurityException) {}
+        signalAt = now()
+        if (connecting || caster.capturing || !allowed()) return
+        try { gatt?.readSignal() } catch (_: SecurityException) {}
     }
     internal fun acquisitionIdle()=!scanning&&!connecting&&!discovering&&!negotiatingMtu&&scanner==null&&activeCallback==null&&
-        gatt==null&&retryTask==null&&scanTimeout==null&&timeout==null&&caster.acquisitionIdle()
+        gatt==null&&retryTask==null&&reconnectTask==null&&scanTimeout==null&&timeout==null&&caster.acquisitionIdle()
     private fun failScan(callback: ScanCallback, errorCode: Int) {
         if(activeCallback !== callback||!contextLive()||!allowed()) return
         lastScanError=errorCode
@@ -105,7 +163,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
         if(!scanGuard.begin(now)){state="Aguarde alguns segundos antes de buscar novamente.";return}
         disconnect(); devices.clear(); seen.clear(); inventory=emptyList();lastScanError=null;lastGattStatus=null
         if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){state="Contexto Bluetooth revogado";return}
-        linkContext=security;beginScan();watch()
+        searchContext=security;beginScan();watch()
     }
     private fun beginScan() {
         if(!contextLive()){state="Contexto Bluetooth revogado";return}
@@ -120,7 +178,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
                     try {
                         val announced=result.scanRecord?.deviceName?:result.device.name
                         if(seen.add(result.device.address))devices.add(Peripheral(result.device,NearbyDevices.name(announced),result.rssi))
-                        else devices.firstOrNull{it.device.address==result.device.address}?.let{known->
+                        else devices.firstOrNull{it.device?.address==result.device.address}?.let{known->
                             known.name=NearbyDevices.better(known.name,announced)
                             known.rssi=result.rssi
                         }
@@ -130,7 +188,7 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
             }
             scanner=s;activeCallback=callback;scanning=true
             state="Procurando aparelhos por perto..."
-            val settings=ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
+            val settings=ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
             if(!contextLive()||!allowed()){stopScan();state="Contexto Bluetooth revogado";return}
             s.startScan(null,settings,callback)
             val task=Runnable{if(activeCallback===callback){stopScan();state=if(devices.isEmpty())"Não achei nenhum aparelho. Veja se a varinha está carregada e bem perto." else "Procura terminada."}}
@@ -147,152 +205,119 @@ class BleLab(private val context: Context,private val authority:ProtectedSession
     }
     private fun cancelTimeout(){timeout?.let(main::removeCallbacks);timeout=null}
     private fun closeGatt(){
-        caster.kind?.let{lastSeen=LastSeen(it,previous?.name,caster.batteryPercent,linkRssi,caster.firmware,diagnostics,inventory)}
-        connecting=false;linkRssi=null;discovering=false;negotiatingMtu=false;negotiation.clear();caster.reset();cancelTimeout();val old=gatt;gatt=null;try{old?.disconnect()}catch(_:SecurityException){};try{old?.close()}catch(_:SecurityException){} }
+        caster.kind?.let{lastSeen=LastSeen(it,previous?.name,caster.batteryPercent,linkRssi,caster.firmware,diagnostics,inventory,caster.facts,caster.negotiatedMtu)}
+        connecting=false;linkRssi=null;discovering=false;negotiatingMtu=false;negotiation.clear();caster.reset();cancelTimeout();val old=gatt;gatt=null;old?.close() }
 
-    private fun attachDiscovered(g: BluetoothGatt, mtu: Int?) {
+    private fun attachDiscovered(g: WandGatt, mtu: Int?) {
         if (gatt !== g || !connecting) return
-        if (!contextLive() || !allowed() || !bluetoothReady()) { disconnect(); return }
+        if (!allowed() || !bluetoothReady()) { lost(WandEventCause.BLUETOOTH_OFF,CasterLinkFailure.BLUETOOTH_UNAVAILABLE); return }
         cancelTimeout()
         discovering = false
         negotiatingMtu = false
         connecting = false
-        inventory = g.services.flatMap { service ->
-            listOf("Serviço ${service.uuid}") + service.characteristics.map {
-                "  Característica ${it.uuid} | propriedades ${it.properties}"
-            }
+        inventory = g.inventory()
+        g.attach(caster, mtu)
+        if (caster.kind == null) {
+            stopReconnecting();closeGatt();previous=null
+            state = "Este aparelho não é a varinha nem a caixa. Escolha outro."
+            return
         }
-        caster.attach(g, linkContext, mtu)
+        stopReconnecting();retries.connected(now());canReconnect=false;signalAt=0
+        devices.clear();seen.clear()
+        record(WandEventCause.CONNECTED)
         state = "Conectado."
+        caster.startInformation()
     }
     // The selected device belongs to the original scan/connection context.
     // Cleanup may revoke a Caster grant and advance the central generation.
     internal fun resetLinkForConnection(selectedContext:SecurityContext?):Boolean{
-        val observed = diagnostics.takeIf { linkContext == selectedContext } ?: CasterConnectionDiagnostics()
+        val observed = diagnostics.takeIf { searchContext == selectedContext } ?: CasterConnectionDiagnostics()
         disconnect()
         if(authority.decisionForLocalContext(selectedContext)!=PolicyDecision.LOCAL_ONLY){
             state="Seleção Bluetooth expirada; busque novamente.";return false
         }
         diagnostics = observed
-        linkContext=selectedContext
+        searchContext=selectedContext
         return true
     }
-    fun connect(peripheral: Peripheral) = connect(peripheral, isRetry = false)
-    private fun connect(peripheral: Peripheral, isRetry: Boolean){
-        if(connecting)return
-        val selectedContext=linkContext
-        if(!contextLive()||!allowed()||(peripheral !in devices&&peripheral!==previous)){state="Seleção Bluetooth expirada; busque novamente.";return}
+    fun connect(peripheral: Peripheral){
+        if(connecting||reconnecting)return
+        val selectedContext=searchContext
+        if(!contextLive()||!allowed()||peripheral !in devices){state="Seleção Bluetooth expirada; busque novamente.";return}
         if(!resetLinkForConnection(selectedContext))return
-        if(!contextLive()||!allowed()){disconnect();state="Permissão revogada";return}
+        retries.reset()
+        open(peripheral,false)
+    }
+    internal fun open(peripheral: Peripheral, isRetry: Boolean){
+        if(connecting||gatt!=null)return
+        leaving=false
+        if(!allowed()||!bluetoothReady()){stopReconnecting();previous=peripheral;canReconnect=true;state="O Bluetooth está desligado. Peça a um adulto para ligar.";return}
         if(isRetry) diagnostics = diagnostics.reconnected()
         previous=peripheral;connecting=true;canReconnect=false
-        state="Conectando..."
+        if(!isRetry||!reconnecting)state="Conectando..."
         try {
-            val connection=peripheral.device.connectGatt(context,false,object:BluetoothGattCallback(){
-                private val notificationBudget = CasterNotificationBudget()
-
-                private fun postNotification(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) {
-                    val received = android.os.SystemClock.elapsedRealtime()
-                    when (notificationBudget.enter()) {
-                        CasterNotificationAdmission.CLOSED -> Unit
-                        CasterNotificationAdmission.OVERFLOW -> {
-                            caster.onTransportLost(g)
-                            main.post {
-                                if (gatt !== g) return@post
-                                diagnostics = diagnostics.failed(CasterLinkFailure.NOTIFICATION_OVERFLOW)
-                                closeGatt()
-                                canReconnect = contextLive() && previous != null
-                                if (!canReconnect) main.removeCallbacks(guard)
-                                state = "Notificações acima do limite; conexão encerrada"
-                            }
-                        }
-                        CasterNotificationAdmission.ACCEPT -> {
-                            val packet = value.copyOf(value.size.coerceAtMost(CasterProtocol.MAX_ATTRIBUTE_BYTES + 1))
-                            val posted = main.post {
-                                try { if (gatt === g) caster.onNotification(g,c,packet,received) }
-                                finally { notificationBudget.leave() }
-                            }
-                            if (!posted) notificationBudget.leave()
-                        }
-                    }
-                }
-                override fun onConnectionStateChange(g:BluetoothGatt,status:Int,newState:Int){
-                    if(status!=BluetoothGatt.GATT_SUCCESS||newState==BluetoothProfile.STATE_DISCONNECTED)caster.onTransportLost(g)
-                    main.post{
-                    if(gatt!==g)return@post
-                    lastGattStatus=status
-                    if(status!=BluetoothGatt.GATT_SUCCESS || newState==BluetoothProfile.STATE_DISCONNECTED){
-                        val reason = if (status == BluetoothGatt.GATT_SUCCESS) CasterLinkFailure.LINK_LOST else CasterLinkFailure.GATT_ERROR
-                        diagnostics = diagnostics.failed(reason)
-                        closeGatt()
-                        canReconnect=contextLive()&&previous!=null
-                        if(!canReconnect)main.removeCallbacks(guard)
-                        state=if(canReconnect) "A conexão caiu. Toque em Conectar de novo." else "A conexão caiu. Procure de novo."
-                        return@post
-                    }
-                    if(!contextLive()||!allowed()){disconnect();return@post}
-                    if(newState==BluetoothProfile.STATE_CONNECTED&&connecting&&!discovering&&!negotiatingMtu){
-                        discovering=true;state="Conhecendo o aparelho..."
-                        try {
-                            if(!g.discoverServices()){diagnostics=diagnostics.failed(CasterLinkFailure.DISCOVERY_FAILED);closeGatt();state="Descoberta recusada"}
-                        } catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);closeGatt();state="Permissão revogada"}
-                    }
-                }}
-                override fun onReadRemoteRssi(g:BluetoothGatt,rssi:Int,status:Int){main.post{if(gatt===g&&contextLive()&&status==BluetoothGatt.GATT_SUCCESS)linkRssi=rssi}}
-                override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){main.post{caster.onDescriptor(g,d,status)}}
-                override fun onCharacteristicWrite(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){main.post{caster.onWrite(g,c,status)}}
-                override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray,status:Int){val p=value.copyOf();main.post{caster.onRead(g,c,p,status)}}
-                @Suppress("DEPRECATION") override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){if(android.os.Build.VERSION.SDK_INT<33){val p=c.value?.copyOf()?:byteArrayOf();main.post{caster.onRead(g,c,p,status)}}}
-                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic,value:ByteArray) {
-                    postNotification(g,c,value)
-                }
-                @Suppress("DEPRECATION")
-                override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic) {
-                    if(android.os.Build.VERSION.SDK_INT<33)postNotification(g,c,c.value?:byteArrayOf())
-                }
-                override fun onMtuChanged(g: BluetoothGatt, mtu: Int, status: Int) {
-                    main.post {
-                        if (gatt !== g || !negotiation.complete(g, GattOperation.NEGOTIATE_MTU)) return@post
-                        attachDiscovered(g, CasterAtt.effectiveMtu(mtu, status == BluetoothGatt.GATT_SUCCESS))
-                    }
-                }
-                override fun onServicesDiscovered(g:BluetoothGatt,status:Int){main.post{
-                    if(gatt!==g||!connecting||!discovering)return@post
-                    if(!contextLive()||!allowed()){disconnect();return@post}
-                    cancelTimeout();discovering=false
-                    if(status!=BluetoothGatt.GATT_SUCCESS){diagnostics=diagnostics.failed(CasterLinkFailure.DISCOVERY_FAILED);closeGatt();canReconnect=contextLive()&&previous!=null;state="Falha na descoberta ($status)";return@post}
-                    if (DriverRegistry.builtIn.resolve(g.services.map { it.uuid }.toSet()) == null) {
-                        attachDiscovered(g, null); return@post
-                    }
-                    // Android 14+ may request 517; the callback is the only source of the effective MTU.
-                    val ticket = negotiation.begin(g, GattOperation.NEGOTIATE_MTU) ?: run { disconnect(); return@post }
-                    val accepted = try { g.requestMtu(CasterAtt.IMU_BATCH_MTU) }
-                    catch (_: SecurityException) { disconnect(); return@post }
-                    catch (_: IllegalStateException) { false }
-                    if (!accepted) {
-                        negotiation.expire(ticket)
-                        attachDiscovered(g, null)
-                        return@post
-                    }
-                    negotiatingMtu = true
-                    state = "Quase pronto..."
-                    val task = Runnable {
-                        if (gatt === g && negotiation.expire(ticket)) {
-                            diagnostics = diagnostics.failed(CasterLinkFailure.MTU_TIMEOUT)
-                            closeGatt()
-                            canReconnect = previous != null
-                            state = "Negociação MTU excedeu o prazo; reconecte"
-                        }
-                    }
-                    timeout = task
-                    main.postDelayed(task, 4000)
-                }}
-            },BluetoothDevice.TRANSPORT_LE)
+            val connection=dialer.dial(peripheral.device,caster,link)
             gatt=connection;watch()
-            if(connection==null){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_REFUSED);connecting=false;canReconnect=previous!=null;state="Não foi possível conectar";return}
-            timeout=Runnable{if(gatt===connection&&connecting){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_TIMEOUT);closeGatt();canReconnect=contextLive()&&previous!=null;state="Demorou demais para conectar. Chegue mais perto e tente de novo."}};main.postDelayed(timeout!!,15000)
-        }catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);closeGatt();state="Permissão revogada"}
+            if(connection==null){diagnostics=diagnostics.failed(CasterLinkFailure.CONNECTION_REFUSED);record(WandEventCause.CONNECT_FAILED);stopReconnecting();connecting=false;canReconnect=true;state="Não foi possível conectar";return}
+            timeout=Runnable{if(gatt===connection&&connecting)lost(WandEventCause.CONNECT_FAILED,CasterLinkFailure.CONNECTION_TIMEOUT)};main.postDelayed(timeout!!,15000)
+        }catch(_:SecurityException){diagnostics=diagnostics.failed(CasterLinkFailure.BLUETOOTH_UNAVAILABLE);stopReconnecting();closeGatt();canReconnect=true;state="Um adulto precisa permitir Dispositivos próximos nas configurações do celular."}
     }
-    fun requestDisconnect(){if(!caster.closeGracefully())disconnect()}
-    fun disconnect(){main.removeCallbacks(guard);linkContext=null;stopScan();closeGatt();previous=null;canReconnect=false;devices.clear();seen.clear();inventory=emptyList();diagnostics=CasterConnectionDiagnostics();state="Desconectado"}
+    private val link=object:WandGattEvents{
+        override fun connection(from:WandGatt,status:Int,connected:Boolean){
+            if(gatt!==from)return
+            lastGattStatus=status
+            if(!connected){
+                val reason=if(status==BluetoothGatt.GATT_SUCCESS)CasterLinkFailure.LINK_LOST else CasterLinkFailure.GATT_ERROR
+                lost(if(connecting)WandEventCause.CONNECT_FAILED else WandEventCause.ofLoss(status,linkRssi),reason,status)
+            }else if(connecting&&!discovering&&!negotiatingMtu){
+                discovering=true;if(!reconnecting)state="Conhecendo o aparelho..."
+                try{if(!from.discover())lost(WandEventCause.NOT_READY,CasterLinkFailure.DISCOVERY_FAILED)}
+                catch(_:SecurityException){lost(WandEventCause.BLUETOOTH_OFF,CasterLinkFailure.BLUETOOTH_UNAVAILABLE)}
+            }
+        }
+        override fun signal(from:WandGatt,rssi:Int){if(gatt===from)linkRssi=rssi}
+        override fun tooManyMessages(from:WandGatt){if(gatt===from)lost(WandEventCause.TOO_MANY_MESSAGES,CasterLinkFailure.NOTIFICATION_OVERFLOW)}
+        override fun mtu(from:WandGatt,value:Int,status:Int){
+            if(gatt!==from)return
+            val effective=CasterAtt.effectiveMtu(value,status==BluetoothGatt.GATT_SUCCESS)
+            if(negotiation.complete(from,GattOperation.NEGOTIATE_MTU))attachDiscovered(from,effective)
+            else if(effective!=null)caster.updateMtu(effective)
+        }
+        override fun services(from:WandGatt,status:Int){
+            if(gatt!==from||!connecting||!discovering)return
+            cancelTimeout();discovering=false
+            if(status!=BluetoothGatt.GATT_SUCCESS){lost(WandEventCause.NOT_READY,CasterLinkFailure.DISCOVERY_FAILED,status);return}
+            if(!from.known()){attachDiscovered(from,null);return}
+            val ticket=negotiation.begin(from,GattOperation.NEGOTIATE_MTU)?:run{lost(WandEventCause.NOT_READY,CasterLinkFailure.DISCOVERY_FAILED);return}
+            val accepted=try{from.requestMtu()}
+                catch(_:SecurityException){lost(WandEventCause.BLUETOOTH_OFF,CasterLinkFailure.BLUETOOTH_UNAVAILABLE);return}
+                catch(_:IllegalStateException){false}
+            if(!accepted){negotiation.expire(ticket);attachDiscovered(from,null);return}
+            negotiatingMtu=true
+            if(!reconnecting)state="Quase pronto..."
+            val task=Runnable{
+                if(gatt===from&&negotiation.expire(ticket)){
+                    // Small messages work too: a late answer is still used when it comes.
+                    diagnostics=diagnostics.failed(CasterLinkFailure.MTU_TIMEOUT)
+                    attachDiscovered(from,null)
+                }
+            }
+            timeout=task;main.postDelayed(task,4000)
+        }
+    }
+    /** Leaves the wand still and dark when the line is free; otherwise ends at once. Never reconnects by itself. */
+    fun requestDisconnect(){leaving=true;if(!caster.closeGracefully())disconnect()}
+    fun disconnect(cause:WandEventCause=WandEventCause.USER){
+        if(caster.kind!=null||reconnectTask!=null)record(cause)
+        main.removeCallbacks(guard);main.removeCallbacks(backgroundEnd);stopReconnecting();retries.reset()
+        searchContext=null;stopScan();closeGatt();previous=null;canReconnect=false;leaving=false
+        devices.clear();seen.clear();inventory=emptyList();diagnostics=CasterConnectionDiagnostics();state="Desconectado"
+    }
+    private fun endSearch(){stopScan();searchContext=null;devices.clear();seen.clear()}
+    /** Another page or another profile: the search and the commands end, the wand stays connected. */
+    fun endSession(){
+        endSearch()
+        if(gatt==null&&!reconnecting&&!canReconnect)state="Desconectado"
+        caster.revoke()
+    }
 }

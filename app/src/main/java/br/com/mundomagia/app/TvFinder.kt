@@ -23,7 +23,7 @@ internal fun tvBrandName(brand: NativeTvBrand) = when (brand) {
 }
 
 /** Listens to the names televisions announce on the Wi-Fi. It never connects to them nor sends a command,
- * and what it finds only fills the address: certificate, PIN and confirmation continue the same. */
+ * and what it finds only fills the address: certificate and confirmation continue the same. */
 internal class TvFinder(context: Context, private val onFound: (FoundTv) -> Unit) : AutoCloseable {
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
     private val main = Handler(Looper.getMainLooper())

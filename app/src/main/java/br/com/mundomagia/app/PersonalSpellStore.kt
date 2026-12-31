@@ -13,13 +13,13 @@ object PersonalSpellStore{
         val values=rows.map(::checked)
         values.map{it.id}.distinct().size==values.size&&values.all{PersonalSpellRules.validStored(it,values)}
     }.getOrDefault(false)
-    suspend fun enroll(db:LocalDatabase,proof:PersonalEnrollment,profile:String,vault:ParentPinVault,pin:CharArray,now:()->Long,active:()->Boolean):Boolean{
-        if (!verify(vault, pin, active) || !proof.consume(now(), profile)) return false
+    suspend fun enroll(db:LocalDatabase,proof:PersonalEnrollment,profile:String,now:()->Long,active:()->Boolean):Boolean{
+        if (!active() || !proof.consume(now(), profile)) return false
         return persist(db, proof.spell, proof.replaces, active)
     }
 
-    internal suspend fun save(db: LocalDatabase, spell: PersonalSpell, verifiedPin: Boolean, practiceComplete: Boolean): Boolean {
-        if (!verifiedPin || !practiceComplete) return false
+    internal suspend fun save(db: LocalDatabase, spell: PersonalSpell, practiceComplete: Boolean): Boolean {
+        if (!practiceComplete) return false
         return persist(db, spell, null) { true }
     }
 
@@ -27,11 +27,9 @@ object PersonalSpellStore{
         db: LocalDatabase,
         expected: PersonalSpell,
         profile: String,
-        vault: ParentPinVault,
-        pin: CharArray,
         active: () -> Boolean,
     ): Boolean {
-        if (!verify(vault, pin, active) || profile != expected.profileId) return false
+        if (!active() || profile != expected.profileId) return false
         return db.withTransaction {
             val dao = db.dao()
             val record = row(expected)
@@ -42,12 +40,6 @@ object PersonalSpellStore{
             check(active())
             removed
         }
-    }
-
-    private suspend fun verify(vault: ParentPinVault, pin: CharArray, active: () -> Boolean): Boolean = try {
-        active() && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vault.verify(pin) } && active()
-    } finally {
-        pin.fill('\u0000')
     }
 
     private suspend fun persist(

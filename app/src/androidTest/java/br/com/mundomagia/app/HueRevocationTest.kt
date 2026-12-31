@@ -96,7 +96,7 @@ class HueRevocationTest {
                 val bound=residentialExecutionTarget(s,false,"")
                 val g=checkNotNull(authority.issue(authority.generation(),ProtectedScope.RESIDENTIAL_SCENE,bound,true,true))
                 val result=ResidentialGrant(s,android.os.SystemClock.elapsedRealtime()).executeDelivered(
-                    ResidentialAdapterDelivery.forScene(s,null),true,true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,"",authority.securityContext()){true}
+                    ResidentialAdapterDelivery.forScene(s,null),true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,"",authority.securityContext()){true}
                 assertEquals(1,result.remaining)
                 authority.revoke(g)
             }
@@ -152,14 +152,14 @@ class HueRevocationTest {
                 for(invalid in listOf(null,delivery.copy(schemaVersion=0),delivery.copy(schemaVersion=2),
                     delivery.copy(port=null),delivery.copy(provider=SceneProvider.HA),
                     delivery.copy(base="https://192.168.1.9"),delivery.copy(steps=listOf(ResidentialStep(resource,false))))){
-                    val denied=executor.executeDelivered(invalid,true,true,android.os.SystemClock::elapsedRealtime,{0L},
+                    val denied=executor.executeDelivered(invalid,true,android.os.SystemClock::elapsedRealtime,{0L},
                         authority,g,false,fingerprint,original,active=active)
                     assertEquals(1,denied.remaining);assertTrue(denied.steps.isEmpty())
                 }
-                val report=executor.executeDelivered(delivery,true,true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,fingerprint,original,active=active)
+                val report=executor.executeDelivered(delivery,true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,fingerprint,original,active=active)
                 assertEquals(HomeObservation(HomeResult.CONFIRMED,"on"),report.steps.single().result)
                 assertEquals(0,report.remaining)
-                assertEquals(1,executor.executeDelivered(delivery,true,true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,fingerprint,original,active=active).remaining)
+                assertEquals(1,executor.executeDelivered(delivery,true,android.os.SystemClock::elapsedRealtime,{0L},authority,g,false,fingerprint,original,active=active).remaining)
                 authority.revoke(g)
                 assertTrue("Unexpected follow-up direct request",receiver.get(8,TimeUnit.SECONDS))
             }

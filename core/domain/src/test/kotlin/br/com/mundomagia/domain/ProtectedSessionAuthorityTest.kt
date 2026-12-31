@@ -8,7 +8,7 @@ class ProtectedSessionAuthorityTest{
     val a=ProtectedSessionAuthority{now}
     val e=a.revokeAll()
     assertNull(a.issue(e,ProtectedScope.MATTER_LIGHT,"light:a",false,true))
-    assertNull(a.issue(e,ProtectedScope.MATTER_LIGHT,"light:a",true,false))
+    assertNull(a.issue(e,ProtectedScope.MATTER_PAIR,"light:a",true,false))
     assertNull(a.issue(e,ProtectedScope.MATTER_LIGHT,"light:a",true,true,120001))
     val g=assertNotNull(a.issue(e,ProtectedScope.MATTER_LIGHT,"light:a",true,true,100))
     assertTrue(a.allows(g,ProtectedScope.MATTER_LIGHT,"light:a"))
@@ -186,7 +186,7 @@ class ProtectedSessionAuthorityTest{
             return true
         }
     }
-    val result = ResidentialGrant(scene, now).execute(true, true, transport, { now }, { wall }) {
+    val result = ResidentialGrant(scene, now).execute(true, transport, { now }, { wall }) {
         authority.allows(grant, access, target)
     }
     assertEquals(listOf("read:light.sala", "write:light.sala"), operations)
@@ -266,5 +266,18 @@ class ProtectedSessionAuthorityTest{
         go.countDown()
         assertNull(task.get(2,java.util.concurrent.TimeUnit.SECONDS))
     }finally{go.countDown();executor.shutdownNow()}
+ }
+
+ @Test fun onlyTheThreeGuardedPlacesNeedThePhoneOwner(){
+    val guarded=setOf(ProtectedScope.HOME_ASSISTANT_CREDENTIAL,ProtectedScope.MATTER_PLATFORM_COMMISSION,ProtectedScope.MATTER_PAIR,
+        ProtectedScope.MATTER_REMOVE,ProtectedScope.REMOTE_ROOM)
+    assertEquals(guarded,ProtectedScope.entries.filter{it.needsDeviceOwner}.toSet())
+    for(scope in ProtectedScope.entries){
+        val a=ProtectedSessionAuthority{100L}
+        assertNull(a.issue(a.generation(),scope,"fixture",explicit=false,deviceVerified=true),scope.name)
+        val tap=a.issue(a.generation(),scope,"fixture",explicit=true)
+        assertEquals(scope in guarded,tap==null,scope.name)
+        if(tap==null)assertNotNull(a.issue(a.generation(),scope,"fixture",explicit=true,deviceVerified=true),scope.name)
+    }
  }
 }

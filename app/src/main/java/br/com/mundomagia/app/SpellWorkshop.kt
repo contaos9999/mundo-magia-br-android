@@ -143,7 +143,7 @@ internal val workshopSteps = listOf(
             personalEffectDrawing(effect, c, size.height * .26f)
         }
     },
-    MagicStep("Desenhe e chame um adulto para guardar.") { phase ->
+    MagicStep("Desenhe e guarde no seu livro.") { phase ->
         personalEffectDrawing(PersonalEffect.STAR, center, size.height * (.18f + .16f * phase)); floatingDust(phase, 14, Gold)
     },
 )

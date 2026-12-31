@@ -11,14 +11,14 @@ class SpellLightTest {
  @Test fun oneShotAndRejectSimulationWrongSpellAndExpiry(){
     val s=ArmedLightSession(target,100,LightOperation.ON)
     val e=VoiceLightEvent("e","lumos",.96,Source.REAL,110)
-    assertNull(s.consume(e.copy(source=Source.SIMULATED),111,true,true))
-    assertNull(s.consume(e.copy(spellId="nox"),111,true,true))
-    assertNull(s.consume(e.copy(confidence=.94),111,true,true))
-    assertNull(s.consume(e,111,false,true));assertNull(s.consume(e,111,true,false))
-    assertNull(s.consume(e,20100,true,true))
-    assertEquals(LightOperation.ON,s.consume(e,111,true,true))
-    assertNull(s.consume(e.copy(id="f"),112,true,true))
-    val t=ArmedLightSession(target,100,LightOperation.ON);t.revoke();assertNull(t.consume(e,111,true,true))
+    assertNull(s.consume(e.copy(source=Source.SIMULATED),111,true))
+    assertNull(s.consume(e.copy(spellId="nox"),111,true))
+    assertNull(s.consume(e.copy(confidence=.94),111,true))
+    assertNull(s.consume(e,111,false))
+    assertNull(s.consume(e,20100,true))
+    assertEquals(LightOperation.ON,s.consume(e,111,true))
+    assertNull(s.consume(e.copy(id="f"),112,true))
+    val t=ArmedLightSession(target,100,LightOperation.ON);t.revoke();assertNull(t.consume(e,111,true))
  }
  @Test fun concurrentConsumptionAndRevocationRemainOneShot(){
     val event=VoiceLightEvent("e","lumos",.96,Source.REAL,110)
@@ -27,13 +27,13 @@ class SpellLightTest {
         repeat(100){
             val armed=ArmedLightSession(target,100,LightOperation.ON)
             val start=java.util.concurrent.CountDownLatch(1)
-            val results=(1..8).map{pool.submit<LightOperation?>{start.await();armed.consume(event,111,true,true)}}
+            val results=(1..8).map{pool.submit<LightOperation?>{start.await();armed.consume(event,111,true)}}
             start.countDown()
             assertEquals(1,results.count{it.get(5,java.util.concurrent.TimeUnit.SECONDS)==LightOperation.ON})
         }
         val armed=ArmedLightSession(target,100,LightOperation.ON)
         val start=java.util.concurrent.CountDownLatch(1)
-        val attempts=(1..8).map{pool.submit<LightOperation?>{start.await();armed.consume(event,111,true,true)}}
+        val attempts=(1..8).map{pool.submit<LightOperation?>{start.await();armed.consume(event,111,true)}}
         armed.revoke();start.countDown()
         attempts.forEach{assertNull(it.get(5,java.util.concurrent.TimeUnit.SECONDS))}
     } finally {pool.shutdownNow()}

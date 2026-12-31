@@ -11,11 +11,11 @@ class NativeLightPolicyTest{
             override suspend fun send(id:String,command:NativeLightCommand,level:Int?):Boolean{writes++;return true}
         }
         val authority=ProtectedSessionAuthority{100L}
-        suspend fun act(cmd:NativeLightCommand,level:Int?=null,pin:Boolean=true,consent:Boolean=true):NativeLightResult{
-            val grant=authority.issue(authority.generation(),NativeLightPolicy.scope(cmd),NativeLightPolicy.target("light",cmd,level),pin,consent)
+        suspend fun act(cmd:NativeLightCommand,level:Int?=null,consent:Boolean=true):NativeLightResult{
+            val grant=authority.issue(authority.generation(),NativeLightPolicy.scope(cmd),NativeLightPolicy.target("light",cmd,level),consent)
             return try{NativeLightPolicy.execute(port,"light",cmd,level,authority,grant).first}finally{authority.revoke(grant)}
         }
-        assertEquals(NativeLightResult.BLOCKED,act(NativeLightCommand.OFF,pin=false))
+        assertEquals(NativeLightResult.BLOCKED,act(NativeLightCommand.OFF,consent=false))
         assertEquals(NativeLightResult.BLOCKED,act(NativeLightCommand.OFF,consent=false))
         assertEquals(NativeLightResult.BLOCKED,act(NativeLightCommand.LEVEL,255))
         port.state=NativeLightState(false,127,true)

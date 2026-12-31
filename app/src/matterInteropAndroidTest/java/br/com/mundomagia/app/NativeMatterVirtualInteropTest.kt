@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import android.content.Context
 import android.os.Build
 import android.os.SystemClock
 import android.os.Handler
@@ -171,7 +170,7 @@ class NativeMatterVirtualInteropTest {
             assertTrue(off.state==NativeMatterLight.State.ACKNOWLEDGED&&off.on==false)
             assertEquals(NativeMatterLight.State.DENIED,NativeMatterLight.execute(controller,node,1,NativeMatterLight.Action.ON,null){false}.state)
             assertTrue(NativeMatterLight.idle())
-            // Actual native CASE light; synthetic IMU packets and PIN verdict.
+            // Actual native CASE light; synthetic IMU packets.
             val authority=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
             authority.bindProfile("native-gesture-fixture")
             val security=authority.securityContext()
@@ -199,7 +198,7 @@ class NativeMatterVirtualInteropTest {
             val scene=ResidentialScene("Virtual native scene",SceneProvider.NATIVE_MATTER,nativeFabric,
                 listOf(ResidentialStep("1/1",true)),SceneWindow(0,1439,"UTC"),"lumos")
             val sceneWall=java.time.Instant.parse("2026-12-07T15:00:00Z").toEpochMilli()
-            val grant=checkNotNull(authority.handoffPhysicalScene(intent,scene,"",1,"native-binding",1,true,true,sceneWall))
+            val grant=checkNotNull(authority.handoffPhysicalScene(intent,scene,"",1,"native-binding",1,true,sceneWall))
             watch.close()
             val bound=residentialExecutionTarget(scene,false,"")
             val gate=NativeMatterSceneAdmission(authority,grant,security,scene){sceneWall}
@@ -212,13 +211,13 @@ class NativeMatterVirtualInteropTest {
                     it.state==NativeMatterLight.State.ACKNOWLEDGED&&it.on==true
                 }
             }
-            fun executeScene()=ResidentialGrant(scene,SystemClock.elapsedRealtime()).executeAuthorized(true,true,port,
+            fun executeScene()=ResidentialGrant(scene,SystemClock.elapsedRealtime()).executeAuthorized(true,port,
                 SystemClock::elapsedRealtime,{sceneWall},authority,grant,false,"",security,false,permitted)
             val sceneReport=executeScene()
             assertEquals(HomeResult.CONFIRMED,sceneReport.steps.single().result.result)
             assertEquals(0,sceneReport.remaining)
             assertEquals(1,executeScene().remaining)
-            assertNull(authority.handoffPhysicalScene(intent,scene,"",1,"native-binding",1,true,true,sceneWall))
+            assertNull(authority.handoffPhysicalScene(intent,scene,"",1,"native-binding",1,true,sceneWall))
             assertEquals(true,command(NativeMatterLight.Action.READ).on)
             fence.lose()
             assertEquals(1,executeScene().remaining)

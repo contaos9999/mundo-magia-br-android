@@ -26,7 +26,7 @@ class PrivateSpellAudioMaterialTest {
         val context=runner.targetContext
         val connectivity=context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         assertNull("Disable networking on a dedicated emulator first",connectivity.activeNetwork)
-        assertTrue("Audio must be allowed by the responsible adult on the test emulator",ParentPinVault(context).audioCeiling()>0)
+        assertTrue("Audio must be allowed by the responsible adult on the test emulator",AudioLimit(context).percent()>0)
         val archive=File(context.filesDir,"mmbr62-approved-test.zip")
         assertTrue("Supply exact approved ZIP privately via run-as",archive.isFile)
         assertTrue(archive.inputStream().use{PrivateSpellAudioLibrary(context).install(it)})
