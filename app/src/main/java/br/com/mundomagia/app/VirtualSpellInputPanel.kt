@@ -55,7 +55,7 @@ import br.com.mundomagia.domain.*
         LaunchedEffect(stopEpoch, enabled) {
             if (attempt != null && (context?.generation != stopEpoch || !enabled)) {
                 clear()
-                status = "Sessão encerrada."
+                status = "Parou por aqui."
             }
         }
         DisposableEffect(Unit) { onDispose { attempt?.cancel() } }
@@ -75,8 +75,8 @@ import br.com.mundomagia.domain.*
                         SystemClock.elapsedRealtime(), minimum, options)
                 } else null
                 context = original
-                status = if (attempt != null) "Faça os movimentos e finalize a sequência." else "Sessão indisponível."
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Responder com gesto na tela") }
+                status = if (attempt != null) "Faça os movimentos e finalize a sequência." else "Não deu para começar. Tente de novo."
+            }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Responder com gesto na tela") }
         } else {
             val active = enabled && context?.generation == stopEpoch
             val consumer=remember(open,context){context?.let{LocalTrainingSpellConsumer(open.localEventSessionId,profile,options,it,authority)}}
@@ -124,7 +124,7 @@ import br.com.mundomagia.domain.*
                     }
                     onAnswer(result, original)
                 }
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Finalizar sequência") }
+            }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
         NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Faça os movimentos e finalize a sequência.")

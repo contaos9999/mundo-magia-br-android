@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.core.graphics.toColorInt
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -36,7 +37,7 @@ private fun vectorColor(value: String): SolidColor? {
     if (value.isEmpty() || value == "none") return null
 
     return SolidColor(
-        Color(android.graphics.Color.parseColor(value))
+        Color(value.toColorInt())
     )
 }
 

@@ -21,6 +21,7 @@ internal class PinnedTvTrust(private val target:NativeTvEndpoint,val certificate
     }
     // Enforce the exact verified leaf during the handshake, not only after it.
     // PKIX is always consulted; a descendant signed by the imported certificate is not enough.
+    @android.annotation.SuppressLint("CustomX509TrustManager")
     val manager:X509TrustManager=object:X509TrustManager{
         override fun getAcceptedIssuers()=platform.acceptedIssuers
         override fun checkClientTrusted(chain:Array<X509Certificate>,authType:String){

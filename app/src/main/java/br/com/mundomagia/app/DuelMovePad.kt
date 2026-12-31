@@ -26,7 +26,7 @@ internal fun DuelMovePad(turn: Int, profileId: String, motion: Boolean, buttons:
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 SpellGestureSymbol(listOf(gesture), Modifier.fillMaxWidth().height(84.dp), motion = motion)
                 if (withButtons) OutlinedButton(onClick = { onPlay(move) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(4.dp), shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text(duelMoveName(move)) }
+                    contentPadding = PaddingValues(4.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text(duelMoveName(move)) }
                 else Text(duelMoveName(move), style = MaterialTheme.typography.titleMedium)
             }
         }
@@ -52,7 +52,7 @@ internal fun PassThePhone(name: String, house: String, enabled: Boolean, onReady
             ProfileCrest(house, Modifier.size(96.dp))
             Text("Passe o celular para $name", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Button(enabled = enabled, onClick = onReady, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Sou eu! Vamos lá") }
+                shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Sou eu! Vamos lá") }
         }
     }
 }

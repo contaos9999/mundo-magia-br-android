@@ -286,7 +286,7 @@ private fun scope(p: Pen, light: Color) { p.box(light, -28f, -8f, 56f, 50f); p.s
 
 /** The picture of the moment, large, at night, with the castle grounds around it. */
 @Composable
-internal fun StoryScene(picture: AdventurePicture, whole: Float = 1f, magic: Float = 0f, modifier: Modifier = Modifier) {
+internal fun StoryScene(picture: AdventurePicture, modifier: Modifier = Modifier, whole: Float = 1f, magic: Float = 0f) {
     val phase = scenePhase(LocalMagicMotion.current, 4_200, RepeatMode.Restart, still = .25f)
     val shape = RoundedCornerShape(18.dp)
     Canvas(modifier.fillMaxWidth().height(210.dp).clip(shape).border(1.5.dp, Color(0xFFB89A58), shape).clearAndSetSemantics { }) {

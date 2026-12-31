@@ -194,7 +194,7 @@ jobs:
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
       - name: Test native bundle verification
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
@@ -458,7 +458,7 @@ jobs:
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
       - name: Restore canonical PIN native artifact from the build job
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}

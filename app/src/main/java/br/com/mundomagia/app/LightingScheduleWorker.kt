@@ -76,19 +76,19 @@ internal class LightingScheduleVault(private val context:Context){
         val id=UUID.randomUUID().toString();val record=ScheduledLight(id,plan,secret,cert)
         val encrypted=encode(record)
         if(!authorized()||generation()!=expectedGeneration)return@synchronized false
-        if(!prefs.edit().clear().putLong("generation",expectedGeneration+1).putString("id",id).putString("encrypted",encrypted).putLong("claim",0).putBoolean("ready",false).putString("status","Registro pendente; nenhuma atuação autorizada.").commit())return@synchronized false
+        if(!prefs.saved{clear();putLong("generation",expectedGeneration+1);putString("id",id);putString("encrypted",encrypted);putLong("claim",0);putBoolean("ready",false);putString("status","Registro pendente; nenhuma atuação autorizada.")})return@synchronized false
         cancelWatcher()
         try{
             check(authorized())
             val work=PeriodicWorkRequestBuilder<LightingScheduleWorker>(15,TimeUnit.MINUTES).setInputData(workDataOf("id" to id)).build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE,work).result.get(10,TimeUnit.SECONDS)
             check(authorized())
-            check(prefs.edit().putBoolean("ready",true).putString("status","Autorização ativa por até sete dias.").commit())
+            check(prefs.saved{putBoolean("ready",true);putString("status","Autorização ativa por até sete dias.")})
             check(authorized())
             true
         }catch(_:Exception){
             // A worker from an incomplete registration must never retain a valid ID.
-            check(prefs.edit().clear().putLong("generation",expectedGeneration+2).putString("status","Programação não confirmada; autorização removida.").commit())
+            check(prefs.saved{clear();putLong("generation",expectedGeneration+2);putString("status","Programação não confirmada; autorização removida.")})
             runCatching{WorkManager.getInstance(context).cancelUniqueWork(WORK)}
             false
         }
@@ -117,11 +117,9 @@ internal class LightingScheduleVault(private val context:Context){
             val original=definitionPrefs.getStringSet("definitions",null)?.toSet()
             revoke()
             if(!authorized())return@synchronized false
-            if(!definitionPrefs.edit().putStringSet("definitions", encoded).commit())return@synchronized false
+            if(!definitionPrefs.saved{putStringSet("definitions", encoded)})return@synchronized false
             if(authorized())true else{
-                val rollback=definitionPrefs.edit()
-                if(original==null)rollback.remove("definitions")else rollback.putStringSet("definitions",original)
-                check(rollback.commit())
+                check(definitionPrefs.saved{if(original==null)remove("definitions")else putStringSet("definitions",original)})
                 false
             }
         }
@@ -160,14 +158,14 @@ internal class LightingScheduleVault(private val context:Context){
         val record=read(id)?:return@synchronized null
         try{if(record.plan!=plan)return@synchronized null}finally{record.secret.fill('\u0000')}
         val due=plan.due(System.currentTimeMillis(),SystemClock.elapsedRealtime(),boot(context),prefs.getLong("claim",0))?:return@synchronized null
-        if(!prefs.edit().putLong("claim",due).putString("status","Ocorrência reservada; estado ainda não confirmado.").commit())null else due
+        if(!prefs.saved{putLong("claim",due);putString("status","Ocorrência reservada; estado ainda não confirmado.")})null else due
     }
-    fun report(id:String,message:String)=synchronized(mutex){if(active(id))prefs.edit().putString("status",message).commit()}
+    fun report(id:String,message:String)=synchronized(mutex){if(active(id))prefs.saved{putString("status",message)}}
     fun revoke(id:String?=null,message:String="Programação revogada; comando em trânsito pode ter efeito.")=synchronized(mutex){
         if(id!=null&&prefs.getString("id",null)!=id)return@synchronized
         val next=generation()
         check(next<Long.MAX_VALUE)
-        check(prefs.edit().clear().putLong("generation",next+1).putString("status",message).commit())
+        check(prefs.saved{clear();putLong("generation",next+1);putString("status",message)})
         cancelWatcher(id)
         WorkManager.getInstance(context).cancelUniqueWork(WORK)
     }

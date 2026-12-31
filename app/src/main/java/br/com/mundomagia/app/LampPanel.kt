@@ -39,11 +39,11 @@ internal fun LampPanel(access: NativeHomeLightAccess?, vault: ParentPinVault, st
         else -> {
             MagicGuidance("A Hue acende com uma cena mágica.", details = "Na cena, escolha Philips Hue e informe o endereço da caixinha branca, a chave e o certificado dela. Cada uso pede o PIN.")
             HomePicture(HomeDrawing.BRIDGE, Modifier.fillMaxWidth().height(130.dp))
-            Button(onClick = onScenes, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Ir para Cenas mágicas") }
+            Button(onClick = onScenes, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ir para Cenas mágicas") }
         }
     }
     if (lamp != null) OutlinedButton(onClick = { onStopAll(); chosen = if (lamp in listOf(Lamp.ASSISTANT, Lamp.CONTROLLER, Lamp.PHONE)) Lamp.OTHER.name else null },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Escolher outra lâmpada") }
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Escolher outra lâmpada") }
 }
 
 internal val newLampSteps = listOf(

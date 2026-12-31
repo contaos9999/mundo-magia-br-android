@@ -57,7 +57,7 @@ interface NativeHomeLightAccess:NativeLightPort{
                 grant=issued;currentGrant.set(issued)
                 val job=checkNotNull(currentCoroutineContext()[Job])
                 watch=authority.watchRevocation(issued,accessScope,bound){job.cancel()}
-                if(watch==null){status="Autorização revogada.";return@launch}
+                if(watch==null){status="O pedido foi parado.";return@launch}
                 fun permitted()=authority.allows(issued,accessScope,bound)&&job.isActive
                 if(authorize){
                     if(!authority.beginOnce(issued,accessScope,bound)||!permitted())return@launch
@@ -87,25 +87,25 @@ interface NativeHomeLightAccess:NativeLightPort{
         }
     }
     MMBRSectionCard("Um adulto autoriza") {
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a lâmpada é nossa")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a lâmpada é nossa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
     MMBROptionGrid(listOf(0,1)) { action ->
         when(action) {
-            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Ligar ao Google Home")} }
-            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ver minhas lâmpadas")} }
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ligar ao Google Home")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ver minhas lâmpadas")} }
             else -> Unit
         }
     }
     PictureGrid(devices) { device -> PictureCard(device.name,{selected=device.id},!busy,highlighted=selected==device.id,chosen=selected==device.id){HomePicture(HomeDrawing.LAMP)} }
     if(selected!=null){
         MMBROptionGrid((listOf(NativeLightCommand.READ,NativeLightCommand.ON,NativeLightCommand.OFF)).toList()) { command ->
-            OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Ver como está";NativeLightCommand.ON->"Acender";else->"Apagar"})}
+            OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(command)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Ver como está";NativeLightCommand.ON->"Acender";else->"Apagar"})}
         }
         Text("Força da luz: "+level*100/254+"%")
         Slider(value=level.toFloat(),onValueChange={level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)
-        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Mudar a força da luz")}
+        OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Mudar a força da luz")}
     }
-    OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+    OutlinedButton(onClick={cancelOperation();pin="";consent=false;devices=emptyList();selected=null;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

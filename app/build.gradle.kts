@@ -144,8 +144,8 @@ fun sourceCommit():String {
 android {
     namespace = "br.com.mundomagia.app"
     androidResources.noCompress.add("ogg")
-    compileSdk = 35
-    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 35; versionCode = 13; versionName = "5.0.0-dev-preview.8"; buildConfigField("String","SOURCE_COMMIT","\""+sourceCommit()+"\""); testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
+    compileSdk = 36
+    defaultConfig { applicationId = if(virtualNativeDir!=null) "br.com.mundomagia.app.matterlab" else "br.com.mundomagia.app"; buildConfigField("boolean","MATTER_VIRTUAL_LAB",(virtualNativeDir!=null).toString()); minSdk = 31; targetSdk = 36; versionCode = 13; versionName = "5.0.0-dev-preview.8"; buildConfigField("String","SOURCE_COMMIT","\""+sourceCommit()+"\""); testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"; buildConfigField("String","CAST_RECEIVER_ID","\""+castReceiverId+"\"") }
     sourceSets.getByName("main").jniLibs.srcDir(pinNativeDir.resolve("jni"))
     providers.gradleProperty("mmbV3pExtraAssets").orNull?.let {
         sourceSets.getByName("debug").assets.srcDir(file(it))
@@ -192,7 +192,7 @@ tasks.matching { it.name=="preBuild" || it.name.matches(Regex("merge.*JniLibFold
     it.name.matches(Regex("process.*JavaRes")) }.configureEach{dependsOn(verifyPinNative)}
 kotlin { jvmToolchain(17) }
 dependencies {
-    implementation("com.google.guava:guava:33.7.2-android")
+    implementation("com.google.guava:guava:33.8.0-android")
     implementation(project(":core:domain"))
     if(matterSdkDir!=null)implementation(files(matterJars.map{matterSdkDir.resolve("jars/"+it)}))
     implementation("androidx.fragment:fragment-ktx:1.8.5")
@@ -215,8 +215,8 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
     androidTestImplementation(kotlin("test"))
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
-    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation(platform("androidx.compose:compose-bom:2024.10.01"))
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")

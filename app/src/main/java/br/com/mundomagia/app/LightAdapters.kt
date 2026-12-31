@@ -42,6 +42,8 @@ class HueLightAdapter internal constructor(private val key:CharArray,private val
         val digest=MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString(""){"%02x".format(it.toInt() and 255)}
         return MessageDigest.isEqual(digest.toByteArray(),fingerprint.lowercase().toByteArray())
     }
+    // Stricter than the platform on purpose: the bridge signs its own certificate, so only the exact one the adult checked is accepted.
+    @android.annotation.SuppressLint("CustomX509TrustManager")
     private fun request(t:LightTarget,on:Boolean?):JSONObject?=try{
         require(t.provider==LightProvider.PHILIPS_HUE&&fingerprint.matches(Regex("[0-9a-fA-F]{64}"))&&permitted())
         val endpoint=checkNotNull(HomeEndpoint.parse(t.base,"light.hue"))

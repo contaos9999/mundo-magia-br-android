@@ -51,7 +51,7 @@ class TvCredentialVault(context:Context){
     // central dispatch gate below, not a snapshot Boolean of authorization.
     internal fun save(e:NativeTvEndpoint,value:CharArray,authorized:Boolean,expectedGeneration:Long):Boolean=synchronized(processLock){
         if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
-        prefs.edit().putString(id(e),encrypted(e,value)).commit()
+        prefs.saved{putString(id(e),encrypted(e,value))}
     }
     /**
      * Prepare ciphertext outside the authority monitor. Publish the already
@@ -74,7 +74,7 @@ class TvCredentialVault(context:Context){
         if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS)return@synchronized false
         val current=generation(e)
         if(current==Long.MAX_VALUE)return@synchronized false
-        if(!prefs.edit().remove(id(e)).putLong(id(e)+".generation",current+1).commit())return@synchronized false
+        if(!prefs.saved{remove(id(e));putLong(id(e)+".generation",current+1)})return@synchronized false
         store().deleteEntry(alias(e));!store().containsAlias(alias(e))
     }
 }

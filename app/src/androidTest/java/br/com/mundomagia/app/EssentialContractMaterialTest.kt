@@ -36,7 +36,7 @@ class EssentialContractMaterialTest{
         for(bad in listOf(null,AccessibleUI(schemaVersion=0),AccessibleUI(schemaVersion=-1),
             AccessibleUI(schemaVersion=2),AccessibleUI(minimumTargetDp=40),AccessibleUI(headings=false))){
             compose.runOnIdle{delivery=bad}
-            compose.onNodeWithText("Catálogo acessível indisponível ou incompatível.").assertIsDisplayed()
+            compose.onNodeWithText("A lista de feitiços não abriu.").assertIsDisplayed()
             compose.onNodeWithText("Praticar Lumos").assertDoesNotExist()
         }
         compose.runOnIdle{delivery=AccessibleUI()}

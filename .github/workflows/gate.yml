@@ -76,7 +76,7 @@ jobs:
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - name: Biblioteca nativa do PIN
         run: python3 scripts/prepare_pin_kdf_ci.py produce
       - name: Testes JVM, lint e montagem
@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 35]
+        api: [31, 35, 36]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,7 +122,7 @@ jobs:
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - uses: actions/download-artifact@v4
         with:
           name: gate-pin-native

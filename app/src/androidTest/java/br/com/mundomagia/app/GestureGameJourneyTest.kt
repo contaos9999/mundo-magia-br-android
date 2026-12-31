@@ -100,7 +100,7 @@ class GestureGameJourneyTest {
             stroke(up = true)
             compose.runOnIdle { stop() }
             compose.onNodeWithText("Finalizar sequência").assertDoesNotExist()
-            journey.acknowledge("Sessão encerrada.")
+            journey.acknowledge("Parou por aqui.")
             assertEquals(0, progress(db, profile.id))
 
             click("Responder com gesto na tela")

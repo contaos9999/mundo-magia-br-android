@@ -57,15 +57,15 @@ import java.io.ByteArrayOutputStream
         MagicGuidance(if(saving)"Onde vamos guardar?" else "Onde está a cópia?")
         Button(modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),enabled=!busy,onClick={
             onStart();password="";confirmation="";busy=true
-            try{if(saving)create.launch(if(portable)"mundo-magia-preferencias.mme" else "mundo-magia.mmb") else open.launch(arrayOf("application/octet-stream","*/*"))}catch(_:Exception){busy=false;message="Seletor indisponível"}
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(saving)"Escolher onde guardar" else "Escolher o arquivo")}
+            try{if(saving)create.launch(if(portable)"mundo-magia-preferencias.mme" else "mundo-magia.mmb") else open.launch(arrayOf("application/octet-stream","*/*"))}catch(_:Exception){busy=false;message="O celular não abriu a escolha de arquivo."}
+        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text(if(saving)"Escolher onde guardar" else "Escolher o arquivo")}
         TextButton(onClick={choosing=!choosing},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(choosing)"Esconder os tipos de arquivo" else "Tipo de arquivo: "+(if(portable)"ajustes (.mme)" else "perfis (.mmb)"))}
         if(choosing)MMBRSectionCard("Tipo de arquivo"){
             AccessibleRadio("Progresso e perfis (.mmb)",!portable,!busy,{portable=false})
             AccessibleRadio("Preferências portáteis (.mme)",portable,!busy,{portable=true})
             if(portable)MagicGuidance("Guarde também os seus ajustes.",details="Complemento cifrado: áudio, acessibilidade, perfil ativo, modelo de sensibilidade, última aventura, mídia/Patrono, cenas somente virtuais e resumos históricos LAN sem chaves. Importe os perfis primeiro. Divergências recusam o complemento inteiro; as configurações atuais não serão substituídas. Reabra o aplicativo após importar.")
         }
-        OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy,onClick={exporting=null;portable=false;choosing=false}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Voltar um passo")}
+        OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy,onClick={exporting=null;portable=false;choosing=false}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Voltar um passo")}
     }
     if(saving!=null&&destination!=null){
         MagicGuidance(if(saving)"Crie uma senha e guarde bem. Sem ela, a cópia não abre." else "Digite a senha dessa cópia.")
@@ -73,7 +73,7 @@ import java.io.ByteArrayOutputStream
         if(saving)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},modifier=Modifier.fillMaxWidth(),label={Text("Digite a senha de novo")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
         if(saving&&confirmation.isNotEmpty()&&!password.startsWith(confirmation))GestureHint("As duas senhas estão diferentes.")
         if(!saving&&!portable){
-            AccessibleCheckbox("Recuperar registros faltantes",recoverMissing,!busy,{recoverMissing=it})
+            AccessibleCheckbox("Trazer de volta o que falta",recoverMissing,!busy,{recoverMissing=it})
             if(recoverMissing)MagicGuidance("Traz de volta o que foi apagado. Nada do que existe hoje será trocado.",details="Pode recuperar favoritos e feitiços anteriormente removidos. Registros existentes divergentes não serão substituídos. O backup não reativa sessões ou autorizações.")
         }
         Button(modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),enabled=!busy&&password.length>=12&&(!saving||password==confirmation),onClick={
@@ -100,7 +100,7 @@ import java.io.ByteArrayOutputStream
                                 check(permitted())
                                 context.contentResolver.openOutputStream(uri,"wt")?.use{
                                     check(permitted());it.write(encrypted);it.flush()
-                                }?:error("Arquivo indisponível")
+                                }?:error("O arquivo não abriu.")
                                 check(permitted())
                             }finally{encrypted.fill(0)}
                         }
@@ -113,7 +113,7 @@ import java.io.ByteArrayOutputStream
                                 try{while(true){check(permitted());val n=input.read(buf);if(n<0)break;require(out.size()+n<=BackupCipher.MAX_FILE);out.write(buf,0,n)}
                                     out.toByteArray()
                                 }finally{buf.fill(0)}
-                            }?:error("Arquivo indisponível")
+                            }?:error("O arquivo não abriu.")
                             try{if(portableMode)PortableExperienceArchive.restore(context,db,encrypted,pass,::permitted) else checkNotNull(LocalBackup.restoreAuthorized(db,encrypted,pass,authority,security,recoverMissing=recovery))}finally{encrypted.fill(0)}
                         }
                         if(portableMode)message="Preferências portáteis conferidas: $count registros. Reabra o aplicativo para carregar as opções ausentes. Nenhuma sessão ou ranking foi reativado."
@@ -126,8 +126,8 @@ import java.io.ByteArrayOutputStream
                     message=if(export)"Exportação não confirmada. Confira o arquivo de destino." else "Importação recusada: contexto, senha, integridade, versão ou conflito."
                 }finally{pass.fill('\u0000');busy=false}
             }
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(saving)"Guardar a cópia" else if(portable)"Trazer os ajustes" else "Trazer os perfis")}
-        OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy,onClick={destination=null;exporting=null;portable=false;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text(if(saving)"Guardar a cópia" else if(portable)"Trazer os ajustes" else "Trazer os perfis")}
+        OutlinedButton(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!busy,onClick={destination=null;exporting=null;portable=false;password="";confirmation="";message="Operação cancelada."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
     }
     NoticeText(message,revision=messageNotice.revision,persistent=destination!=null||busy)
 }

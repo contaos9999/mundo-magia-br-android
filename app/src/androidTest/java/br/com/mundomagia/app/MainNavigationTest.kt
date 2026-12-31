@@ -390,7 +390,7 @@ class MainNavigationTest {
             compose.onNode(hasSetTextAction() and hasText(label)).performScrollTo().performTextInput(value)
         }
         fun review(pinText: String) {
-            enter("PIN responsável", pinText)
+            enter("PIN do responsável", pinText)
             enter("Chave da casa (não fica guardada)", String(credential))
             clickAccessible("Usar esta cena")
             clickAccessible("Autorizar uma vez")
@@ -508,7 +508,7 @@ class MainNavigationTest {
             assertTrue(vault.configured())
             assertNull(vault.claim(id,plan))
             simulator()
-            compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+            compose.onNodeWithText("Começar a simulação").performScrollTo().performClick()
             val activeCalibration=hasText("Calibrar simulador") and isEnabled()
             compose.waitUntil(20000){exists(activeCalibration)}
             compose.onNode(activeCalibration).performScrollTo().assertIsEnabled()
@@ -580,7 +580,7 @@ class MainNavigationTest {
         showText("Controlador Matter")
         compose.onNodeWithText("Matter neste celular").assertDoesNotExist()
         backHome();simulator()
-        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Começar a simulação").performScrollTo().performClick()
         compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
         notice("Calibração sintética válida")
         compose.onNodeWithText("Simular cima").performScrollTo().performClick()
@@ -591,7 +591,7 @@ class MainNavigationTest {
 
     @Test fun simulatedWandCalibratesAndRendersGestureWithoutPhysicalPairing() {
         simulator()
-        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Começar a simulação").performScrollTo().performClick()
         compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
         notice("Calibração sintética válida")
         compose.onNodeWithText("Simular cima").performScrollTo().performClick()
@@ -671,7 +671,7 @@ class MainNavigationTest {
             checkControls(target)
             backHome()
             simulator()
-            compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+            compose.onNodeWithText("Começar a simulação").performScrollTo().performClick()
             compose.onNodeWithText("Calibrar simulador").performScrollTo().performClick()
             notice("Calibração sintética válida")
             compose.activityRule.scenario.recreate()
@@ -894,7 +894,7 @@ class MainNavigationTest {
             click("Praticar Lumos")
             visible("Desenhe Lumos")
             click("Alternativa por botões (sem reconhecimento)")
-            click("Iniciar prática do feitiço")
+            click("Começar")
             click("Escolher baixo")
             noticeRevealed("Escolha diferente da etapa. Tente novamente.")
             noCredit()
@@ -942,7 +942,7 @@ class MainNavigationTest {
         assertHeading("Mundo Magia BR")
         openSchool()
         assertHeading(school)
-        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Começar a simulação").performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(5000) {
             compose.onAllNodes(hasText("Sessão simulada iniciada")).fetchSemanticsNodes().isNotEmpty()
         }
@@ -954,7 +954,7 @@ class MainNavigationTest {
         assertHeading("Mundo Magia BR")
         openSchool()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
-        compose.onNodeWithText("Iniciar sessão simulada").performScrollTo().performClick()
+        compose.onNodeWithText("Começar a simulação").performScrollTo().performClick()
         stopAndAcknowledge()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
     }

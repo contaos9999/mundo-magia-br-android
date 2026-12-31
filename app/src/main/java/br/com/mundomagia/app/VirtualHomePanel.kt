@@ -32,7 +32,7 @@ import java.util.UUID
     var name by remember{mutableStateOf("Meu quarto")}
     var light by remember{mutableStateOf(false)}
     var tv by remember{mutableStateOf(false)}
-    var brightness by remember{mutableStateOf(80f)}
+    var brightness by remember{mutableFloatStateOf(80f)}
     var fault by remember{mutableStateOf(false)}
     var schedule by remember{mutableStateOf(false)}
     var savedWindow by remember{mutableStateOf<SceneWindow?>(null)}
@@ -62,7 +62,7 @@ import java.util.UUID
     }
     fun saveScenes(rows:List<VirtualScene>):Boolean {
         if(rows.size>20)return false
-        return runCatching{store.edit().putStringSet("scenes",rows.map(VirtualSceneCodec::encode).toSet()).commit()}.getOrDefault(false)
+        return runCatching{store.saved{putStringSet("scenes",rows.map(VirtualSceneCodec::encode).toSet())}}.getOrDefault(false)
     }
     MagicGuidance("Toque na lâmpada e na TV.",details="Casa de faz de conta: não conecta a lâmpadas, TV, rede, Home Assistant ou Matter.")
     MagicBedroom(light,if(light)brightness.toInt() else 0,tv,{light=!light;play()},{tv=!tv;play()})
@@ -75,7 +75,7 @@ import java.util.UUID
             state=engine.snapshot();light=state[VirtualOperation.LIGHT_POWER]==1;tv=state[VirtualOperation.TV_POWER]==1
             state[VirtualOperation.LIGHT_BRIGHTNESS]?.takeIf{it>0}?.let{brightness=it.toFloat()}
         }else report="Ainda não há nada para voltar."
-    },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Voltar como estava")}
+    },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Voltar como estava")}
     MMBRSectionCard("Guardar o quarto assim") {
         OutlinedTextField(value=name,onValueChange={name=it.take(40)},label={Text("Nome do quarto")},singleLine=true,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
         Button(enabled=saved!=null,onClick={
@@ -84,7 +84,7 @@ import java.util.UUID
             val next=(previous.filterNot{it.name==item.name}+item).sortedBy{it.name}
             if(saveScenes(next)){saved=next;report="Quarto guardado!"}
             else report="Não deu para guardar. Cabem até 20 quartos."
-        },modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Guardar")}
+        },modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Guardar")}
     }
     if(saved==null)MagicGuidance("Não consegui abrir os seus quartos. Eles continuam guardados.",details="Cenas incompatíveis ou corrompidas. Dados preservados; edição de cenas salvas bloqueada.")
     if(!saved.isNullOrEmpty()){
@@ -109,13 +109,13 @@ import java.util.UUID
     AdultTools("Testes da casa de faz de conta"){
         AccessibleCheckbox(if(schedule&&savedWindow!=null)"Só no horário guardado: "+HomeSentences.clock(savedWindow!!.startMinute)+" às "+HomeSentences.clock(savedWindow!!.endMinute) else "Só funcionar das 08:00 às 22:00",schedule,true,{schedule=it;savedWindow=null})
         AccessibleCheckbox("Fingir que a televisão falhou",fault,true,{fault=it})
-        OutlinedButton(onClick={val r=engine.preview(draft());report=if(r.isEmpty())"Cena inválida" else "Prévia: lâmpada "+(if(light)"ligada" else "desligada")+", brilho "+(if(light)brightness.toInt() else 0)+"%, TV "+(if(tv)"ligada" else "desligada")}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Pré-visualizar cena")}
-        OutlinedButton(enabled=session!=null,onClick={engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar sessão virtual")}
+        OutlinedButton(onClick={val r=engine.preview(draft());report=if(r.isEmpty())"Cena inválida" else "Prévia: lâmpada "+(if(light)"ligada" else "desligada")+", brilho "+(if(light)brightness.toInt() else 0)+"%, TV "+(if(tv)"ligada" else "desligada")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Pré-visualizar cena")}
+        OutlinedButton(enabled=session!=null,onClick={engine.stop();session=null;sessionContext=null;report="Sessão virtual encerrada"}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Guardar os brinquedos")}
         Text("Testar o nome de um feitiço novo",style=MaterialTheme.typography.titleMedium)
         OutlinedTextField(value=custom,onValueChange={custom=it.take(40)},label={Text("Novo nome")},singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
         Button(enabled=custom.isNotBlank(),onClick={
             if(CustomSpellRules.validName(custom,customNames)){customNames=customNames+custom.trim();custom="";report="Nome aceito somente neste teste."}else report="Nome inválido ou já usado."
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Validar nome")}
+        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Validar nome")}
         if(customNames.isNotEmpty())Text(customNames.joinToString(", "))
     }
     NoticeText(report,revision=reportNotice.revision,persistent=false)

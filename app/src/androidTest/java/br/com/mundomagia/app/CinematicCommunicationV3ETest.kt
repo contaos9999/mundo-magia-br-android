@@ -25,6 +25,9 @@ class CinematicCommunicationV3ETest {
         check(magicNoticeKind("Perfil não foi salvo.")==MagicNoticeKind.ERROR)
         check(magicNoticeKind("Confirmação pendente.")!=MagicNoticeKind.SUCCESS)
         check(magicNoticeKind("Falha no reconhecimento.")==MagicNoticeKind.ERROR)
+        for(plain in listOf("O PIN não confere.","Não deu para começar. Tente de novo.","Por segurança, este pedido não foi feito.","A casa não respondeu. Confira o endereço e a chave."))
+            check(magicNoticeKind(plain)==MagicNoticeKind.ATTENTION){plain}
+        check(magicNoticeKind("Você conseguiu! Treino guardado.")!=MagicNoticeKind.ATTENTION)
     }
     @Test fun arenaResultsAreLocalizedAndNeverInvented(){
         check(magicRemoteOutcome("FIRST_WINS")=="Jogador 1 venceu")

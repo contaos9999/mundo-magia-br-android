@@ -46,7 +46,7 @@ import kotlinx.coroutines.*
     AccessibleSectionTitle(if(enrolled)"Seu PIN" else "Crie o PIN",large=false)
     if(!enrolled)MagicGuidance("São seis números que só o adulto sabe.",details="O PIN é pedido antes de qualquer ação em aparelhos reais. Escolha números que não sejam uma data da família.")
     if(!enrolled){
-        MMBRSectionCard {
+        MMBRSectionCard(null) {
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Novo PIN do responsável")},
             singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth().testTag("parentSetupPin"), shape = MMBRControlShape)
@@ -66,11 +66,11 @@ import kotlinx.coroutines.*
                 catch(_:Exception){status="Armazenamento protegido indisponível. Nenhuma autorização concedida."}
                 finally{first.fill('\u0000');second.fill('\u0000');busy=false}
             }
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Cadastrar PIN do responsável")}
+        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Cadastrar PIN do responsável")}
     }else{
         OutlinedButton(enabled=!busy,onClick={
             changing=!changing;currentPin="";replacement="";replacementConfirmation="";audioEditing=false;audioPin=""
-        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(changing)"Cancelar alteração" else "Alterar PIN do responsável")}
+        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text(if(changing)"Cancelar alteração" else "Alterar PIN do responsável")}
         if(changing){
             OutlinedTextField(currentPin,{currentPin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN atual")},
                 singleLine=true,enabled=!busy,visualTransformation=PasswordVisualTransformation(),
@@ -112,7 +112,7 @@ import kotlinx.coroutines.*
                         busy=false
                     }
                 }
-            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar alteração do PIN")}
+            }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Confirmar alteração do PIN")}
             NoticeText(status,revision=statusNotice.revision,persistent=busy,modifier=Modifier.testTag("parentChangeStatus"))
         }
         MMBRSectionCard("Altura do som") {
@@ -120,7 +120,7 @@ import kotlinx.coroutines.*
         MagicGuidance("Escolha a altura máxima dos sons do aplicativo.",details="Não altera o volume do aparelho nem autoriza volume da varinha ou da TV.")
         OutlinedButton(enabled=!busy&&!changing,onClick={
             audioEditing=!audioEditing;audioDraft=audioLimit;audioPin=""
-        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
+        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text(if(audioEditing)"Cancelar ajuste de áudio" else "Ajustar limite de áudio")}
         }
         if(audioEditing){
             Text("Novo limite: $audioDraft%")
@@ -142,7 +142,7 @@ import kotlinx.coroutines.*
                     catch(_:Exception){status="Ajuste de áudio não confirmado."}
                     finally{pass.fill('\u0000');onStopAll();busy=false}
                 }
-            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar limite de áudio")}
+            }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Confirmar limite de áudio")}
         }
     }
     if(!changing)NoticeText(status,revision=statusNotice.revision,persistent=busy)

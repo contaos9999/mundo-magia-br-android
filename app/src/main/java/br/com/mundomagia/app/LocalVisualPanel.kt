@@ -148,7 +148,7 @@ internal fun LocalVisualPanel(onStart: () -> Unit) {
     if (done) {
         MagicAchievementSeal(true)
         Button(onClick = { onStart(); round++; opened = 0; said = ""; prizeText = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Procurar de novo") }
+            shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Procurar de novo") }
     }
     NoticeText(prizeText, revision = prize.revision)
 }

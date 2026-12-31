@@ -98,23 +98,23 @@ import java.util.Locale
         if (sequence != null) {
             delay(GestureSpellSession.SESSION_MS)
             closeGesture()
-            message = "Tempo da sequência encerrado."
+            message = "O tempo acabou. Tente de novo."
         }
     }
     LaunchedEffect(duelTurn) {
         if(duelSubmit!=null&&sequence!=null&&capturedTurn!=duelTurn)closeGesture()
     }
-    Text("Aprendizado com IMU física — diagnóstico",style=MaterialTheme.typography.titleMedium)
+    Text("A varinha aprende com você",style=MaterialTheme.typography.titleMedium)
     MagicGuidance("Ensine os seus movimentos à varinha.",details="Selecione perfil, capture exemplos de seis movimentos com quatro contatos, em treino e validação distintos. O modelo identifica movimentos experimentalmente. Uma cena previamente salva pode ser proposta após gesto oficial ou pessoal expressamente associado, sem execução automática; o responsável confirma o destino e o PIN.")
-    selected?.let{Text("Perfil vinculado: "+it.nickname)}
+    selected?.let{Text("Perfil: "+it.nickname)}
     if(selected==null){MagicGuidance("Primeiro, crie o seu perfil.");return}
-    FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Validação reservada" else "Treino")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    FilterChip(selected=reserve,enabled=!lab.capturing&&!busy,onClick={reserve=!reserve},label={Text(if(reserve)"Para conferir" else "Treino")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     MMBROptionGrid((LabGesture.entries).toList()) { g ->
-        FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        FilterChip(selected=label==g,enabled=!lab.capturing&&!busy,onClick={label=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
-    MMBRSectionCard("Amostra de movimento") { FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Movimento negativo")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
+    MMBRSectionCard("Qual movimento você vai fazer?") { FilterChip(selected=label==null,enabled=!lab.capturing&&!busy,onClick={label=null},label={Text("Um movimento errado, de propósito")}, shape = MMBRControlShape, colors = mmbrChoiceColors()) }
     val canCapture = lab.authorized && lab.subscribed && !lab.busy && !busy && sequence == null
-    MMBRSectionCard("Calibração da varinha") { Text("Mantenha a varinha imóvel na posição inicial e segure os quatro contatos durante a calibração.") }
+    MMBRSectionCard("Varinha parada") { Text("Segure os quatro pontos da varinha e não mexa a mão.") }
     val storedInterval = priorCalibration?.intervalMs
     if (storedInterval != null) {
         Text("Intervalo estimado da última calibração: " + String.format(Locale.forLanguageTag("pt-BR"), "%.1f ms", storedInterval))
@@ -123,15 +123,15 @@ import java.util.Locale
         if (lab.beginExample()) {
             calibration = null
             calibrating = true
-            message = "Mantenha a posição até reunir pelo menos 32 amostras."
-        } else message = "Calibração recusada."
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Iniciar calibração imóvel") }
+            message = "Fique parado mais um pouquinho."
+        } else message = "Não deu para começar. Tente de novo."
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Começar com a varinha parada") }
     OutlinedButton(enabled = canCapture && lab.capturing && calibrating && lab.capturedCount >= 32, onClick = {
         val authorize = lab.modelWriteGate(selected.id, connection) ?: return@OutlinedButton
         val current = lab.finishCalibration()
         calibrating = false
         if (current == null) {
-            message = "Calibração rejeitada. Confira a posição, os contatos e a estabilidade da captura."
+            message = "A varinha mexeu. Segure os quatro pontos e tente de novo."
             return@OutlinedButton
         }
         busy = true
@@ -175,32 +175,32 @@ import java.util.Locale
                         if (previous == null || replaced) batchCalibration = current
                         priorCalibration = current
                         calibration = current
-                        message = if (replaced) "Posição alterada. Inicie um novo conjunto de exemplos."
-                        else "Referência física registrada. Inicie os gestos na mesma posição."
-                    } else message = "Não foi possível salvar a calibração."
+                        message = if (replaced) "A posição mudou. Ensine os movimentos de novo."
+                        else "Pronto! Comece os movimentos nesta mesma posição."
+                    } else message = "Não deu para guardar. Tente de novo."
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                message = "Calibração não salva."
+                message = "Não deu para guardar. Tente de novo."
             } finally {
                 busy = false
             }
         }
-    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Registrar posição de repouso") }
+    }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Guardar a posição parada") }
     val ready = canCapture && calibration != null && !calibrating
-    Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={message=if(lab.beginExample())"Capture em até 10 segundos; mantenha os quatro contatos." else "Captura recusada."}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Capturar exemplo físico")}
+    Button(enabled=ready&&!lab.capturing&&(if(reserve)validation.size else training.size)<120,onClick={message=if(lab.beginExample())"Faça o movimento agora. Você tem 10 segundos." else "Não deu para começar. Tente de novo."}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Capturar exemplo físico")}
     Text("Amostras IMU: "+lab.capturedCount)
     Button(enabled=ready&&lab.capturing,onClick={
         val reference = calibration ?: return@Button
         val f = lab.finishExample(reference)
         if (f == null) {
             calibration = null
-            message = "Exemplo rejeitado. Refaça a calibração antes de reconhecer novos movimentos."
+            message = "Não valeu. Comece de novo com a varinha parada."
         }
         else {
             if (!lab.gestureLinkActive(selected.id, connection)) {
-                message = "Sessão física indisponível."
+                message = "A varinha não está pronta."
                 return@Button
             }
 
@@ -287,7 +287,7 @@ import java.util.Locale
                     else training = training+e
 
                     val feedback = mutableListOf(
-                        "Exemplo registrado em memória.",
+                        "Movimento guardado.",
                         "Classificação atual: "+
                             (officialModel?.let {
                                 PhysicalTemplateLearning.classify(it,f)?.ptName()
@@ -319,14 +319,14 @@ import java.util.Locale
                     throw e
                 } catch (_: Exception) {
                     if (lab.gestureLinkActive(selected.id, connection))
-                        message = "Avaliação experimental indisponível."
+                        message = "Não deu para conferir o movimento."
                 } finally {
                     busy = false
                 }
             }
         }
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Concluir exemplo")}
-    OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Descartar exemplo")}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Concluir exemplo")}
+    OutlinedButton(enabled=lab.capturing&&sequence==null,onClick={lab.discardExample();calibrating=false;message="Captura descartada."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Descartar exemplo")}
     Text("Treino "+training.size+" · Validação "+validation.size+" · Modelo "+(model?.version?:0))
     Button(enabled=ready&&!lab.capturing&&training.size>=18&&validation.size>=18&&batchCalibration!=null,onClick={
         val reference=batchCalibration ?: return@Button
@@ -343,7 +343,7 @@ import java.util.Locale
                 else message="Modelo recusado: evidência insuficiente ou degradação."
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){message="Falha de armazenamento seguro."}finally{busy=false}}
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Treinar, validar e salvar modelo")}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Treinar, validar e salvar modelo")}
     OutlinedButton(enabled=canCapture&&!lab.capturing,onClick={
         val authorize=lab.modelWriteGate(selected.id,connection) ?: return@OutlinedButton
         lab.discardSceneIntent()
@@ -359,7 +359,7 @@ import java.util.Locale
             catch(_:Exception){message="Reversão indisponível."}
             finally{busy=false}
         }
-    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Reverter modelo físico")}
+    }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Reverter modelo físico")}
     HorizontalDivider()
     AccessibleSectionTitle("Reconhecimento gestual da varinha")
     MagicGuidance("Segure a varinha, faça os movimentos e termine. Falar o feitiço é opcional.",details="Inicie uma tentativa, capture cada movimento com quatro contatos e finalize a sequência. A pronúncia é opcional.")
@@ -368,7 +368,7 @@ import java.util.Locale
     val confirmationBusy = speech.gestureConfirmationBusy
     if (confirmationBusy) MagicGuidance("Espere o som acabar.")
     if(duelSubmit==null)FilterChip(personalMode, { personalMode = !personalMode }, enabled = sequence == null,
-        label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        label = { Text(if (personalMode) "Feitiços pessoais" else "Feitiços do catálogo") }, shape = MMBRControlShape, colors = mmbrChoiceColors())
     val compatibleModel = model?.compatibleWith(calibration) == true
     if(model!=null && calibration!=null && !compatibleModel)
         MagicGuidance("A varinha precisa aprender de novo os seus movimentos.",details="Modelo sem referência compatível. Refaça o treino e a validação antes de reconhecer movimentos.")
@@ -381,13 +381,13 @@ import java.util.Locale
         capturedTurn = duelTurn.takeIf { sequence!=null }
         parts = 0
         message = if (sequence != null) "Sessão iniciada. Capture o primeiro movimento." else "Sessão recusada."
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Iniciar feitiço por gesto") }
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Iniciar feitiço por gesto") }
     val attempt = sequence
     if (attempt != null) {
         OutlinedButton(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts < (if (personalMode) 2 else 3), onClick = {
             if (lab.beginExample()) takingPart = true
-            else { closeGesture(); message = "Captura recusada." }
-        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Capturar movimento") }
+            else { closeGesture(); message = "Não deu para começar. Tente de novo." }
+        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Capturar movimento") }
         OutlinedButton(enabled = linked && lab.capturing && !lab.busy && takingPart, onClick = {
             val reference = calibration ?: return@OutlinedButton
             val currentModel = model?.takeIf { it.compatibleWith(reference) }
@@ -406,7 +406,7 @@ import java.util.Locale
                 if (feature == null) calibration = null
                 message = "Movimento recusado. Nenhum efeito."
             }
-        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Finalizar movimento") }
+        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Finalizar movimento") }
         Button(enabled = linked && !lab.capturing && !lab.busy && !takingPart && parts > 0 && !confirmationBusy, onClick = {
             if (speech.gestureConfirmationBusy) return@Button
             recognizedOfficialId=null;recognizedGeneration=null
@@ -434,7 +434,7 @@ import java.util.Locale
             if (name != null && original != null && lab.gestureLinkContext(profileId, connection) == original) {
                 if(personalMode)speech.speakAuthorized(name, original)
             }
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Finalizar sequência") }
+        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
     NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing)

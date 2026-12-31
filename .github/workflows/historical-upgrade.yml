@@ -82,7 +82,7 @@ jobs:
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-35' 'platforms;android-36' 'build-tools;35.0.0'
       - name: Recover exact canonical PIN native artifact without recompiling
         env:
           GH_TOKEN: ${{ github.token }}

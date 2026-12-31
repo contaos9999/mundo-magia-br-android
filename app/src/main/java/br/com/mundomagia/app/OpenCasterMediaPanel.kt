@@ -118,7 +118,7 @@ internal fun OpenCasterMediaPanel(
                 operationContext = security
                 progress.set(0L)
                 processed = 0L
-                notice = "Autenticando e importando o pacote local."
+                notice = "Conferindo e guardando os vídeos..."
                 operation = scope.launch {
                     try {
                         val job = checkNotNull(currentCoroutineContext()[Job])
@@ -127,14 +127,14 @@ internal fun OpenCasterMediaPanel(
                                 val cancelled = { !job.isActive || !local(security) }
                                 if (request.repair) pack.repair(input, cancelled, progress::set)
                                 else pack.install(input, cancelled, progress::set)
-                            } ?: error("Arquivo indisponível")
+                            } ?: error("O arquivo não abriu.")
                         }
                         if (local(security)) {
                             installed = result
                             diagnostics = withContext(Dispatchers.IO) { pack.diagnostics() }
                             notice = if (request.repair) "Pacote reparado e autenticado. Biblioteca disponível offline."
                                 else "Pacote autenticado. Biblioteca disponível offline."
-                        } else notice = "Sessão encerrada. Atualize a biblioteca para conferir a instalação."
+                        } else notice = "Parou por aqui. Atualize a biblioteca para conferir."
                     } catch (e: CancellationException) {
                         notice = "Importação interrompida. Atualize a biblioteca antes de tentar novamente."
                         throw e
@@ -228,7 +228,7 @@ internal fun OpenCasterMediaPanel(
                 onClick = {
                     pickerRequest = MediaImportRequest(false, authority.securityContext().profileId)
                     picker.launch(arrayOf("application/zip", "application/octet-stream"))
-                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
+                }, shape = MMBRControlShape, colors = mmbrSecondaryColors()
             ) { Text("Importar ZIP autorizado") }
             OutlinedButton(
                 enabled = authorized && canSelect,
@@ -236,11 +236,11 @@ internal fun OpenCasterMediaPanel(
                 onClick = {
                     pickerRequest = MediaImportRequest(true, authority.securityContext().profileId)
                     picker.launch(arrayOf("application/zip", "application/octet-stream"))
-                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()
+                }, shape = MMBRControlShape, colors = mmbrSecondaryColors()
             ) { Text("Reparar biblioteca com ZIP autorizado") }
             MagicGuidance("Um adulto pode consertar os vídeos aqui.",details="A reparação verifica o mesmo pacote antes de substituir a instalação. Não é um novo download.")
         }
-        OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Atualizar biblioteca") }
+        OutlinedButton(enabled = !busy && !loading && preview == null, onClick = { refresh++ }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Atualizar biblioteca") }
         if (!motionAllowed) MagicGuidance("Movimento reduzido: prévias de vídeo desativadas.")
         index?.let { Text("Arquivos instalados: " + it.items.size + ". Patronos identificados: " + it.patronuses.size + ".") }
     }
@@ -248,7 +248,7 @@ internal fun OpenCasterMediaPanel(
         LinearProgressIndicator(Modifier.fillMaxWidth())
         Text("Processados: " + processed / (1024L * 1024L) + " MiB (leitura e extração).")
     }
-    if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Cancelar") }
+    if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Cancelar") }
     if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing)
     if (maintenance) return
 
@@ -257,7 +257,7 @@ internal fun OpenCasterMediaPanel(
     val spellName = spellFilter?.let { CanonicalSpell62.find(it)?.spell?.name ?: it.replace('_', ' ') }
     if (spellName != null) {
         AccessibleSectionTitle(spellName, large = false)
-        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, modifier = wide, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver todas as magias") }
+        OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, modifier = wide, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Ver todas as magias") }
     }
     if (motionAllowed) MagicGuidance("Toque para assistir.", details = "Os vídeos tocam sem som e não contam como feitiço feito. Pacotes extras são instalados em Configurações, na Área do responsável.")
     else MagicGuidance("Os vídeos estão desligados.", details = "Movimento reduzido: prévias de vídeo desativadas. Mude em Configurações, Preferências e acessibilidade.")
@@ -268,12 +268,12 @@ internal fun OpenCasterMediaPanel(
                 preview = null
                 notice = if (message == "Demonstração concluída.") "" else message
             }
-            Button(onClick = { preview = null; notice = "" }, modifier = wide, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Parar vídeo") }
+            Button(onClick = { preview = null; notice = "" }, modifier = wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Parar vídeo") }
         }
     }
     if (speech?.supplementalPreviewActive == true) {
         MagicGuidance(if (speech.silent) "O som está desligado." else speech.status)
-        Button(onClick = { speech.stop(); notice = "" }, modifier = wide, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Parar som") }
+        Button(onClick = { speech.stop(); notice = "" }, modifier = wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Parar som") }
     }
     if (loading) MagicGuidance("Um instante...")
     var builtinOffset by remember(spellFilter) { mutableIntStateOf(0) }
@@ -317,15 +317,15 @@ internal fun OpenCasterMediaPanel(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(enabled = !busy, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = {
                     savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.NONE, patronusKey = null))
-                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Sem Patrono") }
+                }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Sem Patrono") }
                 OutlinedButton(enabled = !busy && catalog.patronuses.isNotEmpty(), modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = {
                     savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.RANDOM, patronusKey = null))
-                }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Surpresa") }
+                }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Surpresa") }
             }
         }
         MMBROptionGrid(listOf<OpenCasterMediaPack.Kind?>(null) + OpenCasterMediaPack.Kind.entries.filter { catalog.count(it) > 0 }) { kind ->
             FilterChip(selected = category == kind, onClick = { category = kind; offset = 0 },
-                label = { Text(if (kind == null) "Todos" else mediaKindTitle(kind) + " (" + catalog.count(kind) + ")") }, shape = MMBRControlShape, colors = MMBRChoiceColors())
+                label = { Text(if (kind == null) "Todos" else mediaKindTitle(kind) + " (" + catalog.count(kind) + ")") }, shape = MMBRControlShape, colors = mmbrChoiceColors())
         }
         OutlinedTextField(value = query, onValueChange = { query = it.take(128); offset = 0 }, label = { Text("Procurar pelo nome") },
             singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MMBRControlShape)
@@ -346,7 +346,7 @@ internal fun OpenCasterMediaPanel(
                     OutlinedButton(enabled = !busy, modifier = wide, onClick = {
                         savePreference(preference.copy(patronusMode = OpenCasterMediaPreferences.PatronusMode.FIXED,
                             patronusKey = OpenCasterMediaPreferences.patronusKey(item.media)))
-                    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Escolher") }
+                    }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Escolher") }
             }
         }
         GalleryPages(offset, page.total) { offset = it }
@@ -361,9 +361,9 @@ private fun GalleryPages(offset: Int, total: Int, onMove: (Int) -> Unit) {
     Text("Página ${offset / GALLERY_PAGE + 1} de ${(total + GALLERY_PAGE - 1) / GALLERY_PAGE}", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedButton(enabled = offset > 0, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = { onMove((offset - GALLERY_PAGE).coerceAtLeast(0)) },
-            shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Anteriores") }
+            shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Anteriores") }
         OutlinedButton(enabled = offset + GALLERY_PAGE < total, modifier = Modifier.weight(1f).heightIn(min = 48.dp), onClick = { onMove(offset + GALLERY_PAGE) },
-            shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Próximas") }
+            shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Próximas") }
     }
 }
 
@@ -573,7 +573,7 @@ internal fun OpenCasterAutomaticFeedback(
                         else dismiss(cue.serial)
                     }
                     OutlinedButton(onClick = { dismiss(cue.serial) }, shape = MMBRControlShape,
-                        colors = MMBRSecondaryColors()) { Text("Dispensar vídeo") }
+                        colors = mmbrSecondaryColors()) { Text("Dispensar vídeo") }
                 }
             }
         }
@@ -624,7 +624,7 @@ internal fun OpenCasterDuelFeedback(
         Text("Apresentação opcional do duelo")
         MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
             heightDp = 140, priority = OpenCasterVideoArbiter.Priority.DUEL, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
-        OutlinedButton(onClick = { dismiss(cue) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Dispensar vídeo do duelo") }
+        OutlinedButton(onClick = { dismiss(cue) }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Dispensar vídeo do duelo") }
     }
 }
 
@@ -667,6 +667,6 @@ internal fun OpenCasterPracticeMishapFeedback(
         Text("Tentativa não aceita. Vídeo opcional, sem avanço.")
         MutedMediaPreview(MediaPreviewRequest(selected, security), authority, motionAllowed,
             heightDp = 140, priority = OpenCasterVideoArbiter.Priority.PREVIEW, stillAllowed = { live() }) { _, _ -> dismiss(cue) }
-        OutlinedButton(onClick = { dismiss(cue) }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Dispensar vídeo da tentativa") }
+        OutlinedButton(onClick = { dismiss(cue) }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Dispensar vídeo da tentativa") }
     }
 }

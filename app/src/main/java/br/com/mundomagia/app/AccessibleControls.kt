@@ -7,10 +7,16 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -18,18 +24,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
 @Composable fun AccessibleSectionTitle(label:String,large:Boolean=true){
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically){
-        Canvas(Modifier.size(18.dp)){
-            val c=Color(0xFFE7C77F);val w=size.width;val h=size.height
-            drawLine(c,Offset(w*.5f,h*.08f),Offset(w*.5f,h*.92f),strokeWidth=w*.12f)
-            drawLine(c,Offset(w*.08f,h*.5f),Offset(w*.92f,h*.5f),strokeWidth=w*.12f)
-        }
-        Text(label,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.weight(1f,fill=false).semantics{heading()},color=Color(0xFFF5D99B),style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-    }
+    // The small star is drawn beside the first line, so it never drifts away when a large letter wraps the title.
+    var lines by remember{mutableStateOf<TextLayoutResult?>(null)}
+    Text(label,textAlign=androidx.compose.ui.text.style.TextAlign.Center,onTextLayout={lines=it},
+        modifier=Modifier.fillMaxWidth().drawBehind{
+            val text=lines?:return@drawBehind
+            val c=Color(0xFFE7C77F);val w=18.dp.toPx();val left=text.getLineLeft(0);val middle=(text.getLineTop(0)+text.getLineBottom(0))/2f
+            drawLine(c,Offset(left+w*.5f,middle-w*.42f),Offset(left+w*.5f,middle+w*.42f),strokeWidth=w*.12f)
+            drawLine(c,Offset(left+w*.08f,middle),Offset(left+w*.92f,middle),strokeWidth=w*.12f)
+        }.padding(start=26.dp).semantics{heading()},
+        color=Color(0xFFF5D99B),style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
 }
 /** Compact, always reachable stop. No confirmation, PIN or delayed action. */
 @Composable fun AccessibleEmergencyStop(onStop:()->Unit){
@@ -76,6 +85,6 @@ internal data class AccessibleUI(val schemaVersion:Int=1,val minimumTargetDp:Int
 }
 @Composable internal fun AccessibleCatalogueContent(delivery:AccessibleUI?,content:@Composable (Dp)->Unit){
     if(delivery?.compatible()!=true){
-        MagicGuidance("Catálogo acessível indisponível ou incompatível.")
+        MagicGuidance("A lista de feitiços não abriu.")
     }else content(delivery.minimumTargetDp.dp)
 }

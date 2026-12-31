@@ -128,11 +128,11 @@ class ProfileScreensTest {
                 journey.draw("Área de treino simulado. Gesto círculo", circle)
             }
             await("Seu feitiço nasceu! Chame um adulto para guardar.")
-            compose.onNodeWithText("PIN responsável").performScrollTo().performTextInput("000000")
+            compose.onNodeWithText("PIN do responsável").performScrollTo().performTextInput("000000")
             journey.click("Autorizar e salvar feitiço")
             journey.acknowledge("Registro recusado. Confira o PIN e os conflitos.")
             assertTrue(stored().isEmpty())
-            compose.onNodeWithText("PIN responsável").performScrollTo().performTextInput("123456")
+            compose.onNodeWithText("PIN do responsável").performScrollTo().performTextInput("123456")
             journey.click("Autorizar e salvar feitiço")
             await("Praticar feitiço")
             assertEquals(listOf("Estrela Serena", "UP", "CIRCLE", "STAR"), stored().single().let { listOf(it.name, it.firstGesture, it.secondGesture, it.effect) })

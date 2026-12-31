@@ -64,7 +64,7 @@ internal class LanRankingVault(context:Context,profileId:String){
         // ECDSA signatures may differ for the same payload; duplicates never add points.
         if(old!=null)return@synchronized active()&&old.payload()==proof.payload()
         if(current.size>=MAX||!active())return@synchronized false
-        prefs.edit().putStringSet("receipts",(current.map{it.encode()}+proof.encode()).toSet()).commit()
+        prefs.saved{putStringSet("receipts",(current.map{it.encode()}+proof.encode()).toSet())}
     }
     private fun pair(proof:LanMatchProof,own:String,peer:String)=
         (proof.firstKey==own&&proof.secondKey==peer)||(proof.secondKey==own&&proof.firstKey==peer)
@@ -94,7 +94,7 @@ internal class LanRankingVault(context:Context,profileId:String){
         if(encoded.isEmpty())return@synchronized true
         val all=merged.values.map{it.encode()}.toSet()
         if(!active())return@synchronized false
-        prefs.edit().putStringSet("receipts",all).commit()
+        prefs.saved{putStringSet("receipts",all)}
     }
     fun standings():List<LanPeerScore> =synchronized(lock){
         if(prefs.all.isEmpty())return@synchronized emptyList()

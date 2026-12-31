@@ -15,7 +15,7 @@ import br.com.mundomagia.domain.*
         val harder=value.sensitivity!=Sensitivity.STANDARD
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){ listOf(false,true).forEach { hard -> FilterChip(modifier=Modifier.weight(1f).heightIn(min=56.dp),selected=harder==hard,enabled=!busy,
             onClick={if(harder!=hard)onChange(value.copy(sensitivity=if(hard)Sensitivity.STRICT else Sensitivity.STANDARD))},
-            label={Text(if(hard)"Mais desafiador" else "Mais fácil",Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+            label={Text(if(hard)"Mais desafiador" else "Mais fácil",Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center)}, shape = MMBRControlShape, colors = mmbrChoiceColors())
         }}
         MagicGuidance(if(harder)"O desenho precisa ficar bem parecido com a linha dourada." else "O desenho pode ficar um pouco torto.",
             details="Vale só para este perfil e entra no backup. Se o som ou o nível geral do aplicativo for mais restrito, vale o geral.")

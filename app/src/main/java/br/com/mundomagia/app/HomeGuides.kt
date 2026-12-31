@@ -20,9 +20,9 @@ internal fun GuidedPages(page: Int, total: Int, onPage: (Int) -> Unit, canGo: Bo
     StepTrack(page, total)
     content()
     if (page < total) Button(onClick = { onPage(page + 1) }, enabled = canGo, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Continuar") }
+        shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Continuar") }
     if (page > 1) OutlinedButton(onClick = { onPage(page - 1) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Voltar um passo") }
+        shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Voltar um passo") }
 }
 
 /** Drawings of the house, shared by the room, the lamps, the scenes and the televisions. */
@@ -66,9 +66,9 @@ internal fun DrawScope.homeDrawing(what: HomeDrawing, p: Pen, phase: Float) {
 }
 
 @Composable
-internal fun HomePicture(what: HomeDrawing, modifier: Modifier = Modifier.size(92.dp)) {
+internal fun HomePicture(what: HomeDrawing, modifier: Modifier = Modifier) {
     val phase = scenePhase(LocalMagicMotion.current && what != HomeDrawing.LAMP_OFF && what != HomeDrawing.TV_OFF, 2_600, androidx.compose.animation.core.RepeatMode.Reverse, still = .6f)
-    Canvas(modifier.clearAndSetSemantics { }) { homeDrawing(what, Pen(this, center, size.minDimension / 100f), phase.value) }
+    Canvas(modifier.size(92.dp).clearAndSetSemantics { }) { homeDrawing(what, Pen(this, center, size.minDimension / 100f), phase.value) }
 }
 
 /** An hour chosen with four large buttons; the drawing of the clock follows it. */
@@ -93,7 +93,7 @@ internal fun ClockChooser(label: String, value: String, enabled: Boolean, onChan
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (by, words) ->
                     OutlinedButton(onClick = { move(by) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp), contentPadding = PaddingValues(6.dp),
-                        shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text(words, textAlign = TextAlign.Center) }
+                        shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text(words, textAlign = TextAlign.Center) }
                 }
             }
         }
@@ -121,7 +121,7 @@ internal fun HealthLight(health: HomeHealth?) {
         HomeHealth.RED -> "Veja se o aparelho está na tomada e se o Wi-Fi funciona. Depois um adulto confere o endereço e a chave."
         null -> "Um adulto preenche os dados e toca em Olhar agora."
     }
-    MMBRSectionCard {
+    MMBRSectionCard(null) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Canvas(Modifier.size(width = 60.dp, height = 132.dp)) {
                 val p = Pen(this, center, size.height / 132f)

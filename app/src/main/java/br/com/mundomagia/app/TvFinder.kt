@@ -116,7 +116,7 @@ internal fun TvFinderPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: Pro
     }
     MagicStepGuide("find_tv", tvSteps)
     Button(enabled = search == null, onClick = { onStopAll(); found.clear(); looked = false; search = authority.securityContext() },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text(if (search != null) "Procurando..." else "Procurar minha TV") }
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text(if (search != null) "Procurando..." else "Procurar minha TV") }
     PictureGrid(found) { tv -> PictureCard(tv.name, { onChoose(tv.brand, tv.ip) }, note = tvBrandName(tv.brand), highlighted = true) { HomePicture(HomeDrawing.TV) } }
     if (looked && found.isEmpty()) MagicGuidance(if (failed) "O celular não conseguiu procurar." else "Não achei nenhuma TV. Escolha a marca.",
         details = "Algumas TVs não anunciam o nome na rede. Confira se a TV está ligada e no mesmo Wi-Fi, ou escolha a marca e escreva o número dela.")

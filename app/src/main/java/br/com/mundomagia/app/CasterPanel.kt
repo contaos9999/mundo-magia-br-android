@@ -29,8 +29,8 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             else PictureCard("Fazer tremer",lab::vibrate,commands){ShakePicture(Modifier.size(84.dp))}
         }else{
             BoxLook(lab)
-            Button(enabled=commands,onClick={lab.boxQuery(0x10)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Olhar a caixa")}
-            OutlinedButton(enabled=commands,onClick=lab::ledProbe,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Acender a luz")}
+            Button(enabled=commands,onClick={lab.boxQuery(0x10)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Olhar a caixa")}
+            OutlinedButton(enabled=commands,onClick=lab::ledProbe,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Acender a luz")}
         }
         MagicGuidance("Olhe bem: ela acendeu ou tremeu?",details="O envio por Bluetooth não comprova que a luz ou a vibração aconteceu. Observe o aparelho. Pare a captura antes de desconectar.")
     }
@@ -39,29 +39,29 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
             FilterChip(
                 selected = lab.effectCapabilities.led,
                 onClick = { lab.setLedObserved(!lab.effectCapabilities.led) },
-                label = { Text("Eu vi a luz: usar nos feitiços") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
+                label = { Text("Eu vi a luz: usar nos feitiços") }, shape = MMBRControlShape, colors = mmbrChoiceColors()
             )
             if (lab.effectCapabilities.led && lab.motorProbeAccepted) {
                 FilterChip(
                     selected = lab.effectCapabilities.vibration,
                     onClick = { lab.setMotorObserved(!lab.effectCapabilities.vibration) },
-                    label = { Text("Eu senti tremer: usar nos feitiços") }, shape = MMBRControlShape, colors = MMBRChoiceColors()
+                    label = { Text("Eu senti tremer: usar nos feitiços") }, shape = MMBRControlShape, colors = mmbrChoiceColors()
                 )
             }
         }
-        val binding=WandBindingPanel(lab,vault,stopEpoch)
+        val binding=wandBindingPanel(lab,vault,stopEpoch)
         if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech,vault)}
     }
     AdultTools("Ferramentas técnicas"){
     Text(lab.status)
     MMBROptionGrid(listOf(0,1)) { action ->
         when(action) {
-            0 -> { Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar notificações")} }
-            1 -> { Button(enabled=ready,onClick=lab::readBattery, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Ler bateria")} }
+            0 -> { Button(enabled=ready&&!lab.subscribed,onClick=lab::subscribe, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Habilitar notificações")} }
+            1 -> { Button(enabled=ready,onClick=lab::readBattery, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ler bateria")} }
             else -> Unit
         }
     }
-    OutlinedButton(enabled=commands,onClick=lab::firmwareQuery, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Consultar firmware")}
+    OutlinedButton(enabled=commands,onClick=lab::firmwareQuery, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Consultar firmware")}
     Text("Firmware: "+lab.firmware)
     Text("MTU: " + (lab.negotiatedMtu?.toString() ?: "Não confirmado"))
     if(kind==CasterKind.WAND) {
@@ -91,8 +91,8 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
         }
         MMBROptionGrid(listOf(0,1)) { action ->
             when(action) {
-                0 -> { Button(enabled=commands,onClick=lab::startImu, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar captura IMU")} }
-                1 -> { OutlinedButton(enabled=lab.capturing,onClick=lab::stopImu, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Parar captura IMU")} }
+                0 -> { Button(enabled=commands,onClick=lab::startImu, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Iniciar captura IMU")} }
+                1 -> { OutlinedButton(enabled=lab.capturing,onClick=lab::stopImu, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Parar captura IMU")} }
                 else -> Unit
             }
         }
@@ -100,15 +100,15 @@ fun CasterPanel(lab:CasterLab,vault:ParentPinVault,stopEpoch:Int,speech:LocalSpe
         Text("Tampa: "+lab.lid+" · Varinha: "+lab.presence+" · USB: "+lab.usb)
         MMBROptionGrid(listOf(0,1,2,3)) { action ->
             when(action) {
-                0 -> { Button(enabled=commands,onClick={lab.boxQuery(0x10)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Consultar tampa e presença")} }
-                1 -> { OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x11)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Habilitar aviso de tampa")} }
-                2 -> { OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x12)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Habilitar aviso de presença")} }
-                3 -> { OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x13)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Habilitar aviso USB")} }
+                0 -> { Button(enabled=commands,onClick={lab.boxQuery(0x10)}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Consultar tampa e presença")} }
+                1 -> { OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x11)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Habilitar aviso de tampa")} }
+                2 -> { OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x12)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Habilitar aviso de presença")} }
+                3 -> { OutlinedButton(enabled=commands,onClick={lab.boxQuery(0x13)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Habilitar aviso USB")} }
                 else -> Unit
             }
         }
     }
-    OutlinedButton(enabled=commands,onClick=lab::clearLed, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Apagar a luz")}
+    OutlinedButton(enabled=commands,onClick=lab::clearLed, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Apagar a luz")}
     }
 }
 

@@ -38,11 +38,11 @@ import java.util.UUID
     var busy by remember{mutableStateOf(false)}
     var ready by remember{mutableStateOf(false)}
     val statusNotice=remember{NoticeState("Carregando perfis locais") };var status by statusNotice
-    var attempts by remember{mutableStateOf(0)}
-    var successes by remember{mutableStateOf(0)}
+    var attempts by remember{mutableIntStateOf(0)}
+    var successes by remember{mutableIntStateOf(0)}
     var query by rememberSaveable{mutableStateOf("")}
     var selectedArtworkId by rememberSaveable { mutableStateOf<String?>(null) }
-    var catalogueReturnScroll by rememberSaveable { mutableStateOf(0) }
+    var catalogueReturnScroll by rememberSaveable { mutableIntStateOf(0) }
     var restoreCatalogueScroll by rememberSaveable { mutableStateOf(false) }
     var difficulty by rememberSaveable{mutableStateOf<Difficulty?>(null)}
     var favorites by remember{mutableStateOf<Set<String>>(emptySet())}

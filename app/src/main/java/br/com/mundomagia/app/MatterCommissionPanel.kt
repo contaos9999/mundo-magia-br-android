@@ -45,14 +45,14 @@ import kotlinx.coroutines.*
         val bound=protectedActionTarget("google-platform","launch-commissioning")
         val captured=security
         while(grant===issued&&!external&&authority.decisionForContext(issued,access,bound,captured)==PolicyDecision.ALLOW)delay(100)
-        if(grant===issued&&!external){cancel();busy=false;status="Autorização local expirada ou revogada."}
+        if(grant===issued&&!external){cancel();busy=false;status="O tempo acabou. Um adulto pode começar de novo."}
     }
     AccessibleSectionTitle("Juntar uma lâmpada nova",large=false)
     MagicStepGuide("new_lamp",newLampSteps)
     MagicGuidance("Chame um adulto para esta parte.",details="Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
-    MMBRSectionCard("Autorizar pareamento") {
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("A lâmpada é da nossa casa")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    MMBRSectionCard("Um adulto autoriza") {
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("A lâmpada é da nossa casa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
     Button(enabled=!busy&&consent&&pin.length==6,onClick={
         val pass=pin.toCharArray();pin="";consent=false;busy=true;onStopAll();val expected=authority.generation();sessionEpoch=expected
@@ -79,17 +79,17 @@ import kotlinx.coroutines.*
                                         if(!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))false
                                         else{external=true;launcher.launch(IntentSenderRequest.Builder(sender).build());true}
                                     }
-                                    if(!launched){cancel();busy=false;status="Autorização expirada ou cancelada."}
+                                    if(!launched){cancel();busy=false;status="O tempo acabou. Um adulto pode começar de novo."}
                                 }catch(_:Exception){external=false;cancel();busy=false;status="A tela do celular não abriu. Tente de novo."}
                             }
                         }
                         .addOnFailureListener{if(grant===issued){cancel();busy=false;status="Este celular não abriu o serviço Matter. Um adulto pode atualizar o Google Play Services."}}
                     true
                 }
-                if(!started){cancel();busy=false;status="Autorização revogada."}
+                if(!started){cancel();busy=false;status="O pedido foi parado."}
             }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não deu para começar. Tente de novo."}}finally{pass.fill('\u0000')}
         }
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Juntar a lâmpada")}
-    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Autorização local revogada; solicitação já encaminhada pode prosseguir fora do app."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Juntar a lâmpada")}
+    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;pin="";consent=false;status="Cancelado. Se a tela do celular já abriu, feche também por lá."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||external)
 }

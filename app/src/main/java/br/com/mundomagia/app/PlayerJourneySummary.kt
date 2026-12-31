@@ -44,7 +44,7 @@ import kotlinx.coroutines.CancellationException
                     Column(Modifier.weight(1f)){Text(value,style=MaterialTheme.typography.titleLarge,color=Color(0xFFFFD27E));Text(label,style=MaterialTheme.typography.bodyMedium)}
                 }
             }
-            if(onResume!=null)Button(onClick=onResume,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar aventura")}
+            if(onResume!=null)Button(onClick=onResume,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Continuar aventura")}
         }
     }
 }

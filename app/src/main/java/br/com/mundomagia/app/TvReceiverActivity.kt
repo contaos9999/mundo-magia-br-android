@@ -1,4 +1,5 @@
 package br.com.mundomagia.app
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -48,15 +49,15 @@ class TvReceiverActivity:ComponentActivity(){
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 MagicHomeHeader(::stopFromUI)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                AccessibleSectionTitle("Receptor TV")
-                MMBRSectionCard("Conexão do receptor") {
-                OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP do celular")},enabled=!connected)
-                OutlinedTextField(value=code,onValueChange={code=it.take(32)},label={Text("Chave de sessão")},enabled=!connected,visualTransformation=PasswordVisualTransformation())
-                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável configurado neste aparelho")},enabled=!connected&&!busy,visualTransformation=PasswordVisualTransformation())
+                AccessibleSectionTitle("Duelo na TV")
+                MMBRSectionCard("Ligar ao celular") {
+                OutlinedTextField(value=ip,onValueChange={ip=it.take(15)},label={Text("IP do celular")},enabled=!connected,modifier=androidx.compose.ui.Modifier.fillMaxWidth())
+                OutlinedTextField(value=code,onValueChange={code=it.take(32)},label={Text("Chave que aparece no celular")},enabled=!connected,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth())
+                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável nesta TV")},enabled=!connected&&!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth())
                 }
                 Button(enabled=!busy&&!connected&&TvWire.privateIp(ip)!=null&&code.length==32&&pin.length==6,onClick={
                     val wifi=LanWifiScope.current(this@TvReceiverActivity)
-                    if(wifi==null||!wifi.peer(java.net.InetAddress.getByName(ip))){message="Celular fora da rede Wi-Fi atual.";return@Button}
+                    if(wifi==null||!wifi.peer(java.net.InetAddress.getByName(ip))){message="O celular não está neste Wi-Fi.";return@Button}
                     val secret=TvWire.parseKey(code)?:return@Button;code="";val pass=pin.toCharArray();pin="";val address=ip;close();busy=true;val expected=authority.generation()
                     scope.launch{var handedOff=false;try{
                         val verified=withContext(Dispatchers.IO){vault.verify(pass)}
@@ -66,7 +67,7 @@ class TvReceiverActivity:ComponentActivity(){
                         grant=issued;connected=true
                         var receiver:TvLanReceiver?=null
                         val security=authority.securityContext()
-                        val created=TvLanReceiver(address,secret,authority,issued,security,wifi.tvGate(),{f->main.post{if(link===receiver&&authority.decisionForContext(issued,ProtectedScope.TV_LAN_DISPLAY,target,security)==PolicyDecision.ALLOW&&wifi.active())renderFrame(f)}},{m->main.post{if(link===receiver){message=m;if(!m.startsWith("Sessão autenticada"))close()}}})
+                        val created=TvLanReceiver(address,secret,authority,issued,security,wifi.tvGate(),{f->main.post{if(link===receiver&&authority.decisionForContext(issued,ProtectedScope.TV_LAN_DISPLAY,target,security)==PolicyDecision.ALLOW&&wifi.active())renderFrame(f)}},{m->main.post{if(link===receiver){message=tvStatus(m);if(!m.startsWith("Sessão autenticada"))close()}}})
                         receiver=created;link=created;handedOff=true;created.start()
                     }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Conexão indisponível."}finally{if(!handedOff)secret.fill(0);pass.fill('\u0000');busy=false}}
                 }){Text("Conectar")}

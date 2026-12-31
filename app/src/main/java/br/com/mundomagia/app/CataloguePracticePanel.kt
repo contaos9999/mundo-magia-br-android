@@ -46,7 +46,7 @@ import kotlinx.coroutines.CancellationException
         val id=attemptId
         close()
         if(context==null||id==null||!live(context)){
-            progress=0;status="Sessão encerrada. Nenhum progresso registrado.";return
+            progress=0;status="O treino parou e não foi guardado.";return
         }
         active.confirmedAudio(authority,context,recognizedAt)?.let {
             retryReceipt = it
@@ -54,15 +54,15 @@ import kotlinx.coroutines.CancellationException
             speech.confirmGesture(it)
             view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
         }
-        saving=true;status="Registrando treino local."
+        saving=true;status="Guardando o treino..."
         scope.launch{
             try{
                 val saved=onSaveTrace(active,id,context)
-                status=if(saved)"Sequência virtual concluída. Progresso registrado. Nenhum efeito físico."
-                    else "Treino não registrado; sessão indisponível."
+                status=if(saved)"Você conseguiu! Treino guardado."
+                    else "O treino não foi guardado. Tente de novo."
                 if(!saved)progress=0
             }catch(e:CancellationException){throw e}catch(_:Exception){
-                progress=0;status="Não foi possível confirmar o registro do treino."
+                progress=0;status="Não sei se o treino foi guardado."
             }finally{saving=false}
         }
     }
@@ -80,13 +80,13 @@ import kotlinx.coroutines.CancellationException
         if(input!=CatalogueInput.TRACE||!authority.continueLocalGesture(previous,profileId))onStopAll()
         progress=0
         val context=authority.securityContext()
-        if(!live(context)){close();status="Sessão indisponível.";return@Button}
+        if(!live(context)){close();status="Não deu para começar. Tente de novo.";return@Button}
         val next=CataloguePractice.open(CatalogueGuides.deliver(spell.id),spell.id,profileId,SystemClock.elapsedRealtime(),input,context,authority)
-        if(next==null){close();status="Catálogo indisponível ou incompatível.";return@Button}
+        if(next==null){close();status="Este feitiço não abriu. Tente outro.";return@Button}
         original=context;session=context.generation;attemptId=next.attemptId
         practice=next
-        status=if(input==CatalogueInput.TRACE)"Trace a primeira etapa." else "Selecione a etapa indicada."
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar prática do feitiço")}
+        status=if(input==CatalogueInput.TRACE)"Faça o primeiro desenho." else "Toque no desenho que brilha."
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Começar")}
     val active=practice
     if(active!=null&&session==currentEpoch){
         val expected=active.expected
@@ -107,7 +107,7 @@ import kotlinx.coroutines.CancellationException
                             if(motionAllowed&&!speech.speaking&&live(original)){mishapSerial++;mishapCue=mishapSerial}
                             hint=GestureCoach.hint(expected,points)
                         }
-                        CataloguePracticeResult.CLOSED->{close();status="Sessão encerrada."}
+                        CataloguePracticeResult.CLOSED->{close();status="Parou por aqui."}
                     }
                 }
             },motionAllowed=motionAllowed)
@@ -122,21 +122,21 @@ import kotlinx.coroutines.CancellationException
                         CataloguePracticeResult.STEP_ACCEPTED->"Escolha correta. Continue."
                         CataloguePracticeResult.COMPLETED->{close();"Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico."}
                         CataloguePracticeResult.RETRY->"Escolha diferente da etapa. Tente novamente."
-                        CataloguePracticeResult.CLOSED->{close();"Sessão encerrada."}
+                        CataloguePracticeResult.CLOSED->{close();"Parou por aqui."}
                     }
                 }
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Escolher "+g.ptName())}
+            }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Escolher "+g.ptName())}
             }
         }
-        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar prática do feitiço")}
+        OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={close();progress=0;status="Treino cancelado."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar prática do feitiço")}
     }
     // Other ways to practise stay after the drawing, so the first button a child sees is the one that starts.
     MMBROptionGrid(listOf(0,1,2,3)) { action ->
         when(action) {
-            0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
-            1 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")}, shape = MMBRControlShape, colors = MMBRChoiceColors()) }
-            2 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir pronúncia individual")} }
-            3 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ouvir instruções do Aprendiz")} }
+            0 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.TRACE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.TRACE;progress=0},label={Text("Traçar gestos")}, shape = MMBRControlShape, colors = mmbrChoiceColors()) }
+            1 -> { FilterChip(modifier=Modifier.heightIn(min=48.dp),selected=input==CatalogueInput.STEP_CHOICE,enabled=practice==null&&!saving,onClick={input=CatalogueInput.STEP_CHOICE;progress=0},label={Text("Alternativa por botões (sem reconhecimento)")}, shape = MMBRControlShape, colors = mmbrChoiceColors()) }
+            2 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.spellAudioEnabled,onClick={speech.speakSpellReference(spell)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ouvir pronúncia individual")} }
+            3 -> { OutlinedButton(modifier=Modifier.heightIn(min=48.dp),enabled=practice==null&&!saving&&speech.ttsReady,onClick={speech.speakGuide(spell)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ouvir instruções do Aprendiz")} }
             else -> Unit
         }
     }
@@ -153,6 +153,6 @@ import kotlinx.coroutines.CancellationException
     OpenCasterPracticeMishapFeedback(mishapCue, original, authority, motionAllowed,
         stillAllowed={practice!=null&&session==currentEpoch&&live(original)&&!speech.speaking&&!speech.gestureConfirmationBusy},
         onDismiss={if(mishapCue==it)mishapCue=null})
-    NoticeText(status,revision=statusNotice.revision,persistent=saving||(practice!=null&&status in setOf("Trace a primeira etapa.","Selecione a etapa indicada.")))
+    NoticeText(status,revision=statusNotice.revision,persistent=saving||(practice!=null&&status in setOf("Faça o primeiro desenho.","Toque no desenho que brilha.")))
     if(recognizedGeneration==stopEpoch)CanonicalSpellVisualFeedback(spell.id)
 }

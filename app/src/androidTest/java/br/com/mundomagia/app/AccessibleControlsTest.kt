@@ -54,7 +54,7 @@ class AccessibleControlsTest {
             .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertIsOff().performClick().assertIsOn()
         compose.onNodeWithTag("localPreferenceNarration").performScrollTo().assertIsEnabled()
         compose.onNodeWithTag("localPreferenceSpellAudio").performScrollTo().assertIsEnabled()
-        compose.onNodeWithText("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas")
+        compose.onNodeWithText("Menos movimento: as cenas ficam paradas e a câmera some")
             .performScrollTo().assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick().assertIsOn()
         compose.onNodeWithText("Muito rigorosa").performScrollTo()
             .assertHasClickAction().assertHeightIsAtLeast(48.dp).performClick().assertIsSelected()

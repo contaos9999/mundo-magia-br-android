@@ -19,10 +19,10 @@ import br.com.mundomagia.domain.*
     Text("Personalização do reconhecimento na tela",style=MaterialTheme.typography.titleMedium)
     MagicGuidance("Modelo "+model.version+" · limiar "+(model.threshold*100).toInt()+"%. Amostras de treino e validação separadas; apenas o limiar é salvo. Não altera o driver físico.")
     MagicGuidance("Faça ao menos um exemplo de cada um dos seis gestos e seis negativos em cada conjunto. Negativo: desenhe algo que não deveria ser aceito. Não repita intencionalmente uma amostra.")
-    FilterChip(selected=validating,onClick={validating=!validating},label={Text(if(validating)"Coletando validação reservada" else "Coletando treino")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
-    FilterChip(selected=negative,onClick={negative=!negative},label={Text(if(negative)"Exemplo negativo" else "Exemplo positivo")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    FilterChip(selected=validating,onClick={validating=!validating},label={Text(if(validating)"Coletando validação reservada" else "Coletando treino")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
+    FilterChip(selected=negative,onClick={negative=!negative},label={Text(if(negative)"Exemplo negativo" else "Exemplo positivo")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     MMBROptionGrid((LabGesture.entries).toList()) { g ->
-        FilterChip(selected=target==g,onClick={target=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+        FilterChip(selected=target==g,onClick={target=g},label={Text(g.ptName())}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
     TouchTrainingPad(target,(if(validating)validation.size else training.size)<120,onStart,onComplete={points->
         val now=SystemClock.elapsedRealtime()
@@ -40,8 +40,8 @@ import br.com.mundomagia.domain.*
             "Modelo atualizado: acertos "+proposal.validation.correct+"/"+proposal.validation.positives+", falsos aceites "+proposal.validation.falseAccepts+"/"+proposal.validation.negatives+" no conjunto reservado."
         }else "Nenhuma atualização: evidência insuficiente ou perda de desempenho."
         training=emptyList();validation=emptyList()
-    },enabled=training.size>=12&&validation.size>=12, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Validar e aplicar uma única vez")}
-    OutlinedButton(onClick={if(store.rollback()){model=store.current();onChange(model);status="Modelo revertido."}else status="Não foi possível reverter.";training=emptyList();validation=emptyList()}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Reverter modelo")}
-    OutlinedButton(onClick={training=emptyList();validation=emptyList();status="Amostras descartadas."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Descartar amostras")}
+    },enabled=training.size>=12&&validation.size>=12, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Validar e aplicar uma única vez")}
+    OutlinedButton(onClick={if(store.rollback()){model=store.current();onChange(model);status="Modelo revertido."}else status="Não foi possível reverter.";training=emptyList();validation=emptyList()}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Reverter modelo")}
+    OutlinedButton(onClick={training=emptyList();validation=emptyList();status="Amostras descartadas."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Descartar amostras")}
     NoticeText(status,revision=statusNotice.revision)
 }

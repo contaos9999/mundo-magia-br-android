@@ -46,7 +46,7 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
             val salt=ByteArray(32).also{SecureRandom().nextBytes(it)}
             try{
                 val v=verifier(pin,salt,true)
-                try{return@synchronized prefs.edit().putString("salt",enc(salt)).putString("verifier",enc(v)).putInt("failures",0).putLong("last",0).putLong("until",0).commit()}
+                try{return@synchronized prefs.saved{putString("salt",enc(salt));putString("verifier",enc(v));putInt("failures",0);putLong("last",0);putLong("until",0)}}
                 finally{v.fill(0)}
             }finally{salt.fill(0)}
         }finally{pin.fill('\u0000');confirmation.fill('\u0000')}
@@ -63,8 +63,7 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
             if(failures>=5){
                 if(!prefs.contains("elapsedUntil")||!prefs.contains("elapsedLast")||!prefs.contains("elapsedBoot")){
                     if(elapsed<0||elapsed>Long.MAX_VALUE-PinRules.lockout(5))return@synchronized false
-                    check(prefs.edit().putLong("elapsedLast",elapsed).putLong("elapsedUntil",elapsed+PinRules.lockout(5))
-                        .putInt("elapsedBoot",boot).commit()){"Falha ao persistir bloqueio do PIN"}
+                    check(prefs.saved{putLong("elapsedLast",elapsed);putLong("elapsedUntil",elapsed+PinRules.lockout(5));putInt("elapsedBoot",boot)}){"Falha ao persistir bloqueio do PIN"}
                     return@synchronized false
                 }
                 if(PinRules.blockedMonotonic(elapsed,prefs.getLong("elapsedLast",-1),
@@ -87,8 +86,7 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
                     val actual=verifier(pin,salt,false)
                     val ok=try{MessageDigest.isEqual(expected,actual)}finally{actual.fill(0)}
                     if(!ok)return@synchronized false
-                    return@synchronized prefs.edit().putInt("failures",0).putLong("last",now).putLong("until",0)
-                        .remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit()
+                    return@synchronized prefs.saved{putInt("failures",0);putLong("last",now);putLong("until",0);remove("elapsedLast");remove("elapsedUntil");remove("elapsedBoot")}
                 }finally{expected.fill(0)}
             }finally{salt.fill(0)}
         }finally{pin.fill('\u0000')}
@@ -109,9 +107,7 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
                     try{
                         // Do not change credentials if the durable authorization could not be removed.
                         if(!beforeReplace())return@synchronized false
-                        return@synchronized prefs.edit().putString("salt",enc(salt)).putString("verifier",enc(next))
-                            .putInt("failures",0).putLong("last",System.currentTimeMillis()).putLong("until",0)
-                            .remove("elapsedLast").remove("elapsedUntil").remove("elapsedBoot").commit()
+                        return@synchronized prefs.saved{putString("salt",enc(salt));putString("verifier",enc(next));putInt("failures",0);putLong("last",System.currentTimeMillis());putLong("until",0);remove("elapsedLast");remove("elapsedUntil");remove("elapsedBoot")}
                     }finally{next.fill(0)}
                 }finally{salt.fill(0)}
             }finally{current.fill('\u0000');newPin.fill('\u0000');confirmation.fill('\u0000')}
@@ -127,7 +123,7 @@ class ParentPinVault internal constructor(context:Context,namespace:String) {
     internal fun setAudioCeiling(pin:CharArray,percent:Int):Boolean=synchronized(processLock){
         try{
             if(!AudioSafetyPolicy.validCeiling(percent)||!verify(pin))return@synchronized false
-            prefs.edit().putInt("audio_ceiling_percent",percent).commit()
+            prefs.saved{putInt("audio_ceiling_percent",percent)}
         }finally{pin.fill('\u0000')}
     }
 }
