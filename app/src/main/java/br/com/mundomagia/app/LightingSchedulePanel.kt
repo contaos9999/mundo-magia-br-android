@@ -99,5 +99,9 @@ internal fun scheduleWords(status:String)=when{
     status.startsWith("Autorização ativa")->"Tem um horário marcado. Vale por até sete dias."
     status.startsWith("Registro pendente")||status.startsWith("Registro incompleto")||status.startsWith("Programação não confirmada")->"O horário não ficou marcado. Marque de novo."
     status.startsWith("Ocorrência reservada")->"Chegou a hora! Olhe se a luz mudou."
+    status.startsWith("Última ocorrência")->"A luz mudou na hora marcada."
+    status.startsWith("Ocorrência não confirmada")||status.startsWith("Falha")->"Não sei se a luz mudou. O horário foi cancelado. Olhe a lâmpada e marque de novo."
+    status.startsWith("Autorização expirada")->"O horário venceu ou o celular foi reiniciado. Marque de novo."
+    status.startsWith("Cena ausente")||status.startsWith("Programação inválida")->"A cena mudou e o horário foi cancelado. Marque de novo."
     else->status
 }

@@ -106,7 +106,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                     pendingReport=null;pendingReportUri=null
                     val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this@MainActivity),::closeLocalSessions)
                     if(!stopped.local||!stopped.schedule){
-                        emergencyStatus="Troca de perfil recusada: revogação não confirmada. Confira os equipamentos e a programação."
+                        emergencyStatus="Não deu para trocar de perfil. Olhe os aparelhos e o horário marcado e tente de novo."
                         selectedProfileId=protectedSessions.securityContext().profileId
                         adventureStoryId=null
                         return
@@ -123,6 +123,15 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             LaunchedEffect(Unit) {
                 try {
                     val restored=selectionStore.restore(LocalDatabase.get(this@MainActivity))
+                    // Opening the app is not a change of profile: an hour already marked by this profile stays marked.
+                    if(restored!=null&&protectedSessions.securityContext().profileId==null){
+                        val vault=LightingScheduleVault(this@MainActivity)
+                        withContext(Dispatchers.IO){vault.keepOnlyFor(restored)}
+                        if(protectedSessions.securityContext().profileId==null){
+                            stopEpoch=protectedSessions.bindProfile(restored)
+                            selectionStore.save(restored)
+                        }
+                    }
                     selectProfile(restored)
                     // Absence is not an explicit user choice; an imported selection may be recovered on a later launch.
                 }catch(e:CancellationException){throw e}
@@ -528,7 +537,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
     private fun exportReport(mode:DiagnosticMode){
         if(pendingReport!=null)return
         val raw=prepareDiagnosticExport(mode)
-        if(raw==null){exportStatus="Contexto de diagnóstico indisponível";return}
+        if(raw==null){exportStatus="Não deu para preparar o relatório. Tente de novo.";return}
         pendingReport=raw
         try{exportDocument.launch("mundo-magia-diagnostico.json")}catch(_:Exception){
             pendingReport=null;pendingReportUri=null;exportStatus="O celular não abriu a escolha de arquivo."

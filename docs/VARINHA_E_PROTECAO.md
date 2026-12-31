@@ -24,8 +24,16 @@ Os documentos de auditoria anteriores a esta data descrevem as versões que tinh
 - Uma leitura recusada ou sem resposta aparece como "não informada" e não derruba a conexão.
 - Se a conexão cair, o aplicativo tenta até 5 vezes, com espera crescente, sem nova busca e só com a varinha escolhida.
 - "Desconectar" e a parada de emergência cortam na hora e não reconectam.
+- Mudar o modo escuro, o tamanho da letra ou o tamanho da tela não derruba a conexão.
 - Depois de uma queda, nenhum comando antigo é repetido.
 - O histórico guarda os últimos 50 acontecimentos. O relatório copiado não leva número de série nem endereço.
+
+## Feitiço que acende a luz da casa
+
+- A chave da casa é escrita antes do feitiço e vale enquanto a página estiver aberta. Ela não é gravada nem aparece em relatório.
+- Nas cenas do Home Assistant, se a chave de todos os aparelhos da cena já foi guardada neste celular, ela é usada sem escrever de novo. Guardar a chave continua pedindo a digital ou o bloqueio de tela.
+- Ao reconhecer o feitiço, a pergunta "Tem certeza?" abre sozinha. Um toque em até 15 segundos confirma.
+- A varinha não desliga televisão: a cena que faz isso só acontece pelo botão "Usar esta cena".
 
 ## Pendente no aparelho físico
 

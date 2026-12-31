@@ -64,16 +64,41 @@ internal class HomeAssistantCredentialVault(context:Context){
         store().deleteEntry(alias(id))
         !store().containsAlias(alias(id))
     }
+    /** Says only that a key was saved for every device of the scene. The key itself is not read. */
+    fun hasForScene(scene:ResidentialScene,profile:String?):Boolean=synchronized(lock){
+        val endpoints=endpoints(scene)?:return@synchronized false
+        endpoints.all{prefs.contains(id(it,profile))}
+    }
+    /** The key saved for the devices of an authorized scene. Different keys for the same scene are refused. */
+    fun readForScene(scene:ResidentialScene,authority:ProtectedSessionAuthority,
+        grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?):CharArray?=synchronized(lock){
+        if(security==null||!scene.ownedBy(security.profileId))return@synchronized null
+        val endpoints=endpoints(scene)?:return@synchronized null
+        fun live()=authority.decisionForContext(grant,ProtectedScope.RESIDENTIAL_SCENE,
+            residentialExecutionTarget(scene,false,""),security)==PolicyDecision.ALLOW
+        val keys=endpoints.map{decrypted(id(it,security.profileId),::live)}
+        val first=keys.first()
+        val same=first!=null&&keys.all{it!=null&&it.contentEquals(first)}
+        keys.forEachIndexed{index,key->if(index>0||!same)key?.fill('\u0000')}
+        if(same)first else null
+    }
+    private fun endpoints(scene:ResidentialScene):List<HomeEndpoint>?{
+        if(!savedKeyFits(scene.provider))return null
+        val found=scene.steps.mapNotNull{HomeEndpoint.parse(scene.base,it.resource)}
+        return found.takeIf{it.isNotEmpty()&&it.size==scene.steps.size}
+    }
     fun readForOperation(endpoint:HomeEndpoint,operation:HomeOperation,authority:ProtectedSessionAuthority,
         grant:ProtectedSessionAuthority.Grant?,security:SecurityContext?):CharArray?=synchronized(lock){
         if(security==null)return@synchronized null
         val scope=if(operation==HomeOperation.READ)ProtectedScope.HOME_ASSISTANT_READ else ProtectedScope.HOME_ASSISTANT_POWER
         val target=protectedActionTarget(endpoint.base,endpoint.entity,operation.name)
         fun live()=authority.decisionForContext(grant,scope,target,security)==PolicyDecision.ALLOW
-        if(!live())return@synchronized null
-        val id=id(endpoint,security.profileId)
-        val raw=prefs.getString(id,null)?:return@synchronized null
-        runCatching{
+        decrypted(id(endpoint,security.profileId),::live)
+    }
+    private fun decrypted(id:String,live:()->Boolean):CharArray?{
+        if(!live())return null
+        val raw=prefs.getString(id,null)?:return null
+        return runCatching{
             val bytes=Base64.decode(raw,Base64.NO_WRAP)
             require(bytes.size in 29..2076)
             val cipher=Cipher.getInstance("AES/GCM/NoPadding")
@@ -87,5 +112,8 @@ internal class HomeAssistantCredentialVault(context:Context){
         }.getOrNull()
     }
 }
+/** Only the scenes that go through Home Assistant use the key saved in its panel. */
+internal fun savedKeyFits(provider:SceneProvider)=
+    provider==SceneProvider.HA||provider==SceneProvider.MATTER_HA||provider.platform!=null
 internal fun haCredentialTarget(endpoint:HomeEndpoint,save:Boolean)=
     protectedActionTarget("ha-credential-management-v1",endpoint.base,endpoint.entity,save.toString())

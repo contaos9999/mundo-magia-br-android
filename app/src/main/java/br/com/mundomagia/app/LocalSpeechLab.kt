@@ -91,7 +91,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun expireConfirmations(){
         main.removeCallbacks(queueExpiry)
         val n=confirmations.expire(SystemClock.elapsedRealtime())
-        if(n>0){expiredConfirmationCount+=n;confirmationNotice="$n confirmação(ões) audiovisual(is) expirada(s); gesto não foi invalidado."}
+        if(n>0){expiredConfirmationCount+=n;confirmationNotice="O som do feitiço demorou e não tocou. O seu gesto valeu."}
         confirmations.nextExpiration()?.let{at->main.postDelayed(queueExpiry,
             (at-SystemClock.elapsedRealtime()).coerceAtLeast(1))}
     }
@@ -253,9 +253,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(gestureConfirmationBusy&&confirmationContext==receipt.context){
             expireConfirmations()
             confirmationNotice=when(confirmations.offer(receipt.issuedAt,pending,now)){
-                SpellAudioSerialQueue.Admission.ACCEPTED->"Próxima confirmação aguardando áudio e vídeo."
-                SpellAudioSerialQueue.Admission.EXPIRED->"Confirmação expirada; gesto não foi invalidado."
-                SpellAudioSerialQueue.Admission.FULL->"Fila de confirmações cheia; gesto não foi invalidado."
+                SpellAudioSerialQueue.Admission.ACCEPTED->"O próximo som toca já, já."
+                SpellAudioSerialQueue.Admission.EXPIRED->"O som do feitiço demorou e não tocou. O seu gesto valeu."
+                SpellAudioSerialQueue.Admission.FULL->"Muitos sons ao mesmo tempo. O seu gesto valeu."
             }
             expireConfirmations();return
         }
@@ -313,7 +313,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 .setOnAudioFocusChangeListener({ change ->
                     if(token==generation&&change!=AudioManager.AUDIOFOCUS_GAIN){finishConfirmation("Áudio individual interrompido pelo foco.")}
                 },main).build()
-            if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){finishConfirmation("Foco de áudio indisponível.");return}
+            if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){finishConfirmation("Outro som está tocando no celular. Pare o outro som e tente de novo.");return}
             spellFocus=focus
             val audio=MediaPlayer();player=audio
             audio.setAudioAttributes(attributes);audio.setVolume(gain,gain)
@@ -455,7 +455,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                     if(token==generation&&change!=AudioManager.AUDIOFOCUS_GAIN){stop();status="Áudio complementar interrompido pelo foco."}
                 },main).build()
             if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
-                stop();status="Foco de áudio indisponível.";return false
+                stop();status="Outro som está tocando no celular. Pare o outro som e tente de novo.";return false
             }
             spellFocus=focus
             val audio=MediaPlayer();player=audio
@@ -516,7 +516,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     internal fun speakAuthorized(text:String,security:SecurityContext?,finished:(()->Unit)?=null){
         if(text.length !in 1..500)return
         if(closed)return
-        if(gestureConfirmationBusy){confirmationNotice="A confirmação gestual tem prioridade sobre a narração.";return}
+        if(gestureConfirmationBusy){confirmationNotice="Espere o som acabar.";return}
         if(authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){status="Contexto de áudio indisponível";return}
         stop()
         if(!narrationAllowed){status="Narração desativada. Consulte o texto.";return}

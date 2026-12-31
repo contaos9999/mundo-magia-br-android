@@ -173,7 +173,7 @@ import br.com.mundomagia.domain.*
             else -> Unit
         }
     }
-    ask?.let{op->MagicConfirmDialog(onDismissRequest={ask=null},title={Text("Confirmar comando físico")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" usando a credencial do cofre" else " usando o token temporário")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
+    ask?.let{op->MagicConfirmDialog(onDismissRequest={ask=null},title={Text("Tem certeza?")},text={Text("Enviar uma única solicitação para "+entity+" em "+url+(if(useSaved)" com a chave guardada" else " com a chave digitada")+"? Confirme que é seu equipamento e que a ação é segura.")},confirmButton={Button(onClick={execute(op)}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Confirmar")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
     OutlinedButton(onClick={onStopAll();ask=null;token="";message="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar operação")}
     NoticeText(message,revision=messageNotice.revision,persistent=busy)
 }
