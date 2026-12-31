@@ -116,10 +116,10 @@ class HomeGuidesTest {
         wait(hasText(HomeSentences.scene(listOf(ResidentialStep("light.sala", true)), null, "09:00", "22:00")))
         type("Nome da cena", "Hora do conto")
         compose.waitUntil(20_000) { !exists(hasText("Não dá para mudar a cena agora.")) }
-        type("PIN responsável", "000000"); journey.click("Guardar a cena")
+        type("PIN do responsável", "000000"); journey.click("Guardar a cena")
         journey.acknowledge("Não foi guardada. Confira o PIN e tente de novo.")
         assertNull(scenes.getStringSet("definitions", null))
-        type("PIN responsável", "123456"); journey.click("Guardar a cena")
+        type("PIN do responsável", "123456"); journey.click("Guardar a cena")
         journey.acknowledge("Cena guardada! Se havia um horário marcado, ele foi cancelado.")
         val kept = ResidentialSceneStorage.decode(scenes.getStringSet("definitions", null)!!.single())
         assertEquals("Hora do conto", kept.name); assertEquals(540, kept.window.startMinute)

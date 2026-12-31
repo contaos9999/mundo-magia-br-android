@@ -52,12 +52,15 @@ internal enum class MagicNoticeKind(val title:String,val accent:Color,val action
     ACHIEVEMENT("Uma nova conquista",Color(0xFFFFD27E),"Continuar"),
     CRITICAL("Aviso de segurança",Color(0xFFFFA3A3),"Ciente do aviso")
 }
+/** The plain words of the screens for something that did not happen. Without them such a notice would look like good news. */
+private val plainAttention=listOf("não deu","não confere","não serve","não respond","não aceita","não abri","não valeu","não sei se","não achei",
+    "não foi feito","não foi guardad","não está","nada foi enviado","nada foi liberado","tente de novo","tempo acabou")
 internal fun magicNoticeKind(message:String):MagicNoticeKind{
     val t=message.lowercase(java.util.Locale.ROOT)
     val completed=Regex("\\b(salvo|salva|salvos|salvas|concluíd[oa]s?|criad[oa]s?|atualizad[oa]s?|reconhecid[oa]s?|restaurad[oa]s?|confirmad[oa]s?|importad[oa]s?|registrad[oa]s?)\\b")
     return when{
         listOf("não confirmada","não confirmado","não foi possível","falha","inválid","recusad","indisponíve","incompatíve","bloquead","rejeitad","não autorizad","não registrad","não salv","não foi salv","não foi conclu","não conclu","não reconhec","não aceit","não revog","sem sucesso").any{it in t}->MagicNoticeKind.ERROR
-        listOf("atenção","expirad","cancelad","revogad","interrompid","desconectad").any{it in t}->MagicNoticeKind.ATTENTION
+        (plainAttention+listOf("atenção","expirad","cancelad","revogad","interrompid","desconectad")).any{it in t}->MagicNoticeKind.ATTENTION
         listOf("medalha:","medalha conquistada","nova conquista").any{it in t}->MagicNoticeKind.ACHIEVEMENT
         completed.containsMatchIn(t)&&!listOf("não ","sem ","aguard","pendente","tentativ","se ","pode ","para ").any{it in t}->MagicNoticeKind.SUCCESS
         else->MagicNoticeKind.INFORMATION
@@ -208,12 +211,15 @@ internal val LocalMagicVoice=staticCompositionLocalOf<MagicVoice?>{null}
 }
 
 /** Justified on both margins; Portuguese hyphenation avoids wide gaps between words. */
-internal val JustifiedParagraph=TextStyle(textAlign=androidx.compose.ui.text.style.TextAlign.Justify,
+private val justifiedParagraph=TextStyle(textAlign=androidx.compose.ui.text.style.TextAlign.Justify,
     hyphens=androidx.compose.ui.text.style.Hyphens.Auto,lineBreak=androidx.compose.ui.text.style.LineBreak.Paragraph,
     localeList=androidx.compose.ui.text.intl.LocaleList("pt-BR"))
+/** With large letters few words fit in a line, and justifying them opens holes in the sentence. */
+internal val JustifiedParagraph:TextStyle @Composable get()=
+    if(androidx.compose.ui.platform.LocalDensity.current.fontScale>=1.3f)justifiedParagraph.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Start) else justifiedParagraph
 
 /** No layout node for results. Persistent means instruction/progress, never a timer. */
-@Composable internal fun NoticeText(message:String?,revision:Long=0L,persistent:Boolean=false,modifier:Modifier=Modifier,style:TextStyle=LocalTextStyle.current,critical:Boolean=false,onAcknowledged:(()->Unit)?=null){
+@Composable internal fun NoticeText(message:String?,modifier:Modifier=Modifier,revision:Long=0L,persistent:Boolean=false,style:TextStyle=LocalTextStyle.current,critical:Boolean=false,onAcknowledged:(()->Unit)?=null){
     val host=LocalMagicNoticeQueue.current
     val fallback=remember{MagicNoticeQueue()}
     val queue=host?:fallback

@@ -83,7 +83,7 @@ internal fun MovementTrainingPanel(
             })
             MagicGuidance(if (rows.isEmpty()) "O professor diz: comece pelo movimento para cima." else "O professor diz: vamos treinar " + plan.gesture.ptName() + "?")
             Button(enabled = history != null, onClick = { chosen = plan.gesture.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Treinar " + plan.gesture.ptName()) }
+                shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Treinar " + plan.gesture.ptName()) }
         }
         MovementGallery(history.orEmpty()) { chosen = it.id }
         return
@@ -111,9 +111,9 @@ internal fun MovementTrainingPanel(
     })
     if (done) Button(onClick = {
         chosen = LabGesture.entries[(target.ordinal + 1) % LabGesture.entries.size].id
-    }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Próximo movimento") }
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Próximo movimento") }
     OutlinedButton(onClick = { chosen = null }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver todos os movimentos") }
+        shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Ver todos os movimentos") }
 }
 
 @Composable

@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.core.content.edit
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -64,7 +65,7 @@ private val missionSteps=listOf(
     var chosen by rememberSaveable(profile.id,initialStoryId){mutableStateOf(initialStoryId)}
     var saves by remember(profile.id){mutableStateOf<Map<String,AdventureSave>?>(null)}
     var problem by remember(profile.id){mutableStateOf<String?>(null)}
-    LaunchedEffect(profile.id,chosen){chosen?.let{journey.edit().putString("last_story",it).apply()}}
+    LaunchedEffect(profile.id,chosen){chosen?.let{journey.edit{putString("last_story",it)}}}
     // Read once for each profile: from then on every save comes back through onSaved. Reading again at each story
     // let a quick tap end the session of a reading still in progress, and the error took the place of the story.
     // A stop in the middle of the first reading only starts it again.
@@ -87,7 +88,7 @@ private val missionSteps=listOf(
         AccessibleSectionTitle("Escolha uma história",large=false)
         MagicStepGuide("missions",missionSteps)
         AdventureBook.stories.firstOrNull{it.id==last&&ready[it.id]?.let{s->it.node(s.node)?.complete==false}==true}?.let{s->
-            Button(onClick={onStart();chosen=s.id},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar: "+s.title,textAlign=TextAlign.Center)}
+            Button(onClick={onStart();chosen=s.id},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Continuar: "+s.title,textAlign=TextAlign.Center)}
         }
         PictureGrid(AdventureBook.stories){s->
             val at=ready[s.id];val done=at?.let{s.node(it.node)?.complete}==true
@@ -101,7 +102,7 @@ private val missionSteps=listOf(
     key(story.id){
         StoryStage(db,profile,story,ready[story.id],speech,onStart,stopEpoch,minimum,gestureEnabled,authority,onOpenScenes){saves=saves.orEmpty()+(story.id to it)}
     }
-    OutlinedButton(onClick={onStart();chosen=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Ver todas as histórias")}
+    OutlinedButton(onClick={onStart();chosen=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Ver todas as histórias")}
 }
 
 @Composable private fun StoryStage(db:LocalDatabase,profile:ProfileRow,story:AdventureStory,saved:AdventureSave?,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,
@@ -140,21 +141,21 @@ private val missionSteps=listOf(
     }
     val n=run.node
     val (picture,whole)=storyPicture(story.id,n.id)
-    StoryScene(picture,whole)
+    StoryScene(picture,whole=whole)
     StoryText(n.text)
     GestureHint(hint)
     if(n.complete){
         MagicAchievementSeal(true)
         GestureHint("Missão cumprida! Muito bem!")
-        OutlinedButton(onClick={onStart();again=true;hint=null;run=AdventureRun(story)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Viver esta história de novo")}
+        OutlinedButton(onClick={onStart();again=true;hint=null;run=AdventureRun(story)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Viver esta história de novo")}
         if(onOpenScenes!=null&&!again)OutlinedButton(enabled=!busy,onClick={
             val security=authority.securityContext()
             if(security.profileId==profile.id&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY)onOpenScenes(story.id)
-        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Consultar cena residencial opcional")}
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Consultar cena residencial opcional")}
         return
     }
     if(run.paused){
-        Button(enabled=!busy,onClick={onStart();change{it.pause(false);null}},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar a história")}
+        Button(enabled=!busy,onClick={onStart();change{it.pause(false);null}},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Continuar a história")}
         return
     }
     val spells=AdventureSpellChoices.options(n)

@@ -105,7 +105,7 @@ internal fun InviteScanner(activity: ComponentActivity, authority: ProtectedSess
         MagicGuidance(if (refused) "A câmera ficou desligada." else "A câmera vai ler o código do amigo.",
             details = "A imagem é usada só para ler o código. Nada é gravado nem enviado. Sem a câmera, use o convite escrito.")
         Button(onClick = { try { permission.launch(Manifest.permission.CAMERA) } catch (_: Exception) { refused = true } },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Ligar a câmera") }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ligar a câmera") }
         return
     }
     MagicGuidance("Aponte para o código do amigo.")

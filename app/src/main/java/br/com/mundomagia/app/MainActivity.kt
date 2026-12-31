@@ -86,7 +86,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?){
         super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);pinVault=ParentPinVault(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
-        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="Preferências carregadas" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
+        lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         val selectionStore=ActiveProfileSelection(this)
         val roomServers=RoomServerStore(this)
         setContent {
@@ -398,7 +398,7 @@ screenDestination = restorationNavDestination,
 AccessibleSectionTitle("Simulador isolado",large=true)
                                         MMBROptionGrid(listOf(0,1)) { action ->
                                             when(action) {
-                                                0 -> { Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Iniciar sessão simulada")} }
+                                                0 -> { Button(onClick={val id=UUID.randomUUID().toString();policy.start(id);session=id;syntheticCalibration=null;result="Sessão simulada iniciada"}){Text("Começar a simulação")} }
                                                 1 -> { Button(enabled=session!=null,onClick={syntheticCalibration=MotionCalibrator.calibrate("local",Source.SIMULATED,TrajectoryRecognizer.stillFixture(SystemClock.elapsedRealtime()));result=if(syntheticCalibration!=null)"Calibração sintética válida" else "Calibração rejeitada"}){Text("Calibrar simulador")} }
                                                 else -> Unit
                                             }
@@ -528,7 +528,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
         if(raw==null){exportStatus="Contexto de diagnóstico indisponível";return}
         pendingReport=raw
         try{exportDocument.launch("mundo-magia-diagnostico.json")}catch(_:Exception){
-            pendingReport=null;pendingReportUri=null;exportStatus="Seletor indisponível"
+            pendingReport=null;pendingReportUri=null;exportStatus="O celular não abriu a escolha de arquivo."
         }
     }
     private fun confirmDiagnosticExport(){

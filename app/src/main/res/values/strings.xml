@@ -1,1 +1,13 @@
-<resources><string name="app_name">Mundo Magia BR</string></resources>
+<resources>
+    <string name="app_name">Mundo Magia BR</string>
+    <string name="tv_arena_title">MUNDO MAGIA BR · ARENA</string>
+    <string name="tv_arena_waiting">Arena virtual</string>
+    <string name="tv_player_one">Jogador 1: %1$d de vida · %2$s</string>
+    <string name="tv_player_two">Jogador 2: %1$d de vida · %2$s</string>
+    <string name="tv_shield_on">escudo ativo</string>
+    <string name="tv_shield_off">escudo inativo</string>
+    <string name="tv_turn">Turno %1$d · Duelo em andamento</string>
+    <string name="ar_ready">Pronto! Toque de novo em Ligar a câmera.</string>
+    <string name="ar_start">Fique parado. Ligue a câmera, aponte para o chão ou a mesa e toque na tela para colocar um cristal.</string>
+    <string name="ar_wait">Um instante…</string>
+</resources>

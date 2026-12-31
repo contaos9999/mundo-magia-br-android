@@ -14,7 +14,7 @@ import br.com.mundomagia.domain.*
     }
     if(profile==null||!show)return
     AccessibleSectionTitle("Seus feitiços")
-    FilterChip(selected=enabled,onClick={enabled=!enabled},label={Text("Incluir feitiços pessoais")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    FilterChip(selected=enabled,onClick={enabled=!enabled},label={Text("Incluir feitiços pessoais")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     val result=PersonalCatalogue.compose(enabled,profile.id,query,provided)
     if(!enabled){Text("Seus feitiços estão guardados.");return}
     if(!answered)return

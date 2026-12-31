@@ -28,12 +28,10 @@ class PersonalThresholdStore(context:Context,profile:String){
         val current=current()
         val model=proposal.model
         if(model.version!=current.version+1||model.threshold<=current.threshold)return false
-        return prefs.edit().putInt("previous_version",current.version).putLong("previous_threshold",current.threshold.toBits())
-            .putInt("active_version",model.version).putLong("active_threshold",model.threshold.toBits()).commit()
+        return prefs.saved{putInt("previous_version",current.version);putLong("previous_threshold",current.threshold.toBits());putInt("active_version",model.version);putLong("active_threshold",model.threshold.toBits())}
     }
     fun rollback():Boolean{
         val prior=if(localPresent())read("previous_")else runCatching{imported()?.second?:AdaptiveThreshold.baseline}.getOrElse{return false}
-        return prefs.edit().putInt("active_version",prior.version).putLong("active_threshold",prior.threshold.toBits())
-            .remove("previous_version").remove("previous_threshold").commit()
+        return prefs.saved{putInt("active_version",prior.version);putLong("active_threshold",prior.threshold.toBits());remove("previous_version");remove("previous_threshold")}
     }
 }

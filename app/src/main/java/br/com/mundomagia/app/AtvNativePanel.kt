@@ -73,7 +73,7 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
     }
     if(checking){
         NativeTvProbePanel(vault,stopEpoch,onStopAll,authority,NativeTvBrand.ANDROID_TV,ip,fingerprint,certificatePem,3)
-        OutlinedButton(onClick={onStopAll();checking=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar ao controle da TV")}
+        OutlinedButton(onClick={onStopAll();checking=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar ao controle da TV")}
         return
     }
     GuidedPages(page,3,{page=it},canGo=!busy&&(page!=1||tvAddressOk(NativeTvBrand.ANDROID_TV,ip))){
@@ -83,25 +83,25 @@ internal class AtvOperationGate(private val authority:ProtectedSessionAuthority,
     else->{
     AccessibleSectionTitle("O que você quer fazer?",large=false)
     MagicGuidance("Na primeira vez, um código aparece na TV.",details="Pareamento com código da TV e chave privada Android Keystore; certificado da TV conferido por canal independente. Sem ADB, sem Home Assistant. Acordar depende de a TV estar acessível e ter suporte; nunca presume que ligou.")
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=NumberPin,enabled=!busy, shape = MMBRControlShape)
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a TV é nossa")}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=NumberPin,enabled=!busy, shape = MMBRControlShape)
+    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a TV é nossa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     MMBROptionGrid(listOf(0,1,2,3,4)) { action ->
         when(action) {
-            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Ligar o aplicativo à TV")} }
-            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Ver se está ligada")} }
-            2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desligar a TV")} }
-            3 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Acordar a TV")} }
-            4 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Esquecer esta TV")} }
+            0 -> { Button(enabled=!busy&&consent&&pin.length==6,onClick={run(null)}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ligar o aplicativo à TV")} }
+            1 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.READ)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ver se está ligada")} }
+            2 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.SLEEP)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Desligar a TV")} }
+            3 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(AtvAction.WAKE)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Acordar a TV")} }
+            4 -> { OutlinedButton(enabled=!busy&&consent&&pin.length==6,onClick={run(null,true)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Esquecer esta TV")} }
             else -> Unit
         }
     }
     pending?.let{d->
         OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'||c in 'a'..'f'||c in 'A'..'F'}.take(6)},label={Text("Código que apareceu na TV")},modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-        Button(enabled=code.length==6,onClick={d.complete(code);code=""}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Confirmar código")}
+        Button(enabled=code.length==6,onClick={d.complete(code);code=""}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Confirmar código")}
     }
     TextButton(onClick={onStopAll();checking=true},modifier=Modifier.heightIn(min=48.dp)){Text("Só conferir a conexão")}
     }}
     }
-    if(busy)OutlinedButton(onClick={cancel();status="Cancelado."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+    if(busy)OutlinedButton(onClick={cancel();status="Cancelado."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||pending!=null)
 }

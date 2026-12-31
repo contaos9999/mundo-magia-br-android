@@ -19,10 +19,12 @@ import br.com.mundomagia.domain.*
     movements: @Composable () -> Unit,
 ) {
     var spells by rememberSaveable(profile.id) { mutableStateOf(false) }
+    // With a large letter the longer name gets more room, so its number stays on the same line.
+    val largeLetter = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
         listOf(false to "1. Movimentos",true to "2. Feitiços").forEach { (level,label) ->
             FilterChip(spells==level,{if(spells!=level){onStopAll();spells=level}},label={Text(label,Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center)},
-                modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRChoiceColors())
+                modifier=Modifier.weight(if(largeLetter&&!level)1.3f else 1f).heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrChoiceColors())
         }
     }
     if(!spells){movements();return}
@@ -41,6 +43,6 @@ import br.com.mundomagia.domain.*
         MagicGuidance("Agora ouça e fale junto: "+spell.name+".",details="Falar é opcional. O aplicativo não usa o microfone e não avalia a fala.")
         if(speech!=null)Button(enabled=speech.spellAudioEnabled&&!speech.gestureConfirmationBusy,
             onClick={speech.speakSpellReference(spell)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
-            shape=MMBRControlShape,colors=MMBRPrimaryColors()) { Text("Ouvir "+spell.name) }
+            shape=MMBRControlShape,colors=mmbrPrimaryColors()) { Text("Ouvir "+spell.name) }
     }
 }

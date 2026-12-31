@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import android.os.SystemClock
 import androidx.compose.material3.*
 import androidx.compose.foundation.layout.*
@@ -149,7 +150,7 @@ import java.util.UUID
             })}
         }else{
             MagicGuidance("Seu feitiço nasceu! Chame um adulto para guardar.",details="O PIN do responsável grava o feitiço neste perfil. O efeito é só na tela: nenhum aparelho é acionado.")
-            OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},enabled=!busy,modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
+            OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},enabled=!busy,modifier=Modifier.fillMaxWidth(),singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword))
             Button(modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),enabled=!busy&&pin.length==6,onClick={
                 val pass=pin.toCharArray();pin="";busy=true
                 scope.launch{try{
@@ -168,8 +169,8 @@ import java.util.UUID
             title = { Text("Excluir " + target.name) },
             text = {
                 OutlinedTextField(pin, { pin = it.filter { c -> c in '0'..'9' }.take(6) },
-                    label = { Text("PIN responsável") }, enabled = !busy,
-                    visualTransformation = PasswordVisualTransformation())
+                    label = { Text("PIN do responsável") }, enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth())
             },
             confirmButton = {
                 TextButton(enabled = !busy && pin.length == 6, onClick = {

@@ -64,7 +64,7 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
             requesting=true
             try{permission.launch(Manifest.permission.CAMERA)}catch(_:Exception){requesting=false;message=CAMERA_OFF}
         }else{message="";launcher.launch(android.content.Intent(context,SpatialArActivity::class.java))}
-    },modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Procurar cristais")}
+    },modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Procurar cristais")}
     if(complete)MMBRSectionCard("Missão dos cristais concluída."){MagicAchievementSeal(true)}
     NoticeText(message,revision=notice.revision)
 }
@@ -108,7 +108,7 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
         MagicStepGuide("camera_magic",holdPhoneSteps)
         if(effect==null)SpatialMissionEntry(onStart,authority)
         else Button(onClick={onStart();val security=authority.securityContext();if(!currentMotion||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||!activity.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){message="A câmera não abriu. Tente de novo.";return@Button};if(allowed(security))requestedContext=security else if(activity.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED)permission.launch(Manifest.permission.CAMERA)},
-            modifier=wide,shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Abrir a câmera")}
+            modifier=wide,shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Abrir a câmera")}
     }
     if(effect!=null)if(opened){
         val controller=remember{LifecycleCameraController(activity).apply{setEnabledUseCases(0)}}
@@ -122,8 +122,8 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
             AndroidView(factory={ctx->PreviewView(ctx).apply{implementationMode=PreviewView.ImplementationMode.COMPATIBLE;this.controller=controller}},modifier=Modifier.fillMaxSize())
             Canvas(Modifier.fillMaxSize()){effectDrawing(effect,center,size.minDimension*.34f,phase.value)}
         }
-        Button(onClick={requestedContext=null},modifier=wide,shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Fechar a câmera")}
+        Button(onClick={requestedContext=null},modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Fechar a câmera")}
     }
-    OutlinedButton(onClick={requestedContext=null;message="";choice=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Escolher outra magia")}
+    OutlinedButton(onClick={requestedContext=null;message="";choice=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Escolher outra magia")}
     NoticeText(message,revision=messageNotice.revision,persistent=false)
 }

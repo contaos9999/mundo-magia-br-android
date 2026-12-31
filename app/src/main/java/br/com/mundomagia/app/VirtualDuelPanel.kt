@@ -45,7 +45,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         while(game===current){
             if(!current.isAuthorized(authority,gameContext)){
                 current.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null
-                message="Sessão encerrada pela autoridade central. Resultados já registrados permanecem locais.";break
+                message="O duelo parou. O que já foi guardado continua aqui.";break
             }
             kotlinx.coroutines.delay(100)
         }
@@ -68,7 +68,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
     val two=opponent!="virtual-bot"
     if(two&&(askingPin||!arena))OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),
         keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),enabled=!starting,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    if(arena&&two&&!askingPin)Button(enabled=choosing,onClick={askingPin=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar")}
+    if(arena&&two&&!askingPin)Button(enabled=choosing,onClick={askingPin=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Continuar")}
     else Button(enabled=enabled&&!saving&&!starting&&game==null&&(opponent=="virtual-bot"||pin.length==6),onClick={
         val selected=opponent;val pass=pin.toCharArray();pin="";starting=true
         onStart();val security=authority.securityContext();val expected=security.generation;session=expected
@@ -79,16 +79,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                 if(authorized&&epoch!=expected)kotlinx.coroutines.withTimeoutOrNull(1000){snapshotFlow{epoch}.first{it==expected}}
                 if(!authorized||session!=expected||epoch!=expected){session=null;message="Duelo não autorizado.";return@launch}
                 val g=VirtualDuel.authorized(UUID.randomUUID().toString(),profile.id,selected,SystemClock.elapsedRealtime(),authority,security)
-                    ?:run{session=null;message="Contexto de segurança recusado.";return@launch}
+                    ?:run{session=null;message="Não deu para começar. Tente de novo.";return@launch}
                 gameContext=security
                 game=g;state=g.state;handoff=if(selected=="virtual-bot")null else LocalDuelHandoff(g.matchId);acceptedTurn=null;cues=emptyList();askingPin=false
                 mediaCursor=OpenCasterDuelMediaCursor().also{mediaCue=it.start()}
                 message=""
-            }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Autorização indisponível."}
+            }catch(e:CancellationException){throw e}catch(_:Exception){session=null;message="Não deu para conferir o PIN. Tente de novo."}
             finally{pass.fill('\u0000');starting=false}
         }
-    }, modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Iniciar duelo")}
-    if(arena)OutlinedButton(enabled=choosing,onClick={pin="";if(askingPin)askingPin=false else onLeaveArena()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar um passo")}
+    }, modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Iniciar duelo")}
+    if(arena)OutlinedButton(enabled=choosing,onClick={pin="";if(askingPin)askingPin=false else onLeaveArena()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar um passo")}
     }
     state?.let{s->
         val turnName=name(if(s.turn%2==0)s.first.id else s.second.id)
@@ -113,7 +113,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
                     if(accepted)mediaCue=mediaCursor?.round(g.state.turn,duelMediaEvent(m),g.state.outcome!=null)
                     return accepted
                 }
-                if(!send(move)){message="Turno recusado ou sessão expirada"}else{
+                if(!send(move)){message="Essa jogada não valeu. Tente de novo."}else{
                     if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove())
                     state=g.state;cues=played.toList()
                     message=when(g.state.outcome){DuelOutcome.FIRST_WINS->name(g.state.first.id)+" venceu";DuelOutcome.SECOND_WINS->name(g.state.second.id)+" venceu";DuelOutcome.DRAW->"Empate";null->""}
@@ -129,8 +129,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
         }
     }
     fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;pin="";cues=emptyList();askingPin=false}
-    if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Duelar de novo")}
-    else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Encerrar duelo")}
+    if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Duelar de novo")}
+    else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Encerrar duelo")}
     NoticeText(message,revision=messageNotice.revision)
     OpenCasterDuelFeedback(mediaCue,gameContext,authority,motionAllowed,stillAllowed={
         session==epoch&&game?.isAuthorized(authority,gameContext)==true

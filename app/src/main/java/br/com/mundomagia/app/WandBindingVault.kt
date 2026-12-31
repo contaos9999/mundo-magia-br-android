@@ -46,12 +46,12 @@ internal class WandBindingVault(context:Context,namespace:String="wand_binding_p
         if(old!=null)return@synchronized old.takeIf{it.profileId==profile&&active()}
         if(rows.size>=100||rows.values.any{it.profileId==profile}||!active())return@synchronized null
         val next=WandBinding(profile,UUID.randomUUID().toString())
-        if(prefs.edit().putString(id,next.profileId+"|"+next.modelScope).commit())next else null
+        if(prefs.saved{putString(id,next.profileId+"|"+next.modelScope)})next else null
     }
     fun revoke(profile:String,verified:Boolean,active:()->Boolean):Boolean=synchronized(lock){
         if(!verified||!active())return@synchronized false
         val row=entries().entries.singleOrNull{it.value.profileId==profile}?:return@synchronized false
-        active()&&prefs.edit().remove(row.key).commit()
+        active()&&prefs.saved{remove(row.key)}
     }
     companion object{private val lock=Any()}
 }

@@ -52,6 +52,8 @@ internal fun validProfileHouse(id:String)=id.isEmpty()||houseOptions.any{it.id==
 }
 
 
+/** The original crests exist only in the complete private package, so this build cannot name them at compile time. */
+@android.annotation.SuppressLint("DiscouragedApi")
 @androidx.compose.runtime.Composable
 internal fun restorationHousePainter(
     name: String

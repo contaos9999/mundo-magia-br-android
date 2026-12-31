@@ -103,7 +103,7 @@ jobs:
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - run: python3 scripts/test_security_osv.py
       - run: bash scripts/run_gradle_checked.sh -I scripts/security_inventory.init.gradle mmbSecurityInventory --no-daemon
       - run: python3 scripts/security_osv.py security-inventory.json security-osv.json
@@ -200,7 +200,7 @@ jobs:
       - uses: android-actions/setup-android@v4.0.3
         if: matrix.mode == 'manual'
       - if: matrix.mode == 'manual'
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - name: Recover exact canonical PIN native artifact for Java/Kotlin build
         if: matrix.mode == 'manual'
         env:

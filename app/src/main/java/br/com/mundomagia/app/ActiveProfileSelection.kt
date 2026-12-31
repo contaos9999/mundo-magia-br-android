@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.core.content.edit
 import android.content.Context
 import android.content.SharedPreferences
 import java.util.UUID
@@ -19,7 +20,7 @@ internal class ActiveProfileSelection(private val preferences:SharedPreferences,
 
     fun save(id:String?) {
         require(id==null||valid(id))
-        preferences.edit().apply{putBoolean("selection_explicit",true);if(id==null)remove(KEY)else putString(KEY,id)}.apply()
+        preferences.edit{putBoolean("selection_explicit",true);if(id==null)remove(KEY)else putString(KEY,id)}
     }
 
     private fun valid(id:String)=runCatching{UUID.fromString(id).toString()==id}.getOrDefault(false)

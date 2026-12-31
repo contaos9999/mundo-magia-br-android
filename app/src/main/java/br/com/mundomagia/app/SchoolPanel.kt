@@ -103,7 +103,7 @@ private val schoolSteps = listOf(
     }
     MagicProgressTrack("Lições concluídas: "+completed.size+"/28",completed.size,28)
     if(next==null){MagicAchievementSeal(true);MagicGuidance("Você visitou o castelo todo! Toque em um lugar para ver de novo.")}
-    else Button(onClick={onOpen(next.id)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Ir para: "+next.title,textAlign=TextAlign.Center)}
+    else Button(onClick={onOpen(next.id)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Ir para: "+next.title,textAlign=TextAlign.Center)}
     (1..7).forEach{year->CastleFloor(year,completed,next?.id,onOpen)}
     MagicGuidance("Cada lugar ajuda a Aurora a crescer.",details="Sete anos, 28 lições. Os créditos já ganhos continuam valendo e nada aqui usa varinha, rede ou aparelhos da casa."+
         (study?.let{" Atividades concluídas no perfil: ${it.trainingCompleted} treinos, ${it.gamesCompleted} jogos e ${it.medals.size} conquistas."}?:"")+
@@ -115,6 +115,7 @@ private val schoolSteps = listOf(
     val reached=lessons.any{it.id in completed||SchoolBook.open(it,completed)}
     val shape=RoundedCornerShape(topStart=4.dp,topEnd=4.dp,bottomStart=16.dp,bottomEnd=16.dp)
     val medals=remember{mutableStateMapOf<Int,Offset>()}
+    val feet=remember{mutableStateMapOf<Int,Float>()}
     var floor by remember{mutableStateOf<LayoutCoordinates?>(null)}
     Column(Modifier.fillMaxWidth()){
         // The battlements make each year look like one storey of the tower.
@@ -133,10 +134,10 @@ private val schoolSteps = listOf(
                     while(x<size.width){drawLine(Color.White.copy(alpha=.05f),Offset(x,y-row),Offset(x,y),1.dp.toPx());x+=60.dp.toPx()}
                     y+=row;odd=!odd
                 }
-                // Going down a row, the path starts past the name written under the place.
+                // Going down a row, the path starts under the longest name of that row, whatever the letter size.
                 if(reached)for(i in 0 until lessons.lastIndex){
                     val a=medals[i];val b=medals[i+1]
-                    if(a!=null&&b!=null)drawLine(if(lessons[i].id in completed)Color(0xFFFFD27E) else Color(0xFF7C88AF),if(a.y==b.y)a else a+(b-a)*.4f,b,4.dp.toPx(),StrokeCap.Round,PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(),9.dp.toPx())))
+                    if(a!=null&&b!=null)drawLine(if(lessons[i].id in completed)Color(0xFFFFD27E) else Color(0xFF7C88AF),if(a.y==b.y)a else Offset(a.x,lessons.indices.filter{medals[it]?.y==a.y}.maxOf{feet[it]?:a.y}),b,4.dp.toPx(),StrokeCap.Round,PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(),9.dp.toPx())))
                 }
             }.padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             AccessibleSectionTitle("Ano $year",large=false)
@@ -151,7 +152,12 @@ private val schoolSteps = listOf(
                 Row(Modifier.fillMaxWidth()){
                     pair.forEach{(i,lesson)->
                         Box(Modifier.weight(1f),contentAlignment=Alignment.TopCenter){
-                            CastlePlace(lesson,lesson.id in completed,SchoolBook.open(lesson,completed),lesson.id==next,{medal->
+                            CastlePlace(lesson,lesson.id in completed,SchoolBook.open(lesson,completed),lesson.id==next,{place->
+                                floor?.takeIf{it.isAttached&&place.isAttached}?.let{parent->
+                                    val foot=parent.localPositionOf(place,Offset(0f,place.size.height.toFloat())).y
+                                    if(feet[i]!=foot)feet[i]=foot
+                                }
+                            },{medal->
                                 floor?.takeIf{it.isAttached&&medal.isAttached}?.let{parent->
                                     val at=parent.localPositionOf(medal,Offset(medal.size.width/2f,medal.size.height/2f))
                                     if(medals[i]!=at)medals[i]=at
@@ -166,9 +172,9 @@ private val schoolSteps = listOf(
     }
 }
 
-@Composable private fun CastlePlace(lesson:SchoolLesson,done:Boolean,open:Boolean,next:Boolean,onPlaced:(LayoutCoordinates)->Unit,onClick:()->Unit){
+@Composable private fun CastlePlace(lesson:SchoolLesson,done:Boolean,open:Boolean,next:Boolean,onFoot:(LayoutCoordinates)->Unit,onPlaced:(LayoutCoordinates)->Unit,onClick:()->Unit){
     val glow=scenePhase(next&&LocalMagicMotion.current,1_400,androidx.compose.animation.core.RepeatMode.Reverse,still=.8f)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+    Column(Modifier.fillMaxWidth().onGloballyPositioned(onFoot).clip(RoundedCornerShape(16.dp))
         .clickable(enabled=done||open,role=Role.Button,onClickLabel=if(done)"Ver de novo" else "Entrar",onClick=onClick).padding(6.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
         Box(Modifier.size(92.dp).onGloballyPositioned(onPlaced),contentAlignment=Alignment.Center){
@@ -206,7 +212,7 @@ private val schoolSteps = listOf(
         StoryText(lesson.story)
         AnswerCard(lesson.options[lesson.answer],true,true){}
         tip?.let{StoryText(it,lesson.title+". "+lesson.options[lesson.answer]+". "+it)}
-        if(won&&next!=null)Button(onClick={onOpen(next.id)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Próximo lugar")}
+        if(won&&next!=null)Button(onClick={onOpen(next.id)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Próximo lugar")}
     }else{
         StoryText(lesson.story)
         StoryText(lesson.question,lesson.question+". "+lesson.options.joinToString(". "))
@@ -220,7 +226,7 @@ private val schoolSteps = listOf(
             else TextButton(onClick={help=true;if(canRead)read(tip)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Pedir uma dica ao professor")}
         }
     }
-    OutlinedButton(onClick={onOpen(null)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar ao mapa")}
+    OutlinedButton(onClick={onOpen(null)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar ao mapa")}
 }
 
 @Composable private fun AnswerCard(text:String,enabled:Boolean,right:Boolean,onClick:()->Unit){

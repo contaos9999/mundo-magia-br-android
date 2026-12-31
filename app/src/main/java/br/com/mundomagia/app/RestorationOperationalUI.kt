@@ -17,11 +17,11 @@ internal val MMBRControlShape = RoundedCornerShape(12.dp)
 private val MMBRGold = Color(0xFFB89A58)
 private val MMBRInk = Color(0xFF071426)
 
-@Composable internal fun MMBRPrimaryColors() = ButtonDefaults.buttonColors(
+@Composable internal fun mmbrPrimaryColors() = ButtonDefaults.buttonColors(
     containerColor = MMBRGold, contentColor = MMBRInk)
-@Composable internal fun MMBRSecondaryColors() = ButtonDefaults.outlinedButtonColors(
+@Composable internal fun mmbrSecondaryColors() = ButtonDefaults.outlinedButtonColors(
     contentColor = Color(0xFFF2D89D))
-@Composable internal fun MMBRChoiceColors() = FilterChipDefaults.filterChipColors(
+@Composable internal fun mmbrChoiceColors() = FilterChipDefaults.filterChipColors(
     containerColor = Color(0xFF101F38), labelColor = Color.White,
     selectedContainerColor = Color(0xFF59471F), selectedLabelColor = Color(0xFFFFE3A3))
 
@@ -29,7 +29,7 @@ private val MMBRInk = Color(0xFF071426)
 internal val LocalFrameDepth=compositionLocalOf{0}
 
 /** Non-clickable surface: its original controls retain their semantics and authorization. */
-@Composable internal fun MMBRSectionCard(title:String?=null, modifier:Modifier=Modifier, content:@Composable ()->Unit) {
+@Composable internal fun MMBRSectionCard(title:String?, modifier:Modifier=Modifier, content:@Composable ()->Unit) {
     val depth=LocalFrameDepth.current
     CompositionLocalProvider(LocalFrameDepth provides depth+1) {
         Surface(modifier.fillMaxWidth(),shape=MMBRControlShape,color=if(depth==0)Color(0xFF101F38) else Color(0x66182943),

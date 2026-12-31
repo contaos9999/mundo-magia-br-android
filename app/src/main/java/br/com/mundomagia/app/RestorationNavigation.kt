@@ -160,13 +160,22 @@ internal fun RestorationNavigation(
 
                 } else {
 
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (item.active)
-                            Color.White
-                        else Color.White.copy(alpha = .5f),
-                    )
+                    // Four labels share the width: beyond this size the words would be cut. The screen reader always has the whole name.
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                            density.density, density.fontScale.coerceAtMost(1.2f)),
+                    ) {
+                        Text(
+                            text = item.label,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = if (item.active)
+                                Color.White
+                            else Color.White.copy(alpha = .5f),
+                        )
+                    }
                 }
             }
         }

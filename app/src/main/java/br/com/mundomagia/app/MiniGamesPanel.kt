@@ -102,11 +102,11 @@ private val gameSteps=listOf(
     if(state.finished){
         StoryScene(AdventurePicture.MEDAL)
         GestureHint("Você ganhou o troféu!")
-        Button(onClick={onStart();begin(MiniGame.replay(playing,kotlin.random.Random.Default),true)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Jogar de novo")}
+        Button(onClick={onStart();begin(MiniGame.replay(playing,kotlin.random.Random.Default),true)},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Jogar de novo")}
         MagicGuidance("Jogando de novo, as perguntas mudam.",details="O troféu e as rodadas já guardadas não mudam. As novas rodadas são só para brincar e não entram no progresso.")
     }else if(state.paused){
         MagicGuidance("O jogo está descansando.")
-        Button(enabled=!busy,onClick={onStart();if(allowed(authority.securityContext())){game.pause(false);persist(playing,null)}},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Continuar o jogo")}
+        Button(enabled=!busy,onClick={onStart();if(allowed(authority.securityContext())){game.pause(false);persist(playing,null)}},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Continuar o jogo")}
     }else{
         val memory=playing==MiniGameKind.MEMORY
         val options=if(memory)MiniGame.spells else game.sequence().sorted()
@@ -123,7 +123,7 @@ private val gameSteps=listOf(
         GestureHint(hint)
         if(memory){
             RuneBoard(game.sequence(),reveal,replay to state.round,entered,!busy,{reveal=false;game.resetInput();entered=0;hint=null}){onStart();submit(it,authority.securityContext())}
-            if(!reveal)OutlinedButton(enabled=!busy,onClick={onStart();game.resetInput();entered=0;hint=null;reveal=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Ver as luzes de novo")}
+            if(!reveal)OutlinedButton(enabled=!busy,onClick={onStart();game.resetInput();entered=0;hint=null;reveal=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Ver as luzes de novo")}
         }else{
             StoryScene(spellPictures.getValue(game.sequence().first()),whole=if(game.sequence().first()=="nox")1f else 0f)
             StoryText(game.question())
@@ -133,7 +133,7 @@ private val gameSteps=listOf(
         if(!memory||!reveal)VirtualSpellInputPanel(profile.id,playing.name+":"+state.round+":"+replay,options.toSet(),gestureEnabled&&!busy,stopEpoch,onStart,minimum,authority,speech,::submit)
         if(!replay)TextButton(enabled=!busy,onClick={onStart();if(allowed(authority.securityContext())){game.pause(true);persist(playing,null)}},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Pausar")}
     }
-    OutlinedButton(onClick={onStart();kind=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Ver todos os jogos")}
+    OutlinedButton(onClick={onStart();kind=null},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Ver todos os jogos")}
 }
 
 /** Six stones. They light in order, then wait for the same order. */
@@ -166,7 +166,7 @@ private val gameSteps=listOf(
     Row(Modifier.fillMaxWidth().height(28.dp).clearAndSetSemantics{},horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
         repeat(sequence.size){i->Canvas(Modifier.padding(horizontal=6.dp).size(20.dp)){if(i<entered)star(center,size.minDimension*.5f) else drawCircle(Color(0xFF4A5A75),size.minDimension*.25f)}}
     }
-    if(showing&&over)Button(onClick=onMyTurn,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Agora é a minha vez")}
+    if(showing&&over)Button(onClick=onMyTurn,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Agora é a minha vez")}
 }
 
 @Composable private fun RuneStone(id:String,lit:Boolean,enabled:Boolean,onClick:()->Unit){

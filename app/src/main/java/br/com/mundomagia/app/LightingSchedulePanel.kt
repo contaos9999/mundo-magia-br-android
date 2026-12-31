@@ -38,7 +38,7 @@ import kotlinx.coroutines.*
                 AccessibleSectionTitle("Qual cena?",large=false)
                 if(scenes.isEmpty()){
                     MagicGuidance("Primeiro crie uma cena com uma luz só.")
-                    Button(onClick=onScenes,modifier=wide,shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Ir para Cenas mágicas")}
+                    Button(onClick=onScenes,modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Ir para Cenas mágicas")}
                 }
                 PictureGrid(scenes) { s ->
                     PictureCard(s.name,{selected=s;token="";fingerprint=""},!busy,highlighted=selected==s,chosen=selected==s){SceneStepsPicture(s.steps)}
@@ -48,7 +48,7 @@ import kotlinx.coroutines.*
             3->{
                 AccessibleSectionTitle("Em quais dias?",large=false)
                 MMBROptionGrid((1..7).toList()) { i ->
-                    FilterChip(selected=i in days,enabled=!busy,onClick={days=if(i in days)days-i else days+i},label={Text(labels[i-1])}, shape = MMBRControlShape, colors = MMBRChoiceColors())
+                    FilterChip(selected=i in days,enabled=!busy,onClick={days=if(i in days)days-i else days+i},label={Text(labels[i-1])}, shape = MMBRControlShape, colors = mmbrChoiceColors())
                 }
             }
             else->{
@@ -57,8 +57,8 @@ import kotlinx.coroutines.*
                 MagicGuidance("Chame um adulto para terminar.")
                 OutlinedTextField(token,{token=it.take(2048)},label={Text("Chave da casa (fica cifrada)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
                 if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
-                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=NumberPin, shape = MMBRControlShape)
-                Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected},modifier=wide, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Marcar o horário")}
+                OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(),keyboardOptions=NumberPin, shape = MMBRControlShape)
+                Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected},modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Marcar o horário")}
             }
         }
     }
@@ -81,8 +81,8 @@ import kotlinx.coroutines.*
             if(authority.generation()==generation)status=if(ok)"Horário marcado! Nada muda agora." else "O horário não foi marcado. Confira o PIN."
             situation=vault.status()
         }catch(e:CancellationException){throw e}catch(_:Exception){status="Programação não confirmada."}finally{authority.revoke(grant);active.set(false);pass.fill('\u0000');secret.fill('\u0000');busy=false}}
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar com PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
-    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();"Horário cancelado. Um pedido já enviado ainda pode acontecer."}.getOrDefault("Não sei se o horário foi cancelado. Use o botão vermelho.");situation=vault.status()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar o horário marcado")}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Liberar com o PIN")}},dismissButton={TextButton(onClick={ask=null}){Text("Cancelar")}})}
+    OutlinedButton(onClick={active.set(false);ask=null;pin="";token="";status=runCatching{vault.revoke();"Horário cancelado. Um pedido já enviado ainda pode acontecer."}.getOrDefault("Não sei se o horário foi cancelado. Use o botão vermelho.");situation=vault.status()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar o horário marcado")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }
 private const val SCHEDULE_PAGES=4
@@ -91,7 +91,7 @@ private val labels=listOf("Segunda","Terça","Quarta","Quinta","Sexta","Sábado"
 /** The vault keeps its exact record; the screen says the same in plain words. An unknown record is shown as it is. */
 internal fun scheduleWords(status:String)=when{
     status=="Nenhuma programação."->"Nenhum horário marcado."
-    status.startsWith("Programação revogada")->"Nenhum horário marcado. O último foi cancelado; um pedido já enviado ainda podia acontecer."
+    status.startsWith("Programação revogada")->"Nenhum horário marcado. Se havia algum, foi cancelado, mas a luz ainda pode mudar uma vez."
     status.startsWith("Autorização ativa")->"Tem um horário marcado. Vale por até sete dias."
     status.startsWith("Registro pendente")||status.startsWith("Registro incompleto")||status.startsWith("Programação não confirmada")->"O horário não ficou marcado. Marque de novo."
     status.startsWith("Ocorrência reservada")->"Chegou a hora! Olhe se a luz mudou."

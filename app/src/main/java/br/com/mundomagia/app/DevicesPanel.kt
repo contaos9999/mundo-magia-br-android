@@ -94,7 +94,7 @@ internal fun NearbyDevicesList(devices: List<BleLab.Peripheral>, enabled: Boolea
     if (open) Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
         others.forEach { device ->
             OutlinedButton(onClick = { onChoose(device) }, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text(device.label) }
+                shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text(device.label) }
         }
     }
 }
@@ -123,20 +123,20 @@ internal fun DevicesPanel(lab: BleLab, vault: ParentPinVault, stopEpoch: Int, sp
     if (kind == null) {
         MagicStepGuide("find_wand", findWandSteps)
         Button(enabled = !lab.scanning && !lab.connecting, onClick = { if (lab.hasPermissions()) lab.scan() else requestBluetooth() },
-            modifier = wide, shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text(if (lab.scanning) "Procurando..." else "Procurar minha varinha") }
+            modifier = wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text(if (lab.scanning) "Procurando..." else "Procurar minha varinha") }
         if (lab.state != "Desconectado") MagicGuidance(lab.state)
         val looked = !lab.scanning && lab.devices.isNotEmpty() && lab.devices.none { it.kind != NearbyKind.OTHER }
         if (looked) MagicGuidance("Não achei a sua varinha. Chegue mais perto e procure de novo.",
             details = "A varinha se apresenta com um nome que começa com MCW e a caixa com MCB. Se ela estiver ligada a outro celular, desconecte de lá primeiro. Um aparelho sem nome também pode ser ela: veja em Outros aparelhos.")
         NearbyDevicesList(lab.devices, !lab.connecting, lab::connect)
-        if (lab.canReconnect) OutlinedButton(enabled = !lab.connecting, onClick = lab::reconnect, modifier = wide, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Conectar de novo") }
+        if (lab.canReconnect) OutlinedButton(enabled = !lab.connecting, onClick = lab::reconnect, modifier = wide, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Conectar de novo") }
         if (lab.scanning || lab.connecting || lab.canReconnect) TextButton(onClick = lab::requestDisconnect, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancelar") }
         return
     }
     DeviceNow(lab, kind)
     CasterPanel(lab.caster, vault, stopEpoch, speech)
     DeviceRecord(lab.diagnostics, lab.inventory, lab.linkRssi, lab.caster.firmware)
-    OutlinedButton(onClick = lab::requestDisconnect, modifier = wide, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Desconectar") }
+    OutlinedButton(onClick = lab::requestDisconnect, modifier = wide, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Desconectar") }
 }
 
 /** Who is connected, its battery and its signal, measured again while the page is open. */
@@ -144,7 +144,7 @@ internal fun DevicesPanel(lab: BleLab, vault: ParentPinVault, stopEpoch: Int, sp
 private fun DeviceNow(lab: BleLab, kind: CasterKind) {
     LaunchedEffect(lab, lab.caster.connectionToken) { while (true) { lab.measureSignal(); delay(5_000) } }
     val near = if (kind == CasterKind.WAND) NearbyKind.WAND else NearbyKind.BOX
-    MMBRSectionCard {
+    MMBRSectionCard(null) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
             DevicePicture(near, Modifier.size(120.dp))
             Text(if (kind == CasterKind.WAND) "Sua varinha está conectada" else "Sua caixa está conectada", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -171,7 +171,7 @@ internal fun DeviceStatePanel(lab: BleLab, onConnect: () -> Unit) {
         Box(Modifier.weight(1f)) { BatteryPicture(last?.battery) }
         Box(Modifier.weight(1f)) { SignalPicture(last?.rssi) }
     }
-    Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = MMBRPrimaryColors()) { Text("Conectar a varinha") }
+    Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Conectar a varinha") }
     if (last != null) DeviceRecord(last.diagnostics, last.inventory, last.rssi, last.firmware)
 }
 
@@ -189,5 +189,5 @@ private fun DeviceRecord(diagnostics: CasterConnectionDiagnostics, inventory: Li
 internal fun AdultTools(title: String, content: @Composable () -> Unit) {
     var open by rememberSaveable(title) { mutableStateOf(false) }
     TextButton(onClick = { open = !open }, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (open) "$title  −" else "$title  +", color = Color(0xFFE7C77F)) }
-    if (open) MMBRSectionCard(content = content)
+    if (open) MMBRSectionCard(null, content = content)
 }

@@ -59,12 +59,12 @@ class CatalogueLumosJourneyTest {
                 }
             }
             compose.runOnIdle{speech.applyPreferences(LocalPreferences(sound=false))}
-            click("Iniciar prática do feitiço")
+            click("Começar")
             journey.stroke(up=false,description="Área de treino simulado. Gesto cima",requireFocusedWindow=true)
             compose.onNodeWithText("Quase! Suba o dedo bem retinho.").assertExists()
             assertEquals(0,count())
             journey.stroke(up=true,description="Área de treino simulado. Gesto cima",requireFocusedWindow=true)
-            journey.acknowledge("Sequência virtual concluída. Progresso registrado. Nenhum efeito físico.")
+            journey.acknowledge("Você conseguiu! Treino guardado.")
             val rows=runBlocking{db.dao().allAttempts()}
             assertEquals(1,rows.size)
             assertEquals(first.id,rows.single().profileId)
@@ -82,12 +82,12 @@ class CatalogueLumosJourneyTest {
             journey.awaitActivityFocus()
             val alternative=compose.onNodeWithText("Alternativa por botões (sem reconhecimento)")
             alternative.performScrollTo().assertIsEnabled().performClick().assertIsSelected()
-            val start=compose.onNodeWithText("Iniciar prática do feitiço")
+            val start=compose.onNodeWithText("Começar")
             // A successful gesture publishes an optional visual even with sound
             // muted. This isolated panel has no visual host; allow its real
             // 15-second safety timeout to clear before the next practice.
             compose.waitUntil(22000){
-                runCatching{compose.onAllNodes(hasText("Iniciar prática do feitiço") and isEnabled()).fetchSemanticsNodes().size==1}.getOrDefault(false)
+                runCatching{compose.onAllNodes(hasText("Começar") and isEnabled()).fetchSemanticsNodes().size==1}.getOrDefault(false)
             }
             start.performScrollTo().assertIsEnabled().performClick()
             compose.waitUntil(10000){
@@ -136,7 +136,7 @@ class CatalogueLumosJourneyTest {
             compose.runOnIdle{speech.applyPreferences(LocalPreferences(sound=false,reducedMotion=true))}
             compose.onNodeWithText("Ouvir instruções do Aprendiz").performScrollTo().assertIsNotEnabled()
             compose.onNodeWithText("Alternativa por botões (sem reconhecimento)").performScrollTo().assertHasClickAction().performClick()
-            click("Iniciar prática do feitiço")
+            click("Começar")
             compose.onNodeWithText("Próxima etapa: cima").performScrollTo().assertIsDisplayed()
             click("Escolher cima")
             compose.onNodeWithText("Revisão por botões concluída. Nenhum reconhecimento de gesto nem efeito físico.").performScrollTo().assertIsDisplayed()

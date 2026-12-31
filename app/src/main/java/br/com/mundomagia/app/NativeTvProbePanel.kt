@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicReference
     else->{
     AccessibleSectionTitle(if(brand==NativeTvBrand.SAMSUNG)"O que você quer fazer?" else "Conferir a conexão",large=false)
     MagicGuidance("Chame um adulto para o PIN.",details="Conversa direta com a TV, sem Home Assistant. Samsung: leitura de estado e desligamento experimental com chave já autorizada. LG e TV com Google: aqui só a conexão segura é conferida, sem comando.")
-    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=NumberPin,enabled=!busy, shape = MMBRControlShape)
+    OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),keyboardOptions=NumberPin,enabled=!busy, shape = MMBRControlShape)
     Button(enabled=!busy&&pin.length==6,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),onClick={
         val target=NativeTvEndpoint.parse(brand,ip,fingerprint)?:run{status="Confira o número da TV e o código dela.";return@Button}
                 val trust=PinnedTvTrust.parse(target,certificatePem)?:run{status="O documento da TV não combinou. Nada foi enviado.";return@Button}
@@ -44,11 +44,11 @@ import java.util.concurrent.atomic.AtomicReference
             val result=withContext(Dispatchers.IO){NativeTvProbe.probeAuthorized(target,trust,authority,issued,security){active.get()}}
             if(active.get()&&authority.generation()==generation)status=when(result){NativeTvObservation.ON->"A TV diz que está ligada.";NativeTvObservation.OFF->"A TV diz que está desligada.";NativeTvObservation.STANDBY->"A TV diz que está descansando.";NativeTvObservation.TLS_ONLY->"É a nossa TV. Isto ainda não comprova o controle.";NativeTvObservation.UNKNOWN->"A TV respondeu, mas não disse como está.";NativeTvObservation.UNAVAILABLE->"A TV não respondeu ou o PIN não foi aceito."}
         }catch(e:CancellationException){throw e}catch(_:Exception){status="A TV não confirmou."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');active.set(false);busy=false}}
-    }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(brand==NativeTvBrand.SAMSUNG)"Ver se está ligada" else "Conferir a conexão")}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text(if(brand==NativeTvBrand.SAMSUNG)"Ver se está ligada" else "Conferir a conexão")}
     if(brand==NativeTvBrand.SAMSUNG){
         MagicGuidance("Para desligar, a TV pede uma chave.",details="Samsung: desligamento direto experimental por token previamente autorizado; não usa alternância de energia. Sem wake ou pareamento neste incremento.")
         OutlinedTextField(pairingToken,{pairingToken=it.filter{c->c in '0'..'9'}.take(64)},label={Text("Chave da TV Samsung (não fica guardada)")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-        OutlinedButton(enabled=!busy&&pairingToken.isNotBlank()&&pin.length==6,onClick={confirmOff=true}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desligar a TV")}
+        OutlinedButton(enabled=!busy&&pairingToken.isNotBlank()&&pin.length==6,onClick={confirmOff=true}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Desligar a TV")}
         if(confirmOff)MagicConfirmDialog(onDismissRequest={confirmOff=false},title={Text("Desligar a nossa TV?")},text={Text("Alguém pode estar assistindo. O pedido é enviado uma vez só; olhe a TV para confirmar.")},
             confirmButton={Button(onClick={
                 confirmOff=false
@@ -68,10 +68,10 @@ import java.util.concurrent.atomic.AtomicReference
                         watchRevocation={cancel->authority.watchForContext(issued,access,bound,security,cancel)})}
                     if(active.get()&&authority.generation()==generation)status=when(result){SamsungCommandResult.BLOCKED->"O pedido foi bloqueado.";SamsungCommandResult.NOT_SENT->"O pedido não foi enviado.";SamsungCommandResult.SENT_UNCONFIRMED->"Não sei se funcionou. Olhe a TV.";SamsungCommandResult.OFF_REPORTED->"A TV diz que desligou. Olhe para confirmar."}
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="A TV não confirmou."}finally{authority.revoke(grant);panelGrant.compareAndSet(grant,null);pass.fill('\u0000');secret.fill('\u0000');active.set(false);busy=false}}
-            }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})
+            }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Autorizar uma vez")}},dismissButton={TextButton(onClick={confirmOff=false}){Text("Cancelar")}})
     }
     }}
     }
-    if(busy)OutlinedButton(onClick={active.set(false);authority.revoke(panelGrant.getAndSet(null));pairingToken="";pin="";confirmOff=false;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Cancelar")}
+    if(busy)OutlinedButton(onClick={active.set(false);authority.revoke(panelGrant.getAndSet(null));pairingToken="";pin="";confirmOff=false;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
 }

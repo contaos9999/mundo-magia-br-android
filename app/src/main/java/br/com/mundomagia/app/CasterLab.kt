@@ -208,7 +208,7 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         centralWatch?.close();centralWatch=null;authority.revoke(grant)
     }
     private var expiry:Runnable?=null
-    var connectionToken by mutableStateOf(0L); private set
+    var connectionToken by mutableLongStateOf(0L); private set
     private fun now()=android.os.SystemClock.elapsedRealtime()
     private var port: CasterGattLink?=null
     private var pending: Runnable?=null

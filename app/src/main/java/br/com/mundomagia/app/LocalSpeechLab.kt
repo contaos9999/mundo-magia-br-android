@@ -195,10 +195,10 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private val guard=object:Runnable{
         override fun run(){
             if(!speaking)return
-            if(!live(generation)){stop();status="Contexto de áudio revogado";return}
+            if(!live(generation)){stop();status="O som parou.";return}
             spellGain?.let{initial->
                 val current=minOf(initial,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
-                if(!spellAllowed||current<=0f){finishConfirmation("Áudio individual bloqueado.");return}
+                if(!spellAllowed||current<=0f){finishConfirmation("O som está desligado.");return}
                 runCatching{player?.setVolume(current,current)}
             }
             val observation=lastSpellPlayback
@@ -235,13 +235,13 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     internal fun acquisitionIdle()=tts==null&&player==null&&timer==null&&pendingLookup==null&&spellFocus==null&&!speaking&&sessionContext==null&&confirmations.size==0&&optionalVisualCue==null
     /** A decorative sound that runs late just stops; only what the person asked to hear reports the timeout. */
     private fun deadline(token:Long,ms:Long,quiet:Boolean=false){
-        cancelTimer();val task=Runnable{if(token==generation){if(activeConfirmation&&live(token))finishConfirmation("Tempo de confirmação encerrado") else {stop();if(!quiet)status="Tempo de sessão encerrado"}}}
+        cancelTimer();val task=Runnable{if(token==generation){if(activeConfirmation&&live(token))finishConfirmation("Tempo de confirmação encerrado") else {stop();if(!quiet)status="O som parou."}}}
         timer=task;main.postDelayed(task,ms);main.removeCallbacks(guard);main.post(guard)
     }
     /** Explicit teaching playback is separate from success-event playback. */
     fun speakSpellReference(spell:SpellEntry){
         val record=CanonicalSpell62.find(spell.id)?.takeIf{it.spell==spell}?:return
-        if(gestureConfirmationBusy){confirmationNotice="Aguarde a confirmação sonora atual.";return}
+        if(gestureConfirmationBusy){confirmationNotice="Espere o som acabar.";return}
         playSpell(record,authority.securityContext(),null,null)
     }
     /** Only existing successful gesture consumers call this method, never narration or manual choice. */
@@ -279,14 +279,14 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
     private fun playSpell(record:CanonicalSpellRecord,security:SecurityContext?,issuedAt:Long?,stillLive:(()->Boolean)?){
         if(closed||!spellAllowed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
         val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
-        if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
+        if(gain<=0f){status="O som foi desligado por um adulto.";return}
         resetPlayback(preserveVisual=issuedAt!=null)
         activeConfirmation=issuedAt!=null
         sessionContext=security;spellGuard=stillLive;spellGain=gain
         val token=generation
         if(!live(token)){stop();return}
         val remaining=5000L
-        speaking=true;status="Verificando gravação individual.";deadline(token,remaining)
+        speaking=true;status="Preparando o som...";deadline(token,remaining)
         try{
             pendingLookup=spellIo.submit{
                 val file=runCatching{
@@ -297,8 +297,8 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 main.post{
                     if(token!=generation||closed)return@post
                     pendingLookup=null
-                    if(!live(token)||!spellAllowed){stop();status="Contexto de áudio revogado.";return@post}
-                    if(file==null){finishConfirmation("Gravação individual indisponível. Confira a instalação dos áudios.");return@post}
+                    if(!live(token)||!spellAllowed){stop();status="O som parou.";return@post}
+                    if(file==null){finishConfirmation("Este som não está no celular.");return@post}
                     prepareSpellFile(record,file,security,issuedAt,gain,token)
                 }
             }
@@ -327,7 +327,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 val startAudio:()->Unit = start@{
                 if(player!==audio||token!=generation||!live(token)||!spellAllowed)return@start
                 val safeGain=minOf(currentGain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
-                if(safeGain<=0f){finishConfirmation("Áudio individual bloqueado.");return@start}
+                if(safeGain<=0f){finishConfirmation("O som está desligado.");return@start}
                 try{
                     audio.setVolume(safeGain,safeGain)
                     val requestedAt=SystemClock.elapsedRealtime()
@@ -498,15 +498,15 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             audio.setOnPreparedListener{
                 if(player===audio&&live(token)&&narrationAllowed){
                     val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
-                    if(currentGain<=0f){stop();status="Áudio bloqueado pelo limite do responsável.";return@setOnPreparedListener}
+                    if(currentGain<=0f){stop();status="O som foi desligado por um adulto.";return@setOnPreparedListener}
                     audio.setVolume(currentGain,currentGain)
                     val duration=audio.duration
                     if(duration !in 100..90000){stop();status="Áudio local inválido";return@setOnPreparedListener}
                     try{audio.start();status="Narração pré-gravada offline";deadline(token,duration.toLong()+2000)}
                     catch(_:Exception){stop();status="Falha na reprodução offline"}
-                }else if(player===audio&&token==generation){stop();status="Contexto de áudio revogado"}
+                }else if(player===audio&&token==generation){stop();status="O som parou."}
             }
-            audio.setOnCompletionListener{if(player===audio&&token==generation){val authorized=live(token);val next=narrationFinished;stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado";if(authorized)next?.invoke()}}
+            audio.setOnCompletionListener{if(player===audio&&token==generation){val authorized=live(token);val next=narrationFinished;stop();status=if(authorized)"Narração encerrada" else "O som parou.";if(authorized)next?.invoke()}}
             audio.setOnErrorListener{_,_,_->if(player===audio&&token==generation){stop();status="Falha na reprodução offline"};true}
             speaking=true;status="Preparando áudio offline";audio.prepareAsync();deadline(token,5000);true
         }catch(_:Exception){val failed=player;player=null;runCatching{failed?.release()};speaking=false;false}
@@ -521,7 +521,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         stop()
         if(!narrationAllowed){status="Narração desativada. Consulte o texto.";return}
         val gain=AudioSafetyPolicy.gain(parentAudio.audioCeiling())
-        if(gain<=0f){status="Áudio bloqueado pelo limite do responsável.";return}
+        if(gain<=0f){status="O som foi desligado por um adulto.";return}
         sessionContext=security
         val token=generation;narrationFinished=finished
         if(!live(token)){stop();status="Contexto de áudio indisponível";return}
@@ -553,14 +553,14 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         try{
             engine.setOnUtteranceProgressListener(object:UtteranceProgressListener(){
                 override fun onStart(id:String?){}
-                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){val authorized=live(token)&&narrationAllowed;val next=narrationFinished;stop();status=if(authorized)"Narração encerrada" else "Contexto de áudio revogado";if(authorized)next?.invoke()}}}
+                override fun onDone(id:String?){main.post{if(token==generation&&id==utterance){val authorized=live(token)&&narrationAllowed;val next=narrationFinished;stop();status=if(authorized)"Narração encerrada" else "O som parou.";if(authorized)next?.invoke()}}}
                 @Deprecated("Android callback") override fun onError(id:String?){main.post{if(token==generation&&id==utterance){stop();status="Narração local indisponível"}}}
             })
             speaking=true;status="Narração sintética local; pronúncia não revisada"
             val currentGain=minOf(gain,AudioSafetyPolicy.gain(parentAudio.audioCeiling()))
-            if(currentGain<=0f){stop();status="Áudio bloqueado pelo limite do responsável.";return}
+            if(currentGain<=0f){stop();status="O som foi desligado por um adulto.";return}
             val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,currentGain)}
-            if(!live(token)){stop();status="Contexto de áudio revogado";return}
+            if(!live(token)){stop();status="O som parou.";return}
             if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,params,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
         }catch(_:Exception){stop();status="Falha na narração local"}
     }

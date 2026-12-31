@@ -81,13 +81,13 @@ class ParentPinSetupTest{
             compose.onNodeWithText("Criar PIN").assertIsNotEnabled()
             compose.onNodeWithText("Confirmar PIN").performTextInput("123456")
             compose.onNodeWithText("Criar PIN").assertIsEnabled().performClick()
-            GestureGameJourneySupport(compose).acknowledge("PIN criado. Digite novamente para autorizar a conexão.")
-            compose.waitUntil(15000){compose.onAllNodesWithText("Autorizar com PIN").fetchSemanticsNodes().isNotEmpty()}
+            GestureGameJourneySupport(compose).acknowledge("PIN criado. Digite de novo para liberar.")
+            compose.waitUntil(15000){compose.onAllNodesWithText("Liberar com o PIN").fetchSemanticsNodes().isNotEmpty()}
             compose.onNodeWithText("Confirmar PIN").assertDoesNotExist()
-            compose.onNodeWithText("Autorizar com PIN").assertIsNotEnabled()
+            compose.onNodeWithText("Liberar com o PIN").assertIsNotEnabled()
             compose.onNodeWithText("PIN do responsável",substring=false).performTextInput("123456")
-            compose.onNodeWithText("Autorizar com PIN").assertIsEnabled().performClick()
-            GestureGameJourneySupport(compose).acknowledge("PIN válido, mas a conexão mudou ou está ausente.")
+            compose.onNodeWithText("Liberar com o PIN").assertIsEnabled().performClick()
+            GestureGameJourneySupport(compose).acknowledge("O PIN está certo, mas a varinha não está conectada.")
             assertFalse(lab.authorized)
         }finally{
             context.deleteSharedPreferences(namespace)

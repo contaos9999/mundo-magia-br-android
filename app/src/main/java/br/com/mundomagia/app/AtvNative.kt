@@ -58,7 +58,7 @@ object AtvNative {
     fun revoke(context:Context,target:NativeTvEndpoint,authorized:Boolean):Boolean{
         if(!authorized||target.brand!=NativeTvBrand.ANDROID_TV)return false
         val name=alias(target);val legacy=name.replace("mmb-atv-v2-","mmb-atv-")
-        if(!paired(context).edit().remove(name).remove(legacy).commit())return false
+        if(!paired(context).saved{remove(name);remove(legacy)})return false
         val ks=store();ks.deleteEntry(name);ks.deleteEntry(legacy)
         return !ks.containsAlias(name)&&!ks.containsAlias(legacy)
     }
@@ -79,7 +79,7 @@ object AtvNative {
                 val secret=AtvProtocol.secret(client.modulus,client.publicExponent,server.modulus,server.publicExponent,entered)?:return@withContext false
                 try{send(AtvProtocol.pairing(40,AtvProtocol.bytes(1,secret)));read(41)}finally{secret.fill(0)}
                 check(active())
-                val saved=paired(context).edit().putBoolean(alias(target),true).commit()
+                val saved=paired(context).saved{putBoolean(alias(target),true)}
                 if(!active()){revoke(context,target,true);false}else saved
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){false}

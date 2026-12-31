@@ -34,10 +34,10 @@ class SpatialArActivity:ComponentActivity(){
         authority.settingsPolicy(PreferencesSchema.VERSION,settings).motion,
         checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED,
         lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))
-    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok){label.text="Pronto! Toque de novo em Ligar a câmera.";if(!isFinishing&&!isDestroyed)MagicNativeVisuals.acknowledge(this,"Câmera autorizada","Toque de novo em Ligar a câmera.")} else fallback("A câmera ficou desligada.")}
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()){ok->security=null;if(ok){label.setText(R.string.ar_ready);if(!isFinishing&&!isDestroyed)MagicNativeVisuals.acknowledge(this,"Câmera autorizada","Toque de novo em Ligar a câmera.")} else fallback("A câmera ficou desligada.")}
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        label=TextView(this).apply{MagicNativeVisuals.label(this,16f);text="Fique parado. Ligue a câmera, aponte para o chão ou a mesa e toque na tela para colocar um cristal."}
+        label=TextView(this).apply{MagicNativeVisuals.label(this,16f);setText(R.string.ar_start)}
         val finishMission = Button(this).apply {
             text = "Terminar a missão"
             isEnabled = false
@@ -104,7 +104,7 @@ class SpatialArActivity:ComponentActivity(){
                     fallback("Não consegui saber se este celular mostra cristais.")
                     return
                 }
-                label.text = "Um instante..."
+                label.setText(R.string.ar_wait)
                 surface.postDelayed({
                     if (permitted()&&lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) startAr()
                 }, 250)

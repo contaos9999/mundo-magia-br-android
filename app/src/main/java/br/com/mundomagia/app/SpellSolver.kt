@@ -91,7 +91,7 @@ internal fun SpellSolver(
                 }
             })
         }
-        OutlinedButton(onClick = { close() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Escolher outra magia") }
+        OutlinedButton(onClick = { close() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Escolher outra magia") }
         // For whoever cannot draw: the same choice, without the movement.
         TextButton(onClick = { val id = current.id; close(); onStopAll(); onCast(id, authority.securityContext()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Fazer a magia sem desenhar") }
         }

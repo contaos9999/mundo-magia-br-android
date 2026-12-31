@@ -6,7 +6,6 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.ContentValues;
 import android.content.Context;
-import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.net.Uri;
@@ -50,28 +49,25 @@ public final class StartupProbeApplication
         StringBuilder info = new StringBuilder(
             "V3R_APPLICATION_CREATED\n");
 
-        if (Build.VERSION.SDK_INT >= 30) {
-            try {
-                ActivityManager am =
-                    getSystemService(ActivityManager.class);
+        try {
+            ActivityManager am =
+                getSystemService(ActivityManager.class);
 
-                for (ApplicationExitInfo e :
-                    am.getHistoricalProcessExitReasons(
-                        getPackageName(), 0, 8)) {
-                    info.append("reason=").append(e.getReason())
-                        .append(" status=").append(e.getStatus())
-                        .append(" timestamp=").append(e.getTimestamp())
-                        .append("\n");
-                }
-            } catch (Exception ignored) {
+            for (ApplicationExitInfo e :
+                am.getHistoricalProcessExitReasons(
+                    getPackageName(), 0, 8)) {
+                info.append("reason=").append(e.getReason())
+                    .append(" status=").append(e.getStatus())
+                    .append(" timestamp=").append(e.getTimestamp())
+                    .append("\n");
             }
+        } catch (Exception ignored) {
         }
 
         save("History", info.toString());
     }
 
     private void save(String type, String value) {
-        if (Build.VERSION.SDK_INT < 29) return;
         Uri uri = null;
 
         try {

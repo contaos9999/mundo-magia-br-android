@@ -14,7 +14,7 @@ import br.com.mundomagia.domain.*
     OutlinedButton(onClick={
         expanded=!expanded
         if(!expanded){link.disconnect();connected=false;status="Protocolo simulado desconectado"}
-    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Laboratório de protocolo simulado") }
+    }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Laboratório de protocolo simulado") }
     if(!expanded)return
     MagicGuidance("Varinha de faz de conta. Nada de verdade acende.",details="SIMULADO: sem Bluetooth e sem comandos externos.")
     fun open(kind:CasterKind,available:Boolean=true) {
@@ -27,18 +27,18 @@ import br.com.mundomagia.domain.*
     }
     MMBROptionGrid(listOf(0,1,2)) { action ->
         when(action) {
-            0 -> { OutlinedButton(onClick={open(CasterKind.WAND)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Conectar varinha virtual")} }
-            1 -> { OutlinedButton(onClick={open(CasterKind.BOX)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Conectar caixa virtual")} }
-            2 -> { OutlinedButton(onClick={open(CasterKind.BOX,false)}, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Simular caixa ausente")} }
+            0 -> { OutlinedButton(onClick={open(CasterKind.WAND)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Conectar varinha virtual")} }
+            1 -> { OutlinedButton(onClick={open(CasterKind.BOX)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Conectar caixa virtual")} }
+            2 -> { OutlinedButton(onClick={open(CasterKind.BOX,false)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Simular caixa ausente")} }
             else -> Unit
         }
     }
     OutlinedButton(enabled=connected,onClick={
         val sent=link.submit(LabAction.LED_PROBE,0,0)
         status=if(sent&&link.advance(0)==VirtualCompletion.COMPLETED&&link.virtualLed)"LED do protocolo virtual confirmado" else "Operação virtual recusada"
-    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Testar LED do protocolo virtual")}
+    }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Testar LED do protocolo virtual")}
     OutlinedButton(enabled=connected,onClick={
         link.disconnect();connected=false;status="Protocolo simulado desconectado"
-    }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Simular perda da conexão")}
+    }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Simular perda da conexão")}
     NoticeText(status,revision=statusNotice.revision,persistent=false)
 }

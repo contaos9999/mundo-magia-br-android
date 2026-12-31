@@ -26,7 +26,7 @@ import br.com.mundomagia.domain.*
         AccessibleCheckbox("Sons e pronúncias dos feitiços",value.spellSound,enabled&&value.sound,{onChange(value.copy(spellSound=it))},Modifier.testTag("localPreferenceSpellAudio"))
     }
     PreferenceBlock(Preview.MOTION,!value.reducedMotion) {
-        AccessibleCheckbox("Reduzir movimento: ocultar câmera e AR, manter experiências estáticas",value.reducedMotion,enabled,{onChange(value.copy(reducedMotion=it))},Modifier.testTag("localPreferenceReducedMotion"))
+        AccessibleCheckbox("Menos movimento: as cenas ficam paradas e a câmera some",value.reducedMotion,enabled,{onChange(value.copy(reducedMotion=it))},Modifier.testTag("localPreferenceReducedMotion"))
     }
     MMBRSectionCard("Quanto o desenho precisa ser certinho?") {
     Column(Modifier.selectableGroup()){
@@ -47,7 +47,7 @@ private enum class Preview{SOUND,VOICE,SPELL,MOTION}
 /** Each option shows at once how the app will be with it. */
 @Composable private fun PreferenceBlock(what:Preview,on:Boolean,content:@Composable ()->Unit){
     val phase=scenePhase(on&&(what!=Preview.MOTION||LocalMagicMotion.current),2_400,still=.25f)
-    MMBRSectionCard{Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterVertically){
+    MMBRSectionCard(null){Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterVertically){
         Canvas(Modifier.size(64.dp).clearAndSetSemantics{}){
             val p=Pen(this,center,size.minDimension/100f);val color=if(on)Color(0xFFFFD27E) else Color(0xFF5A6786)
             when(what){

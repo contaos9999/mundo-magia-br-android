@@ -17,8 +17,8 @@ import br.com.mundomagia.domain.*
 internal class RoomServerStore(context:Context,name:String="private_room_server"){
     private val values=context.getSharedPreferences(name,Context.MODE_PRIVATE)
     fun read():String?=values.getString("origin",null)?.takeIf{PrivateRoomClient.endpoint(it)!=null}
-    fun save(origin:String):Boolean=PrivateRoomClient.endpoint(origin)!=null&&values.edit().putString("origin",PrivateRoomClient.endpoint(origin).toString()).commit()
-    fun clear():Boolean=values.edit().remove("origin").commit()
+    fun save(origin:String):Boolean=PrivateRoomClient.endpoint(origin)!=null&&values.saved{putString("origin",PrivateRoomClient.endpoint(origin).toString())}
+    fun clear():Boolean=values.saved{remove("origin")}
 }
 
 /** Área do responsável: without an address here, "Sala privada" does not appear in Multiplayer. */
@@ -50,8 +50,8 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
     Button(enabled=!busy&&pin.length==6&&origin.isNotBlank(),modifier=wide,onClick={
         val typed=origin.trim()
         if(PrivateRoomClient.endpoint(typed)==null)message="Endereço inválido. Ele começa com https." else change("Servidor salvo."){store.save(typed)}
-    },shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Salvar servidor")}
-    if(saved!=null)OutlinedButton(enabled=!busy&&pin.length==6,modifier=wide,onClick={change("Servidor removido."){store.clear()}},shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Remover servidor")}
+    },shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Salvar servidor")}
+    if(saved!=null)OutlinedButton(enabled=!busy&&pin.length==6,modifier=wide,onClick={change("Servidor removido."){store.clear()}},shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Remover servidor")}
     NoticeText(message,revision=notice.revision)
 }
 
@@ -85,7 +85,7 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
     }else if(room==null){
         AccessibleSectionTitle("Chame um adulto",large=false)
         MagicGuidance("O adulto preenche esta parte.",details="O endereço usado é $origin. Ele é definido na Área do responsável. As chaves não ficam guardadas.")
-        MMBRSectionCard {
+        MMBRSectionCard(null) {
         if(joining==true)OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("Número da sala")},enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
         OutlinedTextField(key,{key=it.take(64)},label={Text(if(joining==true)"Convite" else "Chave do responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
         OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
@@ -116,7 +116,7 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
                 if(active.get()&&gate.allowed()){room=connected;status="Sala pronta!"}
                 else clear()
             }catch(e:CancellationException){throw e}catch(_:Exception){clear();status="A sala não abriu. Confira o convite e o PIN."}finally{pass.fill('\u0000');busy=false}}
-        }, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text(if(joining==true)"Entrar na sala" else "Criar sala")}
+        }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text(if(joining==true)"Entrar na sala" else "Criar sala")}
         if(details)OutlinedButton(modifier=wide,enabled = !busy && consent && pin.length == 6 && PrivateRoomClient.validSecret(leagueKey), onClick = {
             val base = PrivateRoomClient.endpoint(origin)
             if (base == null) { status = "O endereço do servidor não serve."; return@OutlinedButton }
@@ -155,8 +155,8 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
                     busy = false
                 }
             }
-        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver meus pontos na liga") }
-        OutlinedButton(enabled=!busy,onClick={clear();joining=null;details=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar um passo")}
+        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Ver meus pontos na liga") }
+        OutlinedButton(enabled=!busy,onClick={clear();joining=null;details=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar um passo")}
     }else{
         val current=checkNotNull(room)
         val gate=checkNotNull(requestGate)
@@ -204,7 +204,7 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
                         busy = false
                     }
                 }
-            }, shape = MMBRControlShape, colors = MMBRSecondaryColors()) { Text("Ver meus pontos na liga") }
+            }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Ver meus pontos na liga") }
         }
         state?.let{s->
             val names=if(current.role==0)"Você" to "Seu amigo" else "Seu amigo" to "Você"
@@ -214,11 +214,11 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
             if(yours&&!busy)DuelMovePad(s.turn,current.room,motionAllowed,buttons){execute(it.name)}
         }
         val waiting=state.let{it==null||it.outcome==null&&(!it.joined||it.turn%2!=current.role)}
-        if(waiting)Button(enabled=!busy,onClick={execute(null)},modifier=wide,shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text(if(state?.joined==false)"Ver se o amigo entrou" else "Ver a jogada do amigo")}
+        if(waiting)Button(enabled=!busy,onClick={execute(null)},modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text(if(state?.joined==false)"Ver se o amigo entrou" else "Ver a jogada do amigo")}
         OutlinedButton(enabled=!busy,onClick={
             busy=true;scope.launch{try{val ok=withContext(Dispatchers.IO){transport(gate).leave(current){active.get()}};status=if(ok)"Sala encerrada." else "A sala vai fechar sozinha."}
             catch(e:CancellationException){throw e}catch(_:Exception){status="A sala vai fechar sozinha."}finally{clear();busy=false}}
-        }, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Encerrar sala")}
+        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Encerrar sala")}
     }
     standing?.let {
         Text("${it.played} partidas · ${it.points} pontos · " + (it.position?.let { n -> "${n}º lugar" } ?: "sem posição"))

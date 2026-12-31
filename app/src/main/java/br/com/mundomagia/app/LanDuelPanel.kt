@@ -200,21 +200,21 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
                 MagicGuidance("O adulto digita o PIN deste celular.")
                 OutlinedTextField(pin,{pin=it.filter{c->c in '0'..'9'}.take(6)},label={Text("PIN do responsável")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),
                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword),modifier=Modifier.fillMaxWidth(),shape=MMBRControlShape)
-                Button(enabled=!busy&&pin.length==6,onClick={if(hosting)begin(true) else page=LanPage.CODE},modifier=wide,shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text(if(hosting)"Criar duelo" else "Continuar")}
+                Button(enabled=!busy&&pin.length==6,onClick={if(hosting)begin(true) else page=LanPage.CODE},modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text(if(hosting)"Criar duelo" else "Continuar")}
             }
             LanPage.CODE->if(busy)MagicGuidance("Entrando no duelo...") else {
                 if(!writing&&activity!=null)InviteScanner(activity,authority,motionAllowed,{LanDuelInvite.parse(it)!=null}){code->entered=code;begin(false)}
                 TextButton(onClick={writing=!writing;entered=""},modifier=Modifier.heightIn(min=48.dp)){Text(if(writing)"Usar a câmera" else "Usar o convite escrito")}
                 if(writing){
                     OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite escrito")},visualTransformation=PasswordVisualTransformation(),maxLines=3,modifier=Modifier.fillMaxWidth(),shape=MMBRControlShape)
-                    Button(enabled=entered.isNotBlank(),onClick={begin(false)},modifier=wide,shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Entrar no duelo")}
+                    Button(enabled=entered.isNotBlank(),onClick={begin(false)},modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Entrar no duelo")}
                 }
             }
         }
         if(page!=LanPage.WHO)OutlinedButton(enabled=!busy,onClick={
             entered="";writing=false
             if(page==LanPage.CODE)page=LanPage.PIN else{pin="";page=if(page==LanPage.PIN)LanPage.WAY else LanPage.WHO}
-        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Voltar um passo")}
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Voltar um passo")}
     }
     if(invitation.isNotEmpty()){
         StepTrack(4,4)
@@ -242,10 +242,10 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
         DisposableEffect(participant){onDispose{ble.disconnect()}}
         AccessibleSectionTitle("Sua varinha",large=false)
         MagicGuidance("Na sua vez, faça um feitiço: Stupefy ataca, Protego defende e Episkey cura.",details="Conecte a varinha vinculada a este perfil. No seu turno, use Stupefy para atacar, Protego para defender ou Episkey para recuperar energia.")
-        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Buscar varinha Bluetooth")}
+        Button(enabled=!ble.scanning&&caster.kind==null,onClick={if(ble.hasPermissions())ble.scan() else requestBluetooth()}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Buscar varinha Bluetooth")}
         MagicGuidance(ble.state)
         NearbyDevicesList(ble.devices,caster.kind==null&&!ble.connecting,ble::connect)
-        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = MMBRSecondaryColors()){Text("Desconectar Bluetooth")}
+        if(caster.kind!=null)OutlinedButton(onClick=ble::requestDisconnect, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Desconectar Bluetooth")}
         if(caster.kind==CasterKind.WAND){
             val address=caster.wandAddress()
             val binding by produceState<WandBinding?>(null,participant,caster.connectionToken,address,profile){
@@ -257,7 +257,7 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
             if(binding==null)MagicGuidance("Primeiro, diga qual varinha é a sua, em Dispositivos.",details="Vincule esta varinha ao perfil na seção Varinha e caixa antes de jogar.")
             else {
                 ParentPinPanel(caster,vault,participantGrant)
-                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe, shape = MMBRControlShape, colors = MMBRPrimaryColors()){Text("Habilitar movimentos")}
+                Button(enabled=caster.authorized&&!caster.subscribed&&!caster.busy,onClick=caster::subscribe, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Habilitar movimentos")}
                 val turn=state?.takeIf{it.turn%2==role&&sentTurn!=it.turn}?.turn
                 val wand=checkNotNull(binding)
                 key(participant,caster.connectionToken,wand.modelScope){
@@ -278,8 +278,8 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
     if(link!=null||state!=null){
         val over=link==null
         val leave={clear();if(!over)status="Duelo encerrado."}
-        if(over)Button(onClick=leave,modifier=wide,shape=MMBRControlShape,colors=MMBRPrimaryColors()){Text("Jogar de novo")}
-        else OutlinedButton(onClick=leave,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=MMBRSecondaryColors()){Text("Encerrar duelo")}
+        if(over)Button(onClick=leave,modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Jogar de novo")}
+        else OutlinedButton(onClick=leave,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Encerrar duelo")}
     }
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
     if(selected!=null&&link==null&&!busy)TextButton(onClick={results=!results},modifier=Modifier.heightIn(min=48.dp)){Text(if(results)"Fechar meus resultados" else "Ver meus resultados")}
