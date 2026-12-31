@@ -124,6 +124,27 @@ if(virtualNativeDir!=null){
     expected.forEach{path->val source=virtualNativeDir.resolve(path);require(source.isFile&&source.length()>0&&digest(source)==sums[path])}
     layout.buildDirectory.set(layout.projectDirectory.dir("build/matter-virtual-lab"))
 }
+// The complete APK for one kind of phone: only its processor, native code without debug data, and
+// the app not debuggable, so Android runs it at full speed. Same name and same key: it installs
+// over the previous one. The value is the processor, for example -PmmbPhoneApk=arm64-v8a.
+val phoneAbi=providers.gradleProperty("mmbPhoneApk").orNull
+require(phoneAbi==null||(phoneAbi in setOf("arm64-v8a","x86_64")&&virtualNativeDir==null)) { "mmbPhoneApk must be arm64-v8a or x86_64" }
+val stripTool=providers.gradleProperty("mmbStripTool").orElse("llvm-strip").get()
+val phoneNativeDir=layout.buildDirectory.dir("phone-native")
+// The originals were verified above; the copies lose only what a debugger reads.
+val stripPhoneNative=if(phoneAbi!=null&&matterSdkDir!=null)tasks.register("stripPhoneNative"){
+    val source=matterSdkDir.resolve("jni/"+phoneAbi)
+    inputs.dir(source);inputs.property("tool",stripTool);outputs.dir(phoneNativeDir)
+    doLast{
+        val out=phoneNativeDir.get().asFile
+        project.delete(out)
+        val target=out.resolve(phoneAbi).apply{mkdirs()}
+        for(name in listOf("libCHIPController.so","libc++_shared.so")){
+            project.exec{commandLine(stripTool,"--strip-unneeded","-o",target.resolve(name).absolutePath,source.resolve(name).absolutePath)}
+            check(target.resolve(name).length() in 1L until source.resolve(name).length()){"Native library was not reduced: "+name}
+        }
+    }
+} else null
 val castReceiverId=providers.gradleProperty("mmbCastReceiverId").orElse("").get()
 require(castReceiverId.isEmpty()||castReceiverId.matches(Regex("[0-9a-fA-F]{8}")))
 // The commit the source came from, read straight from the checkout: no git command, so it also
@@ -167,9 +188,13 @@ android {
     sourceSets.getByName("main").java.srcDir(if(homeSdkEnabled) "src/homeSdk/java" else "src/noHomeSdk/java")
     sourceSets.getByName("main").java.srcDir(if (matterSdkDir != null) "src/matterSdk/java" else "src/noMatterSdk/java")
     if(matterSdkDir!=null){
-        sourceSets.getByName("main").jniLibs.srcDir((virtualNativeDir?:matterSdkDir).resolve("jni"))
+        sourceSets.getByName("main").jniLibs.srcDir(if(phoneAbi!=null)phoneNativeDir else (virtualNativeDir?:matterSdkDir).resolve("jni"))
         sourceSets.getByName("androidTest").java.srcDir("src/matterSdkAndroidTest/java")
         defaultConfig.ndk.abiFilters.addAll(if(virtualNativeDir!=null) listOf("x86_64") else listOf("arm64-v8a","x86_64"))
+    }
+    if(phoneAbi!=null){
+        defaultConfig.ndk.abiFilters.clear();defaultConfig.ndk.abiFilters.add(phoneAbi)
+        buildTypes.getByName("debug").isDebuggable=false
     }
     if(interopDir!=null){
         sourceSets.getByName("androidTest").java.srcDir("src/matterInteropAndroidTest/java")
@@ -189,7 +214,7 @@ androidComponents {
     }
 }
 tasks.matching { it.name=="preBuild" || it.name.matches(Regex("merge.*JniLibFolders")) ||
-    it.name.matches(Regex("process.*JavaRes")) }.configureEach{dependsOn(verifyPinNative)}
+    it.name.matches(Regex("process.*JavaRes")) }.configureEach{dependsOn(verifyPinNative);stripPhoneNative?.let{dependsOn(it)}}
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation("com.google.guava:guava:33.8.0-android")

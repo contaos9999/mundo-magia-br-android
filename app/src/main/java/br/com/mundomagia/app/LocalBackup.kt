@@ -39,7 +39,7 @@ object LocalBackup {
         require(data.spells.all{it.profileId in ids}&&PersonalSpellStore.validRows(data.spells))
         require(ids.size==data.profiles.size && data.profiles.all{validId(it.id)&&ProfileRules.normalizeNickname(it.nickname)==it.nickname&&ProfileRules.validHandedness(it.handedness)&&validProfileHouse(it.house)})
         require(data.attempts.map{it.id}.toSet().size==data.attempts.size&&data.attempts.all{
-            validId(it.id)&&it.profileId in ids&&it.simulated&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
+            validId(it.id)&&it.profileId in ids&&it.createdAt>=0&&LabGesture.entries.any{g->g.id==it.gestureId}
         })
         require(data.favorites.map{it.profileId to it.spellId}.toSet().size==data.favorites.size&&data.favorites.all{it.profileId in ids&&Catalogue62Migration.validStoredId(it.spellId)})
         require(data.school.map{it.profileId to it.lessonId}.toSet().size==data.school.size&&data.school.all{it.profileId in ids&&it.rulesVersion==SchoolBook.rulesVersion&&it.completedAt>=0})

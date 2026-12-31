@@ -3,7 +3,7 @@ import br.com.mundomagia.domain.*
 import org.json.JSONObject
 fun DiagnosticReport.toSanitizedJson():String {
     // Rebuild even a copied in-memory report through the strict sanitization boundary.
-    val safe=DiagnosticReport.create(mode,androidApi,kind,connection==br.com.mundomagia.domain.ConnectionStage.NOTIFICATIONS_ENABLED,battery,firmware,scanError,gattStatus,schemaVersion)
+    val safe=DiagnosticReport.create(mode,androidApi,kind,connection==br.com.mundomagia.domain.ConnectionStage.NOTIFICATIONS_ENABLED,battery,firmware,scanError,gattStatus,schemaVersion,closings)
     return JSONObject().apply {
     put("schemaVersion",safe.schemaVersion);put("mode",safe.mode.name);put("androidApi",safe.androidApi)
     put("connection",safe.connection.name);put("deviceKind",safe.kind?.name?:JSONObject.NULL)
@@ -16,6 +16,9 @@ fun DiagnosticReport.toSanitizedJson():String {
         put("protocolSchemaVersion",driver?.schemaVersion?:JSONObject.NULL)
         put("declaredDriverActions",org.json.JSONArray(LabAction.entries.filter { driver?.supports(it)==true }.map { it.name }))
     }
+    if(safe.schemaVersion>=3)put("closings",org.json.JSONArray(safe.closings.map{
+        JSONObject().put("reason",it.reason.name).put("at",it.at).put("error",it.error?:JSONObject.NULL).put("place",org.json.JSONArray(it.place))
+    }))
 }.toString(2)
 }
 
@@ -63,7 +66,12 @@ object DiagnosticEnvelope{
             br.com.mundomagia.domain.DiagnosticMode.valueOf(data.getString("mode")),data.getInt("androidApi"),
             value("deviceKind")?.let{br.com.mundomagia.domain.CasterKind.valueOf(it)},
             data.getString("connection")=="NOTIFICATIONS_ENABLED",number("batteryPercent"),value("firmware"),number("scanError"),number("gattStatus"),
-            number("schemaVersion")?:error("Missing schema")
+            number("schemaVersion")?:error("Missing schema"),
+            data.optJSONArray("closings")?.let{rows->List(rows.length()){rows.getJSONObject(it)}.map{row->
+                val place=row.getJSONArray("place")
+                br.com.mundomagia.domain.AppClosing.create(br.com.mundomagia.domain.AppClosingReason.valueOf(row.getString("reason")),row.getLong("at"),
+                    if(row.isNull("error"))null else row.getString("error"),List(place.length()){place.getString(it)})
+            }}.orEmpty()
         )
         val canonical=JSONObject(safe.toSanitizedJson())
         require(data.keys().asSequence().toSet()==canonical.keys().asSequence().toSet())

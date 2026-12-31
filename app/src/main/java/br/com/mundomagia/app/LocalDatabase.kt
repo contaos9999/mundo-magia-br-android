@@ -46,7 +46,7 @@ data class MovementTotal(val gestureId:String,val total:Int)
     @Delete suspend fun deletePersonalSpell(row: PersonalSpellRow): Int
 
     @Query("""SELECT
-        (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1 AND simulated=1) AS acceptedPractices,
+        (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1) AS acceptedPractices,
         (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND rulesVersion=1) AS completedLessons,
         (SELECT COUNT(*) FROM adventure_progress WHERE profileId=:profileId AND version=1 AND node IN ('end','end_alt')) AS completedAdventures,
         (SELECT COUNT(*) FROM mini_game_progress WHERE profileId=:profileId AND rounds=3) AS completedGames,
@@ -67,14 +67,14 @@ data class MovementTotal(val gestureId:String,val total:Int)
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun importLegacyAdventure(row:AdventureProgressRow):Long
     @Query("SELECT * FROM duel_results ORDER BY matchId") suspend fun allDuels():List<DuelResultRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun recordDuel(row:DuelResultRow)
-    @Query("SELECT * FROM practice_attempts WHERE profileId=:profileId AND simulated=1 ORDER BY createdAt DESC,id LIMIT 1000") suspend fun recentPractice(profileId:String):List<PracticeRow>
+    @Query("SELECT * FROM practice_attempts WHERE profileId=:profileId ORDER BY createdAt DESC,id LIMIT 1000") suspend fun recentPractice(profileId:String):List<PracticeRow>
     @Query("SELECT * FROM school_credits WHERE profileId=:profileId ORDER BY lessonId") suspend fun schoolCredits(profileId:String):List<SchoolCreditRow>
     @Query("SELECT * FROM school_credits ORDER BY profileId,lessonId") suspend fun allSchoolCredits():List<SchoolCreditRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun recordSchoolCredit(row:SchoolCreditRow)
     @Query("SELECT * FROM practice_attempts ORDER BY id") suspend fun allAttempts():List<PracticeRow>
     @Query("SELECT * FROM practice_attempts ORDER BY accepted DESC,createdAt DESC,id LIMIT :limit") suspend fun attemptsForBackup(limit:Int):List<PracticeRow>
     @Query("SELECT * FROM duel_results ORDER BY completedAt DESC,matchId LIMIT :limit") suspend fun duelsForBackup(limit:Int):List<DuelResultRow>
-    @Query("SELECT gestureId,COUNT(*) AS total FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1 GROUP BY gestureId") suspend fun successesByMovement(profileId:String):List<MovementTotal>
+    @Query("SELECT gestureId,COUNT(*) AS total FROM practice_attempts WHERE profileId=:profileId AND accepted=1 GROUP BY gestureId") suspend fun successesByMovement(profileId:String):List<MovementTotal>
     @Query("SELECT * FROM favorites ORDER BY profileId,spellId") suspend fun allFavorites():List<FavoriteRow>
     @Query("SELECT spellId FROM favorites WHERE profileId=:profileId ORDER BY spellId") suspend fun favorites(profileId:String):List<String>
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addFavorite(row:FavoriteRow):Long
@@ -83,8 +83,8 @@ data class MovementTotal(val gestureId:String,val total:Int)
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun createProfile(profile:ProfileRow)
     @Update suspend fun updateProfile(profile:ProfileRow):Int
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun recordAttempt(attempt:PracticeRow)
-    @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1") suspend fun attempts(profileId:String):Int
-    @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND simulated=1 AND accepted=1") suspend fun successes(profileId:String):Int
+    @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId") suspend fun attempts(profileId:String):Int
+    @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1") suspend fun successes(profileId:String):Int
 }
 @Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=12,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
