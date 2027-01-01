@@ -1,0 +1,55 @@
+name: Investigação da queda do emulador
+on:
+  push:
+    branches: [investiga/queda-emulador]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  cai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 36]
+        vez: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.9.4'
+          cache-read-only: true
+      - run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
+      - uses: android-actions/setup-android@v4.0.3
+      - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
+      - uses: actions/download-artifact@v7
+        with:
+          name: gate-pin-native
+          path: ${{ runner.temp }}/mmb-pin-native
+          run-id: 53086561110
+          github-token: ${{ github.token }}
+      - run: python3 scripts/prepare_pin_kdf_ci.py downloaded
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/diag.sh
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: queda-${{ matrix.api }}-${{ matrix.vez }}
+          path: ${{ runner.temp }}/queda
