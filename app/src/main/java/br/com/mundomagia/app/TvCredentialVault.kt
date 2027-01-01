@@ -28,7 +28,7 @@ class TvCredentialVault(context:Context){
     fun generation(e:NativeTvEndpoint)=synchronized(processLock){prefs.getLong(id(e)+".generation",0)}
     fun read(e:NativeTvEndpoint,authorized:Boolean):CharArray?=readWhileAuthorized(e){authorized}
     internal fun readWhileAuthorized(e:NativeTvEndpoint,active:()->Boolean):CharArray?=synchronized(processLock){
-        if(!active()||e.brand!=NativeTvBrand.LG_WEBOS)return@synchronized null
+        if(!active()||e.brand==NativeTvBrand.ANDROID_TV)return@synchronized null
         val value=prefs.getString(id(e),null)?:return@synchronized null
         val bytes=Base64.decode(value,Base64.NO_WRAP);require(bytes.size in 29..1052)
         val c=Cipher.getInstance("AES/GCM/NoPadding")
@@ -50,7 +50,7 @@ class TvCredentialVault(context:Context){
     // Retained for the local vault contract tests. Production pairing uses the
     // central dispatch gate below, not a snapshot Boolean of authorization.
     internal fun save(e:NativeTvEndpoint,value:CharArray,authorized:Boolean,expectedGeneration:Long):Boolean=synchronized(processLock){
-        if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
+        if(!authorized||e.brand==NativeTvBrand.ANDROID_TV||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
         prefs.saved{putString(id(e),encrypted(e,value))}
     }
     /**
@@ -62,7 +62,7 @@ class TvCredentialVault(context:Context){
      */
     internal fun saveWithDispatch(e:NativeTvEndpoint,value:CharArray,expectedGeneration:Long,
         active:()->Boolean,dispatch:(()->Boolean)->Boolean):Boolean=synchronized(processLock){
-        if(!active()||e.brand!=NativeTvBrand.LG_WEBOS||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
+        if(!active()||e.brand==NativeTvBrand.ANDROID_TV||!valid(value)||generation(e)!=expectedGeneration)return@synchronized false
         val cipher=encrypted(e,value)
         val edit=prefs.edit().putString(id(e),cipher)
         if(!active())return@synchronized false
@@ -71,7 +71,7 @@ class TvCredentialVault(context:Context){
         }
     }
     fun revoke(e:NativeTvEndpoint,authorized:Boolean):Boolean=synchronized(processLock){
-        if(!authorized||e.brand!=NativeTvBrand.LG_WEBOS)return@synchronized false
+        if(!authorized||e.brand==NativeTvBrand.ANDROID_TV)return@synchronized false
         val current=generation(e)
         if(current==Long.MAX_VALUE)return@synchronized false
         if(!prefs.saved{remove(id(e));putLong(id(e)+".generation",current+1)})return@synchronized false

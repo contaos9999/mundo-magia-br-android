@@ -173,7 +173,6 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             var lastDoor by remember { mutableStateOf<Offset?>(null) }
             var castleSoundOn by remember { mutableStateOf(castleSoundChoice.on()) }
             var trainMovement by rememberSaveable { mutableStateOf<String?>(null) }
-            var tvAddress by rememberSaveable { mutableStateOf("") }
             val bookStateHolder=rememberSaveableStateHolder()
 
             fun open(next: MagicSection?, destination: SchoolDestination? = null) {
@@ -191,7 +190,6 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             fun openFeature(id: String) {
                 stopAll()
                 trainMovement = null
-                tvAddress = ""
                 schoolDestination = null
                 featureId = id
             }
@@ -478,26 +476,7 @@ screenDestination = restorationNavDestination,
                                     MagicSection.ADVENTURE_SCENES -> {
                                         ResidentialScenePanel(protectedSessions,stopEpoch,::stopAll)
                                     }
-                                    MagicSection.TV -> {
-                                        when (featureId) {
-                                            "tv_probe" -> {
-                                        TvFinderPanel(stopEpoch,::stopAll,protectedSessions){brand,ip->
-                                            openFeature(when(brand){NativeTvBrand.SAMSUNG->"samsung";NativeTvBrand.LG_WEBOS->"lg";NativeTvBrand.ANDROID_TV->"atv"})
-                                            tvAddress=ip
-                                        }
-                                            }
-                                            "samsung" -> {
-                                        NativeTvProbePanel(stopEpoch,::stopAll,protectedSessions,address=tvAddress)
-                                            }
-                                            "lg" -> {
-                                        LgWakePanel(stopEpoch,::stopAll,protectedSessions,tvAddress)
-                                            }
-                                            "atv" -> {
-                                        AtvNativePanel(stopEpoch,::stopAll,protectedSessions,tvAddress)
-                                            }
-                                            else -> Unit
-                                        }
-                                    }
+                                    MagicSection.TV -> TvHomePanel(stopEpoch, ::stopAll, protectedSessions)
                                     MagicSection.VISUAL -> {
                                         when (featureId) {
                                             "effects" -> {

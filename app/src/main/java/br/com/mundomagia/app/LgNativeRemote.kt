@@ -6,6 +6,7 @@ import org.json.JSONArray
 import java.net.Proxy
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 enum class LgResult { BLOCKED, NOT_CONFIRMED, ACTIVE_REPORTED, OFF_REQUEST_ACKNOWLEDGED, OFF_REQUEST_UNCERTAIN }
@@ -13,7 +14,7 @@ object LgNativeRemote {
     internal fun scope(off:Boolean)=if(off)ProtectedScope.TV_POWER else ProtectedScope.TV_PAIR
     internal fun registration(key:CharArray):JSONObject{
         val manifest=JSONObject().put("manifestVersion",1).put("appVersion","1.0")
-            .put("permissions",JSONArray(listOf("READ_POWER_STATE","CONTROL_POWER")))
+            .put("permissions",JSONArray(listOf("READ_POWER_STATE","CONTROL_POWER","READ_NETWORK_STATE")))
         val payload=JSONObject().put("forcePairing",false).put("pairingType","PROMPT").put("manifest",manifest)
         if(key.isNotEmpty())payload.put("client-key",String(key))
         return JSONObject().put("id","register_0").put("type","register").put("payload",payload)
@@ -26,6 +27,11 @@ object LgNativeRemote {
     }
     internal fun activeResponse(m:JSONObject):Boolean=m.optString("id")=="state_1"&&m.optString("type")=="response"&&
         m.optJSONObject("payload")?.let{it.optBoolean("returnValue")&&it.optString("state")=="Active"}==true
+    /** The cable and the Wi-Fi have their own addresses; the television wakes by the one in use. */
+    internal fun addresses(m:JSONObject):List<String>{
+        val body=m.optJSONObject("payload")?:return emptyList()
+        return listOf("wifiInfo","wiredInfo").mapNotNull{body.optJSONObject(it)?.optString("macAddress")}.filter{WakePacket.build(it)!=null}
+    }
     internal fun request(id:String,uri:String)=JSONObject().put("id",id).put("type","request").put("uri",uri)
     internal fun pinnedClient(target: NativeTvEndpoint, trust: PinnedTvTrust): OkHttpClient {
         require(target.brand == NativeTvBrand.LG_WEBOS && PinnedTvTrust.matches(target, trust.certificate))
@@ -43,13 +49,13 @@ object LgNativeRemote {
             .build()
     }
 
-    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean,dispatch:((()->Boolean)->Boolean),watchRevocation:((()->Unit)->AutoCloseable?)):LgResult{
+    internal fun run(target:NativeTvEndpoint,trust:PinnedTvTrust,key:CharArray,off:Boolean,consent:Boolean,onRegistered:(CharArray)->Boolean={true},active:()->Boolean,dispatch:((()->Boolean)->Boolean),watchRevocation:((()->Unit)->AutoCloseable?),onAddresses:((List<String>)->Unit)?=null):LgResult{
         if(target.brand!=NativeTvBrand.LG_WEBOS||!consent||!active()||key.size>256||key.any{it.isWhitespace()||it.isISOControl()})return LgResult.BLOCKED
         if(!runCatching{PinnedTvTrust.matches(target,trust.certificate)}.getOrDefault(false))return LgResult.BLOCKED
         val client = pinnedClient(target, trust)
         val outcome=AtomicReference(LgResult.NOT_CONFIRMED);val latch=CountDownLatch(1)
-        val deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(45)
-        fun permitted()=active()&&System.nanoTime()<deadline
+        val deadline=AtomicLong(System.nanoTime()+TimeUnit.SECONDS.toNanos(45))
+        fun permitted()=active()&&System.nanoTime()<deadline.get()
         val socket=AtomicReference<WebSocket?>(null)
         val watch=watchRevocation{socket.get()?.cancel();latch.countDown()}
         if(watch==null){client.dispatcher.executorService.shutdown();client.connectionPool.evictAll();return LgResult.BLOCKED}
@@ -74,7 +80,15 @@ object LgNativeRemote {
                     }
                     1->if(m.optString("id")=="state_1"){
                         if(!activeResponse(m)){finish(webSocket);return}
-                        if(!off){outcome.set(LgResult.ACTIVE_REPORTED);finish(webSocket);return}
+                        if(!off){
+                            outcome.set(LgResult.ACTIVE_REPORTED)
+                            // How to wake it later. Without an answer the television still works.
+                            phase=3
+                            val ask=request("net_3","ssap://com.webos.service.connectionmanager/getinfo").toString()
+                            if(onAddresses==null||!dispatch{permitted()&&webSocket.send(ask)}){finish(webSocket);return}
+                            deadline.set(System.nanoTime()+TimeUnit.SECONDS.toNanos(4))
+                            return
+                        }
                         val message=request("off_2","ssap://system/turnOff").toString()
                         val sent=dispatch{
                             if(!permitted())false else {
@@ -84,6 +98,7 @@ object LgNativeRemote {
                         }
                         if(!sent)finish(webSocket)
                     }
+                    3->if(m.optString("id")=="net_3"){onAddresses?.invoke(addresses(m));finish(webSocket)}
                     2->if(m.optString("id")=="off_2"&&m.optString("type")=="response"){
                         if(m.optJSONObject("payload")?.optBoolean("returnValue")==true)outcome.set(LgResult.OFF_REQUEST_ACKNOWLEDGED)
                         finish(webSocket)

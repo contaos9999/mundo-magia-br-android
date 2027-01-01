@@ -168,10 +168,6 @@ RestorationFeature("lighting", "Suas lâmpadas", "lighting"),
 RestorationFeature("scenes", "Cenas mágicas", "scenes"),
 RestorationFeature("schedule", "Hora marcada", "schedule"),
 RestorationFeature("home_diag", "Como está a casa", "diagnostic"))
-    "TV" -> listOf(RestorationFeature("tv_probe", "Procurar minha TV", "tv"),
-RestorationFeature("samsung", "TV Samsung", "tv"),
-RestorationFeature("lg", "TV LG", "lg"),
-RestorationFeature("atv", "TV com Google", "atv"))
     "VISUAL" -> listOf(RestorationFeature("effects", "Caça aos símbolos", "visual"),
 RestorationFeature("media", "Galeria de magias", "media"),
 RestorationFeature("camera", "Realidade aumentada", "camera"))

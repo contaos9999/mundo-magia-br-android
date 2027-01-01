@@ -70,7 +70,7 @@ class NativeTvProbeTest{
         val grant=checkNotNull(a.issue(a.generation(),scope,bound,true,true))
         var active=true
         fun gate(security:SecurityContext?,g:ProtectedSessionAuthority.Grant?=grant,
-            access:ProtectedScope=scope,destination:String=bound)=AtvOperationGate(a,g,security,access,destination){active}
+            access:ProtectedScope=scope,destination:String=bound)=VersionedOperationGate(a,g,security,access,destination){active}
         for(bad in listOf(null,ctx.copy(schemaVersion=0),ctx.copy(schemaVersion=2),
             ctx.copy(generation=-1),ctx.copy(profileId="other"))){
             assertFalse(gate(bad).begin())
@@ -102,11 +102,11 @@ class NativeTvProbeTest{
         val authority = ProtectedSessionAuthority(android.os.SystemClock::elapsedRealtime)
         val executor = Executors.newSingleThreadExecutor()
 
-        fun gate(access: ProtectedScope, operation: String): Pair<ProtectedSessionAuthority.Grant, AtvOperationGate> {
+        fun gate(access: ProtectedScope, operation: String): Pair<ProtectedSessionAuthority.Grant, VersionedOperationGate> {
             val bound = protectedActionTarget(target.brand.name, target.ip, target.fingerprint, operation)
             val live = authority.securityContext()
             val grant = checkNotNull(authority.issue(live.generation, access, bound, true, true))
-            val gate = AtvOperationGate(authority, grant, live, access, bound) { true }
+            val gate = VersionedOperationGate(authority, grant, live, access, bound) { true }
             assertTrue(gate.begin())
             return grant to gate
         }

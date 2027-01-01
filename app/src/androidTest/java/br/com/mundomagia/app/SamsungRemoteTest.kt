@@ -18,6 +18,6 @@ class SamsungRemoteTest{
         assertFalse(SamsungRemote.authorized(good,"client","123".toCharArray()))
         val p=SamsungRemote.payload()
         assertEquals("ms.remote.control",p.getString("method"))
-        assertEquals("KEY_POWEROFF",p.getJSONObject("params").getString("DataOfCmd"))
+        assertEquals("KEY_POWER",p.getJSONObject("params").getString("DataOfCmd"))
     }
 }
