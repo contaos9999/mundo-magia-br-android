@@ -28,22 +28,24 @@ class EssentialIdleMaterialTest{
         }
         fun click(label:String)=activate(hasText(label) and hasClickAction() and isEnabled())
         fun home(){
-            repeat(2){
+            repeat(3){
                 compose.waitForIdle()
                 if(has(hasText("Treinamento") and hasClickAction()))return
                 when{
                     has(hasText("Voltar ao menu") and hasClickAction())->click("Voltar ao menu")
-                    has(hasText("Voltar ao início") and hasClickAction())->click("Voltar ao início")
+                    has(hasText("Voltar aos ajustes") and hasClickAction())->click("Voltar aos ajustes")
+                    has(hasText("Voltar ao castelo") and hasClickAction())->click("Voltar ao castelo")
                     else->throw AssertionError("Nenhum caminho de retorno disponível")
                 }
             }
             compose.waitUntil(20000){has(hasText("Treinamento") and hasClickAction())}
         }
         idle()
-        activate(hasContentDescription("Perfil") and hasClickAction())
+        click("Meu perfil")
         click("Meu perfil")
         idle()
         home()
+        click("Ajustes")
         click("Configurações")
         click("Preferências e acessibilidade")
         idle()

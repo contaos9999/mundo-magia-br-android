@@ -1,6 +1,6 @@
 # Tela "Sobre o criador"
 
-Acesso: menu principal, opção **Sobre**. Retorno pelo botão "Voltar ao início" ou pelo voltar do Android.
+Acesso: no castelo, toque em **Ajustes** e depois em **Sobre**. Retorno pelo botão "Voltar aos ajustes" ou pelo voltar do Android.
 
 | Item | Como foi atendido |
 |---|---|
