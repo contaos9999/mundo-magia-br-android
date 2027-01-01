@@ -75,10 +75,10 @@ class PrivateSpellAudioMaterialTest {
                         assertNull(consumer.consume(accepted,completedAt))
                         val receipt=checkNotNull(accepted.audioReceipt)
                         assertFalse(lab!!.gestureConfirmationBusy)
-                        lab!!.confirmGesture(receipt)
-                        assertTrue(lab!!.gestureConfirmationBusy)
+                        lab.confirmGesture(receipt)
+                        assertTrue(lab.gestureConfirmationBusy)
                         // Duplicate during preparation must not interrupt or start another clip.
-                        lab!!.confirmGesture(receipt)
+                        lab.confirmGesture(receipt)
                     }
                     val result=waitFor{it!=null&&it.count>before&&it.completed}
                     assertEquals(before+1,result.count)
@@ -93,7 +93,7 @@ class PrivateSpellAudioMaterialTest {
                     runner.runOnMainSync{
                         assertFalse(lab!!.gestureConfirmationBusy)
                         val e=checkNotNull(event)
-                        lab!!.confirmGesture(checkNotNull(e.audioReceipt))
+                        lab.confirmGesture(checkNotNull(e.audioReceipt))
                     }
                     Thread.sleep(100)
                     assertEquals(result.count,read()!!.count)
@@ -160,9 +160,9 @@ class PrivateSpellAudioMaterialTest {
                     lab!!.confirmGesture(lumos(now-2000,original))
                     val revoked=lumos(now,original)
                     authority.revokeAll()
-                    lab!!.confirmGesture(revoked)
-                    lab!!.applyPreferences(LocalPreferences(sound=false))
-                    lab!!.confirmGesture(lumos(SystemClock.elapsedRealtime(),authority.securityContext()))
+                    lab.confirmGesture(revoked)
+                    lab.applyPreferences(LocalPreferences(sound=false))
+                    lab.confirmGesture(lumos(SystemClock.elapsedRealtime(),authority.securityContext()))
                 }
                 Thread.sleep(1200)
                 assertEquals(count,read()!!.count)

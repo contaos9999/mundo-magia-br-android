@@ -2,7 +2,7 @@ package br.com.mundomagia.domain
 import kotlin.test.*
 import org.junit.Test
 import kotlin.coroutines.*
-private fun runBlocking(block:suspend ()->Unit){var result:Result<Unit>?=null;block.startCoroutine(object:Continuation<Unit>{override val context=EmptyCoroutineContext;override fun resumeWith(value:Result<Unit>){result=value}});checkNotNull(result).getOrThrow()}
+private fun runBlocking(block:suspend ()->Unit){var ended:Result<Unit>?=null;block.startCoroutine(object:Continuation<Unit>{override val context=EmptyCoroutineContext;override fun resumeWith(result:Result<Unit>){ended=result}});checkNotNull(ended).getOrThrow()}
 class NativeLightPolicyTest{
     @Test fun explicitOnceNoUnsupportedLevelAndNoPhysicalClaim()=runBlocking{
         val port=object:NativeLightPort{

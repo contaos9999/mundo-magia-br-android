@@ -3,6 +3,7 @@ package br.com.mundomagia.domain
 import java.util.UUID
 
 enum class LightProvider { HOME_ASSISTANT, MATTER_VIA_HOME_ASSISTANT, PHILIPS_HUE }
+@ConsistentCopyVisibility
 data class LightTarget private constructor(val provider:LightProvider,val base:String,val resource:String) {
     init { require(normalized(provider,base,resource)==(base to resource)) }
     companion object {

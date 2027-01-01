@@ -62,7 +62,7 @@ def select_producers(history, run, head):
 
 def artifact_ids(job, log):
     windows = [(time(s["started_at"]), time(s["completed_at"]) + timedelta(seconds=1))
-               for s in job["steps"] if s["name"] == "Run actions/upload-artifact@v4"
+               for s in job["steps"] if s["name"] in ("Run actions/upload-artifact@v4", "Run actions/upload-artifact@v6")
                and s["status"] == "completed" and s["conclusion"] == "success"]
     result = {}
     for name in PRODUCERS[job["name"]]:

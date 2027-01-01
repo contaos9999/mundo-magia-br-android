@@ -22,13 +22,13 @@ jobs:
       run_android: ${{ steps.select.outputs.run_android }}
       deferred: ${{ steps.incremental.outputs.deferred }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Restore administrator-pinned receipt verifier for preflight
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
           path: .mmbr-trusted-verifier
@@ -77,7 +77,7 @@ jobs:
           else
             echo "run_android=true" >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ci-impact-android
           path: ci-impact-decision.json
@@ -104,7 +104,7 @@ jobs:
       material: ${{ steps.build-reuse.outputs.execute }}
       api_plan: ${{ steps.build-reuse.outputs.api_plan }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -120,7 +120,7 @@ jobs:
         run: |
           python3 scripts/audit_baseline.py campaign-cases.csv
           python3 scripts/classify_remaining.py execution-routes.csv
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: campaign-case-inventory
           path: |
@@ -142,7 +142,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_selective_evidence.py build
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           distribution: temurin
@@ -154,7 +154,7 @@ jobs:
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
         if: ${{ steps.build-reuse.outputs.execute == 'true' && (env.MMB_TRUSTED_ANDROID_CACHE == 'true' && !(github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -166,7 +166,7 @@ jobs:
       - name: Restore exact PR23 build dependency cache
         id: pr23-build-deps
         if: ${{ steps.build-reuse.outputs.execute == 'true' && ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -180,17 +180,17 @@ jobs:
       # This exact previously verified cache is a resolution seed, never a PASS.
       - name: Seed new native build from the last verified F06 dependency cache
         if: ${{ steps.build-reuse.outputs.execute == 'true' && (env.MMB_TRUSTED_ANDROID_CACHE == 'true' && github.event.pull_request.number == 26 && github.event.pull_request.base.sha == '3a4399a040206a43a2cf736222f529f4a33855cb' && steps.shared-deps.outputs.cache-matched-key == '') }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-Linux-X64-8.9-jdk17-89fa94be1b1a501713bb048af670856a23fbbaa4e85d9549e04bf5c95ebf6ec9-pr26-c37de9269838473c894f765d26ec8bff03d575a8-3a4399a040206a43a2cf736222f529f4a33855cb-utp-v1
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.4'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
@@ -204,7 +204,7 @@ jobs:
         run: python3 scripts/prepare_pin_kdf_ci.py produce
       - name: Publish canonical PIN native artifact
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: pin-native-canonical
           path: ${{ runner.temp }}/mmb-pin-native/
@@ -258,7 +258,7 @@ jobs:
           bash scripts/run_gradle_checked.sh -PmmbNarrationDir="$RUNNER_TEMP/mmb-voice" :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
           python3 scripts/verify_packaged_narration.py app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/mmb-voice"
           python3 scripts/verify_pin_kdf.py "$MMB_PIN_NATIVE_DIR" --apk app/build/outputs/apk/debug/app-debug.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.build-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         with:
           name: canonical-narration-assets
@@ -297,20 +297,20 @@ jobs:
       - name: Publish verified public KSP seed (not a test result)
         if: ${{ steps.build-reuse.outputs.execute == 'true' && (success() && steps.public-ksp-seed.outputs.available == 'true') }}
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: ${{ runner.temp }}/mmb-public-ksp
           key: ${{ steps.public-ksp-scope.outputs.key }}
       - name: Publish exact Gradle dependency cache from successful build
         if: ${{ steps.build-reuse.outputs.execute == 'true' && (success() && env.MMB_TRUSTED_ANDROID_CACHE == 'true' && steps.shared-deps.outputs.cache-hit != 'true' && steps.pr23-build-deps.outputs.cache-hit != 'true') }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           name: unsigned-release-provenance
@@ -319,7 +319,7 @@ jobs:
       - name: Vincular evidências JVM a casos originais
         if: always()
         run: python3 scripts/collect_case_evidence.py jvm core/domain/build/test-results/test case-evidence-jvm.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: case-evidence-jvm
@@ -327,13 +327,13 @@ jobs:
             case-evidence-jvm.json
             core/domain/build/test-results/test/*.xml
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           name: mundo-magia-br-debug-experimental
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           name: room-schemas-and-tests
@@ -343,14 +343,14 @@ jobs:
           if-no-files-found: error
       - name: Publish historical build reference
         if: ${{ steps.build-reuse.outputs.execute == 'false' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ci-build-historical-reference
           path: ci-jvm-source.json
           if-no-files-found: error
       - name: Restore administrator-pinned receipt verifier
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
           path: .mmbr-trusted-verifier
@@ -369,7 +369,7 @@ jobs:
           [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
           git cat-file -e "$MMB_PR_HEAD^{commit}"
           python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-build.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
         with:
           name: private-media-build
@@ -388,7 +388,7 @@ jobs:
       matrix:
         api: ${{ fromJSON((github.event.pull_request.head.ref == 'feat/mmbr-gesture-first' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && '[35,31,33,34]' || '[31,33,34,35]') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -399,7 +399,7 @@ jobs:
           MMB_BUILD_EXECUTED: ${{ needs.build.outputs.material }}
           MMB_API_PLAN: ${{ needs.build.outputs.api_plan }}
         run: python3 scripts/ci_selective_evidence.py android ${{ matrix.api }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         with:
           distribution: temurin
@@ -412,7 +412,7 @@ jobs:
         id: public-ksp-restore
         if: ${{ steps.api-reuse.outputs.execute == 'true' && (steps.public-ksp-scope.outputs.eligible == 'true') }}
         continue-on-error: true
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: ${{ runner.temp }}/mmb-public-ksp
           key: ${{ steps.public-ksp-scope.outputs.key }}
@@ -429,7 +429,7 @@ jobs:
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
         if: ${{ steps.api-reuse.outputs.execute == 'true' && (env.MMB_TRUSTED_ANDROID_CACHE == 'true') }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -443,7 +443,7 @@ jobs:
       - name: Restore exact candidate build cache if phase UTP cache is absent
         id: base-deps
         if: ${{ steps.api-reuse.outputs.execute == 'true' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && ((github.event.pull_request.number == 25 && github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential') || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') && matrix.api != 35 && steps.shared-deps.outputs.cache-hit != 'true') }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -451,10 +451,10 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
           fail-on-cache-miss: true
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.4'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
       - uses: android-actions/setup-android@v4.0.3
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
@@ -462,7 +462,7 @@ jobs:
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
       - name: Restore canonical PIN native artifact from the build job
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: pin-native-canonical
           path: ${{ runner.temp }}/mmb-pin-native
@@ -475,7 +475,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: ${{ steps.api-reuse.outputs.execute == 'true' && (hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') == '') }}
         with:
           name: canonical-narration-assets
@@ -543,7 +543,7 @@ jobs:
           script: bash scripts/run_android_instrumented.sh
       - name: Restore administrator-pinned receipt verifier
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
           path: .mmbr-trusted-verifier
@@ -562,7 +562,7 @@ jobs:
           [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
           git cat-file -e "$MMB_PR_HEAD^{commit}"
           python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-api-${{ matrix.api }}.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
         with:
           name: private-media-api-${{ matrix.api }}
@@ -577,13 +577,13 @@ jobs:
           MMB_PUBLIC_CASES_ONLY: ${{ github.event_name != 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
           MMB_SIGNED_CASE_RECEIPT: ${{ (github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '') && format('private-media-api-{0}.json', matrix.api) || '' }}
         run: python3 scripts/collect_case_evidence.py android app/build/outputs/androidTest-results/connected case-evidence-android.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: case-evidence-android-${{ matrix.api }}
           path: case-evidence-android.json
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: android-test-results-${{ matrix.api }}
@@ -591,7 +591,7 @@ jobs:
           if-no-files-found: warn
       - name: Publish instrumented Gradle dependency cache after successful API 35 tests
         if: ${{ steps.api-reuse.outputs.execute == 'true' && (success() && matrix.api == 35 && env.MMB_TRUSTED_ANDROID_CACHE == 'true') }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -609,7 +609,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -625,7 +625,7 @@ jobs:
         run: python3 scripts/fetch_case_evidence.py evidence
       - name: Restore administrator-pinned receipt verifier
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
           path: .mmbr-trusted-verifier
@@ -653,7 +653,7 @@ jobs:
         run: |
           python3 scripts/consolidate_case_evidence.py evidence consolidated-case-evidence.json
           python3 scripts/build_adjudication.py consolidated-case-evidence.json material-adjudication.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: consolidated-case-evidence
           path: |

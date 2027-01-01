@@ -126,7 +126,7 @@ internal object MatterProductionTrust {
             val pagination=response.optJSONObject("pagination")?:container.optJSONObject("pagination")
             cursor=pagination?.optString("next_key","")?.takeUnless{it.isBlank()||it=="null"}
             if(cursor==null)return rows
-            require(cursor!!.length<=2048&&seen.add(cursor!!))
+            require(cursor.length<=2048&&seen.add(cursor))
         }
         error("Incomplete DCL pagination")
     }

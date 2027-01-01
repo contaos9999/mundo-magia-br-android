@@ -107,7 +107,7 @@ internal val LocalMagicMotion=compositionLocalOf{false}
     val queue=LocalMagicNoticeQueue.current
     val event=queue?.let{if(it.confirmationCount==0)it.visible(cinematicActive) else null}
     Box(modifier){content()}
-    if(event!=null&&queue!=null)key(event.id){
+    if(event!=null)key(event.id){
         MagicResultDialog(event,queue.count,{queue.acknowledge(event.id)})
     }
 }
@@ -228,7 +228,7 @@ internal val JustifiedParagraph:TextStyle @Composable get()=
     val localId=remember(message,revision,persistent,critical){messageSequence.incrementAndGet()}
     val actionable=!message.isNullOrBlank()&&(!persistent||critical)&&(revision>0L||message!=initial||critical)
     LaunchedEffect(queue,message,revision,persistent,critical){
-        if(actionable&&message!=null){
+        if(actionable){
             queue.offer(MagicNoticeEvent(if(revision>0L)revision else localId,message,if(critical)MagicNoticeKind.CRITICAL else magicNoticeKind(message),modifier,onAcknowledged))
         }
     }

@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Install distribution X509 validation library
@@ -65,13 +65,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/reuse_verified_matter_artifact.py dcl "$RUNNER_TEMP/mmb-reused-dcl"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: env.REUSE_MATTER_EVIDENCE == 'true' && always()
         with:
           name: matter-production-paa-reused-reference
           path: ${{ runner.temp }}/mmb-reused-dcl/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: env.REUSE_MATTER_EVIDENCE != 'true' && always()
         with:
           name: matter-production-paa-review
@@ -86,18 +86,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Verify shared dependency preparation
         run: python3 scripts/test_prepare_matter_android_java_deps.py
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/mmb-matter-java-deps
           key: mmb-matter-java-deps-v1-${{ hashFiles('scripts/matter-android-java-deps.sha256') }}
       - name: Prefetch pinned Java dependencies once
         run: python3 scripts/prepare_matter_android_java_deps.py . scripts/matter-android-java-deps.sha256 --prefetch "$RUNNER_TEMP/mmb-matter-java-deps"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: matter-java-dependencies
           path: ${{ runner.temp }}/mmb-matter-java-deps/*.jar
@@ -118,11 +118,11 @@ jobs:
       image: ghcr.io/project-chip/chip-build-android@sha256:5cd6396f5426f9a74ab7258f4037c6d63e1b48b3c3c88ccbab20403335ac8f8d
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: matter-java-dependencies
           path: ${{ runner.temp }}/mmb-matter-java-deps
@@ -175,12 +175,12 @@ jobs:
           printf '%s\n' "$CHIP_REV" > "$dst/revision.txt"
           cd "$dst"
           find jars jni -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: matter-sdk-${{ matrix.abi }}
           path: matter-sdk/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.native-reuse.outputs.restored == 'true' }}
         with:
           name: ci-native-reuse-${{ matrix.abi }}
@@ -195,11 +195,11 @@ jobs:
       image: ghcr.io/project-chip/chip-build-android@sha256:5cd6396f5426f9a74ab7258f4037c6d63e1b48b3c3c88ccbab20403335ac8f8d
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: env.REUSE_MATTER_EVIDENCE != 'true'
         with:
           name: matter-java-dependencies
@@ -219,12 +219,12 @@ jobs:
         if: ${{ env.REUSE_MATTER_EVIDENCE != 'true' && steps.native-reuse.outputs.restored != 'true' }}
         shell: bash
         run: bash scripts/build_matter_virtual_android_sdk.sh "$GITHUB_WORKSPACE/matter-virtual-native" "$RUNNER_TEMP/mmb-matter-java-deps"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: matter-virtual-native-emulator-only
           path: matter-virtual-native/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ steps.native-reuse.outputs.restored == 'true' }}
         with:
           name: ci-native-reuse-virtual
@@ -237,7 +237,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Reuse exact approved SDK binaries and verify provenance
@@ -247,29 +247,29 @@ jobs:
         run: |
           python3 scripts/reuse_verified_matter_artifact.py sdk-arm sdk-arm
           python3 scripts/reuse_verified_matter_artifact.py sdk-x64 sdk-x64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: env.REUSE_MATTER_EVIDENCE != 'true'
         with:
           name: matter-sdk-arm64-v8a
           path: sdk-arm
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: env.REUSE_MATTER_EVIDENCE != 'true'
         with:
           name: matter-sdk-x86_64
           path: sdk-x64
       - run: python3 scripts/assemble_matter_android_sdk.py sdk-arm sdk-x64 "$RUNNER_TEMP/mmb-matter" integrations/matter/android/commissioning-ipk.patch
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: matter-virtual-native-emulator-only
           path: ${{ runner.temp }}/mmb-matter-virtual-native
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Restore exact trusted Gradle dependency cache
         id: shared-deps
         if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -284,7 +284,7 @@ jobs:
       - name: Restore complete cache produced by successful API 35 instrumentation
         id: published-deps
         if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) && steps.shared-deps.outputs.cache-hit != 'true' }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -295,9 +295,9 @@ jobs:
       - name: Require offline Gradle resolution from exact cache
         if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
         run: echo 'MMB_GRADLE_OFFLINE=true' >> "$GITHUB_ENV"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.4'
           cache-disabled: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && ((github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'feat/mmbr-fase-02b-02g') || (github.event.pull_request.number == 10 && github.event.pull_request.head.ref == 'feat/advanced-independent'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full'))) }}
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
@@ -373,7 +373,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_matter_sdk_android_tests.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: embedded-sdk-evidence
@@ -395,7 +395,7 @@ jobs:
           if-no-files-found: error
       - name: Restore administrator-pinned receipt verifier
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
           path: .mmbr-trusted-verifier
@@ -414,7 +414,7 @@ jobs:
           [[ "$MMB_PR_HEAD" =~ ^[0-9a-f]{40}$ ]]
           git fetch --no-tags --depth=1 origin "$MMB_PR_HEAD"
           python3 -I .mmbr-trusted-verifier/scripts/private_media_receipt.py --out private-media-matter.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ github.event_name == 'pull_request' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
         with:
           name: private-media-matter

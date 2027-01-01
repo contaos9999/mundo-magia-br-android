@@ -16,11 +16,11 @@ class AboutCreatorTest {
 
     private fun openAbout() {
         compose.waitUntil(30_000) { compose.onAllNodesWithText("Ajustes").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Ajustes").performClick()
+        compose.enter("Ajustes")
         compose.waitUntil(30_000) { compose.onAllNodesWithText("Sobre").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Sobre").performScrollTo()
         capture("sobre-menu.png")
-        compose.onNodeWithText("Sobre").performClick()
+        compose.enter("Sobre")
     }
 
     @Test fun aboutOpensFromMenuShowsContentAndReturns() {

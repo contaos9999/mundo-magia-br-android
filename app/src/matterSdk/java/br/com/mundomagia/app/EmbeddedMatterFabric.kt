@@ -198,7 +198,7 @@ internal object EmbeddedMatterFabric {
             MatterPairingRegistry.Node(id,vendor,product)
         }.getOrNull()?:return PairOutcome.DENIED
         val attested=AtomicReference<Attested?>(null)
-        val completed=AtomicReference<Long?>(null)
+        val completed=AtomicReference<CommissionEnd?>(null)
         val failed=AtomicBoolean(false)
         val listener=object:ChipDeviceController.CompletionListener{
             override fun onConnectDeviceComplete(){}
@@ -206,7 +206,7 @@ internal object EmbeddedMatterFabric {
             override fun onPairingComplete(errorCode:Long){if(errorCode!=0L)failed.set(true)}
             override fun onPairingDeleted(errorCode:Long){}
             override fun onCommissioningComplete(nodeId:Long,errorCode:Long){
-                if(nodeId==node.id&&!completed.compareAndSet(null,errorCode))failed.set(true)
+                if(nodeId==node.id&&!completed.compareAndSet(null,CommissionEnd(errorCode)))failed.set(true)
             }
             override fun onReadCommissioningInfo(vendorId:Int,productId:Int,wifiEndpointId:Int,threadEndpointId:Int){
                 if(vendorId!=vendor||productId!=product)failed.set(true)
@@ -264,7 +264,7 @@ internal object EmbeddedMatterFabric {
                 val result=completed.get()
                 if(result!=null){
                     val proof=attested.get()
-                    if(result==0L&&continued&&proof!=null&&!failed.get()&&permitted()&&
+                    if(result.errorCode==0L&&continued&&proof!=null&&!failed.get()&&permitted()&&
                         trust.hasCurrentRevocationEvidence(proof.dac,proof.pai)&&!failed.get()&&storage.confirmPair(node)){
                         confirmed=true
                         return PairOutcome.CONFIRMED
@@ -353,20 +353,20 @@ internal object EmbeddedMatterFabric {
         if(!permitted()||!prepare(context,::permitted))return PairOutcome.DENIED
         val current=runtime?:return PairOutcome.DENIED
         val node=current.storage.beginRemoval(id)?:return PairOutcome.DENIED
-        val result=AtomicReference<Boolean?>(null)
+        val result=AtomicReference<RemovalAnswer?>(null)
         var submitted=false;var confirmed=false
         try{
             if(!permitted())return PairOutcome.REMOTE_STATE_UNCERTAIN
             submitted=true
             current.controller.unpairDeviceCallback(id,object:UnpairDeviceCallback{
-                override fun onError(status:Int,remoteDeviceId:Long){if(remoteDeviceId==id)result.compareAndSet(null,false)}
-                override fun onSuccess(remoteDeviceId:Long){if(remoteDeviceId==id)result.compareAndSet(null,true)}
+                override fun onError(status:Int,remoteDeviceId:Long){if(remoteDeviceId==id)result.compareAndSet(null,RemovalAnswer.REFUSED)}
+                override fun onSuccess(remoteDeviceId:Long){if(remoteDeviceId==id)result.compareAndSet(null,RemovalAnswer.ACCEPTED)}
             })
             val deadline=SystemClock.elapsedRealtime()+30_000
             while(permitted()&&SystemClock.elapsedRealtime()<deadline){
                 val answer=result.get()
                 if(answer!=null){
-                    if(answer&&permitted()&&current.storage.confirmRemoval(node)){confirmed=true;return PairOutcome.CONFIRMED}
+                    if(answer==RemovalAnswer.ACCEPTED&&permitted()&&current.storage.confirmRemoval(node)){confirmed=true;return PairOutcome.CONFIRMED}
                     return PairOutcome.REMOTE_STATE_UNCERTAIN
                 }
                 Thread.sleep(50)
@@ -380,6 +380,10 @@ internal object EmbeddedMatterFabric {
             if(submitted&&!confirmed)initializationFailed=true
         }
     }
+
+    /** The first answer wins. Own types, because a boxed number or boolean has no identity to compare. */
+    private class CommissionEnd(val errorCode:Long)
+    private enum class RemovalAnswer{ACCEPTED,REFUSED}
 
     private const val LAB_VENDOR_ID = 0xFFF4
 }

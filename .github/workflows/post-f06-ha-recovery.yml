@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -19,11 +19,11 @@ jobs:
           set -euo pipefail
           bash -n scripts/run_homeassistant_lab.sh
           git diff --exit-code 2fb865c9d56d688b34db1e8bbbb3aaf05f4e2f25 HEAD -- app core integrations gradle settings.gradle.kts build.gradle.kts gradle.properties
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v4.0.3
@@ -61,7 +61,7 @@ jobs:
           script: bash scripts/run_homeassistant_lab.sh --post-f06-recovery-only
       - name: Preserve evidence of exactly the selected five methods
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: post-f06-ha-selective-evidence
           path: |

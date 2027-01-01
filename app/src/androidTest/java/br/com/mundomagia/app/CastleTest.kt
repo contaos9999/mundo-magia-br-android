@@ -1,5 +1,11 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
@@ -43,7 +49,7 @@ class CastleTest {
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun wait(text: String) = compose.waitUntil(20_000) { shown(text) }
     private fun ActivityScenario<MainActivity>.photo(name: String) = onActivity { it.photo(name) }
-    private fun touch(text: String) = compose.onNode(hasText(text) and hasClickAction()).assertIsDisplayed().performClick()
+    private fun touch(text: String) = compose.enter(text)
 
     @Test fun theGatesOpenOnceAndLeadToTheCastle() {
         open(gate = true).use { app ->
@@ -92,7 +98,8 @@ class CastleTest {
                 "Varinha" to "Conectar a varinha", "Meu perfil" to "Companheiro mágico", "Ajustes" to "Televisões")
             assertEquals(castleDoors.size + castleButtons.size, places.size)
             for ((door, inside) in places) {
-                touch(door)
+                // The list says the whole name of the place.
+                touch(if (shown(door)) door else castleDoors.single { it.short == door }.title)
                 wait(inside)
                 compose.onNodeWithContentDescription("Parada de emergência").assertIsDisplayed()
                 touch("Voltar ao castelo")
@@ -104,7 +111,7 @@ class CastleTest {
     @Test fun duelsHoldTheMultiplayerAndTheTowerHoldsTelevisionsAndAbout() {
         open(gate = false).use { app ->
             wait("Treinamento")
-            touch("Duelos"); wait("Duelo em rede")
+            touch(if (shown("Duelos")) "Duelos" else "Duelos e Multiplayer"); wait("Duelo em rede")
             compose.waitForIdle()
             app.photo("castelo-3-duelos.png")
             touch("Duelo de treinamento"); wait("Voltar aos duelos")
@@ -144,8 +151,21 @@ class CastleTest {
     }
 
     @Test fun namesNeverCoverEachOther() {
-        open(gate = false).use {
-            wait("Treinamento")
+        open(gate = false).use { app ->
+            // The narrowest and lowest screen that still hangs the names over the picture, whatever the device is.
+            app.onActivity { activity ->
+                activity.setContentView(androidx.compose.ui.platform.ComposeView(activity).apply {
+                    setContent {
+                        BoxWithConstraints(Modifier.fillMaxSize()) {
+                            val fit = minOf(constraints.maxWidth / 332f, constraints.maxHeight / 602f)
+                            CompositionLocalProvider(LocalDensity provides Density(fit, 1f)) {
+                                MaterialTheme { Box(Modifier.size(331.dp, 601.dp).align(Alignment.Center)) { CastleMenu({}, {}) } }
+                            }
+                        }
+                    }
+                })
+            }
+            compose.waitUntil(10_000) { shown("Duelos") }
             val boxes = castleDoors.map { compose.onNode(hasText(it.short) and hasClickAction()).assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot }
             for (i in boxes.indices) for (j in 0 until i)
                 assertFalse("${castleDoors[i].title} x ${castleDoors[j].title}", boxes[i].deflate(1f).overlaps(boxes[j].deflate(1f)))

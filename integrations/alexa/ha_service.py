@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 from smart_home import AccessDenied, Unavailable, handle
 
@@ -73,12 +74,12 @@ class ReservationStore:
                 os.close(fd)
             except FileExistsError: pass
         self.path=private_file(p)
-        with sqlite3.connect(self.path,timeout=3) as db:
+        with closing(sqlite3.connect(self.path,timeout=3)) as db, db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("CREATE TABLE IF NOT EXISTS reservations (digest TEXT PRIMARY KEY)")
     def reserve(self,subject,endpoint,message_id):
         digest=hashlib.sha256(json.dumps([subject,endpoint,message_id],separators=(",",":")).encode()).hexdigest()
-        with sqlite3.connect(self.path,timeout=3) as db:
+        with closing(sqlite3.connect(self.path,timeout=3)) as db, db:
             db.execute("PRAGMA synchronous=FULL")
             db.execute("BEGIN IMMEDIATE")
             # Fail closed if storage quota is reached; no silent replay window.

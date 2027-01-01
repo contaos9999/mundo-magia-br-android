@@ -10,6 +10,7 @@ enum class AppClosingReason(val words: String) {
 }
 
 /** One unwanted end. Only the kind of failure and where in the code it was: never its message, which may carry personal data. */
+@ConsistentCopyVisibility
 data class AppClosing private constructor(val reason: AppClosingReason, val at: Long, val error: String?, val place: List<String>) {
     companion object {
         const val MAX = 5

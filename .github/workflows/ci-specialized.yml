@@ -22,13 +22,13 @@ jobs:
       historical-upgrade: ${{ steps.historical-upgrade.outputs.run_lab }}
       historical-upgrade-deferred: ${{ steps.historical-upgrade.outputs.deferred }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Restore administrator-pinned receipt verifier for preflight
         if: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && hashFiles('matrizes/catalogue62-1/criterios_certificacao.csv') != '' }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ vars.MMB_PRIVATE_MEDIA_VERIFIER_SHA }}
           path: .mmbr-trusted-verifier
@@ -68,7 +68,7 @@ jobs:
         run: |
           python3 scripts/ci_incremental.py route historical-upgrade
           mv ci-impact-decision.json ci-impact/historical-upgrade.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ci-specialized-decisions
           path: ci-impact/

@@ -8,8 +8,7 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.IdlingResource
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -36,6 +35,13 @@ internal inline fun <reified A : ComponentActivity> activityRule(): AndroidCompo
 internal inline fun <R : ComposeTestRule> onScreen(create: (TestDispatcher) -> R): R {
     val dispatcher = StandardTestDispatcher()
     return create(dispatcher).also { it.registerIdlingResource(PendingScreenWork(it, dispatcher)) }
+}
+
+/** What a person does to enter a place: on a low screen or with large letters the names are a list, so scroll first. */
+internal fun ComposeTestRule.enter(text: String) {
+    val door = hasText(text) and hasClickAction()
+    if (onAllNodes(door and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) onNode(door).performScrollTo()
+    onNode(door).assertIsDisplayed().performClick()
 }
 
 /**

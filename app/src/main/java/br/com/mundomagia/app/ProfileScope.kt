@@ -71,7 +71,7 @@ object ProfileSnapshots{
     }
     suspend fun favoriteAuthorized(db:LocalDatabase,row:FavoriteRow,remove:Boolean,authority:ProtectedSessionAuthority,context:SecurityContext?):Boolean =
         if(!Catalogue62Migration.validStoredId(row.spellId)||(!remove&&Catalogue62Migration.state(row.spellId)!=Catalogue62Migration.State.ACTIVE))false
-        else mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row);Unit}
+        else mutate(db,row.profileId,authority,context){if(remove)db.dao().removeFavorite(row.profileId,row.spellId)else db.dao().addFavorite(row)}
 
     suspend fun load(db:LocalDatabase,id:String?):ProfileSnapshot=db.withTransaction{
         val dao=db.dao()
