@@ -234,17 +234,17 @@ object PhysicalTemplateLearning{
         val r=m.templates.map{(g,v)->g to distance(v,f)}.sortedBy{it.second}
         return r.first().first.takeIf{r[0].second<=.12&&r[1].second-r[0].second>=.04}
     }
+    internal fun average(training:List<PhysicalExample>)=LabGesture.entries.associateWith{g->
+        val rows=training.filter{it.label==g}
+        ImuFeature((0..95).map{i->rows.map{it.feature.values[i]}.average()})
+    }
     fun propose(previous:PhysicalTemplateModel?,training:List<PhysicalExample>,validation:List<PhysicalExample>,calibration:PhysicalImuCalibration?=null):PhysicalTemplateModel?{
         fun adequate(s:List<PhysicalExample>)=s.size in 18..120&&s.count{it.label==null}>=6&&LabGesture.entries.all{g->s.count{it.label==g}>=2}
         if(!adequate(training)||!adequate(validation)||previous?.version==Int.MAX_VALUE)return null
         // Reject exact feature reuse across sets, including duplicates within a set.
         val a=training.map{it.feature};val b=validation.map{it.feature}
         if(a.toSet().size!=a.size||b.toSet().size!=b.size||a.toSet().intersect(b.toSet()).isNotEmpty())return null
-        val templates=LabGesture.entries.associateWith{g->
-            val rows=training.filter{it.label==g}
-            ImuFeature((0..95).map{i->rows.map{it.feature.values[i]}.average()})
-        }
-        val model=PhysicalTemplateModel((previous?.version?:0)+1,templates,calibration)
+        val model=PhysicalTemplateModel((previous?.version?:0)+1,average(training),calibration)
         if(validation.any{classify(model,it.feature)!=it.label})return null
         // Acceptance is diagnostic only; no certified physical baseline or production route.
         if(previous!=null&&validation.count{classify(model,it.feature)==it.label}<validation.count{classify(previous,it.feature)==it.label})return null

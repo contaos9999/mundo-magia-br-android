@@ -220,6 +220,7 @@ private val schoolSteps = listOf(
         // Spells show the drawing that casts them; rules and attitudes are read in full width.
         if(lesson.options.all{o->SpellBook.entries.any{it.name==o}})PictureGrid(lesson.options.withIndex().toList()){(i,o)->AnswerCard(o,enabled,false){onAnswer(i)}}
         else lesson.options.forEachIndexed{i,o->AnswerCard(o,enabled,false){onAnswer(i)}}
+        WandChoice(lesson.options,enabled,onAnswer)
         var help by rememberSaveable(lesson.id){mutableStateOf(false)}
         if(tip!=null){
             if(help)MagicGuidance(tip)

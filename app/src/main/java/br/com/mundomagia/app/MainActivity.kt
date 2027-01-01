@@ -189,6 +189,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 schoolDestination = null
                 featureId = id
             }
+            // The wand plays in the whole school. Teaching it is one tap away and returns to the castle.
+            val wandPlay = rememberWandPlay(lab.caster, selectedProfileId) { open(MagicSection.WAND); featureId = "wand_control" }
+            val spellCue = speech.optionalVisualCue
+            LaunchedEffect(spellCue?.serial) { if (section == MagicSection.SCHOOL) spellCue?.let { lab.caster.castLight(it.spellId) } }
             fun goBack() {
                 when {
                     section == MagicSection.ADVENTURE_SCENES -> {
@@ -387,7 +391,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
                                         } else DeviceStatePanel(lab) { openFeature("wand_control") }
                                     }
-                                    MagicSection.SCHOOL -> {
+                                    MagicSection.SCHOOL -> CompositionLocalProvider(LocalWandPlay provides wandPlay) {
 IndependentV1Panel(
                                             ::stopAll, speech, stopEpoch, this@MainActivity,
                                             selectedProfileId, ::selectProfile, if(preferencesReady)preferences else null, protectedSessions,

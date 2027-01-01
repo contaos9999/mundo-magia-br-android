@@ -52,6 +52,7 @@ internal fun SpellGestureSymbol(
     modifier: Modifier = Modifier,
     done: Int? = null,
     motion: Boolean = LocalMagicMotion.current,
+    framed: Boolean = true,
 ) {
     val phase = scenePhase(motion, 1_900 * steps.size, still = 0f)
     val spoken = "Movimento: " + steps.joinToString(", depois ") { it.ptName() }
@@ -60,7 +61,7 @@ internal fun SpellGestureSymbol(
         val at = phase.value * steps.size
         val playing = done ?: at.toInt().coerceIn(steps.indices)
         val stroke = (cells[0].span / 15f).coerceIn(2.dp.toPx(), 7.dp.toPx())
-        drawRoundRect(Color(0x99061229), cornerRadius = CornerRadius(16.dp.toPx()))
+        if (framed) drawRoundRect(Color(0x99061229), cornerRadius = CornerRadius(16.dp.toPx()))
         steps.forEachIndexed { i, gesture ->
             val cell = cells[i]
             val finished = done != null && i < done
