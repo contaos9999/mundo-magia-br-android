@@ -88,6 +88,7 @@ jobs:
         id: main-ha-lab
         with:
           api-level: 35
+          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -109,6 +110,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim
           target: google_apis
           arch: x86_64
           disable-animations: true

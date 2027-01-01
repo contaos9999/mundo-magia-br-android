@@ -245,6 +245,8 @@ class MultiplayerJourneyTest {
                 wait(at(playing, hasText("Agora é a sua vez!")))
                 if (turn < 2) tap(at(playing, hasText("Jogar com botões")))
                 tap(at(playing, hasText(move)))
+                // The friend looks only after the server took this move; looking earlier shows the old turn and nothing else comes.
+                if (turn < moves.lastIndex) wait(at(playing, hasText("Agora é a vez do seu amigo.")))
             }
             wait(at("casa", hasText("Você venceu")))
             tap(at("visita", hasText("Ver a jogada do amigo")))
