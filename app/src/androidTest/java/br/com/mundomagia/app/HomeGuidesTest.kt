@@ -16,8 +16,6 @@ import androidx.compose.ui.test.*
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.com.mundomagia.domain.*
-import java.security.MessageDigest
-import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
@@ -26,7 +24,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Follows the guides of the house, the televisions and the wand on the real screens, without any real device. */
+/** Follows the guides of the house and the wand on the real screens, without any real device. */
 @RunWith(AndroidJUnit4::class)
 class HomeGuidesTest {
     @get:Rule val compose = screenRule()
@@ -158,33 +156,6 @@ class HomeGuidesTest {
         assertFalse(LightingScheduleVault(context).configured())
     }
 
-    @Test fun aTelevisionOnlyOpensItsControlsAfterAddressAndCertificate() {
-        val held = HeldCertificate.Builder().commonName("TV fixture").rsa2048().build()
-        val code = MessageDigest.getInstance("SHA-256").digest(held.certificate.encoded).joinToString("") { "%02x".format(it.toInt() and 255) }
-        val shown = mutableStateOf("lg")
-        show { when (shown.value) {
-            "lg" -> LgWakePanel(epoch.intValue, ::stop, authority)
-            "atv" -> AtvNativePanel(epoch.intValue, ::stop, authority, "192.168.1.21")
-            else -> NativeTvProbePanel(epoch.intValue, ::stop, authority, address = "192.168.1.21")
-        } }
-        wait(hasText("Passo 1 de 3"))
-        compose.onNodeWithText("Continuar").assertIsNotEnabled()
-        // Only an address of the house is accepted.
-        type("Número da TV", "8.8.8.8"); compose.onNodeWithText("Continuar").assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).performTextReplacement("192.168.1.20")
-        for ((which, action) in listOf("lg" to "Desligar a TV", "atv" to "Ver se está ligada", "samsung" to "Ver se está ligada")) {
-            compose.runOnIdle { shown.value = which }
-            wait(hasText("Passo 1 de 3")); journey.click("Continuar"); wait(hasText("Passo 2 de 3"))
-            type("Código SHA-256 conferido", "0".repeat(64)); type("Certificado da TV (PEM)", held.certificatePem())
-            wait(hasText("Ainda não combinou. Confira os dois."))
-            compose.onNode(hasSetTextAction() and hasText("0".repeat(64))).performTextReplacement(code)
-            wait(hasText("Combinou! É a nossa TV."))
-            journey.click("Continuar"); wait(hasText("Passo 3 de 3"))
-            // Commands wait for the adult to mark the consent; only looking at a Samsung is free.
-            compose.onNode(hasText(action) and hasClickAction()).run { if (which == "samsung") assertIsEnabled() else assertIsNotEnabled() }
-        }
-    }
-
     @Test fun announcedTelevisionsAreRecognizedByBrandOnlyInsideTheHouse() {
         val ip = "192.168.1.30"
         assertEquals(FoundTv(NativeTvBrand.ANDROID_TV, "Sala", ip), TvFinder.identify(TvFinder.GOOGLE, "Sala", null, ip))
@@ -193,13 +164,6 @@ class HomeGuidesTest {
         assertEquals("TV Samsung", TvFinder.identify(TvFinder.AIRPLAY, " \n", "Samsung", ip)?.name)
         assertNull("Uma caixa de som não é uma TV", TvFinder.identify(TvFinder.AIRPLAY, "Som", null, ip))
         assertNull(TvFinder.identify(TvFinder.GOOGLE, "Fora", null, "8.8.8.8"))
-    }
-
-    @Test fun choosingTheBrandOpensItsGuideWithoutSearching() {
-        var chosen: Pair<NativeTvBrand, String>? = null
-        show { TvFinderPanel(epoch.intValue, ::stop, authority) { brand, ip -> chosen = brand to ip } }
-        tap(hasText("TV LG"))
-        compose.runOnIdle { assertEquals(NativeTvBrand.LG_WEBOS to "", chosen) }
     }
 
     @Test fun theHouseLightNeverSaysMoreThanTheReading() {

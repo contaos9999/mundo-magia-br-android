@@ -246,7 +246,7 @@ class LgRemoteTest {
                             assertTrue("The server did not receive the Samsung power request",delivered.await(10,TimeUnit.SECONDS))
                             authority.revokeAll();release.countDown()
                             assertEquals(SamsungCommandResult.SENT_UNCONFIRMED,result.get(10,TimeUnit.SECONDS))
-                            assertEquals("KEY_POWEROFF",JSONObject(checkNotNull(received.get(10,TimeUnit.SECONDS))).getJSONObject("params").getString("DataOfCmd"))
+                            assertEquals("KEY_POWER",JSONObject(checkNotNull(received.get(10,TimeUnit.SECONDS))).getJSONObject("params").getString("DataOfCmd"))
                         }
                     }finally{release.countDown();authority.revokeAll()}
                 }

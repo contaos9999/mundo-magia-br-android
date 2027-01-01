@@ -23,7 +23,7 @@ internal fun tvBrandName(brand: NativeTvBrand) = when (brand) {
 }
 
 /** Listens to the names televisions announce on the Wi-Fi. It never connects to them nor sends a command,
- * and what it finds only fills the address: certificate and confirmation continue the same. */
+ * and what it finds only fills the address: the television still has to be accepted. */
 internal class TvFinder(context: Context, private val onFound: (FoundTv) -> Unit) : AutoCloseable {
     private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -98,7 +98,7 @@ internal class TvFinder(context: Context, private val onFound: (FoundTv) -> Unit
 }
 
 @Composable
-internal fun TvFinderPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: ProtectedSessionAuthority, onChoose: (NativeTvBrand, String) -> Unit) {
+internal fun TvFinderPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: ProtectedSessionAuthority, guide: Boolean, enabled: Boolean, onChoose: (FoundTv) -> Unit) {
     val context = LocalContext.current
     val found = remember { mutableStateListOf<FoundTv>() }
     var search by remember { mutableStateOf<SecurityContext?>(null) }
@@ -114,15 +114,32 @@ internal fun TvFinderPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: Pro
         }
         looked = true; search = null
     }
-    MagicStepGuide("find_tv", tvSteps)
-    Button(enabled = search == null, onClick = { onStopAll(); found.clear(); looked = false; search = authority.securityContext() },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text(if (search != null) "Procurando..." else "Procurar minha TV") }
-    PictureGrid(found) { tv -> PictureCard(tv.name, { onChoose(tv.brand, tv.ip) }, note = tvBrandName(tv.brand), highlighted = true) { HomePicture(HomeDrawing.TV) } }
-    if (looked && found.isEmpty()) MagicGuidance(if (failed) "O celular não conseguiu procurar." else "Não achei nenhuma TV. Escolha a marca.",
-        details = "Algumas TVs não anunciam o nome na rede. Confira se a TV está ligada e no mesmo Wi-Fi, ou escolha a marca e escreva o número dela.")
-    AccessibleSectionTitle("Qual é a marca?", large = false)
-    PictureGrid(NativeTvBrand.entries) { brand -> PictureCard(tvBrandName(brand), { onChoose(brand, "") }) { HomePicture(HomeDrawing.CONTROL) } }
+    if (guide) MagicStepGuide("find_tv", tvSteps)
+    Button(enabled = enabled && search == null, onClick = { onStopAll(); found.clear(); looked = false; search = authority.securityContext() },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text(if (search != null) "Procurando..." else if (guide) "Procurar minha TV" else "Procurar outra TV") }
+    PictureGrid(found) { tv -> PictureCard(tv.name, { search = null; onChoose(tv) }, enabled, note = tvBrandName(tv.brand), highlighted = true) { HomePicture(HomeDrawing.TV) } }
+    if (looked && found.isEmpty()) MagicGuidance(if (failed) "O celular não conseguiu procurar." else "Não achei nenhuma TV. Ela está ligada e no mesmo Wi-Fi?",
+        details = "Algumas TVs não anunciam o nome na rede. Nesse caso, um adulto escolhe a marca e escreve o número da TV, logo abaixo.")
+    if (looked && found.isEmpty()) TvByNumber(enabled, onChoose) else AdultTools("Escrever o número da TV") { TvByNumber(enabled, onChoose) }
 }
+
+/** For the television that does not announce itself. */
+@Composable
+private fun TvByNumber(enabled: Boolean, onChoose: (FoundTv) -> Unit) {
+    var brand by remember { mutableStateOf<NativeTvBrand?>(null) }
+    var ip by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        AccessibleSectionTitle("Qual é a marca?", large = false)
+        PictureGrid(NativeTvBrand.entries) { one -> PictureCard(tvBrandName(one), { brand = one }, enabled, highlighted = brand == one) { HomePicture(HomeDrawing.CONTROL) } }
+        MagicGuidance("Um adulto olha na TV: Configurações e Rede.", details = "O número se chama endereço IP e costuma começar com 192.168.")
+        OutlinedTextField(ip, { ip = it.filter { c -> c in '0'..'9' || c == '.' }.take(15) }, label = { Text("Número da TV") }, singleLine = true, enabled = enabled,
+            modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal), shape = MMBRControlShape)
+        val chosen = brand
+        Button(enabled = enabled && chosen != null && tvAddressOk(chosen, ip), onClick = { if (chosen != null) onChoose(FoundTv(chosen, tvBrandName(chosen), ip)) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Usar este número") }
+    }
+}
+internal fun tvAddressOk(brand: NativeTvBrand, ip: String) = NativeTvEndpoint.parse(brand, ip, "0".repeat(64)) != null
 
 internal val tvSteps = listOf(
     MagicStep("Ligue a televisão.") { phase -> homeDrawing(HomeDrawing.TV, Pen(this, center, size.height / 110f), phase) },
@@ -131,29 +148,5 @@ internal val tvSteps = listOf(
         homeDrawing(HomeDrawing.WIFI, Pen(this, center, size.height / 120f), phase)
         Pen(this, center.copy(x = size.width * .78f), size.height / 110f).let { it.box(DeviceGold, -17f, -32f, 34f, 64f); it.box(Color(0xFF12305A), -13f, -27f, 26f, 50f) }
     },
-    MagicStep("Toque em Procurar ou escolha a marca.") { phase -> homeDrawing(HomeDrawing.SEARCH, Pen(this, center, size.height / 110f), phase) },
+    MagicStep("Toque em Procurar minha TV.") { phase -> homeDrawing(HomeDrawing.SEARCH, Pen(this, center, size.height / 110f), phase) },
 )
-
-/** First page of every television: its number on the Wi-Fi. */
-@Composable
-internal fun TvAddressStep(brand: NativeTvBrand, ip: String, enabled: Boolean, onIp: (String) -> Unit) {
-    AccessibleSectionTitle("Qual é o número da TV?", large = false)
-    HomePicture(HomeDrawing.WIFI, Modifier.fillMaxWidth().height(96.dp))
-    MagicGuidance(if (tvAddressOk(brand, ip)) "Número certo! Continue." else "Um adulto olha na TV: Configurações e Rede.",
-        details = "O número se chama endereço IP e costuma começar com 192.168. Se você usou Procurar minha TV, ele já vem preenchido.")
-    OutlinedTextField(ip, { onIp(it.filter { c -> c in '0'..'9' || c == '.' }.take(15)) }, label = { Text("Número da TV") }, singleLine = true, enabled = enabled,
-        modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal), shape = MMBRControlShape)
-}
-internal fun tvAddressOk(brand: NativeTvBrand, ip: String) = NativeTvEndpoint.parse(brand, ip, "0".repeat(64)) != null
-
-/** Second page: the television proves who it is. The two values must come from different places. */
-@Composable
-internal fun TvCertificateStep(brand: NativeTvBrand, ip: String, fingerprint: String, pem: String, enabled: Boolean, onFingerprint: (String) -> Unit, onPem: (String) -> Unit) {
-    AccessibleSectionTitle("Esta TV é mesmo a nossa?", large = false)
-    HomePicture(HomeDrawing.CERTIFICATE, Modifier.fillMaxWidth().height(96.dp))
-    val match = remember(brand, ip, fingerprint, pem) { NativeTvEndpoint.parse(brand, ip, fingerprint)?.let { PinnedTvTrust.parse(it, pem) } != null }
-    MagicGuidance(if (match) "Combinou! É a nossa TV." else if (fingerprint.isBlank() || pem.isBlank()) "Um adulto confere o documento da TV." else "Ainda não combinou. Confira os dois.",
-        details = "O documento é o certificado da TV. O aplicativo só conversa com a TV se o certificado combinar com o código SHA-256. Pegue o código por outro caminho, sem copiar do mesmo lugar do certificado: é isso que impede outro aparelho de se passar pela TV.")
-    OutlinedTextField(fingerprint, { onFingerprint(it.take(64)) }, label = { Text("Código SHA-256 conferido") }, enabled = enabled, modifier = Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    OutlinedTextField(pem, { onPem(it.take(8192)) }, label = { Text("Certificado da TV (PEM)") }, enabled = enabled, maxLines = 4, modifier = Modifier.fillMaxWidth(), shape = MMBRControlShape)
-}

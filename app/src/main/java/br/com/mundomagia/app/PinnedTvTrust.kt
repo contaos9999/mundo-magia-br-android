@@ -9,8 +9,8 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.*
 import okhttp3.CertificatePinner
 
-/** Explicitly imported leaf, independently compared to the responsible adult's fingerprint.
- * The platform trust manager uses only that certificate as its trust anchor. No TOFU or global override.
+/** The identity kept when an adult accepted the television (see TvFirstMeeting). It never changes by itself.
+ * The platform trust manager uses only that certificate as its trust anchor. No global override.
  */
 internal class PinnedTvTrust(private val target:NativeTvEndpoint,val certificate:X509Certificate){
     init{require(matches(target,certificate)){"Certificate fingerprint mismatch"}}

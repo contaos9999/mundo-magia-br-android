@@ -2348,7 +2348,7 @@
     "stage": "android",
     "classname": "br.com.mundomagia.app.NativeTvProbeTest",
     "method": "atvOperationRejectsWrongContextScopeTargetAndReplayBeforeConsumer",
-    "scope": "Porta de autorização usada por AtvNativePanel antes de pareamento/leitura/energia/revogação; captura contexto original, escopo/destino, ausência, versões, uso único e revogação. Não exercita socket Remote v2 nem prova estado físico.",
+    "scope": "Porta de autorização usada por TvKeeper antes de pareamento/leitura/energia/revogação; captura contexto original, escopo/destino, ausência, versões, uso único e revogação. Não exercita socket Remote v2 nem prova estado físico.",
     "coverage": "PARTIAL"
   },
   {
