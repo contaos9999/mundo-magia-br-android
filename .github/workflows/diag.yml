@@ -8,7 +8,7 @@ permissions:
 jobs:
   cai:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -29,13 +29,9 @@ jobs:
       - run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
       - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
-      - uses: actions/download-artifact@v7
-        with:
-          name: gate-pin-native
-          path: ${{ runner.temp }}/mmb-pin-native
-          run-id: 53086561110
-          github-token: ${{ github.token }}
-      - run: python3 scripts/prepare_pin_kdf_ci.py downloaded
+      - run: python3 scripts/prepare_pin_kdf_ci.py consume
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
