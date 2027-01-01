@@ -2,10 +2,6 @@ package br.com.mundomagia.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,31 +16,9 @@ import kotlinx.coroutines.CancellationException
 
 /** Decorative original medal. The adjacent text reports the real earned/locked state. Static for reduced motion. */
 @Composable internal fun MagicAchievementSeal(earned:Boolean){
-    val gold=if(earned)Color(0xFFE9C579) else Color(0xFF95A3B8)
-    val ink=Color(0xFF14243B)
     Canvas(Modifier.size(88.dp)){
-        val r=size.minDimension*.28f
-        val c=Offset(size.width*.5f,size.height*.39f)
-        val ribbon=Path().apply{
-            moveTo(c.x-r*.67f,c.y+r*.45f);lineTo(c.x-r*.87f,size.height*.95f)
-            lineTo(c.x,size.height*.80f);lineTo(c.x+r*.87f,size.height*.95f)
-            lineTo(c.x+r*.67f,c.y+r*.45f);close()
-        }
-        drawPath(ribbon,gold.copy(alpha=.48f))
-        drawCircle(gold.copy(alpha=.16f),r*1.16f,c)
-        drawCircle(ink,r,c)
-        drawCircle(gold,r,c,style=Stroke(width=r*.12f))
-        val star=Path().apply{
-            for(i in 0 until 10){
-                val angle=-Math.PI/2+i*Math.PI/5
-                val radius=r*(if(i%2==0).76f else .34f)
-                val x=c.x+(kotlin.math.cos(angle)*radius).toFloat()
-                val y=c.y+(kotlin.math.sin(angle)*radius).toFloat()
-                if(i==0)moveTo(x,y) else lineTo(x,y)
-            }
-            close()
-        }
-        if(earned)drawPath(star,gold) else drawPath(star,gold,style=Stroke(width=r*.09f))
+        if(earned)objectGlow(center,size.minDimension*.5f,.4f)
+        objectArt(if(earned)R.drawable.obj_medal else R.drawable.obj_medal_off,center,size.minDimension)
     }
 }
 

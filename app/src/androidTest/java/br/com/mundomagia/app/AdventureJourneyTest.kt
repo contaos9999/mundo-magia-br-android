@@ -39,7 +39,8 @@ class AdventureJourneyTest {
     private val journey = GestureGameJourneySupport(compose)
     private fun stop() { epoch.intValue = authority.revokeAll() }
     private fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
-    private fun waitText(text: String) = compose.waitUntil(20000) { exists(hasText(text)) }
+    // The limit only tells a stuck screen from a slow one: an emulator without a graphics card draws the stones many times slower than a phone.
+    private fun waitText(text: String) = compose.waitUntil(90000) { exists(hasText(text)) }
     private fun tap(text: String) {
         val button = hasText(text) and hasClickAction() and isEnabled()
         compose.waitUntil(20000) { exists(button) }

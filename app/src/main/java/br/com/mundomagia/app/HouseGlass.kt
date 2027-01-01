@@ -11,24 +11,24 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.HouseDeed
 import br.com.mundomagia.domain.HousePoints
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 
@@ -62,6 +62,7 @@ private fun half(y: Float): Float {
 private fun DrawScope.hourglass(full: Float, color: Color, phase: Float, flowing: Boolean) {
     val w = size.width; val h = size.height
     val top = h * .085f; val deep = h * .83f
+    val tints = listOf(.12f, 0f, -.14f).map { ColorFilter.tint(if (it >= 0f) lerp(color, Color.White, it) else lerp(color, Color.Black, -it), BlendMode.Modulate) }
     fun at(x: Float, y: Float) = Offset(w * (.5f + x), top + deep * (y + 1f) / 2f)
     val glass = Path().apply {
         for (i in 0..48) at(-half(i / 24f - 1f), i / 24f - 1f).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }
@@ -69,32 +70,24 @@ private fun DrawScope.hourglass(full: Float, color: Color, phase: Float, flowing
         close()
     }
     drawOval(Brush.radialGradient(listOf(color.copy(alpha = .34f), Color.Transparent), Offset(w / 2, h * .66f), w * .75f), Offset(-w * .2f, h * .3f), Size(w * 1.4f, h * .7f))
-    val gold = Brush.horizontalGradient(listOf(Color(0xFF6B4414), Color(0xFFF6D88A), Color(0xFFB07A26), Color(0xFF5A3710)))
-    // The posts behind the glass.
-    for (x in listOf(.115f, .845f)) {
-        drawRoundRect(gold, Offset(w * x, h * .06f), Size(w * .04f, h * .88f), CornerRadius(w * .02f))
-        for (y in listOf(.16f, .5f, .84f)) drawCircle(gold, w * .034f, Offset(w * (x + .02f), h * y))
-    }
-    drawPath(glass, Brush.verticalGradient(listOf(Color(0x3DBFD8FF), Color(0x1ABFD8FF), Color(0x4DBFD8FF))))
     clipPath(glass) {
         val size = w * .052f
         fun stone(x: Float, y: Float, i: Int) {
-            val c = Offset(x, y); val r = size * (.9f + i % 3 * .1f)
-            val gem = Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r * .86f, c.y - r * .2f); lineTo(c.x + r * .5f, c.y + r * .8f); lineTo(c.x - r * .5f, c.y + r * .8f); lineTo(c.x - r * .86f, c.y - r * .2f); close() }
+            val c = Offset(x, y); val r = size * (.92f + i % 3 * .1f)
             val shine = .5f + .5f * sin((phase * (1 + i % 3) + i * .29f) * 2f * PI.toFloat())
-            drawPath(gem, Brush.linearGradient(listOf(Color.White, color, lerp(color, Color.Black, .5f)), c - Offset(r, r), c + Offset(r, r)))
-            drawPath(gem, lerp(color, Color.Black, .55f), style = Stroke(w * .004f))
-            drawCircle(Color.White.copy(alpha = .25f + .6f * shine), r * .16f, c - Offset(r * .25f, r * .4f))
+            // The stone is modelled white; the colour of the house passes through it and the light stays on its faces.
+            objectArt(R.drawable.obj_gem, c, r * 2.1f, turn = i * 47f % 360f, filter = tints[i % 3])
+            if (shine > .8f) objectGlow(c - Offset(r * .2f, r * .3f), r * .7f, (shine - .8f) * 4f, Color.White)
         }
         /** Rows from the floor up. The pile of the bottom is what was won, the one above is what is still missing. */
         fun pile(floor: Float, ceiling: Float, amount: Int, seed: Int) {
             var left = amount; var y = floor; var row = 0
             while (left > 0 && y > ceiling) {
-                val wide = half(((y - top) / deep * 2f - 1f).coerceIn(-1f, 1f)) * w * .92f
-                val fit = (wide * 2f / (size * 1.72f)).toInt().coerceAtLeast(1)
+                val wide = half(((y - top) / deep * 2f - 1f).coerceIn(-1f, 1f)) * w * .92f - size * .5f
+                val fit = (wide * 2f / (size * 1.6f)).toInt().coerceAtLeast(1)
                 val here = minOf(fit, left)
-                for (k in 0 until here) stone(w / 2 + (k - (here - 1) / 2f) * size * 1.72f + (row % 2 - .5f) * size * .3f, y + sin(k * 2.1f + row) * size * .18f, seed + row * 7 + k)
-                left -= here; y -= size * 1.34f; row++
+                for (k in 0 until here) stone(w / 2 + (k - (here - 1) / 2f) * size * 1.6f + (row % 2 - .5f) * size * .3f, y + sin(k * 2.1f + row) * size * .18f, seed + row * 7 + k)
+                left -= here; y -= size * 1.28f; row++
             }
         }
         val won = ceil(full * STONES).toInt()
@@ -102,13 +95,8 @@ private fun DrawScope.hourglass(full: Float, color: Color, phase: Float, flowing
         pile(top + deep * .44f, top, ((1f - full) * STONES * .42f).toInt(), 40)
         if (flowing && full < 1f) repeat(3) { i -> val t = (phase * 2f + i / 3f) % 1f; stone(w / 2, h * .5f + deep * .34f * t * t, i) }
     }
-    drawPath(glass, Color(0xB3E4F0FF), style = Stroke(w * .012f))
-    for (s in listOf(-1f, 1f)) drawLine(Color.White.copy(alpha = .55f), at(-.24f, s * .8f), at(-.17f, s * .46f), w * .02f, StrokeCap.Round)
-    for (y in listOf(.028f, .895f)) {
-        drawRoundRect(gold, Offset(w * .05f, h * y), Size(w * .9f, h * .055f), CornerRadius(w * .03f))
-        drawRoundRect(gold, Offset(w * .12f, h * (if (y < .5f) y + .045f else y - .022f)), Size(w * .76f, h * .034f), CornerRadius(w * .02f))
-        drawLine(Color(0x99FFF3C8), Offset(w * .09f, h * (y + .010f)), Offset(w * .91f, h * (y + .010f)), h * .004f)
-    }
+    // Gold and glass, with its reflections, in front of the stones.
+    ObjectArt.picture(R.drawable.obj_hourglass_frame)?.let { drawImage(it, dstSize = IntSize(w.roundToInt(), h.roundToInt()), filterQuality = FilterQuality.Medium) }
 }
 
 /** What the common room shows first: the stones that this house already has. */

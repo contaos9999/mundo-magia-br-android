@@ -30,22 +30,20 @@ internal const val CAMERA_OFF="A câmera ficou desligada. A caça aos símbolos 
 
 /** How to hold the phone, shown before any camera opens. */
 internal val holdPhoneSteps=listOf(
-    MagicStep("Fique parado em um lugar livre."){phase->
-        drawOval(Color(0xFF3A6B50),Offset(size.width*.2f,size.height*.8f),androidx.compose.ui.geometry.Size(size.width*.6f,size.height*.14f))
+    MagicStep("Fique parado em um lugar livre.", R.drawable.hunt_clearing){phase->
         val p=Pen(this,Offset(center.x,center.y+4),size.height/110f)
-        p.shape(Color(0xFF7DB8FF),0f,-14f,20f,34f,-20f,34f);p.dot(Color(0xFFF1D3B3),0f,-24f,12f)
-        p.line(Color(0xFFF1D3B3),-8f,0f,16f,-8f,5f);p.box(Color(0xFFB89A58),14f,-18f,9f,16f)
-        repeat(3){i->p.ring(Color(0xFFFFD27E).copy(alpha=(1f-(phase+i/3f)%1f)*.6f),0f,34f,6f+12f*((phase+i/3f)%1f),1.5f)}
+        objectShadow(p.at(0f,40f),size.height*.9f)
+        objectArt(R.drawable.obj_pupil,p.at(0f,-2f),size.height*.95f)
+        repeat(3){i->p.ring(Color(0xFFFFD27E).copy(alpha=(1f-(phase+i/3f)%1f)*.6f),0f,40f,10f+22f*((phase+i/3f)%1f),1.5f)}
     },
-    MagicStep("Segure o celular com as duas mãos."){phase->heldPhone(0f,phase)},
-    MagicStep("Mexa devagar e procure a magia."){phase->heldPhone(kotlin.math.sin(phase*2*Math.PI.toFloat())*22f,phase)},
+    MagicStep("Segure o celular com as duas mãos.", R.drawable.hunt_clearing){phase->heldPhone(0f,phase)},
+    MagicStep("Mexa devagar e procure a magia.", R.drawable.hunt_clearing){phase->heldPhone(kotlin.math.sin(phase*2*Math.PI.toFloat())*22f,phase)},
 )
 private fun DrawScope.heldPhone(move:Float,phase:Float){
-    val p=Pen(this,Offset(center.x+move*size.height/110f,center.y),size.height/110f)
-    val skin=Color(0xFFF1D3B3)
-    p.box(Color(0xFFB89A58),-42f,-27f,84f,54f);p.box(Color(0xFF12305A),-37f,-22f,74f,44f)
-    effectDrawing(LocalVisualEffect.LIGHT,p.at(0f,0f),size.height*.15f,phase)
-    p.oval(skin,-45f,6f,20f,34f);p.oval(skin,45f,6f,20f,34f);p.line(skin,-42f,-6f,-30f,-10f,7f);p.line(skin,42f,-6f,30f,-10f,7f)
+    val side=size.height*1.04f
+    val at=Offset(center.x+move*size.height/110f,size.height-side/2f)
+    objectArt(R.drawable.obj_hold_phone,at,side/OBJECT_FRAME)
+    objectGlow(at+Offset(side*.13f,-side*.02f),side*.2f,.3f+.4f*phase,Color(0xFF7DB8FF))
 }
 
 /** The crystals mission is its own window because ARCore owns the camera there. */

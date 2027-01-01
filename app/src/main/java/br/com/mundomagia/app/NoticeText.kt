@@ -1,6 +1,5 @@
 package br.com.mundomagia.app
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -19,9 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
@@ -122,12 +118,12 @@ internal val LocalMagicMotion=compositionLocalOf{false}
 @Composable private fun MagicNoticeSymbol(kind:MagicNoticeKind){
     Canvas(Modifier.size(40.dp)){
         val w=size.width;val h=size.height;val c=kind.accent
-        drawCircle(c,radius=w*.43f,style=Stroke(width=w*.047f))
-        fun line(a:Offset,b:Offset)=drawLine(c,a,b,strokeWidth=w*.066f,cap=StrokeCap.Round)
+        polishedStone(center,w*.46f,androidx.compose.ui.graphics.lerp(Color(0xFF0B1830),c,.32f))
+        fun rod(p:List<Offset>)=metalRod(p.map{Offset(it.x*w,it.y*h)},w*.05f,c)
         when(kind){
-            MagicNoticeKind.SUCCESS->{line(Offset(w*.28f,h*.51f),Offset(w*.43f,h*.65f));line(Offset(w*.43f,h*.65f),Offset(w*.73f,h*.34f))}
-            MagicNoticeKind.ACHIEVEMENT->{line(Offset(w*.5f,h*.22f),Offset(w*.5f,h*.78f));line(Offset(w*.22f,h*.5f),Offset(w*.78f,h*.5f));line(Offset(w*.33f,h*.33f),Offset(w*.67f,h*.67f));line(Offset(w*.67f,h*.33f),Offset(w*.33f,h*.67f))}
-            else->{line(Offset(w*.5f,h*.30f),Offset(w*.5f,h*.54f));drawCircle(c,w*.04f,Offset(w*.5f,h*.70f))}
+            MagicNoticeKind.SUCCESS->rod(listOf(Offset(.29f,.51f),Offset(.44f,.65f),Offset(.72f,.35f)))
+            MagicNoticeKind.ACHIEVEMENT->star(center,w*.34f,c)
+            else->{rod(listOf(Offset(.5f,.27f),Offset(.5f,.54f)));polishedStone(Offset(w*.5f,h*.71f),w*.06f,c)}
         }
     }
 }
@@ -173,11 +169,13 @@ internal val LocalMagicVoice=staticCompositionLocalOf<MagicVoice?>{null}
     if(voice==null||text.length !in 1..500||!voice.available())return
     IconButton(onClick={voice.speak(text){}},modifier=Modifier.size(48.dp).semantics{contentDescription="Ouvir"}){
         Canvas(Modifier.size(26.dp)){
-            val c=color;val w=size.width
-            drawPath(androidx.compose.ui.graphics.Path().apply{
-                moveTo(w*.06f,w*.36f);lineTo(w*.26f,w*.36f);lineTo(w*.52f,w*.12f);lineTo(w*.52f,w*.88f);lineTo(w*.26f,w*.64f);lineTo(w*.06f,w*.64f);close()
-            },c)
-            listOf(.16f,.32f).forEach{r->drawArc(c,-50f,100f,false,Offset(w*(.58f-r),w*(.5f-r)),androidx.compose.ui.geometry.Size(w*2*r,w*2*r),style=Stroke(w*.07f,cap=StrokeCap.Round))}
+            val w=size.width
+            val shade=androidx.compose.ui.graphics.lerp(Color(0xFF12080A),color,.5f);val shine=androidx.compose.ui.graphics.lerp(color,Color.White,.6f)
+            // The horn and its box, lit from above, and two solid waves of sound.
+            drawPath(androidx.compose.ui.graphics.Path().apply{moveTo(w*.24f,w*.36f);lineTo(w*.52f,w*.12f);lineTo(w*.52f,w*.88f);lineTo(w*.24f,w*.64f);close()},Brush.verticalGradient(0f to color,.35f to shine,.6f to color,1f to shade,startY=w*.12f,endY=w*.88f))
+            drawRect(Brush.verticalGradient(0f to color,.3f to shine,1f to shade,startY=w*.36f,endY=w*.64f),Offset(w*.06f,w*.36f),androidx.compose.ui.geometry.Size(w*.18f,w*.28f))
+            drawOval(Brush.verticalGradient(listOf(shade,Color(0xFF12080A)),w*.12f,w*.88f),Offset(w*.47f,w*.12f),androidx.compose.ui.geometry.Size(w*.10f,w*.76f))
+            listOf(.16f,.32f).forEach{r->metalRod((0..10).map{val a=(-50f+it*10f)*kotlin.math.PI.toFloat()/180f;Offset(w*(.58f+r*kotlin.math.cos(a)),w*(.5f+r*kotlin.math.sin(a)))},w*.04f,color)}
         }
     }
 }

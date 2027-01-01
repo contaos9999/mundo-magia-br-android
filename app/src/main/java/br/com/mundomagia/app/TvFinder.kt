@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
@@ -80,7 +80,7 @@ private fun TvByNumber(enabled: Boolean, onChoose: (FoundTv) -> Unit) {
     var ip by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         AccessibleSectionTitle("Qual é a marca?", large = false)
-        PictureGrid(NativeTvBrand.entries) { one -> PictureCard(tvBrandName(one), { brand = one }, enabled, highlighted = brand == one) { HomePicture(HomeDrawing.CONTROL) } }
+        PictureGrid(NativeTvBrand.entries) { one -> PictureCard(tvBrandName(one), { brand = one }, enabled, highlighted = brand == one) { RemotePicture(one) } }
         MagicGuidance("Um adulto olha na TV: Configurações e Rede.", details = "O número se chama endereço IP e costuma começar com 192.168.")
         OutlinedTextField(ip, { ip = it.filter { c -> c in '0'..'9' || c == '.' }.take(15) }, label = { Text("Número da TV") }, singleLine = true, enabled = enabled,
             modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal), shape = MMBRControlShape)
@@ -89,14 +89,16 @@ private fun TvByNumber(enabled: Boolean, onChoose: (FoundTv) -> Unit) {
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Usar este número") }
     }
 }
+/** A remote control on velvet; each brand has its colour, so the cards are easy to tell apart. */
+@Composable
+private fun RemotePicture(brand: NativeTvBrand) = androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(128.dp).scenePiece()) {
+    zoomArt(when (brand) { NativeTvBrand.SAMSUNG -> R.drawable.remote_blue; NativeTvBrand.LG_WEBOS -> R.drawable.remote_red; NativeTvBrand.ANDROID_TV -> R.drawable.remote_green }, Offset(.5f, .5f), 1f)
+}
+
 internal fun tvAddressOk(brand: NativeTvBrand, ip: String) = NativeTvEndpoint.parse(brand, ip, "0".repeat(64)) != null
 
 internal val tvSteps = listOf(
-    MagicStep("Ligue a televisão.") { phase -> homeDrawing(HomeDrawing.TV, Pen(this, center, size.height / 110f), phase) },
-    MagicStep("A TV e o celular usam o mesmo Wi-Fi.") { phase ->
-        homeDrawing(HomeDrawing.TV, Pen(this, center.copy(x = size.width * .24f), size.height / 150f), phase)
-        homeDrawing(HomeDrawing.WIFI, Pen(this, center, size.height / 120f), phase)
-        Pen(this, center.copy(x = size.width * .78f), size.height / 110f).let { it.box(DeviceGold, -17f, -32f, 34f, 64f); it.box(Color(0xFF12305A), -13f, -27f, 26f, 50f) }
-    },
-    MagicStep("Toque em Procurar minha TV.") { phase -> homeDrawing(HomeDrawing.SEARCH, Pen(this, center, size.height / 110f), phase) },
+    MagicStep("Ligue a televisão.") { phase -> tvHall(((phase - .2f) * 4f).coerceIn(0f, 1f), 1.2f) },
+    MagicStep("A TV e o celular usam o mesmo Wi-Fi.") { phase -> homeScene(HomeDrawing.LINK, phase) },
+    MagicStep("Toque em Procurar minha TV.") { phase -> homeScene(HomeDrawing.SEARCH, .5f + .5f * kotlin.math.sin(phase * 2f * Math.PI.toFloat())) },
 )

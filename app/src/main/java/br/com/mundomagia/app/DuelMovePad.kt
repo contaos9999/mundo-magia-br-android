@@ -69,9 +69,7 @@ internal fun PhonePicture(showing: Boolean, modifier: Modifier) {
     val phase = scenePhase(LocalMagicMotion.current, 2_200, androidx.compose.animation.core.RepeatMode.Reverse, still = .6f)
     androidx.compose.foundation.Canvas(modifier.clearAndSetSemantics { }) {
         val p = Pen(this, center, size.minDimension / 100f)
-        p.box(Color(0xFFB89A58), -25f, -46f, 50f, 92f)
-        p.box(Color(0xFF0B1636), -21f, -39f, 42f, 74f)
-        p.dot(Color(0xFF0B1636), 0f, 41f, 2.5f)
+        objectArt(R.drawable.obj_phone_front, center, size.minDimension)
         if (showing) {
             p.box(Color.White, -17f, -20f, 34f, 34f)
             listOf(-14f to -17f, 5f to -17f, -14f to 2f).forEach { (x, y) -> p.box(Color.Black, x, y, 9f, 9f); p.box(Color.White, x + 2.5f, y + 2.5f, 4f, 4f) }

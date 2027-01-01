@@ -87,7 +87,7 @@ internal fun TvHomePanel(stopEpoch: Int, onStopAll: () -> Unit, authority: Prote
 @Composable
 private fun KnownTvCard(tv: KnownTv, enabled: Boolean, onLook: () -> Unit, onAsk: (TvOrder) -> Unit) = MMBRSectionCard(tv.name) {
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-        HomePicture(HomeDrawing.TV, Modifier.fillMaxWidth().height(110.dp))
+        HomePicture(HomeDrawing.TV, Modifier.fillMaxWidth().height(190.dp))
         Button(enabled = enabled, onClick = { onAsk(TvOrder.ON) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ligar a TV", style = MaterialTheme.typography.titleMedium) }
         Button(enabled = enabled, onClick = { onAsk(TvOrder.OFF) }, modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Desligar a TV", style = MaterialTheme.typography.titleMedium) }
         OutlinedButton(enabled = enabled, onClick = onLook, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Ver se está ligada") }
@@ -101,7 +101,7 @@ private fun KnownTvCard(tv: KnownTv, enabled: Boolean, onLook: () -> Unit, onAsk
 @Composable
 private fun TvMeetingPage(tv: FoundTv, busy: Boolean, asking: Boolean, code: String, onCode: (String) -> Unit, onSend: () -> Unit, onMeet: () -> Unit, onBack: () -> Unit) {
     AccessibleSectionTitle(tv.name, large = false)
-    HomePicture(if (busy) HomeDrawing.WIFI else HomeDrawing.TV, Modifier.fillMaxWidth().height(130.dp))
+    HomePicture(if (busy) HomeDrawing.LINK else HomeDrawing.TV, Modifier.fillMaxWidth().height(190.dp))
     when {
         asking -> {
             MagicGuidance("Digite o código que apareceu na TV.")

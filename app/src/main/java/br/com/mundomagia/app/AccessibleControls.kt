@@ -29,14 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 
 @Composable fun AccessibleSectionTitle(label:String,large:Boolean=true){
-    // The small star is drawn beside the first line, so it never drifts away when a large letter wraps the title.
+    // The small gem is drawn beside the first line, so it never drifts away when a large letter wraps the title.
     var lines by remember{mutableStateOf<TextLayoutResult?>(null)}
     Text(label,textAlign=androidx.compose.ui.text.style.TextAlign.Center,onTextLayout={lines=it},
         modifier=Modifier.fillMaxWidth().drawBehind{
             val text=lines?:return@drawBehind
-            val c=Color(0xFFE7C77F);val w=18.dp.toPx();val left=text.getLineLeft(0);val middle=(text.getLineTop(0)+text.getLineBottom(0))/2f
-            drawLine(c,Offset(left+w*.5f,middle-w*.42f),Offset(left+w*.5f,middle+w*.42f),strokeWidth=w*.12f)
-            drawLine(c,Offset(left+w*.08f,middle),Offset(left+w*.92f,middle),strokeWidth=w*.12f)
+            val w=18.dp.toPx();val left=text.getLineLeft(0);val middle=(text.getLineTop(0)+text.getLineBottom(0))/2f
+            cutGem(Offset(left+w*.5f,middle),w*.5f)
         }.padding(start=26.dp).semantics{heading()},
         color=Color(0xFFF5D99B),style=if(large)MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
 }

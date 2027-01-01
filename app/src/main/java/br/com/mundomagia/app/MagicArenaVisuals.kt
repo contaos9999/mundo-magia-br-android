@@ -2,19 +2,13 @@ package br.com.mundomagia.app
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,21 +42,9 @@ internal fun magicTvOutcome(result:Int):String? = when(result){
     }
 }
 @Composable private fun MagicFighterSigil(shield:Boolean?,color:Color){
-    Canvas(Modifier.size(50.dp)){
-        val r=size.minDimension*.38f
-        drawCircle(color.copy(alpha=.14f),r*1.22f)
-        drawCircle(color,r,style=Stroke(width=r*.09f))
-        val path=Path().apply{
-            if(shield==true){
-                moveTo(center.x-r*.56f,center.y-r*.52f);lineTo(center.x+r*.56f,center.y-r*.52f)
-                lineTo(center.x+r*.38f,center.y+r*.25f);lineTo(center.x,center.y+r*.66f)
-                lineTo(center.x-r*.38f,center.y+r*.25f);close()
-            }else{
-                moveTo(center.x,center.y-r*.65f);lineTo(center.x+r*.52f,center.y)
-                lineTo(center.x,center.y+r*.65f);lineTo(center.x-r*.52f,center.y);close()
-            }
-        }
-        drawPath(path,color,style=Stroke(width=r*.12f))
+    Canvas(Modifier.size(64.dp)){
+        objectGlow(center,size.minDimension*.5f,if(shield==true).75f else .35f,color)
+        objectArt(if(shield==true)R.drawable.obj_shield else R.drawable.obj_wands,center,size.minDimension*.92f)
     }
 }
 @Composable private fun MagicFighter(label:String,life:Int,shield:Boolean?,accent:Color){
