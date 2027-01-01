@@ -162,7 +162,8 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         }
         fun execute(move:String?){
             if(busy||!active.get()||!gate.allowed())return
-            val before=state;val turn=before?.turn;busy=true
+            // The last result was already told; it does not describe the work that starts now.
+            val before=state;val turn=before?.turn;busy=true;status=""
             scope.launch{try{val result=withContext(Dispatchers.IO){transport(gate).state(current,turn,move){active.get()}}
                 if(active.get()&&gate.allowed()){state=result;cues=if(move!=null&&before!=null&&result.turn==before.turn+1)listOf(DuelCue(result.turn,current.role==0,DuelMove.valueOf(move))) else emptyList();status=""}
             } catch (e: CancellationException) {

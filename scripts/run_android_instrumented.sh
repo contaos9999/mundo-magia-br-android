@@ -50,6 +50,16 @@ fi
 adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 bash scripts/run_gradle_checked.sh "${narration_args[@]}" :app:connectedDebugAndroidTest --no-daemon || suite_rc=$?
+# adb waits forever for a device that is gone, and the job would end without saying what happened.
+if [ "$suite_rc" -ne 0 ] && ! timeout 30 adb shell true; then
+  echo "::error::O emulador caiu durante os testes."
+  echo "Últimos testes que deixaram registro:"
+  find app/build/outputs/androidTest-results -name 'logcat-*' -printf '%TT %f\n' | sort | tail -n 5 || true
+  pgrep -a qemu || echo "O processo do emulador não existe mais."
+  free -m || true
+  sudo -n dmesg 2>/dev/null | grep -iE 'out of memory|killed process|segfault|qemu' | tail -n 10 || true
+  exit "$suite_rc"
+fi
 if [ "$suite_rc" -ne 0 ]; then
   echo "Janela em foco e travamentos registrados pelo Android:"
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true

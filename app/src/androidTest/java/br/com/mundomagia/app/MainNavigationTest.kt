@@ -116,16 +116,18 @@ class MainNavigationTest {
     }
     /** Walks a lazy grid from its start until the item is composed. */
     private fun scrollGridTo(grid:SemanticsMatcher,item:SemanticsMatcher,label:String){
+        // The grid prepares the next cards before showing them: a card counts only once it has a place.
+        fun placed()=compose.onAllNodes(item).fetchSemanticsNodes().any{it.layoutInfo.isPlaced}
         compose.waitUntil(20000){exists(grid)}
-        if(exists(item))return
+        if(placed())return
         onContainer(grid){checkNotNull(it.config[SemanticsActions.ScrollToIndex].action)(0)}
         compose.waitForIdle()
         repeat(80){
-            if(exists(item))return
+            if(placed())return
             val before=onContainer(grid){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}
             scrollContainer(grid,0,onContainer(grid){it.boundsInRoot.height*0.65f}.coerceAtLeast(48f))
             if(onContainer(grid){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}==before){
-                if(exists(item))return
+                if(placed())return
                 throw AssertionError("Item ausente da grade: "+label+"; na tela: "+onScreen())
             }
         }
@@ -142,14 +144,16 @@ class MainNavigationTest {
         if(displayed())return node
         val scrollMatcher=hasScrollAction() and hasAnyDescendant(m) and
             SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-        val ancestors=compose.onAllNodes(scrollMatcher).fetchSemanticsNodes()
+        // Scrolling can take the item out of a lazy grid, so each container is followed by its own identity.
+        val ancestors=compose.onAllNodes(scrollMatcher).fetchSemanticsNodes().map{it.id}
         val deadline=SystemClock.elapsedRealtime()+25000L
         val samples=mutableListOf<String>()
-        for(index in ancestors.indices){
-            if(!runCatching{onContainer(scrollMatcher,index){it.layoutInfo.isPlaced&&!it.boundsInRoot.isEmpty}}.getOrDefault(false))continue
-            fun position()=onContainer(scrollMatcher,index){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}
-            fun end()=onContainer(scrollMatcher,index){it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue()}
-            fun scroll(delta:Float)=scrollContainer(scrollMatcher,index,delta)
+        for((index,id) in ancestors.withIndex()){
+            val container=SemanticsMatcher("contêiner "+id){it.id==id}
+            if(!runCatching{onContainer(container){it.layoutInfo.isPlaced&&!it.boundsInRoot.isEmpty}}.getOrDefault(false))continue
+            fun position()=onContainer(container){it.config[SemanticsProperties.VerticalScrollAxisRange].value()}
+            fun end()=onContainer(container){it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue()}
+            fun scroll(delta:Float)=scrollContainer(container,0,delta)
             val initial=position()
             val endValue=end()
             if(!initial.isFinite()||!endValue.isFinite()||endValue<=0f)continue
@@ -162,7 +166,7 @@ class MainNavigationTest {
                 if(SystemClock.elapsedRealtime()>deadline)break
                 val before=position();val limit=end()
                 if(before>=limit-1f||stalled>=3)break
-                val step=(onContainer(scrollMatcher,index){it.boundsInRoot.height}*0.65f).coerceAtLeast(48f)
+                val step=(onContainer(container){it.boundsInRoot.height}*0.65f).coerceAtLeast(48f)
                 scroll(minOf(step,limit-before))
                 val after=position()
                 stalled=if(kotlin.math.abs(after-before)<0.5f)stalled+1 else 0

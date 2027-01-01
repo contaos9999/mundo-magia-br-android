@@ -74,6 +74,7 @@ internal class MagicNoticeQueue {
     fun visible(cinematicActive:Boolean):MagicNoticeEvent? = if(!cinematicActive) current else
         pending.firstOrNull{it.kind !in setOf(MagicNoticeKind.SUCCESS,MagicNoticeKind.ACHIEVEMENT)}
     val count:Int get()=pending.size
+    fun holds(id:Long)=pending.any{it.id==id}
     var confirmationCount by mutableIntStateOf(0)
         private set
     fun beginConfirmation(){confirmationCount++}
@@ -227,12 +228,14 @@ internal val JustifiedParagraph:TextStyle @Composable get()=
     val initial=remember{message}
     val localId=remember(message,revision,persistent,critical){messageSequence.incrementAndGet()}
     val actionable=!message.isNullOrBlank()&&(!persistent||critical)&&(revision>0L||message!=initial||critical)
+    val id=if(revision>0L)revision else localId
     LaunchedEffect(queue,message,revision,persistent,critical){
         if(actionable){
-            queue.offer(MagicNoticeEvent(if(revision>0L)revision else localId,message,if(critical)MagicNoticeKind.CRITICAL else magicNoticeKind(message),modifier,onAcknowledged))
+            queue.offer(MagicNoticeEvent(id,message,if(critical)MagicNoticeKind.CRITICAL else magicNoticeKind(message),modifier,onAcknowledged))
         }
     }
-    if(persistent&&!critical&&!message.isNullOrBlank())MagicGuidance(message,modifier,style)
+    // The next piece of work can start with the result still open: the same words are not repeated behind it.
+    if(persistent&&!critical&&!message.isNullOrBlank()&&!queue.holds(id))MagicGuidance(message,modifier,style)
     // Isolated Compose previews/tests: use the same manually dismissed window without the app host.
     if(host==null)fallback.current?.let{event->key(event.id){
         MagicResultDialog(event,fallback.count,{fallback.acknowledge(event.id)})

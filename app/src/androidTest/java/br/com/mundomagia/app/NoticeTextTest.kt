@@ -45,6 +45,18 @@ class NoticeTextTest {
         compose.onNodeWithText("Ciente do aviso").performClick()
         compose.onNodeWithText("Perfil salvo.").assertIsDisplayed()
     }
+    @Test fun anOpenResultIsNotRepeatedBehindItWhileTheNextWorkRuns(){
+        val notice=NoticeState("");var message by notice;var busy by mutableStateOf(true)
+        compose.setContent{MaterialTheme{NoticeText(message,revision=notice.revision,persistent=busy)}}
+        compose.runOnIdle{message="Sala pronta!";busy=false}
+        compose.onNodeWithText("Sala pronta!").assertIsDisplayed()
+        compose.runOnIdle{busy=true}
+        compose.onNodeWithText("Sala pronta!").assertIsDisplayed()
+        compose.onNodeWithText("Entendi").performClick()
+        compose.runOnIdle{message="Procurando a sala."}
+        compose.onNodeWithText("Procurando a sala.").assertIsDisplayed()
+        compose.onNodeWithText("Entendi").assertDoesNotExist()
+    }
     @Test fun instructionIsNotAResultWindow(){
         compose.setContent{MaterialTheme{NoticeText("Escolha o movimento",persistent=true)}}
         compose.onNodeWithText("Escolha o movimento").assertIsDisplayed()

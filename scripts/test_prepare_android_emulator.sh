@@ -41,7 +41,13 @@ for mode in ok eof still other missing aptfail; do
   : > "$CALLS"; : > "$WAITS"; : > "$APT_CALLS"; rc=0
   touch "$PULSE"
   case "$mode" in missing|aptfail) rm "$PULSE";; esac
-  bash scripts/prepare_android_emulator.sh 35 || rc=$?
+  # The rehearsed interruption must announce itself, but not as a warning of this run.
+  bash scripts/prepare_android_emulator.sh 35 > "$root/said" 2>&1 || rc=$?
+  sed 's/^::warning::/(ensaio) /' "$root/said"
+  case "$mode" in
+    eof|still) test "$(grep -c '^::warning::' "$root/said")" = 1;;
+    *) if grep -q '^::warning::' "$root/said"; then exit 1; fi;;
+  esac
   case "$mode" in
     ok|missing) test "$rc" = 0; test "$(wc -l < "$CALLS")" = 1; test ! -s "$WAITS";;
     eof) test "$rc" = 0; test "$(wc -l < "$CALLS")" = 2; test "$(cat "$WAITS")" = 30;;
