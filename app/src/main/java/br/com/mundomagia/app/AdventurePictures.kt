@@ -289,13 +289,15 @@ private fun scope(p: Pen, light: Color) { p.box(light, -28f, -8f, 56f, 50f); p.s
 internal fun StoryScene(picture: AdventurePicture, modifier: Modifier = Modifier, whole: Float = 1f, magic: Float = 0f) {
     val phase = scenePhase(LocalMagicMotion.current, 4_200, RepeatMode.Restart, still = .25f)
     val shape = RoundedCornerShape(18.dp)
+    val aurora = if (picture == AdventurePicture.OWL) auroraArt() else null
     Canvas(modifier.fillMaxWidth().height(210.dp).clip(shape).border(1.5.dp, Color(0xFFB89A58), shape).clearAndSetSemantics { }) {
         drawRect(Brush.verticalGradient(listOf(Color(0xFF0B1636), Color(0xFF26356E), Color(0xFF1A2550))))
         repeat(26) { i -> drawCircle(Color.White.copy(alpha = .3f), (1 + i % 2).dp.toPx() * .6f, Offset(size.width * ((i * 37 % 100) / 100f), size.height * .6f * ((i * 53 % 100) / 100f))) }
         drawOval(Color(0xFF16305A), Offset(-size.width * .2f, size.height * .72f), Size(size.width * .9f, size.height * .6f))
         drawOval(Color(0xFF1E3D66), Offset(size.width * .35f, size.height * .76f), Size(size.width * .9f, size.height * .6f))
         drawCircle(Brush.radialGradient(listOf(Color(0x55FFD27E), Color.Transparent), center, size.height * .62f), size.height * .62f, center)
-        adventurePicture(picture, center, size.height * .8f, phase.value, whole)
+        if (aurora != null) auroraBird(aurora, Offset(center.x, size.height * .94f), size.height * .84f, phase.value, if (magic > 0f) magic else 1f, false)
+        else adventurePicture(picture, center, size.height * .8f, phase.value, whole)
         if (magic > 0f && magic < 1f) repeat(16) { i ->
             val a = i * PI.toFloat() / 8
             star(center + Offset(cos(a), sin(a)) * (size.height * (.12f + .42f * magic)), 6.dp.toPx() * (1.2f - magic), Gold.copy(alpha = 1f - magic))
@@ -306,6 +308,7 @@ internal fun StoryScene(picture: AdventurePicture, modifier: Modifier = Modifier
 /** A small still picture for cards and places. */
 @Composable
 internal fun PictureTile(picture: AdventurePicture, modifier: Modifier = Modifier, moving: Boolean = false) {
+    if (picture == AdventurePicture.OWL) { AuroraBird(modifier); return }
     val phase = scenePhase(moving && LocalMagicMotion.current, 4_200, still = .25f)
     Canvas(modifier.clearAndSetSemantics { }) { adventurePicture(picture, center, size.minDimension * .9f, phase.value) }
 }
@@ -327,10 +330,10 @@ internal fun PictureCard(title: String, onClick: () -> Unit, enabled: Boolean = 
 }
 
 @Composable
-internal fun <T> PictureGrid(items: List<T>, card: @Composable (T) -> Unit) {
+internal fun <T> PictureGrid(items: List<T>, across: Int = 2, card: @Composable (T) -> Unit) {
     val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val columns = if (maxWidth < 240.dp || scale >= 1.6f) 1 else 2
+        val columns = if (maxWidth < 240.dp || scale >= 1.6f) 1 else if (across > 2 && (maxWidth < 300.dp || scale >= 1.2f)) 2 else across
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items.chunked(columns).forEach { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pair.forEach { Box(Modifier.weight(1f)) { card(it) } } }
@@ -349,10 +352,10 @@ internal fun SpellCard(id: String, enabled: Boolean = true, highlighted: Boolean
 
 /** Story text for whoever reads and for whoever listens. */
 @Composable
-internal fun StoryText(text: String, spoken: String = text) {
+internal fun StoryText(text: String, spoken: String = text, ear: Color = Color(0xFFFFD27E)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // A child learning to read needs whole words.
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.merge(JustifiedParagraph).copy(hyphens = Hyphens.None))
-        ListenButton(spoken.take(500))
+        ListenButton(spoken.take(500), ear)
     }
 }

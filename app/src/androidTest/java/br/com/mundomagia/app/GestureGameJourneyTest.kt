@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -279,9 +280,11 @@ internal class GestureGameJourneySupport(private val compose: ComposeContentTest
 
     /** Draws a free form with real platform events; coordinates are fractions of the pad's shorter side from its centre. */
     fun draw(description: String, form: List<Offset>) {
-        awaitActivityFocus()
         val node = compose.onNodeWithContentDescription(description)
         node.performScrollTo()
+        // A story fills the screen in a window of its own: the window that has to be in front is the one with the pad.
+        val view = (node.fetchSemanticsNode().root as ViewRootForTest).view
+        compose.waitUntil(10_000) { view.hasWindowFocus() && view.isShown }
         compose.waitForIdle()
         val pad = node.fetchSemanticsNode()
         val center = pad.positionOnScreen + Offset(pad.size.width / 2f, pad.size.height / 2f)

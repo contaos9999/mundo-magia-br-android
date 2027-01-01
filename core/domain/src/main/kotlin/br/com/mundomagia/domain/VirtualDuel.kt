@@ -54,10 +54,28 @@ class VirtualDuel(val matchId:String,firstId:String,secondId:String,private val 
         }
         state=DuelState(a,b,turn,outcome);return true
     }
-    fun botMove():DuelMove{
-        val me=if(actor()==state.first.id)state.first else state.second
-        return when{me.life<=25&&state.turn%3==0->DuelMove.REST;state.turn%5==0->DuelMove.DEFEND;else->DuelMove.ATTACK}
+    /** Each rival answers in a way that a child can learn to read. Same match, same answers: nothing is drawn at random. */
+    fun botMove(rival:DuelRival=DuelRival.BALANCED):DuelMove{
+        val first=actor()==state.first.id
+        val me=if(first)state.first else state.second;val other=if(first)state.second else state.first
+        val round=state.turn/2
+        return when(rival){
+            DuelRival.BALANCED->when{me.life<=25&&state.turn%3==0->DuelMove.REST;state.turn%5==0->DuelMove.DEFEND;else->DuelMove.ATTACK}
+            DuelRival.FIRE->if(round%4==3)DuelMove.REST else DuelMove.ATTACK
+            DuelRival.STONE->if(!me.shield&&round%2==0)DuelMove.DEFEND else DuelMove.ATTACK
+            DuelRival.MOON->when{me.life<=60&&round%3==2->DuelMove.REST;other.shield&&!me.shield->DuelMove.DEFEND;else->DuelMove.ATTACK}
+            DuelRival.STORM->when((matchId.hashCode() ushr 1)/(round+1)%5){0->DuelMove.DEFEND;1->DuelMove.REST;else->DuelMove.ATTACK}
+        }
     }
+}
+/** The rivals who live in the castle. [BALANCED] is the former guardian, still used where nobody is chosen. */
+enum class DuelRival(val title:String,val line:String){
+    BALANCED("Guardião virtual","Treina com você"),
+    FIRE("Ravi Brasa","Ataca quase sempre"),
+    STONE("Clara Muralha","Vive atrás do escudo"),
+    MOON("Téo Lunar","Espera, cura e volta"),
+    STORM("Nina Trovoada","Ninguém sabe o que vem");
+    companion object{val castle=listOf(FIRE,STONE,MOON,STORM)}
 }
 class VirtualDuelRanking {
     private val completed=mutableSetOf<String>()

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import br.com.mundomagia.domain.HouseDeed
 import br.com.mundomagia.domain.CompanionRewards
 import kotlinx.coroutines.CancellationException
 
@@ -67,6 +68,10 @@ import kotlinx.coroutines.CancellationException
         try{
             db.dao().companionFacts(profileId).collect{facts->
                 if(facts==null){previous=null;return@collect}
+                if(HouseJourney.settle(db,profileId)){
+                    celebration="A missão de hoje está cumprida! Mais ${HouseDeed.MISSION.points} pontos para você e para a sua casa."
+                    queue.offer(MagicNoticeEvent(revision.revision,celebration,MagicNoticeKind.ACHIEVEMENT))
+                }
                 val progress=CompanionRewards.evaluate(facts)
                 val medals=(progress.medals+progress.archivedMedals).distinctBy{it.id}
                 val ids=medals.map{it.id}.toSet()

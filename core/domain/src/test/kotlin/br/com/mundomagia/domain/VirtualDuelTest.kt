@@ -78,4 +78,22 @@ class VirtualDuelTest {
    while(g.state.outcome==null){val i=g.state.turn;assertTrue(g.play(DuelEvent("e"+i,"m",g.actor(),i,if(i%2==0)DuelMove.ATTACK else DuelMove.REST,Source.SIMULATED,Context.GAME,100+i.toLong()),100+i.toLong()))}
    assertEquals(DuelOutcome.FIRST_WINS,g.state.outcome);assertTrue(ranking.record(g));assertFalse(ranking.record(g));assertEquals(listOf("a" to 3),ranking.standings())
  }
+    @Test fun eachRivalHasItsOwnWayAndCanBeBeaten(){
+        fun play(rival:DuelRival,match:String,child:(DuelState)->DuelMove):Pair<DuelOutcome,List<DuelMove>>{
+            val game=VirtualDuel(match,"child","virtual-bot",0);val answers=mutableListOf<DuelMove>()
+            while(game.state.outcome==null){
+                val move=if(game.actor()=="child")child(game.state) else game.botMove(rival).also{answers+=it}
+                assertTrue(game.play(DuelEvent(match+game.state.turn,match,game.actor(),game.state.turn,move,Source.SIMULATED,Context.GAME,1),1))
+            }
+            return checkNotNull(game.state.outcome) to answers
+        }
+        val ways=DuelRival.castle.associateWith{play(it,"match-1"){DuelMove.ATTACK}.second}
+        assertEquals(4,ways.values.toSet().size)
+        for(rival in DuelRival.castle){
+            val moves=listOf<(DuelState)->DuelMove>({DuelMove.ATTACK},{s->if(s.turn%4==2)DuelMove.DEFEND else DuelMove.ATTACK})
+            assertTrue(moves.any{play(rival,"match-1",it).first==DuelOutcome.FIRST_WINS},rival.name)
+            assertNotEquals(DuelOutcome.FIRST_WINS,play(rival,"match-1"){DuelMove.REST}.first,rival.name)
+            assertEquals(play(rival,"match-1"){DuelMove.ATTACK},play(rival,"match-1"){DuelMove.ATTACK})
+        }
+    }
 }

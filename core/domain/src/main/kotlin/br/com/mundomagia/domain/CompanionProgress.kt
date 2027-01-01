@@ -25,7 +25,8 @@ object CompanionRewards{
         LocalMedal("school.first","Primeira lição","Concluir uma lição."),
         LocalMedal("school.all","Guardião da escola","Concluir todas as lições."),
         LocalMedal("adventure.first","Explorador","Concluir uma aventura."),
-        LocalMedal("adventure.all","Cartógrafo mágico","Concluir as quatro aventuras."),
+        LocalMedal("adventure.all","Cartógrafo mágico","Concluir quatro aventuras."),
+        LocalMedal("adventure.legend","Lenda do castelo","Concluir todas as aventuras."),
         LocalMedal("game.first","Mente curiosa","Concluir um jogo."),
         LocalMedal("game.all","Mestre dos desafios","Concluir os três jogos."),
         LocalMedal("duel.first","Desafiante respeitoso","Concluir um duelo virtual."),
@@ -34,7 +35,7 @@ object CompanionRewards{
     fun evaluate(f:CompanionFacts):CompanionProgress{
         val unlocked=listOf(f.acceptedPractices>=1,f.acceptedPractices>=10,f.completedLessons>=1,
             f.completedLessons==SchoolBook.allLessons.size,f.completedAdventures>=1,
-            f.completedAdventures==AdventureBook.stories.size,f.completedGames>=1,
+            f.completedAdventures>=4,f.completedAdventures==AdventureBook.stories.size,f.completedGames>=1,
             f.completedGames==MiniGameKind.entries.size,f.completedDuels>=1,f.wins>=1)
         val medals=catalog.filterIndexed{i,_->unlocked[i]}
         val archivedMedals = catalog.filter { medal ->

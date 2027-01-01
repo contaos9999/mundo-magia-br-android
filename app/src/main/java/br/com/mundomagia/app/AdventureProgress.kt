@@ -28,6 +28,7 @@ object AdventureProgress {
         if(!possible)return@withTransaction false
         if(!allowed())return@withTransaction false
         dao.saveAdventure(AdventureProgressRow(profileId,next.story,next.version,next.node,next.paused))
+        if(next.node!=previous.node.id&&story.node(next.node)?.complete==true)HouseJourney.ending(db,profileId,story.id,next.node)
         if(!allowed())throw ContextRevoked()
         true
     }

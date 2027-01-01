@@ -445,12 +445,12 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
 }
 
 /** The castle is the menu. Large letters or a low screen turn the hanging names into a list with the same doors. */
-@Composable internal fun BoxScope.CastleMenu(top: @Composable () -> Unit, enter: (CastleDoor) -> Unit) {
+@Composable internal fun BoxScope.CastleMenu(top: @Composable () -> Unit, mission: (@Composable () -> Unit)? = null, enter: (CastleDoor) -> Unit) {
     BoxWithConstraints(Modifier.matchParentSize()) {
         val density = LocalDensity.current
         val list = density.fontScale > 1.2f || maxWidth < 330.dp || maxHeight < 600.dp || maxWidth > maxHeight * .8f
         if (list) {
-            CastleRoomMenu("O castelo", "Escolha aonde você quer ir.", castleDoors + castleButtons, top, enter)
+            CastleRoomMenu("O castelo", "Escolha aonde você quer ir.", castleDoors + castleButtons, top, mission, enter)
         } else {
             val frame = with(density) { pictureFrame(Size(maxWidth.toPx(), maxHeight.toPx())) }
             val margin = with(density) { 6.dp.toPx() }
@@ -471,6 +471,7 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
                 top()
                 CastleTitle("O castelo")
                 Spacer(Modifier.weight(1f))
+                mission?.invoke()
                 CastleLine("Toque em uma janela acesa para entrar.")
                 Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (door in castleButtons) CastlePill(door, true) { enter(door) }
@@ -493,7 +494,7 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
 }
 
 @Composable internal fun CastleRoomMenu(
-    title: String, line: String, doors: List<CastleDoor>, top: @Composable () -> Unit, enter: (CastleDoor) -> Unit,
+    title: String, line: String, doors: List<CastleDoor>, top: @Composable () -> Unit, first: (@Composable () -> Unit)? = null, enter: (CastleDoor) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to CastleNight.copy(alpha = .55f), .2f to Color.Transparent, .7f to Color.Transparent, 1f to CastleNight.copy(alpha = .6f)))
         .safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -501,6 +502,6 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
         CastlePage(Modifier.weight(1f), above = {
             CastleTitle(title)
             CastleLine(line)
-        }) { for (door in doors) CastleRow(door) { enter(door) } }
+        }) { first?.invoke(); for (door in doors) CastleRow(door) { enter(door) } }
     }
 }

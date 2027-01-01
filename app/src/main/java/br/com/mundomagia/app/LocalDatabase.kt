@@ -32,7 +32,44 @@ data class PersonalSpellRow(@PrimaryKey val id:String,val profileId:String,val n
 data class ProfilePracticeRow(@PrimaryKey val profileId:String,val version:Int,val modality:String,val sensitivity:String,@ColumnInfo(defaultValue="1") val sound:Boolean=true)
 /** Every saved success of one movement, however old. */
 data class MovementTotal(val gestureId:String,val total:Int)
+/** What only happened once and no other row proves: an ending that was reached, a mission that was finished. [day] is the local day. */
+@Entity(tableName="house_deeds",primaryKeys=["profileId","deed"],foreignKeys=[ForeignKey(entity=ProfileRow::class,parentColumns=["id"],childColumns=["profileId"],onDelete=ForeignKey.CASCADE)],indices=[Index("profileId")])
+data class HouseDeedRow(val profileId:String,val deed:String,val day:Long)
+/** One wizard and everything that gives points to the house. */
+data class HouseMember(val id:String,val nickname:String,val house:String,@Embedded val companion:br.com.mundomagia.domain.CompanionFacts,@Embedded val facts:br.com.mundomagia.domain.HouseFacts)
+data class TodayCounts(val practices:Int,val duels:Int,val lessons:Int,val credits:Int)
+
+private const val COMPANION_COUNTS="""
+        (SELECT COUNT(*) FROM practice_attempts WHERE profileId=p.id AND accepted=1) AS acceptedPractices,
+        (SELECT COUNT(*) FROM school_credits WHERE profileId=p.id AND rulesVersion=1) AS completedLessons,
+        (SELECT COUNT(*) FROM adventure_progress WHERE profileId=p.id AND version=1 AND node IN ('end','end_alt')) AS completedAdventures,
+        (SELECT COUNT(*) FROM mini_game_progress WHERE profileId=p.id AND rounds=3) AS completedGames,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=1 AND (firstId=p.id OR secondId=p.id)) AS completedDuels,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=1 AND ((firstId=p.id AND outcome='FIRST_WINS') OR (secondId=p.id AND outcome='SECOND_WINS'))) AS wins,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=0 AND (firstId=p.id OR secondId=p.id)) AS archivedDuels,
+        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=0 AND ((firstId=p.id AND outcome='FIRST_WINS') OR (secondId=p.id AND outcome='SECOND_WINS'))) AS archivedWins"""
+private const val DAY_MS=86_400_000L
+/** Repeating is welcome and has a daily limit, so nobody needs to play for hours. An ending saved before this table existed counts too. */
+private const val HOUSE_COUNTS="""
+        (SELECT COALESCE(SUM(MIN(n,${br.com.mundomagia.domain.HousePoints.PRACTICES_A_DAY})),0) FROM (SELECT COUNT(*) AS n FROM practice_attempts WHERE profileId=p.id AND accepted=1 GROUP BY createdAt/$DAY_MS)) AS practices,
+        (SELECT COALESCE(SUM(MIN(n,${br.com.mundomagia.domain.HousePoints.DUELS_A_DAY})),0) FROM (SELECT COUNT(*) AS n FROM duel_results WHERE firstId=p.id OR secondId=p.id GROUP BY completedAt/$DAY_MS)) AS duels,
+        (SELECT COALESCE(SUM(MIN(n,${br.com.mundomagia.domain.HousePoints.DUELS_A_DAY})),0) FROM (SELECT COUNT(*) AS n FROM duel_results WHERE (firstId=p.id AND outcome='FIRST_WINS') OR (secondId=p.id AND outcome='SECOND_WINS') GROUP BY completedAt/$DAY_MS)) AS wonDuels,
+        (SELECT COUNT(*) FROM (SELECT deed FROM house_deeds WHERE profileId=p.id AND deed LIKE 'story:%' UNION SELECT 'story:'||story||':'||node FROM adventure_progress WHERE profileId=p.id AND version=1 AND node IN ('end','end_alt'))) AS endings,
+        (SELECT COUNT(*) FROM house_deeds WHERE profileId=p.id AND deed LIKE 'mission:%') AS missions"""
 @Dao interface LocalDao {
+    @Query("SELECT p.id,p.nickname,p.house,$COMPANION_COUNTS,$HOUSE_COUNTS FROM profiles p WHERE p.house=:house ORDER BY p.nickname,p.id") fun houseMembers(house:String):kotlinx.coroutines.flow.Flow<List<HouseMember>>
+    @Query("""SELECT
+        (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1 AND createdAt>=:from AND createdAt<:until) AS practices,
+        (SELECT COUNT(*) FROM duel_results WHERE (firstId=:profileId OR secondId=:profileId) AND completedAt>=:from AND completedAt<:until) AS duels,
+        (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND completedAt>=:from AND completedAt<:until) AS lessons,
+        (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId) AS credits""")
+    suspend fun todayCounts(profileId:String,from:Long,until:Long):TodayCounts
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addDeed(row:HouseDeedRow):Long
+    @Query("SELECT * FROM house_deeds WHERE profileId=:profileId ORDER BY deed") suspend fun deeds(profileId:String):List<HouseDeedRow>
+    @Query("SELECT * FROM house_deeds WHERE profileId=:profileId ORDER BY deed") fun observeDeeds(profileId:String):kotlinx.coroutines.flow.Flow<List<HouseDeedRow>>
+    @Query("SELECT * FROM house_deeds ORDER BY profileId,deed") suspend fun allDeeds():List<HouseDeedRow>
+    @Query("SELECT * FROM house_deeds ORDER BY deed LIKE 'mission:%',day DESC,profileId,deed LIMIT :limit") suspend fun deedsForBackup(limit:Int):List<HouseDeedRow>
+
     @Query("SELECT * FROM profile_practice_preferences WHERE profileId=:id") suspend fun practicePreferences(id:String):ProfilePracticeRow?
     @Query("SELECT * FROM profile_practice_preferences ORDER BY profileId") suspend fun allPracticePreferences():List<ProfilePracticeRow>
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun importPracticePreferences(row:ProfilePracticeRow):Long
@@ -45,16 +82,7 @@ data class MovementTotal(val gestureId:String,val total:Int)
     @Update suspend fun updatePersonalSpell(row: PersonalSpellRow): Int
     @Delete suspend fun deletePersonalSpell(row: PersonalSpellRow): Int
 
-    @Query("""SELECT
-        (SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1) AS acceptedPractices,
-        (SELECT COUNT(*) FROM school_credits WHERE profileId=:profileId AND rulesVersion=1) AS completedLessons,
-        (SELECT COUNT(*) FROM adventure_progress WHERE profileId=:profileId AND version=1 AND node IN ('end','end_alt')) AS completedAdventures,
-        (SELECT COUNT(*) FROM mini_game_progress WHERE profileId=:profileId AND rounds=3) AS completedGames,
-        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=1 AND (firstId=:profileId OR secondId=:profileId)) AS completedDuels,
-        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=1 AND ((firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS'))) AS wins,
-        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=0 AND (firstId=:profileId OR secondId=:profileId)) AS archivedDuels,
-        (SELECT COUNT(*) FROM duel_results WHERE confirmedLocally=0 AND ((firstId=:profileId AND outcome='FIRST_WINS') OR (secondId=:profileId AND outcome='SECOND_WINS'))) AS archivedWins
-        FROM profiles WHERE id=:profileId""")
+    @Query("SELECT $COMPANION_COUNTS FROM profiles p WHERE p.id=:profileId")
     fun companionFacts(profileId:String):kotlinx.coroutines.flow.Flow<br.com.mundomagia.domain.CompanionFacts?>
 
     @Query("SELECT * FROM mini_game_progress WHERE profileId=:profileId ORDER BY kind") suspend fun miniGames(profileId:String):List<MiniGameProgressRow>
@@ -87,7 +115,7 @@ data class MovementTotal(val gestureId:String,val total:Int)
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId") suspend fun attempts(profileId:String):Int
     @Query("SELECT COUNT(*) FROM practice_attempts WHERE profileId=:profileId AND accepted=1") suspend fun successes(profileId:String):Int
 }
-@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class],version=12,exportSchema=true)
+@Database(entities=[ProfileRow::class,PracticeRow::class,FavoriteRow::class,SchoolCreditRow::class,DuelResultRow::class,AdventureProgressRow::class,MiniGameProgressRow::class,PersonalSpellRow::class,ProfilePracticeRow::class,HouseDeedRow::class],version=13,exportSchema=true)
 abstract class LocalDatabase:RoomDatabase(){
     abstract fun dao():LocalDao
     companion object {
@@ -149,13 +177,19 @@ abstract class LocalDatabase:RoomDatabase(){
                 db.execSQL("ALTER TABLE duel_results ADD COLUMN confirmedLocally INTEGER NOT NULL DEFAULT 0")
             }
         }
-        /** The complete non-destructive migration chain; production and tests use the same registry. */
         val MIGRATION_11_12 = object : Migration(11, 12) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE profiles ADD COLUMN house TEXT NOT NULL DEFAULT ''")
             }
         }
-        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9,MIGRATION_9_10,MIGRATION_10_11,MIGRATION_11_12)
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS house_deeds (profileId TEXT NOT NULL, deed TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(profileId,deed), FOREIGN KEY(profileId) REFERENCES profiles(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_house_deeds_profileId ON house_deeds(profileId)")
+            }
+        }
+        /** The complete non-destructive migration chain; production and tests use the same registry. */
+        internal fun migrations():Array<Migration> = arrayOf(MIGRATION_1_2,MIGRATION_2_3,MIGRATION_3_4,MIGRATION_4_5,MIGRATION_5_6,MIGRATION_6_7,MIGRATION_7_8,MIGRATION_8_9,MIGRATION_9_10,MIGRATION_10_11,MIGRATION_11_12,MIGRATION_12_13)
         @Volatile private var instance:LocalDatabase?=null
         fun get(context:Context):LocalDatabase=instance?:synchronized(this){
             instance?:Room.databaseBuilder(context.applicationContext,LocalDatabase::class.java,"mundo_magia.db")

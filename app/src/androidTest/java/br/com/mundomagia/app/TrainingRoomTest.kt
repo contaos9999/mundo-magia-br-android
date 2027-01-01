@@ -94,7 +94,7 @@ class TrainingRoomTest {
             assertEquals(2, compose.onAllNodesWithText("100 de vida").fetchSemanticsNodes().size)
             // The guardian always answers, so each drawing completes one round.
             val moves = listOf(DuelMove.DEFEND, DuelMove.REST) + List(8) { DuelMove.ATTACK }
-            val ended = hasText("Aprendiz venceu") or hasText("Guardião virtual venceu") or hasText("Empate")
+            val ended = hasText("Aprendiz venceu") or hasText(DuelRival.castle.first().title + " venceu") or hasText("Empate")
             for (move in moves) {
                 if (exists(ended)) break
                 journey.draw(pad, shape(duelGestures.getValue(move)))
@@ -102,7 +102,7 @@ class TrainingRoomTest {
                 compose.waitForIdle()
             }
             assertTrue("O duelo não terminou", exists(ended))
-            compose.waitUntil(15000) { runBlocking { DuelResultStore.rankings(db).confirmed.isNotEmpty() || exists(hasText("Guardião virtual venceu", substring = true)) } }
+            compose.waitUntil(15000) { runBlocking { DuelResultStore.rankings(db).confirmed.isNotEmpty() || exists(hasText(DuelRival.castle.first().title + " venceu", substring = true)) } }
         } finally { compose.runOnIdle { epoch.intValue = authority.revokeAll() }; db.close() }
     }
 }

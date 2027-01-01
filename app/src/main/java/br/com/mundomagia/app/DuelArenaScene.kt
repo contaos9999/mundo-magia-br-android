@@ -8,12 +8,15 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -30,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.DuelMove
+import br.com.mundomagia.domain.DuelRival
 import br.com.mundomagia.domain.DuelState
 import br.com.mundomagia.domain.LabGesture
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +72,7 @@ private val HealColor = Color(0xFF8FE3A8)
 
 /** Presentation only: life, shield and result always come from [state]. */
 @Composable
-internal fun DuelArenaScene(state: DuelState, first: String, second: String, cues: List<DuelCue>, outcome: String?, turnLabel: String, motion: Boolean) {
+internal fun DuelArenaScene(state: DuelState, first: String, second: String, cues: List<DuelCue>, outcome: String?, turnLabel: String, motion: Boolean, rival: DuelRival? = null) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(cues, motion) {
         if (cues.isEmpty() || !motion) progress.snapTo(cues.size.toFloat())
@@ -84,6 +89,7 @@ internal fun DuelArenaScene(state: DuelState, first: String, second: String, cue
     }
     val context = LocalContext.current
     val art by produceState<DuelArt?>(duelArt) { if (value == null) value = withContext(Dispatchers.IO) { readDuelArt(context.applicationContext) }.also { duelArt = it } }
+    val face = rival?.let { castlePicture(rivalPicture(it)) }
     val life = scenePhase(motion, 24_000, still = .2f)
     val fallen = listOf(state.first, state.second).map { fighter ->
         animateFloatAsState(if (fighter.life == 0) 1f else 0f, if (motion) tween(900, delayMillis = if (fighter.life == 0) 950 * (cues.size - 1).coerceAtLeast(0) + 600 else 0) else snap(), label = "fall")
@@ -107,7 +113,7 @@ internal fun DuelArenaScene(state: DuelState, first: String, second: String, cue
             else -> 0f
         }
         // Who is farther from us is drawn first.
-        fighter(art?.rival, Rival, pose(false), fallen[1].value, life.value + .37f)
+        fighter(if (face != null) DuelSprite(face, RivalFrom, RivalShape) else art?.rival.takeIf { rival == null }, Rival, pose(false), fallen[1].value, life.value + .37f)
         if (shielded(false, state.second.shield)) bubble(Rival, SecondColor, 1f, life.value)
         fighter(art?.hero, Hero, pose(true), fallen[0].value, life.value)
         if (shielded(true, state.first.shield)) bubble(Hero, FirstColor, 1f, life.value)
@@ -137,16 +143,42 @@ internal fun DuelArenaScene(state: DuelState, first: String, second: String, cue
 /** Where each wizard stands, in parts of the picture. The first is seen from behind, near us; the second faces us. */
 private class Stand(val feet: Offset, val heart: Offset, val wand: Offset, val tall: Float, val reach: Float, val side: Float)
 private const val ArenaShape = 1.25f
-private val Hero = Stand(Offset(0.290f, 0.894f), Offset(0.290f, 0.624f), Offset(.384f, .473f), 0.543f, 0.128f, 1f)
-private val Rival = Stand(Offset(0.573f, 0.718f), Offset(0.573f, 0.588f), Offset(.5335f, .478f), 0.274f, 0.085f, -1f)
+private val Hero = Stand(Offset(0.290f, 0.894f), Offset(0.290f, 0.624f), Offset(.3752f, .5136f), 0.543f, 0.128f, 1f)
+private val Rival = Stand(Offset(0.573f, 0.718f), Offset(0.573f, 0.588f), Offset(.5373f, .4877f), 0.274f, 0.085f, -1f)
 
 /** A wizard cut from the scene and the place it came from. */
 private class DuelSprite(val image: ImageBitmap, val from: Offset, val shape: Size)
+private val RivalFrom = Offset(0.5167f, 0.4365f)
+private val RivalShape = Size(0.1317f, 0.2948f)
+
+internal fun rivalPicture(rival: DuelRival) = when (rival) {
+    DuelRival.BALANCED -> R.drawable.duel_rival
+    DuelRival.FIRE -> R.drawable.duel_rival_fire
+    DuelRival.STONE -> R.drawable.duel_rival_stone
+    DuelRival.MOON -> R.drawable.duel_rival_moon
+    DuelRival.STORM -> R.drawable.duel_rival_storm
+}
+
+/** The face of the rival, as in a film poster. */
+@Composable
+internal fun RivalPortrait(rival: DuelRival, modifier: Modifier) {
+    val picture = when (rival) {
+        DuelRival.FIRE -> castlePicture(R.drawable.rival_fire)
+        DuelRival.STONE -> castlePicture(R.drawable.rival_stone)
+        DuelRival.MOON -> castlePicture(R.drawable.rival_moon)
+        DuelRival.STORM -> castlePicture(R.drawable.rival_storm)
+        DuelRival.BALANCED -> castlePicture(R.drawable.rival_balanced)
+    }
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF0B0E26)).clearAndSetSemantics { }) {
+        if (picture != null) Image(picture, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopCenter)
+    }
+}
+
 private class DuelArt(val hall: ImageBitmap, val hero: DuelSprite, val rival: DuelSprite)
 private var duelArt: DuelArt? = null
 private fun readDuelArt(context: Context): DuelArt {
     fun read(id: Int) = BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
-    return DuelArt(read(R.drawable.duel_arena), DuelSprite(read(R.drawable.duel_hero), Offset(0.1458f, 0.3615f), Size(0.2408f, 0.5469f)), DuelSprite(read(R.drawable.duel_rival), Offset(0.5250f, 0.4542f), Size(0.1250f, 0.2781f)))
+    return DuelArt(read(R.drawable.duel_arena), DuelSprite(read(R.drawable.duel_hero), Offset(0.2125f, 0.4813f), Size(0.1654f, 0.4255f)), DuelSprite(read(R.drawable.duel_rival), RivalFrom, RivalShape))
 }
 
 private fun DrawScope.spot(at: Offset) = Offset(size.width * at.x, size.height * at.y)

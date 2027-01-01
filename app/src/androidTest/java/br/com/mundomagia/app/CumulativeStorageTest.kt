@@ -89,7 +89,7 @@ class CumulativeStorageTest {
                     try{
                         val raw=plain.toString(Charsets.UTF_8)
                         val json=JSONObject(raw)
-                        assertEquals(setOf("schema","profiles","attempts","favorites","school","duels","adventures","games","spells","practicePreferences"),json.keys().asSequence().toSet())
+                        assertEquals(setOf("schema","profiles","attempts","favorites","school","duels","adventures","games","spells","practicePreferences","deeds"),json.keys().asSequence().toSet())
                         assertFalse(raw.contains(String(secret)))
                         assertFalse(raw.contains("\""+pin+"\""))
                         assertFalse(raw.contains(target.fingerprint))
@@ -164,6 +164,7 @@ class CumulativeStorageTest {
                     assertEquals(if(version>=6)1 else 0,facts.completedAdventures)
                     assertEquals(if(version>=7)1 else 0,facts.completedGames)
                     assertEquals(0, facts.completedDuels)
+                    assertEquals(if(version>=6)1 else 0,dao.houseMembers("").first().single().facts.endings)
                     assertEquals(if(version>=5)1 else 0, facts.archivedWins)
                     if (version == 4) {
                         val expected = CompanionRewards.evaluate(facts)
@@ -206,11 +207,12 @@ class CumulativeStorageTest {
                 dao.recordDuel(DuelResultRow(UUID.randomUUID().toString(),p,"virtual-bot","FIRST_WINS",10))
                 dao.saveAdventure(AdventureProgressRow(p,"library",1,"end",false))
                 dao.saveMiniGame(MiniGameProgressRow(p,"MEMORY",3,false))
+                dao.addDeed(HouseDeedRow(p,"story:library:end_alt",20454))
                 assertTrue(PersonalSpellStore.save(src,PersonalSpell(UUID.randomUUID().toString(),p,"Estrela Serena",LabGesture.UP,LabGesture.CIRCLE,PersonalEffect.STAR),true))
                 dao.savePracticePreferences(ProfilePracticeRepository.row(p,ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT,sound=false)))
                 val plain=BackupCipher.decrypt(LocalBackup.export(src,pass),pass)
                 try{
-                    for(version in 1..10){
+                    for(version in 1..11){
                         val fixture=JSONObject(plain.toString(Charsets.UTF_8)).put("schema",version)
                         if(version < 10){
                             val profiles=fixture.getJSONArray("profiles")
@@ -219,6 +221,7 @@ class CumulativeStorageTest {
                             }
                         }
 
+                        if(version<11)fixture.remove("deeds")
                         val fields=listOf("school","duels","adventures","games","spells","practicePreferences")
                         fields.forEachIndexed{i,key->if(version<i+2)fixture.remove(key)}
                         if(version==7)fixture.getJSONArray("practicePreferences").getJSONObject(0).apply{put("version",1);remove("sound")}
@@ -236,6 +239,7 @@ class CumulativeStorageTest {
                             assertEquals(if(version>=5)1 else 0,d.allMiniGames().size)
                             assertEquals(if(version>=6)1 else 0,d.allPersonalSpells().size)
                             assertEquals(if(version>=7)ProfilePracticePreferences(PracticeModality.VOICE,Sensitivity.STRICT,sound=version==7) else ProfilePracticePreferences(),ProfilePracticeRepository.checked(checkNotNull(d.practicePreferences(p))))
+                            assertEquals(if(version>=11)listOf("story:library:end_alt") else emptyList<String>(),d.deeds(p).map{it.deed})
                             assertEquals(1,LocalBackup.restore(copy,LocalBackup.export(dest,pass),pass))
                             assertEquals(d.companionFacts(p).first(),copy.dao().companionFacts(p).first())
                             assertEquals(d.allPersonalSpells(),copy.dao().allPersonalSpells())

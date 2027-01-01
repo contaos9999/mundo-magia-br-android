@@ -77,7 +77,7 @@ class ProfileScreensTest {
             compose.onNodeWithText("Aurora está pronta para aprender com você.").assertExists()
             compose.onNodeWithContentDescription("Aurora, a coruja mágica").performScrollTo().performClick()
             compose.onNodeWithText("Que bom te ver!").assertExists()
-            compose.onNodeWithText("1 de 10 medalhas").assertExists()
+            compose.onNodeWithText("1 de 11 medalhas").assertExists()
             journey.click("Primeiro traço")
             compose.onNodeWithText("Conquistada! Concluir um treino aceito.").assertExists()
             journey.click("Explorador")
