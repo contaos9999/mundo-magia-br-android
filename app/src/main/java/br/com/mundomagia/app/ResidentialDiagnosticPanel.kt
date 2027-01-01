@@ -3,7 +3,6 @@ package br.com.mundomagia.app
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
@@ -14,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     fun cancel(){authority.revoke(grant);grant=null;active.set(false)}
     var base by remember{mutableStateOf("")};var entity by remember{mutableStateOf("")}
-    var token by remember{mutableStateOf("")}
+    val tokenText=remember{SecretText()};var token by tokenText
     var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma consulta.") };var status by statusNotice
     var health by remember{mutableStateOf<HomeHealth?>(null)}
     LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch){cancel();token=""}}
@@ -24,7 +23,7 @@ import java.util.concurrent.atomic.AtomicBoolean
     MMBRSectionCard("Um adulto preenche") {
     OutlinedTextField(base,{base=it.take(100)},label={Text("Endereço do Home Assistant (https)")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
     OutlinedTextField(entity,{entity=it.take(100)},label={Text("Aparelho, ex.: switch.tomada")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    OutlinedTextField(token,{token=it.take(2048)},label={Text("Chave da casa (não fica guardada)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    SecretField(tokenText,"Chave da casa (não fica guardada)",2048,!busy)
     }
     Button(enabled=!busy&&token.isNotBlank(),onClick={
         val target=ResidentialDiagnosticEndpoint.parse(base,entity)?:run{status="Confira o endereço e o nome do aparelho.";return@Button}

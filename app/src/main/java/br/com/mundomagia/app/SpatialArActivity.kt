@@ -39,7 +39,7 @@ class SpatialArActivity:ComponentActivity(){
         super.onCreate(savedInstanceState)
         label=TextView(this).apply{MagicNativeVisuals.label(this,16f);setText(R.string.ar_start)}
         val finishMission = Button(this).apply {
-            text = "Terminar a missão"
+            setText(R.string.ar_finish)
             isEnabled = false
             setOnClickListener {
                 if (running && capturePermitted() && renderer.countTrackedAnchors() >= 3) {
@@ -64,7 +64,7 @@ class SpatialArActivity:ComponentActivity(){
             setOnTouchListener{v,e->if(e.action==MotionEvent.ACTION_UP){renderer.tap(e.x,e.y);v.performClick()};true}
         }
         val open=Button(this).apply{
-            text="Ligar a câmera"
+            setText(R.string.ar_open)
             setOnClickListener{
                 val requested=authority.securityContext()
                 lifecycleScope.launch{
@@ -78,8 +78,8 @@ class SpatialArActivity:ComponentActivity(){
                 }
             }
         }
-        val clear=Button(this).apply{text="Tirar os cristais";setOnClickListener{renderer.clearRequested.set(true)}}
-        val exit=Button(this).apply{text="Voltar";setOnClickListener{finish()}}
+        val clear=Button(this).apply{setText(R.string.ar_clear);setOnClickListener{renderer.clearRequested.set(true)}}
+        val exit=Button(this).apply{setText(R.string.ar_back);setOnClickListener{finish()}}
         setContentView(LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL
             background=MagicNativeVisuals.panel(this@SpatialArActivity)

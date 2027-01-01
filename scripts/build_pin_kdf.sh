@@ -25,7 +25,13 @@ for spec in 'x86_64 android-x86_64 x86_64-linux-android31' 'arm64-v8a android-ar
   mkdir "$tmp/$abi"
   tar -xzf "$tmp/openssl.tar.gz" -C "$tmp/$abi"
   cd "$tmp/$abi/openssl-3.5.10"
-  ./Configure "$config" -D__ANDROID_API__=31 -fPIC no-shared no-tests no-apps no-docs no-legacy no-module no-autoload-config
+  # 32-bit x86 aligns 8-byte counters to 4 bytes: a speed remark about OpenSSL's own code, with the same result.
+  quiet=(); [[ "$abi" != x86 ]] || quiet=(-Wno-atomic-alignment)
+  ./Configure "$config" -D__ANDROID_API__=31 "${quiet[@]}" -fPIC no-shared no-tests no-apps no-docs no-legacy no-module no-autoload-config
+  # Configure needs the level to choose the compiler, and that compiler already defines it: twice is a warning.
+  sed -i 's/-D__ANDROID_API__=31//g' Makefile
+  grep -q "$triple-clang" Makefile
+  [[ "$("$toolchain/bin/$triple-clang" -dM -E -x c /dev/null | grep '__ANDROID_MIN_SDK_VERSION__ ')" == *" 31" ]]
   make -j2 build_generated
   test -s include/openssl/opensslv.h
   test -s include/openssl/configuration.h

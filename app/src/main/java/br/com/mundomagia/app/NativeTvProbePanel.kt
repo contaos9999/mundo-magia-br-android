@@ -14,7 +14,7 @@ import java.util.concurrent.atomic.AtomicReference
     val scope=rememberCoroutineScope()
     var page by remember{mutableIntStateOf(firstPage)}
     var ip by remember{mutableStateOf(address)};var fingerprint by remember{mutableStateOf(code)};var certificatePem by remember{mutableStateOf(certificate)}
-    var pairingToken by remember{mutableStateOf("")};var confirmOff by remember{mutableStateOf(false)}
+    val pairingText=remember{SecretText()};var pairingToken by pairingText;var confirmOff by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma consulta direta.") };var status by statusNotice
     val active=remember{AtomicBoolean(false)}
     val panelGrant=remember{AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
     }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text(if(brand==NativeTvBrand.SAMSUNG)"Ver se está ligada" else "Conferir a conexão")}
     if(brand==NativeTvBrand.SAMSUNG){
         MagicGuidance("Para desligar, a TV pede uma chave.",details="Samsung: desligamento direto experimental por token previamente autorizado; não usa alternância de energia. Sem wake ou pareamento neste incremento.")
-        OutlinedTextField(pairingToken,{pairingToken=it.filter{c->c in '0'..'9'}.take(64)},label={Text("Chave da TV Samsung (não fica guardada)")},visualTransformation=androidx.compose.ui.text.input.PasswordVisualTransformation(),enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        SecretField(pairingText,"Chave da TV Samsung (não fica guardada)",64,!busy){it in '0'..'9'}
         OutlinedButton(enabled=!busy&&pairingToken.isNotBlank(),onClick={confirmOff=true}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Desligar a TV")}
         if(confirmOff)MagicConfirmDialog(onDismissRequest={confirmOff=false},title={Text("Desligar a nossa TV?")},text={Text("Alguém pode estar assistindo. O pedido é enviado uma vez só; olhe a TV para confirmar.")},
             confirmButton={Button(onClick={

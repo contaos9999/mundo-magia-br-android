@@ -9,5 +9,9 @@
     <string name="tv_turn">Turno %1$d · Duelo em andamento</string>
     <string name="ar_ready">Pronto! Toque de novo em Ligar a câmera.</string>
     <string name="ar_start">Fique parado. Ligue a câmera, aponte para o chão ou a mesa e toque na tela para colocar um cristal.</string>
+    <string name="ar_finish">Terminar a missão</string>
+    <string name="ar_open">Ligar a câmera</string>
+    <string name="ar_clear">Tirar os cristais</string>
+    <string name="ar_back">Voltar</string>
     <string name="ar_wait">Um instante…</string>
 </resources>

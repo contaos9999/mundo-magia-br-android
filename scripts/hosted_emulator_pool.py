@@ -133,7 +133,7 @@ class HostedEmulatorPool:
                              env, timeout=90, stdin="no\n")
                 with (temp / "emulator.log").open("wb") as log:
                     process = self.spawn([str(self.emulator), "-avd", name, "-port", "5554",
-                                          "-no-window", "-gpu", "swiftshader_indirect", "-no-snapshot",
+                                          "-no-window", "-gpu", "swangle", "-no-snapshot",
                                           "-noaudio", "-no-boot-anim", "-accel", "on", "-wipe-data"],
                                          env=env, stdout=log, stderr=subprocess.STDOUT,
                                          start_new_session=True)

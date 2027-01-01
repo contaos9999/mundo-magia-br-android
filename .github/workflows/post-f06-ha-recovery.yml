@@ -25,9 +25,9 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.14.4'
+          gradle-version: '9.9.4'
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - name: Recover verified PIN artifact from the successful exact PR23 build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,6 +55,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim
           target: google_apis
           arch: x86_64
           disable-animations: true

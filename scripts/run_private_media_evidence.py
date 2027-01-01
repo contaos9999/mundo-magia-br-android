@@ -44,7 +44,7 @@ def require_clean_emulator(serial, api):
 
 
 def release_policy(app):
-    aapt = Path(os.environ["ANDROID_HOME"]) / "build-tools/35.0.0/aapt"
+    aapt = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0/aapt"
     tree = subprocess.check_output([aapt, "dump", "xmltree", app, "AndroidManifest.xml"], text=True)
     badging = subprocess.check_output([aapt, "dump", "badging", app], text=True)
     for name in ("allowBackup", "usesCleartextTraffic"):

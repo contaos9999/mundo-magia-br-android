@@ -82,7 +82,16 @@ jobs:
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-35' 'platforms;android-36' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-35' 'platforms;android-36' 'platforms;android-37.2' 'build-tools;35.0.0' 'build-tools;36.0.0'
+      # The setup above builds the older versions, which Gradle 9 cannot read. The current one uses its own.
+      - name: Gradle of the current version
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/gradle-current.zip"
+          curl --proto '=https' --fail --silent --show-error --location --retry 3 --output "$zip" https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+          echo "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b  $zip" | sha256sum -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "MMB_CURRENT_GRADLE=$RUNNER_TEMP/gradle-9.9.4/bin" >> "$GITHUB_ENV"
       - name: Recover exact canonical PIN native artifact without recompiling
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,7 +107,8 @@ jobs:
           args=()
           if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ]; then args+=(--current-only); fi
           while read -r key sha schema version; do
-            if [ "$sha" = CHECKOUT ]; then sha="$(git rev-parse HEAD)"; fi
+            tools="$PATH"
+            if [ "$sha" = CHECKOUT ]; then sha="$(git rev-parse HEAD)"; tools="$MMB_CURRENT_GRADLE:$PATH"; fi
             git cat-file -e "$sha^{commit}"
             dir="$RUNNER_TEMP/historical-$key"
             git worktree add --detach "$dir" "$sha"
@@ -122,11 +132,11 @@ jobs:
             if [ "$MMB_HISTORICAL_CURRENT_ONLY" = true ] && [ "${MMB_F06_EXACT_SEED:-false}" = true ]; then
               offline=(--offline)
             fi
-            if ! (cd "$dir"; bash "$root/scripts/run_gradle_checked.sh" "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
+            if ! (cd "$dir"; PATH="$tools" bash "$root/scripts/run_gradle_checked.sh" "${init[@]}" "${offline[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon) 2>&1 | tee "$log"; then
               if [ "${#offline[@]}" -eq 1 ] &&
                  python3 "$root/scripts/historical_offline_recovery.py" "$log"; then
                 echo "::warning::Exact cache lacks a historical dependency; resolving unchanged SHA online once without forced refresh"
-                (cd "$dir"; bash "$root/scripts/run_gradle_checked.sh" "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
+                (cd "$dir"; PATH="$tools" bash "$root/scripts/run_gradle_checked.sh" "${init[@]}" :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon)
               else
                 exit 1
               fi
@@ -184,6 +194,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
+          emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim
           target: google_apis
           arch: x86_64
           disable-animations: true

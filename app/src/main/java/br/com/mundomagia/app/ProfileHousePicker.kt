@@ -61,9 +61,10 @@ internal fun restorationHousePainter(
     val context =
         androidx.compose.ui.platform.LocalContext.current
 
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val resourceId =
-        androidx.compose.runtime.remember(context, name) {
-            context.resources.getIdentifier(
+        androidx.compose.runtime.remember(resources, name) {
+            resources.getIdentifier(
                 name,
                 "drawable",
                 context.packageName

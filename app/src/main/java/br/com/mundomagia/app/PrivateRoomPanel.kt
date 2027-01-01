@@ -5,7 +5,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
@@ -64,8 +63,8 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
     var cues by remember{mutableStateOf<List<DuelCue>>(emptyList())}
     val buttons=remember{mutableStateOf(false)}
     var roomId by remember{mutableStateOf("")}
-    var key by remember{mutableStateOf("")}
-    var leagueKey by remember { mutableStateOf("") }
+    val keyText=remember{SecretText()};var key by keyText
+    val leagueText=remember{SecretText()};var leagueKey by leagueText
     var standing by remember { mutableStateOf<RoomStanding?>(null) }
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var room by remember{mutableStateOf<PrivateRoom?>(null)}
@@ -86,11 +85,10 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         MagicGuidance("O adulto preenche esta parte.",details="O endereço usado é $origin. Ele é definido na Área do responsável. As chaves não ficam guardadas.")
         MMBRSectionCard(null) {
         if(joining==true)OutlinedTextField(roomId,{roomId=it.take(64)},label={Text("Número da sala")},enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
-        OutlinedTextField(key,{key=it.take(64)},label={Text(if(joining==true)"Convite" else "Chave do responsável")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        SecretField(keyText,if(joining==true)"Convite" else "Chave do responsável",64,!busy)
         AccessibleCheckbox("Autorizo somente este duelo privado",consent,!busy,{consent=it})
         TextButton(onClick={details=!details},modifier=Modifier.heightIn(min=48.dp)){Text(if(details)"Esconder a liga" else "Jogar valendo pontos da liga")}
-        if(details)OutlinedTextField(leagueKey, { leagueKey = it.take(64) }, label = { Text("Chave da liga") },
-            visualTransformation = PasswordVisualTransformation(), enabled = !busy,modifier=Modifier.fillMaxWidth(), shape = MMBRControlShape)
+        if(details)SecretField(leagueText,"Chave da liga",64,!busy)
         }
         Button(modifier=wide,enabled=!busy&&consent&&(joining==false||roomId.isNotBlank())&&PrivateRoomClient.validSecret(key)&&
             (leagueKey.isEmpty()||PrivateRoomClient.validSecret(leagueKey)),onClick={
@@ -164,7 +162,8 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         }
         fun execute(move:String?){
             if(busy||!active.get()||!gate.allowed())return
-            val before=state;val turn=before?.turn;busy=true
+            // The last result was already told; it does not describe the work that starts now.
+            val before=state;val turn=before?.turn;busy=true;status=""
             scope.launch{try{val result=withContext(Dispatchers.IO){transport(gate).state(current,turn,move){active.get()}}
                 if(active.get()&&gate.allowed()){state=result;cues=if(move!=null&&before!=null&&result.turn==before.turn+1)listOf(DuelCue(result.turn,current.role==0,DuelMove.valueOf(move))) else emptyList();status=""}
             } catch (e: CancellationException) {

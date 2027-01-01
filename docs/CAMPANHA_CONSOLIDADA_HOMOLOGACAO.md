@@ -209,7 +209,7 @@ O job Android verifica o pacote release sem assinatura, o identificador, as vers
 Depois de conferir no GitHub o SHA que atende aos gates automatizados, obtenha o código desse SHA em ambiente autorizado com Java 17, Gradle 8.9 e Android SDK/Build Tools 35.0.0. Gere o APK sem assinatura com `gradle :app:assembleRelease --no-daemon`. Confirme a identidade do pacote e alinhe o APK antes de assinar. Execute os comandos em terminal interativo, com o arquivo de assinatura e o alias já configurados pelo responsável. O `apksigner` solicitará as senhas no terminal quando necessário.
 
 ```bash
-sdk="${ANDROID_HOME:?}/build-tools/35.0.0"
+sdk="${ANDROID_HOME:?}/build-tools/36.0.0"
 apk=app/build/outputs/apk/release/app-release-unsigned.apk
 "$sdk/zipalign" -P 16 -f 4 "$apk" mundo-magia-br-alinhado.apk
 "$sdk/apksigner" sign --ks /caminho/privado/assinatura.jks --ks-key-alias alias_autorizado \

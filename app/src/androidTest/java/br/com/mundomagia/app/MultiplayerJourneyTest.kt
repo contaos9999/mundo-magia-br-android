@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -95,7 +94,7 @@ class MultiplayerJourneyTest {
         val epoch = mutableIntStateOf(authority.generation())
         fun stop() { epoch.intValue = authority.revokeAll() }
         compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-            LocalArenaEntry(epoch.intValue, ::stop, LocalContext.current as ComponentActivity, authority, { epoch.intValue = authority.bindProfile(it) })
+            LocalArenaEntry(epoch.intValue, ::stop, androidx.activity.compose.LocalActivity.current as ComponentActivity, authority, { epoch.intValue = authority.bindProfile(it) })
         } } }
         wait(hasText("Passo 1 de 2"))
         tap(hasText("Ana Teste"))
@@ -246,6 +245,8 @@ class MultiplayerJourneyTest {
                 wait(at(playing, hasText("Agora é a sua vez!")))
                 if (turn < 2) tap(at(playing, hasText("Jogar com botões")))
                 tap(at(playing, hasText(move)))
+                // The friend looks only after the server took this move; looking earlier shows the old turn and nothing else comes.
+                if (turn < moves.lastIndex) wait(at(playing, hasText("Agora é a vez do seu amigo.")))
             }
             wait(at("casa", hasText("Você venceu")))
             tap(at("visita", hasText("Ver a jogada do amigo")))

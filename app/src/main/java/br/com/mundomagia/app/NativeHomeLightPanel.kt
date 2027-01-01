@@ -99,7 +99,7 @@ interface NativeHomeLightAccess:NativeLightPort{
             OutlinedButton(enabled=!busy&&consent,onClick={run(command)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Ver como está";NativeLightCommand.ON->"Acender";else->"Apagar"})}
         }
         Text("Força da luz: "+level*100/254+"%")
-        Slider(value=level.toFloat(),onValueChange={level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)
+        MagicSlider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},1f..254f,enabled=!busy)
         OutlinedButton(enabled=!busy&&consent,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Mudar a força da luz")}
     }
     OutlinedButton(onClick={cancelOperation();consent=false;devices=emptyList();selected=null;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}

@@ -69,7 +69,7 @@ import java.util.UUID
     MagicBedroom(light,if(light)brightness.toInt() else 0,tv,{light=!light;play()},{tv=!tv;play()})
     if(light){
         Text("Força da luz: "+brightness.toInt()+"%")
-        Slider(value=brightness,onValueChange={brightness=it},onValueChangeFinished={play()},valueRange=0f..100f,modifier=Modifier.semantics{contentDescription="Força da luz"})
+        MagicSlider(brightness,{brightness=it},0f..100f,Modifier.semantics{contentDescription="Força da luz"},onFinished={play()})
     }
     OutlinedButton(enabled=session!=null,onClick={
         if(engine.restoreAuthorized(SystemClock.elapsedRealtime(),authority,sessionContext)){

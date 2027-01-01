@@ -5,7 +5,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -17,7 +16,7 @@ import kotlinx.coroutines.*
     val panelGrant=remember{AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
     val epoch by rememberUpdatedState(stopEpoch)
     var session by remember{mutableStateOf<Int?>(null)}
-    var ip by remember{mutableStateOf(address)};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};var key by remember{mutableStateOf("")}
+    var ip by remember{mutableStateOf(address)};var fingerprint by remember{mutableStateOf("")};var certificatePem by remember{mutableStateOf("")};val keyText=remember{SecretText()};var key by keyText
     var mac by remember{mutableStateOf("")}
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma operação.") };var status by statusNotice
     LaunchedEffect(stopEpoch){if(session!=stopEpoch){active.set(false);key="";consent=false}}
@@ -78,7 +77,7 @@ import kotlinx.coroutines.*
     AccessibleSectionTitle("O que você quer fazer?",large=false)
     MagicGuidance("Na primeira vez, aceite o aviso na TV.",details="LG: confirme o aviso de pareamento na própria TV; certificado conferido independentemente. Chave confirmada fica cifrada no Android Keystore e vinculada ao certificado. Sem chave válida, a TV pode pedir novo pareamento. Acordar: somente TV própria com suporte previamente habilitado e MAC conferido; nenhum sucesso presumido.")
     AdultTools("Dados extras da TV LG"){
-    OutlinedTextField(key,{key=it.take(256)},label={Text("Chave LG existente (opcional)")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    SecretField(keyText,"Chave LG existente (opcional)",256,!busy)
     OutlinedTextField(mac,{mac=it.take(17)},label={Text("MAC para acordar (xx:xx:xx:xx:xx:xx)")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
     }
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a TV é nossa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())

@@ -11,7 +11,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -82,17 +81,18 @@ internal object ResidentialSceneStorage {
     var provider by remember(profile){mutableStateOf(SceneProvider.HA)};var on by remember(profile){mutableStateOf(true)}
     var steps by remember(profile){mutableStateOf<List<ResidentialStep>>(emptyList())}
     var from by remember(profile){mutableStateOf("08:00")};var until by remember(profile){mutableStateOf("22:00")};var zone by remember(profile){mutableStateOf(ZoneId.systemDefault().id)}
-    var token by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
+    val tokenText=remember(profile){SecretText()};var token by tokenText;var fingerprint by remember(profile){mutableStateOf("")}
     var spellId by remember(profile){mutableStateOf<String?>(null)}
     var tvShutdownConfirmed by remember(profile){mutableStateOf(false)}
     var page by remember(profile){mutableIntStateOf(0)}
     var pendingOrigin by remember(profile){mutableStateOf<PhysicalGestureIntent?>(null)}
     var pending by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Nenhuma execução.")};var status by statusNotice
     // The wand page: the key of each house is written once, before the spell, and lives only while the page is open.
-    var wandKeys by remember(profile){mutableStateOf<Map<String,String>>(emptyMap())}
+    val wandKeys=remember(profile){mutableMapOf<String,SecretText>()}
+    fun wandKey(house:String)=wandKeys.getOrPut(house){SecretText()}
     var wandCertificates by remember(profile){mutableStateOf<Map<String,String>>(emptyMap())}
     fun house(scene:ResidentialScene)=scene.provider.name+" "+scene.base
-    LaunchedEffect(stopEpoch){pending=null;pendingOrigin=null;tvShutdownConfirmed=false;token="";wandKeys=emptyMap()}
+    LaunchedEffect(stopEpoch){pending=null;pendingOrigin=null;tvShutdownConfirmed=false;token="";wandKeys.values.forEach{it.text=""}}
     fun spellFits(id:String)=SceneSpellPolicy.allowed(ResidentialScene("Cena",provider,base,steps.toList(),SceneWindow(0,1439,"UTC")),id)
     // The devices changed after the spell was chosen and it no longer fits.
     LaunchedEffect(steps,provider){spellId?.let{if(steps.isNotEmpty()&&!PersonalResidentialAssociation.isReference(it)&&!spellFits(it))spellId=null}}
@@ -160,7 +160,7 @@ internal object ResidentialSceneStorage {
             status="Esta versão não fala com lâmpadas Matter. Nada foi enviado."
             return
         }
-        val typed=if(intent==null)token else wandKeys[house(s)].orEmpty()
+        val typed=if(intent==null)token else wandKey(house(s)).text
         val typedCertificate=if(intent==null)fingerprint else wandCertificates[house(s)].orEmpty()
         val useSaved=intent!=null&&typed.isEmpty()&&HomeAssistantCredentialVault(context).hasForScene(s,profile)
         if (s.provider == SceneProvider.INDEPENDENT_MATTER && !PrivateRoomClient.validSecret(typed)) {
@@ -280,13 +280,13 @@ internal object ResidentialSceneStorage {
             if(intent?.personalSpell!=null&&personalRows!=null&&sceneFor(intent,personalRows)==null)physicalLab.discardSceneIntent(intent)
         }
         val keys=remember{HomeAssistantCredentialVault(context)}
-        fun ready(scene:ResidentialScene)=scene.provider==SceneProvider.NATIVE_MATTER||!wandKeys[house(scene)].isNullOrBlank()||keys.hasForScene(scene,profile)
+        fun ready(scene:ResidentialScene)=scene.provider==SceneProvider.NATIVE_MATTER||wandKey(house(scene)).text.isNotBlank()||keys.hasForScene(scene,profile)
         val mine=remember(saved,profile){saved.orEmpty().filter{it.ownedBy(profile)&&it.spellId!=null}}
         val typedHouses=mine.filter{it.provider!=SceneProvider.NATIVE_MATTER&&!keys.hasForScene(it,profile)}.groupBy(::house)
         if(typedHouses.isNotEmpty())MMBRSectionCard("Antes do feitiço, um adulto escreve a chave"){
             typedHouses.forEach{(home,scenes)->
                 Text(scenes.joinToString(", "){it.name}+" · "+scenes.first().base)
-                OutlinedTextField(wandKeys[home].orEmpty(),{wandKeys=wandKeys+(home to it.take(2048))},label={Text("Chave da casa (não fica guardada)")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
+                SecretField(wandKey(home),"Chave da casa (não fica guardada)",2048,!busy)
                 if(scenes.first().provider==SceneProvider.HUE)OutlinedTextField(wandCertificates[home].orEmpty(),{wandCertificates=wandCertificates+(home to it.take(64))},label={Text("SHA-256 certificado conferido")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
             }
             MagicGuidance("A chave vale enquanto esta página estiver aberta.",details="Ela fica só na memória do celular e some ao sair desta página. Para não escrever de novo nas cenas do Home Assistant, guarde a chave de cada aparelho em Home Assistant.")
@@ -408,7 +408,7 @@ internal object ResidentialSceneStorage {
                     save(rows, "Cena guardada! Se havia um horário marcado, ele foi cancelado.")
                 },modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Guardar a cena") }
                 MMBRSectionCard("Usar agora"){
-                    if(provider!=SceneProvider.NATIVE_MATTER)OutlinedTextField(token,{token=it.take(2048)},label={Text("Chave da casa (não fica guardada)")},singleLine=true,modifier=Modifier.fillMaxWidth(),visualTransformation=PasswordVisualTransformation(),enabled=!busy, shape = MMBRControlShape)
+                    if(provider!=SceneProvider.NATIVE_MATTER)SecretField(tokenText,"Chave da casa (não fica guardada)",2048,!busy)
                     if(provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado conferido")},modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
                     if(PersonalResidentialAssociation.isReference(spellId))MagicGuidance("Esta cena só acontece com o gesto da varinha.")
                     Button(enabled=!busy&&!PersonalResidentialAssociation.isReference(spellId),onClick={tvShutdownConfirmed=false;pending=definition();if(pending==null)status="Falta alguma coisa: confira o nome, o endereço e os aparelhos."},modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Usar esta cena")}

@@ -34,9 +34,13 @@ class GradleDownloadProtection(unittest.TestCase):
         """A workflow that seldom runs must not be left behind on an old version."""
         found = {}
         for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
-            for version in re.findall(r"gradle-version: *'?([0-9.]+)", path.read_text(encoding="utf-8")):
+            text = path.read_text(encoding="utf-8")
+            # This one also builds older versions of the app; what counts is the Gradle of the current one.
+            pattern = r"distributions/gradle-([0-9.]+)-bin" if path.stem == "historical-upgrade" else r"gradle-version: *'?([0-9.]+)"
+            for version in re.findall(pattern, text):
                 found.setdefault(version, set()).add(path.name)
         self.assertEqual(1, len(found), found)
+        self.assertIn("historical-upgrade.yml", next(iter(found.values())))
 
 
 if __name__ == "__main__":
