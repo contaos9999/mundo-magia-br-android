@@ -18,6 +18,8 @@ internal enum class CastleAmbience(val track: String, val raw: Int?) {
     CASTLE("castelo", R.raw.castle_night),
     DUELS("duelos", R.raw.castle_hall),
     TOWER("livro", R.raw.castle_hall),
+    LIBRARY("livro", R.raw.castle_hall),
+    COMMON_ROOM("castelo", R.raw.castle_hall),
     DUEL_ROOM("duelos", null),
     SETTINGS("livro", null),
     BOOK("livro", null),

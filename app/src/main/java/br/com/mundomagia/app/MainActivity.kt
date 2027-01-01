@@ -163,6 +163,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             var featureId by rememberSaveable { mutableStateOf<String?>(null) }
             var returnToBook by rememberSaveable { mutableStateOf(false) }
             var returnToDuels by rememberSaveable { mutableStateOf(false) }
+            // The castle door leads to the library; the book opens there. Shortcuts go straight to the book.
+            var inLibrary by rememberSaveable { mutableStateOf(false) }
+            val wizard by remember(selectedProfileId) { selectedProfileId?.let { LocalDatabase.get(this@MainActivity).dao().observeProfile(it) } ?: kotlinx.coroutines.flow.flowOf(null) }
+                .collectAsState(null)
+            val house = wizard?.house.orEmpty()
             var gatePassed by remember { mutableStateOf(CastleGate.passed) }
             var crossing by remember { mutableIntStateOf(0) }
             var lastDoor by remember { mutableStateOf<Offset?>(null) }
@@ -176,6 +181,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 featureId = null
                 returnToBook = false
                 returnToDuels = false
+                inLibrary = false
                 schoolDestination = destination
                 restorationNavDestination = destination
                 mediaSpellFilter = null
@@ -209,6 +215,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         pendingReportUri = null
                     }
                     section in towerSections -> open(MagicSection.TOWER)
+                    section == MagicSection.SCHOOL && restorationNavDestination == SchoolDestination.BOOK && !inLibrary -> { stopAll(); inLibrary = true }
                     else -> open(null)
                 }
             }
@@ -218,20 +225,18 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 crossing++
                 if (section == null) lastDoor = door.door
                 when (door.id) {
-                    "BOOK" -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
+                    "BOOK" -> { open(MagicSection.SCHOOL, SchoolDestination.BOOK); inLibrary = true }
+                    libraryDoor.id -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
                     "TRAINING" -> open(MagicSection.SCHOOL, SchoolDestination.TRAINING)
                     "ADVENTURES" -> open(MagicSection.SCHOOL, SchoolDestination.ADVENTURES)
                     "training_duel" -> { open(MagicSection.SCHOOL, SchoolDestination.TRAINING); featureId = door.id; returnToDuels = true }
-                    "arena", "lan", "private_room" -> openFeature(door.id)
+                    "arena", "lan", "private_room", "my_profile", "companion", "personal_spells" -> openFeature(door.id)
                     else -> open(MagicSection.valueOf(door.id))
                 }
             }
-            val place = when {
-                section == null -> null
-                section == MagicSection.TOWER || section == MagicSection.MULTIPLAYER && featureId == null -> section
-                else -> null
-            }
-            val inPlace = section == null || place != null
+            val library = section == MagicSection.SCHOOL && restorationNavDestination == SchoolDestination.BOOK && inLibrary
+            val commonRoom = section == MagicSection.SCHOOL && restorationNavDestination == null && featureId == null
+            val inPlace = section == null || section == MagicSection.TOWER || section == MagicSection.MULTIPLAYER && featureId == null || library || commonRoom
             // The whole app has a soundtrack: in front in the castle and its halls, behind in the rooms.
             val ambience = when {
                 !onScreen || castleQuiet || !castleSoundOn || !preferencesReady || !effectiveAudioAllowed() -> null
@@ -246,10 +251,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                     MagicSection.VISUAL -> CastleAmbience.EFFECTS
                     MagicSection.ADVENTURE_SCENES -> CastleAmbience.ADVENTURES
                     MagicSection.SCHOOL -> when (restorationNavDestination) {
-                        SchoolDestination.BOOK -> CastleAmbience.BOOK
+                        SchoolDestination.BOOK -> if (library) CastleAmbience.LIBRARY else CastleAmbience.BOOK
                         SchoolDestination.TRAINING -> if (returnToDuels) CastleAmbience.DUEL_ROOM else CastleAmbience.TRAINING
                         SchoolDestination.ADVENTURES -> CastleAmbience.ADVENTURES
-                        null -> CastleAmbience.PROFILE
+                        null -> if (commonRoom) CastleAmbience.COMMON_ROOM else CastleAmbience.PROFILE
                     }
                 }
             }
@@ -288,7 +293,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         speak={text,finished->speech.speakAuthorized(text,protectedSessions.securityContext(),finished)},
                         stop={if(speech.speaking&&!speech.gestureConfirmationBusy)speech.stop()},
                         speaking={speech.speaking})}
-                    CompositionLocalProvider(LocalMagicVoice provides voice, LocalDeviceOwner provides deviceOwner) {
+                    CompositionLocalProvider(LocalMagicVoice provides voice, LocalDeviceOwner provides deviceOwner, LocalHouse provides house) {
                     val notices: @Composable () -> Unit = {
                         emergencyStatus?.let { message ->
                             val displayedRevision=emergencyStatusNotice.revision
@@ -301,12 +306,14 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                     if (inPlace) {
                         val motion = featurePolicy().motion
                         val hall = section == MagicSection.MULTIPLAYER
-                        key(section) {
+                        if (section == null) PrepareRooms(house)
+                        key(section, house.takeIf { commonRoom }) {
                             CastlePlace(
-                                picture = when { section == null -> R.drawable.castle_menu; hall -> R.drawable.castle_duels; else -> R.drawable.castle_tower },
+                                picture = when { section == null -> R.drawable.castle_menu; hall -> R.drawable.castle_duels; library -> R.drawable.castle_library
+                                    commonRoom -> commonRoomPicture(house); else -> R.drawable.castle_tower },
                                 motion = motion, from = lastDoor.takeIf { section == null },
                                 onDoor = ::cross, onStart = { castleEffect(CastleEffect.DOOR) },
-                                life = { phase -> when { section == null -> castleLife(phase); hall -> hallLife(phase); else -> towerLife(phase) } },
+                                life = { phase -> when { section == null -> castleLife(phase); hall -> hallLife(phase); library -> libraryLife(phase); commonRoom -> commonRoomLife(phase, houseLight(house)); else -> towerLife(phase) } },
                             ) { enter ->
                                 val top: @Composable () -> Unit = {
                                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -318,6 +325,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                 }
                                 when {
                                     section == null -> CastleMenu(top, enter)
+                                    library -> CastleLibrary(top, enter)
+                                    commonRoom -> CastleRoomMenu(commonRoomTitle(house), wizard?.let { "Que bom te ver, ${it.nickname}!" } ?: "Conte quem você é para começar.", profileDoors, top, enter)
                                     hall -> CastleRoomMenu("Clube de Duelos", "Com quem você quer duelar?", duelDoors(roomServer), top, enter)
                                     else -> CastleRoomMenu("Ajustes", "A torre onde tudo se acerta.", towerDoors, top, enter)
                                 }
@@ -326,6 +335,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                     } else Column(
                         Modifier
                             .privateStarBackground()
+                            .houseBackground(house)
                             .safeDrawingPadding()
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
@@ -336,7 +346,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         ) {
                             Box(Modifier.weight(1f)) {
                                 OutlinedButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
-                                    Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; returnToDuels -> "Voltar aos duelos"; featureId != null -> "Voltar ao menu"; current in towerSections -> "Voltar aos ajustes"; else -> "Voltar ao castelo" })
+                                    Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; returnToDuels -> "Voltar aos duelos"; featureId != null && current == MagicSection.SCHOOL && restorationNavDestination == null -> "Voltar ao salão"; featureId != null -> "Voltar ao menu"; current == MagicSection.SCHOOL && restorationNavDestination == SchoolDestination.BOOK -> "Voltar à biblioteca"; current in towerSections -> "Voltar aos ajustes"; else -> "Voltar ao castelo" })
                                 }
                             }
                             AccessibleEmergencyStop(::emergencyStop)
@@ -374,7 +384,9 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 else -> "Perfil"
             }
         else current.title,
-        artwork = selectedFeature?.artwork ?: restorationSceneArtwork(category)
+        artwork = selectedFeature?.artwork ?: restorationSceneArtwork(category),
+        // The arena below is already the picture of the page.
+        low = featureId in setOf("training_duel", "arena", "lan", "private_room"),
     )
                                 }
                                 if (current != null && subFeatures.isNotEmpty() && selectedFeature == null) {

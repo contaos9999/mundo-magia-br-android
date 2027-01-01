@@ -79,6 +79,7 @@ data class MovementTotal(val gestureId:String,val total:Int)
     @Query("SELECT spellId FROM favorites WHERE profileId=:profileId ORDER BY spellId") suspend fun favorites(profileId:String):List<String>
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addFavorite(row:FavoriteRow):Long
     @Query("DELETE FROM favorites WHERE profileId=:profileId AND spellId=:spellId") suspend fun removeFavorite(profileId:String,spellId:String):Int
+    @Query("SELECT * FROM profiles WHERE id=:id") fun observeProfile(id:String):kotlinx.coroutines.flow.Flow<ProfileRow?>
     @Query("SELECT * FROM profiles ORDER BY nickname,id") suspend fun profiles():List<ProfileRow>
     @Insert(onConflict=OnConflictStrategy.ABORT) suspend fun createProfile(profile:ProfileRow)
     @Update suspend fun updateProfile(profile:ProfileRow):Int

@@ -33,6 +33,7 @@ class EssentialIdleMaterialTest{
                 if(has(hasText("Treinamento") and hasClickAction()))return
                 when{
                     has(hasText("Voltar ao menu") and hasClickAction())->click("Voltar ao menu")
+                    has(hasText("Voltar ao salão") and hasClickAction())->click("Voltar ao salão")
                     has(hasText("Voltar aos ajustes") and hasClickAction())->click("Voltar aos ajustes")
                     has(hasText("Voltar ao castelo") and hasClickAction())->click("Voltar ao castelo")
                     else->throw AssertionError("Nenhum caminho de retorno disponível")

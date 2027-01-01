@@ -109,11 +109,11 @@ internal fun MagicHomeHeader(onEmergencyStop: () -> Unit) {
 }
 
 @Composable
-internal fun MagicSceneHeader(title: String, artwork: String? = null) {
+internal fun MagicSceneHeader(title: String, artwork: String? = null, low: Boolean = false) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, Color(0xFFB89A58)),
+        border = LocalHouse.current.let { BorderStroke(if (it.isEmpty()) 1.dp else 2.dp, if (it.isEmpty()) Color(0xFFB89A58) else houseLight(it)) },
     ) {
         Box(contentAlignment = Alignment.Center) {
             LivingScene(
@@ -133,7 +133,7 @@ internal fun MagicSceneHeader(title: String, artwork: String? = null) {
                 ),
             )
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 168.dp).padding(16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (low) 64.dp else 168.dp).padding(if (low) 10.dp else 16.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
@@ -220,6 +220,13 @@ internal fun privateVisualPainter(name:String):BitmapPainter?{
     return remember(bitmap){bitmap?.asImageBitmap()?.let{BitmapPainter(it)}}
 }
 
+
+/** The house of who is playing, empty while nobody chose one. */
+internal val LocalHouse = androidx.compose.runtime.compositionLocalOf { "" }
+
+/** The colours of the house light every page from above. */
+internal fun Modifier.houseBackground(house: String) =
+    if (house.isEmpty()) this else background(Brush.verticalGradient(0f to houseColor(house).copy(alpha = .62f), .45f to houseColor(house).copy(alpha = .16f), 1f to Color.Transparent))
 
 @Composable
 internal fun Modifier.privateStarBackground(): Modifier {
