@@ -23,20 +23,23 @@ GOOGLE = "https://dl.google.com/dl/android/maven2/"
 CENTRAL = "https://maven-central.storage-download.googleapis.com/maven2/"
 # Same split as maven-mirror.init.gradle: Google's groups come from Google only.
 GOOGLE_GROUP = re.compile(r"androidx\..*|com\.android(\..*)?|com\.google\.android(\..*)?|com\.google\.testing\.platform")
+FIELD = re.compile(r"<(groupId|artifactId|version|scope)>\s*([^<]*?)\s*<")
 EXACT = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
 
 
 def fetch(key):
-    """The file Gradle reads for this version, as (name, bytes), or None when it is not published."""
+    """Every description file published for this version, as {name: bytes}. Gradle may read both."""
     group, name, version = key
     base = GOOGLE if GOOGLE_GROUP.fullmatch(group) else CENTRAL
-    for suffix in (".module", ".pom"):
+    found = {}
+    for suffix in (".pom", ".module"):
         file = f"{name}-{version}{suffix}"
         url = f"{base}{group.replace('.', '/')}/{name}/{version}/{file}"
         for attempt in range(3):
             try:
                 with urllib.request.urlopen(url, timeout=30) as answer:
-                    return file, answer.read()
+                    found[file] = answer.read()
+                break
             except urllib.error.HTTPError as error:
                 if error.code == 404:
                     break
@@ -46,12 +49,15 @@ def fetch(key):
             except OSError:
                 if attempt == 2:
                     raise
-    return None
+        # Gradle looks for a .module only when the .pom says there is one.
+        if suffix == ".pom" and b"published-with-gradle-metadata" not in found.get(file, b"published-with-gradle-metadata"):
+            break
+    return found
 
 
 def named(file, data):
-    """(libraries, parents) named by a description file."""
-    found, parents = set(), set()
+    """(libraries, always) named by a description file. Parents and imported version lists are always read."""
+    found, always = set(), set()
     if file.endswith(".module"):
         for variant in json.loads(data).get("variants", []):
             elsewhere = variant.get("available-at")
@@ -61,12 +67,26 @@ def named(file, data):
                 version = item.get("version", {})
                 found.add((item["group"], item["module"], version.get("requires") or version.get("strictly") or version.get("prefers") or ""))
     else:
-        text = data.decode("utf-8", "replace")
-        for tag, into in (("dependency", found), ("parent", parents)):
-            for block in re.findall(rf"<{tag}>(.*?)</{tag}>", text, re.S):
-                field = dict(re.findall(r"<(groupId|artifactId|version)>\s*([^<]*?)\s*<", block))
-                into.add((field.get("groupId", ""), field.get("artifactId", ""), field.get("version", "").strip("[]")))
-    return ({k for k in s if all(EXACT.fullmatch(part) for part in k)} for s in (found, parents))
+        text = re.sub(r"<!--.*?-->|<exclusions>.*?</exclusions>", "", data.decode("utf-8", "replace"), flags=re.S)
+        parent = re.search(r"<parent>(.*?)</parent>", text, re.S)
+        above = dict(FIELD.findall(parent[1])) if parent else {}
+        own = dict(FIELD.findall(re.sub(r"<(parent|dependencies|dependencyManagement|build|profiles)>.*?</\1>", "", text, flags=re.S)))
+        values = {"project." + key: own.get(key) or above.get(key, "") for key in ("groupId", "version")}
+        for block in re.findall(r"<properties>(.*?)</properties>", text, re.S):
+            values.update(re.findall(r"<([\w.-]+)>\s*([^<]*?)\s*</", block))
+
+        def value(raw):
+            for _ in range(5):
+                raw = re.sub(r"\$\{([^}]+)\}", lambda m: values.get(m[1], m[0]), raw)
+            return raw.strip("[]")
+
+        if parent:
+            always.add(tuple(above.get(part, "") for part in ("groupId", "artifactId", "version")))
+        for block in re.findall(r"<dependency>(.*?)</dependency>", text, re.S):
+            field = dict(FIELD.findall(block))
+            into = always if field.get("scope") == "import" else found
+            into.add(tuple(value(field.get(part, "")) for part in ("groupId", "artifactId", "version")))
+    return ({k for k in s if all(EXACT.fullmatch(part) for part in k)} for s in (found, always))
 
 
 def complete(path, fetch=fetch):
@@ -74,29 +94,33 @@ def complete(path, fetch=fetch):
     ET.register_namespace("xsi", "http://www.w3.org/2001/XMLSchema-instance")
     tree = ET.parse(path)
     components = tree.getroot().find(f"{{{NS}}}components")
-    recorded = {(c.get("group"), c.get("name"), c.get("version")) for c in components}
+    recorded = {(c.get("group"), c.get("name"), c.get("version")): c for c in components}
     modules = {key[:2] for key in recorded}
     added, absent, seen, wave = {}, [], set(), set(recorded)
-    with ThreadPoolExecutor(12) as pool:
+    with ThreadPoolExecutor(24) as pool:
         while wave:
             seen |= wave
             following = set()
             order = sorted(wave)
-            for key, got in zip(order, pool.map(fetch, order)):
-                if got is None:
+            for key, files in zip(order, pool.map(fetch, order)):
+                if not files:
                     if key not in recorded:
                         absent.append(key)
                     continue
-                file, data = got
-                if key not in recorded:
-                    added[key] = (file, hashlib.sha256(data).hexdigest())
-                dependencies, parents = named(file, data)
-                following |= {k for k in dependencies if k[:2] in modules} | parents
+                known = {a.get("name") for a in recorded.get(key, ())}
+                for file, data in files.items():
+                    if file not in known:
+                        added[key, file] = hashlib.sha256(data).hexdigest()
+                    libraries, always = named(file, data)
+                    following |= {k for k in libraries if k[:2] in modules} | always
             wave = following - seen
-    for (group, name, version), (file, digest) in added.items():
-        component = ET.SubElement(components, f"{{{NS}}}component", group=group, name=name, version=version)
+    for (key, file), digest in added.items():
+        component = recorded.get(key)
+        if component is None:
+            component = recorded[key] = ET.SubElement(components, f"{{{NS}}}component", group=key[0], name=key[1], version=key[2])
         artifact = ET.SubElement(component, f"{{{NS}}}artifact", name=file)
         ET.SubElement(artifact, f"{{{NS}}}sha256", value=digest, origin="Published description file")
+        component[:] = sorted(component, key=lambda a: a.get("name") or "")
     components[:] = sorted(components, key=lambda c: (c.get("group"), c.get("name"), c.get("version")))
     ET.indent(tree, "   ")
     text = ET.tostring(tree.getroot(), encoding="unicode", short_empty_elements=True).replace(" />", "/>")
@@ -107,6 +131,6 @@ def complete(path, fetch=fetch):
 if __name__ == "__main__":
     target = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parents[1] / "gradle/verification-metadata.xml"
     new, missing = complete(target)
-    print(f"{len(new)} versions added; {len(missing)} named but not published")
+    print(f"{len(new)} files added; {len(missing)} named but not published")
     for key in missing:
         print("not published:", ":".join(key))

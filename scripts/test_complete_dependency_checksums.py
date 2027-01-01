@@ -18,24 +18,34 @@ LIST = f"""<?xml version="1.0" encoding="UTF-8"?>
 </verification-metadata>
 """
 LIB_2 = json.dumps({"variants": [{"available-at": {"group": "g", "module": "lib-android", "version": "2"}}]})
+PARENT = "<parent><groupId>g</groupId><artifactId>%s</artifactId><version>1</version></parent>"
 FILES = {
-    ("g", "app", "2"): ("app-2.module", json.dumps({"variants": [{
-        "dependencies": [{"group": "g", "module": "lib", "version": {"requires": "2"}},
-                         {"group": "g", "module": "unknown", "version": {"requires": "1"}}],
-        "dependencyConstraints": [{"group": "g", "module": "lib", "version": {"strictly": "9"}}]}]})),
-    ("g", "lib", "3"): ("lib-3.pom", "<project/>"),
-    ("g", "lib-android", "3"): ("lib-android-3.pom", "<project/>"),
-    ("g", "lib", "2"): ("lib-2.module", LIB_2),
-    ("g", "lib-android", "2"): ("lib-android-2.pom", "<project><parent><groupId>g</groupId><artifactId>parent</artifactId>"
-                                "<version>1</version></parent><dependency><groupId>g</groupId><artifactId>lib</artifactId>"
-                                "<version>${v}</version></dependency></project>"),
-    ("g", "parent", "1"): ("parent-1.pom", "<project/>"),
+    ("g", "app", "2"): {
+        # Gradle opens the .pom first: its parent is read even when a .module exists.
+        "app-2.pom": "<project>" + PARENT % "app-parent" + "</project>",
+        "app-2.module": json.dumps({"variants": [{
+            "dependencies": [{"group": "g", "module": "lib", "version": {"requires": "2"}},
+                             {"group": "g", "module": "unknown", "version": {"requires": "1"}}],
+            "dependencyConstraints": [{"group": "g", "module": "lib", "version": {"strictly": "9"}}]}]})},
+    # Recorded with the .pom only, although a .module exists too.
+    ("g", "lib", "3"): {"lib-3.pom": "<project/>", "lib-3.module": "{}"},
+    ("g", "lib-android", "3"): {"lib-android-3.pom": "<project/>"},
+    ("g", "lib", "2"): {"lib-2.module": LIB_2},
+    ("g", "lib-android", "2"): {"lib-android-2.pom": "<project>" + PARENT % "parent" +
+        "<properties><list.version>5</list.version></properties>"
+        "<dependencyManagement><dependencies><dependency><groupId>g</groupId><artifactId>list</artifactId>"
+        "<version>${list.version}</version><type>pom</type><scope>import</scope></dependency></dependencies></dependencyManagement>"
+        "<dependencies><dependency><groupId>g</groupId><artifactId>lib</artifactId><version>${elsewhere}</version></dependency>"
+        "<dependency><groupId>g</groupId><artifactId>lib</artifactId><version>3</version><exclusions><exclusion>"
+        "<groupId>x</groupId><artifactId>y</artifactId></exclusion></exclusions></dependency></dependencies></project>"},
+    ("g", "parent", "1"): {"parent-1.pom": "<project/>"},
+    ("g", "app-parent", "1"): {"app-parent-1.pom": "<project/>"},
+    ("g", "list", "5"): {"list-5.pom": "<project/>"},
 }
 
 
 def fetch(key):
-    found = FILES.get(key)
-    return found and (found[0], found[1].encode())
+    return {name: text.encode() for name, text in FILES.get(key, {}).items()}
 
 
 class CompleteChecksums(unittest.TestCase):
@@ -44,7 +54,8 @@ class CompleteChecksums(unittest.TestCase):
             path = Path(folder) / "list.xml"
             path.write_text(LIST)
             added, absent = complete(path, fetch)
-            self.assertEqual({("g", "lib", "2"), ("g", "lib-android", "2"), ("g", "parent", "1")}, set(added))
+            self.assertEqual({"app-2.pom", "app-parent-1.pom", "lib-3.module", "lib-2.module", "lib-android-2.pom",
+                              "parent-1.pom", "list-5.pom"}, {file for _, file in added})
             self.assertEqual([("g", "lib", "9")], absent)
             text = path.read_text()
             self.assertEqual(3, text.count('value="kept"'))
