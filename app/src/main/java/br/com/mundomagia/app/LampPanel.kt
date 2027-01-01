@@ -5,15 +5,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.ProtectedSessionAuthority
 
 private enum class Lamp(val title: String, val note: String, val drawing: HomeDrawing) {
     GOOGLE("Está no Google Home", "Já funciona no celular", HomeDrawing.HUB),
     NEW("É nova, na caixa", "Tem o nome Matter", HomeDrawing.NEW_LAMP),
+    ASSISTANT("Está no Home Assistant", "A casa tem um servidor", HomeDrawing.CONTROL),
     HUE("É Philips Hue", "Tem uma caixinha branca", HomeDrawing.BRIDGE),
     OTHER("É de outro jeito", "Para um adulto", HomeDrawing.TOOLS),
-    ASSISTANT("Home Assistant", "Servidor da casa", HomeDrawing.HUB),
     CONTROLLER("Controlador Matter", "Em outro computador", HomeDrawing.CONTROL),
     PHONE("Matter neste celular", "Experimental", HomeDrawing.NEW_LAMP),
 }
@@ -23,17 +24,25 @@ private enum class Lamp(val title: String, val note: String, val drawing: HomeDr
 internal fun LampPanel(access: NativeHomeLightAccess?, stopEpoch: Int, onStopAll: () -> Unit, authority: ProtectedSessionAuthority, onScenes: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val lamp = Lamp.entries.firstOrNull { it.name == chosen }
+    val profile = authority.securityContext().profileId
+    val context = LocalContext.current
+    // A house already joined comes first: its lamps are one tap away.
+    val ready = remember(profile, lamp) { LampBook(context, profile).read() != null }
+    if (lamp == null && ready) HouseLampsPanel(stopEpoch, onStopAll, authority)
     if (lamp == null || lamp == Lamp.OTHER) {
         AccessibleSectionTitle(if (lamp == null) "Qual lâmpada você tem?" else "Como ela está ligada?", large = false)
         MagicGuidance(if (lamp == null) "Toque no desenho parecido." else "Chame um adulto para escolher.",
             details = "Não sabe qual é? Olhe a caixa ou o corpo da lâmpada. Se aparecer Matter, escolha É nova, na caixa. Se ela já acende pelo aplicativo Google Home, escolha Está no Google Home.")
-        PictureGrid(if (lamp == null) listOf(Lamp.GOOGLE, Lamp.NEW, Lamp.HUE, Lamp.OTHER) else listOf(Lamp.ASSISTANT, Lamp.CONTROLLER, Lamp.PHONE)) { item ->
+        PictureGrid(if (lamp == null) listOf(Lamp.GOOGLE, Lamp.NEW, Lamp.ASSISTANT, Lamp.OTHER) else listOf(Lamp.HUE, Lamp.CONTROLLER, Lamp.PHONE)) { item ->
             PictureCard(item.title, { onStopAll(); chosen = item.name }, note = item.note) { HomePicture(item.drawing) }
         }
     } else when (lamp) {
         Lamp.GOOGLE -> NativeHomeLightPanel(access, stopEpoch, onStopAll, authority)
-        Lamp.NEW -> MatterCommissionPanel(stopEpoch, onStopAll, authority)
-        Lamp.ASSISTANT -> HomeIntegrationPanel(stopEpoch, authority, onStopAll)
+        Lamp.NEW -> MatterCommissionPanel(stopEpoch, onStopAll, authority) { onStopAll(); chosen = Lamp.GOOGLE.name }
+        Lamp.ASSISTANT -> {
+            HouseLampsPanel(stopEpoch, onStopAll, authority)
+            AdultTools("Escrever tudo à mão") { HomeIntegrationPanel(stopEpoch, authority, onStopAll) }
+        }
         Lamp.CONTROLLER -> IndependentMatterPanel(stopEpoch, onStopAll, authority)
         Lamp.PHONE -> EmbeddedMatterPanel(authority, stopEpoch, onStopAll)
         else -> {
@@ -42,7 +51,7 @@ internal fun LampPanel(access: NativeHomeLightAccess?, stopEpoch: Int, onStopAll
             Button(onClick = onScenes, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ir para Cenas mágicas") }
         }
     }
-    if (lamp != null) OutlinedButton(onClick = { onStopAll(); chosen = if (lamp in listOf(Lamp.ASSISTANT, Lamp.CONTROLLER, Lamp.PHONE)) Lamp.OTHER.name else null },
+    if (lamp != null) OutlinedButton(onClick = { onStopAll(); chosen = if (lamp in listOf(Lamp.HUE, Lamp.CONTROLLER, Lamp.PHONE)) Lamp.OTHER.name else null },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Escolher outra lâmpada") }
 }
 

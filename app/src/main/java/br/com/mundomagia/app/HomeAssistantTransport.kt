@@ -152,7 +152,7 @@ class HomeAssistantTransport internal constructor(
             .build()
     }
 
-    private fun request(endpoint:HomeEndpoint,path:String,body:String?):Pair<Int,String>{
+    private fun request(endpoint:HomeEndpoint,path:String,body:String?,limit:Int=65536):Pair<Int,String>{
         check(permitted())
         val trace=if(diagnostic!=null)HomePhaseTrace() else null
         val request=Request.Builder().url(endpoint.base+path)
@@ -190,7 +190,7 @@ class HomeAssistantTransport internal constructor(
                             val value=if(!r.isSuccessful||body!=null)"" else {
                                 checkNotNull(r.body).byteStream().use { input ->
                                     val buffer=ByteArray(4096);val out=java.io.ByteArrayOutputStream()
-                                    while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=65536);out.write(buffer,0,n)}
+                                    while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=limit);out.write(buffer,0,n)}
                                     out.toString("UTF-8")
                                 }
                             }
@@ -224,6 +224,12 @@ class HomeAssistantTransport internal constructor(
         if (code !in 200..299 || !permitted()) return null
         return JSONObject(body).takeIf { it.get("entity_id") == endpoint.entity }
     }
+
+    /** Every lamp of the house with the name its owner gave, or null when the house did not answer. */
+    internal fun lights(base: String): List<HouseLamp>? = try {
+        val (code, body) = request(checkNotNull(HomeEndpoint.parse(base, "light.probe")), "/api/states", null, 8 * 1024 * 1024)
+        if (code !in 200..299 || !permitted()) null else HouseLamp.fromStates(body)
+    } catch (_: Exception) { null }
 
     override fun read(endpoint: HomeEndpoint): String? = try {
         statePayload(endpoint)?.get("state") as? String

@@ -1,7 +1,11 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicReference
@@ -11,97 +15,95 @@ interface NativeHomeLightAccess:NativeLightPort{
     suspend fun requestAccess():Boolean
     suspend fun discover():List<NativeHomeLight>
 }
+/** One button: the phone asks the permission when it is missing and the lamps appear. Then each lamp is one tap. */
 @Composable fun NativeHomeLightPanel(access:NativeHomeLightAccess?,stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
     AccessibleSectionTitle("Suas lâmpadas",large=false)
     if(access==null){MagicGuidance("Este aplicativo veio sem o Google Home.",details="O controle pelo Google Home só existe no aplicativo completo. As outras lâmpadas e as cenas continuam funcionando.");return}
-    MagicGuidance("Acenda a luz da sua casa com a ajuda de um adulto.",details="Acesso autorizado ao ecossistema Google Home, sem Home Assistant. O SDK pode usar hub ou serviços Google; não comprova fabric própria ou transporte Matter para cada dispositivo.")
     val scope=rememberCoroutineScope()
     var session by remember{mutableStateOf<Int?>(null)}
     var devices by remember{mutableStateOf<List<NativeHomeLight>>(emptyList())}
-    var selected by remember{mutableStateOf<String?>(null)}
-    var consent by remember{mutableStateOf(false)}
-    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("Aguardando um adulto.") };var status by statusNotice
+    var selected by remember{mutableStateOf<NativeHomeLight?>(null)}
+    var asked by remember{mutableStateOf<NativeHomeLight?>(null)}
+    var busy by remember{mutableStateOf(false)};val statusNotice=remember{NoticeState("") };var status by statusNotice
     var level by remember{mutableIntStateOf(127)}
+    var asking by remember{mutableStateOf(false)};var away by remember{mutableStateOf(false)}
     var operation by remember{mutableStateOf<Job?>(null)}
     val currentGrant=remember(authority){AtomicReference<ProtectedSessionAuthority.Grant?>(null)}
     fun cancelOperation(){authority.revoke(currentGrant.getAndSet(null));operation?.cancel()}
-    LaunchedEffect(stopEpoch){if(session!=stopEpoch){cancelOperation();consent=false;devices=emptyList();selected=null}}
+    LaunchedEffect(stopEpoch){if(session!=stopEpoch){cancelOperation();asked=null}}
     DisposableEffect(Unit){onDispose{cancelOperation()}}
-    fun run(command:NativeLightCommand?,authorize:Boolean=false){
-        if(busy||!consent)return
-        val target=selected
-        val desired=if(command==NativeLightCommand.LEVEL)level else null
-        val accessScope=when{
-            authorize->ProtectedScope.GOOGLE_HOME_ACCESS
-            command==null->ProtectedScope.GOOGLE_HOME_DISCOVER
-            else->NativeLightPolicy.scope(command)
-        }
-        val bound=when{
-            authorize->protectedActionTarget("GOOGLE_HOME","ACCESS")
-            command==null->protectedActionTarget("GOOGLE_HOME","DISCOVER")
-            target!=null->NativeLightPolicy.target(target,command,desired)
-            else->{return}
-        }
-        consent=false;busy=true;onStopAll()
-        val generation=authority.generation();session=generation
+    /** One permission, one request. Null when it was stopped on the way. */
+    suspend fun <T> once(steps:RequestSteps,access:ProtectedScope,bound:String,limit:Long,begin:Boolean=true,work:suspend (ProtectedSessionAuthority.Grant)->T):T?{
+        val issued=steps.issue(access,bound)?:return null
+        currentGrant.set(issued)
+        val job=checkNotNull(currentCoroutineContext()[Job])
+        val watch=authority.watchRevocation(issued,access,bound){job.cancel()}
+        try{
+            if(watch==null||begin&&!authority.beginOnce(issued,access,bound))return null
+            val result=withTimeout(limit){work(issued)}
+            return result.takeIf{authority.allows(issued,access,bound)}
+        }finally{watch?.close();steps.finish(issued);currentGrant.compareAndSet(issued,null)}
+    }
+    fun start(work:suspend (RequestSteps)->Unit){
+        if(busy)return
+        busy=true;status="";onStopAll()
+        session=authority.generation();val steps=RequestSteps(authority)
         operation=scope.launch{
-            var grant:ProtectedSessionAuthority.Grant?=null
-            var watch:AutoCloseable?=null
-            try{
-                ensureActive()
-                val issued=authority.issue(generation,accessScope,bound,true)
-                if(issued==null){status="Autorização recusada.";return@launch}
-                grant=issued;currentGrant.set(issued)
-                val job=checkNotNull(currentCoroutineContext()[Job])
-                watch=authority.watchRevocation(issued,accessScope,bound){job.cancel()}
-                if(watch==null){status="O pedido foi parado.";return@launch}
-                fun permitted()=authority.allows(issued,accessScope,bound)&&job.isActive
-                if(authorize){
-                    if(!authority.beginOnce(issued,accessScope,bound)||!permitted())return@launch
-                    val allowed=withTimeout(120000){access.requestAccess()}
-                    if(permitted())status=if(allowed)"Pronto! Agora toque em Ver minhas lâmpadas." else "O Google Home não confirmou a permissão."
-                }else if(command==null){
-                    if(!authority.beginOnce(issued,accessScope,bound)||!permitted())return@launch
-                    val found=withTimeout(15000){access.discover()}
-                    if(permitted()){devices=found;selected=null;status=if(devices.isEmpty())"Não achei lâmpadas. Confira no aplicativo Google Home." else "Lâmpadas encontradas: "+devices.size}
-                }else if(target!=null){
-                    val result=withTimeout(15000){NativeLightPolicy.execute(access,target,command,desired,authority,issued)}
-                    if(permitted())status=when(result.first){
-                        NativeLightResult.BLOCKED->"Esta lâmpada não aceita esse pedido."
-                        NativeLightResult.UNAVAILABLE->"A lâmpada não respondeu."
-                        NativeLightResult.STATE_REPORTED->"A lâmpada diz: "+result.second
-                        NativeLightResult.COMMAND_ACKNOWLEDGED->"Pedido enviado. A lâmpada diz: "+result.second+". Olhe se ela mudou."
-                        NativeLightResult.REQUEST_UNCONFIRMED->"Não sei se funcionou. Olhe a lâmpada antes de tentar de novo."
-                    }
-                }
-            }catch(e:TimeoutCancellationException){status="Demorou demais. Olhe a lâmpada antes de tentar de novo."}
-            catch(e:CancellationException){throw e}
+            try{work(steps)}
+            catch(_:TimeoutCancellationException){status="Demorou demais. Olhe a lâmpada antes de tentar de novo."}
+            catch(e:CancellationException){if(asking)status="";throw e}
             catch(_:Exception){status="O Google Home não respondeu ou perdeu a permissão."}
-            finally{
-                watch?.close();authority.revoke(grant);currentGrant.compareAndSet(grant,null)
-                busy=false
-            }
+            finally{busy=false;asking=false}
         }
     }
-    MMBRSectionCard("Um adulto autoriza") {
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a lâmpada é nossa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
+    fun show(mayAsk:Boolean=true)=start{steps->
+        suspend fun look()=once(steps,ProtectedScope.GOOGLE_HOME_DISCOVER,protectedActionTarget("GOOGLE_HOME","DISCOVER"),15_000){access.discover()}
+        var found=look()
+        if(mayAsk&&found!=null&&found.isEmpty()){
+            asking=true
+            status="O Google vai perguntar. Um adulto escolhe a casa e permite."
+            val allowed=once(steps,ProtectedScope.GOOGLE_HOME_ACCESS,protectedActionTarget("GOOGLE_HOME","ACCESS"),120_000){access.requestAccess()}
+            asking=false
+            if(allowed!=true){status="O Google Home não confirmou a permissão.";return@start}
+            found=look()
+        }
+        devices=found.orEmpty();selected=null
+        status=when{found==null->"O pedido foi parado.";found.isEmpty()->"Não achei lâmpadas. Confira no aplicativo Google Home.";else->"Pronto! Toque em uma lâmpada."}
     }
-    MMBROptionGrid(listOf(0,1)) { action ->
-        when(action) {
-            0 -> { Button(enabled=!busy&&consent,onClick={run(null,true)}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ligar ao Google Home")} }
-            1 -> { OutlinedButton(enabled=!busy&&consent,onClick={run(null)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Ver minhas lâmpadas")} }
-            else -> Unit
+    fun run(device:NativeHomeLight,command:NativeLightCommand)=start{steps->
+        val desired=if(command==NativeLightCommand.LEVEL)level else null
+        val result=once(steps,NativeLightPolicy.scope(command),NativeLightPolicy.target(device.id,command,desired),15_000,begin=false){grant->
+            NativeLightPolicy.execute(access,device.id,command,desired,authority,grant)
+        }
+        status=when(result?.first){
+            null->"O pedido foi parado."
+            NativeLightResult.BLOCKED->"Esta lâmpada não aceita esse pedido."
+            NativeLightResult.UNAVAILABLE->"A lâmpada não respondeu."
+            NativeLightResult.STATE_REPORTED,NativeLightResult.COMMAND_ACKNOWLEDGED->if(command==NativeLightCommand.OFF)device.name+" apagou." else device.name+" está acesa!"
+            NativeLightResult.REQUEST_UNCONFIRMED->"Não sei se funcionou. Olhe a lâmpada antes de tentar de novo."
         }
     }
-    PictureGrid(devices) { device -> PictureCard(device.name,{selected=device.id},!busy,highlighted=selected==device.id,chosen=selected==device.id){HomePicture(HomeDrawing.LAMP)} }
-    if(selected!=null){
-        MMBROptionGrid((listOf(NativeLightCommand.READ,NativeLightCommand.ON,NativeLightCommand.OFF)).toList()) { command ->
-            OutlinedButton(enabled=!busy&&consent,onClick={run(command)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text(when(command){NativeLightCommand.READ->"Ver como está";NativeLightCommand.ON->"Acender";else->"Apagar"})}
+    // The Google screen sends this one to the background, which stops everything. Back here, look once without asking again.
+    val lookAgain by rememberUpdatedState{away=false;show(mayAsk=false)}
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP&&asking)away=true
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME&&away){if(operation?.isActive==true)away=false else lookAgain()}
         }
-        Text("Força da luz: "+level*100/254+"%")
-        MagicSlider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},1f..254f,enabled=!busy)
-        OutlinedButton(enabled=!busy&&consent,onClick={run(NativeLightCommand.LEVEL)}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Mudar a força da luz")}
+        lifecycle.addObserver(observer);onDispose{lifecycle.removeObserver(observer)}
     }
-    OutlinedButton(onClick={cancelOperation();consent=false;devices=emptyList();selected=null;status="Cancelado. Um pedido já enviado ainda pode acontecer."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
+    if(devices.isEmpty())MagicGuidance("Um toque e as lâmpadas aparecem.",details="Na primeira vez, o Google pergunta qual casa pode ser usada. As lâmpadas precisam já funcionar no aplicativo Google Home deste celular. O pedido pode passar pelos serviços do Google.")
+    PictureGrid(devices){device->PictureCard(device.name,{selected=device;asked=device},!busy,highlighted=selected==device){HomePicture(HomeDrawing.LAMP)}}
+    selected?.let{device->
+        MMBRSectionCard("Força da luz de "+device.name){
+            Text((level*100/254).toString()+"%")
+            MagicSlider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},1f..254f,enabled=!busy)
+            OutlinedButton(enabled=!busy,onClick={run(device,NativeLightCommand.LEVEL)},shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Mudar a força da luz")}
+        }
+    }
+    Button(enabled=!busy,onClick={show()},modifier=Modifier.fillMaxWidth().heightIn(min=64.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text(if(devices.isEmpty())"Mostrar minhas lâmpadas" else "Procurar de novo")}
+    if(busy)OutlinedButton(onClick={cancelOperation();status="Cancelado. Um pedido já enviado ainda pode acontecer."},shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy)
+    asked?.let{device->LampQuestion(device.name,{asked=null}){on->asked=null;run(device,if(on)NativeLightCommand.ON else NativeLightCommand.OFF)}}
 }

@@ -1,10 +1,6 @@
 package br.com.mundomagia.app
 
-import android.content.Context
-import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.os.Handler
-import android.os.Looper
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,78 +18,29 @@ internal fun tvBrandName(brand: NativeTvBrand) = when (brand) {
     NativeTvBrand.SAMSUNG -> "TV Samsung"; NativeTvBrand.LG_WEBOS -> "TV LG"; NativeTvBrand.ANDROID_TV -> "TV com Google"
 }
 
-/** Listens to the names televisions announce on the Wi-Fi. It never connects to them nor sends a command,
- * and what it finds only fills the address: the television still has to be accepted. */
-internal class TvFinder(context: Context, private val onFound: (FoundTv) -> Unit) : AutoCloseable {
-    private val nsd = context.applicationContext.getSystemService(NsdManager::class.java)
-    private val main = Handler(Looper.getMainLooper())
-    private val listeners = mutableListOf<NsdManager.DiscoveryListener>()
-    // Android resolves one service at a time.
-    private val waiting = ArrayDeque<Pair<NsdServiceInfo, String>>()
-    private var resolving = false
-    private var closed = false
-
-    fun start(): Boolean {
-        val manager = nsd ?: return false
-        for (type in listOf(GOOGLE, SAMSUNG, AIRPLAY)) {
-            val listener = object : NsdManager.DiscoveryListener {
-                override fun onServiceFound(info: NsdServiceInfo) { main.post { if (!closed && waiting.size < 32) { waiting.add(info to type); next() } } }
-                override fun onServiceLost(info: NsdServiceInfo) = Unit
-                override fun onDiscoveryStarted(kind: String) = Unit
-                override fun onDiscoveryStopped(kind: String) = Unit
-                override fun onStartDiscoveryFailed(kind: String, code: Int) { main.post { listeners.remove(this) } }
-                override fun onStopDiscoveryFailed(kind: String, code: Int) = Unit
-            }
-            if (runCatching { manager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }.isSuccess) listeners += listener
+/** Which of the announced names is a television of the house. */
+internal object TvFinder {
+    const val GOOGLE = "_androidtvremote2._tcp"
+    const val SAMSUNG = "_samsungmsf._tcp"
+    const val AIRPLAY = "_airplay._tcp"
+    /** A speaker or a computer may use AirPlay too: there the maker has to be written. */
+    fun identify(type: String, name: String, maker: String?, ip: String): FoundTv? {
+        val brand = when {
+            type == GOOGLE -> NativeTvBrand.ANDROID_TV
+            type == SAMSUNG || maker?.startsWith("Samsung", true) == true -> NativeTvBrand.SAMSUNG
+            maker?.startsWith("LG", true) == true -> NativeTvBrand.LG_WEBOS
+            else -> return null
         }
-        return listeners.isNotEmpty()
+        if (NativeTvEndpoint.parse(brand, ip, "0".repeat(64)) == null) return null
+        return FoundTv(brand, name.filterNot(Char::isISOControl).trim().take(60).ifBlank { tvBrandName(brand) }, ip)
     }
+    val types = listOf(GOOGLE, SAMSUNG, AIRPLAY)
 
     @Suppress("DEPRECATION")
-    private fun next() {
-        if (closed || resolving) return
-        val (info, type) = waiting.removeFirstOrNull() ?: return
-        resolving = true
-        fun done(resolved: NsdServiceInfo?) = main.post {
-            resolving = false
-            if (!closed) { resolved?.let { television(it, type) }?.let(onFound); next() }
-        }
-        try {
-            nsd?.resolveService(info, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(failed: NsdServiceInfo, code: Int) { done(null) }
-                override fun onServiceResolved(resolved: NsdServiceInfo) { done(resolved) }
-            })
-        } catch (_: RuntimeException) { done(null) }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun television(info: NsdServiceInfo, type: String): FoundTv? {
+    fun television(info: NsdServiceInfo, type: String): FoundTv? {
         val address = info.host as? Inet4Address ?: return null
         val maker = info.attributes["manufacturer"]?.toString(Charsets.UTF_8)
         return identify(type, info.serviceName.orEmpty(), maker, address.hostAddress ?: return null)
-    }
-
-    override fun close() {
-        closed = true; waiting.clear()
-        listeners.forEach { listener -> runCatching { nsd?.stopServiceDiscovery(listener) } }
-        listeners.clear()
-    }
-
-    companion object {
-        const val GOOGLE = "_androidtvremote2._tcp"
-        const val SAMSUNG = "_samsungmsf._tcp"
-        const val AIRPLAY = "_airplay._tcp"
-        /** A speaker or a computer may use AirPlay too: there the maker has to be written. */
-        fun identify(type: String, name: String, maker: String?, ip: String): FoundTv? {
-            val brand = when {
-                type == GOOGLE -> NativeTvBrand.ANDROID_TV
-                type == SAMSUNG || maker?.startsWith("Samsung", true) == true -> NativeTvBrand.SAMSUNG
-                maker?.startsWith("LG", true) == true -> NativeTvBrand.LG_WEBOS
-                else -> return null
-            }
-            if (NativeTvEndpoint.parse(brand, ip, "0".repeat(64)) == null) return null
-            return FoundTv(brand, name.filterNot(Char::isISOControl).trim().take(60).ifBlank { tvBrandName(brand) }, ip)
-        }
     }
 }
 
@@ -108,7 +55,10 @@ internal fun TvFinderPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: Pro
     LaunchedEffect(search) {
         val security = search ?: return@LaunchedEffect
         fun live() = authority.decisionForLocalContext(security) == PolicyDecision.LOCAL_ONLY
-        TvFinder(context) { tv -> if (live() && found.none { it.ip == tv.ip && it.brand == tv.brand } && found.size < 12) found += tv }.use { finder ->
+        ServiceFinder(context, TvFinder.types) { info, type ->
+            val tv = TvFinder.television(info, type)
+            if (tv != null && live() && found.none { it.ip == tv.ip && it.brand == tv.brand } && found.size < 12) found += tv
+        }.use { finder ->
             failed = !finder.start()
             if (!failed) for (i in 0 until 100) { if (!live()) break; delay(100) }
         }
