@@ -31,11 +31,23 @@ internal interface WandGattEvents {
 
 internal fun interface WandDialer { fun dial(device: BluetoothDevice?, caster: CasterLab, events: WandGattEvents): WandGatt? }
 
+/**
+ * One direct Bluetooth Low Energy connection. Both ways answer on the system's own thread, and the message
+ * size stays a request of ours.
+ */
+@SuppressLint("MissingPermission")
+internal fun BluetoothDevice.connectLowEnergy(context: Context, answers: BluetoothGattCallback): BluetoothGatt? =
+    if (Build.VERSION.SDK_INT >= 37) {
+        val settings = BluetoothGattConnectionSettings.Builder().setAutoConnectEnabled(false).setAutomaticMtuEnabled(false)
+            .setTransport(BluetoothDevice.TRANSPORT_LE).build()
+        connectGatt(settings, Runnable::run, answers)
+    } else @Suppress("DEPRECATION") connectGatt(context, false, answers, BluetoothDevice.TRANSPORT_LE)
+
 @SuppressLint("MissingPermission")
 internal class AndroidWandDialer(private val context: Context) : WandDialer {
     override fun dial(device: BluetoothDevice?, caster: CasterLab, events: WandGattEvents): WandGatt? {
         val attempt = Attempt(caster, events)
-        val gatt = device?.connectGatt(context, false, attempt, BluetoothDevice.TRANSPORT_LE) ?: return null
+        val gatt = device?.connectLowEnergy(context, attempt) ?: return null
         attempt.gatt = gatt
         return attempt
     }

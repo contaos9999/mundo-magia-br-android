@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -84,7 +83,7 @@ class TrainingRoomTest {
             assertEquals(3, duelGestures.values.toSet().size)
             compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
                 VirtualDuelPanel(db, profile, listOf(profile), true, { epoch.intValue = authority.revokeAll() }, epoch.intValue,
-                    LocalContext.current as ComponentActivity, authority)
+                    androidx.activity.compose.LocalActivity.current as ComponentActivity, authority)
             } } }
             compose.onNodeWithText("Iniciar duelo").performScrollTo().performClick()
             waitText("Agora é a vez de Aprendiz")

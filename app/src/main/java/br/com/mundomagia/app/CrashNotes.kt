@@ -1,9 +1,12 @@
 package br.com.mundomagia.app
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
+import android.os.Bundle
+import android.view.View
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import br.com.mundomagia.domain.*
@@ -17,6 +20,25 @@ class MundoMagiaApplication : Application() {
         super.attachBaseContext(base)
         CrashNotes.install(this)
     }
+
+    override fun onCreate() {
+        super.onCreate()
+        registerActivityLifecycleCallbacks(NoAutofill)
+    }
+}
+
+/** Names and keys typed here are not offered to the autofill service of the phone. */
+private object NoAutofill : Application.ActivityLifecycleCallbacks {
+    override fun onActivityPostCreated(activity: Activity, savedInstanceState: Bundle?) {
+        activity.window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    }
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityResumed(activity: Activity) = Unit
+    override fun onActivityPaused(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
 /** When the app ends by itself, what helps to find the reason stays on this phone, outside backups. Nothing is sent. */

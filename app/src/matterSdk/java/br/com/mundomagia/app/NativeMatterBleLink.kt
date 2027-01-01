@@ -154,7 +154,7 @@ internal class NativeMatterBleLink private constructor(
             var conn=0;var transferred=false
             try{
                 if(!allowed())return null
-                val gatt=device.connectGatt(context.applicationContext,false,callback,BluetoothDevice.TRANSPORT_LE)?:return null
+                val gatt=device.connectLowEnergy(context.applicationContext,callback)?:return null
                 if(!owns(gatt)){gatt.close();return null}
                 val deadline=SystemClock.elapsedRealtime()+15_000L
                 var ok=false

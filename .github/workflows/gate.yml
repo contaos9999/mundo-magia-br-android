@@ -70,13 +70,13 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.14.4'
+          gradle-version: '9.9.4'
           # Branches and pull requests keep the cache too, so reruns do not download everything again.
           cache-read-only: false
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - name: Biblioteca nativa do PIN
         run: python3 scripts/prepare_pin_kdf_ci.py produce
       - name: Testes JVM, lint e montagem
@@ -116,13 +116,13 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.14.4'
+          gradle-version: '9.9.4'
           # Branches and pull requests keep the cache too, so reruns do not download everything again.
           cache-read-only: false
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - uses: actions/download-artifact@v7
         with:
           name: gate-pin-native

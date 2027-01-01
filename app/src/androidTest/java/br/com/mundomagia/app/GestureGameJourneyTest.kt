@@ -147,7 +147,8 @@ internal class GestureGameJourneySupport(private val compose: ComposeContentTest
     // Follow the actual modal contract: no touch injection through a result window.
     private fun nextNotice(messages: List<String>): String {
         var visible: String? = null
-        try { compose.waitUntil(15000) {
+        // Sealing a copy with its password is slow on purpose; an emulator without hardware help takes over a minute.
+        try { compose.waitUntil(180_000) {
             visible = messages.firstOrNull { message ->
                 runCatching { compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
             }

@@ -53,8 +53,8 @@ internal fun GuardianSafetyPanel(limit: AudioLimit, onStopAll: () -> Unit) {
         }
         if (editing) {
             Text("Novo limite: $draft%")
-            Slider(draft.toFloat(), { draft = it.toInt().coerceIn(0, AudioSafetyPolicy.MAX_PERCENT) }, enabled = !busy,
-                valueRange = 0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(), steps = AudioSafetyPolicy.MAX_PERCENT - 1, modifier = Modifier.testTag("parentAudioLimit"))
+            MagicSlider(draft.toFloat(), { draft = it.toInt().coerceIn(0, AudioSafetyPolicy.MAX_PERCENT) },
+                0f..AudioSafetyPolicy.MAX_PERCENT.toFloat(), Modifier.testTag("parentAudioLimit"), !busy, AudioSafetyPolicy.MAX_PERCENT - 1)
             Button(enabled = !busy, onClick = {
                 val requested = draft
                 busy = true

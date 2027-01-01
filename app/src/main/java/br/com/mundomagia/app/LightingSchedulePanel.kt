@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 
@@ -18,7 +17,7 @@ import kotlinx.coroutines.*
     var scenes by remember(profile){mutableStateOf<List<ResidentialScene>>(emptyList())}
     var selected by remember(profile){mutableStateOf<ResidentialScene?>(null)}
     var hour by remember(profile){mutableStateOf("19:00")};var days by remember(profile){mutableStateOf((1..7).toSet())}
-    var token by remember(profile){mutableStateOf("")};var fingerprint by remember(profile){mutableStateOf("")}
+    val tokenText=remember(profile){SecretText()};var token by tokenText;var fingerprint by remember(profile){mutableStateOf("")}
     var ask by remember(profile){mutableStateOf<ResidentialScene?>(null)};var busy by remember{mutableStateOf(false)}
     var situation by remember{mutableStateOf(vault.status())};var page by remember(profile){mutableIntStateOf(1)}
     val statusNotice=remember{NoticeState("")};var status by statusNotice
@@ -58,7 +57,7 @@ import kotlinx.coroutines.*
                 AccessibleSectionTitle("Vai ser assim",large=false)
                 selected?.steps?.singleOrNull()?.let{StoryText(HomeSentences.schedule(it,hour,days))}
                 MagicGuidance("Chame um adulto para terminar.")
-                OutlinedTextField(token,{token=it.take(2048)},label={Text("Chave da casa (fica cifrada)")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy,visualTransformation=PasswordVisualTransformation(), shape = MMBRControlShape)
+                SecretField(tokenText,"Chave da casa (fica cifrada)",2048,!busy)
                 if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
                 Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected},modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Marcar o horário")}
             }

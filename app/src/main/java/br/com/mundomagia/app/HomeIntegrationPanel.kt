@@ -2,7 +2,6 @@ package br.com.mundomagia.app
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.*
 import br.com.mundomagia.domain.*
 
@@ -14,7 +13,7 @@ import br.com.mundomagia.domain.*
     var useSaved by remember(profile){mutableStateOf(false)}
     var url by remember(profile){mutableStateOf("")};var entity by remember(profile){mutableStateOf("")}
     var listIds by remember(profile) { mutableStateOf("") }
-    var token by remember(profile){mutableStateOf("")}
+    val tokenText=remember(profile){SecretText()};var token by tokenText
     val owner=LocalDeviceOwner.current
     var busy by remember{mutableStateOf(false)};val messageNotice=remember{NoticeState("Peça ajuda a um adulto para ligar a casa.") };var message by messageNotice
     var ask by remember(profile){mutableStateOf<HomeOperation?>(null)}
@@ -150,7 +149,7 @@ import br.com.mundomagia.domain.*
     MMBRSectionCard("Endereço e chave da casa") {
     OutlinedTextField(value=url,onValueChange={url=it.take(100)},label={Text("Endereço da casa (https)")},enabled=!busy,singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
     OutlinedTextField(value=entity,onValueChange={entity=it.take(100)},label={Text("Aparelho, ex.: light.sala")},enabled=!busy,singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    OutlinedTextField(value=token,onValueChange={token=it.take(2048)},label={Text("Chave da casa (não fica guardada)")},visualTransformation=PasswordVisualTransformation(),enabled=!busy,singleLine=true,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    SecretField(tokenText,"Chave da casa (não fica guardada)",2048,!busy)
     }
     FilterChip(selected=useSaved,enabled=!busy,onClick={useSaved=!useSaved;token="";ask=null},label={Text("Usar a chave guardada")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     MMBROptionGrid(listOf(0,1,2)) { action ->

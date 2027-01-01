@@ -12,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import java.net.InetAddress
@@ -75,7 +74,7 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
     var link by remember{mutableStateOf<LanDuelLink?>(null)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var invitation by remember{mutableStateOf("")}
-    var entered by remember{mutableStateOf("")}
+    val enteredText=remember{SecretText()};var entered by enteredText
     
     var state by remember{mutableStateOf<DuelState?>(null)}
     var role by remember{mutableIntStateOf(-1)}
@@ -196,7 +195,7 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
                 if(!writing&&activity!=null)InviteScanner(activity,authority,motionAllowed,{LanDuelInvite.parse(it)!=null}){code->entered=code;begin(false)}
                 TextButton(onClick={writing=!writing;entered=""},modifier=Modifier.heightIn(min=48.dp)){Text(if(writing)"Usar a câmera" else "Usar o convite escrito")}
                 if(writing){
-                    OutlinedTextField(entered,{entered=it.take(4096)},label={Text("Convite escrito")},visualTransformation=PasswordVisualTransformation(),maxLines=3,modifier=Modifier.fillMaxWidth(),shape=MMBRControlShape)
+                    SecretField(enteredText,"Convite escrito",4096,!busy)
                     Button(enabled=entered.isNotBlank(),onClick={begin(false)},modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Entrar no duelo")}
                 }
             }

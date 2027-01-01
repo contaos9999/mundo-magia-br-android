@@ -2,7 +2,6 @@ package br.com.mundomagia.app
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -123,7 +122,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
     val scope=rememberCoroutineScope();val active=remember{AtomicBoolean(false)}
     var session by remember{mutableStateOf<Int?>(null)}
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
-    var origin by remember{mutableStateOf("")};var token by remember{mutableStateOf("")}
+    var origin by remember{mutableStateOf("")};val tokenText=remember{SecretText()};var token by tokenText
     var consent by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
     var devices by remember{mutableStateOf<List<Pair<String,Boolean>>>(emptyList())}
     var selected by remember{mutableStateOf<String?>(null)}
@@ -179,7 +178,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
     MagicGuidance("Acenda a sua lâmpada com a ajuda de um adulto.",details="Experimental: fabric própria no host autorizado, sem Google ou Home Assistant. Somente lâmpadas verificadas; nenhum comando automático. Comissionamento físico fora deste painel.")
     MMBRSectionCard("Um adulto preenche") {
     OutlinedTextField(origin,{origin=it.take(200);devices=emptyList();selected=null},label={Text("Endereço do controlador (https)")},enabled=!busy,modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
-    OutlinedTextField(token,{token=it.take(64)},label={Text("Chave do controlador")},enabled=!busy,visualTransformation=PasswordVisualTransformation(),modifier=androidx.compose.ui.Modifier.fillMaxWidth(), shape = MMBRControlShape)
+    SecretField(tokenText,"Chave do controlador",64,!busy)
     FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("Autorizo uma vez: a lâmpada é nossa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
     }
     Button(enabled=!busy&&consent,onClick={execute("list")}, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ver as lâmpadas")}
@@ -197,7 +196,7 @@ internal data class MatterLightReport(val on: Boolean, val level: Int?, val conf
         }
         if(devices.any{it.first==selected&&it.second}){
             Text("Nível "+level+" / 254")
-            Slider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},valueRange=1f..254f,enabled=!busy)
+            MagicSlider(level.toFloat(),{level=it.toInt().coerceIn(1,254)},1f..254f,enabled=!busy)
             OutlinedButton(enabled=!busy&&consent,onClick={execute("set","level")}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Mudar a força da luz")}
         }
     }

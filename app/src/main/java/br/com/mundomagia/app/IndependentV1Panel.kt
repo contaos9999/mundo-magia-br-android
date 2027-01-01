@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -237,7 +236,7 @@ import java.util.UUID
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val catalogueColumns=if(maxWidth<300.dp||catalogueFontScale>=1.35f)1 else 2
         // A bounded lazy viewport avoids composing and decoding all 62 cards at once.
-        val viewport=(LocalConfiguration.current.screenHeightDp.dp*.58f).coerceIn(240.dp,620.dp)
+        val viewport=(androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize.height*.58f).coerceIn(240.dp,620.dp)
         LazyVerticalGrid(columns=GridCells.Fixed(catalogueColumns),state=catalogueGridState,
             modifier=Modifier.fillMaxWidth().height(viewport).testTag("catalogueLazyGrid"),
             verticalArrangement=Arrangement.spacedBy(10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){

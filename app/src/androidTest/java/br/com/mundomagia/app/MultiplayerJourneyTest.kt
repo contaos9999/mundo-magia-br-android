@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -95,7 +94,7 @@ class MultiplayerJourneyTest {
         val epoch = mutableIntStateOf(authority.generation())
         fun stop() { epoch.intValue = authority.revokeAll() }
         compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-            LocalArenaEntry(epoch.intValue, ::stop, LocalContext.current as ComponentActivity, authority, { epoch.intValue = authority.bindProfile(it) })
+            LocalArenaEntry(epoch.intValue, ::stop, androidx.activity.compose.LocalActivity.current as ComponentActivity, authority, { epoch.intValue = authority.bindProfile(it) })
         } } }
         wait(hasText("Passo 1 de 2"))
         tap(hasText("Ana Teste"))

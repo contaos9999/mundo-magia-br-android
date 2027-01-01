@@ -9,7 +9,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import br.com.mundomagia.domain.MatterProvisioningInput
 import br.com.mundomagia.domain.ProtectedScope
 import br.com.mundomagia.domain.protectedActionTarget
@@ -29,19 +28,22 @@ internal fun EmbeddedMatterPanel(
     val scope = rememberCoroutineScope()
     val owner = LocalDeviceOwner.current
     var busy by remember { mutableStateOf(false) }
-    var qr by remember { mutableStateOf("") }
-    var pairConsent by remember{mutableStateOf(false)}
+    val qrText=remember{SecretText()};var qr by qrText
+    var consented by remember{mutableStateOf<List<String>?>(null)}
     var pairingMode by remember{mutableStateOf("rede")}
     var wifiSsid by remember{mutableStateOf("")}
-    var wifiPassword by remember{mutableStateOf("")}
-    var datasetHex by remember{mutableStateOf("")}
+    val wifiPasswordText=remember{SecretText()};var wifiPassword by wifiPasswordText
+    val datasetText=remember{SecretText()};var datasetHex by datasetText
+    // The consent is for exactly what was typed: any edit ends it.
+    fun typed()=listOf(qr,wifiSsid,wifiPassword,datasetHex)
+    val pairConsent=consented!=null&&consented==typed()
     val statusNotice=remember{NoticeState("Fabric local ainda não aberta nesta sessão.")};var status by statusNotice
     var found by remember { mutableStateOf<List<EmbeddedMatterFabric.Advertisement>>(emptyList()) }
     var scanGeneration by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(stopEpoch){if(scanGeneration!=stopEpoch)found=emptyList()}
-    LaunchedEffect(stopEpoch) { qr="";pairConsent=false;wifiSsid="";wifiPassword="";datasetHex="" }
+    LaunchedEffect(stopEpoch) { qr="";consented=null;wifiSsid="";wifiPassword="";datasetHex="" }
     val blePermissions=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){
-        pairConsent=false
+        consented=null
         status="Confira as permissões e autorize novamente; nenhum pareamento iniciado."
     }
 
@@ -96,8 +98,7 @@ internal fun EmbeddedMatterPanel(
         }
     }){Text("Buscar dispositivos Matter em modo de pareamento")}
     MMBROptionGrid(found.toList()) { row -> Text("Discriminador "+row.discriminator+" · fabricante "+row.vendor+" · produto "+row.product) }
-    OutlinedTextField(qr,{qr=it.take(256);pairConsent=false},label={Text("Código QR Matter (MT:...)")},enabled=!busy,
-        singleLine=true,visualTransformation=PasswordVisualTransformation())
+    SecretField(qrText,"Código QR Matter (MT:...)",256,!busy)
     Button(enabled=!busy&&qr.startsWith("MT:"),onClick={
         val code=qr
         qr="";busy=true;stopAll()
@@ -126,38 +127,36 @@ internal fun EmbeddedMatterPanel(
     MagicGuidance("Pareamento experimental: escolha um único transporte. Bluetooth deve estar ativo; Thread exige um Border Router acessível. Não há fallback ou repetição automática.")
     MMBROptionGrid(listOf("rede","wifi","thread")) { mode ->
         Button(enabled=!busy&&pairingMode!=mode,onClick={
-            pairingMode=mode;pairConsent=false;wifiSsid="";wifiPassword="";datasetHex=""
+            pairingMode=mode;consented=null;wifiSsid="";wifiPassword="";datasetHex=""
         }){Text(when(mode){"rede"->"Dispositivo já na rede";"wifi"->"BLE + Wi-Fi";else->"BLE + Thread"})}
     }
     if(pairingMode=="wifi"){
-        OutlinedTextField(wifiSsid,{wifiSsid=it.take(32);pairConsent=false},label={Text("SSID Wi-Fi (ASCII)")},enabled=!busy,singleLine=true)
-        OutlinedTextField(wifiPassword,{wifiPassword=it.take(63);pairConsent=false},label={Text("Senha Wi-Fi (ASCII; vazia para rede aberta)")},enabled=!busy,
-            singleLine=true,visualTransformation=PasswordVisualTransformation())
+        OutlinedTextField(wifiSsid,{wifiSsid=it.take(32);consented=null},label={Text("SSID Wi-Fi (ASCII)")},enabled=!busy,singleLine=true)
+        SecretField(wifiPasswordText,"Senha Wi-Fi (ASCII; vazia para rede aberta)",63,!busy)
     }else if(pairingMode=="thread"){
-        OutlinedTextField(datasetHex,{datasetHex=it.take(508);pairConsent=false},label={Text("Dataset Thread ativo (hexadecimal)")},enabled=!busy,
-            singleLine=true,visualTransformation=PasswordVisualTransformation())
+        SecretField(datasetText,"Dataset Thread ativo (hexadecimal)",508,!busy)
     }
     if(pairingMode!="rede"&&!NativeMatterBleLink.hasPermissions(context)){
         Button(enabled=!busy,onClick={
-            pairConsent=false
+            consented=null
             blePermissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
         }){Text("Autorizar Bluetooth")}
     }
-    Checkbox(checked=pairConsent,onCheckedChange={pairConsent=it},enabled=!busy)
+    Checkbox(checked=pairConsent,onCheckedChange={consented=if(it)typed() else null},enabled=!busy)
     Text("Autorizo este único pareamento na fabric local e, se escolhido, o envio das credenciais de rede ao equipamento autenticado.")
     Button(enabled=!busy&&pairConsent&&qr.startsWith("MT:"),onClick={
         val code=qr;val mode=pairingMode;val ssid=wifiSsid
         val wifi=wifiPassword.toCharArray()
         val dataset=if(mode=="thread"&&datasetHex.length%2==0&&datasetHex.matches(Regex("[0-9a-fA-F]{2,508}")))
             ByteArray(datasetHex.length/2){i->datasetHex.substring(2*i,2*i+2).toInt(16).toByte()} else ByteArray(0)
-        val datasetText=datasetHex
-        qr="";wifiSsid="";wifiPassword="";datasetHex="";pairConsent=false;busy=true
+        val askedDataset=datasetHex
+        qr="";wifiSsid="";wifiPassword="";datasetHex="";consented=null;busy=true
         scope.launch{
             var grant:ProtectedSessionAuthority.Grant?=null
             try{
                 val answer=owner.confirm("Parear uma lâmpada")
                 // Nothing was used yet: what was read and typed stays for the next try.
-                if(answer!=DeviceOwnerAnswer.CONFIRMED){qr=code;wifiSsid=ssid;wifiPassword=String(wifi);datasetHex=datasetText;pairConsent=true;status=answer.message;return@launch}
+                if(answer!=DeviceOwnerAnswer.CONFIRMED){qr=code;wifiSsid=ssid;wifiPassword=String(wifi);datasetHex=askedDataset;consented=typed();status=answer.message;return@launch}
                 stopAll()
                 val security=authority.securityContext();val generation=security.generation
                 val access=ProtectedScope.MATTER_PAIR

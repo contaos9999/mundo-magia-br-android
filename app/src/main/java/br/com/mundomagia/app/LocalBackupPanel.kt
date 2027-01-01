@@ -3,7 +3,6 @@ package br.com.mundomagia.app
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,16 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.KeyboardType
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
 import java.io.ByteArrayOutputStream
 
 @Composable fun LocalBackupPanel(db:LocalDatabase,onStart:()->Unit,authority:ProtectedSessionAuthority){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
-    var password by remember{mutableStateOf("")}
-    var confirmation by remember{mutableStateOf("")}
+    val passwordText=remember{SecretText()};var password by passwordText
+    val confirmationText=remember{SecretText()};var confirmation by confirmationText
     var destination by remember{mutableStateOf<Uri?>(null)}
     // The system file picker may recreate the screen: what was being done must survive it.
     var exporting by rememberSaveable{mutableStateOf<Boolean?>(null)}
@@ -66,8 +63,8 @@ import java.io.ByteArrayOutputStream
     }
     if(saving!=null&&destination!=null){
         MagicGuidance(if(saving)"Crie uma senha e guarde bem. Sem ela, a cópia não abre." else "Digite a senha dessa cópia.")
-        OutlinedTextField(value=password,onValueChange={password=it.take(128)},modifier=Modifier.fillMaxWidth(),label={Text("Senha do arquivo (mínimo 12 caracteres)")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
-        if(saving)OutlinedTextField(value=confirmation,onValueChange={confirmation=it.take(128)},modifier=Modifier.fillMaxWidth(),label={Text("Digite a senha de novo")},enabled=!busy,singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password), shape = MMBRControlShape)
+        SecretField(passwordText,"Senha do arquivo (mínimo 12 caracteres)",128,!busy)
+        if(saving)SecretField(confirmationText,"Digite a senha de novo",128,!busy)
         if(saving&&confirmation.isNotEmpty()&&!password.startsWith(confirmation))GestureHint("As duas senhas estão diferentes.")
         if(!saving&&!portable){
             AccessibleCheckbox("Trazer de volta o que falta",recoverMissing,!busy,{recoverMissing=it})

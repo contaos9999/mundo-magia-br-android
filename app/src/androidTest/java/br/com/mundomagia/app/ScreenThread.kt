@@ -12,11 +12,12 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import java.io.File
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
@@ -26,11 +27,14 @@ import kotlinx.coroutines.test.TestDispatcher
  * resumes a coroutine continue it, so a Room transaction could measure the screen on its own thread
  * ("performMeasureAndLayout called during measure layout"). Tests must create their rules here.
  */
-internal fun screenRule(): ComposeContentTestRule = onScreen { createComposeRule(it) }
-internal fun emptyScreenRule(): ComposeTestRule = onScreen { createEmptyComposeRule(it) }
+internal fun screenRule(): ComposeContentTestRule = onScreen { createComposeRule(screenConfig(it)) }
+internal fun emptyScreenRule(): ComposeTestRule = onScreen { createEmptyComposeRule(screenConfig(it)) }
 internal inline fun <reified A : ComponentActivity> activityRule(): AndroidComposeTestRule<ActivityScenarioRule<A>, A> =
     // These journeys begin inside; the gates have their own test.
-    onScreen { CastleGate.passed = true; createAndroidComposeRule<A>(it) }
+    onScreen { CastleGate.passed = true; createAndroidComposeRule<A>(screenConfig(it)) }
+
+/** The library ends a test after one minute, too short for a whole journey on a slow emulator. Each wait has its own limit. */
+internal fun screenConfig(dispatcher: TestDispatcher) = ComposeUiTestConfig(effectContext = dispatcher, testTimeout = 20.minutes)
 
 internal inline fun <R : ComposeTestRule> onScreen(create: (TestDispatcher) -> R): R {
     val dispatcher = StandardTestDispatcher()

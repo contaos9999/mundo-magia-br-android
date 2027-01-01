@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.platform.LocalConfiguration
 import android.media.MediaPlayer
 import android.util.Log
 import androidx.lifecycle.Lifecycle
@@ -551,8 +550,8 @@ internal fun OpenCasterAutomaticFeedback(
     }
     val item = queue.getOrNull(position)
     if(item==null && !unavailable)return
-    val configuration=LocalConfiguration.current
-    val cinematicHeight=minOf((configuration.screenWidthDp*.88f).toInt(),(configuration.screenHeightDp*.48f).toInt()).coerceAtLeast(120)
+    val window=androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
+    val cinematicHeight=minOf((window.width.value*.88f).toInt(),(window.height.value*.48f).toInt()).coerceAtLeast(120)
     key(cue.serial, item?.member ?: "unavailable") {
         Dialog(onDismissRequest = { dismiss(cue.serial) }, properties=DialogProperties(usePlatformDefaultWidth=false)) {
             Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(.94f)) {

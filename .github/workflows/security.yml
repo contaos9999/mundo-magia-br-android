@@ -98,12 +98,12 @@ jobs:
           fail-on-cache-miss: true
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.14.4'
+          gradle-version: '9.9.4'
           cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - run: python3 scripts/test_security_osv.py
       - run: bash scripts/run_gradle_checked.sh -I scripts/security_inventory.init.gradle mmbSecurityInventory --no-daemon
       - run: python3 scripts/security_osv.py security-inventory.json security-osv.json
@@ -200,14 +200,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         if: matrix.mode == 'manual'
         with:
-          gradle-version: '8.14.4'
+          gradle-version: '9.9.4'
           cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
         if: matrix.mode == 'manual'
       - if: matrix.mode == 'manual'
-        run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+        run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - name: Recover exact canonical PIN native artifact for Java/Kotlin build
         if: matrix.mode == 'manual'
         env:
