@@ -94,7 +94,7 @@ class CastleTest {
             compose.waitForIdle()
             app.photo("castelo-2-menu.png")
             val places = mapOf("Efeitos" to "Caça aos símbolos", "Aventuras" to "Escola de magia", "Casa encantada" to "Quarto mágico",
-                "Livro de feitiços" to "Escolha um feitiço", "Duelos" to "Arena local", "Treinamento" to "Prática gestual",
+                "Livro de feitiços" to "Abrir o livro", "Duelos" to "Arena local", "Treinamento" to "Prática gestual",
                 "Varinha" to "Conectar a varinha", "Meu perfil" to "Companheiro mágico", "Ajustes" to "Televisões")
             assertEquals(castleDoors.size + castleButtons.size, places.size)
             for ((door, inside) in places) {
@@ -127,6 +127,35 @@ class CastleTest {
                 touch("Voltar aos ajustes"); wait("Sobre")
             }
         }
+    }
+
+    @Test fun theLibraryOpensTheBookAndTheCommonRoomWearsTheHouse() {
+        val db = LocalDatabase.get(context)
+        val id = java.util.UUID.randomUUID().toString()
+        val chosen = ActiveProfileSelection(context)
+        val previous = runBlocking { chosen.restore(db) }
+        runBlocking { db.dao().createProfile(ProfileRow(id, "Nina Salão", "RIGHT", "ravenclaw")); chosen.save(id) }
+        try {
+            open(gate = false).use { app ->
+                wait("Treinamento")
+                touch("Livro de feitiços"); wait("Abrir o livro")
+                compose.onNodeWithText("A biblioteca").assertIsDisplayed()
+                compose.waitForIdle()
+                app.photo("salas-1-biblioteca.png")
+                touch("Abrir o livro"); wait("Voltar à biblioteca")
+                touch("Voltar à biblioteca"); wait("Abrir o livro")
+                touch("Voltar ao castelo"); wait("Treinamento")
+                touch("Meu perfil"); wait("Salão da Corvinal")
+                compose.onNodeWithText("Que bom te ver, Nina Salão!").assertIsDisplayed()
+                compose.waitForIdle()
+                app.photo("salas-2-corvinal.png")
+                for (door in profileDoors) {
+                    touch(door.title); wait("Voltar ao salão")
+                    touch("Voltar ao salão"); wait("Salão da Corvinal")
+                }
+                touch("Voltar ao castelo"); wait("Treinamento")
+            }
+        } finally { chosen.save(previous); db.openHelper.writableDatabase.execSQL("DELETE FROM profiles WHERE id=?", arrayOf<Any>(id)) }
     }
 
     /** With letters twice the size the hanging names become a list: nothing may be cut or out of reach. */

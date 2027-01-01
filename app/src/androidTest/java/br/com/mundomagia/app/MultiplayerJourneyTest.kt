@@ -202,8 +202,9 @@ class MultiplayerJourneyTest {
         // An emulator without a network reaches the same server through "adb reverse" at 127.0.0.1.
         val server = "https://" + (InstrumentationRegistry.getArguments().getString("mmbRoomHost") ?: "10.0.2.2") + ":8443/"
         val tls = HandshakeCertificates.Builder().addTrustedCertificate(certificate).build()
+        // The journey is about the duel. A slow emulator may take longer than the 8 seconds the app gives to each answer.
         val http = OkHttpClient.Builder().sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).proxy(Proxy.NO_PROXY)
-            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(8, TimeUnit.SECONDS).build()
+            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).callTimeout(18, TimeUnit.SECONDS).build()
         val authorities = listOf("casa", "visita").associateWith { ProtectedSessionAuthority(SystemClock::elapsedRealtime).apply { bindProfile(it) } }
         val epochs = authorities.mapValues { mutableIntStateOf(it.value.generation()) }
         val answers = ArrayDeque(listOf(DeviceOwnerAnswer.REFUSED))

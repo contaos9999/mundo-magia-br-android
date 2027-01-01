@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -51,6 +52,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal val CastleNight = Color(0xFF070A1C)
@@ -87,6 +90,29 @@ internal val towerDoors = listOf(
     CastleDoor("ABOUT", "Sobre", "A história de quem criou o castelo", BOOK, door = Offset(.5f, .55f)),
 )
 
+internal val libraryDoor = CastleDoor("open_book", "Abrir o livro", "Todos os feitiços para aprender", BOOK, door = Offset(.5f, .735f))
+internal val profileDoors = listOf(
+    CastleDoor("my_profile", "Meu perfil", "Seu nome, sua mão e sua casa", "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0 -8M4 21c0-5 4-7 8-7s8 2 8 7", door = Offset(.5f, .60f)),
+    CastleDoor("companion", "Companheiro mágico", "A coruja Aurora e suas medalhas", "M6 20V9a6 6 0 0 1 12 0v11zM9.500 10h0M14.500 10h0M11 13l1 1.500 1-1.500", door = Offset(.5f, .60f)),
+    CastleDoor("personal_spells", "Meus feitiços", "Os feitiços que você inventou", WAND, door = Offset(.5f, .60f)),
+)
+
+/** The common room of each house. Without a house, the room of the castle. */
+internal fun commonRoomPicture(house: String) = when (house) {
+    "gryffindor" -> R.drawable.room_gryffindor
+    "hufflepuff" -> R.drawable.room_hufflepuff
+    "ravenclaw" -> R.drawable.room_ravenclaw
+    "slytherin" -> R.drawable.room_slytherin
+    else -> R.drawable.room_castle
+}
+internal fun commonRoomTitle(house: String) = when (house) {
+    "gryffindor" -> "Salão da Grifinória"
+    "hufflepuff" -> "Salão da Lufa-Lufa"
+    "ravenclaw" -> "Salão da Corvinal"
+    "slytherin" -> "Salão da Sonserina"
+    else -> "Salão comunal"
+}
+
 /** The internet room only exists when an adult has already set the family's server. */
 internal fun duelDoors(roomServer: String?) = listOfNotNull(
     CastleDoor("training_duel", "Duelo de treinamento", "Sozinho, contra o castelo", WAND, door = Offset(.5f, .42f)),
@@ -105,11 +131,25 @@ internal fun castlePicture(id: Int): ImageBitmap? {
     val resources = LocalContext.current.applicationContext.resources
     var bitmap by remember(id) { mutableStateOf(pictures.get(id)) }
     LaunchedEffect(id) {
-        if (bitmap == null) bitmap = withContext(Dispatchers.IO) {
-            pictures.get(id) ?: BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })?.also { pictures.put(id, it) }
-        }
+        if (bitmap == null) bitmap = withContext(Dispatchers.IO) { readPicture(resources, id) }
     }
     return remember(bitmap) { bitmap?.asImageBitmap() }
+}
+private val reading = Mutex()
+/** One at a time: whoever opens a door while its picture is being prepared waits for that one instead of reading it again. */
+private suspend fun readPicture(resources: Resources, id: Int): Bitmap? = reading.withLock {
+    pictures.get(id) ?: BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false })?.also { pictures.put(id, it) }
+}
+
+/** While the child looks at the castle, the next rooms get ready, so no door opens onto the dark. */
+@Composable
+internal fun PrepareRooms(house: String) {
+    val resources = LocalContext.current.applicationContext.resources
+    LaunchedEffect(house) {
+        withContext(Dispatchers.IO) {
+            for (id in listOf(R.drawable.castle_menu, commonRoomPicture(house), R.drawable.castle_library, R.drawable.castle_duels, R.drawable.castle_tower)) readPicture(resources, id)
+        }
+    }
 }
 
 /** Where the whole picture is when it covers an area of this size: the drawn life follows it on any screen. */
@@ -213,6 +253,35 @@ internal fun DrawScope.towerLife(phase: Float) {
     glow(frame.at(Offset(.5f, .54f)), frame.width * .30f, CastleGold, .22f + .16f * wave(phase, 4, 0f))
     stars(frame, phase, 22, .26f)
     floatingDust(phase * 3f % 1f, 20)
+}
+
+internal fun DrawScope.libraryLife(phase: Float) {
+    val frame = pictureFrame(size)
+    glow(frame.at(Offset(.5f, .46f)), frame.width * .26f, Color(0xFF9FC0FF), .08f + .08f * wave(phase, 2, 0f))
+    // The open book breathes and its letters rise.
+    val book = frame.at(Offset(.5f, .715f))
+    glow(book, frame.width * .30f, CastleGold, .20f + .14f * wave(phase, 5, 0f))
+    repeat(26) { i ->
+        val t = (phase * 3f + i * .381966f) % 1f
+        val at = Offset(book.x + frame.width * ((i * .618034f % 1f - .5f) * .34f * (1f - t * .5f) + .02f * sin((phase * 9f + i * .3f) * TURN)), book.y - frame.height * .26f * t)
+        drawCircle(CastleLight.copy(alpha = .8f * sin(t * PI.toFloat())), (1.1f + i % 3 * .6f).dp.toPx(), at)
+    }
+    floatingDust(phase * 3f % 1f, 16)
+}
+
+/** The fire never rests and sparks go up the chimney. */
+internal fun DrawScope.commonRoomLife(phase: Float, house: Color) {
+    val frame = pictureFrame(size)
+    val fire = frame.at(Offset(.505f, .605f))
+    glow(fire, frame.width * .42f, Color(0xFFFF8A3A), .34f * flicker(phase, 3))
+    glow(fire, frame.width * .17f, Color(0xFFFFC46A), .55f * flicker(phase, 8))
+    glow(frame.at(Offset(.5f, .40f)), frame.width * .24f, house, .10f + .08f * wave(phase, 3, .2f))
+    repeat(20) { i ->
+        val t = (phase * (6 + i % 3) + i * .381966f) % 1f
+        val at = Offset(fire.x + frame.width * ((i * .618034f % 1f - .5f) * .16f + .015f * sin((phase * 11f + i * .21f) * TURN)), fire.y + frame.height * (.02f - .085f * t))
+        drawCircle(Color(0xFFFFB45A).copy(alpha = .9f * (1f - t)), (.8f + i % 3 * .5f).dp.toPx(), at, blendMode = BlendMode.Plus)
+    }
+    floatingDust(phase * 3f % 1f, 16)
 }
 
 /**
@@ -407,6 +476,18 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
                     for (door in castleButtons) CastlePill(door, true) { enter(door) }
                 }
             }
+        }
+    }
+}
+
+/** One thing to do in the room, in front of the picture. */
+@Composable internal fun CastleLibrary(top: @Composable () -> Unit, enter: (CastleDoor) -> Unit) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to CastleNight.copy(alpha = .55f), .2f to Color.Transparent, .8f to Color.Transparent, 1f to CastleNight.copy(alpha = .8f)))
+        .safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        top()
+        CastlePage(Modifier.weight(1f), above = { CastleTitle("A biblioteca") }) {
+            CastleLine("O livro acordou. Abra para escolher um feitiço.")
+            CastleGoldButton(libraryDoor.title) { enter(libraryDoor) }
         }
     }
 }

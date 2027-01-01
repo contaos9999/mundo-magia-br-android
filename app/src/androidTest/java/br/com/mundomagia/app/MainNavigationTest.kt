@@ -89,6 +89,7 @@ class MainNavigationTest {
     private fun backHome(){
         // The guardian area adds one level between a tool and the menu.
         repeat(2){if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")}
+        for(room in listOf("Voltar ao salão","Voltar à biblioteca"))if(exists(hasText(room) and hasClickAction()))tapCurrent(room)
         if(exists(hasText("Voltar aos ajustes") and hasClickAction()))tapCurrent("Voltar aos ajustes")
         tapCurrent("Voltar ao castelo")
         compose.onNodeWithText("O castelo").assertIsDisplayed()
@@ -193,6 +194,8 @@ class MainNavigationTest {
             if(exists(hasText("Treinamento") and hasClickAction()))return
             when{
                 exists(hasText("Voltar ao menu") and hasClickAction())->clickAccessible("Voltar ao menu")
+                exists(hasText("Voltar ao salão") and hasClickAction())->clickAccessible("Voltar ao salão")
+                exists(hasText("Voltar à biblioteca") and hasClickAction())->clickAccessible("Voltar à biblioteca")
                 exists(hasText("Voltar aos ajustes") and hasClickAction())->clickAccessible("Voltar aos ajustes")
                 exists(hasText("Voltar ao castelo") and hasClickAction())->clickAccessible("Voltar ao castelo")
                 else->throw AssertionError("Caminho de retorno ausente")
@@ -950,7 +953,7 @@ class MainNavigationTest {
     }
 
     @Test fun homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable() {
-        tapCurrent("Livro de feitiços")
+        tapCurrent("Livro de feitiços");tapCurrent("Abrir o livro")
         compose.waitForIdle()
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNode(heading.and(hasText("Escolha um feitiço"))).assertIsDisplayed()

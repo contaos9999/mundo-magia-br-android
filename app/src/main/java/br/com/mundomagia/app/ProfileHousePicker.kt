@@ -26,7 +26,6 @@ internal val houseOptions=listOf(
 internal fun validProfileHouse(id:String)=id.isEmpty()||houseOptions.any{it.id==id}
 
 @Composable internal fun ProfileHousePicker(selected:String,enabled:Boolean,onSelect:(String)->Unit){
-    MagicGuidance("Escolha a sua casa.")
     val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()){
     val columns=if(maxWidth<300.dp||scale>=1.35f)1 else 2
@@ -85,7 +84,7 @@ internal fun restorationHousePainter(
         else -> 0xFF273448
     }
 
-    return androidx.compose.runtime.remember(color) {
+    return androidx.compose.runtime.remember(name) {
         object : androidx.compose.ui.graphics.painter.Painter() {
             override val intrinsicSize =
                 androidx.compose.ui.geometry.Size(120f, 140f)
@@ -120,7 +119,31 @@ internal fun restorationHousePainter(
                         width = w * .025f
                     )
                 )
+                houseEmblem(name.removePrefix("mmbr_house_"), androidx.compose.ui.geometry.Offset(w * .5f, h * .45f), w * .24f)
             }
         }
+    }
+}
+
+/** The same original emblem that hangs on the banners of the castle: flame, sun, star and leaf. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.houseEmblem(house: String, at: androidx.compose.ui.geometry.Offset, reach: Float) {
+    val gold = Color(0xFFF2D89D)
+    fun shape(vararg points: Float) = drawPath(androidx.compose.ui.graphics.Path().apply {
+        points.toList().chunked(2).forEachIndexed { i, (x, y) -> if (i == 0) moveTo(at.x + x * reach, at.y + y * reach) else lineTo(at.x + x * reach, at.y + y * reach) }
+        close()
+    }, gold)
+    when (house) {
+        "gryffindor" -> shape(.1f, -1f, .3f, -.45f, .55f, -.65f, .75f, .1f, .5f, .7f, 0f, .95f, -.5f, .7f, -.75f, .1f, -.6f, -.4f, -.35f, -.2f)
+        "ravenclaw" -> star(at, reach, gold)
+        "slytherin" -> { shape(0f, -1f, .4f, -.65f, .68f, -.1f, .5f, .4f, 0f, .68f, -.5f, .4f, -.68f, -.1f, -.4f, -.65f)
+            drawLine(gold, at.copy(y = at.y + reach * .6f), at.copy(y = at.y + reach), reach * .12f)
+            drawLine(Color(0xFF24634A), at.copy(y = at.y - reach * .6f), at.copy(y = at.y + reach * .68f), reach * .07f) }
+        "hufflepuff" -> { drawCircle(gold, reach * .52f, at)
+            repeat(12) { i ->
+                val turn = i * Math.PI.toFloat() / 6f
+                fun ray(far: Float, a: Float) = androidx.compose.ui.geometry.Offset(at.x + kotlin.math.cos(a) * far * reach, at.y + kotlin.math.sin(a) * far * reach)
+                val tip = ray(1f, turn); val left = ray(.62f, turn - .17f); val right = ray(.62f, turn + .17f)
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(tip.x, tip.y); lineTo(left.x, left.y); lineTo(right.x, right.y); close() }, gold)
+            } }
     }
 }

@@ -34,8 +34,13 @@ internal fun ProfileEditor(
                         note = if (side) "Mão esquerda" else "Mão direita") { WandHandPicture(side, Modifier.fillMaxWidth().height(110.dp)) }
                 }
             }
-            else -> ProfileHousePicker(house, enabled) { chosen ->
-                if (house != chosen && validProfileHouse(chosen)) { house = chosen; onHouse(chosen) }
+            else -> {
+                fun choose(chosen: String) { if (house != chosen && validProfileHouse(chosen)) { house = chosen; onHouse(chosen) } }
+                var ceremony by rememberSaveable(id) { mutableStateOf(false) }
+                MagicGuidance("O cálice pode mostrar a sua casa. Ou escolha você mesmo.")
+                Button({ ceremony = true }, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Ir à cerimônia da casa") }
+                ProfileHousePicker(house, enabled, ::choose)
+                if (ceremony) HouseCeremonyDialog(::choose) { ceremony = false }
             }
         }
         val ready = when (step) { 0 -> name != null; 1 -> true; else -> name != null && house.isNotEmpty() && validProfileHouse(house) }
