@@ -18,6 +18,7 @@ data class SceneEditorSettingsDelivery(val settings:LocalPreferences,val schemaV
 }
 enum class DiagnosticMode { PHYSICAL_LAB, SIMULATOR }
 enum class ConnectionStage { NO_DEVICE, GATT_IDENTIFIED, NOTIFICATIONS_ENABLED }
+@ConsistentCopyVisibility
 data class DiagnosticReport private constructor(
     val schemaVersion: Int, val mode: DiagnosticMode, val androidApi: Int,
     val connection: ConnectionStage, val kind: CasterKind?, val battery: Int?,

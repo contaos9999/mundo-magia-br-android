@@ -316,7 +316,7 @@ class ProtectedSessionAuthority(private val monotonic:()->Long){
     /** The original local session can survive only display-grant termination.
      * New grants still require the current central generation. */
     @Synchronized internal fun <T:Any> localDuelSimulation(lease:LocalDuelLease?,context:SecurityContext?,block:()->T):T? =
-        if(lease!=null&&lease.marker===duelMarker&&lease.context==context&&context?.profileId==profileId)block() else null
+        if(lease!=null&&lease.marker===duelMarker&&lease.context==context&&context.profileId==profileId)block() else null
 
     @Synchronized fun allows(grant:Grant?,scope:ProtectedScope,target:String):Boolean =
         decision(grant,scope,target)==PolicyDecision.ALLOW

@@ -7,6 +7,7 @@ import matter.tlv.TlvWriter
 import org.junit.Test
 import kotlin.test.*
 
+@OptIn(ExperimentalUnsignedTypes::class)
 class NativeMatterLightTest {
     private fun descriptor(vararg types:ULong):ByteArray{
         val writer=TlvWriter().startArray(AnonymousTag)

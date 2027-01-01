@@ -112,7 +112,7 @@ class PinnedTvTrustTest{
                                 socket.startHandshake()
                                 val reader = socket.inputStream.bufferedReader(Charsets.US_ASCII)
                                 if (reader.readLine()?.startsWith("GET / ") != true) return@submit false
-                                while (!reader.readLine().isNullOrEmpty()) Unit
+                                while (!reader.readLine().isNullOrEmpty()) { /* headers */ }
                                 socket.outputStream.write(
                                     "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII)
                                 )

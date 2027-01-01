@@ -303,7 +303,7 @@ def android_retry_artifacts(run,jobs,inventory,proof):
         raise ValueError("missing unique audit upload")
     stamp,size,identifier=hits[0].groups()
     size,identifier=int(size),int(identifier)
-    if not any(step.get("name")=="Run actions/upload-artifact@v4" and step.get("conclusion")=="success"
+    if not any(step.get("name") in ("Run actions/upload-artifact@v4", "Run actions/upload-artifact@v6") and step.get("conclusion")=="success"
                and time(step["started_at"])<=time(stamp)<time(step["completed_at"])+timedelta(seconds=1)
                for step in audit["steps"]):
         raise ValueError("audit upload outside successful step")
@@ -439,7 +439,7 @@ def verified_retry_uploads(run,job,names,inventory):
         api("/actions/jobs/"+str(job["id"])+"/logs",path)
         log=path.read_text(errors="replace").splitlines()
     windows=[(time(s["started_at"]),time(s["completed_at"])+timedelta(seconds=1))
-             for s in job["steps"] if s["name"]=="Run actions/upload-artifact@v4"
+             for s in job["steps"] if s["name"] in ("Run actions/upload-artifact@v4", "Run actions/upload-artifact@v6")
              and s["status"]=="completed" and s["conclusion"]=="success"]
     result=[]
     for name in names:
@@ -729,7 +729,7 @@ def verify_dependency_report(run,jobs,rows):
             return False
         created,size,identifier=hits[0].groups()
         windows=[(stamp(s["started_at"]),stamp(s["completed_at"])+timedelta(seconds=1))
-                 for s in job["steps"] if s["name"]=="Run actions/upload-artifact@v4"
+                 for s in job["steps"] if s["name"] in ("Run actions/upload-artifact@v4", "Run actions/upload-artifact@v6")
                  and s["status"]=="completed" and s["conclusion"]=="success"]
         if (int(identifier)!=a["id"] or int(size)!=meta["size_in_bytes"]
             or not stamp(job["started_at"])<=stamp(created)<=stamp(job["completed_at"])+timedelta(seconds=1)

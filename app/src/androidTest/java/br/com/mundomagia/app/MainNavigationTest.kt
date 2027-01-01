@@ -89,12 +89,13 @@ class MainNavigationTest {
     private fun backHome(){
         // The guardian area adds one level between a tool and the menu.
         repeat(2){if(exists(hasText("Voltar ao menu") and hasClickAction()))tapCurrent("Voltar ao menu")}
-        tapCurrent("Voltar ao início")
-        compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
+        if(exists(hasText("Voltar aos ajustes") and hasClickAction()))tapCurrent("Voltar aos ajustes")
+        tapCurrent("Voltar ao castelo")
+        compose.onNodeWithText("O castelo").assertIsDisplayed()
     }
-    private fun profile(){tab("Perfil");tapCurrent("Meu perfil")}
-    private fun simulator(){tapCurrent("Configurações");tapCurrent("Área do responsável");tapCurrent("Simulador e calibração")}
-    private fun settings(){tapCurrent("Configurações");tapCurrent("Preferências e acessibilidade")}
+    private fun profile(){tapCurrent("Meu perfil");tapCurrent("Meu perfil")}
+    private fun simulator(){tapCurrent("Ajustes");tapCurrent("Configurações");tapCurrent("Área do responsável");tapCurrent("Simulador e calibração")}
+    private fun settings(){tapCurrent("Ajustes");tapCurrent("Configurações");tapCurrent("Preferências e acessibilidade")}
     private fun practiceSettings(){tapCurrent("Treinamento");tapCurrent("Configurações de treino")}
     private fun practiceLoaded()=compose.waitUntil(20000){exists(hasText("Som ligado") and isEnabled())}
     private fun missions(){tapCurrent("Aventuras");tapCurrent("Missões e aventuras")}
@@ -184,18 +185,19 @@ class MainNavigationTest {
     private fun clickAccessible(label:String)=activateCurrent(hasText(label) and hasClickAction() and isEnabled(),label)
     private fun tabAccessible(label:String)=activateCurrent(hasContentDescription(label) and hasClickAction() and isEnabled(),label)
     private fun homeAccessible(){
-        repeat(3){
+        repeat(4){
             if(exists(hasText("Treinamento") and hasClickAction()))return
             when{
                 exists(hasText("Voltar ao menu") and hasClickAction())->clickAccessible("Voltar ao menu")
-                exists(hasText("Voltar ao início") and hasClickAction())->clickAccessible("Voltar ao início")
+                exists(hasText("Voltar aos ajustes") and hasClickAction())->clickAccessible("Voltar aos ajustes")
+                exists(hasText("Voltar ao castelo") and hasClickAction())->clickAccessible("Voltar ao castelo")
                 else->throw AssertionError("Caminho de retorno ausente")
             }
         }
         compose.waitUntil(20000){exists(hasText("Treinamento") and hasClickAction())}
     }
-    private fun profileAccessible(){tabAccessible("Perfil");clickAccessible("Meu perfil")}
-    private fun simulatorAccessible(){clickAccessible("Configurações");clickAccessible("Área do responsável");clickAccessible("Simulador e calibração")}
+    private fun profileAccessible(){clickAccessible("Meu perfil");clickAccessible("Meu perfil")}
+    private fun simulatorAccessible(){clickAccessible("Ajustes");clickAccessible("Configurações");clickAccessible("Área do responsável");clickAccessible("Simulador e calibração")}
     private fun practiceSettingsAccessible(){clickAccessible("Treinamento");clickAccessible("Configurações de treino")}
     private fun missionsAccessible(){clickAccessible("Aventuras");clickAccessible("Missões e aventuras")}
     private fun selectAccessible(name:String, id:String, db:LocalDatabase){
@@ -221,8 +223,8 @@ class MainNavigationTest {
         val permission=android.Manifest.permission.CAMERA
         val denied=android.content.pm.PackageManager.PERMISSION_DENIED
         assertEquals("Clean emulator must not pregrant camera",denied,ctx.checkSelfPermission(permission))
-        compose.onNodeWithText("Mundo Magia BR").assertIsDisplayed()
-        clickAccessible("Efeitos e realidade aumentada")
+        compose.onNodeWithText("O castelo").assertIsDisplayed()
+        clickAccessible("Efeitos")
         clickAccessible("Realidade aumentada")
         clickAccessible("Cristais na sala")
         compose.waitUntil(20000){exists(hasText("Procurar cristais") and hasClickAction())}
@@ -528,7 +530,7 @@ class MainNavigationTest {
         val permission = android.Manifest.permission.CAMERA
         instrumentation.uiAutomation.grantRuntimePermission(activity.packageName, permission)
         assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, activity.checkSelfPermission(permission))
-        compose.onNodeWithText("Efeitos e realidade aumentada").performScrollTo().performClick()
+        compose.onNodeWithText("Efeitos").performScrollTo().performClick()
         compose.waitUntil(10000) { exists(hasText("Realidade aumentada") and hasClickAction()) }
         compose.onNode(hasText("Realidade aumentada") and hasClickAction()).performScrollTo().performClick()
         compose.waitUntil(10000) { exists(hasText("Escudo") and hasClickAction()) }
@@ -867,11 +869,11 @@ class MainNavigationTest {
                 .assertHasClickAction().assertIsOff().assertHeightIsAtLeast(48.dp)
             homeAccessible();simulatorAccessible()
             revealCurrent(hasTestTag("localSpellRecording-lumos") and hasText("Ouvir gravação individual de Lumos"),"Gravação Lumos").assertIsDisplayed().assertIsNotEnabled()
-            homeAccessible();clickAccessible("Configurações");clickAccessible("Área do responsável");clickAccessible("Backup e restauração")
+            homeAccessible();clickAccessible("Ajustes");clickAccessible("Configurações");clickAccessible("Área do responsável");clickAccessible("Backup e restauração")
             visible("Cópia dos perfis")
             clickAccessible("Trazer de volta")
             showText("Escolher o arquivo").assertHasClickAction().assertHeightIsAtLeast(48.dp)
-            tabAccessible("Livro de feitiços")
+            clickAccessible("Livro de feitiços")
             val search=compose.onNodeWithTag("catalogueSearch")
             val heading=hasClickAction()
             fun spellHeading(name:String)=compose.onNode(heading.and(hasText(name)))
@@ -935,6 +937,7 @@ class MainNavigationTest {
     @Test fun compactEmergencyStopRemainsReachableOnHomeAndSecurityScreen() {
         val stop="Parada de emergência"
         compose.onNodeWithContentDescription(stop).assertIsDisplayed().assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        tapCurrent("Ajustes")
         tapCurrent("Configurações")
         tapCurrent("Segurança e volume")
         compose.onNodeWithContentDescription(stop).assertIsDisplayed().assertHasClickAction().performClick()
@@ -943,7 +946,7 @@ class MainNavigationTest {
     }
 
     @Test fun homeBookShortcutBringsCatalogueIntoViewWithEmergencyStopAvailable() {
-        tab("Livro de feitiços")
+        tapCurrent("Livro de feitiços")
         compose.waitForIdle()
         val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
         compose.onNode(heading.and(hasText("Escolha um feitiço"))).assertIsDisplayed()
@@ -960,7 +963,7 @@ class MainNavigationTest {
             if(!runCatching{node.assertIsDisplayed();true}.getOrDefault(false))node.performScrollTo().assertIsDisplayed()
         }
 
-        assertHeading("Mundo Magia BR")
+        assertHeading("O castelo")
         openSchool()
         assertHeading(school)
         compose.onNodeWithText("Começar a simulação").performScrollTo().assertIsDisplayed().performClick()
@@ -972,7 +975,7 @@ class MainNavigationTest {
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         homeAccessible()
 
-        assertHeading("Mundo Magia BR")
+        assertHeading("O castelo")
         openSchool()
         compose.onNodeWithText("Calibrar simulador").assertIsNotEnabled()
         compose.onNodeWithText("Começar a simulação").performScrollTo().performClick()

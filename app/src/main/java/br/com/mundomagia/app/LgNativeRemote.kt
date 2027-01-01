@@ -56,42 +56,42 @@ object LgNativeRemote {
         val listener=object:WebSocketListener(){
             private var phase=0
             private fun finish(s:WebSocket){s.close(1000,null);latch.countDown()}
-            override fun onOpen(s:WebSocket,response:Response){
-                if(!dispatch{permitted()&&s.send(registration(key).toString())}){s.cancel();latch.countDown()}
+            override fun onOpen(webSocket:WebSocket,response:Response){
+                if(!dispatch{permitted()&&webSocket.send(registration(key).toString())}){webSocket.cancel();latch.countDown()}
             }
-            override fun onMessage(s:WebSocket,text:String){
-                if(!permitted()||text.length>65536){s.cancel();latch.countDown();return}
-                val m=runCatching{JSONObject(text)}.getOrNull()?:run{s.cancel();latch.countDown();return}
-                if(m.optString("type")=="error"){finish(s);return}
+            override fun onMessage(webSocket:WebSocket,text:String){
+                if(!permitted()||text.length>65536){webSocket.cancel();latch.countDown();return}
+                val m=runCatching{JSONObject(text)}.getOrNull()?:run{webSocket.cancel();latch.countDown();return}
+                if(m.optString("type")=="error"){finish(webSocket);return}
                 when(phase){
                     0->if(registrationAccepted(m,key)){
                         val registered=m.getJSONObject("payload").getString("client-key").toCharArray()
                         val saved=try{permitted()&&onRegistered(registered)}catch(_:Exception){false}finally{registered.fill('\u0000')}
-                        if(!saved||!permitted()){finish(s);return}
+                        if(!saved||!permitted()){finish(webSocket);return}
                         phase=1
                         val message=request("state_1","ssap://com.webos.service.tvpower/power/getPowerState").toString()
-                        if(!dispatch{permitted()&&s.send(message)})finish(s)
+                        if(!dispatch{permitted()&&webSocket.send(message)})finish(webSocket)
                     }
                     1->if(m.optString("id")=="state_1"){
-                        if(!activeResponse(m)){finish(s);return}
-                        if(!off){outcome.set(LgResult.ACTIVE_REPORTED);finish(s);return}
+                        if(!activeResponse(m)){finish(webSocket);return}
+                        if(!off){outcome.set(LgResult.ACTIVE_REPORTED);finish(webSocket);return}
                         val message=request("off_2","ssap://system/turnOff").toString()
                         val sent=dispatch{
                             if(!permitted())false else {
                                 phase=2;outcome.set(LgResult.OFF_REQUEST_UNCERTAIN)
-                                s.send(message)
+                                webSocket.send(message)
                             }
                         }
-                        if(!sent)finish(s)
+                        if(!sent)finish(webSocket)
                     }
                     2->if(m.optString("id")=="off_2"&&m.optString("type")=="response"){
                         if(m.optJSONObject("payload")?.optBoolean("returnValue")==true)outcome.set(LgResult.OFF_REQUEST_ACKNOWLEDGED)
-                        finish(s)
+                        finish(webSocket)
                     }
                 }
             }
-            override fun onFailure(s:WebSocket,t:Throwable,response:Response?){latch.countDown()}
-            override fun onClosed(s:WebSocket,code:Int,reason:String){latch.countDown()}
+            override fun onFailure(webSocket:WebSocket,t:Throwable,response:Response?){latch.countDown()}
+            override fun onClosed(webSocket:WebSocket,code:Int,reason:String){latch.countDown()}
         }
         try{
             if(!dispatch{

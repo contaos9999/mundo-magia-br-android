@@ -12,6 +12,7 @@ import tempfile
 import threading
 import secrets
 import time
+from contextlib import closing
 from pathlib import Path
 
 CHIP_REVISION = "06523c22640ceb8b89f9a11ff2325a4481a178a3"
@@ -142,7 +143,7 @@ class Controller:
             raise Rejected("Invalid request ID")
         p=private_path(storage,True)/"requests.sqlite"
         if p.exists():private_path(p)
-        with sqlite3.connect(p,timeout=5,isolation_level="IMMEDIATE") as db:
+        with closing(sqlite3.connect(p,timeout=5,isolation_level="IMMEDIATE")) as db, db:
             os.chmod(p,0o600)
             db.execute("CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY)")
             db.execute("BEGIN IMMEDIATE")

@@ -8,23 +8,29 @@ class HomeEndpointTest {
     for(url in listOf("http://192.168.1.10","https://example.com","https://127.0.0.1","https://192.168.1.10@evil.com","https://192.168.1.10/api","https://8.8.8.8","https://192.168.1.10?x=y"))assertNull(HomeEndpoint.parse(url,"light.sala"))
     assertNull(HomeEndpoint.parse("https://192.168.1.10","lock.porta"))
  }
+ /** copy() is private like the constructor. Even forced open, the constructor still checks the target. */
+ private inline fun <reified T:Any> forced(vararg values:Any):T=
+    try{T::class.java.declaredConstructors.single{it.parameterCount==values.size}.apply{isAccessible=true}.newInstance(*values) as T}
+    catch(e:java.lang.reflect.InvocationTargetException){throw e.targetException}
+ private inline fun <reified T:Any> copyIsPrivate(){
+    val copies=T::class.java.declaredMethods.filter{it.name.startsWith("copy")&&!it.isSynthetic}
+    assertTrue(copies.isNotEmpty()&&copies.all{java.lang.reflect.Modifier.isPrivate(it.modifiers)},T::class.java.name)
+ }
  @Test fun copiesCannotBypassValidatedNetworkTargets(){
-    val home=checkNotNull(HomeEndpoint.parse("https://192.168.1.10","light.sala"))
-    assertEquals("light.cozinha",home.copy(entity="light.cozinha").entity)
-    assertFailsWith<IllegalArgumentException>{home.copy(base="https://example.com")}
-    assertFailsWith<IllegalArgumentException>{home.copy(entity="lock.porta")}
-    val tv=checkNotNull(NativeTvEndpoint.parse(NativeTvBrand.LG_WEBOS,"192.168.1.10","a".repeat(64)))
-    assertEquals("192.168.1.11",tv.copy(ip="192.168.1.11").ip)
-    assertFailsWith<IllegalArgumentException>{tv.copy(ip="8.8.8.8")}
-    assertFailsWith<IllegalArgumentException>{tv.copy(fingerprint="invalid")}
-    val light=checkNotNull(LightTarget.parse(LightProvider.HOME_ASSISTANT,"https://192.168.1.10","light.sala"))
-    assertEquals("light.cozinha",light.copy(resource="light.cozinha").resource)
-    assertFailsWith<IllegalArgumentException>{light.copy(base="https://example.com")}
-    assertFailsWith<IllegalArgumentException>{light.copy(resource="media_player.tv")}
-    val diagnostic=checkNotNull(ResidentialDiagnosticEndpoint.parse("https://192.168.1.10","switch.plug"))
-    assertEquals("climate.room",diagnostic.copy(entity="climate.room").entity)
-    assertFailsWith<IllegalArgumentException>{diagnostic.copy(base="https://example.com")}
-    assertFailsWith<IllegalArgumentException>{diagnostic.copy(entity="lock.porta")}
+    copyIsPrivate<HomeEndpoint>();copyIsPrivate<NativeTvEndpoint>();copyIsPrivate<LightTarget>();copyIsPrivate<ResidentialDiagnosticEndpoint>()
+    val base="https://192.168.1.10";val print="a".repeat(64);val lg=NativeTvBrand.LG_WEBOS;val ha=LightProvider.HOME_ASSISTANT
+    assertEquals("light.cozinha",forced<HomeEndpoint>(base,"light.cozinha").entity)
+    assertFailsWith<IllegalArgumentException>{forced<HomeEndpoint>("https://example.com","light.sala")}
+    assertFailsWith<IllegalArgumentException>{forced<HomeEndpoint>(base,"lock.porta")}
+    assertEquals("192.168.1.11",forced<NativeTvEndpoint>(lg,"192.168.1.11",print).ip)
+    assertFailsWith<IllegalArgumentException>{forced<NativeTvEndpoint>(lg,"8.8.8.8",print)}
+    assertFailsWith<IllegalArgumentException>{forced<NativeTvEndpoint>(lg,"192.168.1.10","invalid")}
+    assertEquals("light.cozinha",forced<LightTarget>(ha,base,"light.cozinha").resource)
+    assertFailsWith<IllegalArgumentException>{forced<LightTarget>(ha,"https://example.com","light.sala")}
+    assertFailsWith<IllegalArgumentException>{forced<LightTarget>(ha,base,"media_player.tv")}
+    assertEquals("climate.room",forced<ResidentialDiagnosticEndpoint>(base,"climate.room").entity)
+    assertFailsWith<IllegalArgumentException>{forced<ResidentialDiagnosticEndpoint>("https://example.com","switch.plug")}
+    assertFailsWith<IllegalArgumentException>{forced<ResidentialDiagnosticEndpoint>(base,"lock.porta")}
  }
  @Test fun explicitAuthorizationAndReadback(){
     val ep=HomeEndpoint.parse("https://192.168.1.10","light.sala")!!
@@ -39,7 +45,7 @@ class HomeEndpointTest {
     assertEquals(0,writes)
     val grant=assertNotNull(authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,powerTarget,true,true))
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_OFF,authority,grant,fake).result)
-    assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep.copy(entity="light.outra"),HomeOperation.TURN_ON,authority,grant,fake).result)
+    assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(checkNotNull(HomeEndpoint.parse(ep.base,"light.outra")),HomeOperation.TURN_ON,authority,grant,fake).result)
     assertEquals(HomeResult.REQUESTED_UNCONFIRMED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,grant,fake).result)
     assertEquals(1,writes);assertEquals(1,reads)
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,grant,fake).result)

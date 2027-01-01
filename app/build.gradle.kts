@@ -8,20 +8,23 @@ val suppliedPinNative=providers.environmentVariable("MMB_PIN_NATIVE_DIR").orNull
 val pinNativeDir=suppliedPinNative?:layout.buildDirectory.dir("pin-native").get().asFile
 val pinBuilder=rootProject.file("scripts/build_pin_kdf.sh")
 val pinVerifier=rootProject.file("scripts/verify_pin_kdf.py")
+// Gradle 9 no longer runs commands through the project.
+interface BuildTools { @get:javax.inject.Inject val operations: ExecOperations }
+val tools=objects.newInstance<BuildTools>().operations
 val preparePinNative=tasks.register("preparePinNative"){
     inputs.files(pinBuilder,pinVerifier,rootProject.file("integrations/pin-kdf/pin_kdf.c"))
     if(suppliedPinNative==null){
         outputs.dir(pinNativeDir)
         doLast{
-            project.delete(pinNativeDir)
-            project.exec{workingDir(rootProject.projectDir);commandLine("bash",pinBuilder.absolutePath,pinNativeDir.absolutePath)}
+            pinNativeDir.deleteRecursively()
+            tools.exec{workingDir(rootProject.projectDir);commandLine("bash",pinBuilder.absolutePath,pinNativeDir.absolutePath)}
         }
     }
 }
 val verifyPinNative=tasks.register("verifyPinNative"){
     dependsOn(preparePinNative)
     doLast{
-        project.exec{workingDir(rootProject.projectDir);commandLine("python3",pinVerifier.absolutePath,pinNativeDir.absolutePath)}
+        tools.exec{workingDir(rootProject.projectDir);commandLine("python3",pinVerifier.absolutePath,pinNativeDir.absolutePath)}
     }
 }
 val homeSdkEnabled=providers.gradleProperty("mmbHomeSdkRepo").isPresent
@@ -137,10 +140,10 @@ val stripPhoneNative=if(phoneAbi!=null&&matterSdkDir!=null)tasks.register("strip
     inputs.dir(source);inputs.property("tool",stripTool);outputs.dir(phoneNativeDir)
     doLast{
         val out=phoneNativeDir.get().asFile
-        project.delete(out)
+        out.deleteRecursively()
         val target=out.resolve(phoneAbi).apply{mkdirs()}
         for(name in listOf("libCHIPController.so","libc++_shared.so")){
-            project.exec{commandLine(stripTool,"--strip-unneeded","-o",target.resolve(name).absolutePath,source.resolve(name).absolutePath)}
+            tools.exec{commandLine(stripTool,"--strip-unneeded","-o",target.resolve(name).absolutePath,source.resolve(name).absolutePath)}
             check(target.resolve(name).length() in 1L until source.resolve(name).length()){"Native library was not reduced: "+name}
         }
     }
@@ -215,7 +218,11 @@ androidComponents {
 }
 tasks.matching { it.name=="preBuild" || it.name.matches(Regex("merge.*JniLibFolders")) ||
     it.name.matches(Regex("process.*JavaRes")) }.configureEach{dependsOn(verifyPinNative);stripPhoneNative?.let{dependsOn(it)}}
-kotlin { jvmToolchain(17) }
+kotlin {
+    jvmToolchain(17)
+    // The required checks turn it on, so a new warning stops there instead of piling up.
+    compilerOptions.allWarningsAsErrors.set(providers.gradleProperty("mmbWarningsAsErrors").map{it.toBoolean()}.orElse(false))
+}
 dependencies {
     implementation("com.google.guava:guava:33.8.0-android")
     implementation(project(":core:domain"))

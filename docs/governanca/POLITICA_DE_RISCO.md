@@ -39,7 +39,7 @@ Restaurar os checks `build`, `android-instrumented (31)` e `android-instrumented
 
 - No CI, o Gradle baixa primeiro do espelho do Maven Central mantido pelo Google (`scripts/maven-mirror.init.gradle`); os repositórios do projeto ficam como reserva.
 - Cada dependência é conferida por SHA-256 em `gradle/verification-metadata.xml`. As impressões digitais registram o que foi baixado em 26/12/2026; não são uma auditoria das bibliotecas.
-- Ao atualizar uma dependência, atualizar o arquivo no mesmo pull request: `gradle --write-verification-metadata sha256 <tarefas do gate>`.
+- Ao atualizar uma dependência, atualizar o arquivo no mesmo pull request: `gradle --write-verification-metadata sha256 <tarefas do gate>`. Em seguida, rodar `python3 scripts/complete_dependency_checksums.py`: ele completa as fichas de versões intermediárias, que o Gradle só lê em algumas ordens de consulta.
 - O arquivo foi gerado em Linux. Compilar em outro sistema pode pedir entradas adicionais.
 
 

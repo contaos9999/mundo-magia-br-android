@@ -124,7 +124,7 @@ def native_recipe(raw):
         elif title in (NATIVE_GATE, "Verify and reuse unchanged Linux native laboratory evidence",
                        "Publish sanitized native Matter observations"):
             continue
-        elif block[0] == "      - uses: actions/checkout@v4":
+        elif block[0] in ("      - uses: actions/checkout@v4", "      - uses: actions/checkout@v5"):
             continue
         else:
             raise ValueError("Unknown Linux material step")
@@ -217,9 +217,10 @@ def source_upload(get, run, job, name, identifier, size):
                             run["head_sha"], REPO_ID)
     return data, {"id": identifier, "digest": digest}
 
-def native_upload(job, log, name, step_name="Publish sanitized native Matter observations"):
+def native_upload(job, log, name, *step_names):
+    step_names = step_names or ("Publish sanitized native Matter observations",)
     windows = [(time(s["started_at"]), time(s["completed_at"]) + timedelta(seconds=1))
-               for s in job["steps"] if s["name"] == step_name
+               for s in job["steps"] if s["name"] in step_names
                and s["conclusion"] == "success"]
     pattern = re.compile(r"(\S+) Artifact " + re.escape(name) +
                          r" has been successfully uploaded! Final size is (\d+) bytes\. Artifact ID is (\d+)")
@@ -250,7 +251,7 @@ def original(get, run, job, ctx, workflow, key, destination):
             extract(data, destination / name)
         if key == "build":
             name = "unsigned-release-provenance"
-            identifier, size = native_upload(job, log, name, "Run actions/upload-artifact@v4")
+            identifier, size = native_upload(job, log, name, "Run actions/upload-artifact@v4", "Run actions/upload-artifact@v6")
             data, records[name] = source_upload(get, run, job, name, identifier, size)
             extract(data, destination / name)
             release = destination / name / "unsigned-release-provenance.txt"

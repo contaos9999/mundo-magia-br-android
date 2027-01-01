@@ -1,6 +1,7 @@
 package br.com.mundomagia.domain
 
 /** Read-only endpoint. Never convertible to a HomeEndpoint with write capability. */
+@ConsistentCopyVisibility
 data class ResidentialDiagnosticEndpoint private constructor(val base:String,val entity:String){
     init {
         require(HomeEndpoint.parse(base,"light.probe")?.base==base)

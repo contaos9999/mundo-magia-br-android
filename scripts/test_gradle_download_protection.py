@@ -30,6 +30,14 @@ class GradleDownloadProtection(unittest.TestCase):
         text = (ROOT / "scripts/run_gradle_checked.sh").read_text()
         self.assertIsNone(re.search(r"\d+\.\d+\.\d+", text))
 
+    def test_every_workflow_builds_with_the_same_gradle(self):
+        """A workflow that seldom runs must not be left behind on an old version."""
+        found = {}
+        for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+            for version in re.findall(r"gradle-version: *'?([0-9.]+)", path.read_text(encoding="utf-8")):
+                found.setdefault(version, set()).add(path.name)
+        self.assertEqual(1, len(found), found)
+
 
 if __name__ == "__main__":
     unittest.main()

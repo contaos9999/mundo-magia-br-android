@@ -116,14 +116,14 @@ class LocalBackupTest {
                 assertTrue(to.dao().allPracticePreferences().isEmpty())
             }
             val mutations:List<(org.json.JSONObject)->Unit> = listOf(
-                {it.put("schema","7");Unit},
-                {it.getJSONArray("profiles").getJSONObject(0).put("nickname",42);Unit},
-                {it.getJSONArray("profiles").getJSONObject(0).put("token","unexpected");Unit},
-                {it.getJSONArray("attempts").getJSONObject(0).put("accepted","true");Unit},
-                {it.getJSONArray("attempts").getJSONObject(0).put("createdAt",1.5);Unit},
-                {it.getJSONArray("favorites").getJSONObject(0).put("spellId",org.json.JSONObject.NULL);Unit},
-                {it.getJSONArray("practicePreferences").getJSONObject(0).put("version","2");Unit},
-                {it.getJSONArray("practicePreferences").getJSONObject(0).put("sound","false");Unit}
+                {it.put("schema","7")},
+                {it.getJSONArray("profiles").getJSONObject(0).put("nickname",42)},
+                {it.getJSONArray("profiles").getJSONObject(0).put("token","unexpected")},
+                {it.getJSONArray("attempts").getJSONObject(0).put("accepted","true")},
+                {it.getJSONArray("attempts").getJSONObject(0).put("createdAt",1.5)},
+                {it.getJSONArray("favorites").getJSONObject(0).put("spellId",org.json.JSONObject.NULL)},
+                {it.getJSONArray("practicePreferences").getJSONObject(0).put("version","2")},
+                {it.getJSONArray("practicePreferences").getJSONObject(0).put("sound","false")}
             )
             // Reject malformed authenticated payloads in an empty database too, so
             // a later primary-key collision cannot mask schema-validation defects.

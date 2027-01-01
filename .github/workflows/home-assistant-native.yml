@@ -25,17 +25,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - name: Restore exact F06 instrumented dependency cache
         id: shared-deps
         if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -53,7 +53,7 @@ jobs:
       - name: Restore completed exact cache
         id: published-deps
         if: ${{ ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true') || ((github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) && steps.shared-deps.outputs.cache-hit != 'true') }}
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/.gradle/caches/modules-2
@@ -67,9 +67,9 @@ jobs:
       - name: Require offline resolution for F06 HA
         if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
         run: echo 'MMB_GRADLE_OFFLINE=true' >> "$GITHUB_ENV"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.13'
+          gradle-version: '8.14.4'
           cache-disabled: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) || (github.repository == 'contaos9999/mundo-magia-br-android' && github.event_name == 'pull_request' && github.event.pull_request.number == 23 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase03-transport' && github.event.pull_request.base.ref == 'feat/mmbr-gesture-first' && github.event.pull_request.base.sha == '468bc84edfe58e5afc7982a8a919fe921599886a' && github.event.pull_request.head.sha != '' && !contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
@@ -94,7 +94,7 @@ jobs:
           script: bash scripts/run_homeassistant_lab.sh
       - name: Preserve main HA evidence before the dedicated schedule laboratory
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: home-assistant-android-evidence
           path: |
@@ -113,7 +113,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: bash scripts/run_homeassistant_lab.sh --residential-safety-only
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: ${{ always() && steps.schedule-lab.outcome != 'skipped' && steps.schedule-lab.outcome != '' }}
         with:
           name: home-assistant-schedule-evidence

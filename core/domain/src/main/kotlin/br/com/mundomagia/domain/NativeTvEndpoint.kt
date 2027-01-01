@@ -1,5 +1,6 @@
 package br.com.mundomagia.domain
 enum class NativeTvBrand(val port:Int){SAMSUNG(8002),LG_WEBOS(3001),ANDROID_TV(6467)}
+@ConsistentCopyVisibility
 data class NativeTvEndpoint private constructor(val brand:NativeTvBrand,val ip:String,val fingerprint:String){
     init {
         require(HomeEndpoint.parse("https://"+ip+":"+brand.port,"light.probe")?.base=="https://"+ip+":"+brand.port)

@@ -33,15 +33,15 @@ class ScreenTransactionTest {
 
     @Test fun aPauseInsideTheTransactionComesBackToItsOwnThread() {
         val rows = List(6) { row() }
-        val threads = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
+        val threads = java.util.Collections.synchronizedSet(mutableSetOf<Thread>())
         compose.setContent {
             var done by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 db.withTransaction {
                     for (row in rows) {
-                        threads += Thread.currentThread().id
+                        threads += Thread.currentThread()
                         withContext(Dispatchers.IO) { delay(20) }
-                        threads += Thread.currentThread().id
+                        threads += Thread.currentThread()
                         db.withTransaction { db.dao().createProfile(row) }
                     }
                 }

@@ -76,13 +76,13 @@ internal fun RestorationNavigation(
             onBook,
         ),
         RestorationNavItem(
-            "Multiplayer",
+            "Duelos",
             "multiplayer",
             selected == "Multiplayer",
             onMultiplayer,
         ),
         RestorationNavItem(
-            "Dispositivos",
+            "Varinha",
             "devices",
             selected == "Varinha e caixa",
             onDevices,

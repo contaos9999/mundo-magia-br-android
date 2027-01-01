@@ -2,6 +2,7 @@ package br.com.mundomagia.domain
 
 import java.net.URI
 
+@ConsistentCopyVisibility
 data class HomeEndpoint private constructor(val base:String,val entity:String) {
     init { require(normalized(base,entity)==(base to entity)) }
     val domain get()=entity.substringBefore('.')

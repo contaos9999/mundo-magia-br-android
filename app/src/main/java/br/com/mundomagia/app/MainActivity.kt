@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
 import br.com.mundomagia.domain.*
 import java.util.UUID
 import android.os.Build
@@ -35,7 +36,10 @@ private enum class MagicSection(val title: String) {
     VISUAL("Efeitos e realidade aumentada"),
     SETTINGS("Configurações e diagnóstico"),
     ABOUT("Sobre o criador"),
+    TOWER("Ajustes"),
 }
+
+private val towerSections = setOf(MagicSection.SETTINGS, MagicSection.TV, MagicSection.ABOUT)
 
 class MainActivity: androidx.fragment.app.FragmentActivity() {
     private lateinit var lab: BleLab
@@ -43,14 +47,19 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
     private val protectedSessions=ProtectedSessionAuthority(SystemClock::elapsedRealtime)
     private lateinit var speech:LocalSpeechLab
     private lateinit var audioLimit:AudioLimit
+    private lateinit var castleSound:CastleSound
+    private lateinit var castleSoundChoice:CastleSoundChoice
+    private var onScreen by mutableStateOf(false)
+    /** "Parar tudo" also silences the castle, until the next door is crossed. */
+    private var castleQuiet by mutableStateOf(false)
     private var nativeHome:NativeHomeLightAccess?=null
     private val policy=SessionPolicy()
     private val fake=SimulatedWand()
     private lateinit var preferenceStore: LocalPreferencesStore
     private var preferences by mutableStateOf(LocalPreferences())
     private var preferencesReady by mutableStateOf(false)
-    private var audioProfileId:String?=null
-    private var audioProfilePreferences:ProfilePracticePreferences?=null
+    private var audioProfileId by mutableStateOf<String?>(null)
+    private var audioProfilePreferences by mutableStateOf<ProfilePracticePreferences?>(null)
     private var audioProfileJob:kotlinx.coroutines.Job?=null
     private var audioProfileReadContext:SecurityContext?=null
     private fun featurePolicy()=protectedSessions.settingsPolicy(if(preferencesReady)PreferencesSchema.VERSION else null,preferences.takeIf{preferencesReady})
@@ -83,7 +92,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
             listOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT).any(::shouldShowRequestPermissionRationale))
     }
     override fun onCreate(savedInstanceState: Bundle?){
-        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);audioLimit=AudioLimit(this);preferenceStore=LocalPreferencesStore(this)
+        super.onCreate(savedInstanceState);lab=BleLab(this,protectedSessions);speech=LocalSpeechLab(this,protectedSessions,visualHostAvailable=true);audioLimit=AudioLimit(this);castleSound=CastleSound(this){audioLimit.percent()};castleSoundChoice=CastleSoundChoice(this);preferenceStore=LocalPreferencesStore(this)
         nativeHome=try{createNativeHomeLightAccess(this)}catch(_:Exception){null}
         lifecycleScope.launch { try { preferences=preferenceStore.read();preferencesReady=true;refreshAudioPolicy();preferenceStatus="" } catch(e:CancellationException){throw e} catch(_:Exception){preferenceStatus="Preferências incompatíveis ou indisponíveis; dados preservados"} }
         val selectionStore=ActiveProfileSelection(this)
@@ -153,6 +162,11 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
 
             var featureId by rememberSaveable { mutableStateOf<String?>(null) }
             var returnToBook by rememberSaveable { mutableStateOf(false) }
+            var returnToDuels by rememberSaveable { mutableStateOf(false) }
+            var gatePassed by remember { mutableStateOf(CastleGate.passed) }
+            var crossing by remember { mutableIntStateOf(0) }
+            var lastDoor by remember { mutableStateOf<Offset?>(null) }
+            var castleSoundOn by remember { mutableStateOf(castleSoundChoice.on()) }
             var trainMovement by rememberSaveable { mutableStateOf<String?>(null) }
             var tvAddress by rememberSaveable { mutableStateOf("") }
             val bookStateHolder=rememberSaveableStateHolder()
@@ -161,6 +175,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 stopAll()
                 featureId = null
                 returnToBook = false
+                returnToDuels = false
                 schoolDestination = destination
                 restorationNavDestination = destination
                 mediaSpellFilter = null
@@ -181,6 +196,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         featureId = "missions"
                     }
                     returnToBook -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
+                    returnToDuels -> open(MagicSection.MULTIPLAYER)
                     featureId != null -> {
                         stopAll()
                         featureId = if (guardianFeatures.any { it.id == featureId }) "guardian" else null
@@ -188,12 +204,69 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         pendingReport = null
                         pendingReportUri = null
                     }
+                    section in towerSections -> open(MagicSection.TOWER)
                     else -> open(null)
                 }
             }
+            /** Every door of the castle, of the duel hall and of the tower. */
+            fun cross(door: CastleDoor) {
+                castleQuiet = false
+                crossing++
+                if (section == null) lastDoor = door.door
+                when (door.id) {
+                    "BOOK" -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
+                    "TRAINING" -> open(MagicSection.SCHOOL, SchoolDestination.TRAINING)
+                    "ADVENTURES" -> open(MagicSection.SCHOOL, SchoolDestination.ADVENTURES)
+                    "training_duel" -> { open(MagicSection.SCHOOL, SchoolDestination.TRAINING); featureId = door.id; returnToDuels = true }
+                    "arena", "lan", "private_room" -> openFeature(door.id)
+                    else -> open(MagicSection.valueOf(door.id))
+                }
+            }
+            val place = when {
+                section == null -> null
+                section == MagicSection.TOWER || section == MagicSection.MULTIPLAYER && featureId == null -> section
+                else -> null
+            }
+            val inPlace = section == null || place != null
+            // The whole app has a soundtrack: in front in the castle and its halls, behind in the rooms.
+            val ambience = when {
+                !onScreen || castleQuiet || !castleSoundOn || !preferencesReady || !effectiveAudioAllowed() -> null
+                else -> when (section) {
+                    null -> CastleAmbience.CASTLE
+                    MagicSection.MULTIPLAYER -> if (inPlace) CastleAmbience.DUELS else CastleAmbience.DUEL_ROOM
+                    MagicSection.TOWER -> CastleAmbience.TOWER
+                    MagicSection.SETTINGS, MagicSection.TV -> CastleAmbience.SETTINGS
+                    MagicSection.ABOUT -> CastleAmbience.CREATOR
+                    MagicSection.WAND -> CastleAmbience.TRAINING
+                    MagicSection.HOME -> CastleAmbience.HOME
+                    MagicSection.VISUAL -> CastleAmbience.EFFECTS
+                    MagicSection.ADVENTURE_SCENES -> CastleAmbience.ADVENTURES
+                    MagicSection.SCHOOL -> when (restorationNavDestination) {
+                        SchoolDestination.BOOK -> CastleAmbience.BOOK
+                        SchoolDestination.TRAINING -> if (returnToDuels) CastleAmbience.DUEL_ROOM else CastleAmbience.TRAINING
+                        SchoolDestination.ADVENTURES -> CastleAmbience.ADVENTURES
+                        null -> CastleAmbience.PROFILE
+                    }
+                }
+            }
+            val presence = when {
+                speech.speaking -> CastlePresence.UNDER_VOICE
+                inPlace -> CastlePresence.FRONT
+                else -> CastlePresence.BEHIND
+            }
+            LaunchedEffect(ambience, presence) { castleSound.ambience(ambience, presence) }
+            fun castleEffect(effect: CastleEffect) {
+                if (castleSoundOn && preferencesReady && effectiveAudioAllowed() && !speech.speaking) castleSound.play(effect)
+            }
 
             BackHandler(enabled = section != null) { goBack() }
-            if(!selectionReady) {
+            if(!gatePassed && section == null) {
+                MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
+                    CastleArrival(featurePolicy().motion, onGate = { castleEffect(CastleEffect.GATE) }) {
+                        if (!gatePassed) { CastleGate.passed = true; gatePassed = true; crossing++ }
+                    }
+                }
+            } else if(!selectionReady) {
                 MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                     Surface(Modifier.fillMaxSize()) {
                         Column(Modifier.safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -212,34 +285,59 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         stop={if(speech.speaking&&!speech.gestureConfirmationBusy)speech.stop()},
                         speaking={speech.speaking})}
                     CompositionLocalProvider(LocalMagicVoice provides voice, LocalDeviceOwner provides deviceOwner) {
-                    Column(
-                        Modifier
-                            .privateStarBackground()
-                            .safeDrawingPadding()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        val current = section
-                        if (current == null) {
-                            MagicHomeHeader(::emergencyStop)
-                        } else {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(Modifier.weight(1f)) {
-                                    OutlinedButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
-                                        Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; featureId != null -> "Voltar ao menu"; else -> "Voltar ao início" })
-                                    }
-                                }
-                                AccessibleEmergencyStop(::emergencyStop)
-                            }
-                        }
+                    val notices: @Composable () -> Unit = {
                         emergencyStatus?.let { message ->
                             val displayedRevision=emergencyStatusNotice.revision
                             NoticeText(message,revision=displayedRevision,critical=true,onAcknowledged={if(emergencyStatusNotice.revision==displayedRevision)emergencyStatus=null})
                         }
                         OpenCasterAutomaticFeedback(speech.optionalVisualCue, protectedSessions, featurePolicy().motion,
                             speech::dismissOptionalVisual, ::emergencyStop)
+                    }
+                    Box(Modifier.fillMaxSize()) {
+                    if (inPlace) {
+                        val motion = featurePolicy().motion
+                        val hall = section == MagicSection.MULTIPLAYER
+                        key(section) {
+                            CastlePlace(
+                                picture = when { section == null -> R.drawable.castle_menu; hall -> R.drawable.castle_duels; else -> R.drawable.castle_tower },
+                                motion = motion, from = lastDoor.takeIf { section == null },
+                                onDoor = ::cross, onStart = { castleEffect(CastleEffect.DOOR) },
+                                life = { phase -> when { section == null -> castleLife(phase); hall -> hallLife(phase); else -> towerLife(phase) } },
+                            ) { enter ->
+                                val top: @Composable () -> Unit = {
+                                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                                        if (section == null) CastleSoundButton(castleSoundOn, preferencesReady && effectiveAudioAllowed()) { castleSoundOn = it; castleQuiet = false; castleSoundChoice.save(it) }
+                                        else OutlinedButton(onClick = { onBackPressedDispatcher.onBackPressed() }) { Text("Voltar ao castelo") }
+                                        AccessibleEmergencyStop(::emergencyStop)
+                                    }
+                                    notices()
+                                }
+                                when {
+                                    section == null -> CastleMenu(top, enter)
+                                    hall -> CastleRoomMenu("Clube de Duelos", "Com quem você quer duelar?", duelDoors(roomServer), top, enter)
+                                    else -> CastleRoomMenu("Ajustes", "A torre onde tudo se acerta.", towerDoors, top, enter)
+                                }
+                            }
+                        }
+                    } else Column(
+                        Modifier
+                            .privateStarBackground()
+                            .safeDrawingPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        val current = section
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                OutlinedButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
+                                    Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; returnToDuels -> "Voltar aos duelos"; featureId != null -> "Voltar ao menu"; current in towerSections -> "Voltar aos ajustes"; else -> "Voltar ao castelo" })
+                                }
+                            }
+                            AccessibleEmergencyStop(::emergencyStop)
+                        }
+                        notices()
                         val category = when (current) {
                             MagicSection.SCHOOL -> when (restorationNavDestination) {
                                 SchoolDestination.TRAINING -> "training"
@@ -251,11 +349,10 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         }
                         val subFeatures = visibleSubFeatures(category, roomServer)
                         val selectedFeature = (subFeatures + if (current == MagicSection.SETTINGS) guardianFeatures else emptyList()).firstOrNull { it.id == featureId }
-                        if (current == null) Spacer(Modifier.height(12.dp))
                         val page: @Composable () -> Unit = {
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
-                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f), cinematicActive = speech.optionalVisualCue != null) {
+                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f).pageArrival(Triple(current, restorationNavDestination, featureId), featurePolicy().motion), cinematicActive = speech.optionalVisualCue != null) {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -283,16 +380,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                         featureId !in setOf("my_profile", "companion", "personal_spells")
                                 ) {
                                 when (current) {
-                                    null -> {
-                                        RestorationFeatureGrid(restorationHomeFeatures) { id ->
-                                            when (id) {
-                                                "BOOK" -> open(MagicSection.SCHOOL, SchoolDestination.BOOK)
-                                                "TRAINING" -> open(MagicSection.SCHOOL, SchoolDestination.TRAINING)
-                                                "ADVENTURES" -> open(MagicSection.SCHOOL, SchoolDestination.ADVENTURES)
-                                                else -> MagicSection.entries.firstOrNull { it.name == id }?.let { open(it) }
-                                            }
-                                        }
-                                    }
+                                    null, MagicSection.TOWER -> Unit
                                     MagicSection.ABOUT -> AboutCreatorScreen(featurePolicy().motion)
                                     MagicSection.WAND -> {
                                         if (featureId == "wand_control") DevicesPanel(lab, stopEpoch, speech) {
@@ -474,6 +562,8 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                             },
                         )
                     }
+                    CastleDoorLight(crossing, featurePolicy().motion)
+                    }
                     }
                     }
                 }
@@ -566,6 +656,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
         }
     }
     private fun emergencyStop() {
+        castleQuiet=true;runCatching{castleSound.stop()}
         pendingReport=null;pendingReportUri=null
         val stopped=EmergencyStopCoordinator.stop(protectedSessions,LightingScheduleVault(this)){epoch->
             // The wand goes first: nothing else may delay it.
@@ -603,7 +694,8 @@ AccessibleSectionTitle("Simulador isolado",large=true)
     }
     /** Read-only virtual evidence of acquisition ownership, not a hardware energy measurement. */
     internal fun essentialAcquisitionIdle()=lab.acquisitionIdle()&&speech.acquisitionIdle()
-    override fun onStart(){super.onStart();lab.onForeground()}
-    override fun onStop(){stopAll();lab.onBackground();super.onStop()}
-    override fun onDestroy(){lab.disconnect(WandEventCause.CLOSED);speech.close();super.onDestroy()}
+    internal fun castleSounding()=!castleSound.idle
+    override fun onStart(){super.onStart();onScreen=true;lab.onForeground()}
+    override fun onStop(){onScreen=false;castleSound.stop();stopAll();lab.onBackground();super.onStop()}
+    override fun onDestroy(){lab.disconnect(WandEventCause.CLOSED);speech.close();castleSound.stop();super.onDestroy()}
 }

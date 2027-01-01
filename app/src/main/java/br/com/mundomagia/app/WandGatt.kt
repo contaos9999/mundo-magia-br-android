@@ -75,11 +75,11 @@ internal class AndroidWandDialer(private val context: Context) : WandDialer {
         override fun onDescriptorWrite(g: BluetoothGatt, d: BluetoothGattDescriptor, status: Int) { tell { caster.onDescriptor(g, d, status) } }
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) { tell { caster.onWrite(g, c, status) } }
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) { val p = value.copyOf(); tell { caster.onRead(g, c, p, status) } }
-        @Suppress("DEPRECATION") override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+        @Deprecated("Android before 13") @Suppress("DEPRECATION") override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
             if (Build.VERSION.SDK_INT < 33) { val p = c.value?.copyOf() ?: byteArrayOf(); tell { caster.onRead(g, c, p, status) } }
         }
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) = notification(g, c, value)
-        @Suppress("DEPRECATION") override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
+        @Deprecated("Android before 13") @Suppress("DEPRECATION") override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
             if (Build.VERSION.SDK_INT < 33) notification(g, c, c.value ?: byteArrayOf())
         }
 

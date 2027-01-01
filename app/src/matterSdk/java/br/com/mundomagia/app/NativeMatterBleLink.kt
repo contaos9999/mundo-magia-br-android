@@ -132,9 +132,11 @@ internal class NativeMatterBleLink private constructor(
                     if(!live(g)||status!=BluetoothGatt.GATT_SUCCESS||mtu<23||!phase.compareAndSet(2,3)){fail();return}
                     ready.complete(true)
                 }
+                @Deprecated("Android before 13; the wrapped callback still needs it") @Suppress("DEPRECATION")
                 override fun onCharacteristicChanged(g:BluetoothGatt,c:BluetoothGattCharacteristic){
                     if(attached.get()&&live(g))forward{wrapped.onCharacteristicChanged(g,c)}
                 }
+                @Deprecated("Android before 13; the wrapped callback still needs it") @Suppress("DEPRECATION")
                 override fun onCharacteristicRead(g:BluetoothGatt,c:BluetoothGattCharacteristic,status:Int){
                     if(attached.get()&&live(g))forward{wrapped.onCharacteristicRead(g,c,status)}
                 }
@@ -144,6 +146,7 @@ internal class NativeMatterBleLink private constructor(
                 override fun onDescriptorWrite(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){
                     if(attached.get()&&live(g))forward{wrapped.onDescriptorWrite(g,d,status)}
                 }
+                @Deprecated("Android before 13; the wrapped callback still needs it") @Suppress("DEPRECATION")
                 override fun onDescriptorRead(g:BluetoothGatt,d:BluetoothGattDescriptor,status:Int){
                     if(attached.get()&&live(g))forward{wrapped.onDescriptorRead(g,d,status)}
                 }

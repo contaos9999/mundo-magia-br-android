@@ -96,11 +96,11 @@ internal fun restorationHousePainter(
                     moveTo(w * .12f, h * .08f)
                     lineTo(w * .88f, h * .08f)
                     lineTo(w * .84f, h * .60f)
-                    quadraticBezierTo(
+                    quadraticTo(
                         w * .80f, h * .80f,
                         w * .50f, h * .94f
                     )
-                    quadraticBezierTo(
+                    quadraticTo(
                         w * .20f, h * .80f,
                         w * .16f, h * .60f
                     )
