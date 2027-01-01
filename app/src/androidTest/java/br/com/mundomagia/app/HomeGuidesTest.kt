@@ -85,15 +85,12 @@ class HomeGuidesTest {
         val back = "Escolher outra lâmpada"
         wait(hasText("Qual lâmpada você tem?"))
         tap(hasText("Está no Google Home")); wait(hasText("Este aplicativo veio sem o Google Home.")); journey.click(back)
-        tap(hasText("É nova, na caixa")); wait(hasText("Juntar a lâmpada"))
-        // Nothing starts before the adult's consent.
-        compose.onNode(hasText("Juntar a lâmpada") and hasClickAction()).assertIsNotEnabled()
-        journey.click(back)
-        tap(hasText("É Philips Hue")); journey.click("Ir para Cenas mágicas"); assertTrue(asked); journey.click(back)
-        for (name in listOf("Home Assistant", "Controlador Matter", "Matter neste celular")) {
+        tap(hasText("É nova, na caixa")); wait(hasText("Ler o código da lâmpada")); journey.click(back)
+        tap(hasText("Está no Home Assistant")); wait(hasText("Procurar minha casa")); journey.click(back)
+        for (name in listOf("É Philips Hue", "Controlador Matter", "Matter neste celular")) {
             tap(hasText("É de outro jeito", substring = false) or hasText(name))
             if (exists(hasText("Como ela está ligada?"))) tap(hasText(name))
-            wait(hasText(back)); journey.click(back)
+            wait(hasText(back)); if (name == "É Philips Hue") { journey.click("Ir para Cenas mágicas"); assertTrue(asked) }; journey.click(back)
             wait(hasText("Como ela está ligada?"))
         }
     }

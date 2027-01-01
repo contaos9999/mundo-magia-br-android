@@ -11,6 +11,7 @@
 | Clube de Duelos | Duelo de treinamento, Arena local, Duelo em rede e Sala privada (esta só aparece quando um adulto já configurou o servidor da família). | `duelDoors` |
 | Ajustes | Configurações, Televisões e Sobre. | `towerDoors` |
 | Televisões | "Procurar minha TV", escolher e aceitar na própria TV. Depois ela fica guardada com dois botões grandes, Ligar e Desligar. A identidade da TV é guardada no primeiro encontro; se mudar, o aplicativo para e avisa. | `TvHomePanel.kt`, `TvKeeper.kt`, `TvBook.kt` |
+| Iluminação | Google Home em um botão, lâmpada nova lendo o código da caixa e Home Assistant com a chave colada uma vez. Depois cada lâmpada é um toque, com "Tem certeza?". | `LampPanel.kt`, `HouseLamps.kt`, `NativeHomeLightPanel.kt` |
 | Aventuras | Dezesseis histórias em tela cheia, cada uma no próprio lugar. Dois caminhos, a magia certa muda a cena e dois finais. A Aurora vai junto em todas. | `AdditionalAdventurePanel.kt`, `StoryTheater.kt`, textos em `AdventureBook.kt` |
 | Missão do dia | Uma carta por dia no castelo: aventura, treino, duelo ou aula. Perder um dia não tira nada. | `MissionPage.kt`, regra em `DailyMission.kt`, registro em `HouseJourney.kt` |
 | Pontos da casa | A ampulheta do salão enche com pedras da cor da casa e soma os perfis da mesma casa neste aparelho. | `HouseGlass.kt`, regra em `HousePoints.kt` |
@@ -23,6 +24,7 @@
 - **Menos movimento:** sem filme, sem aproximação e com a cena parada. As portas abrem na hora, a casa aparece sem animação e o duelo mostra direto o resultado de cada jogada.
 - **Parar tudo:** está em todas as telas depois da chegada e também cala o castelo, até a próxima porta.
 - **Primeiro encontro com a TV:** faça no Wi-Fi da sua casa. É nessa hora que o aplicativo aprende quem é a TV.
+- **Chave da casa:** fica cifrada no celular, só para as lâmpadas escolhidas, e só vai para um endereço com cadeado (https). Guardar ou apagar a chave pede a digital ou o bloqueio do celular; acender uma lâmpada, não.
 - **Cores da casa:** a casa do perfil ativo ilumina o alto das páginas e a moldura dos títulos. Trocar de perfil ou de casa troca as cores.
 - **Cerimônia:** se as três respostas forem de casas diferentes, vale a última. Nenhuma casa é favorecida (há um teste para isso).
 - **Pontos:** são contados do que já está salvo, sem placar separado. Cada conquista vale uma vez; repetir tem limite por dia (10 treinos, 3 duelos). Ninguém perde pontos. Só finais e missões têm registro próprio (`house_deeds`), que entra na cópia de segurança.

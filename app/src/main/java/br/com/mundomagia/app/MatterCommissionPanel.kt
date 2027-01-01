@@ -4,9 +4,13 @@ import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -15,7 +19,8 @@ import com.google.android.gms.home.matter.Matter
 import com.google.android.gms.home.matter.commissioning.CommissioningRequest
 import kotlinx.coroutines.*
 
-@Composable fun MatterCommissionPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority){
+@Composable fun MatterCommissionPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,onJoined:()->Unit={}){
+    var joined by remember{mutableStateOf(false)}
     val context=LocalContext.current
     val owner=LocalLifecycleOwner.current
     val device=LocalDeviceOwner.current
@@ -23,18 +28,19 @@ import kotlinx.coroutines.*
     var grant by remember{mutableStateOf<ProtectedSessionAuthority.Grant?>(null)}
     var security by remember{mutableStateOf<SecurityContext?>(null)}
     var busy by remember{mutableStateOf(false)}
-    var consent by remember{mutableStateOf(false)};var external by remember{mutableStateOf(false)}
+    var external by remember{mutableStateOf(false)}
     var sessionEpoch by remember{mutableStateOf<Int?>(null)}
     fun cancel(){val old=grant;grant=null;security=null;sessionEpoch=null;authority.revoke(old)}
     val statusNotice=remember{NoticeState("Nenhuma lâmpada juntada ainda.") };var status by statusNotice
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()){result->
         external=false;busy=false;cancel()
-        status=if(result.resultCode==Activity.RESULT_OK)"O celular guardou a lâmpada. Para acender por aqui, ela precisa aparecer também no Google Home."
+        joined=result.resultCode==Activity.RESULT_OK
+        status=if(result.resultCode==Activity.RESULT_OK)"O celular guardou a lâmpada!"
         else "A lâmpada não foi guardada. Você pode tentar de novo."
     }
-    LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch&&!external){cancel();busy=false;consent=false;}}
+    LaunchedEffect(stopEpoch){if(sessionEpoch!=stopEpoch&&!external){cancel();busy=false}}
     DisposableEffect(owner){
-        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP&&!external){cancel();busy=false;consent=false;}}
+        val observer=LifecycleEventObserver{_,event->if(event==Lifecycle.Event.ON_STOP&&!external){cancel();busy=false}}
         owner.lifecycle.addObserver(observer)
         onDispose{cancel();owner.lifecycle.removeObserver(observer)}
     }
@@ -48,12 +54,9 @@ import kotlinx.coroutines.*
     }
     AccessibleSectionTitle("Juntar uma lâmpada nova",large=false)
     MagicStepGuide("new_lamp",newLampSteps)
-    MagicGuidance("Chame um adulto para esta parte.",details="Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
-    MMBRSectionCard("Um adulto autoriza") {
-    FilterChip(selected=consent,enabled=!busy,onClick={consent=!consent},label={Text("A lâmpada é da nossa casa")}, shape = MMBRControlShape, colors = mmbrChoiceColors())
-    }
-    Button(enabled=!busy&&consent,onClick={
-        consent=false;busy=true
+    MagicGuidance("Chame um adulto. O celular abre a câmera para ler o código.",details="A lâmpada precisa ser da sua casa. Depois do código, escolha o Google Home na tela do celular: é por ele que ela acende aqui. Fluxo do Google Play Services para a fabric local Android, sem Home Assistant. Pode usar serviços Google. Não cria fabric própria nem habilita controle, níveis, cenas ou descoberta no app. Confirme apenas dispositivo próprio; hub/Thread podem ser necessários.")
+    Button(enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp),onClick={
+        busy=true
         scope.launch{
             var expected:Int?=null
             try{
@@ -89,7 +92,8 @@ import kotlinx.coroutines.*
                 if(!started){cancel();busy=false;status="O pedido foi parado."}
             }catch(e:CancellationException){throw e}catch(_:Exception){if(sessionEpoch==expected){cancel();busy=false;status="Não deu para começar. Tente de novo."}}
         }
-    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Juntar a lâmpada")}
-    OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;consent=false;status="Cancelado. Se a tela do celular já abriu, feche também por lá."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
+    }, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Ler o código da lâmpada")}
+    if(joined)Button(onClick=onJoined,modifier=Modifier.fillMaxWidth().heightIn(min=64.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Ver a lâmpada no Google Home")}
+    if(busy||external)OutlinedButton(enabled=!external,onClick={cancel();busy=false;sessionEpoch=null;status="Cancelado. Se a tela do celular já abriu, feche também por lá."}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Cancelar")}
     NoticeText(status,revision=statusNotice.revision,persistent=busy||external)
 }
