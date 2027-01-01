@@ -12,8 +12,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 36]
-        vez: [1, 2, 3, 4]
+        include:
+          - {api: 36, gpu: swiftshader_indirect, so: cabecalho, vez: 1}
+          - {api: 36, gpu: swiftshader_indirect, so: cabecalho, vez: 2}
+          - {api: 36, gpu: swiftshader_indirect, so: tudo, vez: 1}
+          - {api: 36, gpu: swiftshader_indirect, so: tudo, vez: 2}
+          - {api: 36, gpu: swiftshader_indirect, so: tudo, vez: 3}
+          - {api: 36, gpu: swangle, so: tudo, vez: 1}
+          - {api: 36, gpu: swangle, so: tudo, vez: 2}
+          - {api: 36, gpu: swangle, so: tudo, vez: 3}
+          - {api: 35, gpu: swangle, so: tudo, vez: 1}
+          - {api: 31, gpu: swangle, so: tudo, vez: 1}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,6 +45,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y --no-install-recommends gdb
       - run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -43,9 +53,10 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: bash scripts/diag.sh
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/diag.sh ${{ matrix.so }}
       - if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: queda-${{ matrix.api }}-${{ matrix.vez }}
+          name: queda-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.so }}-${{ matrix.vez }}
           path: ${{ runner.temp }}/queda
