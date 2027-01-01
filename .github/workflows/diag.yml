@@ -6,57 +6,52 @@ permissions:
   contents: read
   actions: read
 jobs:
-  cai:
+  cabecalho:
+    name: ${{ matrix.libs }} ${{ matrix.gpu }} ${{ matrix.vez }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {api: 36, gpu: swiftshader_indirect, so: cabecalho, vez: 1}
-          - {api: 36, gpu: swiftshader_indirect, so: cabecalho, vez: 2}
-          - {api: 36, gpu: swiftshader_indirect, so: tudo, vez: 1}
-          - {api: 36, gpu: swiftshader_indirect, so: tudo, vez: 2}
-          - {api: 36, gpu: swiftshader_indirect, so: tudo, vez: 3}
-          - {api: 36, gpu: swangle, so: tudo, vez: 1}
-          - {api: 36, gpu: swangle, so: tudo, vez: 2}
-          - {api: 36, gpu: swangle, so: tudo, vez: 3}
-          - {api: 35, gpu: swangle, so: tudo, vez: 1}
-          - {api: 31, gpu: swangle, so: tudo, vez: 1}
+        libs: [antigas, novas]
+        gpu: [swiftshader_indirect, swangle]
+        vez: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
         with:
+          ref: ${{ matrix.libs == 'antigas' && 'main' || 'chore/bibliotecas-2' }}
           persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: investiga
+          persist-credentials: false
+      - run: mv investiga/scripts/diag.sh "$RUNNER_TEMP/diag.sh" && rm -rf investiga
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '9.9.4'
+          gradle-version: ${{ matrix.libs == 'antigas' && '8.14.4' || '9.9.4' }}
           cache-read-only: true
       - run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
       - uses: android-actions/setup-android@v4.0.3
-      - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
+      - run: sdkmanager 'platforms;android-37.2' 'platforms;android-36' 'build-tools;36.0.0' 'build-tools;35.0.0'
       - run: python3 scripts/prepare_pin_kdf_ci.py consume
         env:
           GH_TOKEN: ${{ github.token }}
+      - run: bash scripts/run_gradle_checked.sh :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon -q
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: sudo apt-get install -y --no-install-recommends gdb
-      - run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
+      - run: bash scripts/prepare_android_emulator.sh 36
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 36
           target: google_apis
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/diag.sh ${{ matrix.so }}
-      - if: always()
-        uses: actions/upload-artifact@v6
-        with:
-          name: queda-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.so }}-${{ matrix.vez }}
-          path: ${{ runner.temp }}/queda
+          script: bash "$RUNNER_TEMP/diag.sh"
