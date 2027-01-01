@@ -43,7 +43,18 @@ fun CasterPanel(lab:CasterLab,stopEpoch:Int,speech:LocalSpeechLab) {
             }
         }
         val binding=wandBindingPanel(lab,stopEpoch)
-        if(binding!=null)key(binding.modelScope){PhysicalLearningPanel(lab,stopEpoch,binding,speech)}
+        if(binding!=null){
+            var lesson by remember(binding.modelScope){mutableStateOf(false)}
+            var taught by remember(binding.modelScope){mutableIntStateOf(0)}
+            if(lesson)key(lab.connectionToken){WandLessonPanel(lab,binding,{taught++},{lesson=false})}
+            else{
+                MMBRSectionCard("Aula da varinha"){
+                    MagicGuidance("Faça os movimentos e a varinha aprende com você.",details="São 36 movimentos curtos, com a varinha na mão. Depois disso ela vale no treino, na escola, nas aventuras e nos minijogos. Ensinar de novo troca o aprendizado anterior.")
+                    Button(enabled=lab.authorized&&lab.subscribed&&!lab.capturing,onClick={lab.discardSceneIntent();lesson=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Ensinar a varinha")}
+                }
+                key(binding.modelScope,taught){PhysicalLearningPanel(lab,stopEpoch,binding,speech)}
+            }
+        }
     }
     AdultTools("Ferramentas técnicas"){
     Text(lab.status)

@@ -160,7 +160,10 @@ private val missionSteps=listOf(
     }
     val spells=AdventureSpellChoices.options(n)
     val paths=n.choices.withIndex().filter{it.index !in spells.values}
-    if(spells.isEmpty())PictureGrid(paths){(i,c)->PictureCard(c.label,{onStart();change{it.choose(i)}},!busy,action="Ir por aqui"){PictureTile(pathPicture(c.label),Modifier.fillMaxWidth().height(100.dp))}}
+    if(spells.isEmpty()){
+        PictureGrid(paths){(i,c)->PictureCard(c.label,{onStart();change{it.choose(i)}},!busy,action="Ir por aqui"){PictureTile(pathPicture(c.label),Modifier.fillMaxWidth().height(100.dp))}}
+        WandChoice(paths.map{it.value.label},!busy){at->onStart();change{it.choose(paths[at].index)}}
+    }
     else{
         SpellSolver(profile.id,story.id+":"+n.id+":"+again,spells.keys.toList(),gestureEnabled&&!busy,stopEpoch,onStart,minimum,authority,speech){id,security->
             spells[id]?.let{i->change(security,spell=true){it.choose(i)}}}

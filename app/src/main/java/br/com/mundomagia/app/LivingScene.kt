@@ -93,7 +93,8 @@ private fun DrawScope.lightBeam(phase: Float) {
 internal fun DrawScope.floatingDust(phase: Float, amount: Int = 18, color: Color = SceneGold) {
     repeat(amount) { i ->
         val seed = i * .618034f % 1f
-        val y = (i * .381966f + 1f - phase) % 1f
+        // Not the same ratio as the seed: with it every speck fell on one diagonal line.
+        val y = (i * .754878f + 1f - phase) % 1f
         val sway = sin((phase + seed) * 2f * PI.toFloat()) * 6.dp.toPx()
         val alpha = .15f + .6f * sin(y * PI.toFloat())
         val at = Offset(seed * size.width + sway, y * size.height)

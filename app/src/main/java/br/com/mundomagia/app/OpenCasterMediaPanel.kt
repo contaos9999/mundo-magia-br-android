@@ -551,30 +551,23 @@ internal fun OpenCasterAutomaticFeedback(
     val item = queue.getOrNull(position)
     if(item==null && !unavailable)return
     val window=androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
-    val cinematicHeight=minOf((window.width.value*.88f).toInt(),(window.height.value*.48f).toInt()).coerceAtLeast(120)
+    // The whole width in portrait and most of the height when the phone lies down.
+    val cinematicHeight=minOf(window.width.value.toInt(),(window.height.value*.55f).toInt()).coerceAtLeast(120)
     key(cue.serial, item?.member ?: "unavailable") {
         Dialog(onDismissRequest = { dismiss(cue.serial) }, properties=DialogProperties(usePlatformDefaultWidth=false)) {
-            Surface(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth(.94f)) {
-                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick=onEmergencyStop, modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),
-                        colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error, contentColor=MaterialTheme.colorScheme.onError)) { Text("Parar tudo") }
-                    val spellName = CanonicalSpell62.find(cue.spellId)?.spell?.name ?: cue.spellId
-                    Text("Feitiço reconhecido: " + spellName, style = MaterialTheme.typography.titleMedium)
-                    if(unavailable) Text("Vídeo indisponível. O feitiço foi reconhecido.")
-                    else if(item!=null) MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
-                        heightDp = cinematicHeight, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }, avGate = cue.avGate, traceSerial = cue.serial) { message, completed ->
-                        if (!live()) dismiss(cue.serial)
-                        else if (completed && position + 1 < queue.size) position++
-                        else if (completed) dismiss(cue.serial)
-                        else if (position==0 && fallback!=null && message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) {
-                            val replacement=checkNotNull(fallback)
-                            fallback=null
-                            queue=listOf(replacement)+queue.drop(1)
-                        } else if (message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) unavailable=true
-                        else dismiss(cue.serial)
-                    }
-                    OutlinedButton(onClick = { dismiss(cue.serial) }, shape = MMBRControlShape,
-                        colors = mmbrSecondaryColors()) { Text("Dispensar vídeo") }
+            SpellStage(cue.spellId, drawn = unavailable, onEmergencyStop = onEmergencyStop, closeLabel = if(unavailable) "Continuar" else "Dispensar vídeo",
+                onClose = { dismiss(cue.serial) }) {
+                if(item!=null && !unavailable) MutedMediaPreview(MediaPreviewRequest(item, cue.security), authority, motionAllowed,
+                    heightDp = cinematicHeight, priority = OpenCasterVideoArbiter.Priority.SPELL, stillAllowed = { live() }, avGate = cue.avGate, traceSerial = cue.serial) { message, completed ->
+                    if (!live()) dismiss(cue.serial)
+                    else if (completed && position + 1 < queue.size) position++
+                    else if (completed) dismiss(cue.serial)
+                    else if (position==0 && fallback!=null && message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) {
+                        val replacement=checkNotNull(fallback)
+                        fallback=null
+                        queue=listOf(replacement)+queue.drop(1)
+                    } else if (message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) unavailable=true
+                    else dismiss(cue.serial)
                 }
             }
         }

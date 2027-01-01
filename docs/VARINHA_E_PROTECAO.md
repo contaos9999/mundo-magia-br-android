@@ -35,8 +35,19 @@ Os documentos de auditoria anteriores a esta data descrevem as versões que tinh
 - Ao reconhecer o feitiço, a pergunta "Tem certeza?" abre sozinha. Um toque em até 15 segundos confirma.
 - A varinha não desliga televisão: a cena que faz isso só acontece pelo botão "Usar esta cena".
 
+## Varinha nos jogos
+
+- Segurar os quatro pontos começa o movimento e soltar termina. Nada precisa ser tocado no celular, sem PIN e sem digital.
+- Vale no treino, nas lições do castelo, nas aventuras, nos minijogos e no duelo de treinamento. O dedo continua funcionando em todos.
+- O acerto da varinha no treino dá a mesma estrela do dedo. Um movimento errado ou desconhecido vira só uma dica.
+- A varinha só reconhece o que aprendeu. A Aula da varinha pede 36 movimentos curtos e repete apenas os que se confundiram. Cada movimento começa na posição da aula.
+- A varinha de outro perfil não joga no lugar do dono.
+- Um jogo nunca acende lâmpadas nem comanda outro aparelho.
+- O feitiço reconhecido ocupa a tela inteira. A luz da varinha acompanha depois que um adulto confirma que ela acendeu. Movimento reduzido e "Parar tudo" continuam valendo.
+
 ## Pendente no aparelho físico
 
+O reconhecimento dos movimentos nos jogos e a Aula da varinha foram testados só com uma varinha simulada [REVISAR].
 Bateria, sinal, modelo, código do produto, número de série e caixa pareada só podem ser confirmados com a varinha real [REVISAR].
 
 ## Biblioteca nativa sem uso

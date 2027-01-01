@@ -241,6 +241,12 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
     var lastStreamHeadersTruncated by mutableStateOf(false); private set
     var streamRecoveries by mutableIntStateOf(0); private set
     private var contacts=false
+    /** Set by the page that started a movement with the hand on the wand. */
+    internal var onRelease:(()->Unit)?=null
+    /** The four points are being held now. */
+    internal val held get()=contactMask?.let{it and 15==15}==true
+    /** The light of a spell made in a game, only after an adult saw the light work on this wand. */
+    internal fun castLight(spellId:String){if(authorized&&kind==CasterKind.WAND)whenFree{if(authorized&&!capturing)physicalFeedback(spellId)}}
     fun beginExample():Boolean{
         discardSceneIntent()
         if(kind!=CasterKind.WAND||!authorized||!subscribed||busy||capturing||recoveryTask!=null||
@@ -737,7 +743,10 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
                 if (firmware != report.version) resetEffectCapabilities()
                 firmware = report.version
             }
-            is CasterReport.Touch -> {contacts=report.all;contactMask=report.mask;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0){capture?.invalidate(ImuRejection.CONTACT);capturedCount=0}}
+            is CasterReport.Touch -> {
+                // Letting go ends the movement: it is read before the missing contact would spoil it.
+                if(contacts&&!report.all&&capturing)onRelease?.invoke()
+                contacts=report.all;contactMask=report.mask;touch="Máscara "+report.mask+"; quatro contatos: "+(if(report.all)"sim" else "não");if(!contacts&&capturedCount>0){capture?.invalidate(ImuRejection.CONTACT);capturedCount=0}}
             is CasterReport.NativeSpell -> {spell=report.label+" (nativo, somente diagnóstico)";lastSpell=report.label}
             is CasterReport.Imu -> {
                 if (imuStream != ImuStream.RUNNING || receivedAt < streamReadyAt || receivedAt > now()) return

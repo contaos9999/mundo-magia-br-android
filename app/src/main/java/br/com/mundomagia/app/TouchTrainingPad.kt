@@ -21,11 +21,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.delay
@@ -65,14 +67,18 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
     return points
 }
 
-/** Touch practice only; never uses physical gesture data or sends a wand command. */
+/** Practice and games: the finger draws here, and a wand that learned the movements draws the same line.
+ * [onWand] receives what the wand did when it must be told apart from the finger. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable fun TouchTrainingPad(target:LabGesture?,enabled:Boolean,onStart:()->Unit,onComplete:(List<Point>)->Unit,
     motionAllowed:Boolean=LocalMagicMotion.current,
-    guidance:String=if(target!=null) "Comece na bolinha azul e siga as setas." else "Escolha um movimento e passe o dedo aqui."){
+    guidance:String=if(target!=null) "Comece na bolinha azul e siga as setas." else "Escolha um movimento e passe o dedo aqui.",
+    onWand:((LabGesture,List<Point>)->Unit)?=null){
     var points by remember(target){mutableStateOf<List<Point>>(emptyList())}
     val start by rememberUpdatedState(onStart);val complete by rememberUpdatedState(onComplete)
     var phase by remember(target){mutableFloatStateOf(0f)}
+    var board by remember{mutableStateOf(IntSize.Zero)}
+    val byWand by rememberUpdatedState(onWand)
     var lastTrace by remember(target){mutableStateOf<List<Point>>(emptyList())}
     LaunchedEffect(target,motionAllowed){
         if(motionAllowed&&target!=null){
@@ -85,7 +91,7 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
     }
     MagicGuidance(guidance)
     val shape=RoundedCornerShape(18.dp)
-    Canvas(Modifier.fillMaxWidth().height(240.dp).clip(shape)
+    Canvas(Modifier.fillMaxWidth().height(240.dp).onSizeChanged{board=it}.clip(shape)
         .background(Brush.radialGradient(listOf(Color(0xFF24407A),Color(0xFF0A1730)))).border(1.5.dp,Color(0xFFB89A58),shape)
         .semantics{contentDescription="Área de treino simulado" + (target?.let { ". Gesto " + it.ptName() } ?: "")}
         .pointerInput(target,enabled){
@@ -144,6 +150,14 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
         }
         trail(lastTrace,.45f);trail(points,1f)
     }
+    LocalWandPlay.current?.let{play->WandPadLine(play,enabled&&board!=IntSize.Zero){gesture,heldMs->
+        val scale=min(board.width,board.height).coerceAtLeast(1).toFloat()
+        val line=gesturePoints(gesture,Offset(board.width/2f,board.height/2f),scale*.68f).map{(it.x/scale).toDouble() to (-it.y/scale).toDouble()}
+        start()
+        val drawn=WandDrawing.points(line,heldMs,SystemClock.elapsedRealtime())
+        points=emptyList();lastTrace=drawn
+        byWand?.invoke(gesture,drawn)?:complete(drawn)
+    }}
 }
 
 /** A miss is a hint on the page, not a window to close. */

@@ -116,6 +116,23 @@ internal fun MovementTrainingPanel(
                 } finally { saving = false }
             }
         }
+    }, onWand = { gesture, points ->
+        if (!saving) {
+            val security = authority.securityContext()
+            if (gesture != target) { done = false; hint = GestureCoach.hint(target, points, gesture) }
+            else {
+                saving = true
+                scope.launch {
+                    try {
+                        check(ProfileSnapshots.recordWandAuthorized(db, listOf(target), UUID.randomUUID().toString(), authority, security))
+                        onRecorded(security)
+                        done = true; hint = null
+                    } catch (e: CancellationException) { throw e } catch (_: Exception) {
+                        done = false; hint = "Não consegui guardar este treino. Tente de novo."
+                    } finally { saving = false }
+                }
+            }
+        }
     })
     if (done) Button(onClick = {
         chosen = LabGesture.entries[(target.ordinal + 1) % LabGesture.entries.size].id
