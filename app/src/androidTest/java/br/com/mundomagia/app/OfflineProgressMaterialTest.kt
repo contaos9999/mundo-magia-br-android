@@ -88,6 +88,11 @@ class OfflineProgressMaterialTest{
             db.close();db=open()
             run=AdventureRun(story,AdventureProgress.checked(checkNotNull(db.dao().adventure(p,story.id))))
             run.choose(0)
+            val changed=run.save()
+            assertTrue(AdventureProgress.persistAuthorized(db,p,prior,changed,a,refreshed))
+            assertTrue(db.dao().deeds(p).isEmpty())
+            prior=changed
+            run.choose(0)
             assertTrue(run.node.complete)
             val completed=run.save()
             assertTrue(AdventureProgress.persistAuthorized(db,p,prior,completed,a,refreshed))
@@ -108,8 +113,9 @@ class OfflineProgressMaterialTest{
             for(story in AdventureBook.stories){
                 for((id,branch) in listOf(p to 0,q to 1)){
                     var run=AdventureRun(story);var prior:AdventureSave?=null
-                    for(choice in listOf(branch,0,if(branch==0)0 else 2)){
-                        run.choose(choice);val next=run.save()
+                    while(!run.node.complete){
+                        // The two doors of the beginning and of the end; in between the right answer is the first.
+                        val at=run.node;run.choose(if(at.id=="start"||at.id=="after")branch else 0);assertNotEquals(at.id,run.node.id);val next=run.save()
                         assertTrue(AdventureProgress.persist(db,id,prior,next));prior=next
                         db.close();db=open()
                         val stored=checkNotNull(db.dao().adventure(id,story.id))
@@ -120,9 +126,10 @@ class OfflineProgressMaterialTest{
                 }
             }
             val facts=db.dao().allAdventures()
-            assertEquals(8,facts.size)
-            assertEquals(4,facts.count{it.profileId==p&&it.node=="end"})
-            assertEquals(4,facts.count{it.profileId==q&&it.node=="end_alt"})
+            assertEquals(32,facts.size)
+            assertEquals(16,facts.count{it.profileId==p&&it.node=="end"})
+            assertEquals(16,facts.count{it.profileId==q&&it.node=="end_alt"})
+            assertEquals(16,db.dao().deeds(p).count{it.deed.endsWith(":end")})
         }finally{db.close();ctx.deleteDatabase(name)}
         Unit
     }

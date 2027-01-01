@@ -42,7 +42,7 @@ internal fun SpellSolver(
         if (current == null) {
             AccessibleSectionTitle("Que magia resolve?", large = false)
             if (busy) MagicGuidance("Espere o som acabar.")
-            PictureGrid(options) { id ->
+            PictureGrid(options, if (options.size == 3) 3 else 2) { id ->
                 SpellCard(id, enabled && !busy) {
                     if (speech.gestureConfirmationBusy) return@SpellCard
                     val previous = receipt; receipt = null

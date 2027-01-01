@@ -23,9 +23,10 @@ class VirtualSpellInputTest{
         run.choose(0)
         val options=AdventureSpellChoices.options(run.node)
         val gate=VirtualSpellInput("a",run.node.id,options.keys,1000,.85)
-        run.choose(options.getValue(checkNotNull(gate.accept("lumos",.99,1100,"a",run.node.id,true))))
+        run.choose(options.getValue(checkNotNull(gate.accept("lumos_maxima",.99,1100,"a",run.node.id,true))))
+        run.choose(0)
         assertEquals("star",run.node.id)
-        assertEquals(0,AdventureSpellChoices.options(run.node)["reparo"])
-        assertNull(AdventureSpellChoices.options(run.node)["lumos"])
+        assertEquals(0,AdventureSpellChoices.options(run.node)["wingardium_leviosa"])
+        assertNull(AdventureSpellChoices.options(run.node)["lumos_maxima"])
     }
 }

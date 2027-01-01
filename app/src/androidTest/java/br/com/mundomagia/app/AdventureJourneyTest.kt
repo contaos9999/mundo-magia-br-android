@@ -26,7 +26,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The three adventures played by touch, with the saved progress read back from Room. */
+/** The adventures played by touch, with the saved progress read back from Room. */
 @RunWith(AndroidJUnit4::class)
 class AdventureJourneyTest {
     @get:Rule val compose = screenRule()
@@ -66,27 +66,31 @@ class AdventureJourneyTest {
         fun saved() = runBlocking { db.dao().adventure(profile.id, story.id) }
         play({ AdditionalAdventurePanel(db, profile, it, ::stop, epoch.intValue, .85, true, authority) }) {
             tap(story.title)
-            tap("Ponte de papel")
+            tap("Pelo caminho das pedras")
             waitText(story.node("bridge")!!.text)
             cast("nox")
-            waitText("Tente reparar a ponte.")
+            waitText("Assim fica mais escuro. Chame a luz!")
             assertEquals("bridge", saved()?.node)
-            cast("reparo")
+            cast("lumos")
             waitText(story.node("finish")!!.text)
             assertEquals("finish", saved()?.node)
             tap("Pausar")
             tap("Continuar a história")
-            tap("Protego")
+            tap("Reparo")
             tap("Fazer a magia sem desenhar")
+            waitText(story.node("after")!!.text)
+            tap("Atravessar até o castelo")
             waitText("Missão cumprida! Muito bem!")
+            assertTrue(exists(hasText("Mais ", substring = true) and hasText(" para você!", substring = true)))
+            assertEquals(listOf("story:garden-bridge:end"), runBlocking { db.dao().deeds(profile.id) }.map { it.deed }.filter { it.startsWith("story:") })
             val ending = saved()
             assertEquals("end", ending?.node)
             tap("Viver esta história de novo")
-            tap("Jardim imaginário")
+            tap("Pelo canteiro das flores")
             waitText(story.node("garden")!!.text)
             assertEquals(ending, saved())
-            tap("Ver todas as histórias")
-            waitText("História completa")
+            compose.onNodeWithText("Ver todas as histórias").assertIsDisplayed().performClick() // Always in sight, above what scrolls.
+            waitText("1 de 2 finais")
         }
     }
 
@@ -101,7 +105,7 @@ class AdventureJourneyTest {
             try {
                 runBlocking { held.await() }
                 tap(story.title)
-                tap("Ponte de papel")
+                tap("Pelo caminho das pedras")
             } finally { free.complete(Unit) }
             runBlocking { busy.join() }
             waitText(story.node("bridge")!!.text)

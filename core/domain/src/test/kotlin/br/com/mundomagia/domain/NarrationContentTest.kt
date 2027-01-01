@@ -8,7 +8,9 @@ class NarrationContentTest{
     assertEquals(62,texts.keys.count{it.startsWith("spell:")})
     assertEquals(62,texts.keys.count{it.startsWith("guide:")})
     assertEquals(112,texts.keys.count{it.startsWith("school:")})
-    assertEquals(AdventureBook.stories.sumOf{it.nodes.size},texts.keys.count{it.startsWith("adventure:")})
+    // One clip for each of these rows lives in the private package: the rewritten stories are read by the voice of the phone.
+    assertEquals(24,texts.keys.count{it.startsWith("adventure:")})
+    assertTrue(AdventureBook.stories.flatMap{it.nodes}.none{it.text in texts.values})
     assertEquals(9,texts.keys.count{it.startsWith("game:")})
     assertEquals(6,texts.keys.count{it.startsWith("tutor:")})
     assertEquals(275,texts.size)

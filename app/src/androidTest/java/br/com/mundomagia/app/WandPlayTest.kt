@@ -176,11 +176,11 @@ class WandPlayTest {
             tap(story.title)
             waitText("Ou responda com a varinha")
             val first = story.node(runBlocking { db.dao().adventure(profile.id, story.id) }?.node ?: story.start)!!
-            val at = first.choices.indexOfFirst { it.label == "Ponte de papel" }
+            val at = first.choices.indexOfFirst { it.label == "Pelo caminho das pedras" }
             make(WandAnswer.of(first.choices.map { it.label })[at].single())
             waitText(story.node("bridge")!!.text)
-            tap(SpellBook.byId("reparo")!!.name)
-            for (gesture in CatalogueGuides.entries.getValue("reparo")) { waitText("Com a varinha: segure os quatro pontos"); make(gesture) }
+            tap(SpellBook.byId("lumos")!!.name)
+            for (gesture in CatalogueGuides.entries.getValue("lumos")) { waitText("Com a varinha: segure os quatro pontos"); make(gesture) }
             waitText(story.node("finish")!!.text)
             assertEquals("finish", runBlocking { db.dao().adventure(profile.id, story.id) }?.node)
         } finally { compose.runOnIdle { speech.close() } }

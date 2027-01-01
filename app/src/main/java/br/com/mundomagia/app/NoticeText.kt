@@ -168,12 +168,12 @@ internal class MagicVoice(val available:()->Boolean,val speak:(String,()->Unit)-
 internal val LocalMagicVoice=staticCompositionLocalOf<MagicVoice?>{null}
 
 /** Hidden, not disabled, when there is no voice: the text already says everything. */
-@Composable internal fun ListenButton(text:String){
+@Composable internal fun ListenButton(text:String,color:Color=Color(0xFFFFD27E)){
     val voice=LocalMagicVoice.current
     if(voice==null||text.length !in 1..500||!voice.available())return
     IconButton(onClick={voice.speak(text){}},modifier=Modifier.size(48.dp).semantics{contentDescription="Ouvir"}){
         Canvas(Modifier.size(26.dp)){
-            val c=Color(0xFFFFD27E);val w=size.width
+            val c=color;val w=size.width
             drawPath(androidx.compose.ui.graphics.Path().apply{
                 moveTo(w*.06f,w*.36f);lineTo(w*.26f,w*.36f);lineTo(w*.52f,w*.12f);lineTo(w*.52f,w*.88f);lineTo(w*.26f,w*.64f);lineTo(w*.06f,w*.64f);close()
             },c)

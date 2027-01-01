@@ -268,6 +268,20 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 if (castleSoundOn && preferencesReady && effectiveAudioAllowed() && !speech.speaking) castleSound.play(effect)
             }
 
+            val mission = todayMission(LocalDatabase.get(this@MainActivity), selectedProfileId.takeIf { section == null })
+            var letterOpen by rememberSaveable { mutableStateOf(false) }
+            var pointsOpen by rememberSaveable { mutableStateOf(false) }
+            val members = houseMembers(LocalDatabase.get(this@MainActivity), house).orEmpty()
+            /** The letter leads straight to where its mission happens. */
+            fun accept(today: DailyMission) {
+                letterOpen = false
+                castleQuiet = false
+                crossing++
+                open(MagicSection.SCHOOL, if (today.kind == MissionKind.STORY || today.kind == MissionKind.LESSON) SchoolDestination.ADVENTURES else SchoolDestination.TRAINING)
+                adventureStoryId = today.story?.id
+                featureId = when (today.kind) { MissionKind.STORY -> "missions"; MissionKind.LESSON -> "school"; MissionKind.PRACTICE -> "gesture"; MissionKind.DUEL -> "training_duel" }
+                returnToDuels = today.kind == MissionKind.DUEL
+            }
             BackHandler(enabled = section != null) { goBack() }
             if(!gatePassed && section == null) {
                 MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
@@ -324,11 +338,12 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                                     notices()
                                 }
                                 when {
-                                    section == null -> CastleMenu(top, enter)
+                                    section == null -> CastleMenu(top, mission?.let { today -> { MissionSign(today) { letterOpen = true } } }, enter)
                                     library -> CastleLibrary(top, enter)
-                                    commonRoom -> CastleRoomMenu(commonRoomTitle(house), wizard?.let { "Que bom te ver, ${it.nickname}!" } ?: "Conte quem você é para começar.", profileDoors, top, enter)
-                                    hall -> CastleRoomMenu("Clube de Duelos", "Com quem você quer duelar?", duelDoors(roomServer), top, enter)
-                                    else -> CastleRoomMenu("Ajustes", "A torre onde tudo se acerta.", towerDoors, top, enter)
+                                    commonRoom -> CastleRoomMenu(commonRoomTitle(house), wizard?.let { "Que bom te ver, ${it.nickname}!" } ?: "Conte quem você é para começar.", profileDoors, top,
+                                        if (selectedProfileId == null) null else { { HousePointsCard(members, house, selectedProfileId) { pointsOpen = true } } }, enter)
+                                    hall -> CastleRoomMenu("Clube de Duelos", "Com quem você quer duelar?", duelDoors(roomServer), top, enter = enter)
+                                    else -> CastleRoomMenu("Ajustes", "A torre onde tudo se acerta.", towerDoors, top, enter = enter)
                                 }
                             }
                         }
@@ -578,6 +593,8 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                             },
                         )
                     }
+                    if (section == null && letterOpen && mission != null) MissionLetter(mission, house, ::accept) { letterOpen = false }
+                    if (commonRoom && pointsOpen && selectedProfileId != null) HousePointsPage(members, house, selectedProfileId) { pointsOpen = false }
                     CastleDoorLight(crossing, featurePolicy().motion)
                     }
                     }

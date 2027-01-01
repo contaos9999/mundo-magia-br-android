@@ -166,7 +166,7 @@ class CastleTest {
                 activity.setContentView(androidx.compose.ui.platform.ComposeView(activity).apply {
                     setContent {
                         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) {
-                            MaterialTheme { androidx.compose.foundation.layout.Box { CastleMenu({}, {}) } }
+                            MaterialTheme { androidx.compose.foundation.layout.Box { CastleMenu({}) {} } }
                         }
                     }
                 })
@@ -188,7 +188,7 @@ class CastleTest {
                         BoxWithConstraints(Modifier.fillMaxSize()) {
                             val fit = minOf(constraints.maxWidth / 332f, constraints.maxHeight / 602f)
                             CompositionLocalProvider(LocalDensity provides Density(fit, 1f)) {
-                                MaterialTheme { Box(Modifier.size(331.dp, 601.dp).align(Alignment.Center)) { CastleMenu({}, {}) } }
+                                MaterialTheme { Box(Modifier.size(331.dp, 601.dp).align(Alignment.Center)) { CastleMenu({}) {} } }
                             }
                         }
                     }

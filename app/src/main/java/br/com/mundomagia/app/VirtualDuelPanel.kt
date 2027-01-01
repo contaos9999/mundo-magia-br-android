@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 
 @Composable fun VirtualDuelPanel(db:LocalDatabase,profile:ProfileRow,profiles:List<ProfileRow>,enabled:Boolean,onStart:()->Unit,stopEpoch:Int,activity:androidx.activity.ComponentActivity,authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,minConfidence:Double=.85,arena:Boolean=false,onLeaveArena:()->Unit={}){
     var opponent by remember(profile.id){mutableStateOf("virtual-bot")}
+    var rival by remember(profile.id){mutableStateOf(DuelRival.castle.first())}
     var handoff by remember(profile.id){mutableStateOf<LocalDuelHandoff?>(null)}
     var acceptedTurn by remember(profile.id){mutableStateOf<Int?>(null)}
     var starting by remember(profile.id){mutableStateOf(false)}
@@ -44,19 +45,23 @@ import kotlinx.coroutines.flow.first
             kotlinx.coroutines.delay(100)
         }
     }
-    fun name(id:String)=if(id=="virtual-bot")"Guardião virtual" else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
+    fun name(id:String)=if(id=="virtual-bot")rival.title else profiles.firstOrNull{it.id==id}?.nickname?:"Perfil local"
     fun house(id:String)=profiles.firstOrNull{it.id==id}?.house.orEmpty()
     if(arena&&game==null)StepTrack(2,2)
     AccessibleSectionTitle(if(game==null)"Com quem você quer duelar?" else "Arena de duelos",large=false)
     if(game==null)MagicGuidance("Um joga de cada vez.",details="Duelo por turnos no mesmo celular. Sem rede, varinha ou automação.")
     // Before the first turn the training duel already shows who will meet. In the arena the choice comes first.
-    if(state==null&&!arena)DuelArenaScene(DuelState(DuelFighter(profile.id),DuelFighter(opponent)),profile.nickname,name(opponent),emptyList(),null,"Toque em Iniciar duelo.",motionAllowed)
+    if(state==null&&!arena)DuelArenaScene(DuelState(DuelFighter(profile.id),DuelFighter(opponent)),profile.nickname,name(opponent),emptyList(),null,"Toque em Iniciar duelo.",motionAllowed,rival.takeIf{opponent=="virtual-bot"})
     if(game==null){
     val choosing=!starting&&!saving
-    PictureGrid(listOf("virtual-bot")+profiles.filter{it.id!=profile.id}.map{it.id}){id->
-        PictureCard(name(id),{opponent=id},choosing,if(id=="virtual-bot")"Treina com você" else null,highlighted=opponent==id,chosen=opponent==id){
-            if(id=="virtual-bot")PictureTile(AdventurePicture.WANDS,Modifier.size(84.dp)) else ProfileCrest(house(id),Modifier.size(84.dp))
-        }
+    PictureGrid(DuelRival.castle){one->
+        val picked=opponent=="virtual-bot"&&rival==one
+        PictureCard(one.title,{opponent="virtual-bot";rival=one},choosing,one.line,highlighted=picked,chosen=picked){RivalPortrait(one,Modifier.fillMaxWidth().aspectRatio(.8f))}
+    }
+    val friends=profiles.filter{it.id!=profile.id}
+    if(friends.isNotEmpty()){
+        AccessibleSectionTitle("Ou com alguém da família",large=false)
+        PictureGrid(friends){one->PictureCard(one.nickname,{opponent=one.id},choosing,highlighted=opponent==one.id,chosen=opponent==one.id){ProfileCrest(one.house,Modifier.size(84.dp))}}
     }
     Button(enabled=enabled&&!saving&&!starting&&game==null,onClick={
         val selected=opponent;starting=true
@@ -81,7 +86,7 @@ import kotlinx.coroutines.flow.first
     state?.let{s->
         val turnName=name(if(s.turn%2==0)s.first.id else s.second.id)
         DuelArenaScene(s,name(s.first.id),name(s.second.id),cues,
-            magicDuelOutcome(s.outcome,name(s.first.id),name(s.second.id)),"Agora é a vez de "+turnName,motionAllowed)
+            magicDuelOutcome(s.outcome,name(s.first.id),name(s.second.id)),"Agora é a vez de "+turnName,motionAllowed,rival.takeIf{s.second.id=="virtual-bot"})
         if(s.outcome==null){
             if(handoff!=null&&acceptedTurn!=s.turn)PassThePhone(turnName,house(if(s.turn%2==0)s.first.id else s.second.id),enabled&&!saving&&session==epoch){
                 val g=game
@@ -102,7 +107,7 @@ import kotlinx.coroutines.flow.first
                     return accepted
                 }
                 if(!send(move)){message="Essa jogada não valeu. Tente de novo."}else{
-                    if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove())
+                    if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove(rival))
                     state=g.state;cues=played.toList()
                     message=when(g.state.outcome){DuelOutcome.FIRST_WINS->name(g.state.first.id)+" venceu";DuelOutcome.SECOND_WINS->name(g.state.second.id)+" venceu";DuelOutcome.DRAW->"Empate";null->""}
                     g.state.outcome?.let{outcome->
