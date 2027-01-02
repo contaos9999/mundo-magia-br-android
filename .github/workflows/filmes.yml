@@ -17,7 +17,7 @@ jobs:
       - id: l
         run: |
           echo "cenas=$(grep -v : castelo/fila.txt | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
-echo "filmes=$(grep -v ^patrono_ castelo/fila.txt | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
+          echo "filmes=$(grep -v ^patrono_ castelo/fila.txt | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
           echo "usa=$(cat castelo/usa.txt)" >> "$GITHUB_OUTPUT"
   quadros:
     needs: lista
