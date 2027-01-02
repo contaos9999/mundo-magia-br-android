@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import json
 import secrets
+import socket
 import ssl
 import sqlite3
 import threading
@@ -123,6 +124,8 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version="HTTP/1.0"
     def log_message(self,*args):
         pass
+    def version_string(self):
+        return "mmb"
     def setup(self):
         self.request.settimeout(5)
         super().setup()
@@ -153,15 +156,22 @@ class Handler(BaseHTTPRequestHandler):
                 raise Rejected()
             response=self.server.rooms.handle(op,auth[7:],body)
             self.reply(200,response)
-        except (Rejected,LeagueRejected,ValueError,TypeError,KeyError):
+        except (Rejected,LeagueRejected,ValueError,TypeError,KeyError,RecursionError):
             self.reply(403,{"error":"rejected"})
         except sqlite3.Error:
             self.reply(503, {"error": "unavailable"})
         except (OSError,TimeoutError):
             self.close_connection=True
 
+def end_connection(connection):
+    try: socket.socket.shutdown(connection,socket.SHUT_RDWR)
+    except OSError: pass
+
 class Server(ThreadingHTTPServer):
     daemon_threads=True
+    # Whole life of one connection. The socket timeout alone starts again at every byte received,
+    # so sixteen slow clients could hold all the slots for as long as they wanted.
+    lifetime=15
     def __init__(self,address,rooms,context):
         self.rooms=rooms
         self.context=context
@@ -178,12 +188,22 @@ class Server(ThreadingHTTPServer):
     def process_request_thread(self,request,address):
         try:
             request.settimeout(5)
-            with self.context.wrap_socket(request,server_side=True) as secure:
-                super().process_request_thread(secure,address)
+            with self.context.wrap_socket(request,server_side=True,do_handshake_on_connect=False) as secure:
+                # The plain shutdown wakes whoever is waiting without touching the TLS state of the other thread.
+                limit=threading.Timer(self.lifetime,end_connection,(secure,))
+                limit.daemon=True
+                limit.start()
+                try:
+                    secure.do_handshake()
+                    super().process_request_thread(secure,address)
+                finally:
+                    limit.cancel()
         except (OSError,ssl.SSLError):
             self.shutdown_request(request)
         finally:
             self.slots.release()
+    def handle_error(self,request,client_address):
+        pass
 
 def serve():
     p=argparse.ArgumentParser()

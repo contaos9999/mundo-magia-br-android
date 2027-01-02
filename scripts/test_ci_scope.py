@@ -53,7 +53,7 @@ class ScopeTests(unittest.TestCase):
         self.assertIn("max-parallel: ${{ " + ordered + " && 1 || 4 }}", instrumented)
         self.assertIn("(github.event.pull_request.number == 22 || (" + phase_scope + ")) && matrix.api != 35", instrumented)
         self.assertIn("steps.shared-deps.outputs.cache-hit == 'true'", instrumented)
-        fallback = instrumented.split("      - name: Restore exact candidate build cache if phase UTP cache is absent\n",1)[1].split("      - uses: gradle/actions/setup-gradle@v5",1)[0]
+        fallback = instrumented.split("      - name: Restore exact candidate build cache if phase UTP cache is absent\n",1)[1].split("      - uses: gradle/actions/setup-gradle@",1)[0]
         self.assertIn("github.event.pull_request.number == 25",fallback)
         self.assertIn("github.event.pull_request.head.ref == 'feat/mmbr-phase06-home'",fallback)
         self.assertIn("github.event.pull_request.base.repo.full_name == github.repository",fallback)

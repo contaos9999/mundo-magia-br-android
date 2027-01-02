@@ -7,9 +7,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import br.com.mundomagia.domain.CanonicalSpell62
 import br.com.mundomagia.domain.PatronusAnimal
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class SpellSceneTest {
@@ -42,6 +44,17 @@ class SpellSceneTest {
                 assertTrue("$name $length", length in 3_000..6_000)
             } finally { reader.release() }
         }
+    }
+
+    @Test
+    fun theFilmsOfTheEarlierVersionLeaveThePhone() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val films = File(context.cacheDir, "spell_films").apply { deleteRecursively() }
+        val earlier = File(films, "1/old.mp4").apply { parentFile!!.mkdirs(); writeText("old") }
+        val film = requireNotNull(SpellFilms(context).resolve("protego"))
+        assertTrue(film.file.length() > 0)
+        assertFalse(earlier.parentFile!!.exists())
+        assertEquals(listOf(film.file.parentFile), films.listFiles()!!.toList())
     }
 
     @Test

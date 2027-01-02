@@ -187,12 +187,12 @@ jobs:
             !~/.gradle/caches/modules-2/**/*.lock
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-Linux-X64-8.9-jdk17-89fa94be1b1a501713bb048af670856a23fbbaa4e85d9549e04bf5c95ebf6ec9-pr26-c37de9269838473c894f765d26ec8bff03d575a8-3a4399a040206a43a2cf736222f529f4a33855cb-utp-v1
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
         with:
           gradle-version: '9.9.4'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
-      - uses: android-actions/setup-android@v4.0.3
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
       - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
         if: ${{ steps.build-reuse.outputs.execute == 'true' }}
@@ -451,12 +451,12 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}
           fail-on-cache-miss: true
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         with:
           gradle-version: '9.9.4'
           cache-disabled: ${{ env.MMB_TRUSTED_ANDROID_CACHE == 'true' }}
-      - uses: android-actions/setup-android@v4.0.3
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
       - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
@@ -530,7 +530,8 @@ jobs:
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         shell: bash
         run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
-      - uses: reactivecircus/android-emulator-runner@v2
+      - name: Run reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         if: ${{ steps.api-reuse.outputs.execute == 'true' }}
         env:
           MMB_GRADLE_OFFLINE: ${{ (github.event.pull_request.number == 22 || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'feat/mmbr-phase05-essential' || github.event.pull_request.head.ref == 'feat/mmbr-phase06-home') && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport')) && matrix.api != 35 && steps.shared-deps.outputs.cache-hit == 'true' }}

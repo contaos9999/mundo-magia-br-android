@@ -68,14 +68,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: '9.9.4'
           # Branches and pull requests keep the cache too, so reruns do not download everything again.
           cache-read-only: false
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
-      - uses: android-actions/setup-android@v4.0.3
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
       - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - name: Biblioteca nativa do PIN
         run: python3 scripts/prepare_pin_kdf_ci.py produce
@@ -114,14 +114,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: '9.9.4'
           # Branches and pull requests keep the cache too, so reruns do not download everything again.
           cache-read-only: false
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
-      - uses: android-actions/setup-android@v4.0.3
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
       - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - uses: actions/download-artifact@v7
         with:
@@ -134,7 +134,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - run: bash scripts/prepare_android_emulator.sh ${{ matrix.api }}
-      - uses: reactivecircus/android-emulator-runner@v2
+      - name: Run reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           emulator-options: -no-window -gpu swangle -no-snapshot -noaudio -no-boot-anim

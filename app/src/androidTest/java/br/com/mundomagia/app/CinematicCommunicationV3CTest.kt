@@ -19,6 +19,9 @@ class CinematicCommunicationV3CTest {
             if(show)MagicConfirmDialog(onDismissRequest={cancelled++;show=false},title={Text("Confirmar ação")},text={Text("Ação real")},confirmButton={Button(onClick={confirmed++;show=false}){Text("Autorizar")}})
         }}}
         compose.onNodeWithText("Autorizar").assertIsDisplayed()
+        // Without it Android would refuse to hide the windows of other apps from the question.
+        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        check(context.checkSelfPermission(android.Manifest.permission.HIDE_OVERLAY_WINDOWS)==android.content.pm.PackageManager.PERMISSION_GRANTED)
         compose.onNodeWithContentDescription("Parada de emergência").performClick()
         compose.runOnIdle{check(stopped==1&&cancelled==1&&confirmed==0)}
     }

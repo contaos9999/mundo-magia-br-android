@@ -12,11 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import br.com.mundomagia.domain.HouseDeed
 import br.com.mundomagia.domain.CompanionRewards
 import kotlinx.coroutines.CancellationException
@@ -28,6 +30,9 @@ import kotlinx.coroutines.CancellationException
     val emergency=LocalMagicEmergency.current
     DisposableEffect(queue){queue?.beginConfirmation();onDispose{queue?.endConfirmation()}}
     Dialog(onDismissRequest=onDismissRequest,properties=DialogProperties(dismissOnClickOutside=false)){
+        // No other app may cover the question and steal the answer.
+        val window=(LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect{window?.setHideOverlayWindows(true)}
         Surface(Modifier.fillMaxWidth().heightIn(max=580.dp),shape=RoundedCornerShape(20.dp),color=Color(0xFF101F35),contentColor=Color(0xFFF8F1E2),border=BorderStroke(2.dp,Color(0xFFE2C17F))){
             Column(Modifier.background(Brush.verticalGradient(listOf(Color(0xFF24354F),Color(0xFF091426)))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
