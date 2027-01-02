@@ -1,14 +1,1 @@
-patrono:cervo
-patrono:fenix
-patrono:lontra
-patrono:lebre
-patrono:raposa
-patrono:corca
-patrono:gato
-patrono:cavalo
-patrono:cabra
-patrono:cisne
-patrono:javali
-patrono:doninha
-patrono:lince
-patrono:terrier
+protego_totalum

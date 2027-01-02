@@ -449,7 +449,20 @@ def dome(O,J,h):
         u=h.sm(h.BATE-.1,h.BATE+1.1,t)
         for o in d: o.hide_render=u<.02; c=J[o.name].translation; o.matrix_world=em(c,S(.25+.75*u,.25+.75*u,max(.02,u)))@Matrix.Identity(4)@J[o.name]
     return f
-def protego_totalum(O,J,h): return [dome(O,J,h),apaga(O,J,h,h.BATE+.5,h.BATE+1.4,('voo','brasa'),(.3,2.4,2.1),1.9)]
+def protego_totalum(O,J,h):
+    "a protecao nasce no alto, onde o feitico bate, e escorre ate o chao em volta da barraca; a lanterna ja estava acesa"
+    import numpy as np
+    d=[o for o in O if o.type=='MESH' and h.t_(o)=='coisa' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('escudo')]; D=[]
+    for o in d:
+        V=np.empty(len(o.data.vertices)*3,'f4'); o.data.vertices.foreach_get('co',V); V=V.reshape(-1,3); E_=np.abs(V).max(0); N=V/E_; r=np.maximum(np.linalg.norm(N,axis=1),1e-6); D.append((o,E_,r,np.arccos(np.clip(N[:,2]/r,-1,1)),np.arctan2(N[:,1],N[:,0])))
+    fo=[o for o in O if h.t_(o)=='fogo']; lu=[(o,o.data.energy) for o in O if o.type=='LIGHT' and (J[o.name].translation-Vector((-.35,3.4,.37))).length<.4]
+    def f(t):
+        u=h.sm(h.BATE-.05,h.BATE+1.5,t)
+        for o,E_,r,th,fi in D:
+            a=th*max(.02,u); o.hide_render=u<.02; o.data.vertices.foreach_set('co',(np.stack([np.sin(a)*np.cos(fi),np.sin(a)*np.sin(fi),np.cos(a)],1)*r[:,None]*E_).astype('f4').ravel()); o.data.update(); o.matrix_world=J[o.name]
+        for k,o in enumerate(fo): o.hide_render=False; o.matrix_world=J[o.name]@S(1,1,1+.06*sin(t*7+k))
+        for o,e in lu: o.data.energy=e*(1+.08*sin(t*9)+.05*sin(t*23))
+    return [f,apaga(O,J,h,h.BATE+.5,h.BATE+1.4,('voo','brasa'),(.3,2.4,2.1),1.9)]
 def muffliato(O,J,h): return [dome(O,J,h)]
 def salvio_hexia(O,J,h): return [dome(O,J,h)]
 def protego(O,J,h):
