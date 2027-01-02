@@ -10,15 +10,18 @@ jobs:
     timeout-minutes: 5
     outputs:
       cenas: ${{ steps.l.outputs.cenas }}
-      bichos: ${{ steps.l.outputs.bichos }}
+      filmes: ${{ steps.l.outputs.filmes }}
+      usa: ${{ steps.l.outputs.usa }}
     steps:
       - uses: actions/checkout@v5
       - id: l
         run: |
           echo "cenas=$(grep -v : castelo/fila.txt | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
-          echo "bichos=$(grep : castelo/fila.txt | cut -d: -f2 | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
+echo "filmes=$(grep -v ^patrono_ castelo/fila.txt | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
+          echo "usa=$(cat castelo/usa.txt)" >> "$GITHUB_OUTPUT"
   quadros:
     needs: lista
+    if: needs.lista.outputs.usa == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -50,3 +53,41 @@ jobs:
           name: q-${{ matrix.cena }}-${{ matrix.parte }}
           path: castelo/parte/
           retention-days: 5
+  filme:
+    needs: [lista, quadros]
+    if: ${{ !cancelled() && needs.lista.result == 'success' && (needs.quadros.result == 'success' || needs.quadros.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        filme: ${{ fromJSON(needs.lista.outputs.filmes) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - id: p
+        env:
+          FILME: ${{ matrix.filme }}
+        run: |
+          pip install -q numpy==2.6.0 pillow==13.0.0 scikit-image==0.26.0 scipy==1.18.1
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          echo "cena=$(cd castelo && python tam.py "$FILME")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: q-${{ steps.p.outputs.cena }}-*
+          path: castelo/baixado
+          run-id: ${{ needs.lista.outputs.usa || github.run_id }}
+          github-token: ${{ github.token }}
+      - env:
+          FILME: ${{ matrix.filme }}
+          TOKEN: ${{ github.token }}
+        run: cd castelo && bash junta.sh "$FILME" && bash guarda.sh "novo:${FILME/:/_}"

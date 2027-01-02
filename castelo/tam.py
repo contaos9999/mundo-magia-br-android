@@ -3,3 +3,5 @@ G=dict(cervo=(1.80,-38),corca=(1.55,-42),cavalo=(1.95,-34),cabra=(1.35,-38),java
 def de(b):
     if b in G: a,g=G[b]; return (.56,2.0,.10+a*.50),a,g
     a,g=P_[b]; return (.60,1.35,1.28),a,g
+if __name__=='__main__':
+    import sys; n=sys.argv[1]; print(('patrono_grande' if n[8:] in G else 'patrono_pequeno') if n.startswith('patrono:') else n)

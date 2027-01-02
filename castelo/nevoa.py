@@ -85,8 +85,8 @@ class Nevoa:
     def nevoa(s,t,dt=1/48):
         "a nevoa nasce em pontos do corpo que passeiam devagar; cada um deixa um fio que o vento enrola"
         if s.tn is None: s.tn=s.NASCE-.1; s.lar=s.r.uniform(.25,1.,s.ne)**2*.034; s.Rr=s.r.random((3,))
-        while s.tn<t-1e-6:
-            d=min(dt,t-s.tn); s.tn+=d; X=s.NX
+        while s.tn+dt<=t+1e-6:       # passo fixo: cada maquina que desenha um pedaco do filme chega a mesma nevoa
+            d=dt; s.tn+=d; X=s.NX
             if len(X): v=s.v1(X*1.5,s.tn*.6)*.19+s.v2(X*2.2,s.tn*.9)*.13; v[:,2]+=.050; X+=v*d; s.Nv-=d/s.Nn; k=s.Nv>0; s.NX,s.Nn,s.Nv,s.Nb=X[k],s.Nn[k],s.Nv[k],s.Nb[k]
             if s.tn>s.NASCE:
                 W=s.corpo(s.tn); m=int(360*(.4+.6*sm(s.NASCE,s.FORMA,s.tn))*d/dt); e=np.repeat(s.emi,m//4); g=s.C.it[e]; P=(W[g]*s.C.bc[e][...,None]).sum(1); u=s.r.random((len(P),1)); a=P+s.r.normal(0,1,P.shape)*np.repeat(s.lar,m//4)[:,None]

@@ -1,2 +1,3 @@
 stupefy
 patrono_grande
+patrono:cervo
