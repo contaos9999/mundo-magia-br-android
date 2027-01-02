@@ -329,11 +329,17 @@ def aguamenti(O,J,h):
         for o in nv: o.matrix_world=T(0,0,-.16*(1-h.sm(h.BATE,h.FIM-.3,t))+.004*sin(t*9)*r)@J[o.name]
     return [f]
 def reparo(O,J,h):
+    "os cacos voltam um a um, encaixam, e o vaso fica inteiro, sem nenhuma rachadura"
+    import bpy
     ca=[o for o in O if o.data and o.data.name.startswith('caco')]; c=Vector((.42,.92,.78)); rr=random.Random(8); D=[(o,Vector((.42+rr.uniform(-.34,.34),.92+rr.uniform(-.18,.18),.80)),Euler([rr.uniform(-1,1)*.35,rr.uniform(-1,1)*.35,rr.uniform(-3,3)]).to_quaternion()) for o in ca]
+    mt=ca[0].data.materials[0]; inteiro=next(o for o in bpy.data.objects if o.type=='MESH' and not o.data.name.startswith('caco') and mt in list(o.data.materials)); FE=h.BATE+.035*len(ca)+1.1; luz=[(o,o.data.energy) for o in O if o.type=='LIGHT' and h.t_(o)=='luz']
     def f(t):
         for k,(o,p,q) in enumerate(D):
-            cen=sum((Vector(b) for b in o.bound_box),Vector())/8; M0=J[o.name]; fi=T(c)@Matrix.Scale(1.35,4); a=h.BATE+.05*k; u=h.sm(a,a+1.25,t); pos=p.lerp(fi@cen,u)+Vector((.10*sin(k)*4*u*(1-u),0,.34*4*u*(1-u)*.6)); qq=q.slerp(Matrix.Identity(3).to_quaternion(),u); o.matrix_world=T(pos)@qq.to_matrix().to_4x4()@Matrix.Scale(1.35,4)@T(-cen)
-    return [f]
+            cen=sum((Vector(b) for b in o.bound_box),Vector())/8; M0=J[o.name]; fi=T(c)@Matrix.Scale(1.35,4); a=h.BATE+.035*k; u=h.sm(a,a+1.1,t); pos=p.lerp(fi@cen,u)+Vector((.10*sin(k)*4*u*(1-u),0,.34*4*u*(1-u)*.6)); qq=q.slerp(Matrix.Identity(3).to_quaternion(),u); o.matrix_world=T(pos)@qq.to_matrix().to_4x4()@Matrix.Scale(1.35,4)@T(-cen)
+        ok=t>=FE; vis(ca,not ok); inteiro.hide_render=not ok; inteiro.hide_viewport=False; inteiro.matrix_world=T(c)@Matrix.Scale(1.35,4)
+        k=math.exp(-((t-FE)/.16)**2)
+        for l,e in luz: l.data.energy=e*.55*(h.sm(h.BATE,h.BATE+.4,t)+2.2*k)
+    return [f,apaga(O,J,h,FE+.1,FE+.9,('voo','nuvem','luz','brasa'))]
 def engorgio(O,J,h):
     "uma so abobora que incha ate ficar enorme"
     M=[o for o in O if o.type in('MESH','CURVE') and h.t_(o)=='coisa' and ctr(o,J).z>.655]; gr=[o for o in M if (ctr(o,J)-Vector((.66,1.18,1.1))).length<.45]; pq=[o for o in M if o not in gr and max(o.dimensions)<.35]; c=(.66,1.18,.635)
