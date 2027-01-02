@@ -96,13 +96,13 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
           fail-on-cache-miss: true
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         with:
           gradle-version: '9.9.4'
           cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
-      - uses: android-actions/setup-android@v4.0.3
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
       - run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
       - run: python3 scripts/test_security_osv.py
       - run: bash scripts/run_gradle_checked.sh -I scripts/security_inventory.init.gradle mmbSecurityInventory --no-daemon
@@ -197,14 +197,14 @@ jobs:
             !~/.gradle/caches/modules-2/**/gc.properties
           key: mmb-trusted-gradle-modules-v1-${{ runner.os }}-${{ runner.arch }}-8.9-jdk17-${{ hashFiles('settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts', 'core/domain/build.gradle.kts', 'gradle.properties', 'gradle/**') }}-pr${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.event.pull_request.base.sha }}-utp-v1
           fail-on-cache-miss: true
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
         if: matrix.mode == 'manual'
         with:
           gradle-version: '9.9.4'
           cache-disabled: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.base.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/mmbr-phase06-home' && github.event.pull_request.base.ref == 'feat/mmbr-phase03-transport' && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
       - name: Espelho do Maven Central
         run: mkdir -p "$HOME/.gradle/init.d" && cp scripts/maven-mirror.init.gradle "$HOME/.gradle/init.d/"
-      - uses: android-actions/setup-android@v4.0.3
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
         if: matrix.mode == 'manual'
       - if: matrix.mode == 'manual'
         run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'

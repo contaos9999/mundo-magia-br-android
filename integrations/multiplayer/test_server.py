@@ -1,8 +1,27 @@
-import unittest,ssl,tempfile,subprocess,threading,json,urllib.request,urllib.error
+import unittest,ssl,socket,tempfile,subprocess,threading,time,json,urllib.request,urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 from ranking import League, LeagueRejected
 from server import Rooms,Rejected,Server,token,digest
+def drip(port,cert,stage):
+    """Connects and sends one byte at a time; returns how long the server put up with it."""
+    began=time.monotonic()
+    raw=socket.create_connection(("127.0.0.1",port),timeout=5)
+    try:
+        line=raw if stage=="handshake" else ssl.create_default_context(cafile=cert).wrap_socket(raw,server_hostname="localhost")
+        data=b"\x16\x03\x01\x02\x00"+b"\x01"*400 if stage=="handshake" else b"POST /v1/list HTTP/1.1\r\nX-Slow: "+b"a"*400
+        with line:
+            line.settimeout(.1)
+            for n in range(len(data)):
+                line.sendall(data[n:n+1])
+                try:
+                    if line.recv(1)==b"":break
+                except TimeoutError:pass
+    except OSError:pass
+    finally:raw.close()
+    return time.monotonic()-began
+
 class PrivateRoomTest(unittest.TestCase):
     def test_auth_invite_turn_replay_expiration_and_leave(self):
         now=[1]
@@ -130,5 +149,32 @@ class PrivateRoomTest(unittest.TestCase):
                 self.assertEqual(1,post("state",guest["token"],{"room":host["room"]})["turn"])
                 with self.assertRaises(urllib.error.HTTPError):post("move",host["token"],body)
                 with self.assertRaises(urllib.error.URLError):post("state",guest["token"],{"room":host["room"]},ssl.create_default_context())
+            finally:server.shutdown();server.server_close();worker.join(3)
+
+    def test_slow_clients_cannot_hold_the_rooms(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            key=Path(tmp)/"key";cert=Path(tmp)/"cert"
+            subprocess.run(["openssl","req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost","-keyout",str(key),"-out",str(cert)],check=True,capture_output=True)
+            ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.load_cert_chain(cert,key)
+            owner=token();server=Server(("127.0.0.1",0),Rooms(owner),ctx);server.lifetime=1
+            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+            client=ssl.create_default_context(cafile=str(cert))
+            def create():
+                req=urllib.request.Request(f"https://localhost:{server.server_port}/v1/create",data=b"{}",headers={"Content-Type":"application/json","Authorization":"Bearer "+owner})
+                with urllib.request.urlopen(req,context=client,timeout=3) as reply:
+                    self.assertNotIn("Python",reply.headers.get("Server"))
+                    return json.load(reply)
+            try:
+                with ThreadPoolExecutor(16) as clients:
+                    kept=list(clients.map(lambda n:drip(server.server_port,str(cert),"handshake" if n%2 else "request"),range(16)))
+                self.assertLess(max(kept),4)
+                # All the places are free again.
+                for _ in range(50):
+                    if server.slots._value==16:break
+                    time.sleep(.05)
+                self.assertEqual(16,server.slots._value)
+                self.assertIn("room",create())
+                with patch("server.json.loads",side_effect=RecursionError),self.assertRaises(urllib.error.HTTPError) as refused:create()
+                with refused.exception as answer:self.assertEqual(403,answer.code)
             finally:server.shutdown();server.server_close();worker.join(3)
 if __name__=="__main__":unittest.main()

@@ -13,11 +13,14 @@ internal class SpellFilms(private val context: Context) {
     fun resolve(id: String, animal: PatronusAnimal? = null): OpenCasterMediaPack.Media? =
         if (id == RECORDED) recorded.resolve(id) ?: own(id, animal) else own(id, animal) ?: recorded.resolve(id)
 
-    /** The player needs a file; the copy is renewed when the app is updated. */
+    /** The player needs a file; the copy is renewed when the app is updated, and the one of the earlier version leaves the phone. */
     @Synchronized private fun own(id: String, animal: PatronusAnimal?): OpenCasterMediaPack.Media? = runCatching {
         if (V3nSpellVideoCatalogue.entries.none { it.spellId == id }) return null
         val folder = File(context.cacheDir, "spell_films/" + context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime)
-        require(folder.isDirectory || folder.mkdirs())
+        if (!folder.isDirectory) {
+            require(folder.mkdirs())
+            folder.parentFile?.listFiles()?.filter { it != folder }?.forEach { it.deleteRecursively() }
+        }
         val film = PatronusAnimal.artwork(id, animal)
         val target = File(folder, "$film.mp4")
         if (!target.isFile) {

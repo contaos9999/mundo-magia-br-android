@@ -35,6 +35,7 @@ internal object ObjectArt : ComponentCallbacks2 {
         override fun sizeOf(key: Int, value: ImageBitmap) = value.width * value.height * 4
     }
     private val asked = HashSet<Int>()
+    private val failures = HashMap<Int, Int>()
     private val reader = Executors.newSingleThreadExecutor { work -> Thread(work, "object-art").apply { isDaemon = true } }
     private var arrivals by mutableIntStateOf(0)
     @Volatile private var resources: Resources? = null
@@ -55,6 +56,11 @@ internal object ObjectArt : ComponentCallbacks2 {
                 picture.prepareToDraw(); ready.put(id, picture)
                 synchronized(asked) { asked.remove(id) }
                 androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { arrivals++ }
+            } else synchronized(asked) {
+                // Memory may have been short for a moment: the next drawing asks again, but not forever.
+                val times = (failures[id] ?: 0) + 1
+                failures[id] = times
+                if (times < 3) asked.remove(id)
             }
         }
         return null
