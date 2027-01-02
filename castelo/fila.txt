@@ -1,2 +1,9 @@
-morsmorde
-levicorpus
+dissendium
+accio
+accio_firebolt
+levioso
+depulso
+lumos_maxima
+finite_incantatem
+bombarda
+bombarda_maxima

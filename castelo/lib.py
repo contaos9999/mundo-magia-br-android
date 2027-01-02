@@ -225,6 +225,11 @@ def cyl(p,q,r,mat):
     return tube([p,q],r,mat)
 def render(path):
     import os
+    tx=os.path.join(os.path.dirname(os.path.abspath(__file__)),'gg','tx')
+    for i in bpy.data.images:      # textura gravada com a pasta de outra maquina: usa a copia do pacote
+        if i.source=='FILE' and not i.packed_file and not os.path.exists(bpy.path.abspath(i.filepath)):
+            q=os.path.join(tx,os.path.basename(i.filepath.replace('\\','/')))
+            if os.path.exists(q): i.filepath=q; i.reload()
     falta=[i.filepath for i in bpy.data.images if i.source=='FILE' and not i.packed_file and not os.path.exists(bpy.path.abspath(i.filepath))]
     if falta: sys.exit('TEXTURA FALTANDO: '+', '.join(falta))      # nunca sai um quadro com a cor errada
     bpy.context.scene.render.filepath=path; bpy.context.scene.render.image_settings.file_format='PNG'; bpy.ops.render.render(write_still=True)

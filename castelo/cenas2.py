@@ -64,7 +64,6 @@ def nox():
     vela(.62,1.0,.0,.5,False); area((1.4,1.5,2.5),tuple(cab),(.35,.50,1),55,.5); area((-1.5,.2,2.4),(b.x,b.y,1.5),(.40,.55,1),16,.4); alvo=(cab*.55+b*.45)-Vector((0,0,.06)); de=alvo+Vector((-.25,-2.0,.02)); filme(tuple(alvo),tuple(de),60,(cab-de).length-.06,2.8)
 def lumos_maxima():
     salao(False,3.6); t=conjura('conj',BR,pi-.22,(.85,.92,1),25); c=Vector((.18,.95,1.95)); cor=((.55,.72,1),(1,.98,.92)); b_(.075,emit((1,.97,.90),60),tuple(c),4); nuvem(tuple(c),.55,vol(.2,(1,1,1),cor,5,2.4,7,(.30,.75),dist=2.4)); nuvem(tuple(c),1.5,vol(.15,(1,1,1),cor,.45,1.3,7,(.42,.78),dist=2.4)); point(tuple(c),(1,.95,.86),330,.10); rajada(t,c,(.6,.78,1),.10,1.2)
-    for x in(-.9,1.25): vela(x+.2,2.7,0,.3,False)
     quadro(tuple(c),1.45,44)
 def estante(x0,x1,y,z,vao=None):
     "fileira de livros antigos, cada um com sua altura, espessura e inclinacao"
