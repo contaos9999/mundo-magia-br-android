@@ -132,6 +132,8 @@ class WandSceneQuestionTest {
                 assertFalse(exists(hasText("Tem certeza?")))
                 SystemClock.sleep(200)
             }
+            // The screen of a test has its own clock, slower than the real one: it is moved to the moment the film gives way.
+            compose.mainClock.advanceTimeBy(8_000)
             compose.waitUntil(6_000) { exists(hasText("Tem certeza?")) }
             assertNull(speech.optionalVisualCue)
             compose.onNodeWithText("Não").performClick()
