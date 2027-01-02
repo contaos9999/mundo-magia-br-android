@@ -206,8 +206,8 @@ private fun StarRow(lit: Int) {
     Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = spoken }) {
         repeat(STARS_PER_MOVEMENT) { i ->
             val at = Offset(center.x + (i - (STARS_PER_MOVEMENT - 1) / 2f) * 44.dp.toPx(), center.y)
-            if (i < lit) drawCircle(StarGold.copy(alpha = .22f), 20.dp.toPx(), at)
-            star(at, 15.dp.toPx(), if (i < lit) StarGold else Color(0xFF34486E))
+            if (i < lit) objectGlow(at, 24.dp.toPx(), .45f)
+            objectArt(if (i < lit) R.drawable.obj_star_gold else R.drawable.obj_star_dim, at, 40.dp.toPx())
         }
     }
 }
@@ -228,9 +228,9 @@ internal fun Constellation(gesture: LabGesture, lit: Int, modifier: Modifier = M
         line.zipWithNext().forEach { (a, b) -> drawLine(StarGold.copy(alpha = .28f), a, b, 1.5.dp.toPx(), StrokeCap.Round) }
         places.forEachIndexed { i, at ->
             if (i < lit) {
-                drawCircle(StarGold.copy(alpha = .12f + .2f * glow.value), 13.dp.toPx(), at)
-                star(at, 8.dp.toPx(), StarGold)
-            } else drawCircle(Color(0xFF6F7F9E), 3.dp.toPx(), at)
+                objectGlow(at, 17.dp.toPx(), .25f + .45f * glow.value)
+                objectArt(R.drawable.obj_star_gold, at, 23.dp.toPx())
+            } else objectArt(R.drawable.obj_star_dim, at, 15.dp.toPx())
         }
     }
 }

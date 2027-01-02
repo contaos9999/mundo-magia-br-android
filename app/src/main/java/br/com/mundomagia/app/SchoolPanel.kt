@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,11 +16,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -48,15 +44,15 @@ internal val lessonPictures: Map<String, AdventurePicture> = mapOf(
 )
 
 private val schoolSteps = listOf(
-    MagicStep("Toque no lugar que brilha.") { phase ->
+    MagicStep("Toque no lugar que brilha.", R.drawable.hunt_clearing) { phase ->
         listOf(AdventurePicture.LANTERN, AdventurePicture.BOOKS, AdventurePicture.MAP).forEachIndexed { i, picture ->
             val at = Offset(size.width * (i + 1) / 4f, size.height / 2f)
-            if (i == 1) drawCircle(Color(0xFFFFD27E).copy(alpha = .2f + .3f * phase), size.height * .4f, at)
+            if (i == 1) objectGlow(at, size.height * .48f, .35f + .45f * phase)
             adventurePicture(picture, at, size.height * .5f, phase)
         }
     },
-    MagicStep("Ouça a história do lugar.") { phase -> adventurePicture(AdventurePicture.OPENBOOK, center, size.height * .9f, phase) },
-    MagicStep("Toque na resposta e ganhe a medalha!") { phase -> adventurePicture(AdventurePicture.MEDAL, center, size.height * .9f, phase); floatingDust(phase, 12, Color(0xFFFFD27E)) },
+    MagicStep("Ouça a história do lugar.", R.drawable.hunt_clearing) { phase -> adventurePicture(AdventurePicture.OPENBOOK, center, size.height * .9f, phase) },
+    MagicStep("Toque na resposta e ganhe a medalha!", R.drawable.hunt_clearing) { phase -> adventurePicture(AdventurePicture.MEDAL, center, size.height * .9f, phase); floatingDust(phase, 12, Color(0xFFFFD27E)) },
 )
 
 @Composable fun SchoolPanel(db:LocalDatabase,profile:ProfileRow,enabled:Boolean,onStart:()->Unit,speech:LocalSpeechLab) {
@@ -119,25 +115,28 @@ private val schoolSteps = listOf(
     var floor by remember{mutableStateOf<LayoutCoordinates?>(null)}
     Column(Modifier.fillMaxWidth()){
         // The battlements make each year look like one storey of the tower.
-        Canvas(Modifier.fillMaxWidth().height(14.dp).clearAndSetSemantics{}){
-            val tooth=size.width/17f
-            for(i in 0..16 step 2)drawRect(if(reached)Color(0xFF4C587F) else Color(0xFF2A3350),Offset(i*tooth,0f),Size(tooth,size.height))
+        Canvas(Modifier.fillMaxWidth().height(24.dp).clearAndSetSemantics{}){
+            ObjectArt.picture(R.drawable.map_top)?.let{drawImage(it,dstSize=androidx.compose.ui.unit.IntSize(size.width.toInt(),size.height.toInt()),alpha=if(reached)1f else .55f)}
         }
         Column(Modifier.fillMaxWidth().clip(shape)
             .background(Brush.verticalGradient(if(reached)listOf(Color(0xFF33406B),Color(0xFF16213F)) else listOf(Color(0xFF1D2540),Color(0xFF121A30))))
             .border(1.dp,Color(0xFF5B6791),shape).onGloballyPositioned{floor=it}
             .drawBehind{
-                val row=26.dp.toPx();var y=row;var odd=false
-                while(y<size.height){
-                    drawLine(Color.White.copy(alpha=.05f),Offset(0f,y),Offset(size.width,y),1.dp.toPx())
-                    var x=if(odd)30.dp.toPx() else 60.dp.toPx()
-                    while(x<size.width){drawLine(Color.White.copy(alpha=.05f),Offset(x,y-row),Offset(x,y),1.dp.toPx());x+=60.dp.toPx()}
-                    y+=row;odd=!odd
-                }
+                zoomArt(R.drawable.map_wall,Offset(.5f,0f),1f)
+                drawRect(Color(0xFF060B1A).copy(alpha=if(reached).28f else .66f))
                 // Going down a row, the path starts under the longest name of that row, whatever the letter size.
                 if(reached)for(i in 0 until lessons.lastIndex){
                     val a=medals[i];val b=medals[i+1]
-                    if(a!=null&&b!=null)drawLine(if(lessons[i].id in completed)Color(0xFFFFD27E) else Color(0xFF7C88AF),if(a.y==b.y)a else Offset(a.x,lessons.indices.filter{medals[it]?.y==a.y}.maxOf{feet[it]?:a.y}),b,4.dp.toPx(),StrokeCap.Round,PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(),9.dp.toPx())))
+                    if(a!=null&&b!=null){
+                        val from=if(a.y==b.y)a else Offset(a.x,lessons.indices.filter{medals[it]?.y==a.y}.maxOf{feet[it]?:a.y})
+                        // Lights that show the way: gold where the child has already been.
+                        val lit=lessons[i].id in completed;val count=((b-from).getDistance()/15.dp.toPx()).toInt().coerceAtLeast(1)
+                        for(k in 1 until count){
+                            val at=from+(b-from)*(k/count.toFloat())
+                            objectGlow(at,(if(lit)9 else 6).dp.toPx(),if(lit).8f else .35f,if(lit)Color(0xFFFFC766) else Color(0xFF9DB4FF))
+                            drawCircle(if(lit)Color(0xFFFFF1C4) else Color(0xFFAEBBE6),(if(lit)2.6f else 2f).dp.toPx(),at)
+                        }
+                    }
                 }
             }.padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
             AccessibleSectionTitle("Ano $year",large=false)
@@ -178,26 +177,20 @@ private val schoolSteps = listOf(
         .clickable(enabled=done||open,role=Role.Button,onClickLabel=if(done)"Ver de novo" else "Entrar",onClick=onClick).padding(6.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
         Box(Modifier.size(92.dp).onGloballyPositioned(onPlaced),contentAlignment=Alignment.Center){
-            if(next)Canvas(Modifier.matchParentSize()){drawCircle(Color(0xFFFFD27E).copy(alpha=.15f+.35f*glow.value))}
-            Box(Modifier.size(80.dp).clip(CircleShape).background(Color(0xFF14264F)).border(if(done||next)3.dp else 1.5.dp,if(done||next)Color(0xFFFFD27E) else Color(0xFF7C88AF),CircleShape),contentAlignment=Alignment.Center){
-                PictureTile(lessonPictures.getValue(lesson.id),Modifier.size(58.dp).alpha(if(done||open)1f else .3f),moving=next)
-                if(!done&&!open)LockMark(Modifier.size(28.dp))
+            Canvas(Modifier.matchParentSize()){
+                if(next)objectGlow(center,size.minDimension*.62f,.35f+.45f*glow.value)
+                objectArt(if(done||next)R.drawable.obj_ring_gold else R.drawable.obj_ring_iron,center,size.minDimension*.80f)
             }
-            if(done)Canvas(Modifier.size(30.dp).align(Alignment.BottomEnd)){drawCircle(Color(0xFF14243B));star(center,size.minDimension*.42f)}
+            PictureTile(lessonPictures.getValue(lesson.id),Modifier.size(58.dp).alpha(if(done||open)1f else .35f),moving=next)
+            if(!done&&!open)LockMark(Modifier.size(40.dp))
+            if(done)Canvas(Modifier.size(34.dp).align(Alignment.BottomEnd)){objectGlow(center,size.minDimension*.5f,.5f);objectArt(R.drawable.obj_star_gold,center,size.minDimension*1.05f)}
         }
         Text(lesson.title,style=MaterialTheme.typography.bodyMedium,color=Color.White,textAlign=TextAlign.Center)
         Text(when{done->"Medalha ganha";next->"Toque aqui";open->"Aberto";else->"Fechado"},style=MaterialTheme.typography.bodySmall,color=Color(0xFFFFD27E),textAlign=TextAlign.Center)
     }
 }
 
-@Composable internal fun LockMark(modifier:Modifier){
-    Canvas(modifier.clearAndSetSemantics{}){
-        val w=size.minDimension
-        drawArc(Color(0xFFD5DCF0),180f,180f,false,Offset(w*.27f,w*.1f),Size(w*.46f,w*.6f),style=androidx.compose.ui.graphics.drawscope.Stroke(w*.1f))
-        drawRoundRect(Color(0xFFD5DCF0),Offset(w*.15f,w*.42f),Size(w*.7f,w*.5f),androidx.compose.ui.geometry.CornerRadius(w*.1f))
-        drawCircle(Color(0xFF14243B),w*.08f,Offset(w*.5f,w*.65f))
-    }
-}
+@Composable internal fun LockMark(modifier:Modifier)=Canvas(modifier.clearAndSetSemantics{}){objectArt(R.drawable.obj_lock,center,size.minDimension)}
 
 @Composable private fun LessonPlace(lesson:SchoolLesson,done:Boolean,won:Boolean,hint:String?,enabled:Boolean,read:(String)->Unit,canRead:Boolean,
     next:SchoolLesson?,onOpen:(String?)->Unit,onAnswer:(Int)->Unit){

@@ -18,28 +18,21 @@ import br.com.mundomagia.domain.NearbyDevices
 import br.com.mundomagia.domain.NearbyKind
 
 internal val DeviceGold = Color(0xFFFFD27E)
-private val DeviceWood = Color(0xFFA9713F)
 private val DeviceBlue = Color(0xFF7DB8FF)
-private val DeviceDim = Color(0xFF3A4A68)
 
 /** The wand, the box or an unknown device. */
 internal fun DrawScope.devicePicture(kind: NearbyKind, center: Offset, span: Float, phase: Float) {
-    val p = Pen(this, center, span / 100f)
-    when (kind) {
-        NearbyKind.WAND -> {
-            p.dot(DeviceGold.copy(alpha = .10f + .16f * phase), 27f, -27f, 22f)
-            p.line(Color(0xFF6E4526), -34f, 34f, -12f, 12f, 11f); p.line(DeviceWood, -14f, 14f, 24f, -24f, 6f)
-            p.ring(DeviceGold, -13f, 13f, 5f, 3f); p.star(DeviceGold, 30f, -30f, 12f + 4f * phase)
-        }
-        NearbyKind.BOX -> {
-            p.shape(DeviceWood, -40f, -6f, 40f, -6f, 34f, 34f, -34f, 34f); p.shape(Color(0xFF6E4526), -40f, -8f, -30f, -30f, 30f, -30f, 40f, -8f)
-            p.box(DeviceGold, -5f, -10f, 10f, 14f); p.star(DeviceGold.copy(alpha = .4f + .6f * phase), 0f, 20f, 8f)
-        }
-        NearbyKind.OTHER -> {
-            p.box(DeviceDim, -18f, -32f, 36f, 62f); p.box(Color(0xFF0B1636), -13f, -26f, 26f, 44f); p.dot(DeviceBlue, 0f, -4f, 6f)
-        }
-    }
+    if (kind == NearbyKind.WAND) objectGlow(center + Offset(span * .19f, -span * .21f), span * .34f, .25f + .45f * phase)
+    if (kind == NearbyKind.BOX) objectGlow(center + Offset(0f, -span * .12f), span * .5f, .12f + .25f * phase)
+    objectArt(when (kind) {
+        NearbyKind.WAND -> R.drawable.obj_d_wand
+        NearbyKind.BOX -> R.drawable.obj_d_box
+        NearbyKind.OTHER -> R.drawable.obj_d_other
+    }, center, span)
 }
+
+/** A phone, as large as [span]. */
+internal fun DrawScope.phonePicture(center: Offset, span: Float) = objectArt(R.drawable.obj_phone, center, span)
 
 @Composable
 internal fun DevicePicture(kind: NearbyKind, modifier: Modifier) {
@@ -50,24 +43,20 @@ internal fun DevicePicture(kind: NearbyKind, modifier: Modifier) {
 /** A drawing and the same information in words: color is never the only clue. */
 @Composable
 internal fun BatteryPicture(percent: Int?) = DeviceGauge(percent?.let { "$it%. " }.orEmpty() + NearbyDevices.batteryWords(percent)) {
-    val p = Pen(this, center, size.minDimension / 100f)
-    val level = percent?.coerceIn(0, 100)
-    p.box(Color(0xFFF3E3BC), -44f, -22f, 80f, 44f); p.box(Color(0xFFF3E3BC), 36f, -9f, 8f, 18f); p.box(Color(0xFF0B1636), -39f, -17f, 70f, 34f)
-    if (level != null) p.box(if (level <= 15) Color(0xFFFF8A7A) else if (level <= 40) DeviceGold else Color(0xFF7FCB86), -36f, -14f, .64f * level, 28f)
-    else p.line(DeviceDim, -14f, 0f, 6f, 0f, 5f)
+    val charge = when { percent == null || percent <= 5 -> 0; percent <= 25 -> 1; percent <= 50 -> 2; percent <= 75 -> 3; else -> 4 }
+    objectArt(listOf(R.drawable.obj_battery_0, R.drawable.obj_battery_1, R.drawable.obj_battery_2, R.drawable.obj_battery_3, R.drawable.obj_battery_4)[charge], center, size.minDimension, alpha = if (percent == null) .5f else 1f)
 }
 
 @Composable
 internal fun SignalPicture(rssi: Int?) = DeviceGauge(NearbyDevices.signalWords(rssi)) {
-    val p = Pen(this, center, size.minDimension / 100f)
-    val bars = NearbyDevices.signalBars(rssi)
-    for (i in 0..3) p.box(if (i < bars) DeviceBlue else DeviceDim, -38f + i * 20f, 26f - (i + 1) * 15f, 14f, (i + 1) * 15f)
+    val crystals = listOf(R.drawable.obj_signal_0, R.drawable.obj_signal_1, R.drawable.obj_signal_2, R.drawable.obj_signal_3, R.drawable.obj_signal_4)
+    objectArt(crystals[NearbyDevices.signalBars(rssi).coerceIn(0, 4)], center, size.minDimension)
 }
 
 @Composable
 private fun DeviceGauge(words: String, draw: DrawScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-        Canvas(Modifier.size(76.dp).clearAndSetSemantics { }) { draw() }
+        Canvas(Modifier.size(96.dp).clearAndSetSemantics { }) { draw() }
         Text(words, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
     }
 }
@@ -97,18 +86,17 @@ internal fun NearbyDevicesList(devices: List<BleLab.Peripheral>, enabled: Boolea
 }
 
 private val findWandSteps = listOf(
-    MagicStep("Deixe a varinha perto do celular.") { phase ->
+    MagicStep("Deixe a varinha perto do celular.", R.drawable.tv_hall) { phase ->
         devicePicture(NearbyKind.WAND, Offset(size.width * .32f, center.y), size.height * .8f, phase)
-        val p = Pen(this, Offset(size.width * .68f, center.y), size.height / 110f)
-        p.box(Color(0xFFB89A58), -20f, -38f, 40f, 76f); p.box(Color(0xFF12305A), -16f, -32f, 32f, 60f); p.star(DeviceGold, 0f, -2f, 9f)
+        phonePicture(Offset(size.width * .68f, center.y), size.height * .9f)
     },
-    MagicStep("Toque em Procurar minha varinha.") { phase ->
+    MagicStep("Toque em Procurar minha varinha.", R.drawable.tv_hall) { phase ->
         val p = Pen(this, center, size.height / 110f)
-        p.box(Color(0xFFB89A58), -24f, -44f, 48f, 88f); p.box(Color(0xFF12305A), -19f, -38f, 38f, 70f)
-        repeat(3) { i -> p.ring(DeviceBlue.copy(alpha = 1f - (phase + i / 3f) % 1f), 0f, -4f, 6f + 34f * ((phase + i / 3f) % 1f), 2f) }
+        phonePicture(center, size.height * .95f)
+        repeat(3) { i -> p.ring(DeviceBlue.copy(alpha = 1f - (phase + i / 3f) % 1f), 0f, 0f, 10f + 44f * ((phase + i / 3f) % 1f), 2f) }
     },
-    MagicStep("Quando ela aparecer, toque nela.") { phase ->
-        drawCircle(DeviceGold.copy(alpha = .12f + .14f * phase), size.height * .44f, center)
+    MagicStep("Quando ela aparecer, toque nela.", R.drawable.tv_hall) { phase ->
+        objectGlow(center, size.height * .5f, .3f + .35f * phase)
         devicePicture(NearbyKind.WAND, center, size.height * .8f, phase)
     },
 )

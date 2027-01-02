@@ -10,12 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,17 +69,21 @@ internal fun SpellStage(spellId: String, drawn: Boolean, closeLabel: String, onE
     }
 }
 
-/** Rings and sparks that leave the centre, as if the tip of the wand were there. */
+/** Soft waves of light and embers that leave the centre, as if the tip of the wand were there. */
 private fun DrawScope.spellWave(phase: Float, light: Color) {
     repeat(3) { ring ->
         val at = (phase + ring / 3f) % 1f
-        drawCircle(light.copy(alpha = (1f - at) * (1f - at) * .9f), size.minDimension * (.1f + .6f * at), center, style = Stroke((5f * (1f - at) + 1f).dp.toPx()))
+        // A wave has no edge: the light swells and fades across its width.
+        val reach = size.minDimension * (.12f + .66f * at)
+        val fade = (1f - at) * (1f - at)
+        drawCircle(Brush.radialGradient(.52f to Color.Transparent, .80f to light.copy(alpha = .30f * fade), .90f to light.copy(alpha = .62f * fade), 1f to Color.Transparent, center = center, radius = reach),
+            reach, center, blendMode = BlendMode.Plus)
     }
     repeat(28) { i ->
         val at = (phase + i * .381966f) % 1f
         val angle = i * 2f * PI.toFloat() / 28f
         val way = Offset(cos(angle), sin(angle))
         val reach = size.minDimension * (.08f + .62f * at)
-        drawLine(Color(0xFFFFF4C9).copy(alpha = (1f - at) * .8f), center + way * reach, center + way * (reach + 18.dp.toPx() * (1f - at)), 2.5.dp.toPx(), StrokeCap.Round)
+        ember(center + way * reach, (2f + 3f * (1f - at)).dp.toPx(), Color(0xFFFFD79A).copy(alpha = (1f - at) * .8f))
     }
 }

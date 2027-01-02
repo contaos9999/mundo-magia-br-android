@@ -14,8 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -53,17 +53,14 @@ internal fun gesturePoints(gesture:LabGesture,center:Offset,span:Float):List<Off
 /** Blue dot where the movement starts, arrows for the way. */
 internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Float,color:Color,stroke:Float):List<Offset>{
     val points=gesturePoints(gesture,center,span)
-    val path=Path().apply{moveTo(points[0].x,points[0].y);points.drop(1).forEach{lineTo(it.x,it.y)}}
-    drawPath(path,color,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
+    val rod=stroke*.72f
+    metalRod(points,rod,color)
     for(i in when(gesture){LabGesture.CIRCLE->listOf(7,19);LabGesture.ZIGZAG->listOf(points.lastIndex);else->listOf(12,points.lastIndex)}){
-        val v=points[i]-points[i-1];val length=v.getDistance()
-        if(length>0f){
-            val u=v/length;val n=Offset(-u.y,u.x);val w=stroke*2.6f;val p=points[i]
-            drawLine(Color.White,p,p-u*w+n*w*.7f,stroke*.7f,StrokeCap.Round)
-            drawLine(Color.White,p,p-u*w-n*w*.7f,stroke*.7f,StrokeCap.Round)
-        }
+        val way=points[i]-points[i-1];val length=way.getDistance()
+        // The cone is centred on its place, so the point shows where the hand goes next.
+        if(length>0f)metalPoint(points[i]+way/length*rod*2.4f,way,rod,color)
     }
-    drawCircle(StartBlue,stroke*1.5f,points.first())
+    polishedStone(points.first(),rod*2.1f,StartBlue,color.alpha)
     return points
 }
 
@@ -132,21 +129,21 @@ internal fun DrawScope.gestureDrawing(gesture:LabGesture,center:Offset,span:Floa
                 })
         }){
         if(target!=null){
-            val guide=gestureDrawing(target,Offset(size.width/2,size.height/2),size.minDimension*.68f,GuideGold.copy(alpha=.75f),5.dp.toPx())
-            drawCircle(StartBlue.copy(alpha=.28f),16.dp.toPx(),guide.first())
-            if(motionAllowed){
-                val at=phase*(guide.size-1);val i=at.toInt().coerceIn(0,guide.size-2)
-                val spark=guide[i]+(guide[i+1]-guide[i])*(at-i)
-                drawCircle(MagicTrail.copy(alpha=.22f),17.dp.toPx(),spark);drawCircle(MagicTrail,6.dp.toPx(),spark)
-            }
+            val guide=gestureDrawing(target,Offset(size.width/2,size.height/2),size.minDimension*.68f,GuideGold.copy(alpha=if(points.isEmpty()).95f else .6f),7.dp.toPx())
+            if(motionAllowed&&points.isEmpty())runningLight(guide,phase,5.dp.toPx())
         }
         val s=size.minDimension
         fun trail(trace:List<Point>,strength:Float){
             fun at(p:Point)=Offset((p.x*s).toFloat(),(-p.y*s).toFloat())
-            trace.zipWithNext().forEach{(a,b)->
-                drawLine(StartBlue.copy(alpha=.3f*strength),at(a),at(b),14.dp.toPx(),StrokeCap.Round)
-                drawLine(MagicTrail.copy(alpha=strength),at(a),at(b),5.dp.toPx(),StrokeCap.Round)
-            }
+            if(trace.size<2)return
+            val line=trace.map(::at)
+            val path=smoothPath(line)
+            fun glow(width:Float)=Stroke(width,cap=StrokeCap.Round,join=StrokeJoin.Round)
+            // The drawing glows like hot metal: a wide halo, a warm body and a white heart.
+            drawPath(path,StartBlue.copy(alpha=.10f*strength),style=glow(26.dp.toPx()),blendMode=BlendMode.Plus)
+            drawPath(path,StartBlue.copy(alpha=.20f*strength),style=glow(15.dp.toPx()),blendMode=BlendMode.Plus)
+            drawPath(path,MagicTrail.copy(alpha=.80f*strength),style=glow(6.dp.toPx()),blendMode=BlendMode.Plus)
+            drawPath(path,Color.White.copy(alpha=.90f*strength),style=glow(2.dp.toPx()),blendMode=BlendMode.Plus)
         }
         trail(lastTrace,.45f);trail(points,1f)
     }

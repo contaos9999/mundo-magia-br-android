@@ -28,8 +28,9 @@ import br.com.mundomagia.domain.LabGesture
 private val StepGold = Color(0xFFFFD27E)
 private val StepBlue = Color(0xFF7DB8FF)
 
-/** One drawing and one short sentence. [draw] receives 0..1 and must also make sense standing still. */
-internal class MagicStep(val text: String, val draw: DrawScope.(Float) -> Unit)
+/** One drawing and one short sentence. [draw] receives 0..1 and must also make sense standing still.
+ * [room] is the place behind the objects; the gestures have none, so the line to follow is all there is. */
+internal class MagicStep(val text: String, val room: Int? = null, val draw: DrawScope.(Float) -> Unit)
 
 /** Guides already seen since the app opened, so they fold by themselves on the next visit. */
 private val seenGuides = mutableStateMapOf<String, Boolean>()
@@ -49,9 +50,12 @@ internal fun MagicStepGuide(id: String, steps: List<MagicStep>) {
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Color(0xFF14243B), contentColor = Color(0xFFF8F1E2)) {
         Column(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
             Canvas(
-                Modifier.fillMaxWidth().height(132.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().height(168.dp).clip(RoundedCornerShape(14.dp))
                     .background(Brush.radialGradient(listOf(Color(0xFF24407A), Color(0xFF0A1730)))),
-            ) { current.draw(this, phase.value) }
+            ) {
+                current.room?.let { backdrop(it) }
+                current.draw(this, phase.value)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(current.text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
@@ -80,7 +84,7 @@ internal val touchGestureSteps = listOf(
         listOf(LabGesture.CIRCLE, LabGesture.ZIGZAG, LabGesture.UP).forEachIndexed { i, gesture ->
             val center = Offset(cell * (i + 1), size.height / 2f)
             val chosen = i == (phase * 2.99f).toInt()
-            if (chosen) drawCircle(StepGold.copy(alpha = .22f), size.height * .36f, center)
+            if (chosen) objectGlow(center, size.height * .46f, .6f)
             gestureDrawing(gesture, center, size.height * .42f, if (chosen) StepGold else StepGold.copy(alpha = .5f), 4.dp.toPx())
         }
     },
@@ -108,20 +112,9 @@ internal val touchGestureSteps = listOf(
 )
 
 private fun DrawScope.finger(tip: Offset) {
-    drawCircle(StepBlue.copy(alpha = .3f), 16.dp.toPx(), tip)
-    val skin = Color(0xFFFFE0C2)
-    drawLine(skin, tip, tip + Offset(16.dp.toPx(), 30.dp.toPx()), 13.dp.toPx(), StrokeCap.Round)
+    objectGlow(tip, 20.dp.toPx(), .8f, StepBlue)
+    // In the picture the tip of the finger is at 29% of the width and 16% of the height.
+    val side = 96.dp.toPx()
+    objectArt(R.drawable.obj_finger, tip + Offset(side * .21f, side * .34f), side / OBJECT_FRAME)
 }
 
-internal fun DrawScope.star(center: Offset, radius: Float, color: Color = StepGold) {
-    val path = Path()
-    repeat(10) { i ->
-        val r = if (i % 2 == 0) radius else radius * .45f
-        val angle = Math.PI * i / 5 - Math.PI / 2
-        val x = center.x + (r * Math.cos(angle)).toFloat()
-        val y = center.y + (r * Math.sin(angle)).toFloat()
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    drawPath(path, color)
-}

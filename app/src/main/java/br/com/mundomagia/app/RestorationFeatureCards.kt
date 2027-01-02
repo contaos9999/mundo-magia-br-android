@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -71,13 +70,7 @@ private fun RestorationFeatureCard(
 ) {
     val shape = RoundedCornerShape(12.dp)
 
-    val artwork = privateVisualPainter(
-        "menus/${feature.artwork}.webp"
-    ) ?: privateVisualPainter(
-        "hogwarts_generic_background.webp"
-    ) ?: painterResource(
-        R.drawable.magic_academy_twilight
-    )
+    val artwork = menuPainter(feature.artwork)
 
     Box(
         modifier = modifier

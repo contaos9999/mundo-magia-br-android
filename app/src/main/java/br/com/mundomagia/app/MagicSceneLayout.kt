@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.draw.paint
 
 import android.graphics.Bitmap
@@ -13,6 +14,7 @@ import kotlinx.coroutines.sync.withPermit
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -117,9 +119,7 @@ internal fun MagicSceneHeader(title: String, artwork: String? = null, low: Boole
     ) {
         Box(contentAlignment = Alignment.Center) {
             LivingScene(
-                painter = artwork?.let { privateVisualPainter("menus/$it.webp") }
-                    ?: privateVisualPainter("hogwarts_generic_background.webp")
-                    ?: painterResource(R.drawable.magic_academy_twilight),
+                painter = menuPainter(artwork),
                 modifier = Modifier.matchParentSize(),
             )
             Box(
@@ -239,4 +239,38 @@ internal fun Modifier.privateStarBackground(): Modifier {
     } else {
         this
     }
+}
+
+/** These menu pictures are logos or flat drawings in the complete package too: our lit scene always takes their place. */
+private val flatMenus = setOf("atv", "lg", "matter", "matter_embedded", "matter_independent", "integration", "pin", "schedule", "media", "diagnostic", "scenes", "arena")
+
+@Composable
+internal fun menuPainter(artwork: String?): Painter =
+    artwork?.takeIf { it !in flatMenus }?.let { privateVisualPainter("menus/$it.webp") } ?: painterResource(ownScene(artwork))
+
+/** Our own scene for each place, when the person has no pictures of their own. */
+@DrawableRes
+internal fun ownScene(artwork: String?): Int = when (artwork) {
+    "gesture", "personal_spells" -> R.drawable.workshop_table
+    "performance", "backup", "book", "school" -> R.drawable.castle_library
+    "arena", "simulator" -> R.drawable.duel_arena
+    "practice_settings", "settings" -> R.drawable.castle_tower
+    "profile" -> R.drawable.portrait_castle
+    "companion" -> R.drawable.story_observatory_after
+    "minigames", "visual" -> R.drawable.hunt_clearing
+    "missions", "adventures" -> R.drawable.story_ship_after
+    "lan", "multiplayer" -> R.drawable.castle_duels
+    "private_room", "pin" -> R.drawable.castle_gate
+    "wand" -> R.drawable.story_forge_after
+    "diagnostic", "schedule" -> R.drawable.story_clock_after
+    "home" -> R.drawable.bedroom_warm
+    "lighting" -> R.drawable.story_lighthouse_after
+    "scenes" -> R.drawable.story_garden_after
+    "media" -> R.drawable.story_celebration
+    "camera" -> R.drawable.story_mirror_after
+    "tv", "atv", "lg" -> R.drawable.tv_hall
+    "matter" -> R.drawable.lamp_new
+    "matter_embedded" -> R.drawable.lamp_phone
+    "matter_independent", "integration" -> R.drawable.lamp_hub
+    else -> R.drawable.magic_academy_twilight
 }

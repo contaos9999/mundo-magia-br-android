@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.content.Context as AndroidContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
@@ -13,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -127,32 +127,23 @@ import java.util.UUID
     NoticeText(report,revision=reportNotice.revision,persistent=false)
 }
 
-/** The bedroom: the lamp on the left and the television on the right are the buttons. */
+/** The bedroom: the lamp on the left and the television on the right are the buttons.
+ * The same room was rendered three times, dark, with only the lamp and with only the television; the lights add up. */
 @Composable private fun MagicBedroom(light:Boolean,brightness:Int,tv:Boolean,onLamp:()->Unit,onTv:()->Unit){
-    val phase=scenePhase(LocalMagicMotion.current,5_000,androidx.compose.animation.core.RepeatMode.Reverse,still=.5f)
+    val motion=LocalMagicMotion.current
+    val phase=scenePhase(motion,5_000,androidx.compose.animation.core.RepeatMode.Reverse,still=.5f)
+    val room=castlePicture(R.drawable.bedroom_night);val lamp=castlePicture(R.drawable.bedroom_lamp);val set=castlePicture(R.drawable.bedroom_tv)
+    val change=androidx.compose.animation.core.tween<Float>(if(motion)450 else 0)
+    val lampLight by androidx.compose.animation.core.animateFloatAsState(if(light).25f+.75f*brightness/100f else 0f,change,label="lamp")
+    val tvLight by androidx.compose.animation.core.animateFloatAsState(if(tv)1f else 0f,change,label="tv")
     val shape=RoundedCornerShape(18.dp)
-    Box(Modifier.fillMaxWidth().height(300.dp).clip(shape).border(2.dp,Color(0xFFB89A58),shape)){
-        Canvas(Modifier.fillMaxSize()){
-            val w=size.width;val h=size.height;val power=if(light).35f+.65f*brightness/100f else 0f
-            fun lit(dark:Color,bright:Color)=androidx.compose.ui.graphics.lerp(dark,bright,power)
-            drawRect(lit(Color(0xFF111A38),Color(0xFF6B5337)))
-            drawRect(lit(Color(0xFF0B1024),Color(0xFF4A331F)),Offset(0f,h*.76f),androidx.compose.ui.geometry.Size(w,h*.24f))
-            val sky=Pen(this,Offset(w*.44f,h*.23f),h/300f)
-            sky.box(Color(0xFFA9713F),-44f,-48f,88f,96f);sky.box(Color(0xFF12305A),-38f,-42f,76f,84f)
-            sky.dot(Color(0xFFF3E3BC),12f,-16f,13f);sky.dot(Color(0xFF12305A),18f,-20f,11f)
-            for(i in 0..4)sky.star(Color(0xFFFFD27E).copy(alpha=.4f+.6f*if(i%2==0)phase.value else 1f-phase.value),-26f+i*13f,-28f+(i*37%58),2.5f)
-            sky.line(Color(0xFFA9713F),0f,-46f,0f,46f,4f);sky.line(Color(0xFFA9713F),-42f,0f,42f,0f,4f)
-            val lamp=Pen(this,Offset(w*.24f,h*.52f),h/300f)
-            if(light){lamp.dot(Color(0xFFFFD27E).copy(alpha=.10f+.14f*power),0f,-6f,118f*(.6f+.4f*power));lamp.dot(Color(0xFFFFD27E).copy(alpha=.14f+.2f*power),0f,-6f,62f)}
-            lamp.box(Color(0xFF6E4526),-46f,62f,92f,10f);lamp.box(Color(0xFF6E4526),-38f,72f,9f,44f);lamp.box(Color(0xFF6E4526),29f,72f,9f,44f)
-            lamp.box(Color(0xFF8C97B8),-4f,14f,8f,42f);lamp.box(Color(0xFF8C97B8),-20f,54f,40f,8f)
-            lamp.shape(if(light)Color(0xFFFFE3A3) else Color(0xFF6B7690),-20f,-32f,20f,-32f,38f,18f,-38f,18f)
-            val set=Pen(this,Offset(w*.76f,h*.5f),h/300f)
-            if(tv)set.dot(Color(0xFF7DB8FF).copy(alpha=.16f),0f,0f,96f)
-            set.box(Color(0xFF26334E),-60f,-40f,120f,78f);set.box(if(tv)Color(0xFF24508F) else Color(0xFF0B1024),-54f,-34f,108f,66f)
-            if(tv){set.shape(Color(0xFF12305A),-54f,32f,-26f,2f,-4f,32f);set.shape(Color(0xFF1A3B6B),-14f,32f,16f,-6f,54f,32f)
-                set.star(Color(0xFFFFD27E),-40f+80f*phase.value,-18f,9f);set.dot(Color(0xFFF3E3BC),30f,-20f,7f)}
-            set.box(Color(0xFF8C97B8),-5f,38f,10f,14f);set.box(Color(0xFF6E4526),-62f,52f,124f,12f);set.box(Color(0xFF6E4526),-54f,64f,9f,52f);set.box(Color(0xFF6E4526),45f,64f,9f,52f)
+    Box(Modifier.fillMaxWidth().height(300.dp).clip(shape).background(Color(0xFF0B1024)).border(2.dp,Color(0xFFB89A58),shape)){
+        Canvas(Modifier.fillMaxSize().clearAndSetSemantics{}){
+            val plus=androidx.compose.ui.graphics.BlendMode.Plus
+            room?.let{coverArt(it)}
+            lamp?.let{coverArt(it,lampLight,plus)}
+            set?.let{coverArt(it,tvLight*(.86f+.14f*phase.value),plus)}
+            floatingDust(phase.value,10)
         }
         Row(Modifier.fillMaxSize()){
             Box(Modifier.weight(1f).fillMaxHeight().toggleable(light,role=Role.Switch,onValueChange={onLamp()}).semantics{contentDescription="Lâmpada";stateDescription=if(light)"Acesa" else "Apagada"})

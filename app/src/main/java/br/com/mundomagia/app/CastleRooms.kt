@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,38 +62,35 @@ private val CastleInk = Color(0xE00B0E26)
 
 /** One place to enter. [door] is where its lit window is in the picture and [sign] where its name hangs (0..1). */
 internal data class CastleDoor(
-    val id: String, val title: String, val line: String, val icon: String,
+    val id: String, val title: String, val line: String, @param:androidx.annotation.DrawableRes val art: Int,
     val sign: Offset = Offset.Zero, val door: Offset = Offset(.5f, .5f), val short: String = title,
 )
 
-private const val BOOK = "M12 6c-2-2-5-2.5-9-2v14c4-.5 7 0 9 2 2-2 5-2.5 9-2V4c-4-.5-7 0-9 2zM12 6v14"
-private const val WAND = "M4 20L16 8M14 6l4 4M18 3v3M21 6h-3M20 2l-1 1"
-private const val GEAR = "M12 8.5a3.5 3.5 0 1 0 0 7a3.500 3.500 0 1 0 0 -7M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.200 2.200M16.200 16.200l2.200 2.200M18.400 5.600l-2.200 2.200M7.800 16.200l-2.200 2.200"
 
 internal val castleDoors = listOf(
-    CastleDoor("VISUAL", "Efeitos", "Magias que você vê e a câmera mágica", "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", Offset(.50f, .265f), Offset(.505f, .305f)),
-    CastleDoor("ADVENTURES", "Aventuras", "Escola, minijogos e missões", "M5 21V4l13 4-13 4", Offset(.25f, .35f), Offset(.31f, .437f)),
-    CastleDoor("HOME", "Casa encantada", "As lâmpadas e as cenas da sua casa", "M3 12l9-8 9 8M6 10v10h12V10M10 20v-6h4v6", Offset(.73f, .37f), Offset(.675f, .434f)),
-    CastleDoor("BOOK", "Livro de feitiços", "Todos os feitiços para aprender", BOOK, Offset(.28f, .50f), Offset(.265f, .55f)),
-    CastleDoor("MULTIPLAYER", "Duelos e Multiplayer", "Treinar ou duelar com um amigo", WAND, Offset(.74f, .475f), Offset(.727f, .565f), "Duelos"),
-    CastleDoor("TRAINING", "Treinamento", "Desenhe com a mão e melhore", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0 -18M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0 -8M12 12h0", Offset(.50f, .575f), Offset(.51f, .55f)),
-    CastleDoor("WAND", "Varinha", "Ligar a varinha, bateria e sinal", WAND, Offset(.50f, .67f), Offset(.53f, .705f)),
+    CastleDoor("VISUAL", "Efeitos", "Magias que você vê e a câmera mágica", R.drawable.obj_e_light, Offset(.50f, .265f), Offset(.505f, .305f)),
+    CastleDoor("ADVENTURES", "Aventuras", "Escola, minijogos e missões", R.drawable.obj_map, Offset(.25f, .35f), Offset(.31f, .437f)),
+    CastleDoor("HOME", "Casa encantada", "As lâmpadas e as cenas da sua casa", R.drawable.obj_house, Offset(.73f, .37f), Offset(.675f, .434f)),
+    CastleDoor("BOOK", "Livro de feitiços", "Todos os feitiços para aprender", R.drawable.obj_openbook, Offset(.28f, .50f), Offset(.265f, .55f)),
+    CastleDoor("MULTIPLAYER", "Duelos e Multiplayer", "Treinar ou duelar com um amigo", R.drawable.obj_wands, Offset(.74f, .475f), Offset(.727f, .565f), "Duelos"),
+    CastleDoor("TRAINING", "Treinamento", "Desenhe com a mão e melhore", R.drawable.obj_star, Offset(.50f, .575f), Offset(.51f, .55f)),
+    CastleDoor("WAND", "Varinha", "Ligar a varinha, bateria e sinal", R.drawable.obj_d_wand, Offset(.50f, .67f), Offset(.53f, .705f)),
 )
 internal val castleButtons = listOf(
-    CastleDoor("SCHOOL", "Meu perfil", "Seu nome, sua casa e seus feitiços", "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0 -8M4 21c0-5 4-7 8-7s8 2 8 7"),
-    CastleDoor("TOWER", "Ajustes", "Configurações, televisões e a história do app", GEAR),
+    CastleDoor("SCHOOL", "Meu perfil", "Seu nome, sua casa e seus feitiços", R.drawable.obj_pupil),
+    CastleDoor("TOWER", "Ajustes", "Configurações, televisões e a história do app", R.drawable.obj_tools),
 )
 internal val towerDoors = listOf(
-    CastleDoor("SETTINGS", "Configurações", "Som, letras e movimento", GEAR, door = Offset(.5f, .55f)),
-    CastleDoor("TV", "Televisões", "Leve a magia para a TV", "M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V7a2 2 0 0 1 2 -2zM8 21h8M12 17v4", door = Offset(.5f, .55f)),
-    CastleDoor("ABOUT", "Sobre", "A história de quem criou o castelo", BOOK, door = Offset(.5f, .55f)),
+    CastleDoor("SETTINGS", "Configurações", "Som, letras e movimento", R.drawable.obj_tools, door = Offset(.5f, .55f)),
+    CastleDoor("TV", "Televisões", "Leve a magia para a TV", R.drawable.obj_tv, door = Offset(.5f, .55f)),
+    CastleDoor("ABOUT", "Sobre", "A história de quem criou o castelo", R.drawable.obj_books, door = Offset(.5f, .55f)),
 )
 
-internal val libraryDoor = CastleDoor("open_book", "Abrir o livro", "Todos os feitiços para aprender", BOOK, door = Offset(.5f, .735f))
+internal val libraryDoor = CastleDoor("open_book", "Abrir o livro", "Todos os feitiços para aprender", R.drawable.obj_openbook, door = Offset(.5f, .735f))
 internal val profileDoors = listOf(
-    CastleDoor("my_profile", "Meu perfil", "Seu nome, sua mão e sua casa", "M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0 -8M4 21c0-5 4-7 8-7s8 2 8 7", door = Offset(.5f, .60f)),
-    CastleDoor("companion", "Companheiro mágico", "A coruja Aurora e suas medalhas", "M6 20V9a6 6 0 0 1 12 0v11zM9.500 10h0M14.500 10h0M11 13l1 1.500 1-1.500", door = Offset(.5f, .60f)),
-    CastleDoor("personal_spells", "Meus feitiços", "Os feitiços que você inventou", WAND, door = Offset(.5f, .60f)),
+    CastleDoor("my_profile", "Meu perfil", "Seu nome, sua mão e sua casa", R.drawable.obj_pupil, door = Offset(.5f, .60f)),
+    CastleDoor("companion", "Companheiro mágico", "A coruja Aurora e suas medalhas", R.drawable.obj_owl, door = Offset(.5f, .60f)),
+    CastleDoor("personal_spells", "Meus feitiços", "Os feitiços que você inventou", R.drawable.obj_feather, door = Offset(.5f, .60f)),
 )
 
 /** The common room of each house. Without a house, the room of the castle. */
@@ -115,10 +111,10 @@ internal fun commonRoomTitle(house: String) = when (house) {
 
 /** The internet room only exists when an adult has already set the family's server. */
 internal fun duelDoors(roomServer: String?) = listOfNotNull(
-    CastleDoor("training_duel", "Duelo de treinamento", "Sozinho, contra o castelo", WAND, door = Offset(.5f, .42f)),
-    CastleDoor("arena", "Arena local", "Dois bruxos, um celular", "M9 2.500h6a2 2 0 0 1 2 2v15a2 2 0 0 1 -2 2H9a2 2 0 0 1 -2 -2v-15a2 2 0 0 1 2 -2zM10 9l4 4M14 9l-4 4", door = Offset(.5f, .42f)),
-    CastleDoor("lan", "Duelo em rede", "Dois celulares na mesma casa", "M3 9a13 13 0 0 1 18 0M6 12.500a8.500 8.500 0 0 1 12 0M9 16a4.300 4.300 0 0 1 6 0M12 19.500h0", door = Offset(.5f, .42f)),
-    CastleDoor("private_room", "Sala privada", "Com um amigo que está longe", "M5 21V10a7 7 0 0 1 14 0v11zM12 21V3M15 14.500h0", door = Offset(.5f, .42f)).takeIf { roomServer != null },
+    CastleDoor("training_duel", "Duelo de treinamento", "Sozinho, contra o castelo", R.drawable.obj_shield, door = Offset(.5f, .42f)),
+    CastleDoor("arena", "Arena local", "Dois bruxos, um celular", R.drawable.obj_phone, door = Offset(.5f, .42f)),
+    CastleDoor("lan", "Duelo em rede", "Dois celulares na mesma casa", R.drawable.obj_wifi, door = Offset(.5f, .42f)),
+    CastleDoor("private_room", "Sala privada", "Com um amigo que está longe", R.drawable.obj_door, door = Offset(.5f, .42f)).takeIf { roomServer != null },
 )
 
 private val pictures = object : LruCache<Int, Bitmap>(56 * 1024 * 1024) {
@@ -363,10 +359,9 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
             style = MaterialTheme.typography.headlineLarge.copy(shadow = signShadow))
         Canvas(Modifier.width(128.dp).height(12.dp).clearAndSetSemantics {}) {
             val y = center.y
-            drawLine(CastleGold, Offset(0f, y), Offset(center.x - 12.dp.toPx(), y), 1.dp.toPx())
-            drawLine(CastleGold, Offset(center.x + 12.dp.toPx(), y), Offset(size.width, y), 1.dp.toPx())
-            val r = 4.dp.toPx()
-            drawPath(Path().apply { moveTo(center.x, y - r); lineTo(center.x + r, y); lineTo(center.x, y + r); lineTo(center.x - r, y); close() }, CastleGold)
+            metalRod(listOf(Offset(2.dp.toPx(), y), Offset(center.x - 10.dp.toPx(), y)), 1.2.dp.toPx(), CastleGold)
+            metalRod(listOf(Offset(center.x + 10.dp.toPx(), y), Offset(size.width - 2.dp.toPx(), y)), 1.2.dp.toPx(), CastleGold)
+            cutGem(center, 6.dp.toPx(), CastleGold)
         }
     }
 }
@@ -412,12 +407,12 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
     Row(
         Modifier.fillMaxWidth().clip(shape).background(Brush.horizontalGradient(listOf(CastleInk, Color(0xD91A1236))))
             .border(1.dp, Color(0xFFE9B95A), shape).clickable(role = Role.Button, onClickLabel = "Entrar", onClick = onClick)
-            .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        val path = remember(door.icon) { PathParser().parsePathString(door.icon).toPath() }
-        Canvas(Modifier.size(34.dp).clearAndSetSemantics {}) {
-            scale(size.minDimension / 24f, Offset.Zero) { drawPath(path, CastleGold, style = Stroke(1.7f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
+        Canvas(Modifier.size(52.dp).clearAndSetSemantics {}) {
+            objectGlow(center, size.minDimension * .5f, .28f)
+            objectArt(door.art, center, size.minDimension * .9f)
         }
         Column(Modifier.weight(1f)) {
             Text(door.title, color = CastleLight, style = MaterialTheme.typography.titleMedium)

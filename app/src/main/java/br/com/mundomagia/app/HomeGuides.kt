@@ -1,11 +1,18 @@
 package br.com.mundomagia.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.*
@@ -26,50 +33,80 @@ internal fun GuidedPages(page: Int, total: Int, onPage: (Int) -> Unit, canGo: Bo
 }
 
 /** Drawings of the house, shared by the room, the lamps, the scenes and the televisions. */
-internal enum class HomeDrawing { LAMP, LAMP_OFF, TV, TV_OFF, NEW_LAMP, HUB, BRIDGE, TOOLS, CONTROL, SEARCH, WIFI, CERTIFICATE }
+internal enum class HomeDrawing { LAMP, LAMP_OFF, TV, TV_OFF, NEW_LAMP, HUB, BRIDGE, TOOLS, CONTROL, SEARCH, WIFI, CERTIFICATE, LINK }
 
 internal fun DrawScope.homeDrawing(what: HomeDrawing, p: Pen, phase: Float) {
-    val gold = Color(0xFFFFD27E); val stone = Color(0xFF8C97B8); val dark = Color(0xFF0B1636); val paper = Color(0xFFF3E3BC); val blue = Color(0xFF7DB8FF)
-    fun bulb(on: Boolean) {
-        if (on) { p.dot(gold.copy(alpha = .12f + .12f * phase), 0f, -8f, 44f); p.dot(gold.copy(alpha = .18f), 0f, -8f, 33f) }
-        p.dot(if (on) gold else stone, 0f, -10f, 23f); p.shape(if (on) gold else stone, -15f, 6f, 15f, 6f, 10f, 20f, -10f, 20f)
-        p.box(Color(0xFF4C587F), -10f, 20f, 20f, 5f); p.box(stone, -10f, 27f, 20f, 5f); p.box(Color(0xFF4C587F), -6f, 34f, 12f, 5f)
-    }
-    fun screen(on: Boolean) {
-        p.box(Color(0xFF4C587F), -44f, -32f, 88f, 56f); p.box(if (on) Color(0xFF24407A) else dark, -39f, -27f, 78f, 46f)
-        if (on) p.star(gold, 0f, -4f, 11f + 4f * phase)
-        p.line(stone, 0f, 24f, 0f, 34f, 4f); p.line(stone, -18f, 36f, 18f, 36f, 4f)
-    }
+    val span = 100f * p.unit
+    val at = if (what == HomeDrawing.SEARCH) p.at((phase - .5f) * 10f, 0f) else p.center
+    if (what == HomeDrawing.LAMP || what == HomeDrawing.NEW_LAMP) objectGlow(p.at(0f, -14f), span * .6f, .20f + .20f * phase)
+    if (what == HomeDrawing.TV) objectGlow(p.at(0f, -6f), span * .7f, .12f + .14f * phase, Color(0xFF7DB8FF))
+    objectArt(when (what) {
+        HomeDrawing.LAMP -> R.drawable.obj_lamp
+        HomeDrawing.LAMP_OFF -> R.drawable.obj_lamp_off
+        HomeDrawing.TV -> R.drawable.obj_tv
+        HomeDrawing.TV_OFF -> R.drawable.obj_tv_off
+        HomeDrawing.NEW_LAMP -> R.drawable.obj_new_lamp
+        HomeDrawing.HUB -> R.drawable.obj_house
+        HomeDrawing.BRIDGE -> R.drawable.obj_hue
+        HomeDrawing.TOOLS -> R.drawable.obj_tools
+        HomeDrawing.CONTROL -> R.drawable.obj_control
+        HomeDrawing.SEARCH -> R.drawable.obj_search
+        HomeDrawing.WIFI -> R.drawable.obj_wifi
+        HomeDrawing.CERTIFICATE -> R.drawable.obj_certificate
+        HomeDrawing.LINK -> R.drawable.obj_wifi
+    }, at, span, alpha = if (what == HomeDrawing.WIFI) .72f + .28f * phase else 1f)
+}
+
+/** In the pictures: the middle of the television over the fireplace and of the lamp beside the bed. */
+private val tvSpot = Offset(.50f, .385f)
+private val lampSpot = Offset(.183f, .45f)
+
+/** The television of the castle: a hall with the fire burning. [on] goes from 0 to 1 and its light falls on the room. */
+internal fun DrawScope.tvHall(on: Float, zoom: Float = 1f) {
+    zoomArt(R.drawable.tv_hall, tvSpot, zoom)
+    zoomArt(R.drawable.tv_hall_light, tvSpot, zoom, on, BlendMode.Plus)
+}
+
+/** The lamp of the bedroom, dark or lighting the wall. */
+internal fun DrawScope.lampRoom(on: Float, zoom: Float = 1f) {
+    zoomArt(R.drawable.bedroom_night, lampSpot, zoom)
+    zoomArt(R.drawable.bedroom_lamp, lampSpot, zoom, on, BlendMode.Plus)
+}
+
+/** A whole scene for each thing of the house: never an object alone on an empty card. */
+internal fun DrawScope.homeScene(what: HomeDrawing, phase: Float) {
+    val close = size.width < size.height * 1.5f
+    val glow = .86f + .14f * phase
     when (what) {
-        HomeDrawing.LAMP -> bulb(true)
-        HomeDrawing.LAMP_OFF -> bulb(false)
-        HomeDrawing.TV -> screen(true)
-        HomeDrawing.TV_OFF -> screen(false)
-        HomeDrawing.NEW_LAMP -> {
-            p.shape(Color(0xFFA9713F), -36f, 2f, 36f, 2f, 30f, 42f, -30f, 42f); p.shape(Color(0xFF6E4526), -36f, 2f, -46f, -8f, -8f, -8f, 0f, 2f); p.shape(Color(0xFF6E4526), 36f, 2f, 46f, -8f, 8f, -8f, 0f, 2f)
-            p.dot(gold.copy(alpha = .2f + .2f * phase), 0f, -22f, 26f); p.dot(gold, 0f, -24f, 15f); p.box(stone, -6f, -10f, 12f, 8f); p.star(paper, 0f, 22f, 9f)
+        HomeDrawing.TV -> tvHall(glow, if (close) 1.75f else 1.25f)
+        HomeDrawing.TV_OFF -> tvHall(0f, if (close) 1.75f else 1.25f)
+        HomeDrawing.LAMP -> lampRoom(glow, if (close) 2.2f else 1.3f)
+        HomeDrawing.LAMP_OFF -> lampRoom(0f, if (close) 2.2f else 1.3f)
+        HomeDrawing.LINK -> zoomArt(R.drawable.tv_link, Offset(.55f, .50f), if (close) 1.3f else 1f)
+        HomeDrawing.SEARCH -> {
+            tvHall(0f, 1.25f)
+            objectArt(R.drawable.obj_glass, center + Offset((phase - .5f) * size.width * .34f, size.height * .06f), size.height * .55f)
         }
-        HomeDrawing.HUB -> {
-            p.shape(paper, -30f, 0f, 30f, 0f, 30f, 38f, -30f, 38f); p.shape(Color(0xFFD96C5F), -40f, 0f, 40f, 0f, 0f, -34f); p.box(Color(0xFFA9713F), -7f, 16f, 14f, 22f)
-            p.dot(gold.copy(alpha = .5f + .5f * phase), -18f, 14f, 6f); p.dot(gold.copy(alpha = 1f - .5f * phase), 18f, 14f, 6f)
+        else -> {
+            backdrop(if (what in listOf(HomeDrawing.CONTROL, HomeDrawing.CERTIFICATE)) R.drawable.tv_hall else R.drawable.bedroom_night)
+            homeDrawing(what, Pen(this, center, size.minDimension / 112f), phase)
         }
-        HomeDrawing.BRIDGE -> {
-            p.box(paper, -20f, 8f, 40f, 30f); p.ring(blue, 0f, 23f, 7f, 3f)
-            listOf(-32f, 0f, 32f).forEach { x -> p.line(stone, 0f, 8f, x, -14f, 2f); p.dot(gold.copy(alpha = .25f + .2f * phase), x, -24f, 15f); p.dot(gold, x, -24f, 9f) }
-        }
-        HomeDrawing.TOOLS -> { p.ring(stone, 0f, 0f, 24f, 11f); for (i in 0 until 8) { val a = Math.PI * i / 4; val x = kotlin.math.cos(a).toFloat(); val y = kotlin.math.sin(a).toFloat(); p.line(stone, x * 28f, y * 28f, x * 38f, y * 38f, 9f) }; p.dot(gold, 0f, 0f, 6f) }
-        HomeDrawing.CONTROL -> { p.box(Color(0xFF4C587F), -15f, -42f, 30f, 84f); p.dot(Color(0xFFFF8A7A), 0f, -30f, 6f); for (i in 0..2) for (k in 0..1) p.dot(if (i == (phase * 2.9f).toInt()) gold else stone, -6f + k * 12f, -10f + i * 14f, 4f) }
-        HomeDrawing.SEARCH -> { screen(false); p.ring(gold, 14f + 10f * phase, 2f, 17f, 5f); p.line(gold, 27f + 10f * phase, 15f, 40f + 10f * phase, 28f, 7f) }
-        HomeDrawing.WIFI -> { for (i in 1..3) p.arc(if (phase * 3 >= i - 1) blue else Color(0xFF3A4A68), 0f, 24f, 14f * i, 225f, 90f, 6f); p.dot(blue, 0f, 24f, 6f) }
-        HomeDrawing.CERTIFICATE -> { p.box(paper, -34f, -26f, 68f, 48f); for (i in 0..2) p.line(stone, -24f, -14f + i * 11f, 22f - i * 8f, -14f + i * 11f, 3f); p.dot(Color(0xFFD96C5F), 20f, 20f, 13f); p.star(gold, 20f, 20f, 9f) }
     }
+}
+
+/** A room of the castle in the dark, behind the object that matters. */
+internal fun DrawScope.backdrop(@androidx.annotation.DrawableRes room: Int) {
+    zoomArt(room, Offset(.5f, .45f), 1.1f)
+    drawRect(Brush.radialGradient(listOf(Color(0x59050A1C), Color(0xCC050A1C)), center, size.width * .62f))
 }
 
 @Composable
 internal fun HomePicture(what: HomeDrawing, modifier: Modifier = Modifier) {
     val phase = scenePhase(LocalMagicMotion.current && what != HomeDrawing.LAMP_OFF && what != HomeDrawing.TV_OFF, 2_600, androidx.compose.animation.core.RepeatMode.Reverse, still = .6f)
-    Canvas(modifier.size(92.dp).clearAndSetSemantics { }) { homeDrawing(what, Pen(this, center, size.minDimension / 100f), phase.value) }
+    // A size given by the caller wins over this one.
+    Canvas(modifier.fillMaxWidth().height(112.dp).scenePiece()) { homeScene(what, phase.value) }
 }
+internal fun Modifier.scenePiece() = clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1024)).border(1.dp, Color(0x99B89A58), RoundedCornerShape(14.dp)).clearAndSetSemantics { }
 
 /** An hour chosen with four large buttons; the drawing of the clock follows it. */
 @Composable
@@ -80,7 +117,7 @@ internal fun ClockChooser(label: String, value: String, enabled: Boolean, onChan
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Canvas(Modifier.size(96.dp).clearAndSetSemantics { }) {
                 val p = Pen(this, center, size.minDimension / 100f); val night = now < 360 || now >= 1080
-                p.dot(if (night) Color(0xFF12305A) else Color(0xFFF3E3BC), 0f, 0f, 44f); p.ring(DeviceGold, 0f, 0f, 45f, 4f)
+                objectArt(if (night) R.drawable.obj_clock_night else R.drawable.obj_clock_day, center, size.minDimension)
                 val ink = if (night) Color.White else Color(0xFF14243B)
                 for (i in 0 until 12) { val a = Math.PI * i / 6; p.dot(ink, 36f * kotlin.math.sin(a).toFloat(), -36f * kotlin.math.cos(a).toFloat(), if (i % 3 == 0) 3f else 1.6f) }
                 val h = Math.PI * 2 * (now % 720) / 720; val m = Math.PI * 2 * (now % 60) / 60
@@ -123,13 +160,11 @@ internal fun HealthLight(health: HomeHealth?) {
     }
     MMBRSectionCard(null) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            Canvas(Modifier.size(width = 60.dp, height = 132.dp)) {
-                val p = Pen(this, center, size.height / 132f)
-                p.box(Color(0xFF26334E), -26f, -64f, 52f, 128f)
-                listOf(HomeHealth.RED to Color(0xFFFF6B5E), HomeHealth.YELLOW to Color(0xFFFFD27E), HomeHealth.GREEN to Color(0xFF6FD07A)).forEachIndexed { i, (which, color) ->
-                    val y = -41f + 41f * i
-                    if (which == health) { p.dot(color.copy(alpha = .3f), 0f, y, 20f); p.dot(color, 0f, y, 16f) } else p.dot(color.copy(alpha = .16f), 0f, y, 16f)
-                }
+            Canvas(Modifier.size(104.dp).clearAndSetSemantics { }) {
+                val light = when (health) { HomeHealth.GREEN -> Color(0xFF6FE07A); HomeHealth.YELLOW -> Color(0xFFFFCB5C); HomeHealth.RED -> Color(0xFFFF6B5E); null -> null }
+                // A crystal ball that takes the colour of the answer.
+                objectArt(R.drawable.obj_orb, center, size.minDimension)
+                if (light != null) { val ball = center - Offset(0f, size.minDimension * .09f); objectGlow(ball, size.minDimension * .5f, .85f, light); objectGlow(ball, size.minDimension * .32f, .8f, light) }
             }
             Column(Modifier.weight(1f), Arrangement.spacedBy(6.dp)) {
                 Text(words, style = MaterialTheme.typography.titleMedium)

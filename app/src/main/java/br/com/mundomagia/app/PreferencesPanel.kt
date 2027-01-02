@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
@@ -31,7 +33,7 @@ import br.com.mundomagia.domain.*
     MMBRSectionCard("Quanto o desenho precisa ser certinho?") {
     Column(Modifier.selectableGroup()){
         for(option in Sensitivity.entries)Row(verticalAlignment=Alignment.CenterVertically){
-            Canvas(Modifier.size(64.dp).clearAndSetSemantics{}){sensitivityPreview(option)}
+            Canvas(Modifier.size(84.dp).clearAndSetSemantics{}){sensitivityPreview(option)}
             AccessibleRadio(
             when(option){Sensitivity.STANDARD->"Padrão";Sensitivity.STRICT->"Mais rigorosa";Sensitivity.VERY_STRICT->"Muito rigorosa"},
             value.sensitivity==option,enabled,{onChange(value.copy(sensitivity=option))},
@@ -49,14 +51,18 @@ private enum class Preview{SOUND,VOICE,SPELL,MOTION}
     val phase=scenePhase(on&&(what!=Preview.MOTION||LocalMagicMotion.current),2_400,still=.25f)
     MMBRSectionCard(null){Row(Modifier.fillMaxWidth(),Arrangement.spacedBy(10.dp),Alignment.CenterVertically){
         Canvas(Modifier.size(64.dp).clearAndSetSemantics{}){
-            val p=Pen(this,center,size.minDimension/100f);val color=if(on)Color(0xFFFFD27E) else Color(0xFF5A6786)
-            when(what){
-                Preview.SOUND->{p.shape(color,-40f,-14f,-22f,-14f,0f,-34f,0f,34f,-22f,14f,-40f,14f);if(on)for(i in 1..2)p.arc(color.copy(alpha=if(phase.value*3>i)1f else .35f),2f,0f,14f*i,-50f,100f,6f)}
-                Preview.VOICE->{p.oval(color,0f,-6f,80f,56f);p.shape(color,-22f,14f,-4f,18f,-28f,38f);if(on)for(i in -1..1)p.dot(Color(0xFF14243B),i*18f,-6f-4f*kotlin.math.sin((phase.value+i*.2f)*6.28f),6f)}
-                Preview.SPELL->{p.line(Color(0xFFA9713F),-34f,34f,8f,-8f,8f);p.star(color,18f,-18f,if(on)16f+6f*phase.value else 14f)}
-                Preview.MOTION->{val a=(if(on)phase.value else .1f)*6.28f;p.ring(color.copy(alpha=.4f),0f,0f,30f,2f);p.star(color,30f*kotlin.math.cos(a),30f*kotlin.math.sin(a),12f)}
-            }
-            if(!on)p.line(Color(0xFFFF8A7A),-34f,34f,34f,-34f,5f)
+            // Asleep, the object loses its colour and its light.
+            val grey=if(on)null else ColorFilter.colorMatrix(ColorMatrix().apply{setToSaturation(0f)})
+            val beat=.5f+.5f*kotlin.math.sin(phase.value*6.2832f)
+            if(on)objectGlow(center,size.minDimension*.5f,.25f+.25f*beat)
+            val orbit=(if(on)phase.value else .1f)*6.2832f
+            objectArt(when(what){
+                Preview.SOUND->R.drawable.obj_gramophone
+                Preview.VOICE->R.drawable.obj_microphone
+                Preview.SPELL->R.drawable.obj_d_wand
+                Preview.MOTION->R.drawable.obj_star_gold
+            },if(what==Preview.MOTION)center+androidx.compose.ui.geometry.Offset(kotlin.math.cos(orbit),kotlin.math.sin(orbit))*size.minDimension*.16f else center,
+                size.minDimension*(if(what==Preview.MOTION).62f else .95f),alpha=if(on)1f else .6f,filter=grey)
         }
         Column(Modifier.weight(1f)){content()}
     }}

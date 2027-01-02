@@ -12,8 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -33,9 +31,9 @@ private fun gameTitle(kind:MiniGameKind)=when(kind){MiniGameKind.MEMORY->"Memór
 private const val GAMES_CLOSED="Não consegui abrir os jogos. Seu progresso está guardado."
 
 private val gameSteps=listOf(
-    MagicStep("Olhe as pedras acenderem."){phase->adventurePicture(AdventurePicture.RUNES,center,size.height*.95f,phase)},
-    MagicStep("Toque nas pedras na mesma ordem."){phase->adventurePicture(AdventurePicture.RUNES,center,size.height*.95f,phase);drawCircle(Color(0xFFFFE0C2),9.dp.toPx(),center+Offset(size.height*.1f,size.height*.3f))},
-    MagicStep("No quiz, olhe o desenho e escolha a magia."){phase->adventurePicture(AdventurePicture.GARDEN,center,size.height*.9f,phase,whole=0f)},
+    MagicStep("Olhe as pedras acenderem.", R.drawable.hunt_clearing){phase->adventurePicture(AdventurePicture.RUNES,center,size.height*.95f,phase)},
+    MagicStep("Toque nas pedras na mesma ordem.", R.drawable.hunt_clearing){phase->adventurePicture(AdventurePicture.RUNES,center,size.height*.95f,phase);objectArt(R.drawable.obj_finger,center+Offset(size.height*.20f,size.height*.44f),size.height*.5f)},
+    MagicStep("No quiz, olhe o desenho e escolha a magia.", R.drawable.hunt_clearing){phase->adventurePicture(AdventurePicture.GARDEN,center,size.height*.9f,phase,whole=0f)},
 )
 
 @Composable fun MiniGamesPanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,stopEpoch:Int,onStart:()->Unit,minimum:Double,gestureEnabled:Boolean,authority:ProtectedSessionAuthority){
@@ -177,12 +175,12 @@ private val gameSteps=listOf(
     Column(Modifier.fillMaxWidth().clip(shape).clickable(enabled=enabled,role=Role.Button,onClick=onClick).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
         Box(Modifier.fillMaxWidth().height(92.dp),contentAlignment=Alignment.Center){
             Canvas(Modifier.matchParentSize()){
-                if(lit)drawOval(Color(0x66FFD27E))
-                drawOval(Brush.verticalGradient(if(lit)listOf(Color(0xFFFFE9B0),Color(0xFFD79A2E)) else listOf(Color(0xFF6C7899),Color(0xFF343F5F))),Offset(size.width*.06f,size.height*.06f),Size(size.width*.88f,size.height*.88f))
+                objectArt(R.drawable.obj_rune_stone,center,size.height*1.06f)
+                if(lit)objectGlow(center,size.height*.62f,1f)
             }
-            CatalogueGuides.entries[id]?.let{steps->Canvas(Modifier.fillMaxSize(.62f).clearAndSetSemantics{}){
+            CatalogueGuides.entries[id]?.let{steps->Canvas(Modifier.fillMaxSize(.5f).clearAndSetSemantics{}){
                 val cells=spellSymbolCells(steps.size,size)
-                steps.forEachIndexed{i,g->gestureDrawing(g,cells[i].center,cells[i].span,if(lit)Color(0xFF3A2505) else Color(0xFFE8ECFA),3.5.dp.toPx())}
+                steps.forEachIndexed{i,g->gestureDrawing(g,cells[i].center,cells[i].span,if(lit)Color(0xFF2A1700) else Color(0xFFFFF1CF),3.5.dp.toPx())}
             }}
         }
         Text(SpellBook.byId(id)?.name?:id,style=MaterialTheme.typography.bodyMedium,color=if(lit)Color(0xFFFFD27E) else Color.White,textAlign=TextAlign.Center)

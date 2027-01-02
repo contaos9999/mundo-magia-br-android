@@ -24,6 +24,7 @@ class MundoMagiaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         registerActivityLifecycleCallbacks(NoAutofill)
+        ObjectArt.start(this)
     }
 }
 
