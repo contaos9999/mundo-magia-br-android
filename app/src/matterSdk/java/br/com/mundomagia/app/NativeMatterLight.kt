@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
 import chip.devicecontroller.ChipDeviceController
+import br.com.mundomagia.domain.LateReport
 import br.com.mundomagia.domain.NativeMatterSceneAdmission
 import br.com.mundomagia.domain.NativeMatterSceneTarget
 import chip.devicecontroller.GetConnectedDeviceCallbackJni.GetConnectedDeviceCallback
