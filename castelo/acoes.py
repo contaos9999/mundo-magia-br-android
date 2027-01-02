@@ -457,11 +457,15 @@ def protego(O,J,h):
     def f(t): u=h.mola(h.VOA-.1,.45,t); vis(d,u>.03); por(d,J,em(c,S(max(.05,u)*(1+.05*math.exp(-((t-h.BATE)/.12)**2)))))
     return [f]
 def expecto_patronum(O,J,h):
-    "o animal sai da ponta da varinha ainda pequeno, da uma volta correndo no ar e para diante de quem o chamou"
-    import patrono; b,c,(obs,M1)=patrono.ATUAL; c=Vector(c); ol=[o for k,o in obs.items() if 'c' in o]
+    "o animal salta da ponta da varinha ainda pequeno, corre uma volta inteira no ar, sempre virado para onde vai, e para diante de quem o chamou"
+    import patrono; b,c,(obs,M1)=patrono.ATUAL; c=Vector(c); ALTO=.22
+    def cam(u):
+        "volta completa: sai da varinha para a direita, passa ao fundo e chega de frente para a direita"
+        a=2*pi*u; k=1-h.sm(0,.45,u); p=c+Vector((.50*sin(a),.95*(1-cos(a)),ALTO*sin(u*pi)**2)); return p+(h.tip-c)*k
     def f(t):
-        u=h.sm(h.VOA,h.BATE+1.7,t); vis(list(obs.values()),u>.015); w=1-u; r=solta(h,t); forca=r; _,M=patrono.cria(b,tuple(c),t*2.2*r+h.FIM*2.2*(1-r),t*(9 if b in('cavalo','lebre','raposa','terrier','doninha','javali') else 5.5),forca,obs)
-        a=w*1.9*pi; p=h.tip.lerp(c,h.sm(0,1,u))+Vector((.42*sin(a)*sin(u*pi),.55*sin(u*pi)*cos(a*.5),.26*sin(u*pi)+.03*sin(t*4)*r)); G=T(p-c)@em(c,E(0,-.25*sin(u*pi)*1,.9*sin(a)*w)@S(.05+.95*u**.8))
+        x=max(0,min(1,(t-h.VOA)/2.45)); u=.6*x*(1.75-.75*x)+.4*h.sm(0,1,x) if x<1 else 1; r=solta(h,t); vis(list(obs.values()),x>.012); _,M=patrono.cria(b,tuple(c),t*2.2*r+h.FIM*2.2*(1-r),t*(9 if b in('cavalo','lebre','raposa','terrier','doninha','javali') else 5.5),r,obs)
+        d=cam(min(1,u+.004))-cam(max(0,u-.004)); w=h.sm(1,.86,u) if u>.86 else 1.; rz=math.atan2(d.y,d.x); rz=rz if u<.5 or rz<0 else rz-2*pi; rz=rz if u>.5 else rz; lado=.30*sin(pi*min(1,u))*w; s_=.04+.96*h.sm(0,.92,u)**.9
+        p=cam(u)+Vector((0,0,.03*sin(t*4)*r*(1 if u<1 else .5))); G=T(p-c)@em(c,E(0,0,rz)@E(-lado,-math.atan2(d.z,max(.01,math.hypot(d.x,d.y)))*.7*w,0)@S(s_))
         for o in obs.values(): o.matrix_world=G@o.matrix_world
     return [f]
 def morsmorde(O,J,h):
