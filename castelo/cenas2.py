@@ -48,6 +48,7 @@ def livro(c,rx,ry,rz,cor,s=1.,dim=(1,1,1)):
         z=q*(e/2+.0027); a_,b_2=w*.40,h*.42; tube([(-a_,-b_2,z),(a_,-b_2,z),(a_,b_2,z),(-a_,b_2,z),(-a_,-b_2,z)],.0011,au); o=ring(w*.17,.0012,au,(0,0,z),40,'z'); K.ball(w*.035,au,(0,0,z),2,0,1,(1,1,.25))
     bpy.context.view_layer.update(); M_=Matrix.Translation(c)@Eu((rx,ry,rz)).to_matrix().to_4x4()@Matrix.Scale(s,4)
     for o in set(bpy.context.scene.objects)-a0:
+        o['grupo']='aranha%.2f'%M_.translation.x
         if o.parent is None: o.matrix_world=M_@o.matrix_world
 def folha(c,rx,ry,rz,s=1.):
     me=bpy.data.meshes.new('fo'); n=10; V=[((i/n-.5)*.17,(j/n-.5)*.24,.022*sin(i/n*3+rx)*cos(j/n*2)) for i in range(n+1) for j in range(n+1)]; me.from_pydata(V,[],[(i*(n+1)+j,(i+1)*(n+1)+j,(i+1)*(n+1)+j+1,i*(n+1)+j+1) for i in range(n) for j in range(n)]); [setattr(p,'use_smooth',True) for p in me.polygons]; rot(lambda:add(me,pbr((.80,.72,.54),.85,0,'cloth',25,.3)),rx,ry,rz,c,s)
@@ -80,12 +81,12 @@ def accio():
     o=Vector((.68,2.5,1.56)); [folha(tuple(o.lerp(c,.25+.62*k/7)+Vector((R.gauss(0,.10),0,R.gauss(0,.10)))),R.uniform(0,3),R.uniform(0,3),R.uniform(0,3),R.uniform(.7,.95)) for k in range(8)]; rajada(o,c+Vector((0,.1,0)),cor,.17,.45,1); brasas(tuple(o.lerp(c,.6)),(.14,.5,.12),50,(1,.72,.35),18,(.0008,.002),(-.2,-1,-.1),.06); luzes((.5,1.8,1.3)); quadro(tuple(c),1.34)
 def alohomora():
     salao(False); wo=pbr((.20,.085,.03),.5,0,'wood',1.6,.7); fe=pbr((.06,.055,.055),.42,.9,'rock',9,.4); la=pbr((.55,.36,.12),.28,1,'rock',14,.15); aco=pbr((.55,.56,.60),.25,1); cor=(1,.70,.30)
-    box((.40,2.2,1.3),(1.5,.03,2.6),emit((1,.62,.26),.9)); [box((x,1.35,1.3),(.22,.5,2.7),pbr((.24,.21,.20),.85,0,'rock',4,.6),bev=.015) for x in(-.33,1.33)]
+    box((.40,2.2,1.3),(1.5,.03,2.6),emit((1,.62,.26),.9)); [box((x,1.35,1.3),(.22,.5,2.7),pbr((.24,.21,.20),.85,0,'rock',4,.6),bev=.015) for x in(-.33,1.33)]; box((1.02,1.37,1.3),(.50,.46,2.7),pbr((.24,.21,.20),.85,0,'rock',4,.6),bev=.015)
     def po():
         for k in range(5): box((.09+.19*k,0,1.2),(.182,.07,2.4),wo,bev=.006)
         for z in(.45,1.9): box((.48,-.045,z),(.94,.025,.09),fe,bev=.005); [b_(.014,fe,(.07+.115*k,-.06,z),2) for k in range(8)]
         ring(.06,.010,fe,(.86,-.07,1.28))
-    rot(po,0,0,.42,(-.20,1.15,0)); area((.5,1.9,1.5),(.35,.3,1.1),cor,50,.5); nuvem((.72,1.4,1.1),(.40,.5,1.2),vol(.9,(1,.9,.75),((1,.5,.15),(1,.8,.5)),.7,1.9,7,(.44,.76),dist=2))
+    rot(po,0,0,.80,(-.20,1.15,0)); area((.5,1.9,1.5),(.35,.3,1.1),cor,50,.5); nuvem((.72,1.4,1.1),(.40,.5,1.2),vol(.9,(1,.9,.75),((1,.5,.15),(1,.8,.5)),.7,1.9,7,(.44,.76),dist=2))
     c=(.22,.10,1.30)   # o cadeado abre no ar, com a chave girando por dentro
     def cad():
         pl(rr(.115,.105,.016),.040,la,(0,.020,0),bev=.006); pl(rr(.098,.088,.012),.046,pbr((.45,.28,.08),.4,1,'rock',20,.2),(0,.023,0),bev=.004); tube([(-.036,0,.045)]+[(-.036*cos(a*pi/14),0,.100+.042*sin(a*pi/14)) for a in range(15)]+[(.036,0,.082)],.0085,aco); lathe([(0,0),(.0115,0),(.0115,.004),(0,.004)],pbr((.02,.015,.01),.6),(0,-.024,.006),20).rotation_euler=(pi/2,0,0); box((0,-.026,-.014),(.007,.004,.024),pbr((.02,.015,.01),.6))
@@ -135,9 +136,37 @@ def expulso():
     salao(False); cor=(.45,.68,1); t=conjura('conj',BR,pi-.22,cor,10); c=Vector((.42,1.35,1.15)); h=mesa(.42,1.45,.66)
     for i in range(20): d=Vector((R.gauss(0,1),R.gauss(0,.7)-.35,R.gauss(0,.9)+.35)).normalized()*R.uniform(.35,.85); p=c+d; (livro if i%5<3 else folha)(tuple(p),R.uniform(0,3),R.uniform(0,3),R.uniform(0,3),*((CO[i%4],) if i%5<3 else (1,)))
     nuvem(tuple(c),.50,vol(.5,(.9,.95,1),((.2,.45,1),(.8,.92,1)),2.6,2.2,8,(.40,.72),dist=2.6)); nuvem(tuple(c),(1.0,.8,.9),vol(1.6,(.85,.92,1),((.15,.35,.9),(.6,.8,1)),.35,2.2,8,(.48,.72),dist=3)); point(tuple(c+Vector((0,-.4,0))),cor,50,.2); rajada(t,c,cor,.12,1,3); luzes((.4,1.2,1.2)); quadro(tuple(c),1.24)
+def suave(pr,n=6):
+    "perfil torneado: curva continua entre os pontos"
+    P=[Vector((a,b)) for a,b in pr]; r=[P[0][:]]
+    for i in range(len(P)-1):
+        a,b,c,d=P[max(0,i-1)],P[i],P[i+1],P[min(len(P)-1,i+2)]
+        for k in range(1,n+1): t=k/n; q=.5*((2*b)+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t**3); r.append((max(0,q.x),q.y))
+    return r
+def porcelana(H):
+    "louca branca esmaltada com faixas e ramos azuis pintados a mao"
+    m=bpy.data.materials.new('louca'); m.use_nodes=True; t=m.node_tree; N_=t.nodes.new; L=t.links.new; p=t.nodes['Principled BSDF']; p.inputs['Roughness'].default_value=.16; p.inputs['Coat Weight'].default_value=.5; p.inputs['Coat Roughness'].default_value=.05
+    tc=N_('ShaderNodeTexCoord'); se=N_('ShaderNodeSeparateXYZ'); L(tc.outputs['Object'],se.inputs[0]); dv=N_('ShaderNodeMath'); dv.operation='DIVIDE'; dv.inputs[1].default_value=H; L(se.outputs[2],dv.inputs[0]); cr=N_('ShaderNodeValToRGB'); cr.color_ramp.interpolation='CONSTANT'; E_=cr.color_ramp.elements; B,Z=(0,0,0,1),(1,1,1,1); E_[0].position=0; E_[0].color=B; E_[1].position=.10; E_[1].color=Z
+    for a,c in((.125,B),(.17,Z),(.18,B),(.66,Z),(.67,B),(.71,Z),(.735,B),(.955,Z)): e=E_.new(a); e.color=c
+    L(dv.outputs[0],cr.inputs[0]); no=N_('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=2.3/H; no.inputs['Detail'].default_value=2; no.inputs['Distortion'].default_value=2.2; L(tc.outputs['Object'],no.inputs['Vector']); sb=N_('ShaderNodeMath'); sb.operation='SUBTRACT'; sb.inputs[1].default_value=.5; L(no.outputs[0],sb.inputs[0]); ab=N_('ShaderNodeMath'); ab.operation='ABSOLUTE'; L(sb.outputs[0],ab.inputs[0]); lt=N_('ShaderNodeMath'); lt.operation='LESS_THAN'; lt.inputs[1].default_value=.022; L(ab.outputs[0],lt.inputs[0])
+    wb=N_('ShaderNodeValToRGB'); wb.color_ramp.interpolation='CONSTANT'; W_=wb.color_ramp.elements; W_[0].position=0; W_[0].color=B; W_[1].position=.20; W_[1].color=Z; e=W_.new(.65); e.color=B; L(dv.outputs[0],wb.inputs[0]); mu=N_('ShaderNodeMath'); mu.operation='MULTIPLY'; L(lt.outputs[0],mu.inputs[0]); L(wb.outputs[0],mu.inputs[1]); mx=N_('ShaderNodeMath'); mx.operation='MAXIMUM'; L(mu.outputs[0],mx.inputs[0]); L(cr.outputs[0],mx.inputs[1])
+    mi=N_('ShaderNodeMix'); mi.data_type='RGBA'; L(mx.outputs[0],mi.inputs[0]); mi.inputs[6].default_value=(.52,.50,.455,1); mi.inputs[7].default_value=(.018,.05,.22,1); L(mi.outputs[2],p.inputs['Base Color']); return m
+def cacos(me,sem):
+    "quebra a louca como ela quebra: cada caco tem bordas limpas"
+    import bmesh as bm_; r=[]
+    for k,a in enumerate(sem):
+        b=bm_.new(); b.from_mesh(me)
+        for i,c in enumerate(sem):
+            if i!=k and b.verts: bm_.ops.bisect_plane(b,geom=b.verts[:]+b.edges[:]+b.faces[:],plane_co=(a+c)/2+Vector((R.gauss(0,.004),)*3),plane_no=(c-a).normalized(),clear_outer=True)
+        if not b.faces: b.free(); r.append(None); continue
+        m=bpy.data.meshes.new('caco'); b.to_mesh(m); b.free(); m.shade_smooth(); r.append(m)
+    return r
 def reducto():
     salao(); cor=(.50,.72,1); t=conjura('conj',BR,pi-.22,cor,8); ma=pbr((.72,.69,.64),.5,0,'rock',3,.25); box((.44,1.15,.35),(.42,.42,.70),pbr((.25,.22,.21),.82,0,'rock',4,.6),bev=.02); pr=[(0,0),(.10,0),(.12,.03),(.07,.07),(.06,.11),(.15,.26),(.20,.42),(.185,.56),(.10,.68),(.085,.74),(.13,.82)]
-    o=lathe(pr,ma,(.44,1.15,.70),64,False); V=o.data.vertices; me=o.data; import bmesh as bm_; b=bm_.new(); b.from_mesh(me); bm_.ops.subdivide_edges(b,edges=b.edges[:],cuts=2,use_grid_fill=True); fora=[f for f in b.faces if (lambda c_:-c_.x*1.0+c_.z*.55-.16+.10*K.noise.noise(c_*9))(f.calc_center_median())>.06]; bm_.ops.delete(b,geom=fora,context='FACES'); b.to_mesh(me); b.free(); so=o.modifiers.new('s','SOLIDIFY'); so.thickness=.014
+    lo=porcelana(.82); o=lathe(suave(pr),lo,(.44,1.15,.70),96); sem=[Vector((.17*cos(R.uniform(0,6.28)),.17*sin(R.uniform(0,6.28)),R.uniform(.05,.82))) for _ in range(38)]; ms=cacos(o.data,sem); lo_=[m for m,q in zip(ms,sem) if m and -q.x*1.0+q.z*.55-.16+.10*K.noise.noise(q*9)<=.06]
+    for k,m in enumerate(lo_): m.materials.clear(); q=add(m,lo,(.44,1.15,.70),smooth=True,uv=False); so=q.modifiers.new('s','SOLIDIFY'); so.thickness=.012; q.name='resto%d'%k
+    fora=[(m,q) for m,q in zip(ms,sem) if m and m not in lo_]; bpy.data.objects.remove(o)
+    for k,(m,q) in enumerate(fora): m.materials.clear(); w=add(m,lo,(0,0,0),smooth=True,uv=False); so=w.modifiers.new('s','SOLIDIFY'); so.thickness=.012; d=Vector((-.30-.35*R.random(),-.15*R.random()+q.y,.10+.25*(R.random()-.3))); w.matrix_world=Matrix.Translation(Vector((.44,1.15,.70))+q+d)@Eu([R.uniform(-1.4,1.4) for _ in range(3)]).to_matrix().to_4x4()@Matrix.Translation(-q)
     for i in range(150): u=R.random()**.7; K.ball(.022*(1-u*.8)*R.uniform(.4,1.2)+.002,ma,(.40-u*.75+R.gauss(0,.09),1.10-u*.25+R.gauss(0,.08),1.28+u*.15+R.gauss(0,.13+.10*u)),1,.75,1.1,(1.5,.35,.9),smooth=False,seed=i)
     nuvem((.05,.95,1.38),(.55,.35,.34),vol(5,(.82,.79,.74),None,0,2.4,8,(.45,.72),dist=2.5)); rajada(t,(.34,1.05,1.30),cor,.13,1.1,3); point((.25,.85,1.3),cor,2.5,.08); poeira((.35,1.0,.08),(1.0,.7,.2)); luzes((.42,1.1,1.2)); quadro((.4,1.1,1.3),1.26,54)
 def caixote(c,rx,ry,rz,s=.55):
@@ -170,12 +199,12 @@ def incendio():
     fogo_real((c[0],c[1],.66),.34,1.05,24,4); nuvem((c[0],c[1]+.1,2.1),(.45,.4,.6),vol(2.4,(.3,.27,.26),None,0,1.9,8,(.46,.72),dist=2)); rajada(t,(c[0]-.05,c[1]-.10,.95),(1,.28,.04),.13,3,6); luzes((.4,1.1,1.1),14,40); quadro((c[0],c[1]-.1,1.2),1.22)
 def reparo():
     salao(); cor=(1,.80,.50); t=conjura('conja',BR,pi-.22,cor,7); h=mesa(.42,.95); ce=pbr((.78,.75,.70),.25,0,'rock',3,.05); az=pbr((.06,.14,.42),.25); c=Vector((.42,.92,h)); pr=[(0,0),(.055,0),(.065,.015),(.10,.10),(.105,.17),(.07,.25),(.045,.30),(.06,.34)]
-    import bmesh as bm_; NN=14; sem=[Vector((R.uniform(-.1,.1),R.uniform(-.1,.1),R.uniform(0,.34))) for _ in range(NN)]; base=lathe(pr,ce,(0,0,0),96); bb=bm_.new(); bb.from_mesh(base.data); bm_.ops.subdivide_edges(bb,edges=bb.edges[:],cuts=3,use_grid_fill=True); bb.to_mesh(base.data); bb.free()
+    import bmesh as bm_; NN=20; sem=[Vector((R.uniform(-.1,.1),R.uniform(-.1,.1),R.uniform(0,.34))) for _ in range(NN)]; ce=porcelana(.34); base=lathe(suave(pr),ce,(0,0,0),96); ms=cacos(base.data,sem)
     for k in range(NN):
-        b=bm_.new(); b.from_mesh(base.data); fora=[f for f in b.faces if min(range(NN),key=lambda i:(f.calc_center_median()-sem[i]).length+.012*K.noise.noise(f.calc_center_median()*40))!=k]; bm_.ops.delete(b,geom=fora,context='FACES')
-        if not b.faces: b.free(); continue
-        me=bpy.data.meshes.new('caco'); b.to_mesh(me); b.free(); o=add(me,ce); so=o.modifiers.new('s','SOLIDIFY'); so.thickness=.007; cen=sem[k]; lon=max(0,cen.z-.10)*1.15*R.uniform(.5,1.2); d=Vector((cen.x*7+R.uniform(-.3,.3),cen.y*5,R.uniform(.2,.9)))*lon*1.5; o.matrix_world=Matrix.Translation(c+d*1.0+cen*1.35)@Eu([R.uniform(-2.2,2.2)*lon*2.4 for _ in range(3)]).to_matrix().to_4x4()@Matrix.Scale(1.35,4)@Matrix.Translation(-cen)
-    base.hide_render=True; nuvem((c.x,c.y,c.z+.30),(.24,.22,.34),vol(1,(1,.95,.85),((1,.55,.2),(1,.85,.55)),1.1,2.6,8,(.47,.74),dist=3)); point((c.x,c.y-.3,c.z+.35),cor,5,.06); brasas((c.x,c.y,c.z+.3),(.12,.1,.14),40,(1,.75,.38),20,(.0007,.0018),(0,0,-1),.03); rajada(t,(c.x,c.y-.05,c.z+.38),cor,.08,1,2); vela(.84,1.0,h,.12); livro((.78,.85,h+.035),0,0,.4,CO[1]); luzes((.4,.9,1.1)); quadro((c.x,c.y,1.1),1.20,58)
+        me=ms[k]
+        if not me: continue
+        me.materials.clear(); o=add(me,ce,smooth=True,uv=False); so=o.modifiers.new('s','SOLIDIFY'); so.thickness=.007; cen=sem[k]; lon=max(0,cen.z-.10)*1.15*R.uniform(.5,1.2); d=Vector((cen.x*7+R.uniform(-.3,.3),cen.y*5,R.uniform(.2,.9)))*lon*1.5; o.matrix_world=Matrix.Translation(c+d*1.0+cen*1.35)@Eu([R.uniform(-2.2,2.2)*lon*2.4 for _ in range(3)]).to_matrix().to_4x4()@Matrix.Scale(1.35,4)@Matrix.Translation(-cen)
+    base.hide_render=True; nuvem((c.x,c.y,c.z+.30),(.24,.22,.34),vol(1,(1,.95,.85),((1,.55,.2),(1,.85,.55)),.45,2.6,8,(.47,.74),dist=3)); point((c.x,c.y-.3,c.z+.35),cor,2.0,.06); brasas((c.x,c.y,c.z+.3),(.12,.1,.14),40,(1,.75,.38),20,(.0007,.0018),(0,0,-1),.03); rajada(t,(c.x,c.y-.05,c.z+.38),cor,.08,1,2); vela(.84,1.0,h,.12); livro((.78,.85,h+.035),0,0,.4,CO[1]); luzes((.4,.9,1.1)); quadro((c.x,c.y,1.1),1.20,58)
 def aranha_real(M_,ergue=.0):
     "aranha de verdade: corpo peludo, oito olhos pequenos e patas com juntas"
     a0=set(bpy.context.scene.objects); co=pbr((.055,.035,.022),.75,0,'rock',16,.7); es=pbr((.025,.016,.012),.45,0,'rock',24,.4); ol=pbr((.004,.004,.006),.05); pe=pbr((.16,.105,.065),.8); V=[];F_=[]
@@ -199,8 +228,8 @@ def aranha_real(M_,ergue=.0):
         if o.parent is None: o.matrix_world=M_@o.matrix_world
 def arania_exumai():
     floresta(.012); cor=(.75,.88,1); t=conjura('conj',BR,pi-.22,cor,8); E3=lambda *a:Eu(a).to_matrix().to_4x4()
-    aranha_real(Matrix.Translation((.56,1.35,1.12))@E3(-.42,.10,.10)@Matrix.Scale(1.25,4),.62); aranha_real(Matrix.Translation((-.10,3.4,.42))@E3(0,0,2.6)@Matrix.Scale(.9,4)); aranha_real(Matrix.Translation((1.35,3.0,.42))@E3(0,0,.5+pi)@Matrix.Scale(.9,4))
-    q=(.27,.72,1.34); rajada(t,q,cor,.10,.9,2); nuvem(q,(.20,.07,.24),vol(.4,(.9,.95,1),((.3,.55,1),(.9,.96,1)),1.1,3.4,8,(.48,.72),dist=2.8)); point((.22,.60,1.42),cor,11,.08); area((1.5,2.4,2.5),(.56,1.35,1.1),(.45,.62,1),75,.5); area((-.5,-.2,2.4),(.56,1.3,1.1),(.92,.94,1),22,.4); brasas(q,(.10,.06,.12),36,(.75,.88,1),18,(.0008,.002),(.5,.8,.2),.08); quadro((.5,1.1,1.15),1.26,52)
+    aranha_real(Matrix.Translation((.66,1.62,1.02))@E3(-.34,.10,.14)@Matrix.Scale(1.02,4),.62); aranha_real(Matrix.Translation((-.10,3.4,.42))@E3(0,0,2.6)@Matrix.Scale(.9,4)); aranha_real(Matrix.Translation((1.35,3.0,.42))@E3(0,0,.5+pi)@Matrix.Scale(.9,4))
+    q=(.27,.72,1.34); rajada(t,q,cor,.10,.9,2); nuvem(q,(.20,.07,.24),vol(.4,(.9,.95,1),((.3,.55,1),(.9,.96,1)),1.1,3.4,8,(.48,.72),dist=2.8)); point((.22,.60,1.42),cor,11,.08); area((1.5,2.4,2.5),(.56,1.35,1.1),(.45,.62,1),130,.5); area((-.5,-.2,2.4),(.66,1.6,1.0),(.92,.94,1),48,.4); brasas(q,(.10,.06,.12),36,(.75,.88,1),18,(.0008,.002),(.5,.8,.2),.08); quadro((.5,1.1,1.15),1.26,52)
 def gelo_mat(geada=(.46,.62)):
     "gelo: vidro rachado com geada branca nas bordas"
     m=bpy.data.materials.new('gelo'); m.use_nodes=True; t=m.node_tree; n=t.nodes; n.clear(); L=t.links; o=n.new('ShaderNodeOutputMaterial'); g=n.new('ShaderNodeBsdfPrincipled'); g.inputs['Base Color'].default_value=(.82,.94,1,1); g.inputs['Transmission Weight'].default_value=1; g.inputs['IOR'].default_value=1.12; g.inputs['Roughness'].default_value=.05

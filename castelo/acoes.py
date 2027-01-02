@@ -47,11 +47,10 @@ def levicorpus(O,J,h):
     def f(t): u=h.sm(h.BATE,h.BATE+1.0,t); w=1-u; r=solta(h,t); g.matrix_world=T(0,0,-.60*w+.02*sin(t*2)*r)@em(c,Matrix.Rotation(pi*w+.07*sin(t*2.6)*r*u,4,'Y'))@M
     return [f]
 def ascendio(O,J,h):
-    g=h.gente[0]; M=J[g.name]; l=Vector((.05,.9,0)); wd=[o for o in O if h.t_(o)=='tip']+[o for o in O if h.t_(o)=='coisa' and o.type=='MESH' and max(o.dimensions)<.5 and (ctr(o,J)-h.tip).length<.3]
-    def f(t):
+    g=h.gente[0]; M=J[g.name]; seg=('nuvem','brasa'); wd=[o for o in O if o.type in('MESH','LIGHT','CURVE') and ((o.location if o.type=='LIGHT' else ctr(o,J))-h.tip).length<.3 and (o.type=='LIGHT' or max(o.dimensions)<.5)]
+    def f(t):        # a varinha, o brilho e as brasas da ponta sobem com a pessoa
         w=1-h.mola(h.BATE-.1,.9,t); D=T(0,0,-1.03*max(0,min(1.03,w))+.02*sin(t*2)*solta(h,t)); g.matrix_world=D@M
-        for o in wd:
-            o.matrix_world=D@J[o.name]
+        for o in wd: o.matrix_world=D@(o.matrix_world.copy() if h.t_(o) in seg and o.type!='LIGHT' else J[o.name])
     return [f]
 # ---- trazer para a mao
 def accio(O,J,h): c=(.30,.55,1.42); return [chega(perto(O,J,h,c,.22,.6),J,h,(.68,2.55,1.56),c,(1.0,-.6,1.2),.8,1.2,.12)]
@@ -122,7 +121,7 @@ def giro(M,u):
 def episkey(O,J,h): return []
 def arresto_momentum(O,J,h):
     "cai depressa e a almofada de luz segura a queda a um palmo do chao"
-    g=outro(h); M=J[g.name]; c=Vector((.42,1.2,.8))
+    g=outro(h); M=J[g.name]; c=Vector((.45,1.6,1.1))
     def f(t): z=1.9*max(0,1-(t/(h.BATE+.1))**2) if t<h.BATE-.25 else 0; z0=1.9*(1-((h.BATE-.25)/(h.BATE+.1))**2); z=z if t<h.BATE-.25 else z0*math.exp(-(t-h.BATE+.25)*2.6); r=solta(h,t); g.matrix_world=T(0,0,z+.03*sin(t*2)*r*(t>h.BATE))@em(c,E(.25*min(1,z),.10*sin(t*1.3)*r*min(1,z+.2),0))@M
     return [f]
 def homenum_revelio(O,J,h):
@@ -174,7 +173,7 @@ def expulso(O,J,h):
         for k,(o,p) in enumerate(D): o.matrix_world=T((base+(p-c)*.22+Vector((0,0,.10))-p)*w+Vector((0,0,.4*u*w)))@J[o.name]
     return [f]
 def reducto(O,J,h):
-    import lib; ma=next(o for o in perto(O,J,h,(.44,1.15,1.05),.4,1.2) if any(m.type=='SOLIDIFY' for m in o.modifiers)).data.materials[0]; pr=[(0,0),(.10,0),(.12,.03),(.07,.07),(.06,.11),(.15,.26),(.20,.42),(.185,.56),(.10,.68),(.085,.74),(.13,.82)]; it=lib.lathe(pr,ma,(.44,1.15,.70),64,False); qb=[o for o in O if any(m.type=='SOLIDIFY' for m in o.modifiers) and h.t_(o)=='coisa']; pe=[o for o in perto(O,J,h,(.2,1.0,1.35),1.2,.2)]
+    import lib; ma=next(o for o in perto(O,J,h,(.44,1.15,1.05),.4,1.2) if any(m.type=='SOLIDIFY' for m in o.modifiers)).data.materials[0]; pr=[(0,0),(.10,0),(.12,.03),(.07,.07),(.06,.11),(.15,.26),(.20,.42),(.185,.56),(.10,.68),(.085,.74),(.13,.82)]; import cenas2; it=lib.lathe(cenas2.suave(pr),ma,(.44,1.15,.70),96); qb=[o for o in O if any(m.type=='SOLIDIFY' for m in o.modifiers) and h.t_(o)=='coisa']; pe=[o for o in perto(O,J,h,(.2,1.0,1.35),1.2,.2)]
     def f(t): it.hide_render=t>=h.BATE; vis(qb,t>=h.BATE)
     return [f,explode(pe,J,h,(.40,1.10,1.28),.12,3,.05,3.2)]
 def sectumsempra(O,J,h):
@@ -194,9 +193,12 @@ def diffindo(O,J,h):
 # ---- objetos que mudam
 def alohomora(O,J,h):
     d=[o for o in perto(O,J,h,(.25,1.35,1.2),1.5,2.6) if ctr(o,J).y>.8 and ctr(o,J).y<1.95 and ctr(o,J).x<1.05 and max(o.dimensions)<2.5]
-    def f(t): w=1-h.sm(h.BATE+.15,h.FIM-.4,t); por(d,J,em((-.20,1.15,0),E(0,0,-.40*w)))
-    k=perto(O,J,h,(.22,.10,1.30),.35,.5)
-    def g(t): por(k,J,boia(h,t,0,.02)@em((.22,.10,1.30),E(0,.10*sin(t*9)*math.exp(-((t-h.BATE)/.25)**2),.25*(1-h.sm(h.BATE-.2,h.BATE+.3,t)))))
+    def f(t): w=1-h.sm(h.BATE+.15,h.FIM-.4,t); por(d,J,em((-.20,1.15,0),E(0,0,-.79*w)))
+    k=perto(O,J,h,(.22,.10,1.30),.35,.5); ar=[o for o in k if o.type=='CURVE' and h.t_(o)=='coisa']; cima=Vector((.02,-.10,.99)).normalized()
+    def g(t):
+        por(k,J,boia(h,t,0,.02)@em((.22,.10,1.30),E(0,.10*sin(t*9)*math.exp(-((t-h.BATE)/.25)**2),.25*(1-h.sm(h.BATE-.2,h.BATE+.3,t)))))
+        u=1-h.mola(h.BATE-.05,.35,t)      # o arco comeca encaixado e salta quando o feitico chega
+        for o in ar: o.matrix_world=Matrix.Translation(cima*-.074*max(-.05,u))@o.matrix_world
     return [f,g]
 def aguamenti(O,J,h):
     cu=[o for o in O if o.type=='CURVE' and h.t_(o)=='coisa' and len(o.data.splines[0].points)==61]; ag=cu[0].data.materials[0]; go=[o for o in O if o.type=='MESH' and h.t_(o)=='coisa' and o.data.materials and o.data.materials[0]==ag]; nv=[o for o in go if max(o.dimensions)>.3]; go=[o for o in go if o not in nv]; D=[(o,ctr(o,J)) for o in go]
@@ -218,8 +220,8 @@ def engorgio(O,J,h):
     def f(t): vis(pq,False); u=h.mola(h.BATE,1.3,t); s=.20+.80*max(0,u); por(gr,J,em(c,S(s*(1+.05*sin(t*16)*math.exp(-((t-h.BATE-.5)/.5)**2)),s*(1+.05*sin(t*16)*math.exp(-((t-h.BATE-.5)/.5)**2)),s)))
     return [f]
 def reducio(O,J,h):
-    M=[o for o in O if o.type in('MESH','CURVE') and h.t_(o)=='coisa' and ctr(o,J).z>.74]; gr=[o for o in M if (ctr(o,J)-Vector((.76,1.28,1.05))).length<.5 and max(o.dimensions)>0]; gr=[o for o in gr if (ctr(o,J)-Vector((.34,1.0,.92))).length>.28]; ou=[o for o in M if o not in gr and (ctr(o,J)-Vector((.2,.9,.9))).length<.5]; c=Vector((.76,1.28,.78)); d=Vector((.12,.86,.78))
-    def f(t): vis(ou,False); u=h.sm(h.BATE,h.BATE+1.7,t); s=1-.76*u; por(gr,J,T((d-c)*u)@em(c,S(s)))
+    C=[(Vector((.76,1.28,.90)),.30),(Vector((.34,1.0,.765)),.155),(Vector((.08,.84,.684)),.068)]; de=lambda o:min(range(3),key=lambda k:(ctr(o,J)-C[k][0]).length/C[k][1]); M=[o for o in O if o.type in('MESH','CURVE') and h.t_(o)=='coisa' and ctr(o,J).z>.635 and .62<ctr(o,J).y<1.6 and max(o.dimensions)<.62]; gr=[o for o in M if de(o)==0 and (ctr(o,J)-C[0][0]).length<.45]; ou=[o for o in M if de(o)>0 and (ctr(o,J)-C[de(o)][0]).length<2*C[de(o)][1]]; nv=[o for o in O if h.t_(o)=='nuvem' and (ctr(o,J)-C[1][0]).length<.12]; c=C[0][0]; d=C[2][0]
+    def f(t): vis(ou+nv,False); u=h.sm(h.BATE,h.BATE+1.9,t); por(gr,J,T((d-c)*u+Vector((0,0,.10*sin(pi*u))))@em(c,S(1-.773*u)))
     return [f]
 def cistem_aperio(O,J,h):
     "bau trancado: estremece, a tampa salta e a luz de dentro aparece"
@@ -329,7 +331,7 @@ def serpensortia(O,J,h):
     return [f]
 def arania_exumai(O,J,h):
     "a aranha avanca, leva o clarao e recua com as patas erguidas"
-    a=perto(O,J,h,(.56,1.35,1.12),1.05,2.0); a=[o for o in a if ctr(o,J).y<2.4]; c=Vector((.56,1.35,1.0))
+    a=[o for o in O if o.get('grupo')=='aranha0.66']; c=Vector((.66,1.62,.9))
     def f(t):
         u=h.mola(h.BATE,.8,t); w=1-min(1.05,u); p=min(1,t/h.BATE); por(a,J,T(.02*sin(t*5)*solta(h,t),-.05*w-.30*w*p+.30*w*(1-p)*0,-.10*w)@em(c,E(.45*w+.03*sin(t*9)*solta(h,t),.03*sin(t*7)*solta(h,t),0)))
     return [f]

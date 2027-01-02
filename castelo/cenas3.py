@@ -28,11 +28,11 @@ def abobora(c,s,seed=0,rz=0):
         for i in range(n): a=i/n*2*pi; g=1-.13*abs(cos(a*5))**6*sin(t)**.4*0-.12*(1-abs(sin(a*5))**.5)*sin(t)**.5; r=sin(t)*g; V.append((r*cos(a)*1.04,r*sin(a),cos(t)*.76*(1-.22*math.exp(-(t/.34)**2))))
     me=bpy.data.meshes.new('ab'); me.from_pydata(V,[],[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(m) for i in range(n)]); [setattr(f,'use_smooth',True) for f in me.polygons]; K.moved(lambda:(add(me,la),tube([(0,0,.55),(.02,.0,.74),(.09,.02,.88),(.18,.03,.95)],.065,ta)),T_(c[0],c[1],c[2]+.74*s)@Matrix.Rotation(rz,4,'Z')@Matrix.Scale(s,4))
 def arresto_momentum():
-    cor=(.55,.75,1); t=quem(cor); J=P.traz('empurrado',M=T_(.42,1.30,.92)@E4(-1.42,.10,.55)@T_(0,0,-.9)); c=(J('spine02')+J('spine01'))/2
+    cor=(.55,.75,1); t=quem(cor); J=P.traz('empurrado',M=T_(.20,1.75,1.10)@E4(-1.38,0,-1.2)@Matrix.Rotation(1.0,4,'Z')@T_(0,0,-.9)); c=(J('spine02')+J('spine01'))/2
     nuvem((.42,1.2,.46),(.85,.55,.30),vol(3.0,(.86,.92,1),(cor,(.85,.95,1)),1.0,2.2,8,(.44,.72),dist=3)); nuvem((.42,1.2,.14),(1.2,.8,.20),vol(4,(.82,.80,.78),None,0,2,7,(.46,.74),dist=2)); rajada(t,(c.x+.05,c.y-.25,.50),cor,.16,.16,.5); point((.4,.9,.55),cor,16,.2); pedras((.42,1.1,.6),50,.7,.010); brasas((.42,1.1,.6),(.4,.25,.2),50,(.7,.85,1),9,(.0007,.0018),(0,0,1),.02); luzes((.4,1.2,1.2)); quadro((.4,1.1,1.1),1.16,50)
 def bau_aberto(c,s=.5,rz=.3): rot(chest,0,0,rz,c,s)
 def cistem_aperio():
-    cor=(1,.72,.30); t=quem(cor,'conja'); rot(chest,0,0,.32,(.44,1.15,.62),.56); box((.44,1.2,.16),(1.1,.7,.32),pbr((.25,.22,.21),.82,0,'rock',4,.6),bev=.02)
+    cor=(1,.72,.30); t=quem(cor,'conja'); rot(chest,0,0,.32,(.44,1.15,.62),.56); box((.44,1.2,.075),(1.25,.95,.15),pbr((.25,.22,.21),.82,0,'rock',4,.6),bev=.02)
     brilho((.44,1.12,1.12),(.40,.28,.46),cor,1.6,.3,2.4); point((.44,.95,1.15),cor,26,.12); rajada(t,(.36,.95,.95),cor,.10,1.1,2); brasas((.44,1.1,1.25),(.22,.15,.3),90,(1,.74,.32),22,(.0007,.002),(0,0,1),.04); luzes((.44,1.1,.9)); quadro((.44,1.1,.95),1.18,52)
 def diffindo():
     cor=(.70,.85,1); t=quem(cor); au=pbr((.62,.40,.13),.34,1,'rock',20,.3); c=(.30,.014,.022); y=1.45; fn=lambda u:1.42+.22*(u-.5)+.030*K.noise.noise((u*9,3,1))+.012*K.noise.noise((u*40,7,2))
