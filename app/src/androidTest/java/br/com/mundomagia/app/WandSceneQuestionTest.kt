@@ -108,7 +108,7 @@ class WandSceneQuestionTest {
         compose.onNodeWithText("Sim, fazer a magia").performClick()
         compose.runOnUiThread { assertFalse(lab.sceneRunning) }
         compose.runOnUiThread { while (lab.busy) lab.onWritten(link, true) }
-        compose.waitUntil(20_000) { exists(hasText("Cena não confirmada", substring = true)) }
+        compose.waitUntil(20_000) { exists(hasText("A cena não funcionou", substring = true)) }
         assertFalse(exists(hasText("Autorização recusada.")))
         // The key stays for the next spell, only while the page is open.
         compose.onNode(key).assert(SemanticsMatcher("com a chave") { it.config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.isNotEmpty() })

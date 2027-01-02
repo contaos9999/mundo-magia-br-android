@@ -28,9 +28,9 @@ send(next,"one");assert.equal(elements.get("one").textContent,"100");
 const third={...frame,session:"32345678-1234-1234-1234-123456789abc"};
 send(third,"");assert.equal(elements.get("one").textContent,"100");
 send(third);assert.equal(elements.get("one").textContent,"80");
-for(let seq=1;seq<75;seq++){now+=4000;send({...third,seq});}
+for(let seq=1;seq<495;seq++){now+=4000;send({...third,seq});}
 now+=4000;
-send({...third,seq:75});assert.equal(elements.get("one").textContent,"100");
+send({...third,seq:495});assert.equal(elements.get("one").textContent,"100");
 send(third);assert.equal(elements.get("one").textContent,"100");
 for(let i=3;i<1024;i++){
   const session=i.toString(16).padStart(8,"0")+"-1234-1234-1234-123456789abc";

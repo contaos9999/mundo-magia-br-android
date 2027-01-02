@@ -54,7 +54,7 @@ class SpellLightTest {
     var writes=0;var read=false
     val a=object:LightAdapter{override fun set(target:LightTarget,on:Boolean):Boolean{writes++;return true};override fun read(target:LightTarget)=read}
     assertEquals(HomeResult.BLOCKED,LightDispatch.execute(target,LightOperation.ON,a){false}.result);assertEquals(0,writes)
-    assertEquals(HomeResult.REQUESTED_UNCONFIRMED,LightDispatch.execute(target,LightOperation.ON,a){true}.result);assertEquals(1,writes)
+    assertEquals(HomeResult.REQUESTED_UNCONFIRMED,LightDispatch.execute(target,LightOperation.ON,a,{}){true}.result);assertEquals(1,writes)
     read=true;assertEquals(HomeResult.CONFIRMED,LightDispatch.execute(target,LightOperation.ON,a){true}.result);assertEquals(2,writes)
  }
 }

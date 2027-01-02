@@ -64,8 +64,6 @@ import kotlin.math.*
         if (open != null && session == stopEpoch) {
             LinearProgressIndicator(progress={count/2f},modifier=Modifier.fillMaxWidth(),color=Color(0xFFB89A58))
             MagicProgressTrack("Movimentos: $count/2",count,2)
-            GestureHint(hint)
-            TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque em iniciar para tentar de novo." }
             if (count < 2) key(count) {
                 TouchTrainingPad(if (count == 0) current.first else current.second, true, onStart = {}, onComplete = { points ->
                     val wanted = if (count == 0) current.first else current.second
@@ -79,6 +77,8 @@ import kotlin.math.*
                     else { clear(); status = "A magia descansou. Toque em iniciar para tentar de novo." }
                 })
             }
+            GestureHint(hint)
+            TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque em iniciar para tentar de novo." }
             OutlinedButton(enabled = count == 2, onClick = {
                 val now=SystemClock.elapsedRealtime()
                 val result=consumer?.consume(open.finishLocalEvent(now),now)

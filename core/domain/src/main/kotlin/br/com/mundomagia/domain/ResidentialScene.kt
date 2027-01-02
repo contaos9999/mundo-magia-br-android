@@ -91,7 +91,7 @@ data class ResidentialAdapterDelivery(val provider:SceneProvider,val base:String
         base==scene.base&&steps==scene.steps&&port!=null
 }
 /** A one-shot in-memory grant. Never serialized, scheduled in background or restored on restart. */
-class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
+class ResidentialGrant(scene:ResidentialScene,private val start:Long,private val pause:()->Unit=LateReport::pause) {
     private val scene=scene.copy(steps=scene.steps.toList())
     private var consumed=false
     fun executeDelivered(delivery:ResidentialAdapterDelivery?,confirmed:Boolean,
@@ -141,7 +141,7 @@ class ResidentialGrant(scene:ResidentialScene,private val start:Long) {
             if(prior==null){results+=SceneStepResult(step,HomeObservation(if(before?.result==HomeResult.UNSUPPORTED)HomeResult.UNSUPPORTED else HomeResult.UNAVAILABLE,null));break}
             if(prior==step.on){results+=SceneStepResult(step,HomeObservation(HomeResult.CONFIRMED,if(prior)"on" else "off"));continue}
             val sent=runCatching{port.write(step)}.getOrDefault(false)
-            val observed=if(sent&&permitted())power(runCatching{port.observe(step)}.getOrNull())else null
+            val observed=if(sent)LateReport.look(::permitted,pause,{power(runCatching{port.observe(step)}.getOrNull())}){it==step.on} else null
             val outcome=if(observed==step.on&&permitted())HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED
             results+=SceneStepResult(step,HomeObservation(outcome,observed?.let{if(it)"on" else "off"}))
             if(outcome!=HomeResult.CONFIRMED)break

@@ -13,7 +13,11 @@ class VirtualDuel(val matchId:String,firstId:String,secondId:String,private val 
     private var boundAuthority:ProtectedSessionAuthority?=null
     private var boundContext:SecurityContext?=null
     private var localLease:ProtectedSessionAuthority.LocalDuelLease?=null
+    private var lastAt=startedAt
+    /** Only a duel that nobody plays ends by itself; thinking and passing the phone take as long as needed. */
+    fun idle(now:Long)=now-lastAt>=IDLE_MS
     companion object {
+        const val IDLE_MS=600_000L
         /** Local game only; never grants a physical or network capability. */
         fun authorized(matchId:String,firstId:String,secondId:String,startedAt:Long,
             authority:ProtectedSessionAuthority,context:SecurityContext?):VirtualDuel? =
@@ -33,7 +37,7 @@ class VirtualDuel(val matchId:String,firstId:String,secondId:String,private val 
     fun actor()=if(state.turn%2==0)state.first.id else state.second.id
     fun play(e:DuelEvent,now:Long):Boolean = boundAuthority==null&&playInternal(e,now)
     private fun playInternal(e:DuelEvent,now:Long):Boolean {
-        if(stopped||state.outcome!=null||now<startedAt||now-startedAt>=300000||
+        if(stopped||state.outcome!=null||now<startedAt||idle(now)||
             e.issuedAt !in startedAt..now||now-e.issuedAt>5000||e.matchId!=matchId||e.turn!=state.turn||
             e.playerId!=actor()||e.eventId.isBlank()||e.source!=Source.SIMULATED||e.context!=Context.GAME||!seen.add(e.eventId))return false
         val first=state.turn%2==0
@@ -52,7 +56,7 @@ class VirtualDuel(val matchId:String,firstId:String,secondId:String,private val 
             turn>=20->when{a.life>b.life->DuelOutcome.FIRST_WINS;b.life>a.life->DuelOutcome.SECOND_WINS;else->DuelOutcome.DRAW}
             else->null
         }
-        state=DuelState(a,b,turn,outcome);return true
+        state=DuelState(a,b,turn,outcome);lastAt=now;return true
     }
     /** Each rival answers in a way that a child can learn to read. Same match, same answers: nothing is drawn at random. */
     fun botMove(rival:DuelRival=DuelRival.BALANCED):DuelMove{

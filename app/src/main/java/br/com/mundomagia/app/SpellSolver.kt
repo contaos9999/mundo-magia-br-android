@@ -38,8 +38,8 @@ internal fun SpellSolver(
         DisposableEffect(Unit) { onDispose { open?.session?.cancel() } }
         val busy = speech.gestureConfirmationBusy
         val current = open
-        GestureHint(hint)
         if (current == null) {
+            GestureHint(hint)
             AccessibleSectionTitle("Que magia resolve?", large = false)
             if (busy) MagicGuidance("Espere o som acabar.")
             PictureGrid(options, if (options.size == 3) 3 else 2) { id ->
@@ -61,7 +61,6 @@ internal fun SpellSolver(
         } else {
         AccessibleSectionTitle("Desenhe " + (SpellBook.byId(current.id)?.name ?: current.id), large = false)
         if (current.steps.size > 1) SpellGestureSymbol(current.steps, Modifier.fillMaxWidth().height(84.dp), done = count)
-        TouchSessionClock(current, tries, tries > 0) { close("A magia descansou. Escolha de novo.") }
         val target = current.steps.getOrNull(count)
         if (target != null) key(current, count) {
             TouchTrainingPad(target, enabled && current.context.generation == stopEpoch, onStart = {}, onComplete = { points ->
@@ -91,6 +90,8 @@ internal fun SpellSolver(
                 }
             })
         }
+        GestureHint(hint)
+        TouchSessionClock(current, tries, tries > 0) { close("A magia descansou. Escolha de novo.") }
         OutlinedButton(onClick = { close() }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Escolher outra magia") }
         // For whoever cannot draw: the same choice, without the movement.
         TextButton(onClick = { val id = current.id; close(); onStopAll(); onCast(id, authority.securityContext()) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Fazer a magia sem desenhar") }

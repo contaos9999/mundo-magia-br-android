@@ -78,6 +78,30 @@ class ResidentialSceneTest {
         assertTrue(scene.valid());assertEquals(0,g.execute(true,p,{101},{wall},{true}).remaining)
         assertEquals(2,p.writes);assertEquals(2,g.execute(true,p,{102},{wall},{true}).remaining);assertEquals(2,p.writes)
     }
+    @Test fun aSlowLampDoesNotStopTheSceneAndNoOrderIsRepeated(){
+        val p=Port();var late=0;var waits=0
+        val slow=object:ResidentialPort{
+            override fun read(step:ResidentialStep)=if(step.resource=="light.a"&&p.writes>0&&late<3){late++;false} else p.read(step)
+            override fun write(step:ResidentialStep)=p.write(step)
+        }
+        val done=ResidentialGrant(scene,100){waits++}.execute(true,slow,{101},{wall},{true})
+        assertEquals(listOf(HomeResult.CONFIRMED,HomeResult.CONFIRMED),done.steps.map{it.result.result})
+        assertEquals(2,p.writes);assertEquals(3,waits)
+        // A lamp that never changes still ends the scene, after a counted number of looks.
+        var reads=0;var writes=0;waits=0
+        val stuck=object:ResidentialPort{
+            override fun read(step:ResidentialStep):Boolean{reads++;return false}
+            override fun write(step:ResidentialStep):Boolean{writes++;return true}
+        }
+        val ended=ResidentialGrant(scene,100){waits++}.execute(true,stuck,{101},{wall},{true})
+        assertEquals(HomeResult.REQUESTED_UNCONFIRMED,ended.steps.single().result.result);assertEquals(1,ended.remaining)
+        assertEquals(1,writes);assertEquals(1+LateReport.LOOKS,reads);assertEquals(LateReport.LOOKS-1,waits)
+    }
+    @Test fun theHoursOfASceneAreTheSameForTheClockAndForTheSchedule(){
+        assertTrue(scene.window.covers(480));assertFalse(scene.window.covers(1320));assertEquals("das 08:00 às 22:00",HomeSentences.hours(scene.window))
+        val night=SceneWindow(1320,360,"UTC")
+        assertTrue(night.covers(0));assertTrue(night.covers(1439));assertFalse(night.covers(360));assertFalse(SceneWindow(5,5,"UTC").covers(5))
+    }
     @Test fun denialExpiryAndUncertainStop(){
         val p=Port()
         for(g in listOf(ResidentialGrant(scene,0),ResidentialGrant(scene,100))){

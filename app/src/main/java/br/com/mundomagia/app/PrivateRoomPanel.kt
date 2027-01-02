@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -52,7 +53,7 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
     NoticeText(message,revision=notice.revision)
 }
 
-@Composable internal fun PrivateRoomPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,origin:String,motionAllowed:Boolean=false,transport:(RequestGate)->PrivateRoomTransport=PrivateRoomClient::transport){
+@Composable internal fun PrivateRoomPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,origin:String,motionAllowed:Boolean=false,minConfidence:Double=.85,transport:(RequestGate)->PrivateRoomTransport=PrivateRoomClient::transport){
     val scope=rememberCoroutineScope()
     val owner=LocalDeviceOwner.current
     val active=remember{AtomicBoolean(false)}
@@ -70,11 +71,16 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
     var room by remember{mutableStateOf<PrivateRoom?>(null)}
     var state by remember{mutableStateOf<PrivateRoomState?>(null)}
     val statusNotice=remember{NoticeState("") };var status by statusNotice
-    fun clear(){authority.revoke(grant);grant=null;requestGate=null;active.set(false);room=null;state=null;cues=emptyList();key="";leagueKey="";standing=null;consent=false;generation=null}
+    var expired by remember{mutableStateOf(false)}
+    fun clear(){authority.revoke(grant);grant=null;requestGate=null;active.set(false);room=null;state=null;cues=emptyList();key="";leagueKey="";standing=null;consent=false;generation=null;expired=false}
     LaunchedEffect(stopEpoch){if(generation!=stopEpoch){clear()}}
     DisposableEffect(Unit){onDispose{clear()}}
-    LaunchedEffect(requestGate){val current=requestGate?:return@LaunchedEffect;while(current.allowed())delay(100);if(requestGate===current){clear();status="O tempo da sala acabou."}}
+    LaunchedEffect(requestGate){val current=requestGate?:return@LaunchedEffect;while(current.allowed())delay(100);if(requestGate===current){
+        // Who won stays on the screen until somebody leaves.
+        if(state?.outcome!=null){active.set(false);expired=true} else {clear();status="O tempo da sala acabou."}
+    }}
     val wide=Modifier.fillMaxWidth().heightIn(min=56.dp)
+    StepBack(room==null&&joining!=null){if(!busy){clear();joining=null;details=false}}
     if(room==null&&joining==null){
         AccessibleSectionTitle("Criar ou entrar?",large=false)
         MagicGuidance("Para amigos de longe.",details="Usa o servidor próprio da família, com convite único e sessão de cinco minutos. Com chave da liga, a partida vale pontos no servidor.")
@@ -182,7 +188,7 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         }
         }
         LaunchedEffect(current){execute(null)}
-        current.rankingKey?.let { credential ->
+        if(!expired)current.rankingKey?.let { credential ->
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
                 standing = null
@@ -207,14 +213,22 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
             val yours=s.joined&&s.outcome==null&&s.turn%2==current.role
             DuelArenaScene(DuelState(DuelFighter("first",s.life[0],s.shield[0]),DuelFighter("second",s.life[1],s.shield[1]),s.turn),names.first,names.second,cues,
                 magicRemoteOutcome(s.outcome,names.first,names.second),if(!s.joined)"Esperando o amigo entrar." else if(yours)"Agora é a sua vez!" else "Agora é a vez do seu amigo.",motionAllowed)
-            if(yours&&!busy)DuelMovePad(s.turn,current.room,motionAllowed,buttons){execute(it.name)}
+            if(yours&&!busy)DuelMovePad(s.turn,current.room,motionAllowed,buttons,minConfidence){execute(it.name)}
         }
         val waiting=state.let{it==null||it.outcome==null&&(!it.joined||it.turn%2!=current.role)}
         if(waiting)Button(enabled=!busy,onClick={execute(null)},modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text(if(state?.joined==false)"Ver se o amigo entrou" else "Ver a jogada do amigo")}
-        OutlinedButton(enabled=!busy,onClick={
+        fun leave(){
+            if(busy)return
+            if(expired){clear();return}
             busy=true;scope.launch{try{val ok=withContext(Dispatchers.IO){transport(gate).leave(current){active.get()}};status=if(ok)"Sala encerrada." else "A sala vai fechar sozinha."}
             catch(e:CancellationException){throw e}catch(_:Exception){status="A sala vai fechar sozinha."}finally{clear();busy=false}}
-        }, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Encerrar sala")}
+        }
+        if(state?.outcome==null)KeepScreenOn()
+        var leaving by remember(current){mutableStateOf(false)}
+        BackHandler(state?.outcome==null){leaving=true}
+        StepBack(state?.outcome!=null){leave()}
+        if(leaving&&state?.outcome==null)LeaveDuelQuestion({leaving=false}){leaving=false;leave()}
+        OutlinedButton(enabled=!busy,onClick={leave()}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Encerrar sala")}
     }
     standing?.let {
         Text("${it.played} partidas · ${it.points} pontos · " + (it.position?.let { n -> "${n}º lugar" } ?: "sem posição"))

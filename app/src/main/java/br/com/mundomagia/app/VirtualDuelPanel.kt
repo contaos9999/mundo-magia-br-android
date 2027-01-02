@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,6 +42,10 @@ import kotlinx.coroutines.flow.first
             if(!current.isAuthorized(authority,gameContext)){
                 current.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null
                 message="O duelo parou. O que já foi guardado continua aqui.";break
+            }
+            if(current.state.outcome==null&&current.idle(SystemClock.elapsedRealtime())){
+                current.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null
+                message="Ninguém jogou por dez minutos e o duelo descansou. Vamos começar outro?";break
             }
             kotlinx.coroutines.delay(100)
         }
@@ -106,7 +111,11 @@ import kotlinx.coroutines.flow.first
                     if(accepted)mediaCue=mediaCursor?.round(g.state.turn,duelMediaEvent(m),g.state.outcome!=null)
                     return accepted
                 }
-                if(!send(move)){message="Essa jogada não valeu. Tente de novo."}else{
+                if(!send(move)){
+                    // The phone is still in the same hands: a refused move does not ask to pass it again.
+                    if(handoff?.confirm(g,g.actor(),s.turn)==true)acceptedTurn=s.turn
+                    message="Essa jogada não valeu. Tente de novo."
+                }else{
                     if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove(rival))
                     state=g.state;cues=played.toList()
                     message="" // The arena itself tells who won.
@@ -119,9 +128,16 @@ import kotlinx.coroutines.flow.first
                 }
             }
             if(canPlay)DuelMovePad(s.turn,game?.actor()?:profile.id,motionAllowed,buttons,minConfidence,::play)
+            TurnClock(s.turn,VirtualDuel.IDLE_MS)
         }
     }
     fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;cues=emptyList()}
+    if(game!=null&&state?.outcome==null)KeepScreenOn()
+    var leaving by remember(game){mutableStateOf(false)}
+    val playing=game!=null&&state?.outcome==null
+    BackHandler(playing){leaving=true}
+    StepBack(!playing&&(game!=null||arena)){if(game==null)onLeaveArena() else if(!saving)leave()}
+    if(leaving&&state?.outcome==null)LeaveDuelQuestion({leaving=false}){leave();message="Duelo encerrado"}
     if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Duelar de novo")}
     else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Encerrar duelo")}
     NoticeText(message,revision=messageNotice.revision)

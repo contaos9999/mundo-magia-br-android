@@ -94,6 +94,8 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
     var choice by rememberSaveable{mutableStateOf<String?>(null)}
     val effect=LocalVisualEffect.entries.firstOrNull{it.name==choice}
     val wide=Modifier.fillMaxWidth().heightIn(min=56.dp)
+    StepBack(choice!=null){requestedContext=null;message="";choice=null}
+    if(opened)KeepScreenOn()
     if(choice==null){
         AccessibleSectionTitle("Qual magia você quer ver?",large=false)
         MagicGuidance("Ela aparece na câmera.",details="As três primeiras aparecem sobre a imagem da câmera, sem gravar nem tirar foto. A missão dos cristais usa o ARCore e fixa objetos no lugar, só neste celular.")

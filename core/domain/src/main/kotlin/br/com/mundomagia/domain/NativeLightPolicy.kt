@@ -14,7 +14,7 @@ object NativeLightPolicy {
     fun target(id:String,command:NativeLightCommand,level:Int?)=protectedActionTarget("GOOGLE_HOME",id,command.name,level?.toString().orEmpty())
     /** A single centrally authorized operation. Never toggle, retry, or interpret cached state as proof. */
     suspend fun execute(port:NativeLightPort,id:String,command:NativeLightCommand,level:Int?,
-        authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?):Pair<NativeLightResult,NativeLightState?>{
+        authority:ProtectedSessionAuthority,grant:ProtectedSessionAuthority.Grant?,pause:suspend ()->Unit={}):Pair<NativeLightResult,NativeLightState?>{
         if(id.isBlank()||id.length>512||id.any{it.isISOControl()}||
             (command==NativeLightCommand.LEVEL&&level !in 1..254)||
             (command!=NativeLightCommand.LEVEL&&level!=null))return NativeLightResult.BLOCKED to null
@@ -31,10 +31,9 @@ object NativeLightPolicy {
         if(!active())return NativeLightResult.BLOCKED to null
         // An SDK request already submitted may execute after revocation; never claim physical cancellation.
         if(!port.send(id,command,level)||!active())return NativeLightResult.REQUEST_UNCONFIRMED to null
-        val after=port.read(id)
-        if(!active()||after==null)return NativeLightResult.REQUEST_UNCONFIRMED to null
-        val matches=when(command){NativeLightCommand.ON->after.on==true;NativeLightCommand.OFF->after.on==false;NativeLightCommand.LEVEL->after.on==true&&after.levelSupported&&after.level==level;NativeLightCommand.READ->false}
+        fun matches(after:NativeLightState?)=after!=null&&when(command){NativeLightCommand.ON->after.on==true;NativeLightCommand.OFF->after.on==false;NativeLightCommand.LEVEL->after.on==true&&after.levelSupported&&after.level==level;NativeLightCommand.READ->false}
+        val after=LateReport.look(::active,{pause()},{port.read(id)},::matches)?:return NativeLightResult.REQUEST_UNCONFIRMED to null
         // Readback is still a report, not physical or transport attestation.
-        return (if(matches)NativeLightResult.COMMAND_ACKNOWLEDGED else NativeLightResult.REQUEST_UNCONFIRMED) to after
+        return (if(matches(after))NativeLightResult.COMMAND_ACKNOWLEDGED else NativeLightResult.REQUEST_UNCONFIRMED) to after
     }
 }

@@ -53,6 +53,12 @@ import java.util.UUID
         if(busy)return
         onStopAll();cancel();editing=null;name="";step=0;page=next
     }
+    StepBack(page!="menu"){
+        if(busy)Unit
+        else if(practice!=null)cancel()
+        else if((page=="create"||page=="edit")&&step>0)step--
+        else navigate(if(page=="practice"||page=="edit") "detail" else "menu")
+    }
     if(page!="menu") OutlinedButton(enabled=!busy,onClick={
         navigate(if(page=="practice"||page=="edit") "detail" else "menu")
     }){Text("Voltar aos meus feitiços")}
@@ -130,8 +136,6 @@ import java.util.UUID
         MagicProgressTrack("Movimentos: $count/4",count,4)
         if(!current.complete) {
             Text("Desenhe: "+expected.ptName(),Modifier.fillMaxWidth(),textAlign=TextAlign.Center,style=MaterialTheme.typography.titleMedium)
-            GestureHint(hint)
-            TouchSessionClock(current,tries,tries>0){cancel();status="A magia descansou. Toque em iniciar para tentar de novo."}
         }
         if(!current.complete){
             key(expected,count){TouchTrainingPad(expected,!busy,onStart={},onComplete={points->
@@ -142,6 +146,8 @@ import java.util.UUID
                     val ok=current.submit(candidate,Source.SIMULATED,now,profile.id);tries++;hint=if(ok)"Muito bem! Agora faça o próximo." else GestureCoach.hint(expected,points,LabGesture.entries.firstOrNull{candidate.matches(it,.85)});count=current.accepted;expected=current.expected
                 }
             })}
+            GestureHint(hint)
+            TouchSessionClock(current,tries,tries>0){cancel();status="A magia descansou. Toque em iniciar para tentar de novo."}
         }else{
             MagicGuidance("Seu feitiço nasceu! Agora é só guardar.",details="O efeito é só na tela: nenhum aparelho é acionado.")
             Button(modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),enabled=!busy,onClick={

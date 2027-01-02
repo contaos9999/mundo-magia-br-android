@@ -224,6 +224,8 @@ class CasterLab(internal val authority:ProtectedSessionAuthority,private val tra
         centralWatch?.close();centralWatch=null;authority.revoke(grant)
     }
     var connectionToken by mutableLongStateOf(0L); private set
+    /** The lesson in progress and the wand it belongs to. It outlives the connection, so a lost signal does not start it over. */
+    internal var keptLesson by mutableStateOf<Pair<String, WandLesson>?>(null)
     private fun now()=android.os.SystemClock.elapsedRealtime()
     private var port: CasterGattLink?=null
     private var pending: Runnable?=null

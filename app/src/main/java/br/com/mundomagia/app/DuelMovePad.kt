@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.DuelMove
 import br.com.mundomagia.domain.GestureCoach
+import kotlinx.coroutines.delay
 
 /** The way every duel is played: draw one of three movements, or press its button.
  * [onPlay] still goes through the rules, the turn and the session of the duel that owns it. */
@@ -31,7 +32,6 @@ internal fun DuelMovePad(turn: Int, profileId: String, motion: Boolean, buttons:
             }
         }
     }
-    GestureHint(hint)
     if (!withButtons) key(turn) {
         TouchTrainingPad(null, true, onStart = {}, onComplete = { points ->
             val seen = recognizeTouch(profileId, points, minConfidence).spellId
@@ -39,10 +39,26 @@ internal fun DuelMovePad(turn: Int, profileId: String, motion: Boolean, buttons:
             if (move != null) onPlay(move) else hint = if (points.size < 5) GestureCoach.hint(null, points) else "Quase! Faça um dos três desenhos."
         }, motionAllowed = motion, guidance = "Faça um dos três desenhos aqui.")
     }
+    GestureHint(hint)
     TextButton(onClick = { withButtons = !withButtons; hint = null }, modifier = Modifier.heightIn(min = 48.dp)) {
         Text(if (withButtons) "Jogar com desenhos" else "Jogar com botões")
     }
 }
+
+/** Warns before a turn that nobody plays ends the duel. */
+@Composable
+internal fun TurnClock(turn: Int, limitMs: Long) {
+    var left by remember(turn) { mutableIntStateOf((limitMs / 1000).toInt() - 5) }
+    LaunchedEffect(turn) { while (left > 0) { delay(1000); left-- } }
+    if (left in 1..30) GestureHint("Ainda está aí? O duelo acaba em $left segundos. Faça a sua jogada.")
+}
+
+/** Leaving in the middle of a duel ends it, so a touch on "Voltar" asks first. */
+@Composable
+internal fun LeaveDuelQuestion(onStay: () -> Unit, onLeave: () -> Unit) = MagicConfirmDialog(onDismissRequest = onStay,
+    title = { Text("Quer sair do duelo?") }, text = { Text("O duelo acaba agora e não vale pontos.") },
+    confirmButton = { Button(onClick = onLeave, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Sim, sair") } },
+    dismissButton = { TextButton(onClick = onStay) { Text("Continuar jogando") } })
 
 /** Between two turns on the same phone: whose turn it is, large, and one button. */
 @Composable

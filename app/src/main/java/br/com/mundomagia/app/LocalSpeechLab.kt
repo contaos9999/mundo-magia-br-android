@@ -527,6 +527,14 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         sessionContext=security
         val token=generation;narrationFinished=finished
         if(!live(token)){stop();status="Contexto de áudio indisponível";return}
+        val attributes=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+        val focus=AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes).setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener({change->
+                if(token==generation&&change!=AudioManager.AUDIOFOCUS_GAIN){stop();status="A leitura parou porque outro som começou."}
+            },main).build()
+        if(audioManager.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED){stop();status="Outro som está tocando no celular. Pare o outro som e tente de novo.";return}
+        spellFocus=focus
         if(playRecorded(text,token,gain))return
         // New catalogue editorial recordings are not authorized for synthetic
         // generation. The existing text remains accessible; never substitute
@@ -563,7 +571,9 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
             if(currentGain<=0f){stop();status="O som foi desligado por um adulto.";return}
             val params=Bundle().apply{putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME,currentGain)}
             if(!live(token)){stop();status="O som parou.";return}
-            if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,params,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,20000)
+            if(engine.speak(text,TextToSpeech.QUEUE_FLUSH,params,utterance)!=TextToSpeech.SUCCESS){stop();status="Narração local indisponível"}else deadline(token,speechLimit(text))
         }catch(_:Exception){stop();status="Falha na narração local"}
     }
 }
+/** Time for the slowest voice to read the whole text: a long tale is not cut in the middle. */
+internal fun speechLimit(text:String)=20_000L+text.length*120L

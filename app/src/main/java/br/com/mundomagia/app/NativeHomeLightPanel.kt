@@ -73,7 +73,7 @@ interface NativeHomeLightAccess:NativeLightPort{
     fun run(device:NativeHomeLight,command:NativeLightCommand)=start{steps->
         val desired=if(command==NativeLightCommand.LEVEL)level else null
         val result=once(steps,NativeLightPolicy.scope(command),NativeLightPolicy.target(device.id,command,desired),15_000,begin=false){grant->
-            NativeLightPolicy.execute(access,device.id,command,desired,authority,grant)
+            NativeLightPolicy.execute(access,device.id,command,desired,authority,grant){delay(LateReport.WAIT_MS)}
         }
         status=when(result?.first){
             null->"O pedido foi parado."

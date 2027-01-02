@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -66,7 +67,7 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
 }
 
 @Composable internal fun LanDuelPanel(stopEpoch:Int,onStopAll:()->Unit,authority:ProtectedSessionAuthority,
-    onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,motionAllowed:Boolean=false,network:(Context)->LanScope?=LanWifiScope::current,requestBluetooth:()->Unit){
+    onSelectedProfile:(String?)->Unit,ble:BleLab,speech:LocalSpeechLab,motionAllowed:Boolean=false,network:(Context)->LanScope?=LanWifiScope::current,minConfidence:Double=.85,requestBluetooth:()->Unit){
     val context=LocalContext.current
     val activity=context as? androidx.activity.ComponentActivity
     val scope=rememberCoroutineScope()
@@ -218,8 +219,11 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
         val names=if(role==0)mine to "Seu amigo" else "Seu amigo" to mine
         DuelArenaScene(s,names.first,names.second,cues,magicDuelOutcome(s.outcome,names.first,names.second),
             if(link==null)"O duelo parou." else if(s.turn%2==role)"Agora é a sua vez!" else "Agora é a vez do seu amigo.",lively)
-        if(link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn)DuelMovePad(s.turn,me?.id.orEmpty(),lively,buttons){move->
-            if(session==epoch&&link?.submit(move)==true)sentTurn=s.turn
+        if(link!=null&&s.outcome==null&&s.turn%2==role&&sentTurn!=s.turn){
+            DuelMovePad(s.turn,me?.id.orEmpty(),lively,buttons,minConfidence){move->
+                if(session==epoch&&link?.submit(move)==true)sentTurn=s.turn else status="A jogada não foi enviada. Tente de novo."
+            }
+            TurnClock(s.turn,LanDuelLimits.TURN_MS)
         }
     }
     val participant=link
@@ -259,6 +263,15 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
             }
         }
     }
+    if(link!=null||state==null&&page==LanPage.CODE)KeepScreenOn()
+    var leaving by remember(link){mutableStateOf(false)}
+    val playing=link!=null&&state!=null&&state?.outcome==null
+    BackHandler(playing){leaving=true}
+    StepBack(!playing&&(link!=null||state!=null||page!=LanPage.WHO)){
+        if(link!=null||state!=null){clear();status=""}
+        else if(!busy){entered="";writing=false;page=if(page==LanPage.CODE)LanPage.WAY else LanPage.WHO}
+    }
+    if(leaving)LeaveDuelQuestion({leaving=false}){clear();status="Duelo encerrado."}
     OpenCasterDuelFeedback(mediaCue,mediaSecurity,authority,motionAllowed,stillAllowed={
         session==epoch&&selected==mediaSecurity?.profileId&&!speech.speaking&&speech.optionalVisualCue==null&&
             (if(mediaCue?.event==OpenCasterEventMedia.Event.DUEL_VICTORY)state?.outcome!=null

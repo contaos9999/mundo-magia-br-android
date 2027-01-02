@@ -94,8 +94,6 @@ internal const val TRACE_KEPT="Você conseguiu! Treino guardado."
     val active=practice
     if(active!=null&&session==currentEpoch){
         val expected=active.expected
-        GestureHint(hint)
-        TouchSessionClock(active,tries,tries>0){close();progress=0;status="A magia descansou. Toque em iniciar para tentar de novo."}
         if(expected!=null&&active.input==CatalogueInput.TRACE)key(progress){
             TouchTrainingPad(expected,!confirmationBusy,onStart={mishapCue=null},onComplete={points->
                 if(practice===active&&session==currentEpoch&&live(original)&&!speech.gestureConfirmationBusy){
@@ -116,6 +114,8 @@ internal const val TRACE_KEPT="Você conseguiu! Treino guardado."
                 }
             },motionAllowed=motionAllowed)
         }
+        GestureHint(hint)
+        TouchSessionClock(active,tries,tries>0){close();progress=0;status="A magia descansou. Toque em iniciar para tentar de novo."}
         if(expected!=null&&active.input==CatalogueInput.STEP_CHOICE){
             MagicGuidance("Próxima etapa: "+expected.ptName())
             MMBROptionGrid(LabGesture.entries.toList()) { g -> OutlinedButton(modifier=Modifier.heightIn(min=48.dp),onClick={
@@ -149,8 +149,8 @@ internal const val TRACE_KEPT="Você conseguiu! Treino guardado."
     if(practice==null&&!saving){
         OutlinedButton(onClick={preview=!preview}){Text(if(preview) "Fechar demonstração" else "Demonstrar movimento")}
         if(preview){
-            MagicGuidance("Movimento ${previewStep+1} de ${guide.size}. Olhe o brilho andar.")
-            TouchTrainingPad(guide[previewStep],false,{}, {},motionAllowed=motionAllowed)
+            MagicGuidance("Movimento ${previewStep+1} de ${guide.size}. Olhe o brilho andar. Aqui é só para olhar.")
+            TouchTrainingPad(guide[previewStep],false,{}, {},motionAllowed=motionAllowed,demonstration=true)
             OutlinedButton(onClick={previewStep=(previewStep+1)%guide.size}){Text("Próxima etapa / repetir")}
         }
     }

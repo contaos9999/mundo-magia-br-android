@@ -34,7 +34,7 @@ interface HomeTransport {
 object ExplicitHomeAction {
     private val supported=setOf("on","off","unavailable","unknown","idle","standby","playing","paused","buffering")
     fun execute(endpoint:HomeEndpoint,operation:HomeOperation,authority:ProtectedSessionAuthority,
-        grant:ProtectedSessionAuthority.Grant?,transport:HomeTransport):HomeObservation {
+        grant:ProtectedSessionAuthority.Grant?,transport:HomeTransport,pause:()->Unit=LateReport::pause):HomeObservation {
         val scope=if(operation==HomeOperation.READ)ProtectedScope.HOME_ASSISTANT_READ else ProtectedScope.HOME_ASSISTANT_POWER
         val target=protectedActionTarget(endpoint.base,endpoint.entity,operation.name)
         val active={authority.allows(grant,scope,target)}
@@ -58,11 +58,9 @@ object ExplicitHomeAction {
         }
         if(!active())return HomeObservation(HomeResult.BLOCKED,null)
         if(!transport.power(endpoint,on))return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
-        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
-        val s=state()
-        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
-        val verified = if (endpoint.domain == "media_player") s?.let(TvPowerCapabilities::powerState) == on
+        fun verified(s:String?) = if (endpoint.domain == "media_player") s?.let(TvPowerCapabilities::powerState) == on
         else if (on) s == "on" else s == "off"
-        return HomeObservation(if(verified)HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,s)
+        val s=LateReport.look(active,pause,::state,::verified)
+        return HomeObservation(if(verified(s))HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,s)
     }
 }

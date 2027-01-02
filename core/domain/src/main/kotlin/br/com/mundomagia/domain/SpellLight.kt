@@ -42,7 +42,7 @@ class ArmedLightSession(private val target:LightTarget,private val armedAt:Long,
             ?:return HomeObservation(HomeResult.BLOCKED,null)
         if(!authority.beginOnceForContext(grant,scope,bound,security)||!active())return HomeObservation(HomeResult.BLOCKED,null)
         val adapter=createAdapter(active)?:return HomeObservation(HomeResult.BLOCKED,null)
-        return LightDispatch.execute(target,op,adapter,active)
+        return LightDispatch.execute(target,op,adapter,active=active)
     }
     fun target()=target
 }
@@ -51,12 +51,10 @@ interface LightAdapter {
     fun set(target:LightTarget,on:Boolean):Boolean
 }
 object LightDispatch {
-    fun execute(target:LightTarget,op:LightOperation,adapter:LightAdapter,active:()->Boolean):HomeObservation{
+    fun execute(target:LightTarget,op:LightOperation,adapter:LightAdapter,pause:()->Unit=LateReport::pause,active:()->Boolean):HomeObservation{
         if(!active())return HomeObservation(HomeResult.BLOCKED,null)
         if(!adapter.set(target,op==LightOperation.ON))return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
-        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
-        val observed=adapter.read(target)
-        if(!active())return HomeObservation(HomeResult.REQUESTED_UNCONFIRMED,null)
+        val observed=LateReport.look(active,pause,{adapter.read(target)}){it==(op==LightOperation.ON)}
         return HomeObservation(if(observed==(op==LightOperation.ON))HomeResult.CONFIRMED else HomeResult.REQUESTED_UNCONFIRMED,observed?.let{if(it)"on" else "off"})
     }
 }

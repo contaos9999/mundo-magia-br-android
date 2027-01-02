@@ -46,8 +46,8 @@ class HomeEndpointTest {
     val grant=assertNotNull(authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,powerTarget,true,true))
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_OFF,authority,grant,fake).result)
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(checkNotNull(HomeEndpoint.parse(ep.base,"light.outra")),HomeOperation.TURN_ON,authority,grant,fake).result)
-    assertEquals(HomeResult.REQUESTED_UNCONFIRMED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,grant,fake).result)
-    assertEquals(1,writes);assertEquals(1,reads)
+    assertEquals(HomeResult.REQUESTED_UNCONFIRMED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,grant,fake,{}).result)
+    assertEquals(1,writes);assertEquals(LateReport.LOOKS,reads)
     assertEquals(HomeResult.BLOCKED,ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,grant,fake).result)
     authority.revoke(grant)
     val readTarget=protectedActionTarget(ep.base,ep.entity,HomeOperation.READ.name)
@@ -86,6 +86,17 @@ class HomeEndpointTest {
     val supported = ExplicitHomeAction.execute(target, HomeOperation.TURN_ON, authority, next, transport)
     assertEquals(HomeObservation(HomeResult.CONFIRMED, "playing"), supported)
     assertEquals(1, sends)
+ }
+ @Test fun aLampThatAnswersLateIsConfirmedWithoutASecondOrder(){
+    val ep=checkNotNull(HomeEndpoint.parse("https://192.168.1.10","light.sala"))
+    val authority=ProtectedSessionAuthority{100L};var writes=0;var reads=0
+    val grant=assertNotNull(authority.issue(authority.generation(),ProtectedScope.HOME_ASSISTANT_POWER,protectedActionTarget(ep.base,ep.entity,HomeOperation.TURN_ON.name),true,true))
+    val transport=object:HomeTransport{
+        override fun power(endpoint:HomeEndpoint,on:Boolean):Boolean{writes++;return true}
+        override fun read(endpoint:HomeEndpoint)=if(++reads<3)"off" else "on"
+    }
+    assertEquals(HomeObservation(HomeResult.CONFIRMED,"on"),ExplicitHomeAction.execute(ep,HomeOperation.TURN_ON,authority,grant,transport,{}))
+    assertEquals(1,writes);assertEquals(3,reads)
  }
  @Test fun revocationDuringReadbackDoesNotConfirmAnInFlightAction(){
     val ep=checkNotNull(HomeEndpoint.parse("https://192.168.1.10","light.sala"))

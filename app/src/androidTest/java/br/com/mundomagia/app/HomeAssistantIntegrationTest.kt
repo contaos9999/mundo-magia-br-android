@@ -641,9 +641,9 @@ class HomeAssistantIntegrationTest {
                 assertEquals(listOf(HomeResult.CONFIRMED, HomeResult.REQUESTED_UNCONFIRMED), report.steps.map { it.result.result })
                 assertEquals(1, report.remaining)
                 val message = ResidentialSceneSummary.format(report, steps.size)
-                assertTrue(message.contains("light.scene_first: estado confirmado"))
-                assertTrue(message.contains("media_player.scene_tv: pedido sem confirmação"))
-                assertTrue(message.contains("Não iniciadas: 1"))
+                assertTrue(message.contains("scene first: funcionou."))
+                assertTrue(message.contains("scene tv: não sei se mudou."))
+                assertTrue(message.contains("1 aparelho ficou sem pedido."))
                 assertEquals(3, run(true).remaining)
                 assertTrue("Unexpected retry or follow-up command reached the server", serverResult.get(5, TimeUnit.SECONDS))
             }

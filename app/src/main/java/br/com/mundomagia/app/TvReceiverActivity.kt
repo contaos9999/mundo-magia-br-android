@@ -61,6 +61,7 @@ class TvReceiverActivity:ComponentActivity(){
                         receiver=created;link=created;handedOff=true;created.start()
                     }catch(e:CancellationException){throw e}catch(_:Exception){close();message="Conexão indisponível."}finally{if(!handedOff)secret.fill(0);busy=false}}
                 }){Text("Conectar")}
+                if(connected)KeepScreenOn()
                 frame?.let{f->
                     MagicArenaBoard("Jogador 1",f.life1,null,"Jogador 2",f.life2,null,f.turn,magicTvOutcome(f.result),"Em andamento")
                 }

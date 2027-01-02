@@ -33,7 +33,9 @@ import kotlinx.coroutines.*
     }
     MMBRSectionCard("Horário marcado"){Text(scheduleWords(situation))}
     MagicGuidance("Escolha a hora de a luz mudar.",details="Uma programação ativa, por até sete dias, uma luz não crítica por ocorrência. Horário aproximado: janela máxima de 20 minutos, sem reposição de horário perdido. Pode funcionar com app fechado; após reinício ou alteração significativa do relógio, exige nova autorização.")
-    GuidedPages(page,SCHEDULE_PAGES,{page=it},canGo=!busy&&when(page){1->selected!=null;3->days.isNotEmpty();else->true}){
+    // An hour outside the hours of the scene would never come.
+    val hourFits=minuteOf(hour)?.let{selected?.window?.covers(it)}!=false
+    GuidedPages(page,SCHEDULE_PAGES,{page=it},canGo=!busy&&when(page){1->selected!=null;2->hourFits;3->days.isNotEmpty();else->true}){
         when(page){
             1->{
                 AccessibleSectionTitle("Qual cena?",large=false)
@@ -46,7 +48,10 @@ import kotlinx.coroutines.*
                     PictureCard(s.name,{selected=s;token="";fingerprint=""},!busy,highlighted=selected==s,chosen=selected==s){SceneStepsPicture(s.steps)}
                 }
             }
-            2->ClockChooser("Que horas?",hour,!busy){hour=it}
+            2->{
+                ClockChooser("Que horas?",hour,!busy){hour=it}
+                if(!hourFits)selected?.let{MagicGuidance("Esta cena só funciona "+HomeSentences.hours(it.window)+". Escolha uma hora dentro disso.")}
+            }
             3->{
                 AccessibleSectionTitle("Em quais dias?",large=false)
                 MMBROptionGrid((1..7).toList()) { i ->
@@ -59,10 +64,11 @@ import kotlinx.coroutines.*
                 MagicGuidance("Chame um adulto para terminar.")
                 SecretField(tokenText,"Chave da casa (fica cifrada)",2048,!busy)
                 if(selected?.provider==SceneProvider.HUE)OutlinedTextField(fingerprint,{fingerprint=it.take(64)},label={Text("SHA-256 certificado")},modifier=Modifier.fillMaxWidth(),enabled=!busy, shape = MMBRControlShape)
-                Button(enabled=!busy&&selected!=null&&days.isNotEmpty(),onClick={ask=selected},modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Marcar o horário")}
+                Button(enabled=!busy&&selected!=null&&hourFits&&days.isNotEmpty(),onClick={ask=selected},modifier=wide, shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Marcar o horário")}
             }
         }
     }
+    StepBack(page>1){if(!busy)page--}
     ask?.let{s->MagicConfirmDialog(onDismissRequest={ask=null},title={Text("Um adulto confirma")},text={Text("Cena "+s.name+" ("+s.steps.single().resource+": "+(if(s.steps.single().on)"ligar" else "desligar")+") às "+hour+" no fuso "+s.window.zone+". Dias: "+days.sorted().joinToString{labels[it-1]}+". Substitui programação anterior. Até sete dias; nenhuma ação crítica.")},confirmButton={Button(onClick={
         ask=null
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()
