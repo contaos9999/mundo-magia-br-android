@@ -329,6 +329,11 @@ def queda():
     return [(0,X(dict(B1,**P1),'surprise02',(10,0,10)),(r_,.10,0,0,0,h)),(.30,X(dict(B2,**P2),'surprise02',(14,0,-10),(8,0,6)),(r_+.10,-.10,0,0,0,h),sm),(.60,X(dict(B1,**P1),'surprise02',(10,0,10),(8,0,-6)),(r_,.10,0,0,0,h),sm),(.92,X(dict(B2,**P2),'surprise02',(14,0,-8),(10,0,6)),(r_+.08,-.06,0,0,0,h),sm),(1.35,X(dict(B3,**P3),'surprise01',(22,0,0),(16,0,0)),(r_+.06,0,0,0,0,h),sm),(2.1,X(dict(B3,**P3),'surprise01',(8,0,6),(2,0,0)),(r_-.06,.04,0,0,0,h),sm),(2.9,X(dict(B4,**pe((-.12,-.05,-1),(-.05,.12,-.99),(.12,-.12,-.99),(.05,.16,-.98))),'attention01',(4,0,14)),(-PI/2+.04,0,0,0,0,h),sm),(3.7,X(dict(B4,**pe((-.12,-.02,-1),(-.05,.05,-1),(.12,-.05,-1),(.05,.08,-1))),'smile01',(6,0,26)),(-PI/2,0,0,0,0,h),sm)]
 nova('queda',EMP,queda())
 nova('conjp',dict(A['conj'][0]),conjurador(),ref=1.6,passo=1,mao=.25); A['conjp']=(*A['conjp'][:2],6.6,None)
+# quem derruba alguem nao fica de estatua: confere o corpo caido e so entao baixa a varinha
+def confere():
+    k=conjurador(); f=k[6][1]; ol=lambda p,y=0:dict(f,extra={'neck01':(p,0,y),'head':(p*.5,0,y*.5)})
+    return [*k[:6],(1.60,ol(4),k[6][2],sm),(2.1,ol(15,-3),k[6][2],sm),(3.1,ol(17,-5),k[6][2],sm),(4.3,dict(ol(12,-2),expr='attention01'),k[6][2],sm)]
+nova('conjd',dict(A['conj'][0]),confere(),ref=1.6,passo=1,mao=.25)
 def toca(n):
     c,k,d,tr=A[n]; o=dict(OP.get(n,{}))
     import moc as M_

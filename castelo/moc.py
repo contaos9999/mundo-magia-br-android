@@ -64,3 +64,5 @@ ATUA={  # nome: (movimento, peso da pose desenhada)
  'stupefy':lambda:(Moc([(0,'79_73',[(0,.6),(1.3,2.3)],None),(1.0,'90_18',[(1.0,.38),(1.2,.58),(3.87,3.25)],None)],fade=.22,extra=lambda t:(.05*sm((t-1.2)/.6),.50*sm((t-1.16)/.62),.10*float(np.sin(np.pi*max(0,min(1,(t-1.2)/.52))))),),solto_(1.72,.42))}
 ATUA['conja']=ATUA['conj']
 ATUA['conjp']=lambda:(Moc([(0,'113_24',[(0,1.75),(.30,2.35),(.55,2.74),(.80,3.04),(1.25,3.5),(2.2,4.15),(4.3,4.75),(6.6,5.1)],None)],passo=.45),bracoR(.84,.24))
+_desce=lambda n,t: bracoR(.84,.24)(n,t)*(1-(sm((t-2.15)/.85) if 'arm' in n or n.startswith('wrist') else 0.))
+ATUA['conjd']=lambda:(Moc([(0,'113_24',[(0,1.75),(.30,2.35),(.55,2.74),(.80,3.04),(1.25,3.24),(2.1,3.34),(3.0,4.1),(3.6,4.45),(4.3,4.62)],None)],passo=.45),_desce)
