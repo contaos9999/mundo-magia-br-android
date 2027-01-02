@@ -1,6 +1,6 @@
 from cenas_base import *
 from cenas2 import *; U.update({k:v for k,v in globals().items() if k in DOIS})
-import cenas3; U.update({k:getattr(cenas3,k) for k in cenas3.TRES})
+import cenas3; U.update({k:getattr(cenas3,k) for k in [*cenas3.TRES,'petrificus_totalus','stupefy','flipendo','sectumsempra','expelliarmus'] if hasattr(cenas3,k)})
 if __name__=='__main__':
     pct,spp,th,out=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4]; import lib as L_
     for n in sys.argv[5:]:

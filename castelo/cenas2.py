@@ -48,7 +48,7 @@ def livro(c,rx,ry,rz,cor,s=1.,dim=(1,1,1)):
         z=q*(e/2+.0027); a_,b_2=w*.40,h*.42; tube([(-a_,-b_2,z),(a_,-b_2,z),(a_,b_2,z),(-a_,b_2,z),(-a_,-b_2,z)],.0011,au); o=ring(w*.17,.0012,au,(0,0,z),40,'z'); K.ball(w*.035,au,(0,0,z),2,0,1,(1,1,.25))
     bpy.context.view_layer.update(); M_=Matrix.Translation(c)@Eu((rx,ry,rz)).to_matrix().to_4x4()@Matrix.Scale(s,4)
     for o in set(bpy.context.scene.objects)-a0:
-        o['grupo']='aranha%.2f'%M_.translation.x
+        o['grupo']='livro%.2f_%.2f'%(M_.translation.x,M_.translation.z)
         if o.parent is None: o.matrix_world=M_@o.matrix_world
 def folha(c,rx,ry,rz,s=1.):
     me=bpy.data.meshes.new('fo'); n=10; V=[((i/n-.5)*.17,(j/n-.5)*.24,.022*sin(i/n*3+rx)*cos(j/n*2)) for i in range(n+1) for j in range(n+1)]; me.from_pydata(V,[],[(i*(n+1)+j,(i+1)*(n+1)+j,(i+1)*(n+1)+j+1,i*(n+1)+j+1) for i in range(n) for j in range(n)]); [setattr(p,'use_smooth',True) for p in me.polygons]; rot(lambda:add(me,pbr((.80,.72,.54),.85,0,'cloth',25,.3)),rx,ry,rz,c,s)
@@ -225,6 +225,7 @@ def aranha_real(M_,ergue=.0):
                 for _ in range(170): u=R.random(); d=Vector((R.gauss(0,1),R.gauss(0,1),R.gauss(0,1))); ax=(B_-A_).normalized(); d=(d-ax*d.dot(ax)).normalized(); pelo(A_.lerp(B_,u)+d*(w0+(w1-w0)*u)*.9,d+ax*.8,R.uniform(.015,.045))
     me=bpy.data.meshes.new('pelos'); me.from_pydata(V,[],F_); add(me,pe); bpy.context.view_layer.update()
     for o in set(bpy.context.scene.objects)-a0:
+        o['grupo']='aranha%.2f'%M_.translation.x
         if o.parent is None: o.matrix_world=M_@o.matrix_world
 def arania_exumai():
     floresta(.012); cor=(.75,.88,1); t=conjura('conj',BR,pi-.22,cor,8); E3=lambda *a:Eu(a).to_matrix().to_4x4()

@@ -31,6 +31,20 @@ def arresto_momentum():
     cor=(.55,.75,1); t=quem(cor); J=P.traz('empurrado',M=T_(.20,1.75,1.10)@E4(-1.38,0,-1.2)@Matrix.Rotation(1.0,4,'Z')@T_(0,0,-.9)); c=(J('spine02')+J('spine01'))/2
     nuvem((.42,1.2,.46),(.85,.55,.30),vol(3.0,(.86,.92,1),(cor,(.85,.95,1)),1.0,2.2,8,(.44,.72),dist=3)); nuvem((.42,1.2,.14),(1.2,.8,.20),vol(4,(.82,.80,.78),None,0,2,7,(.46,.74),dist=2)); rajada(t,(c.x+.05,c.y-.25,.50),cor,.16,.16,.5); point((.4,.9,.55),cor,16,.2); pedras((.42,1.1,.6),50,.7,.010); brasas((.42,1.1,.6),(.4,.25,.2),50,(.7,.85,1),9,(.0007,.0018),(0,0,1),.02); luzes((.4,1.2,1.2)); quadro((.4,1.1,1.1),1.16,50)
 def bau_aberto(c,s=.5,rz=.3): rot(chest,0,0,rz,c,s)
+def petrificus_totalus():
+    cor=(.50,.72,1); salao(); t=conjura('conj',BR,pi-.22,cor,9); J,c=alvo_('petrificus',(.54,1.40,0),-.50); rajada(t,c,cor,.16,1.3,3); [nuvem((c.x,c.y+.05,z),(r,.24,.24),vol(1.2,(.88,.94,1),((.35,.55,1),(.85,.94,1)),.5,3.2,7,(.50,.72),dist=3)) for z,r in((.5,.26),(1.0,.26),(1.45,.24))]
+    point(tuple(c+Vector((0,-.25,0))),cor,12,.1); brasas(tuple(c),(.16,.10,.35),60,(.75,.88,1),16,(.0006,.0016),(0,0,.3),.05); luzes((.5,1.6,.9),38,62); quadro((.50,1.45,.98),1.42,44)
+def stupefy():
+    cor=(1,.10,.05); salao(); t=conjura('conj',BR,pi-.22,cor,12); J,c=alvo_('stupefy',(.32,1.10,0),-.42); rajada(t,c,cor,.18,1.9,5); brilho(c,(.28,.14,.28),cor,2.2,.15,4); point(tuple(c+Vector((0,-.18,0))),cor,22,.09); brasas(tuple(c),(.12,.08,.12),80,(1,.34,.12),25,(.0008,.002),(0,.3,.5),.10); nuvem((.5,2.1,.12),(1.3,1.1,.18),vol(2.0,(.80,.74,.68),None,0,2,7,(.46,.74),dist=2)); luzes((.5,1.7,.9),38,60); quadro((.50,1.50,.98),1.42,44)
+def flipendo():
+    cor=(.55,.75,1); salao(); t=conjura('conj',BR,pi-.22,cor,12); J,c=alvo_('flipendo',(.34,1.10,0),-.34); rajada(t,c,(.45,.65,1),.24,.5,1); nuvem(tuple(c),(.40,.16,.40),vol(1.2,(.86,.92,1),((.25,.42,.9),(.8,.9,1)),.35,3.0,7,(.48,.72),dist=3)); point(tuple(c+Vector((0,-.15,0))),(.6,.78,1),12,.1); pedras((.5,1.6,.10),80,.7,.012); poeira((.5,1.9,.14),(1.2,1.0,.22),3); brasas(tuple(c),(.14,.08,.14),40,(.7,.85,1),16,(.0006,.0018),(0,.5,.3),.08); luzes((.5,1.7,1.0),40,62); quadro((.50,1.55,1.05),1.44,45)
+def expelliarmus():
+    cor=(1,.22,.10); salao(); t=conjura('conj',BR,pi-.22,cor,10); J,c=alvo_('desarma',(.58,1.45,0),-.30); m=J('wrist.R'); d=(J('finger3-1.R')-m).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; a0=set(bpy.context.scene.objects); varinha_real(pa-d*.055,pa+d*.29,None); P.VISTOS.pop()
+    cl_=pbr((.60,.36,.15),.35,0,'wood',9,.5)
+    for o in set(bpy.context.scene.objects)-a0:
+        o['solta']=1
+        if o.type=='MESH': o.data.materials.clear(); o.data.materials.append(cl_)
+    import acoes; acoes.ALVO[0]=tuple(pa); rajada(t,pa,cor,.12,1.5,3); brilho(pa,(.16,.14,.16),cor,1.8,.12,4); point(tuple(pa+Vector((0,-.18,0))),cor,14,.07); brasas(tuple(pa),(.06,.06,.06),70,(1,.42,.14),25,(.0008,.002),(-.4,-.2,.6),.10); luzes((.46,1.4,1.1),42,60); quadro((.44,1.20,1.16),1.42,46)
 def cistem_aperio():
     cor=(1,.72,.30); t=quem(cor,'conja'); rot(chest,0,0,.32,(.44,1.15,.62),.56); box((.44,1.2,.075),(1.25,.95,.15),pbr((.25,.22,.21),.82,0,'rock',4,.6),bev=.02)
     brilho((.44,1.12,1.12),(.40,.28,.46),cor,1.6,.3,2.4); point((.44,.95,1.15),cor,26,.12); rajada(t,(.36,.95,.95),cor,.10,1.1,2); brasas((.44,1.1,1.25),(.22,.15,.3),90,(1,.74,.32),22,(.0007,.002),(0,0,1),.04); luzes((.44,1.1,.9)); quadro((.44,1.1,.95),1.18,52)
@@ -52,6 +66,13 @@ def dissendium():
     box((.46,fy,3.2),(1.04,.4,1.9),st); box((0,0,-.05),(9,fy*2+.4,.1),ch); box((-2.3,0,2),(.3,9,4.4),st); box((2.5,0,2),(.3,9,4.4),st)
     [box((.46,fy+.1+.30*k,-.10-.19*k),(1.04,.34,.20),ar,bev=.01) for k in range(9)]; [box((x,fy+2.2,.2),(.3,4.6,5),st) for x in(-.22,1.14)]; box((.46,fy+4.6,0),(2,.3,6),st); box((.46,fy+2.4,2.5),(1.5,4.6,.3),st); point((.46,fy+1.5,1.0),(1,.60,.25),75,.15); area((.46,fy+2.6,1.9),(.46,fy-1,.6),(1,.64,.30),70,.5)
     b=box((0,0,0),(1.06,.34,2.24),st,bev=.02); b.matrix_world=T_(1.30,fy-.48,1.12)@Matrix.Rotation(-.50,4,'Z'); ga=pbr((.27,.25,.24),.8,0,'rock',4,.7)
+    # a estatua da bruxa corcunda, de um olho so, esconde a passagem e gira junto com a parede
+    pe=pbr((.33,.32,.30),.85,0,'rock',7,.6); a0=set(bpy.context.scene.objects); F0=T_(.46,fy-.03,1.12); D=b.matrix_world@F0.inverted(); J=P.traz('bruxa',(.46,1.72,.34),-.22); g=next(o for o in bpy.context.scene.objects if o.type=='EMPTY' and o not in a0)
+    for o in g.instance_collection.objects:
+        if o.data: o.data.materials.clear(); o.data.materials.append(pe)
+    box((.46,1.74,.17),(.78,.62,.34),pe,bev=.03); hd=J('head'); pu=(J('finger3-2.R')+J('finger1-3.R'))/2; K.ball(.19,pe,tuple(J('spine01')+Vector((.06,.14,.02))),4,.06,3,(1,.8,1)); tube([(pu.x,pu.y,.34),(pu.x+.01,pu.y,.8),(pu.x,pu.y,pu.z+.10),(pu.x+.05,pu.y-.02,pu.z+.16)],.017,pe); ol=(J('eye.R') if 0 else hd)+Vector((-.045,-.115,.085)); K.ball(.026,pbr((.02,.02,.02),.9),tuple(ol),3,.02,2,(1.3,.45,1))
+    bpy.context.view_layer.update()
+    for o in set(bpy.context.scene.objects)-a0: o['estatua']=1; o.matrix_world=D@o.matrix_world
     poeira((.5,fy-.5,.20),(1.0,.5,.34),7); poeira((.95,fy-.4,1.3),(.35,.3,1.1),2.5); pedras((.6,fy-.5,.1),60,.7,.014); rajada(t,(.42,fy-.1,1.25),cor,.14,.7,2); brasas((.45,fy-.2,1.2),(.4,.1,.6),60,(1,.72,.34),18,(.0008,.002),(0,-.6,.2),.04); fog(.03,(0,1,1.5),(5,6,4),(.9,.8,.7),.4); luzes((.45,2,1.2),30,46); quadro((.45,1.9,1.2),1.20,48)
 def engorgio():
     cor=(1,.62,.20); t=quem(cor,'conja'); h=mesa(.44,1.10,.62,1.25,.75); abobora((-.02,.86,h),.065,1,.3); abobora((.20,.90,h),.12,2,1); abobora((.66,1.18,h),.40,3,.2)
@@ -59,7 +80,7 @@ def engorgio():
 def reducio():
     cor=(.50,.72,1); t=quem(cor); h=mesa(.44,1.10,.62,1.25,.75); rot(chest,0,0,.30,(.76,1.28,h+.28),.30); rot(chest,0,0,.30,(.34,1.0,h+.145),.155); rot(chest,0,0,.30,(.08,.84,h+.064),.068)
     for c,r,f in(((.76,1.25,h+.28),.46,.45),((.34,.98,h+.16),.25,.8),((.08,.84,h+.08),.13,1.8)): brilho(c,r,cor,f,.3,3.4,(.50,.74))
-    rajada(t,(.10,.82,h+.16),cor,.10,1.2,2); point((.1,.6,h+.35),cor,5,.06); brasas((.3,.95,h+.25),(.3,.15,.12),60,(.75,.88,1),16,(.0007,.0018),(-1,-.5,-.3),.05); luzes((.45,1.1,.9)); quadro((.3,.95,.9),1.16,56)
+    rajada(t,(.28,.80,h+.24),cor,.10,1.2,2); point((.1,.6,h+.35),cor,5,.06); brasas((.3,.95,h+.25),(.3,.15,.12),60,(.75,.88,1),16,(.0007,.0018),(-1,-.5,-.3),.05); luzes((.45,1.1,.9)); quadro((.3,.95,.9),1.16,56)
 def planta(c,s,n=11,rz=0,flor=False):
     ve=pbr((.035,.16,.035),.45,0,'rock',9,.5,(.02,.09,.02)); ca=pbr((.07,.12,.035),.6); va=pbr((.34,.12,.05),.8,0,'rock',5,.4)
     def f():
@@ -131,8 +152,11 @@ def accio_locket():
     rajada((.62,1.4,1.05),c+Vector((.05,.15,-.02)),cor,.12,.4,1); brasas((.45,.95,1.3),(.12,.35,.08),60,(1,.76,.36),14,(.0006,.0016),(-.4,-1,.1),.05); point((.12,.25,1.62),(1,.9,.75),2.6,.08); luzes((.4,1,1.3)); quadro(tuple(c),1.33,60)
 def duelo(cor1,cor2,q='rival'):
     salao(False); t=conjura('conj',BR,pi-.22,cor1,10); J=P.traz(q,(.62,2.1,0),-.24); m=J('wrist.R'); d=(J('finger3-1.R')-m).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=pa+d*.29; varinha_real(pa-d*.055,b,cor2,10); return Vector(t),b,J
+def alvo_(nome,loc,rz): J=P.traz('at_'+nome,loc,rz); c=peito(J)+Vector((0,-.14,.06)); import acoes; acoes.ALVO[0]=tuple(c); return J,c
 def avada_kedavra():
-    c1,c2=(.10,1,.22),(1,.20,.10); t,b,J=duelo(c1,c2); m=t.lerp(b,.50)+Vector((0,0,.05)); [raio_(t,m,.0055,c1,4,s) for s in(3,8)]; [raio_(b,m,.0045,c2,3,s) for s in(5,9)]; rajada(t,m,c1,.10,1.6,2); rajada(b,m,c2,.08,1.6,2); brilho(m,(.20,.20,.20),(.55,1,.45),3.0,.1,4); brasas(tuple(m),(.05,.05,.05),110,(.7,1,.45),26,(.0007,.002),(0,0,.4),.16); point(tuple(m),(.45,1,.45),24,.08); point(tuple(t+Vector((.03,.08,.05))),c1,10,.05); nuvem((.4,1.5,.15),(1.6,1.1,.26),vol(3.4,(.55,.85,.6),None,0,2,7,(.46,.74),dist=2)); luzes((.5,1.8,1.3),26,46); quadro(tuple(m),1.26,50)
+    cor=(.08,1,.20); salao(False); t=conjura('conj',BR,pi-.22,cor,10); J,c=alvo_('avada',(.34,1.25,0),-.50); tv=Vector(t); [raio_(tv,c+Vector((.02*k,0,.04*k-.04)),.0060,cor,5,3+k*4) for k in range(3)]; rajada(t,c,cor,.16,1.9,3)
+    brilho(c,(.24,.14,.26),(.25,1,.35),2.6,.15,4); brasas(tuple(c),(.10,.06,.10),90,(.45,1,.45),22,(.0007,.002),(0,-.3,.4),.12); point(tuple(c+Vector((0,-.18,.02))),cor,26,.08); point(tuple(tv+Vector((.03,.08,.05))),cor,10,.05)
+    nuvem((.4,1.6,.12),(1.6,1.3,.20),vol(2.2,(.55,.85,.6),None,0,2,7,(.46,.74),dist=2)); luzes((.5,1.7,.9),34,60); quadro((.50,1.45,.98),1.42,44)
 def bombarda_maxima():
     cor=(1,.50,.16); salao(False,3.6); t=conjura('conj',BR,pi-.22,cor,9); ti=pbr((.23,.20,.19),.9,0,'rock',5,.6); c=(.44,2.9,1.35); K.ball(1.05,pbr((.008,.007,.009),1),(c[0],3.44,c[2]),4,.30,1.4,(1,.12,1.15),seed=6)
     for i in range(150): a=R.uniform(0,6.3); u=R.random()**.5; r=.70+1.0*u; y=3.2-u*R.uniform(.2,2.3); b0=box((0,0,0),(.30*R.uniform(.4,1.1),.17,.13),ti,bev=.012); b0.matrix_world=T_(c[0]+r*cos(a),y,max(.05,c[2]+r*sin(a)))@E4(*[R.uniform(-2,2)*u for _ in range(3)])
@@ -142,15 +166,9 @@ def confundus():
     for k in range(5): fa=k*1.25; r=.19+.02*k; fiapo([tuple(h+Vector((r*cos(u*7+fa),r*.85*sin(u*7+fa),-.08+.05*k+.05*sin(u*9+fa)))) for u in(i/50 for i in range(51))],.020,cor,4,.4)
     nuvem(tuple(h),(.30,.27,.22),vol(.8,(.92,.88,1),(cor,(.93,.85,1)),.45,4,8,(.50,.73),dist=4)); rajada(t,h+Vector((-.10,-.18,-.02)),cor,.10,1,2); point(tuple(h+Vector((-.1,-.35,.15))),cor,4,.08); brasas(tuple(h),(.18,.15,.1),50,(.86,.74,1),12,(.0006,.0016),(1,0,0),.04); luzes((.4,1.1,1.4),40,55); quadro(tuple(h+Vector((0,0,-.2))),1.32,58); bpy.context.scene.camera.rotation_euler.rotate_axis('Z',-.07)
 def crucio():
-    cor=(1,.07,.05); salao(False); t=conjura('conj',BR,pi-.22,cor,9); fe=pbr((.20,.20,.22),.30,.95,'rock',7,.35); au=pbr((.45,.30,.10),.35,1,'rock',18,.3); x,y=.44,1.35
-    def arm():
-        lathe([(0,1.02),(.15,1.02),(.17,1.06),(.155,1.16),(.20,1.32),(.215,1.44),(.16,1.54),(.07,1.57),(.065,1.60),(0,1.60)],fe,(0,0,0),56); lathe([(.16,1.05),(.21,.88),(.24,.76),(.225,.76),(.15,1.04)],fe,(0,0,0),56); K.ball(.118,fe,(0,0,1.72),4,.01,2,(.88,1.02,1.18)); box((0,-.115,1.735),(.17,.04,.018),pbr((.01,.01,.01),.9)); tube([(0,-.12,1.60),(0,-.145,1.72),(0,-.10,1.84),(0,0,1.875),(0,.10,1.84)],.011,au); [box((.02*k,-.118,1.655),(.006,.03,.05),pbr((.01,.01,.01),.9)) for k in(-2,-1,1,2)]
-        for s_ in(-1,1):
-            K.ball(.095,fe,(s_*.235,0,1.47),4,.01,2,(1,1,.9)); ring(.085,.008,au,(s_*.235,0,1.43),40,'z'); A=[(s_*.25,0,1.42),(s_*.30,-.02,1.16),(s_*.27,-.13,.92)]; [lathe([(.062,0),(.055,.5),(.046,1)],fe,(0,0,0),28).__setattr__('matrix_world',T_(*a)@(Vector(b)-Vector(a)).to_track_quat('Z','Y').to_matrix().to_4x4()@Matrix.Diagonal((1,1,(Vector(b)-Vector(a)).length,1))) for a,b in zip(A,A[1:])]; K.ball(.062,fe,A[1],3); K.ball(.055,fe,A[2],3,.05,3,(1,1,1.2))
-            lathe([(.090,.46),(.105,.70),(.088,.82)],fe,(s_*.10,0,0),32); K.ball(.078,fe,(s_*.10,-.02,.46),3); lathe([(.055,.08),(.078,.28),(.066,.44)],fe,(s_*.10,0,0),32); K.ball(.07,fe,(s_*.10,-.06,.05),3,0,1,(.85,1.7,.7))
-    K.moved(arm,T_(x,y,.0)@E4(-.14,.08,-.18)); box((x,y,-.0),(.6,.6,.04),pbr((.25,.22,.21),.82,0,'rock',4,.6)); c=Vector((x-.02,y-.20,1.34)); tv=Vector(t); [raio_(tv,c+Vector((0,0,.05*k)),.0055,cor,5,3+k) for k in range(2)]
-    for k,(dx,z) in enumerate(((-.2,.9),(.22,1.1),(.1,1.75),(-.18,1.55),(.12,.5))): raio_(c,Vector((x+dx,y-.19,z)),.0030,cor,3,20+k)
-    brilho(c,(.24,.14,.26),cor,1.8,.1,4); point(tuple(c+Vector((-.05,-.22,0))),cor,16,.08); brasas(tuple(c),(.16,.05,.2),90,(1,.36,.14),26,(.0007,.002),(0,-.5,.2),.07); luzes((x,y,1.2),34,55); quadro((x,y-.1,1.25),1.18,52)
+    cor=(1,.07,.05); salao(False); t=conjura('conj',BR,pi-.22,cor,9); J,c=alvo_('crucio',(.44,1.30,0),-.10); tv=Vector(t); [raio_(tv,c+Vector((.03*k-.03,0,.05*k-.14)),.0045,cor,3,3+k) for k in range(2)]
+    for k in range(5): a=R.uniform(2.6,6.8); b=c+Vector((.20*cos(a),-.02,.30*sin(a))); raio_(c+Vector((.05*cos(a),-.03,.08*sin(a))),b,.0030,cor,3,20+k)
+    rajada(t,c,cor,.13,1.3,2); brilho(c,(.24,.16,.34),cor,1.2,.12,4); point(tuple(c+Vector((0,-.25,.05))),cor,18,.1); brasas(tuple(c),(.14,.08,.2),70,(1,.35,.15),22,(.0007,.002),(0,-.2,.5),.10); nuvem((.4,1.5,.12),(1.5,1.1,.18),vol(2.0,(.75,.55,.52),None,0,2,7,(.46,.74),dist=2)); luzes((.46,1.35,.9),38,60); quadro((.46,1.30,1.0),1.42,44)
 def finita():
     cor=(1,.84,.55); t=quem(cor,'conja'); J=P.traz('amarrado',(.38,1.05,0),-.15); c=peito(J); cx=(c.x,c.y); cor2=pbr((.50,.36,.20),.9,0,'cloth',60,.9)
     H=enrola(cx,.84,1.34,5.35,des=-pi/2-.3); n=len(H)
@@ -158,9 +176,9 @@ def finita():
     for p in H[::26]: p=Vector(p); nuvem(tuple(p+Vector((0,-.05,-.03))),(.07,.05,.06),vol(.5,(1,.95,.85),((1,.5,.14),(1,.84,.5)),2.2,8,6,(.46,.70),dist=3)); brasas(tuple(p+Vector((0,-.06,-.05))),(.04,.03,.06),7,(1,.66,.26),22,(.0007,.002),(0,-.3,-1),.05)
     rajada(t,c+Vector((-.05,-.22,.05)),cor,.14,.9,2); point(tuple(c+Vector((0,-.4,.05))),(1,.72,.38),7,.1); luzes((.36,1.05,1.3),42,55); quadro((.36,.9,1.4),1.2)
 def imperio():
-    cor=(.86,.80,.22); t=quem(cor); J=P.traz('petrificado',(.40,1.10,0),-.22); h=topo(J); tv=Vector(t)
-    for k in range(4): fa=k*1.6; P_=[tv.lerp(h+Vector((-.16,-.10,-.05)),u)+Vector((.02*sin(u*8+fa),.02*cos(u*7+fa),.03*sin(u*pi*2+fa))) for u in(i/24 for i in range(25))]+[h+Vector((.17*cos(pi+u*5.6),.16*sin(pi+u*5.6),-.05+.025*k+.03*sin(u*5+fa))) for u in(i/30 for i in range(31))]; fiapo([tuple(p) for p in P_],.022,cor,9,.1)
-    nuvem(tuple(h),(.26,.24,.18),vol(.6,(1,.98,.8),(cor,(1,.96,.65)),.55,4,8,(.50,.73),dist=3.5)); nuvem((.4,1.1,.14),(1,.7,.24),vol(4,(.70,.66,.40),None,0,2,7,(.46,.74),dist=2)); point(tuple(h+Vector((-.12,-.32,.05))),cor,4,.07); point(tuple(h+Vector((.05,.3,.15))),cor,6,.1); brasas(tuple(h),(.17,.15,.10),50,(1,.92,.45),12,(.0006,.0016),(1,0,0),.03); luzes((.4,1.1,1.4),30,52); quadro((.4,1.05,1.5),1.34,60)
+    cor=(.86,.80,.22); t=quem(cor); J,c=alvo_('imperio',(.46,1.35,0),-.35); h=topo(J); tv=Vector(t); import acoes; acoes.ALVO[0]=tuple(h)
+    for k in range(3): fa=k*1.9; P_=[tv.lerp(h+Vector((-.13,-.10,-.02)),u)+Vector((.02*sin(u*8+fa),.02*cos(u*7+fa),.03*sin(u*pi*2+fa))) for u in(i/24 for i in range(25))]; fiapo([tuple(p) for p in P_],.016,cor,7,.1)
+    nuvem(tuple(h),(.22,.20,.15),vol(.5,(1,.98,.8),(cor,(1,.96,.65)),.45,4,8,(.50,.73),dist=3.5)); point(tuple(h+Vector((-.12,-.30,.05))),cor,4,.07); brasas(tuple(h),(.14,.13,.09),40,(1,.92,.45),12,(.0006,.0016),(1,0,0),.03); luzes((.46,1.35,1.0),38,58); quadro((.46,1.25,1.06),1.42,46)
 def levicorpus():
     cor=(.50,.72,1); t=quem(cor); J=P.traz('empurrado',M=T_(.44,1.35,2.52)@E4(.08,pi-.10,.35)@T_(0,0,-.0)); p=(J('foot.L')+J('foot.R'))/2; c=peito(J); brilho(J('foot.R'),(.17,.17,.15),cor,2.4,.2,4); fiapo([tuple(Vector(t).lerp(J('foot.R'),u)+Vector((.05*sin(u*9),.03*cos(u*8),.10*sin(u*pi)))) for u in(i/30 for i in range(31))],.030,cor,8,.2); point(tuple(J('foot.R')+Vector((-.1,-.25,0))),cor,9,.08); [folha((x,1.2,z),a,a*2,a*.7,.8) for x,z,a in((.75,.75,.6),(.15,.55,1.8),(.50,.30,2.6))]; brasas(tuple(p),(.15,.1,.2),50,(.72,.86,1),14,(.0006,.0018),(0,0,-1),.05); luzes((.44,1.3,1.5),55,65); quadro((.44,1.2,1.45),1.42,42)
 def caldeirao(c,s=1.,rx=0,ry=0,rz=0):
@@ -191,14 +209,21 @@ def ceu_livre():
             if 5<y<7: o.hide_render=True
         if o.type=='MESH' and o.location.y>20: o.location.x-=14
 def morsmorde():
-    floresta(.02); ceu_livre(); cor=(.16,1,.38); J=P.traz('subindo',M=T_(-.05,1.2,.02)@E4(0,0,pi-.25)); w_=J('wrist.R'); d=(J('finger3-1.R')-w_).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=pa+d*.29; varinha_real(pa-d*.055,b,cor,16); m=bpy.data.materials.new('cv'); m.use_nodes=True; n=m.node_tree.nodes; L=m.node_tree.links; e=n.new('ShaderNodeEmission'); ao=n.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value=.45; no=n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=3.2; no.inputs['Detail'].default_value=8; no.inputs['Distortion'].default_value=1.5; mu=n.new('ShaderNodeMath'); mu.operation='MULTIPLY'; pw=n.new('ShaderNodeMath'); pw.operation='POWER'; pw.inputs[1].default_value=2.4; L.new(ao.outputs['AO'],pw.inputs[0]); L.new(pw.outputs[0],mu.inputs[0]); L.new(no.outputs[0],mu.inputs[1]); m2=n.new('ShaderNodeMath'); m2.operation='MULTIPLY'; m2.inputs[1].default_value=3.2; L.new(mu.outputs[0],m2.inputs[0]); L.new(m2.outputs[0],e.inputs[1]); e.inputs[0].default_value=(*cor,1); L.new(e.outputs[0],n['Material Output'].inputs[0])
-    C=T_(.55,9.5,6.1)@E4(.10,0,.06)@Matrix.Scale(1.75,4); caveira(C,m); S_=[C@Vector((.22*sin(u*7.5)*(1-.2*u),-.42-.15*sin(u*6),-.52-1.45*u)) for u in(i/60 for i in range(61))]; o=tube([tuple(p) for p in S_],1,m)
+    floresta(.02); ceu_livre(); cor=(.16,1,.38); J=P.traz('subindo',M=T_(-.40,1.2,.02)@E4(0,0,pi-.25)); w_=J('wrist.R'); d=(J('finger3-1.R')-w_).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=pa+d*.29; varinha_real(pa-d*.055,b,cor,16); m=bpy.data.materials.new('cv'); m.use_nodes=True; n=m.node_tree.nodes; L=m.node_tree.links; e=n.new('ShaderNodeEmission'); ao=n.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value=.45; no=n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=3.2; no.inputs['Detail'].default_value=8; no.inputs['Distortion'].default_value=1.5; mu=n.new('ShaderNodeMath'); mu.operation='MULTIPLY'; pw=n.new('ShaderNodeMath'); pw.operation='POWER'; pw.inputs[1].default_value=2.4; L.new(ao.outputs['AO'],pw.inputs[0]); L.new(pw.outputs[0],mu.inputs[0]); L.new(no.outputs[0],mu.inputs[1]); m2=n.new('ShaderNodeMath'); m2.operation='MULTIPLY'; m2.inputs[1].default_value=3.2; L.new(mu.outputs[0],m2.inputs[0]); L.new(m2.outputs[0],e.inputs[1]); e.inputs[0].default_value=(*cor,1); L.new(e.outputs[0],n['Material Output'].inputs[0])
+    C=T_(.80,9.5,6.55)@E4(.10,0,.06)@Matrix.Scale(2.15,4); caveira(C,m); S_=[C@Vector((.22*sin(u*7.5)*(1-.2*u),-.42-.15*sin(u*6),-.52-1.45*u)) for u in(i/60 for i in range(61))]; o=tube([tuple(p) for p in S_],1,m)
     for k,p in enumerate(o.data.splines[0].points): p.radius=.15*(1-.35*k/60)
-    K.ball(.24,m,tuple(S_[-1]),3,.03,2,(.8,1.5,.6)); nuvem((.55,10.4,5.9),(4.2,1.6,2.9),vol(.75,(.55,.9,.65),((.02,.35,.10),(.25,.9,.42)),.16,1.4,8,(.45,.74),dist=3)); fiapo([tuple(Vector(b).lerp(Vector(S_[-1]),u)+Vector((.10*sin(u*8),0,0))) for u in(i/40 for i in range(41))],.05,cor,2.2); point((.5,6,4.5),cor,420,1.2); point(tuple(b),cor,10,.06); area((-1.4,-.8,2.4),(0,1.2,1.3),(.9,.95,1),34,.6); filme((.16,2.4,2.20),(.30,-3.6,1.05),34,5.0,3.2)
+    a0=set(bpy.context.scene.objects); pr=pbr((0,.02,.005),1); H=S_[-1]; dz=(S_[-1]-S_[-6]).normalized()
+    def cab():
+        K.ball(.27,m,(0,0,0),5,.03,2,(.80,1.35,.52)); K.ball(.17,m,(0,-.34,-.01),4,.03,2,(.95,1.1,.50)); [K.ball(.055,pr,(s_*.135,-.17,.095),3,.01,2,(.9,1.3,.8)) for s_ in(-1,1)]; [K.ball(.016,pr,(s_*.05,-.52,.02),2,.01,2) for s_ in(-1,1)]; tube([(0,-.50,-.05),(0,-.66,-.07),(0,-.74,-.05)],.016,m); [tube([(0,-.74,-.05),(s_*.05,-.84,-.03),(s_*.10,-.90,.01)],.011,m) for s_ in(-1,1)]
+    K.moved(cab,T_(*H)@E4(.75,0,.62)@Matrix.Scale(1.15,4)); bpy.context.view_layer.update()
+    for o in set(bpy.context.scene.objects)-a0: o['cab']=1
+    nuvem((.75,10.4,6.1),(4.2,1.6,2.9),vol(.75,(.55,.9,.65),((.02,.35,.10),(.25,.9,.42)),.16,1.4,8,(.45,.74),dist=3)); point((.5,6,4.5),cor,420,1.2); point(tuple(b),cor,10,.06); area((-1.4,-.8,2.4),(0,1.2,1.3),(.9,.95,1),34,.6); filme((.16,2.4,2.20),(.30,-3.6,1.05),34,5.0,3.2)
 def oculos(c,s,inteiro=.0,rx=0,rz=0):
     fe=pbr((.02,.02,.024),.25,.9); vi=pbr((.95,.98,1),.02); vi.node_tree.nodes['Principled BSDF'].inputs['Transmission Weight'].default_value=1; vi.node_tree.nodes['Principled BSDF'].inputs['IOR'].default_value=1.25; import bmesh as bm_
+    tc_=pbr((.55,.63,.70),.25)
     def f():
         for s_ in(-1,1):
+            il=plate([(.0585*cos(q*pi/24),.0585*sin(q*pi/24)) for q in range(48)],[],.0024,vi,(0,0,0)); il.matrix_world=T_(s_*.078,0,0)@E4(pi/2,0,0); il['lente_nova']=1
             ring(.060,.0045,fe,(s_*.078,0,0),80,'y'); tube([(s_*.138,0,.01),(s_*.150,.02,.012),(s_*.152,.14,.010),(s_*.150,.20,-.02),(s_*.146,.225,-.05)],.0040,fe); R.seed(3+s_); SE=[(R.uniform(-.058,.058),R.uniform(-.058,.058)) for _ in range(11)]
             for k,(sx,sz) in enumerate(SE):
                 P_=[(-.058,-.058),(.058,-.058),(.058,.058),(-.058,.058)]; P_=[(.058*cos(q*pi/24),.058*sin(q*pi/24)) for q in range(48)]
@@ -212,17 +237,17 @@ def oculos(c,s,inteiro=.0,rx=0,rz=0):
                     P_=N
                     if len(P_)<3: break
                 if len(P_)<3: continue
-                gx=sum(p[0] for p in P_)/len(P_); gz=sum(p[1] for p in P_)/len(P_); o=plate([((x-gx)*.97,(z-gz)*.97) for x,z in P_],[],.0026,vi,(0,0,0)); lon=(0 if s_<0 and k%4 else R.uniform(.02,.11)); o.matrix_world=T_(s_*.078+gx*(1+lon*5),-lon*.9,gz*(1+lon*5)+lon*.2)@E4(*[R.uniform(-1,1)*lon*9 for _ in range(3)])
+                gx=sum(p[0] for p in P_)/len(P_); gz=sum(p[1] for p in P_)/len(P_); o=plate([((x-gx)*.97,(z-gz)*.97) for x,z in P_],[],.0026,vi,(0,0,0)); lon=(0 if s_<0 and k%4 else R.uniform(.02,.11)); o.matrix_world=T_(s_*.078+gx*(1+lon*5),-lon*.9,gz*(1+lon*5)+lon*.2)@E4(*[R.uniform(-1,1)*lon*9 for _ in range(3)])@E4(pi/2,0,0); o['inteiro']=[v for r_ in (o.matrix_world.inverted()@T_(s_*.078+gx,0,gz)@E4(pi/2,0,0)) for v in r_]; o['lente']=1; tr=tube([((x-gx)*.97,(z-gz)*.97,.0016) for x,z in P_+P_[:2]],.00035,tc_); tr.matrix_world=o.matrix_world.copy(); tr['trinca']=o.name
         tube([(-.020,0,.018),(-.008,-.006,.028),(.008,-.006,.028),(.020,0,.018)],.0045,fe)
     rot(f,rx,0,rz,c,s)
 def oculus_reparo():
-    cor=(1,.80,.46); t=quem(cor,'conja',6); c=(.30,.66,1.36); oculos(c,1.75,rx=.12,rz=.28); rajada(t,(c[0]-.05,c[1]-.06,c[2]+.02),cor,.10,.9,2); brilho((c[0]+.02,c[1]+.04,c[2]),(.30,.14,.20),cor,.7,.1,4,(.50,.74)); point((c[0]-.05,c[1]-.30,c[2]+.16),cor,2.4,.05); point((c[0]+.2,c[1]+.3,c[2]+.3),(.6,.75,1),5,.1); brasas(c,(.20,.07,.12),80,(1,.82,.46),16,(.0005,.0015),(0,0,1),.03); luzes(c,26,46); quadro(c,1.33,66)
+    cor=(1,.80,.46); t=quem(cor,'conja',6); h=mesa(.40,.86,.98,.95,.60); c=(.36,.74,h+.062*2.1+.010); oculos(c,2.1,rx=-.10,rz=.22); livro((.72,1.02,h+.035),0,0,.35,CO[1]); vela(.08,1.04,h,.13); rajada(t,(c[0]-.04,c[1]-.06,c[2]+.03),cor,.10,.9,2); brilho((c[0],c[1]-.02,c[2]),(.34,.12,.20),cor,.45,.1,4,(.50,.74)); point((c[0]-.05,c[1]-.34,c[2]+.25),cor,2.0,.06); brasas(c,(.22,.07,.10),60,(1,.82,.46),16,(.0005,.0014),(0,0,1),.03); area((.95,.1,1.9),c,(.75,.85,1),9,.3); luzes(c,26,46); quadro(c,1.16,62)
 def partis_temporus():
     cor=(1,.48,.14); salao(False,5.2); t=conjura('conj',BR,pi-.22,cor,8); J=P.traz('correndo',(.42,3.2,0),.05)
     for x,y,r,h in((-.62,1.75,.42,2.1),(-.95,2.5,.46,2.4),(-.75,3.4,.44,2.3),(1.46,1.75,.42,2.1),(1.78,2.5,.46,2.4),(1.58,3.4,.44,2.3)): labareda((x,y,0),r,h,24); point((x,y-.1,.9),(1,.42,.12),34,.2)
     rajada(t,(.42,2.0,1.35),cor,.20,.5,2); brasas((.42,2.2,1.6),(1.1,.8,.8),150,(1,.48,.14),24,(.001,.003),(0,0,1),.06); nuvem((.42,3.4,2.6),(1.8,1.4,.6),vol(1.8,(.35,.30,.28),None,0,1.9,8,(.46,.72),dist=2)); area((.42,2.4,3.2),(.42,3.2,1.1),(1,.72,.45),60,.6); luzes((.4,2,1.2),16,30); quadro((.42,2.8,1.2),1.24,44)
 def periculum():
-    floresta(.02); ceu_livre(); cor=(1,.10,.05); J=P.traz('subindo',M=T_(-.05,1.2,.02)@E4(0,0,pi-.25)); w_=J('wrist.R'); d=(J('finger3-1.R')-w_).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=Vector(pa+d*.29); varinha_real(pa-d*.055,b,cor,16); o=Vector((.35,5.0,5.2)); fiapo([tuple(b.lerp(o,u)+Vector((.10*sin(u*7),0,0))) for u in(i/50 for i in range(51))],.05,cor,6,.2); em=emit((1,.34,.16),46); ev=emit((1,.07,.03),5)
+    floresta(.02); ceu_livre(); cor=(1,.10,.05); J=P.traz('subindo',M=T_(-.40,1.2,.02)@E4(0,0,pi-.25)); w_=J('wrist.R'); d=(J('finger3-1.R')-w_).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=Vector(pa+d*.29); varinha_real(pa-d*.055,b,cor,16); o=Vector((.35,5.0,5.2)); fiapo([tuple(b.lerp(o,u)+Vector((.10*sin(u*7),0,0))) for u in(i/50 for i in range(51))],.05,cor,6,.2); em=emit((1,.34,.16),46); ev=emit((1,.07,.03),5)
     for k in range(420):      # fogo de sinal: cada centelha cai com seu rastro
         dd=Vector((R.gauss(0,1),R.gauss(0,1),R.gauss(0,1))).normalized()*R.uniform(.9,1.75); P_=[o+dd*u+Vector((0,0,-.75*u*u)) for u in(i/10 for i in range(3,11))]; q=tube([tuple(p) for p in P_],1,ev); [p.__setattr__('radius',(.0006+.0030*i/7)) for i,p in enumerate(q.data.splines[0].points)]; b_(.0095*R.uniform(.4,1.3),em,tuple(P_[-1]),1)
     nuvem(tuple(o),(1.5,1.3,1.3),vol(.6,(.8,.5,.5),((.7,.03,.02),(1,.35,.2)),.35,2,8,(.44,.74),dist=3)); point(tuple(o),cor,520,.6); point(tuple(b),cor,10,.06); point((.2,2.2,3.2),cor,60,.5); area((-1.4,-.8,2.4),(0,1.2,1.3),(.9,.92,1),30,.6); filme((.16,2.4,2.15),(.30,-3.6,1.05),34,5.0,3.2)
@@ -238,29 +263,14 @@ def tenda(c,s,rz):
 def protego_totalum():
     floresta(.02); cor=(.46,.74,1); t=conjura('conja',BR,pi-.22,cor,9); tenda((.62,4.3,.02),.95,-.45); cupula((.55,4.3,0),2.0,2.35,(.36,.58,1),.40); fo=Vector((-.35,3.5,.12)); labareda(tuple(fo),.14,.45,40); point(tuple(fo+Vector((0,-.1,.25))),(1,.5,.18),18,.1); fiapo([tuple(Vector(t).lerp(Vector((.55,3.6,2.25)),u)+Vector((.08*sin(u*8),0,.35*sin(u*pi)))) for u in(i/40 for i in range(41))],.035,cor,6,.2); point((.5,2.6,2.3),cor,40,.3); area((1.8,2.0,3.2),(.55,4.3,.8),(.6,.75,1),70,.8); brasas((.5,3,2),(.9,.4,.4),70,(.8,.9,1),12,(.001,.0025),(0,0,-1),.03); quadro((.55,3.6,1.1),1.30,44)
 def repello_muggletum():
-    floresta(.02); cor=(.66,.46,1); t=conjura('conj',BR,pi-.22,cor,8); cupula((-.10,1.2,0),1.28,2.45,(.44,.28,.95),.38); [P.traz(n,(x,y,0),rz) for n,x,y,rz in(('atordoado',.55,3.3,pi+.5),('correndo',1.20,4.1,pi-.4))]; P.VISTOS[2:]=[]; rajada(t,(.42,1.65,1.65),cor,.20,.8,2); nuvem((.5,2.5,.9),(1.1,.35,1.1),vol(1.6,(.80,.76,1),(cor,(.9,.82,1)),.20,1.9,8,(.47,.73),dist=3)); point((.5,1.8,1.7),cor,20,.2); area((1.9,2.4,2.8),(.7,3.5,1.1),(.72,.68,1),70,.7); area((-.5,2.0,2.6),(.7,3.5,1.1),(1,.9,.8),34,.5); brasas((.4,2.3,1.4),(.6,.2,.6),70,(.84,.74,1),12,(.0008,.002),(.2,1,0),.04); quadro((.6,3.0,1.25),1.28,46)
+    floresta(.02); cor=(.66,.46,1); t=conjura('conj',BR,pi-.22,cor,8); cupula((-.10,1.2,0),1.28,2.45,(.44,.28,.95),.16); [P.traz(n,(x,y,0),rz) for n,x,y,rz in(('atordoado',.55,3.3,pi+.5),('correndo',1.20,4.1,pi-.4))]; P.VISTOS[2:]=[]; rajada(t,(.42,1.65,1.65),cor,.20,.8,2); nuvem((.5,2.5,.3),(1.1,.35,.4),vol(.5,(.80,.76,1),(cor,(.9,.82,1)),.04,1.9,8,(.47,.73),dist=3)); point((.5,1.8,1.7),cor,7,.2); area((1.9,2.4,2.8),(.7,3.5,1.1),(.72,.68,1),26,.7); area((-.5,2.0,2.6),(.7,3.5,1.1),(1,.9,.8),14,.5); brasas((.4,2.3,1.4),(.6,.2,.6),70,(.84,.74,1),12,(.0008,.002),(.2,1,0),.04); quadro((.6,3.0,1.25),1.28,46)
 FAT={}; FILMANDO=False
 def sectumsempra():
-    cor=(1,.16,.10); t=quem(cor,tocha=False); wo=pbr((.24,.12,.05),.62,0,'wood',1.8,.8); fe=pbr((.10,.10,.11),.42,.95,'rock',8,.5); pa=pbr((.62,.44,.20),.9,0,'wood',12,.8); x,y=.46,1.45
-    cyl((x,y+.10,0),(x,y+.10,1.9),.05,wo); [cyl((x,y+.10,.04),(x+a,y+.10+b,.02),.035,wo) for a,b in((.4,.1),(-.4,.1),(0,-.35),(0,.4))]
-    def corte(k,xx): a,b,c0=((.42,.02,.32),(.34,0,.0),(.46,-.02,-.30))[k]; return a*xx+c0+.006*sin(xx*60)
-    F=[(-9,0),(0,1),(1,2),(2,9)]; n_=80          # escudo de treino fatiado por tres cortes de luz
-    for g in range(4):
-        up=lambda xx:corte(g-1,xx)-.004 if g>0 else 9; lo_=lambda xx:corte(g,xx)+.004 if g<3 else -9; em_cima,em_baixo=[],[]
-        for q in range(161):
-            px=-.44*cos(pi*q/160); z=.52*max(0,1-(px/.44)**2)**.5; a_,b__=min(up(px),z),max(lo_(px),-z)
-            if a_-b__>.003: em_cima.append((px,a_)); em_baixo.append((px,b__))
-        P_=em_cima+em_baixo[::-1]
-        o=plate(P_,[],.055,wo,(0,0,0)); off=Vector((.035*(1.5-g),-.03*g,-.055*g+.03)); M_=T_(x+off.x,y+off.y,1.30+off.z)@E4(.05*g,(.06)*(1.5-g)*.5,-.15); o.matrix_world=M_@o.matrix_world; FAT[o.name]=(g,M_.copy())
-        an=[2*pi*q/240 for q in range(240)]; ok_=[lo_(.44*cos(a))<.52*sin(a)<up(.44*cos(a)) for a in an]; s0=next((q for q in range(240) if ok_[q] and not ok_[q-1]),0); rim=[(.44*cos(an[(s0+q)%240]),.52*sin(an[(s0+q)%240])) for q in range(240) if ok_[(s0+q)%240]]
-        if len(rim)>3:
-            seg=[[rim[0]]]
-            for p in rim[1:]: (seg[-1].append(p) if (Vector(p)-Vector(seg[-1][-1])).length<.08 else seg.append([p]))
-            [FAT.__setitem__(tube([tuple(M_@Vector((p[0],-.03,p[1]))) for p in s_],.020,fe).name,(g,M_.copy())) for s_ in seg if len(s_)>2]
-    for k in range(3): G=[Vector((x+u,y-.10,1.30+corte(k,u)-.055*k)) for u in(-.72+1.44*i/40 for i in range(41))]; fiapo([tuple(p) for p in G],.016,cor,34); brasas(tuple(G[20]),(.35,.03,.04),60,(1,.50,.18),28,(.0007,.002),(.9,-.2,.25),.07); point(tuple(G[22]+Vector((0,-.18,0))),cor,5,.05)
-    lasc=pbr((.50,.28,.12),.8,0,'wood',3,.6)
-    for i in range(70): o=box((0,0,0),(R.uniform(.01,.07),.006,.008),lasc); o.matrix_world=T_(x+R.gauss(.05,.3),y-.15-R.random()*.4,1.25+R.gauss(0,.28))@E4(*[R.uniform(0,6) for _ in range(3)])
-    rajada(t,(x-.10,y-.12,1.35),cor,.10,1,2); luzes((x,y,1.2),44,60); quadro((x,y-.1,1.3),1.24,52)
+    cor=(.95,.90,1); salao(False); t=conjura('conj',BR,pi-.22,cor,10); J,c=alvo_('sectum',(.28,1.40,0),-.25)
+    for k,(x0,z0,x1,z1) in enumerate(((-.34,.26,.30,-.10),(.32,.30,-.28,-.16),(-.30,-.02,.34,.06),(-.22,.36,.24,-.30),(.30,-.06,-.30,-.34))):       # cortes invisiveis: so o fio de luz da lamina no ar
+        a=c+Vector((x0,-.10-.02*k,z0)); b=c+Vector((x1,-.12+.01*k,z1)); o=tube([tuple(a.lerp(b,u)+Vector((0,-.05*sin(u*pi),.06*sin(u*pi)))) for u in(i/24 for i in range(25))],1,emit((.90,.88,1),40)); o['corte']=k+1
+        for i,q in enumerate(o.data.splines[0].points): q.radius=.0052*sin(pi*(i+.5)/25)
+    rajada(t,c,(.75,.72,1),.10,.8,2); point(tuple(c+Vector((0,-.25,.05))),(.85,.85,1),12,.1); brasas(tuple(c),(.20,.06,.20),60,(1,.85,.75),20,(.0006,.0018),(.3,0,.2),.06); luzes((.46,1.45,.9),36,58); quadro((.58,1.45,.98),1.42,45)
 def serpensortia():
     cor=(.35,1,.45); t=quem(cor); es=pbr((.045,.11,.035),.35,0,'rock',5,.25,(.10,.15,.04)); n=es.node_tree.nodes; L=es.node_tree.links; q=n['Principled BSDF']; vo=n.new('ShaderNodeTexVoronoi'); vo.inputs['Scale'].default_value=1; tc=n.new('ShaderNodeTexCoord'); vo.inputs['Scale'].default_value=62; L.new(tc.outputs['Object'],vo.inputs['Vector']); bp=n.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.9; bp.inputs['Distance'].default_value=.012; bp.invert=True; L.new(vo.outputs['Distance'],bp.inputs['Height']); L.new(bp.outputs[0],q.inputs['Normal']); ba=pbr((.42,.40,.20),.45,0,'rock',9,.3)
     P_=[(1.35,2.1,.05),(1.0,1.75,.05),(.45,1.95,.05),(.05,1.65,.05),(.35,1.28,.05),(.85,1.32,.06),(.92,1.58,.10),(.55,1.72,.22),(.42,1.50,.48),(.52,1.38,.78),(.50,1.40,1.06),(.44,1.26,1.24),(.40,1.08,1.27)]; import bisect
