@@ -92,7 +92,7 @@ class Nevoa:
                 W=s.corpo(s.tn); m=int(360*(.4+.6*sm(s.NASCE,s.FORMA,s.tn))*d/dt); e=np.repeat(s.emi,m//4); g=s.C.it[e]; P=(W[g]*s.C.bc[e][...,None]).sum(1); u=s.r.random((len(P),1)); a=P+s.r.normal(0,1,P.shape)*np.repeat(s.lar,m//4)[:,None]
                 s.NX=np.concatenate([s.NX,a.astype('f4')]); s.Nn=np.concatenate([s.Nn,(s.r.uniform(.5,1.7,len(a))).astype('f4')]); s.Nv=np.concatenate([s.Nv,np.ones(len(a),'f4')]); s.Nb=np.concatenate([s.Nb,np.repeat(s.r.uniform(.5,1.2,s.ne) if not hasattr(s,'be') else s.be,m//4).astype('f4')])
                 if s.r.random()<d*3: s.emi[s.r.integers(0,s.ne,14)]=s.r.integers(0,s.n,14)
-        return s.NX,np.sin(pi*np.clip(s.Nv,0,1)**.8)*s.Nb
+        return s.NX,np.maximum(0,np.sin(pi*np.clip(s.Nv,0,1)**.8))*s.Nb
     def quadro(s,t,cam,W=480,H=600,ss=2,blur=3,obt=.5/24):
         """cam=(M 4x4 mundo->camera, foco em pixels para largura W, cx, cy). devolve luz (H,W,3)"""
         w_,h_=W*ss,H*ss; M,f,cx,cy=cam
@@ -111,7 +111,7 @@ class Nevoa:
         R=lambda a:a.reshape(h_,w_); A=gaussian_filter(R(A),.55*ss/2); G=gaussian_filter(R(G),.9*ss/2); D=gaussian_filter(R(D),.9*ss/2); r=lambda a:a.reshape(H,ss,W,ss).mean((1,3))
         A,G,D=r(A),r(G),r(D); esc=(f/W/1.5)**-2*0+1.; A,G,D=A*.20,G*.15,D*.085
         T=A+G+D; halo=.20*gaussian_filter(T,3)+.16*gaussian_filter(T,10)+.13*gaussian_filter(T,34)
-        I=T+halo; q=1-np.exp(-I*1.05); cor=np.stack([.05*I+.62*q**2.4,.30*I+.62*q**1.7,.80*I+.45*q],-1); return cor
+        I=np.maximum(0,T+halo); q=1-np.exp(-I*1.05); cor=np.stack([.05*I+.62*q**2.4,.30*I+.62*q**1.7,.80*I+.45*q],-1); return cor
 def junta(fundo,luz,mate=None):
     "soma luz ao fundo sem estourar; mate = o que esta na frente"
     if mate is not None: luz=luz*(1-mate[...,None])

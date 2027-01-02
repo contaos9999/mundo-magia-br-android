@@ -7,4 +7,4 @@ T=lambda k:k/(N-1)*FIM; ts=np.array(sorted(float(t) for t in Q)); tp=np.array([Q
 import tam; c,alt,gi=tam.de(b); NV=nevoa.Nevoa(b,c,ponta,gi,alt,n=int(os.environ.get('GRAOS','420000')))
 for k in lote:
     t=T(k); im=np.asarray(Image.open(f'{F}/{k:03d}.png').convert('RGB')); H,W=im.shape[:2]; q=Q['%.4f'%t]; m=np.asarray(Image.open(f'{Mt}/{k:03d}.png').convert('RGBA'))[...,3]/255.
-    L=NV.quadro(t,(np.array(q['M']),d['lente']/d['sensor']*max(W,H),W/2-d['sx']*max(W,H),H/2+d['sy']*max(W,H)),W,H); Image.fromarray(nevoa.junta(im,L,m)).save(f'{S}/{k:03d}.png'); print(k,len(NV.NX),flush=True)
+    L=NV.quadro(t,(np.array(q['M']),d['lente']/d['sensor']*max(W,H),W/2-d['sx']*max(W,H),H/2+d['sy']*max(W,H)),W,H); assert np.isfinite(L).all() and L.min()>=0,k; Image.fromarray(nevoa.junta(im,L,m)).save(f'{S}/{k:03d}.png'); print(k,len(NV.NX),flush=True)
