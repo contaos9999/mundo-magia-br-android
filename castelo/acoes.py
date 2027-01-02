@@ -62,7 +62,14 @@ def levioso(O,J,h):
     return F
 def levicorpus(O,J,h):
     "o fio de luz prende o tornozelo, puxa para cima e continua preso nele"
-    a=ator(outro(h)); return [segue(O,J,h,a,a.pe(h.BATE),'pe',.6)]
+    a=ator(outro(h)); pa=[]
+    for k,o in enumerate([o for o in O if o.type=='MESH' and o.data.name.startswith('fo')]):      # os papeis escorregam do bolso quando ele vira e pousam no chao
+        pa.append((o,voa_cai(o,J[o.name],(.44,1.15,1.35),(.44+.16*(k%3-1),.95,1.0),h.BATE+.95+.22*k,((1.5,2.,1.),(-2.,1.,2.),(1.,-2.,1.5))[k%3],.45,2.2)))
+    def papeis(t):
+        for o,f in pa:
+            M=f(t); o.hide_render=M is None
+            if M is not None: o.matrix_world=M
+    return [segue(O,J,h,a,a.pe(h.BATE),'pe',.6),papeis]
 def ascendio(O,J,h):
     g=h.gente[0]; M=J[g.name]; seg=('nuvem','brasa'); wd=[o for o in O if o.type in('MESH','LIGHT','CURVE') and ((o.location if o.type=='LIGHT' else ctr(o,J))-h.tip).length<.3 and (o.type=='LIGHT' or max(o.dimensions)<.5)]
     def f(t):        # a varinha, o brilho e as brasas da ponta sobem com a pessoa
@@ -436,7 +443,7 @@ def expecto_patronum(O,J,h):
         for o in obs.values(): o.matrix_world=G@o.matrix_world
     return [f]
 def morsmorde(O,J,h):
-    m=next(x for x in bpy.data.materials if x.name.startswith('cv')); n=[q for q in m.node_tree.nodes if q.type=='MATH' and abs(q.inputs[1].default_value-3.2)<.01 and not q.inputs[1].is_linked][0]; sn=[o for o in O if o.type=='CURVE' and o.data.materials and o.data.materials[0]==m]; cv=[o for o in O if o.type=='MESH' and h.t_(o)=='coisa' and ctr(o,J).y>8]; c=Vector((.80,9.5,6.55)); cab=[o for o in O if o.get('cab')]; sn=[o for o in sn if not o.get('cab')]
+    m=next(x for x in bpy.data.materials if x.name.startswith('cv')); n=[q for q in m.node_tree.nodes if q.type=='MATH' and abs(q.inputs[1].default_value-3.2)<.01 and not q.inputs[1].is_linked][0]; sn=[o for o in O if o.type=='CURVE' and o.data.materials and o.data.materials[0]==m]; cv=[o for o in O if o.type=='MESH' and h.t_(o)=='coisa' and ctr(o,J).y>4.5]; c=Vector((.78,6.8,5.95)); cab=[o for o in O if o.get('cab')]; sn=[o for o in sn if not o.get('cab')]
     def f(t):
         u=h.sm(h.BATE+.1,h.BATE+1.3,t); n.inputs[1].default_value=3.2*u*(1+.10*sin(t*7)*solta(h,t)); vis(cv,u>.03); por(cv,J,em(c,S(.45+.55*u)@E(.04*sin(t*1.6)*solta(h,t),0,.06*sin(t*1.2)*solta(h,t)))); q=h.sm(h.BATE+.8,h.BATE+2.1,t)
         for o in sn: o.hide_render=q<.02; o.data.bevel_factor_end=max(.02,q)

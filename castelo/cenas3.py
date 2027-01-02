@@ -195,11 +195,29 @@ def lumos_solem():
         a=R.uniform(0,6.3); r0=.62+R.random()*.15; b=Vector((.55+r0*cos(a),3.35,1.6+r0*1.1*sin(a))); tube([tuple(b+Vector((cos(a+.5*sin(u*6+k))*u*.9,-.55*u*sin(u*3+k%3),sin(a+.5*sin(u*6+k))*u*1.1))) for u in(i/22 for i in range(23))],R.uniform(.016,.040),ve)
     v=q-tv; m=vol(.55,(1,.96,.88),((1,.66,.26),(1,.95,.78)),.62,1.6,5,(.20,.80),'tubo',dist=.6); o=lathe([(0,0),(.05,0),(1,1),(0,1)],m,(0,0,0),48,False); o.matrix_world=T_(*tv)@v.to_track_quat('Z','Y').to_matrix().to_4x4()@Matrix.Diagonal((.62,.62,v.length,1)); nuvem(tuple(tv+v*.02),.13,vol(.1,(1,1,1),(cor,(1,.97,.9)),14,2,4,(.15,.7),dist=1)); nuvem(tuple(q),(.75,.25,.75),vol(.4,(1,1,1),(cor,(1,.95,.8)),.45,2,6,(.35,.75),dist=2)); point(tuple(tv+v*.04),(1,.90,.66),60,.06); point(tuple(q+Vector((0,-.7,0))),(1,.84,.52),110,.25); brasas(tuple(tv+v*.5),(.25,.9,.25),110,(1,.86,.5),12,(.0007,.002),tuple(v.normalized()),.03); quadro((.5,2.4,1.6),1.36,46)
 def caveira(M_,m):
-    def f():
-        K.ball(.50,m,(0,0,.22),5,.05,2,(.86,1.02,.92)); K.ball(.30,m,(0,-.20,-.16),4,.05,2,(1,.8,.75)); [K.ball(.13,m,(s_*.29,-.30,-.05),4,.05,2,(1.2,.8,.6)) for s_ in(-1,1)]; [K.ball(.20,m,(s_*.17,-.40,.30),4,.05,2,(1.,.35,.42)) for s_ in(-1,1)]; K.ball(.25,m,(0,-.14,-.62),4,.05,2,(.95,.95,.42)); [K.ball(.10,m,(s_*.25,-.04,-.48),3,.05,2,(.5,1,1.9)) for s_ in(-1,1)]
-        pr=pbr((.0,.02,.005),1); [K.ball(.145,pr,(s_*.185,-.455,.125),4,.03,2,(1,.42,.95)) for s_ in(-1,1)]; [K.ball(.055,pr,(s_*.045,-.505,-.10),3,.02,2,(.75,.4,1.35)) for s_ in(-1,1)]
-        for k in range(-4,5): x=.052*k; [K.ball(.030,m,(x,-.415+abs(k)**2*.007,z),2,.05,2,(.80,.6,1.45)) for z in(-.335,-.505)]
-    K.moved(f,M_)
+    "cranio esculpido: massas fundidas numa peca so, orbitas e nariz cavados de verdade, dentes com raiz"
+    a0=set(bpy.context.scene.objects); pr=pbr((.0,.02,.005),1)
+    def bola(r,c,sc,rz=0): bpy.ops.mesh.primitive_uv_sphere_add(segments=40,ring_count=24,radius=1); o=bpy.context.object; o.matrix_world=T_(*c)@E4(0,rz,0)@Matrix.Diagonal((r*sc[0],r*sc[1],r*sc[2],1)); return o
+    def junta(L_):
+        bpy.context.view_layer.update(); me=bpy.data.meshes.new('cr'); vs=[];fs=[]
+        for o in L_:
+            k=len(vs); vs+=[tuple(o.matrix_world@v.co) for v in o.data.vertices]; fs+=[tuple(k+q for q in p.vertices) for p in o.data.polygons]; bpy.data.objects.remove(o)
+        me.from_pydata(vs,[],fs); me.update(); o=bpy.data.objects.new('cr',me); bpy.context.scene.collection.objects.link(o); return o
+    def aplica(o):
+        bpy.context.view_layer.update(); me=bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); o.modifiers.clear(); o.data=me
+    def corpo(L_,vox,it):
+        o=junta(L_); q=o.modifiers.new('r','REMESH'); q.mode='VOXEL'; q.voxel_size=vox; z=o.modifiers.new('s','SMOOTH'); z.iterations=it; z.factor=.5; aplica(o); return o
+    c=corpo([bola(.52,(0,.06,.30),(.90,1.10,.88)),bola(.40,(0,-.16,.30),(1.02,.78,.72)),*[bola(.12,(s_*.17,-.44,.335),(1.55,.62,.55),-s_*.10) for s_ in(-1,1)],*[bola(.10,(s_*.325,-.33,.03),(1.05,.95,.50),s_*.35) for s_ in(-1,1)],*[bola(.055,(s_*.43,-.12,.02),(.8,4.2,.8)) for s_ in(-1,1)],*[bola(.07,(s_*.385,-.33,.20),(.55,.7,1.9)) for s_ in(-1,1)],bola(.24,(0,-.30,-.10),(.95,.72,.85)),bola(.225,(0,-.30,-.255),(1.22,.86,.44)),bola(.05,(0,-.50,.15),(.75,1.0,1.9))],.020,9)
+    x=junta([*[bola(.135,(s_*.185,-.50,.165),(1.08,1.30,.98),s_*.22) for s_ in(-1,1)],*[bola(.062,(s_*.046,-.49,-.085),(.80,2.6,1.9),s_*.30) for s_ in(-1,1)],*[bola(.10,(s_*.30,-.33,-.20),(.9,1.4,1.1)) for s_ in(-1,1)]]); w=x.modifiers.new('r','REMESH'); w.mode='VOXEL'; w.voxel_size=.016; aplica(x); b_o=c.modifiers.new('b','BOOLEAN'); b_o.object=x; b_o.operation='DIFFERENCE'; b_o.solver='EXACT'; aplica(c); bpy.data.objects.remove(x); q=c.modifiers.new('r','REMESH'); q.mode='VOXEL'; q.voxel_size=.014; z=c.modifiers.new('s','SMOOTH'); z.iterations=4; aplica(c)
+    G=[bola(.075,(.30*sin(a),-.05-.40*cos(a)+.0,-.66),(1.05,1.05,.95)) for a in(-1.25,-.95,-.65,-.35,-.1,.1,.35,.65,.95,1.25)]+[bola(.075,(s_*.315,.02,-.66+.085*k),(.55,1.35,1.1)) for s_ in(-1,1) for k in range(8)]+[bola(.10,(0,-.45,-.71),(1.1,.7,.75))]; g=corpo(G,.018,6)
+    for o in(c,g):
+        o.data.materials.clear(); o.data.materials.append(m)
+        for p in o.data.polygons: p.use_smooth=True; p.material_index=0
+    for z_,w_,k_ in((-.345,.0,1),(-.545,.0,-1)):
+        for k in range(-5,6): a=k*.235; o=bola(.030,(.245*sin(a),-.27-.215*cos(a) if k_>0 else -.245-.215*cos(a),z_),(.86,.62,1.75 if abs(k)!=2 else 2.0)); o.data.materials.append(m); [setattr(p,'use_smooth',True) for p in o.data.polygons]
+    for s_ in(-1,1): K.ball(.135,pr,(s_*.185,-.33,.165),4,.0,2)
+    bpy.context.view_layer.update()
+    for o in set(bpy.context.scene.objects)-a0: o.matrix_world=M_@o.matrix_world
 def ceu_livre():
     'tira os troncos da frente do sinal no ceu e afasta a lua da varinha'
     bpy.context.view_layer.update()
@@ -209,13 +227,13 @@ def ceu_livre():
             if 5<y<7: o.hide_render=True
         if o.type=='MESH' and o.location.y>20: o.location.x-=14
 def morsmorde():
-    floresta(.02); ceu_livre(); cor=(.16,1,.38); J=P.traz('subindo',M=T_(-.40,1.2,.02)@E4(0,0,pi-.25)); w_=J('wrist.R'); d=(J('finger3-1.R')-w_).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=pa+d*.29; varinha_real(pa-d*.055,b,cor,16); m=bpy.data.materials.new('cv'); m.use_nodes=True; n=m.node_tree.nodes; L=m.node_tree.links; e=n.new('ShaderNodeEmission'); ao=n.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value=.45; no=n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=3.2; no.inputs['Detail'].default_value=8; no.inputs['Distortion'].default_value=1.5; mu=n.new('ShaderNodeMath'); mu.operation='MULTIPLY'; pw=n.new('ShaderNodeMath'); pw.operation='POWER'; pw.inputs[1].default_value=2.4; L.new(ao.outputs['AO'],pw.inputs[0]); L.new(pw.outputs[0],mu.inputs[0]); L.new(no.outputs[0],mu.inputs[1]); m2=n.new('ShaderNodeMath'); m2.operation='MULTIPLY'; m2.inputs[1].default_value=3.2; L.new(mu.outputs[0],m2.inputs[0]); L.new(m2.outputs[0],e.inputs[1]); e.inputs[0].default_value=(*cor,1); L.new(e.outputs[0],n['Material Output'].inputs[0])
-    C=T_(.80,9.5,6.55)@E4(.10,0,.06)@Matrix.Scale(2.15,4); caveira(C,m); S_=[C@Vector((.22*sin(u*7.5)*(1-.2*u),-.42-.15*sin(u*6),-.52-1.45*u)) for u in(i/60 for i in range(61))]; o=tube([tuple(p) for p in S_],1,m)
-    for k,p in enumerate(o.data.splines[0].points): p.radius=.15*(1-.35*k/60)
+    floresta(.02); ceu_livre(); cor=(.16,1,.38); J=P.traz('subindo',M=T_(-.40,1.2,.02)@E4(0,0,pi-.25)); w_=J('wrist.R'); d=(J('finger3-1.R')-w_).normalized(); pa=(J('finger3-2.R')+J('finger1-3.R'))/2; b=pa+d*.29; varinha_real(pa-d*.055,b,cor,16); m=bpy.data.materials.new('cv'); m.use_nodes=True; n=m.node_tree.nodes; L=m.node_tree.links; e=n.new('ShaderNodeEmission'); ao=n.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value=.45; no=n.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=3.2; no.inputs['Detail'].default_value=8; no.inputs['Distortion'].default_value=1.5; mu=n.new('ShaderNodeMath'); mu.operation='MULTIPLY'; pw=n.new('ShaderNodeMath'); pw.operation='POWER'; pw.inputs[1].default_value=2.4; L.new(ao.outputs['AO'],pw.inputs[0]); L.new(pw.outputs[0],mu.inputs[0]); L.new(no.outputs[0],mu.inputs[1]); m2=n.new('ShaderNodeMath'); m2.operation='MULTIPLY'; m2.inputs[1].default_value=3.2; L.new(mu.outputs[0],m2.inputs[0]); L.new(m2.outputs[0],e.inputs[1]); lw=n.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value=.45; cr_=n.new('ShaderNodeValToRGB'); E_=cr_.color_ramp.elements; E_[0].color=(.30,.95,.48,1); E_[1].color=(.015,.22,.06,1); L.new(lw.outputs['Facing'],cr_.inputs[0]); mc=n.new('ShaderNodeVectorMath'); mc.operation='SCALE'; mc.inputs['Scale'].default_value=.40; L.new(cr_.outputs[0],mc.inputs[0]); L.new(mc.outputs[0],e.inputs[0]); L.new(e.outputs[0],n['Material Output'].inputs[0])
+    C=T_(.78,6.8,5.95)@E4(.10,0,-.16)@Matrix.Scale(1.72,4); caveira(C,m); S_=[C@Vector((.46*sin(u*8.2)*min(1,u*4),-.40-.22*sin(u*5),-.44-1.12*u)) for u in(i/60 for i in range(61))]; o=tube([tuple(p) for p in S_],1,m)
+    for k,p in enumerate(o.data.splines[0].points): p.radius=.155*(1-.30*k/60)
     a0=set(bpy.context.scene.objects); pr=pbr((0,.02,.005),1); H=S_[-1]; dz=(S_[-1]-S_[-6]).normalized()
     def cab():
         K.ball(.27,m,(0,0,0),5,.03,2,(.80,1.35,.52)); K.ball(.17,m,(0,-.34,-.01),4,.03,2,(.95,1.1,.50)); [K.ball(.055,pr,(s_*.135,-.17,.095),3,.01,2,(.9,1.3,.8)) for s_ in(-1,1)]; [K.ball(.016,pr,(s_*.05,-.52,.02),2,.01,2) for s_ in(-1,1)]; tube([(0,-.50,-.05),(0,-.66,-.07),(0,-.74,-.05)],.016,m); [tube([(0,-.74,-.05),(s_*.05,-.84,-.03),(s_*.10,-.90,.01)],.011,m) for s_ in(-1,1)]
-    K.moved(cab,T_(*H)@E4(.75,0,.62)@Matrix.Scale(1.15,4)); bpy.context.view_layer.update()
+    K.moved(cab,T_(*H)@E4(.62,0,.85)@Matrix.Scale(1.02,4)); bpy.context.view_layer.update()
     for o in set(bpy.context.scene.objects)-a0: o['cab']=1
     nuvem((.75,10.4,6.1),(4.2,1.6,2.9),vol(.75,(.55,.9,.65),((.02,.35,.10),(.25,.9,.42)),.16,1.4,8,(.45,.74),dist=3)); point((.5,6,4.5),cor,420,1.2); point(tuple(b),cor,10,.06); area((-1.4,-.8,2.4),(0,1.2,1.3),(.9,.95,1),34,.6); filme((.16,2.4,2.20),(.30,-3.6,1.05),34,5.0,3.2)
 def oculos(c,s,inteiro=.0,rx=0,rz=0):
