@@ -266,11 +266,11 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
     }){cue->if(mediaCue==cue)mediaCue=null}
     if(link!=null||state!=null){
         val over=link==null
-        val leave={clear();if(!over)status="Duelo encerrado."}
+        val leave={clear();status=if(over)"" else "Duelo encerrado."}
         if(over)Button(onClick=leave,modifier=wide,shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Jogar de novo")}
         else OutlinedButton(onClick=leave,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Encerrar duelo")}
     }
-    NoticeText(status,revision=statusNotice.revision,persistent=busy)
+    NoticeText(status,revision=statusNotice.revision,persistent=busy||status.startsWith("O duelo terminou!"))
     if(selected!=null&&link==null&&!busy)TextButton(onClick={results=!results},modifier=Modifier.heightIn(min=48.dp)){Text(if(results)"Fechar meus resultados" else "Ver meus resultados")}
     if(results&&selected!=null&&link==null){
         AccessibleSectionTitle("Meus duelos",large=false)

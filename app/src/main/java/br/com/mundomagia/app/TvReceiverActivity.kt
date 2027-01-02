@@ -23,21 +23,14 @@ class TvReceiverActivity:ComponentActivity(){
     private val messageNotice=NoticeState("Aguardando conexão.")
     private var message by messageNotice
     private var connected by mutableStateOf(false)
-    private val resultNotice=NoticeState("")
-    private var resultMessage by resultNotice
-    private var announcedResult:Pair<Int,Int>?=null
     private val emergencyNotice=NoticeState("")
     private var emergencyMessage by emergencyNotice
     private fun stopFromUI(){close();emergencyMessage="Transmissão encerrada. Nenhum novo quadro será aceito."}
     private fun renderFrame(value:TvFrame){
         frame=value
-        val terminal=magicTvOutcome(value.result)
-        val key=value.turn to value.result
-        if(terminal==null){if(announcedResult!=null){announcedResult=null;resultMessage=""}}
-        else if(announcedResult!=key){announcedResult=key;resultMessage=terminal}
     }
     private val main=Handler(Looper.getMainLooper())
-    private fun close(){grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false;announcedResult=null;resultMessage=""}
+    private fun close(){grant=null;authority.revokeAll();link?.stop();link=null;frame=null;connected=false}
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
         setContent{MaterialTheme(colorScheme=essentialColorScheme(),typography=essentialTypography()){Surface(Modifier.fillMaxSize()){
             MagicNoticeScope("tv-receiver",onEmergency=::stopFromUI){
@@ -71,8 +64,7 @@ class TvReceiverActivity:ComponentActivity(){
                 frame?.let{f->
                     MagicArenaBoard("Jogador 1",f.life1,null,"Jogador 2",f.life2,null,f.turn,magicTvOutcome(f.result),"Em andamento")
                 }
-                NoticeText(message,revision=messageNotice.revision,persistent=busy||(!connected&&message=="Aguardando conexão."))
-                NoticeText(resultMessage,revision=resultNotice.revision)
+                NoticeText(message,revision=messageNotice.revision,persistent=busy||message==tvStatus("Sessão autenticada")||(!connected&&message=="Aguardando conexão."))
                 NoticeText(emergencyMessage,revision=emergencyNotice.revision,critical=true,onAcknowledged={emergencyMessage=""})
                 OutlinedButton(onClick={close();message="Desconectado."}){Text("Desconectar")}
                 OutlinedButton(onClick={finish()}){Text("Sair")}

@@ -73,6 +73,7 @@ private val HealColor = Color(0xFF8FE3A8)
 /** Presentation only: life, shield and result always come from [state]. */
 @Composable
 internal fun DuelArenaScene(state: DuelState, first: String, second: String, cues: List<DuelCue>, outcome: String?, turnLabel: String, motion: Boolean, rival: DuelRival? = null) {
+    MagicSceneHold()
     val progress = remember { Animatable(0f) }
     LaunchedEffect(cues, motion) {
         if (cues.isEmpty() || !motion) progress.snapTo(cues.size.toFloat())

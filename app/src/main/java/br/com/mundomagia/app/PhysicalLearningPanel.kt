@@ -458,8 +458,11 @@ import java.util.UUID
         } }, shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Finalizar sequência") }
         TextButton(onClick = { closeGesture(); message = "Sequência cancelada." }) { Text("Cancelar sequência") }
     }
-    NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing)
+    NoticeText(message,revision=messageNotice.revision,persistent=busy||lab.capturing||wandWentWell(message))
     if(recognizedGeneration==stopEpoch&&lab.connectionToken==connection&&lab.subscribed)
         recognizedOfficialId?.let{CanonicalSpellVisualFeedback(it)}
     if(duelSubmit==null)ResidentialScenePanel(lab.authority,stopEpoch,lab::revoke,lab,binding,speech)
 }
+
+/** What goes well with the wand is written on the page: the hand is busy, and a window would cover the film. */
+internal fun wandWentWell(message:String)=message.startsWith("Sessão iniciada.")||message.startsWith("Movimento reconhecido: ")||message.startsWith("Identificação local: ")

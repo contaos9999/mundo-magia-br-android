@@ -245,7 +245,7 @@ internal fun OpenCasterMediaPanel(
         Text("Processados: " + processed / (1024L * 1024L) + " MiB (leitura e extração).")
     }
     if (busy) OutlinedButton(onClick = { operation?.cancel() }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Cancelar") }
-    if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing)
+    if (notice.isNotEmpty()) NoticeText(notice,revision=noticeState.revision,persistent=busy||importing||notice.endsWith("não confirma um feitiço."))
     if (maintenance) return
 
     val free = !busy && preview == null && speech?.speaking != true
@@ -430,6 +430,7 @@ private fun MutedMediaPreview(
     val finishCallback by rememberUpdatedState(onFinish)
     val permitted by rememberUpdatedState(stillAllowed)
     val view = remember(request, context) { FilmView(context) }
+    MagicFilmHold()
     val ended = remember(request, view) { AtomicBoolean(false) }
     val lease = remember(request, view) { arrayOfNulls<OpenCasterVideoArbiter.Lease>(1) }
     fun stopRenderer() {
@@ -517,6 +518,7 @@ internal fun OpenCasterAutomaticFeedback(
         LaunchedEffect(cue.serial, motionAllowed) { dismiss(cue.serial) }
         return
     }
+    MagicFilmHold()
     val context = LocalContext.current
     val pack = remember(context) { OpenCasterMediaPack(File(context.noBackupFilesDir, "opencaster_media_v1")) }
     val store = remember(context) { ExperienceMediaPreferences(context) }

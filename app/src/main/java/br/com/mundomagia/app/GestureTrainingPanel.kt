@@ -34,7 +34,7 @@ import br.com.mundomagia.domain.*
     VirtualSpellInputPanel(profile.id, "gesture-rehearsal", CatalogueGuides.entries.keys, true,
         stopEpoch, onStopAll, minConfidence, authority, speech) { id, _ -> recognized=id }
     recognized?.let(SpellBook::byId)?.let { spell -> ListenAndSpeakCard(spell,speech) }
-    speech?.let{NoticeText(it.confirmationNotice,revision=it.confirmationRevision)}
+    speech?.let{NoticeText(it.confirmationNotice,revision=it.confirmationRevision,persistent=true)}
 }
 
 /** The child speaks along with the recording. Nothing is recorded, so nothing is evaluated. */

@@ -64,7 +64,7 @@ class CatalogueLumosJourneyTest {
             compose.onNodeWithText("Quase! Suba o dedo bem retinho.").assertExists()
             assertEquals(0,count())
             journey.stroke(up=true,description="Área de treino simulado. Gesto cima",requireFocusedWindow=true)
-            journey.acknowledge("Você conseguiu! Treino guardado.")
+            journey.onThePage(TRACE_KEPT)
             val rows=runBlocking{db.dao().allAttempts()}
             assertEquals(1,rows.size)
             assertEquals(first.id,rows.single().profileId)
@@ -77,8 +77,6 @@ class CatalogueLumosJourneyTest {
             assertFalse(runBlocking{ProfileSnapshots.recordGuideAuthorized(db,saved,id,authority,security)})
             assertFalse(runBlocking{ProfileSnapshots.recordGuideAuthorized(db,saved,UUID.randomUUID().toString(),authority,security)})
             assertEquals(1,count())
-            // The previous result dialog has its own window. Wait for the
-            // activity to regain focus before changing the input mode.
             journey.awaitActivityFocus()
             val alternative=compose.onNodeWithText("Alternativa por botões (sem reconhecimento)")
             alternative.performScrollTo().assertIsEnabled().performClick().assertIsSelected()

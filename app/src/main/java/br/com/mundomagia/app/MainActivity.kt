@@ -379,7 +379,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         val page: @Composable () -> Unit = {
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
-                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f).pageArrival(Triple(current, restorationNavDestination, featureId), featurePolicy().motion), cinematicActive = speech.optionalVisualCue != null) {
+                            MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f).pageArrival(Triple(current, restorationNavDestination, featureId), featurePolicy().motion)) {
                             Column(
                                 Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),

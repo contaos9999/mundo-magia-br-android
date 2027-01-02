@@ -68,16 +68,16 @@ class WandSceneQuestionTest {
         definitions.edit().apply { original?.let { putStringSet("definitions", it) } ?: remove("definitions") }.commit()
     }
 
-    private fun show() {
+    private fun show(speech: LocalSpeechLab? = null) {
         val epoch = mutableIntStateOf(0)
         compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-            ResidentialScenePanel(authority, epoch.intValue, lab::revoke, lab, binding)
+            ResidentialScenePanel(authority, epoch.intValue, lab::revoke, lab, binding, speech)
         } } }
     }
     private fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
 
     /** One "lumos" made of synthetic packets, through the same path of a real gesture. */
-    private fun castLumos() {
+    private fun castLumos(onReceipt: (GestureAudioReceipt) -> Unit = {}) {
         val calibration = PhysicalImuCalibration(listOf(0.0, 0.0, 0.0), listOf(0.0, 0.0, 1000.0), 10.0)
         val base = SystemClock.elapsedRealtime() + 1_000
         val raw = List(36) { index -> ImuSample((index - 4).coerceAtLeast(0) * 100, 0, 0, 0, 0, 1000) }
@@ -92,7 +92,7 @@ class WandSceneQuestionTest {
         while (SystemClock.elapsedRealtime() <= maxOf(feature.lastPacketAt, probedAt + 2_600)) SystemClock.sleep(20)
         compose.runOnUiThread {
             assertEquals(LabGesture.UP, attempt.imu(feature, model, SystemClock.elapsedRealtime()))
-            assertEquals("lumos", lab.finishOfficialGesture(attempt, binding, model.version) {})
+            assertEquals("lumos", lab.finishOfficialGesture(attempt, binding, model.version, onReceipt))
         }
     }
 
@@ -112,6 +112,32 @@ class WandSceneQuestionTest {
         assertFalse(exists(hasText("Autorização recusada.")))
         // The key stays for the next spell, only while the page is open.
         compose.onNode(key).assert(SemanticsMatcher("com a chave") { it.config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text.isNotEmpty() })
+    }
+
+    /** The question used to end the film at once, so a spell tied to a scene of the house was never seen. */
+    @Test fun theQuestionWaitsForTheFilmAndStillLeavesTimeToAnswer() {
+        val speech = compose.runOnUiThread { LocalSpeechLab(context, authority, visualHostAvailable = true).also { it.applyPreferences(LocalPreferences(sound = false)) } }
+        try {
+            show(speech)
+            val key = hasText("Chave da casa (não fica guardada)") and hasSetTextAction()
+            compose.waitUntil(20_000) { exists(key) }
+            compose.onNode(key).performScrollTo().performTextInput("synthetic-question-key")
+            castLumos { speech.confirmGesture(it) }
+            val cast = SystemClock.elapsedRealtime()
+            compose.waitUntil(10_000) { speech.optionalVisualCue != null }
+            // Nobody ends this film, so it gives way by itself before the question expires.
+            while (SystemClock.elapsedRealtime() - cast < 5_000) {
+                compose.waitForIdle()
+                assertNotNull("O filme foi cortado", speech.optionalVisualCue)
+                assertFalse(exists(hasText("Tem certeza?")))
+                SystemClock.sleep(200)
+            }
+            // The screen of a test has its own clock, slower than the real one: it is moved to the moment the film gives way.
+            compose.mainClock.advanceTimeBy(8_000)
+            compose.waitUntil(6_000) { exists(hasText("Tem certeza?")) }
+            assertNull(speech.optionalVisualCue)
+            compose.onNodeWithText("Não").performClick()
+        } finally { compose.runOnUiThread { speech.close() } }
     }
 
     @Test fun withoutTheKeyTheSpellAsksForItAndNoForgetsTheSpell() {

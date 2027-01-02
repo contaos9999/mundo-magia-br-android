@@ -69,8 +69,18 @@ internal class MagicNoticeQueue {
     private val pending=mutableStateListOf<MagicNoticeEvent>()
     private val delivered=LinkedHashSet<Long>()
     val current:MagicNoticeEvent? get()=pending.firstOrNull()
-    fun visible(cinematicActive:Boolean):MagicNoticeEvent? = if(!cinematicActive) current else
-        pending.firstOrNull{it.kind !in setOf(MagicNoticeKind.SUCCESS,MagicNoticeKind.ACHIEVEMENT)}
+    private var films by mutableIntStateOf(0)
+    private var scenes by mutableIntStateOf(0)
+    fun beginFilm(){films++}
+    fun endFilm(){films=(films-1).coerceAtLeast(0)}
+    fun beginScene(){scenes++}
+    fun endScene(){scenes=(scenes-1).coerceAtLeast(0)}
+    /** A film is covered only by a safety warning. Over a story or a duel, good news waits for the end. Nothing is lost: it is shown after. */
+    val visible:MagicNoticeEvent? get()=when{
+        films>0->pending.firstOrNull{it.kind==MagicNoticeKind.CRITICAL}
+        scenes>0->pending.firstOrNull{it.kind!=MagicNoticeKind.SUCCESS&&it.kind!=MagicNoticeKind.ACHIEVEMENT}
+        else->current
+    }
     val count:Int get()=pending.size
     fun holds(id:Long)=pending.any{it.id==id}
     var confirmationCount by mutableIntStateOf(0)
@@ -101,10 +111,21 @@ internal val LocalMagicMotion=compositionLocalOf{false}
     CompositionLocalProvider(LocalMagicNoticeQueue provides queue,LocalMagicEmergency provides onEmergency,LocalMagicMotion provides motionAllowed,content=content)
 }
 
-/** A platform dialog isolates touch, keyboard and accessibility focus. Emergency stays inside the window. */
-@Composable internal fun MagicNoticeViewport(modifier:Modifier=Modifier,cinematicActive:Boolean=false,content:@Composable ()->Unit){
+/** While this is on screen a film is playing, and no result window opens over it. */
+@Composable internal fun MagicFilmHold(){
     val queue=LocalMagicNoticeQueue.current
-    val event=queue?.let{if(it.confirmationCount==0)it.visible(cinematicActive) else null}
+    DisposableEffect(queue){queue?.beginFilm();onDispose{queue?.endFilm()}}
+}
+/** The same for a place with its own results on screen: medals wait, and a problem still shows. */
+@Composable internal fun MagicSceneHold(){
+    val queue=LocalMagicNoticeQueue.current
+    DisposableEffect(queue){queue?.beginScene();onDispose{queue?.endScene()}}
+}
+
+/** A platform dialog isolates touch, keyboard and accessibility focus. Emergency stays inside the window. */
+@Composable internal fun MagicNoticeViewport(modifier:Modifier=Modifier,content:@Composable ()->Unit){
+    val queue=LocalMagicNoticeQueue.current
+    val event=queue?.let{if(it.confirmationCount==0)it.visible else null}
     Box(modifier){content()}
     if(event!=null)key(event.id){
         MagicResultDialog(event,queue.count,{queue.acknowledge(event.id)})
@@ -211,7 +232,7 @@ private val justifiedParagraph=TextStyle(textAlign=androidx.compose.ui.text.styl
 internal val JustifiedParagraph:TextStyle @Composable get()=
     if(androidx.compose.ui.platform.LocalDensity.current.fontScale>=1.3f)justifiedParagraph.copy(textAlign=androidx.compose.ui.text.style.TextAlign.Start) else justifiedParagraph
 
-/** No layout node for results. Persistent means instruction/progress, never a timer. */
+/** No layout node for results. Persistent means written on the page: an instruction, progress or the result of a magic that is itself on screen. */
 @Composable internal fun NoticeText(message:String?,modifier:Modifier=Modifier,revision:Long=0L,persistent:Boolean=false,style:TextStyle=LocalTextStyle.current,critical:Boolean=false,onAcknowledged:(()->Unit)?=null){
     val host=LocalMagicNoticeQueue.current
     val fallback=remember{MagicNoticeQueue()}

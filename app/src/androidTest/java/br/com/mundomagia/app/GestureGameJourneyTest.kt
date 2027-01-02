@@ -23,6 +23,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.assertIsEnabled
@@ -92,7 +94,7 @@ class GestureGameJourneyTest {
             // A valid downward stroke identifies Nox, which is the wrong quiz answer.
             stroke(up = false)
             click("Finalizar sequência")
-            journey.acknowledge("Gesto reconhecido.")
+            journey.onThePage("Gesto reconhecido.")
             compose.onNodeWithText("Quase! Tente outra. Você não perde pontos.").performScrollTo().assertIsDisplayed()
             assertEquals(0, progress(db, profile.id))
 
@@ -169,6 +171,13 @@ internal class GestureGameJourneySupport(private val compose: ComposeContentTest
     fun acknowledge(vararg messages: String) {
         val pending = messages.toMutableList()
         while (pending.isNotEmpty()) pending.remove(nextNotice(pending))
+    }
+
+    /** A good result of a magic is written on the page; a window would cover the film. */
+    fun onThePage(message: String) {
+        compose.waitUntil(20_000) { runCatching { compose.onAllNodes(hasText(message)).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false) }
+        compose.onNode(hasText(message) and hasAnyAncestor(isDialog())).assertDoesNotExist()
+        compose.onNodeWithText(message).performScrollTo().assertIsDisplayed()
     }
 
     fun acknowledgeUntil(required: String, vararg optional: String) {

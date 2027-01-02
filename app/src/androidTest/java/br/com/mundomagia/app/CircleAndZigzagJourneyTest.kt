@@ -57,7 +57,7 @@ class CircleAndZigzagJourneyTest {
             journey.draw(pad, corners.zipWithNext().flatMap { (a, b) -> (0..9).map { a + (b - a) * (it / 10f) } } + corners.last())
             compose.onNodeWithText("Movimentos: 2/2").assertExists()
             journey.click("Finalizar sequência pessoal")
-            journey.acknowledge("Feitiço pessoal reconhecido.")
+            journey.onThePage("Feitiço pessoal reconhecido.")
         } finally {
             compose.runOnIdle { speech.close() }
         }
