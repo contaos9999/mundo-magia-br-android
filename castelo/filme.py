@@ -98,7 +98,13 @@ def monta(n):
                 volume(o,lambda t,k=k:osc(t,k)*sm(VOA,VOA+.1,t)*cede(t,.30)*(1+1.3*math.exp(-((t-BATE)/.18)**2)),(0,0,-1.5))
                 MV.append(lambda t,o=o,M0=M0:setattr(o,'matrix_world',M0@Matrix.Diagonal((1,1,max(.02,sm(VOA,BATE,t)),1))))
             elif o.type=='CURVE':
-                def f(t,o=o): u=sm(VOA,BATE+.25,t); o.hide_render=u<.02; o.data.bevel_factor_end=max(.02,u)
+                RR=[[p.radius for p in sp.points] for sp in o.data.splines]
+                def f(t,o=o,RR=RR):      # a frente do raio avanca afinada e desfeita, nunca cortada reta
+                    u=sm(VOA,BATE+.25,t); o.hide_render=u<.02; o.data.bevel_factor_end=max(.02,min(1,u*1.02))
+                    for sp,r0 in zip(o.data.splines,RR):
+                        n=len(r0)
+                        if n>=12:
+                            for j,p in enumerate(sp.points): p.radius=r0[j]*max(.02,min(1,(u*1.35*(n-1)-j)/(.35*(n-1))))**.8
                 MV.append(f)
             else: MV.append(lambda t,o=o:setattr(o,'hide_render',t<VOA+.1))
         elif tg=='pedra' and o.name in DADOS:

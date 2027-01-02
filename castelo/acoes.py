@@ -297,15 +297,17 @@ def sectumsempra(O,J,h):
 def diffindo(O,J,h):
     "o pano inteiro e cortado de um lado ao outro; a parte de baixo se solta, cai e se amontoa no chao"
     a_=[o for o in O if h.t_(o)=='coisa' and o.type in('MESH','CURVE') and ctr(o,J).z<1.35 and ctr(o,J).y>1.2 and ctr(o,J).y<1.7 and -.4<ctr(o,J).x<1.3 and max(o.dimensions)<1.6]
-    import numpy as np; G=max((o for o in a_ if o.type=='MESH'),key=lambda o:max(o.dimensions)); n=len(G.data.vertices); V=np.empty(n*3,'f4'); G.data.vertices.foreach_get('co',V); V=V.reshape(-1,3); mi=np.array(J[G.name].to_3x3()); tr=np.array(J[G.name].translation); W=V@mi.T+tr; iv=np.linalg.inv(mi); fr=[o for o in a_ if o is not G]; top=W[:,2].max(); alt=top-W[:,2].min()
+    import numpy as np; G=max((o for o in a_ if o.type=='MESH'),key=lambda o:max(o.dimensions)); n=len(G.data.vertices); V=np.empty(n*3,'f4'); G.data.vertices.foreach_get('co',V); V=V.reshape(-1,3); mi=np.array(J[G.name].to_3x3()); tr=np.array(J[G.name].translation); W=V@mi.T+tr; iv=np.linalg.inv(mi); fr=[o for o in a_ if o is not G]; fi=[o for o in O if o.type=='CURVE' and o not in a_ and max(o.dimensions)<.09 and 1.1<ctr(o,J).y<1.6 and 1.15<ctr(o,J).z<1.75 and h.t_(o)=='coisa']
+    # antes do corte o pano e um so: a parte de baixo continua exatamente na linha da de cima
+    ix=np.arange(n); u=(ix%61)/60; v=np.clip((ix//61)/50,0,1); tp=W[:61]; zc=(tp[:,2]+.16+.10*np.arange(61)/60+.03*np.sin(np.arange(61)/60*5))[ix%61]; I=np.stack([-.18+1.24*u,1.45-.045*np.sin(u*pi*7-v*.6)*.5-.10*(1-.5*v),zc-(zc-.45)*v],1); print('pano',n,len(fi)); top=W[:,2].max(); alt=top-W[:,2].min()
     def f(t):
-        w=1-h.sm(h.BATE,h.BATE+.25,t); X=W.copy(); X[:,2]+=.235*w; q=max(0,t-h.BATE-.18)
+        w=1-h.sm(h.BATE,h.BATE+.25,t); X=W*(1-w)+I*w; q=max(0,t-h.BATE-.18)
         # o lado cortado primeiro cai primeiro: o pano tomba um pouco antes de soltar de vez
         lado=(X[:,0]+.18)/1.24; d=np.clip(q-.22*lado,0,None); X[:,2]-=2.6*d*d; X[:,1]-=.05*np.sin(lado*7+t*5)*np.clip(d*3,0,1)*(1-np.clip(d-.5,0,1)); z=X[:,2]; ab=np.clip(.05-z,0,None); ht=np.clip((W[:,2]-(top-alt))/alt,0,1)
         # o que encosta no chao dobra em pregas, uma sobre a outra
         k=ab>0; X[k,2]=.02+.10*ht[k]*np.abs(np.sin(ab[k]*9+lado[k]*5))+.05*ht[k]; X[k,1]-=(.16*np.sin(ab[k]*8+lado[k]*3)+.14*(1-np.exp(-ab[k]*3))); X[k,0]+=.05*np.sin(ab[k]*6)
-        G.data.vertices.foreach_set('co',((X-tr)@iv.T).astype('f4').ravel()); G.data.update(); vis(fr,False)
-    return [f,apaga(O,J,h,h.BATE+.6,h.BATE+1.5,('voo','nuvem'))]
+        G.data.vertices.foreach_set('co',((X-tr)@iv.T).astype('f4').ravel()); G.data.update(); vis(fr,False); vis(fi,t>h.BATE+.05)
+    return [f,apaga(O,J,h,h.BATE+.6,h.BATE+1.5)]
 # ---- objetos que mudam
 def alohomora(O,J,h):
     d=[o for o in perto(O,J,h,(.25,1.35,1.2),1.5,2.6) if ctr(o,J).y>.8 and ctr(o,J).y<1.95 and ctr(o,J).x<1.05 and max(o.dimensions)<2.5]
@@ -472,22 +474,40 @@ def periculum(O,J,h):
     return [f]
 def partis_temporus(O,J,h):
     "a muralha de fogo se abre para os dois lados e ele atravessa"
-    fo=[o for o in O if h.t_(o)=='fogo']; D=[(o,o.get('x0',J[o.name].translation.x)) for o in fo]; g=outro(h); M=J[g.name]
+    fo=[o for o in O if h.t_(o)=='fogo']; D=[(o,o.get('x0',J[o.name].translation.x)) for o in fo]; g=outro(h); M=J[g.name]; br=[(n.inputs[1],n.inputs[1].default_value) for m in {m for o in fo if o.type=='MESH' for m in o.data.materials} for n in m.node_tree.nodes if n.type=='MATH' and n.operation=='MULTIPLY' and not n.inputs[1].is_linked and abs(n.inputs[1].default_value-24)<.5]
     def f(t):
         w=1-h.sm(h.BATE,h.BATE+1.4,t)
-        for o,x in D: o.hide_render=False; mm=J[o.name].copy(); mm.translation.x=.42+(x-.42)*(1-.68*w); k=1+.05*sin(t*6+x*3); o.matrix_world=mm@S(1,1,k)
+        for s_,v in br: s_.default_value=v*(1-.72*w)
+        for o,x in D: o.hide_render=False; mm=J[o.name].copy(); mm.translation.x=.42+(x-.42)*(1-.82*w); k=1+.05*sin(t*6+x*3); o.matrix_world=mm@S(1+1.1*w,1+.3*w,k)
         u=max(0,min(1,(t-1.85)/2.2)); g.matrix_world=T(0,1.35*(1-u),0)@M; g.hide_render=False
     return [f,apaga(O,J,h,h.BATE+.5,h.BATE+1.3,('voo','nuvem'),(.42,1.9,1.3),1.3)]
 def serpensortia(O,J,h):
-    "a serpente sai da ponta da varinha, cai enrolada no chao e se ergue"
-    s=next(o for o in O if o.data and o.data.name.startswith('se') and o.type=='MESH' and len(o.data.vertices)>5000); hd=Vector((.40,1.08,1.27)); pe=[o for o in perto(O,J,h,hd,.20,.2) if o!=s]; c=Vector((.55,1.6,0))
-    fi=[o for o in O if h.t_(o)=='voo']; CU=.62
+    "a serpente sai viva da ponta da varinha, cai no chao, corre, enrola-se e ergue a cabeca; o corpo segue sempre o caminho da cabeca"
+    import numpy as np
+    s=next(o for o in O if o.data and o.data.name.startswith('se') and o.type=='MESH' and len(o.data.vertices)>5000); hd=Vector((.40,1.08,1.27)); pe=[o for o in perto(O,J,h,hd,.20,.2) if o!=s]; c0=Vector((.55,1.6,0))
+    nv=28; V=np.empty(len(s.data.vertices)*3,'f4'); s.data.vertices.foreach_get('co',V); V=V.reshape(-1,nv,3).astype(float); C=V.mean(1); n=len(C); D=V-C[:,None]
+    def reta(Q): g=np.gradient(Q,axis=0); return g/np.maximum(np.linalg.norm(g,axis=1),1e-9)[:,None]
+    tc=reta(C); sc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; L=sc[-1]; fi=[o for o in O if h.t_(o)=='voo']; A0=h.VOA+.06; AF=A0+2.35
+    uni=lambda Q:Q/np.maximum(np.linalg.norm(Q,axis=-1),1e-9)[...,None]; ref=np.where((np.arange(n)/(n-1)>.62)[:,None],(0,-.25,1),(0,0,1)); lc=uni(np.cross(tc,ref)); uc=np.cross(lc,tc); K_=np.stack([(D*lc[:,None]).sum(2),(D*uc[:,None]).sum(2),(D*tc[:,None]).sum(2)],2)
+    at=s.data.attributes.new('pele','FLOAT_VECTOR','POINT'); at.data.foreach_set('vector',V.reshape(-1).astype('f4'))      # as escamas ficam presas na pele
+    for m in s.data.materials:
+        nt=m.node_tree; no=nt.nodes.new('ShaderNodeAttribute'); no.attribute_name='pele'
+        for l in [l for l in nt.links if l.from_node.type=='TEX_COORD']: nt.links.new(no.outputs['Vector'],l.to_socket)
     def f(t):
-        for o in fi:
-            k=h.sm(h.BATE-.05,h.BATE+.55,t); o.hide_render=o.hide_render or k>.97
-            if o.type=='CURVE': o.data.bevel_factor_start=min(.98,k)
-        q=t-h.VOA-.12; a=max(0,min(1,q/CU)); z0=h.ponta(t); p=z0.lerp(c,a); p.z=(z0.z-.12)*(1-a*a)+.18*4*a*(1-a); e=.10+.90*h.sm(0,CU+.25,q); sobe=h.sm(CU,CU+1.25,q); r=solta(h,t)
-        M=T(.05*sin(t*1.9)*r*sobe,-.03*sin(t*2.7)*r*sobe,0)@T(p)@E(1.1*(1-a)*sin(q*7),.9*(1-a),2.2*(1-a))@S(e,e,e*(.22+.78*sobe))@E(.035*sin(t*2.3)*r*sobe,.05*sin(t*1.9)*r*sobe,.07*sin(t*1.4)*r)@T(-c); vis([s]+pe,q>0); por([s]+pe,J,M)
+        for o in fi: o.hide_render=True      # quem sai da varinha e a propria serpente
+        u=max(0,min(1,(t-A0)/(AF-A0))); vis([s]+pe,u>0); z0=np.array(h.ponta(min(t,AF))); w=np.linspace(0,1,90)[:,None]; p1=z0+np.array((.45,.75,.28)); p2=C[0]-tc[0]*.42+np.array((0,0,.02))
+        B=(1-w)**3*z0+3*(1-w)**2*w*p1+3*(1-w)*w*w*p2+w**3*C[0]; P=np.r_[B[:-1],C]; sp=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; a=sp[len(B)-1]
+        x=(a+L)*(u*(1.62-.62*u) if u<1 else 1); e=sc-(L-min(x,a+L)); q=np.maximum(e,0); X=np.stack([np.interp(q,sp,P[:,k]) for k in range(3)],1)
+        vivo=q>a*.9; X[:,0]+=.022*np.sin(q*9-t*7)*vivo*(1-u)*np.clip((q-a*.9)/.3,0,1)      # ondula enquanto corre no chao
+        tp=np.stack([np.interp(q,sp,reta(P)[:,k]) for k in range(3)],1); tp/=np.maximum(np.linalg.norm(tp,axis=1),1e-9)[:,None]; r=np.clip(e/.22,0,1); r=r*r*(3-2*r) if u<1 else np.ones(n)
+        # no ar o corpo vai torcendo aos poucos ate cair de barriga para baixo
+        tb=reta(P)[:len(B)]; la=[uni(np.cross(tb[0],(0,0,1.)))]
+        for g_ in tb[1:]: la.append(uni(la[-1]-g_*la[-1].dot(g_)))
+        la=np.array(la); fim=uni(lc[0]-tb[-1]*lc[0].dot(tb[-1])); gi=math.atan2(np.cross(la[-1],fim).dot(tb[-1]),la[-1].dot(fim)); an=(gi*(sp[:len(B)]/a))[:,None]; la=la*np.cos(an)+np.cross(tb,la)*np.sin(an)
+        lp=np.r_[la[:-1],lc]; l_=np.stack([np.interp(q,sp,lp[:,k]) for k in range(3)],1); l_=uni(l_-tp*(l_*tp).sum(1)[:,None]); u_=np.cross(l_,tp); R=K_[:,:,:1]*l_[:,None]+K_[:,:,1:2]*u_[:,None]+K_[:,:,2:]*tp[:,None]
+        s.data.vertices.foreach_set('co',(X[:,None]+R*r[:,None,None]).astype('f4').ravel()); s.data.update()
+        b=h.sm(AF-.5,AF+.5,t); g=T(c0)@E(.035*sin(t*2.3)*b,.05*sin(t*1.9)*b,.07*sin(t*1.4)*b)@T(-c0); s.matrix_world=g@J[s.name]
+        i=n-6; z=(Matrix((l_[i],u_[i],tp[i])).transposed()@Matrix((lc[i],uc[i],tc[i]))).to_4x4(); m=max(.02,float(r[i])); por(pe,J,g@T(Vector(X[i]))@z@S(m,m,m)@T(-Vector(C[i])))
     return [f]
 def arania_exumai(O,J,h):
     "as aranhas avancam; o clarao arremessa a maior de costas, com as patas se encolhendo, e as outras fogem"
