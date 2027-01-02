@@ -13,6 +13,9 @@ def ossos(v,pose_,expr=None,forca=1.,extra={},mira={},punho=None):
         M=Matrix.Translation(h)@r.to_4x4()@Matrix.Translation(-h); p=Bn[n]['parent']; G[n]=(G[p]@M) if p else M
         if n in mira:
             fim={'upperarm01':'lowerarm01','lowerarm01':'wrist','wrist':'finger3-1'}.get(n[:-2]); k_=Vector(J[fim+n[-2:]+'____head']) if fim else Vector(J[Bn[n]['tail']]); a=G[n]@h; d=(G[n]@k_)-a; Q=d.rotation_difference(Vector(mira[n])).to_matrix().to_4x4(); G[n]=Matrix.Translation(a)@Q@Matrix.Translation(-a)@G[n]
+        m_=re.match(r'finger([1-5])-([123])\.([LR])',n)
+        if m_ and punho and m_[3] in punho:      # a mao fecha de verdade em volta da varinha
+            sd=m_[3]; w_=Vector(J[f'wrist.{sd}____head']); pn=(Vector(J[f'finger2-1.{sd}____head'])-w_).cross(Vector(J[f'finger5-1.{sd}____head'])-w_).normalized()*(1 if sd=='L' else -1); df=(Vector(J[Bn[n]['tail']])-h).normalized(); ax=df.cross(pn); gr=punho[sd]*(.45 if m_[1]=='1' else 1)*(1 if m_[2]!='1' else .85); G[n]=G[p]@Matrix.Translation(h)@Matrix.Rotation(math.radians(gr),4,ax)@Matrix.Translation(-h)@M
     L={n:((G[Bn[n]['parent']].inverted()@G[n]) if Bn[n]['parent'] else G[n]).to_3x3().to_quaternion() for n in Bn}
     return L,J,Bn
 def monta(L,J,Bn,treme=None):
@@ -30,7 +33,7 @@ def vivo(t,a,k=0.,mao=1.):
     if a<=0: return {}
     q=lambda x,y,z:Euler([math.radians(v*a) for v in(x,y,z)]).to_quaternion(); s_=lambda f,p:math.sin(t*f+p+k)
     return {'spine02':q(1.5*s_(1.9,0),.7*s_(.9,1),1.1*s_(.8,2)),'spine04':q(.5*s_(1.9,.4),.7*s_(.7,2),0),'neck01':q(1.1*s_(1.2,1),.9*s_(.9,3),1.8*s_(.75,.5)),'head':q(1.0*s_(1.5,2),.8*s_(1.1,.3),1.5*s_(.95,4)),'upperarm01.L':q(1.8*s_(1.9,.6),0,1.5*s_(.9,1.2)),'lowerarm01.L':q(2.6*s_(1.3,2.1),0,0),'upperarm01.R':q(1.8*mao*s_(1.9,.5),0,1.5*mao*s_(.85,2.2)),'lowerarm01.R':q(2.6*mao*s_(1.2,1.1),0,0)}
-def grava(nome,corpo,chaves,dur,tremor=None,quadros0=16,rig=1.,ref=1.2,passo=2,vida=lambda t:1.,mao=1.,semente=0.):
+def grava(nome,corpo,chaves,dur,tremor=None,quadros0=16,rig=1.,ref=1.2,passo=2,vida=lambda t:1.,mao=1.,semente=0.,moc=None,peso=None):
     """chaves: [(t, dict(mira,expr,extra), raiz=(rx,ry,rz,dx,dy,ar), suave)] ; t em segundos desde o inicio"""
     T0=time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); REC=[]; d0=P.deforma; m0=P.malha; ap=P._aplica; sim=P.simula
     ult=[None,False,None]; CORPO=[None]
@@ -55,16 +58,18 @@ def grava(nome,corpo,chaves,dur,tremor=None,quadros0=16,rig=1.,ref=1.2,passo=2,v
     bpy.data.objects.remove(e); ob={o.name.split('.')[0]:o for o in obs}; top,sai,fai,gol=(ob[k] for k in('tunica','saia','faixa','gola'))
     KL=[]
     for t,d,r,*s in chaves:
-        kk={k:d[k] for k in('mira','expr','extra','forca') if k in d}; kk['pose_']=d.get('pose_',corpo.get('pose_','standing02')); L,J,Bn=ossos(v,**kk); KL.append((t,L,r,s[0] if s else sm))
+        kk={k:d[k] for k in('mira','expr','extra','forca') if k in d}; kk['punho']=d.get('punho',corpo.get('punho')); kk['pose_']=d.get('pose_',corpo.get('pose_','standing02')); L,J,Bn=ossos(v,**kk); KL.append((t,L,r,s[0] if s else sm))
+    ORD=list(P.ordem(Bn))
     def estado(t):
         def onde(t):
             t=max(t,KL[0][0]); i=max(k for k in range(len(KL)) if KL[k][0]<=t+1e-6)
             return (i,i,0) if i==len(KL)-1 else (i,i+1,KL[i+1][3]((t-KL[i][0])/(KL[i+1][0]-KL[i][0])))
         L={}; W={d:onde(t-d) for d in {atraso(n) for n in KL[0][1]}}
         for n in KL[0][1]: a,b,u=W[atraso(n)]; L[n]=KL[a][1][n].slerp(KL[b][1][n],u)
-        a,b,u=onde(t)
+        a,b,u=onde(t); R_=tuple(x+(y-x)*u for x,y in zip(KL[a][2],KL[b][2]))
+        if moc: L,R_=moc.estado(t,L,J,Bn,ORD,peso)
         for n,q in vivo(t,vida(t),semente,mao).items(): L[n]=q@L[n]
-        return L,tuple(x+(y-x)*u for x,y in zip(KL[a][2],KL[b][2]))
+        return L,R_
     nf=int(dur*FPS)+1; fr=min(nf-1,int(ref*FPS)); MAO=[]; RA=[]; PE=[]; rest={}; corp=ob['corpo']; rigid={fai.name:('spine05',G0['spine05'].inverted()),sai.name:('spine05',G0['spine05'].inverted()),gol.name:('neck01',G0['neck01'].inverted())}
     base={o.name:np.array([x.co[:] for x in o.data.vertices]) for o in obs}; seq={o.name:[] for o in obs}; baixa=alta[top.name]; top.data=baixa[1]; top.modifiers.clear(); nz=random.Random(3); fa={}
     z=P.npz('3dobjs/base.npz'); g_=P.grupos(z); ft=z['fvert'][z['group']==g_.index('helper-tights')]; rb=P.b(v); W0=P.pesos(len(v))[1]; us_=sorted({int(i) for f in ft for i in f}); cv=m0('colide',rb*.1,ft); REC.append((cv,rb[us_],W0[us_],None)); base[cv.name]=rb[us_]; seq[cv.name]=[]
@@ -323,8 +328,11 @@ def queda():
     h=.05; P1=pe((-.14,-.60,-.78),(-.05,.40,-.91),(.14,.10,-.99),(.05,.45,-.89)); P2=pe((-.14,.10,-.99),(-.05,.45,-.89),(.14,-.60,-.78),(.05,.40,-.91)); P3=pe((-.14,-.20,-.97),(-.05,.25,-.97),(.14,-.28,-.95),(.05,.30,-.95)); B1=br((-.80,-.55,.10),(-.50,-.80,.30),(.75,-.60,.20),(.55,-.70,.45)); B2=br((-.75,-.30,.60),(-.45,-.65,.60),(.85,-.50,-.10),(.60,-.75,.20)); B3=br((-.80,-.60,.0),(-.60,-.75,.15),(.80,-.60,.0),(.60,-.75,.15)); B4=br((-.85,-.05,-.40),(-.70,-.15,-.50),(.85,-.05,-.40),(.70,-.15,-.50)); X=lambda m,ex,n=(0,0,0),s2=(0,0,0):dict(mira=m,expr=ex,extra={'neck01':n,'spine02':s2}); r_=-1.42
     return [(0,X(dict(B1,**P1),'surprise02',(10,0,10)),(r_,.10,0,0,0,h)),(.30,X(dict(B2,**P2),'surprise02',(14,0,-10),(8,0,6)),(r_+.10,-.10,0,0,0,h),sm),(.60,X(dict(B1,**P1),'surprise02',(10,0,10),(8,0,-6)),(r_,.10,0,0,0,h),sm),(.92,X(dict(B2,**P2),'surprise02',(14,0,-8),(10,0,6)),(r_+.08,-.06,0,0,0,h),sm),(1.35,X(dict(B3,**P3),'surprise01',(22,0,0),(16,0,0)),(r_+.06,0,0,0,0,h),sm),(2.1,X(dict(B3,**P3),'surprise01',(8,0,6),(2,0,0)),(r_-.06,.04,0,0,0,h),sm),(2.9,X(dict(B4,**pe((-.12,-.05,-1),(-.05,.12,-.99),(.12,-.12,-.99),(.05,.16,-.98))),'attention01',(4,0,14)),(-PI/2+.04,0,0,0,0,h),sm),(3.7,X(dict(B4,**pe((-.12,-.02,-1),(-.05,.05,-1),(.12,-.05,-1),(.05,.08,-1))),'smile01',(6,0,26)),(-PI/2,0,0,0,0,h),sm)]
 nova('queda',EMP,queda())
+nova('conjp',dict(A['conj'][0]),conjurador(),ref=1.6,passo=1,mao=.25); A['conjp']=(*A['conjp'][:2],6.6,None)
 def toca(n):
     c,k,d,tr=A[n]; o=dict(OP.get(n,{}))
+    import moc as M_
+    if n in M_.ATUA: m_,p_=M_.ATUA[n](); o.update(moc=m_,peso=p_)
     if o.pop('novo',0): grava(n,c,k,d,tr,**o)
     else: t2=(lambda t:tr(t-1.2) if t>1.2 else None) if tr else None; grava(n,c,desde0(k),4.25,t2,**o)
 if __name__=='__main__':

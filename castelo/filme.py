@@ -22,7 +22,7 @@ def prepara():
     except ImportError: pass
     for n_,t_ in(('varinha_real','tip'),('rajada','voo'),('jato','voo'),('fiapo','voo'),('raio_','voo'),('labareda','fogo'),('brasas','brasa'),('nuvem','nuvem'),('point','luz'),('salao','amb'),('floresta','amb'),('luzes','amb'),('quadro','amb'),('filme','amb'),('mesa','amb'),('vela','amb'),('decor','amb'),('area','amb'),('fog','amb'),('pedras','pedra'),('folha','folha')): marca(n_,t_)
     gente_viva()
-ATORES={('ascendio','subindo'):'salta',('salvio_hexia','subindo'):'alto',('morsmorde','subindo'):'alto',('periculum','subindo'):'alto',('protego','rival'):'rival',('incarcerous','amarrado'):'preso',('finita','amarrado'):'solto',('episkey','rindo'):'cura',('rictusempra','rindo'):'cocega',('impedimenta','correndo'):'corre',('partis_temporus','correndo'):'anda',('repello_muggletum','atordoado'):'vaia',('repello_muggletum','correndo'):'vaib',('homenum_revelio','atordoado'):'esca',('homenum_revelio','rindo'):'escb',('homenum_revelio','correndo'):'escc',('muffliato','atordoado'):'conva',('muffliato','rindo'):'convb',('obliviate','petrificado'):'esquece',('oppugno','atordoado'):'bicado',('confundus','atordoado'):'tonto',('levicorpus','empurrado'):'pendura',('arresto_momentum','empurrado'):'queda',('nox','conja'):'frente',('lumos','conja'):'frente'}
+ATORES={('expecto_patronum','conj'):'conjp',('ascendio','subindo'):'salta',('salvio_hexia','subindo'):'alto',('morsmorde','subindo'):'alto',('periculum','subindo'):'alto',('protego','rival'):'rival',('incarcerous','amarrado'):'preso',('finita','amarrado'):'solto',('episkey','rindo'):'cura',('rictusempra','rindo'):'cocega',('impedimenta','correndo'):'corre',('partis_temporus','correndo'):'anda',('repello_muggletum','atordoado'):'vaia',('repello_muggletum','correndo'):'vaib',('homenum_revelio','atordoado'):'esca',('homenum_revelio','rindo'):'escb',('homenum_revelio','correndo'):'escc',('muffliato','atordoado'):'conva',('muffliato','rindo'):'convb',('obliviate','petrificado'):'esquece',('oppugno','atordoado'):'bicado',('confundus','atordoado'):'tonto',('levicorpus','empurrado'):'pendura',('arresto_momentum','empurrado'):'queda',('nox','conja'):'frente',('lumos','conja'):'frente'}
 LUGAR={'salta':lambda M:M,'queda':lambda M:Matrix.Translation((.66,1.95,0))@Matrix.Rotation(-.75,4,'Z')@Matrix.Translation((0,-.9,0)),'pendura':lambda M:Matrix.Translation((.44,1.35,0))@Matrix.Rotation(-.30,4,'Z')}
 def gente_viva():
     "cada pessoa da cena entra com o movimento gravado no lugar da pose parada"
@@ -49,7 +49,7 @@ def gente_viva():
         w._mao=1; m.varinha_real=w
 sm=lambda a,b,t:(lambda u:u*u*(3-2*u))(max(0,min(1,(t-a)/(b-a))))
 def mola(a,d,t,x=.12): "chega com um pequeno exagero e assenta"; u=max(0,t-a)/d; return 0 if u<=0 else 1-math.exp(-4.2*u)*cos(u*5.2)*(1) if u<3 else 1
-TIP0,VOA,BATE,FIM=.35,.80,1.20,4.2
+import os as _os; TIP0,VOA,BATE,FIM=.35,.80,1.20,float(_os.environ.get('FIM','4.2'))
 def cede(t,fica): 'depois do impacto o clarao cede e deixa ver o que aconteceu'; return fica+(1-fica)*math.exp(-max(0,t-BATE-.25)/.45)
 def monta(n):
     "constroi a cena e devolve a lista de movimentos f(t)"
@@ -145,6 +145,16 @@ def monta(n):
     MV.append(fc); import acoes; ac=getattr(acoes,n,None)
     if ac: MV+=ac(O_,J0,types.SimpleNamespace(sm=sm,mola=mola,TIP0=TIP0,VOA=VOA,BATE=BATE,FIM=FIM,gente=gente_,tip=tip,t_=lambda o:o.get('tag','coisa'),ponta=lambda t:(lambda q:J0[q]@AT[q].mao(t)@H0[q]@J0[q].inverted()@tip)(MA[0]['mao']) if MA else tip))
     return MV
+def mate(p):
+    "recorte de quem esta na frente (bruxo e varinha), para o Patrono passar por tras dele"
+    import os; d=os.environ.get('MATE')
+    if not d: return
+    s=bpy.context.scene; O=list(s.objects); v=[o.hide_render for o in O]; c=s.cycles; g=(s.render.film_transparent,c.samples,c.use_denoising)
+    for o in O:
+        if not(o.name.startswith('conj') or o.get('mao') and o.type=='MESH' and max(o.dimensions)>.2 or o.type=='CAMERA'): o.hide_render=True
+    s.render.film_transparent=True; c.samples=6; c.use_denoising=False; s.render.filepath=os.path.join(os.path.abspath(d),os.path.basename(p)); bpy.ops.render.render(write_still=True)
+    for o,h in zip(O,v): o.hide_render=h
+    s.render.film_transparent,c.samples,c.use_denoising=g
 if __name__=='__main__':
     pct,spp,th,out,N=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4],int(sys.argv[5]); so=[int(x) for x in sys.argv[6].split(',')] if sys.argv[6]!='todos' else None; import os; prepara(); passo=1 if so is None else 2
     for n in sys.argv[7:]:
@@ -153,5 +163,5 @@ if __name__=='__main__':
             for k in so or sorted([*range(N),*(j+.5 for j in range(3,32))]):   # no impacto, quadros de verdade a 24 por segundo
                 p=f'{out}/{n}/{int(k):03d}{"h" if k%1 else ""}.png'
                 if os.path.exists(p): continue
-                a=time.time(); [f(k/(N-1)*FIM) for f in MV]; render(p); brilho_lente(p); print(n,k,round(time.time()-a,1),flush=True)
+                a=time.time(); [f(k/(N-1)*FIM) for f in MV]; render(p); brilho_lente(p); mate(p); print(n,k,round(time.time()-a,1),flush=True)
         except Exception as e: import traceback; traceback.print_exc(); print('ERRO',n,repr(e),flush=True)

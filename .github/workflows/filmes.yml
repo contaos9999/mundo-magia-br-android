@@ -9,22 +9,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
-      filmes: ${{ steps.l.outputs.filmes }}
+      cenas: ${{ steps.l.outputs.cenas }}
+      bichos: ${{ steps.l.outputs.bichos }}
     steps:
       - uses: actions/checkout@v5
       - id: l
-        run: echo "filmes=$(grep . castelo/fila.txt | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
-  filme:
+        run: |
+          echo "cenas=$(grep -v : castelo/fila.txt | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
+          echo "bichos=$(grep : castelo/fila.txt | cut -d: -f2 | jq -Rnc '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
+  quadros:
     needs: lista
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
-    permissions:
-      contents: write
+    timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 20
+      max-parallel: 18
       matrix:
-        filme: ${{ fromJSON(needs.lista.outputs.filmes) }}
+        cena: ${{ fromJSON(needs.lista.outputs.cenas) }}
+        parte: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -34,18 +36,17 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: castelo/requisitos.txt
-      - name: Preparar
-        run: |
+      - run: |
           pip install -q -r castelo/requisitos.txt
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 > /dev/null
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 > /dev/null
           ln -s "$GITHUB_WORKSPACE" /tmp/mmb
-      - name: Desenhar e montar
-        env:
-          FILME: ${{ matrix.filme }}
-        run: cd /tmp/mmb/castelo && bash produz.sh "$FILME"
-      - name: Guardar
-        env:
-          FILME: ${{ matrix.filme }}
-          TOKEN: ${{ github.token }}
-        run: cd /tmp/mmb/castelo && bash guarda.sh "$FILME"
+      - env:
+          CENA: ${{ matrix.cena }}
+          PARTE: ${{ matrix.parte }}
+        run: cd /tmp/mmb/castelo && bash parte.sh "$CENA" "$PARTE" 8
+      - uses: actions/upload-artifact@v6
+        with:
+          name: q-${{ matrix.cena }}-${{ matrix.parte }}
+          path: castelo/parte/
+          retention-days: 5

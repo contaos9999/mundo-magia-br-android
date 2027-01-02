@@ -100,10 +100,11 @@ def floresta(nev=.035):
     [pine((x,y,0),R.uniform(4,7),pm) for x,y in((R.uniform(-10,10),R.uniform(7,20)) for _ in range(46))]; K.moon(-1.6,24,8.9,.9,2.0); fog(nev,(0,5,1.5),(24,18,5),(.55,.72,1),.45); nuvem((.2,2.4,.15),(3.2,2.4,.45),vol(1.6,(.7,.82,1),None,0,1.4,7,(.42,.75),dist=2)); area((1.5,3.2,4.0),(0,0,1.2),(.45,.62,1),150,1.2)
 def expecto_patronum():
     floresta(); cor=(.50,.76,1); t=conjura('conj',BR,pi-.22,cor,5); m=vol(6,(.8,.92,1),((.20,.48,1),(.72,.90,1)),15,7,6,(.30,.72),dist=1.6); n=m.node_tree.nodes
-    import patrono,os; b=os.environ.get('PATRONO','cervo'); alvo=Vector((.58,1.02,1.34))
+    import patrono,os; b=os.environ.get('PATRONO','cervo'); alvo=Vector((.56,2.0,1.10)) if b in('cervo','corca','cavalo','cabra','javali') else Vector((.60,1.35,1.28))
     if hasattr(patrono.cria,'c'): del patrono.cria.c
-    patrono.ATUAL=(b,tuple(alvo),patrono.cria(b,tuple(alvo)))
-    nuvem(tuple(alvo+Vector((-.05,.10,-.10))),(.75,.32,.52),vol(.22,(.8,.9,1),((.08,.28,1),(.4,.72,1)),.22,2.2,8,(.46,.76),dist=3.2)); nuvem((.45,1.3,.62),(.85,.45,.20),vol(.5,(.8,.9,1),((.10,.30,1),(.5,.8,1)),.35,1.8,7,(.44,.74),dist=2.6)); fim_=alvo+Vector((-.36,-.02,-.04)); v_=fim_-Vector(t); nuvem(tuple(Vector(t).lerp(fim_,.55)),(v_.length*.62,.05,.055),vol(.3,(.9,.95,1),((.12,.38,1),(.6,.86,1)),5,3.2,8,(.42,.74),dist=2.4),tuple(v_.to_track_quat('X','Z').to_euler())); LZ=[area(tuple(alvo+Vector((.7,-.55,1.35))),tuple(alvo),(.90,.96,1),9,.22),area(tuple(alvo+Vector((-.7,1.1,1.0))),tuple(alvo),(.72,.88,1),24,.36)]; [setattr(l,'visible_volume_scatter',False) for l in LZ if l]; brasas(tuple(alvo),(.6,.35,.42),110,(.6,.82,1),9,(.0005,.0012),(0,-.3,.6),.012); [setattr(l.data,'energy',l.data.energy*.55) for l in bpy.context.scene.objects if l.type=='LIGHT' and l.data.type in('AREA','SUN') and l.location.y>1.6]; quadro((.50,1.10,1.34),1.31,54); K_=bpy.context.scene.camera; K_.location.x+=.09
+    patrono.ATUAL=(b,tuple(alvo),None)
+    for p_,e_ in(((.05,-.1,.25),42),((-.60,-.35,.05),26),((.2,.0,-.6),22)): l_=point(tuple(alvo+Vector(p_)),(.45,.72,1),e_,.45); l_=bpy.context.object if l_ is None else l_; l_['pat']=1
+    [setattr(l.data,'energy',l.data.energy*.55) for l in bpy.context.scene.objects if l.type=='LIGHT' and l.data.type in('AREA','SUN') and l.location.y>1.6]; quadro((.50,1.10,1.34),1.31,54); K_=bpy.context.scene.camera; K_.location.x+=.09
 def aguamenti():
     salao(); cor=(.45,.72,1); t=conjura('conja',BR,pi-.22,cor,5); ag=agua_mat()
     wo=pbr((.20,.095,.04),.5,0,'wood',1.6,.6); fe=pbr((.12,.11,.11),.4,.9); y0=.95; x0=.42; lathe([(.0,.02),(.20,.02),(.245,.40),(.262,.40),(.215,0),(0,0)],wo,(x0,y0,.50),40); [lathe([(.212+.045*z,z*.4),(.222+.045*z,z*.4),(.224+.045*z,z*.4+.03),(.214+.045*z,z*.4+.03)],fe,(x0,y0,.50),40) for z in(.15,.75)]; box((x0,y0,.25),(.62,.5,.50),pbr((.25,.22,.21),.82,0,'rock',4,.6),bev=.02)

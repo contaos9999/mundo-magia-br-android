@@ -470,16 +470,13 @@ def protego(O,J,h):
     def f(t): u=h.mola(h.VOA-.1,.45,t); vis(d,u>.03); por(d,J,em(c,S(max(.05,u)*(1+.05*math.exp(-((t-h.BATE)/.12)**2)))))
     return [f]
 def expecto_patronum(O,J,h):
-    "o animal salta da ponta da varinha ainda pequeno, corre uma volta inteira no ar, sempre virado para onde vai, e para diante de quem o chamou"
-    import patrono; b,c,(obs,M1)=patrono.ATUAL; c=Vector(c); ALTO=.22
-    def cam(u):
-        "volta completa: sai da varinha para a direita, passa ao fundo e chega de frente para a direita"
-        a=2*pi*u; k=1-h.sm(0,.45,u); p=c+Vector((.50*sin(a),.95*(1-cos(a)),ALTO*sin(u*pi)**2)); return p+(h.tip-c)*k
+    "aqui so a floresta, o bruxo e a luz que o Patrono joga em volta; o animal nasce da nevoa em nevoa.py"
+    import json,os; L_=[o for o in O if o.get('pat')]; e0=[o.data.energy for o in L_]; cam=bpy.context.scene.camera; CAM={}
     def f(t):
-        x=max(0,min(1,(t-h.VOA)/2.45)); u=.6*x*(1.75-.75*x)+.4*h.sm(0,1,x) if x<1 else 1; r=solta(h,t); vis(list(obs.values()),x>.012); _,M=patrono.cria(b,tuple(c),t*2.2*r+h.FIM*2.2*(1-r),t*(9 if b in('cavalo','lebre','raposa','terrier','doninha','javali') else 5.5),r,obs)
-        d=cam(min(1,u+.004))-cam(max(0,u-.004)); w=h.sm(1,.86,u) if u>.86 else 1.; rz=math.atan2(d.y,d.x); rz=rz if u<.5 or rz<0 else rz-2*pi; rz=rz if u>.5 else rz; lado=.30*sin(pi*min(1,u))*w; s_=.04+.96*h.sm(0,.92,u)**.9
-        p=cam(u)+Vector((0,0,.03*sin(t*4)*r*(1 if u<1 else .5))); G=T(p-c)@em(c,E(0,0,rz)@E(-lado,-math.atan2(d.z,max(.01,math.hypot(d.x,d.y)))*.7*w,0)@S(s_))
-        for o in obs.values(): o.matrix_world=G@o.matrix_world
+        g=.10*h.sm(h.VOA,h.VOA+.3,t)+.55*h.sm(1.1,1.9,t)+.45*h.sm(1.9,3.0,t); g*=1+.06*sin(t*5.1)+.04*sin(t*8.7)
+        for o,e in zip(L_,e0): o.data.energy=e*g
+        bpy.context.view_layer.update(); M=cam.matrix_world.inverted(); CAM['%.4f'%t]=dict(M=[list(l) for l in M],tip=list(h.ponta(t))); d=os.environ.get('CAMS')
+        if d: s=bpy.context.scene; json.dump(dict(lente=cam.data.lens,sensor=cam.data.sensor_width,sx=cam.data.shift_x,sy=cam.data.shift_y,q=CAM),open(f'{d}/{os.getpid()}.json','w'))
     return [f]
 def morsmorde(O,J,h):
     m=next(x for x in bpy.data.materials if x.name.startswith('cv')); n=[q for q in m.node_tree.nodes if q.type=='MATH' and abs(q.inputs[1].default_value-3.2)<.01 and not q.inputs[1].is_linked][0]; sn=[o for o in O if o.type=='CURVE' and o.data.materials and o.data.materials[0]==m]; cv=[o for o in O if o.type=='MESH' and h.t_(o)=='coisa' and ctr(o,J).y>4.5]; c=Vector((.78,6.8,5.95)); cab=[o for o in O if o.get('cab')]; sn=[o for o in sn if not o.get('cab')]
