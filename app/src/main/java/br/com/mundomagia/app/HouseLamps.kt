@@ -175,7 +175,7 @@ internal fun HouseLampsPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: P
     }
 
     val home = house
-    androidx.activity.compose.BackHandler(offered.isNotEmpty() || adding && home != null) { if (!busy) { if (offered.isEmpty()) adding = false; clear() } }
+    StepBack(offered.isNotEmpty() || adding && home != null) { if (!busy) { if (offered.isEmpty()) adding = false; clear() } }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         if (home != null && !adding) {
             AccessibleSectionTitle("As luzes da casa", large = false)

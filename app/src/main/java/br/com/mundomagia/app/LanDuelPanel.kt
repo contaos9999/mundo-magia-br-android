@@ -265,9 +265,10 @@ internal suspend fun watchLan(inUse:()->Boolean,available:()->Boolean,lost:()->U
     }
     if(link!=null||state==null&&page==LanPage.CODE)KeepScreenOn()
     var leaving by remember(link){mutableStateOf(false)}
-    BackHandler(link!=null||state!=null||page!=LanPage.WHO){
-        if(link!=null&&state!=null)leaving=true
-        else if(link!=null||state!=null){clear();status=""}
+    val playing=link!=null&&state!=null&&state?.outcome==null
+    BackHandler(playing){leaving=true}
+    StepBack(!playing&&(link!=null||state!=null||page!=LanPage.WHO)){
+        if(link!=null||state!=null){clear();status=""}
         else if(!busy){entered="";writing=false;page=if(page==LanPage.CODE)LanPage.WAY else LanPage.WHO}
     }
     if(leaving)LeaveDuelQuestion({leaving=false}){clear();status="Duelo encerrado."}

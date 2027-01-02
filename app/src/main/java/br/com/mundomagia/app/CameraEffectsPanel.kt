@@ -94,7 +94,7 @@ private fun DrawScope.heldPhone(move:Float,phase:Float){
     var choice by rememberSaveable{mutableStateOf<String?>(null)}
     val effect=LocalVisualEffect.entries.firstOrNull{it.name==choice}
     val wide=Modifier.fillMaxWidth().heightIn(min=56.dp)
-    androidx.activity.compose.BackHandler(choice!=null){requestedContext=null;message="";choice=null}
+    StepBack(choice!=null){requestedContext=null;message="";choice=null}
     if(opened)KeepScreenOn()
     if(choice==null){
         AccessibleSectionTitle("Qual magia você quer ver?",large=false)

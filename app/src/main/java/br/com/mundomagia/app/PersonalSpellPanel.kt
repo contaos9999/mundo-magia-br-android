@@ -53,7 +53,7 @@ import java.util.UUID
         if(busy)return
         onStopAll();cancel();editing=null;name="";step=0;page=next
     }
-    androidx.activity.compose.BackHandler(page!="menu"){
+    StepBack(page!="menu"){
         if(busy)Unit
         else if(practice!=null)cancel()
         else if((page=="create"||page=="edit")&&step>0)step--

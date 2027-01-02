@@ -134,7 +134,9 @@ import kotlinx.coroutines.flow.first
     fun leave(){game?.stop();handoff?.stop();mediaCursor?.cancel();mediaCursor=null;mediaCue=null;game=null;state=null;session=null;gameContext=null;handoff=null;acceptedTurn=null;cues=emptyList()}
     if(game!=null&&state?.outcome==null)KeepScreenOn()
     var leaving by remember(game){mutableStateOf(false)}
-    BackHandler(game!=null||arena){if(game==null)onLeaveArena() else if(state?.outcome==null)leaving=true else if(!saving)leave()}
+    val playing=game!=null&&state?.outcome==null
+    BackHandler(playing){leaving=true}
+    StepBack(!playing&&(game!=null||arena)){if(game==null)onLeaveArena() else if(!saving)leave()}
     if(leaving&&state?.outcome==null)LeaveDuelQuestion({leaving=false}){leave();message="Duelo encerrado"}
     if(state?.outcome!=null&&!saving)Button(onClick={leave();message=""},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Duelar de novo")}
     else if(game!=null)OutlinedButton(enabled=!saving,onClick={leave();message="Duelo encerrado"},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=MMBRControlShape,colors=mmbrSecondaryColors()){Text("Encerrar duelo")}

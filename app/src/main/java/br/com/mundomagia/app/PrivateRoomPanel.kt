@@ -80,7 +80,7 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         if(state?.outcome!=null){active.set(false);expired=true} else {clear();status="O tempo da sala acabou."}
     }}
     val wide=Modifier.fillMaxWidth().heightIn(min=56.dp)
-    BackHandler(room==null&&joining!=null){if(!busy){clear();joining=null;details=false}}
+    StepBack(room==null&&joining!=null){if(!busy){clear();joining=null;details=false}}
     if(room==null&&joining==null){
         AccessibleSectionTitle("Criar ou entrar?",large=false)
         MagicGuidance("Para amigos de longe.",details="Usa o servidor próprio da família, com convite único e sessão de cinco minutos. Com chave da liga, a partida vale pontos no servidor.")
@@ -225,7 +225,8 @@ internal class RoomServerStore(context:Context,name:String="private_room_server"
         }
         if(state?.outcome==null)KeepScreenOn()
         var leaving by remember(current){mutableStateOf(false)}
-        BackHandler{if(state?.outcome==null)leaving=true else leave()}
+        BackHandler(state?.outcome==null){leaving=true}
+        StepBack(state?.outcome!=null){leave()}
         if(leaving&&state?.outcome==null)LeaveDuelQuestion({leaving=false}){leaving=false;leave()}
         OutlinedButton(enabled=!busy,onClick={leave()}, shape = MMBRControlShape, colors = mmbrSecondaryColors()){Text("Encerrar sala")}
     }

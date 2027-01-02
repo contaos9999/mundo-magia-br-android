@@ -281,6 +281,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                 returnToDuels = today.kind == MissionKind.DUEL
             }
             BackHandler(enabled = section != null) { goBack() }
+            val pageExit = remember { PageExit() }
+            SideEffect { pageExit.leave = { goBack() } }
             if(!gatePassed && section == null) {
                 MaterialTheme(colorScheme = essentialColorScheme(), typography = essentialTypography()) {
                     CastleArrival(featurePolicy().motion, onGate = { castleEffect(CastleEffect.GATE) }) {
@@ -358,7 +360,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.weight(1f)) {
-                                OutlinedButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
+                                OutlinedButton(onClick = { pageExit.press(onBackPressedDispatcher::onBackPressed) }) {
                                     Text(when { current == MagicSection.ADVENTURE_SCENES -> "Voltar à aventura"; returnToBook -> "Voltar ao livro"; returnToDuels -> "Voltar aos duelos"; featureId != null && current == MagicSection.SCHOOL && restorationNavDestination == null -> "Voltar ao salão"; featureId != null -> "Voltar ao menu"; current == MagicSection.SCHOOL && restorationNavDestination == SchoolDestination.BOOK -> "Voltar à biblioteca"; current in towerSections -> "Voltar aos ajustes"; else -> "Voltar ao castelo" })
                                 }
                             }
@@ -380,7 +382,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
                             MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f).pageArrival(Triple(current, restorationNavDestination, featureId), featurePolicy().motion)) {
-                            CompositionLocalProvider(LocalPageScroll provides pageScroll) { Column(
+                            CompositionLocalProvider(LocalPageScroll provides pageScroll, LocalPageExit provides pageExit) { Column(
                                 Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {

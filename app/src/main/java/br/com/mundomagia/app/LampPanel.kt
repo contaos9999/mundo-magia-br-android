@@ -29,7 +29,7 @@ internal fun LampPanel(access: NativeHomeLightAccess?, stopEpoch: Int, onStopAll
     val lamp = Lamp.entries.firstOrNull { it.name == chosen }
     fun otherLamp() { onStopAll(); chosen = if (lamp in listOf(Lamp.HUE, Lamp.CONTROLLER, Lamp.PHONE)) Lamp.OTHER.name else null }
     // Before the pages of each lamp, so that their own steps come back first.
-    androidx.activity.compose.BackHandler(lamp != null) { otherLamp() }
+    StepBack(lamp != null) { otherLamp() }
     val profile = authority.securityContext().profileId
     val context = LocalContext.current
     // A house already joined comes first: its lamps are one tap away.

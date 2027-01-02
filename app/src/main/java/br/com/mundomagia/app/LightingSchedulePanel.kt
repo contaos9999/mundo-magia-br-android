@@ -68,7 +68,7 @@ import kotlinx.coroutines.*
             }
         }
     }
-    androidx.activity.compose.BackHandler(page>1){if(!busy)page--}
+    StepBack(page>1){if(!busy)page--}
     ask?.let{s->MagicConfirmDialog(onDismissRequest={ask=null},title={Text("Um adulto confirma")},text={Text("Cena "+s.name+" ("+s.steps.single().resource+": "+(if(s.steps.single().on)"ligar" else "desligar")+") às "+hour+" no fuso "+s.window.zone+". Dias: "+days.sorted().joinToString{labels[it-1]}+". Substitui programação anterior. Até sete dias; nenhuma ação crítica.")},confirmButton={Button(onClick={
         ask=null
         val minute=runCatching{require(hour.matches(Regex("[0-9]{2}:[0-9]{2}")));val v=hour.split(":").map{it.toInt()};require(v[0] in 0..23&&v[1] in 0..59);v[0]*60+v[1]}.getOrNull()

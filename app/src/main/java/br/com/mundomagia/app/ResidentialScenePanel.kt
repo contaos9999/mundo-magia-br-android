@@ -425,7 +425,7 @@ internal object ResidentialSceneStorage {
             }
         }
     }
-    androidx.activity.compose.BackHandler(page>0){if(!busy){if(page>1)page-- else{onStopAll();pending=null;page=0}}}
+    StepBack(page>0){if(!busy){if(page>1)page-- else{onStopAll();pending=null;page=0}}}
     removing?.let{old->MagicConfirmDialog(onDismissRequest={removing=null},title={Text("Tem certeza?")},
         text={Text("A cena "+old.name+" será apagada e não dá para desfazer.")},
         confirmButton={TextButton(onClick={removing=null;save(saved.orEmpty().filterNot{it==old},"Cena apagada. Se havia um horário marcado, ele foi cancelado.")}){Text("Sim, apagar")}},

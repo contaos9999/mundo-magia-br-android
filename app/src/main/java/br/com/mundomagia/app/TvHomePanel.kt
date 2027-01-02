@@ -63,7 +63,7 @@ internal fun TvHomePanel(stopEpoch: Int, onStopAll: () -> Unit, authority: Prote
 
     val busy = working != null
     val one = meeting
-    androidx.activity.compose.BackHandler(one != null) { if (busy) { onStopAll(); cancel() }; meeting = null; status = "" }
+    StepBack(one != null) { if (busy) { onStopAll(); cancel() }; meeting = null; status = "" }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         if (one != null) TvMeetingPage(one, busy, waiting != null, code, { code = it }, { waiting?.complete(code) }, { meet(one) }) { meeting = null; status = "" }
         else {
