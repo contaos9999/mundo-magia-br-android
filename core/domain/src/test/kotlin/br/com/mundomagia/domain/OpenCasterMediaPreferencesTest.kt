@@ -58,6 +58,23 @@ class OpenCasterMediaPreferencesTest {
         }
         assertFails { store.save("", fixed(stag)) }
     }
+    @Test fun theChosenAnimalIsKeptAndOlderFilesStillOpen() = temp { root ->
+        val store = OpenCasterMediaPreferences(root)
+        for (animal in PatronusAnimal.entries) {
+            assertTrue(store.save("ana", fixed(stag).copy(animal = animal)))
+            assertEquals(animal, OpenCasterMediaPreferences(root).read("ana").animal)
+            assertEquals("expecto_patronum_${animal.id}", PatronusAnimal.artwork("expecto_patronum", animal))
+        }
+        val target = root.listFiles()!!.single()
+        target.writeText("2\n1\nNONE\n-\n1\n")
+        assertEquals(OpenCasterMediaPreferences.Value(mishapVideos = true), store.read("ana"))
+        for (bad in listOf("3\n1\nNONE\n-\n1\n", "3\n1\nNONE\n-\n1\ndragao\n", "2\n1\nNONE\n-\n1\ncervo\n")) {
+            target.writeText(bad)
+            assertEquals(OpenCasterMediaPreferences.Value(spellVideos = false), store.read("ana"))
+        }
+        assertEquals("expecto_patronum_cervo", PatronusAnimal.artwork("expecto_patronum", null))
+        assertEquals("lumos", PatronusAnimal.artwork("lumos", PatronusAnimal.SWAN))
+    }
     @Test fun aSymlinkCannotRedirectAProfileReadOrWrite() = temp { root ->
         val store = OpenCasterMediaPreferences(root)
         assertTrue(store.save("ana", fixed(stag)))

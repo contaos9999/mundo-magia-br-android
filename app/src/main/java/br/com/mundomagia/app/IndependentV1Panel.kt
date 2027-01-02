@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
@@ -52,6 +54,24 @@ import java.util.UUID
     val practiceStatusNotice=remember(active?.id){NoticeState("Carregando preferências do perfil.") };var practiceStatus by practiceStatusNotice
     var savingPractice by remember(active?.id){mutableStateOf(false)}
     val preferenceProfile=active?.id
+    val patronusStore=remember(context){ExperienceMediaPreferences(context)}
+    var patronus by remember(active?.id){mutableStateOf<OpenCasterMediaPreferences.Value?>(null)}
+    var savingPatronus by remember(active?.id){mutableStateOf(false)}
+    LaunchedEffect(preferenceProfile){patronus=preferenceProfile?.let{id->withContext(Dispatchers.IO){patronusStore.read(id)}}}
+    fun choosePatronus(animal:PatronusAnimal){
+        val profile=active?.id?:return
+        if(savingPatronus||patronus==null||patronus?.animal==animal)return
+        savingPatronus=true;onProfileChange();val security=authority.securityContext()
+        fun allowed()=security.profileId==profile&&authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY
+        scope.launch{
+            try{
+                // Read again: the video settings of the same profile may have changed on another screen.
+                val next=withContext(Dispatchers.IO){patronusStore.read(profile).copy(animal=animal).takeIf{patronusStore.save(profile,it,::allowed)}}
+                if(active?.id==profile)if(next!=null){patronus=next;status="Seu Patrono agora é: "+animal.title}else status="O Patrono não foi salvo. Tente de novo."
+            }catch(e:CancellationException){throw e}catch(_:Exception){status="O Patrono não foi salvo. Tente de novo."}
+            finally{savingPatronus=false}
+        }
+    }
     LaunchedEffect(preferenceProfile,stopEpoch){
         // A revocation can interrupt the initial Room read. Retry a missing
         // value with the fresh generation; do not reset a loaded preference.
@@ -96,6 +116,7 @@ import java.util.UUID
 
     fun display(id: String) = featureId == null || featureId == id
 
+    CompositionLocalProvider(LocalPatronus provides patronus?.animal) {
     MagicRoomSurface(
         arrivalRequested = ready && active == null &&
             (destination == SchoolDestination.TRAINING || destination == SchoolDestination.ADVENTURES),
@@ -118,7 +139,9 @@ import java.util.UUID
             active?.let{current->Button(modifier=Modifier.weight(1f).heightIn(min=48.dp),enabled=ready&&!busy,onClick={draftHouse=null;editing=current.id}){Text("Mudar meu perfil",textAlign=TextAlign.Center)}}
             OutlinedButton(modifier=Modifier.weight(1f).heightIn(min=48.dp),enabled=ready&&!busy,onClick={draftHouse=null;editing="new"}){Text("Novo perfil",textAlign=TextAlign.Center)}
         }
-        active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney) }
+        active?.let { current -> PlayerJourneySummary(db,current.id,attempts,successes,favorites.size,onResumeJourney)
+            if(showProfile)PatronusPicker(patronus?.animal,ready&&!busy&&!savingPatronus&&patronus!=null,::choosePatronus)
+        }
     }
     if(creating||changing!=null)key(changing?.id?:"new"){ProfileEditor(changing,ready&&!busy,
         onHouse={chosen->draftHouse=chosen;speech.playHouseSelection(authority.securityContext())},
@@ -303,6 +326,7 @@ import java.util.UUID
         }
         }
         }
+    }
     }
     }
     }

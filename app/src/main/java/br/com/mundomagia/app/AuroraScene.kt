@@ -1,5 +1,8 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -13,11 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -62,8 +63,10 @@ internal fun AuroraScene(progress: CompanionProgress) {
             drawRect(Color(0x66060A20))
         }
         val ledge = size.height * .90f
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF7A4B26), Color(0xFF2A160A)), ledge - 6.dp.toPx(), size.height), Offset(0f, ledge - 6.dp.toPx()), Size(size.width, size.height))
-        drawRect(Color(0x66FFD9A0), Offset(0f, ledge - 6.dp.toPx()), Size(size.width, 1.5.dp.toPx()))
+        ObjectArt.picture(R.drawable.shelf_plank)?.let { plank ->
+            val top = ledge - 8.dp.toPx()
+            drawImage(plank, dstOffset = IntOffset(0, top.roundToInt()), dstSize = IntSize(size.width.roundToInt(), (size.height - top).roundToInt()))
+        }
         val heart = Offset(size.width / 2f, size.height * .52f)
         drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = .34f), Color.Transparent), heart, size.height * .6f), size.height * .6f, heart)
         auroraBird(art, Offset(size.width / 2f, ledge + 5.dp.toPx()), size.height * .74f, phase.value, joy.value, !motion && touches % 2 == 1)
@@ -101,10 +104,7 @@ internal fun MedalShelf(progress: CompanionProgress, medals: List<LocalMedal> = 
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                 }
-                Canvas(Modifier.fillMaxWidth().height(14.dp).clearAndSetSemantics { }) {
-                    drawRect(Color(0xFF8A5A33), size = Size(size.width, size.height * .6f))
-                    drawRect(Color(0xFF4A2F1B), Offset(0f, size.height * .6f), Size(size.width, size.height * .4f))
-                }
+                Image(painterResource(R.drawable.shelf_plank), null, Modifier.fillMaxWidth().height(18.dp), contentScale = ContentScale.FillBounds)
                 open?.takeIf { it in row }?.let { m ->
                     GestureHint((if (m in progress.medals) "Conquistada! " else if (m in progress.archivedMedals) "Conquistada em um duelo antigo. " else "Como ganhar: ") + m.description)
                 }

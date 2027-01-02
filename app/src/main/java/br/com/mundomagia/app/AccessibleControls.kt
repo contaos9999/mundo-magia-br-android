@@ -1,6 +1,7 @@
 package br.com.mundomagia.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -18,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -45,16 +45,7 @@ import androidx.compose.ui.unit.Dp
         onClick=onStop,
         modifier=Modifier.size(48.dp).semantics{contentDescription="Parada de emergência"}
     ){
-        Canvas(Modifier.size(28.dp)){
-            val diameter=size.minDimension
-            drawCircle(Color(0xFFD43D48),radius=diameter/2f)
-            val side=diameter*.38f
-            drawRect(
-                color=Color.White,
-                topLeft=Offset(center.x-side/2f,center.y-side/2f),
-                size=Size(side,side)
-            )
-        }
+        Image(painterResource(R.drawable.obj_stop),null,Modifier.size(44.dp))
     }
 }
 

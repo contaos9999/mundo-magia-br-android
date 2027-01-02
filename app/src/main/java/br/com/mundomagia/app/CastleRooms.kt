@@ -1,5 +1,6 @@
 package br.com.mundomagia.app
 
+import androidx.compose.ui.res.painterResource
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -31,9 +32,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -68,7 +68,7 @@ internal data class CastleDoor(
 
 
 internal val castleDoors = listOf(
-    CastleDoor("VISUAL", "Efeitos", "Magias que você vê e a câmera mágica", R.drawable.obj_e_light, Offset(.50f, .265f), Offset(.505f, .305f)),
+    CastleDoor("VISUAL", "Efeitos", "Magias que você vê e a câmera mágica", R.drawable.obj_lantern, Offset(.50f, .265f), Offset(.505f, .305f)),
     CastleDoor("ADVENTURES", "Aventuras", "Escola, minijogos e missões", R.drawable.obj_map, Offset(.25f, .35f), Offset(.31f, .437f)),
     CastleDoor("HOME", "Casa encantada", "As lâmpadas e as cenas da sua casa", R.drawable.obj_house, Offset(.73f, .37f), Offset(.675f, .434f)),
     CastleDoor("BOOK", "Livro de feitiços", "Todos os feitiços para aprender", R.drawable.obj_openbook, Offset(.28f, .50f), Offset(.265f, .55f)),
@@ -222,18 +222,11 @@ internal fun DrawScope.castleLife(phase: Float) {
     mist(frame, phase, .70f, Color(0xFFB9A3D8))
     // Now and then an owl crosses the sky.
     val flight = (phase * 2f % 1f) / .42f
-    if (flight in 0f..1f) owl(frame.at(Offset(-.08f + 1.16f * flight, .20f - .07f * sin(flight * PI.toFloat()))), frame.width * .030f, sin(flight * TURN * 13f))
-}
-
-private fun DrawScope.owl(at: Offset, half: Float, beat: Float) {
-    val path = Path().apply {
-        moveTo(at.x - half, at.y - half * .55f * beat)
-        quadraticTo(at.x - half * .45f, at.y - half * .35f * beat - half * .12f, at.x, at.y)
-        quadraticTo(at.x + half * .45f, at.y - half * .35f * beat - half * .12f, at.x + half, at.y - half * .55f * beat)
-        quadraticTo(at.x + half * .4f, at.y + half * .12f, at.x, at.y + half * .32f)
-        quadraticTo(at.x - half * .4f, at.y + half * .12f, at.x - half, at.y - half * .55f * beat)
+    if (flight in 0f..1f) {
+        val at = frame.at(Offset(-.08f + 1.16f * flight, .20f - .07f * sin(flight * PI.toFloat()) + .006f * sin(flight * TURN * 4f)))
+        // Her picture is wider than tall: four parts by three.
+        withTransform({ scale(4f / 3f, 1f, at) }) { objectArt(R.drawable.aurora_flying, at, frame.width * .11f, turn = 5f * sin(flight * TURN * 2f)) }
     }
-    drawPath(path, Color(0xFF141329))
 }
 
 internal fun DrawScope.hallLife(phase: Float) {
@@ -427,15 +420,7 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
             .semantics { contentDescription = "Trilha sonora" },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(28.dp)) {
-            val live = on && allowed
-            val color = if (live) CastleGold else Color(0xFF9AA3BF)
-            scale(size.minDimension / 24f, Offset.Zero) {
-                val line = Stroke(1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-                drawPath(PathParser().parsePathString("M4 9h4l5-4v14l-5-4H4z").toPath(), color, style = line)
-                drawPath(PathParser().parsePathString(if (live) "M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11" else "M17 9.500l5 5M22 9.500l-5 5").toPath(), color, style = line)
-            }
-        }
+        Image(painterResource(if (on && allowed) R.drawable.obj_horn else R.drawable.obj_horn_off), null, Modifier.size(44.dp))
     }
 }
 
@@ -451,7 +436,7 @@ private val signShadow = Shadow(Color.Black, Offset(0f, 2f), 14f)
             val margin = with(density) { 6.dp.toPx() }
             Canvas(Modifier.matchParentSize()) {
                 drawRect(Brush.verticalGradient(0f to CastleNight.copy(alpha = .55f), .18f to Color.Transparent, .78f to Color.Transparent, 1f to CastleNight.copy(alpha = .75f)))
-                for (door in castleDoors) drawLine(CastleGold.copy(alpha = .55f), frame.at(door.sign), frame.at(door.door), 1.dp.toPx())
+                for (door in castleDoors) metalRod(listOf(frame.at(door.sign), frame.at(door.door)), 1.2.dp.toPx(), CastleGold)
             }
             for (door in castleDoors) CastlePill(door, false, Modifier.layout { measurable, constraints ->
                 val placed = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))

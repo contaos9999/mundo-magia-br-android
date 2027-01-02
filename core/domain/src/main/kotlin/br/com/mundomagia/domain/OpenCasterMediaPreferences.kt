@@ -16,6 +16,8 @@ class OpenCasterMediaPreferences(private val root: File) {
         val patronusMode: PatronusMode = PatronusMode.NONE,
         val patronusKey: String? = null,
         val mishapVideos: Boolean = false,
+        /** The animal this profile chose for the app's own Patronus; null while it has not chosen. */
+        val animal: PatronusAnimal? = null,
     ) {
         init { require(if (patronusMode == PatronusMode.FIXED) patronusKey?.matches(HEX) == true else patronusKey == null) }
     }
@@ -34,10 +36,10 @@ class OpenCasterMediaPreferences(private val root: File) {
             require(rows[1] in setOf("0", "1"))
             val mishaps = when {
                 rows.size == 4 && rows[0] == "1" -> false
-                rows.size == 5 && rows[0] == "2" && rows[4] in setOf("0", "1") -> rows[4] == "1"
+                (rows.size == 5 && rows[0] == "2" || rows.size == 6 && rows[0] == "3") && rows[4] in setOf("0", "1") -> rows[4] == "1"
                 else -> error("Unsupported preference format")
             }
-        Value(rows[1] == "1", PatronusMode.valueOf(rows[2]), rows[3].takeUnless { it == "-" }, mishaps)
+        Value(rows[1] == "1", PatronusMode.valueOf(rows[2]), rows[3].takeUnless { it == "-" }, mishaps, rows.getOrNull(5)?.let(PatronusAnimal::byId))
     }
 
     /** Caller still owns session policy; a stale caller may not commit its pending preference. */
@@ -50,7 +52,7 @@ class OpenCasterMediaPreferences(private val root: File) {
         require(!Files.exists(target.toPath(), NOFOLLOW_LINKS) || Files.isRegularFile(target.toPath(), NOFOLLOW_LINKS))
         val temp = Files.createTempFile(root.toPath(), ".profile-", ".tmp")
         try {
-            val text = "2\n${if (value.spellVideos) 1 else 0}\n${value.patronusMode.name}\n${value.patronusKey ?: "-"}\n${if (value.mishapVideos) 1 else 0}\n"
+            val text = "${if (value.animal == null) 2 else 3}\n${if (value.spellVideos) 1 else 0}\n${value.patronusMode.name}\n${value.patronusKey ?: "-"}\n${if (value.mishapVideos) 1 else 0}\n" + value.animal?.let { it.id + "\n" }.orEmpty()
             FileOutputStream(temp.toFile()).use { stream ->
                 stream.write(text.toByteArray(Charsets.UTF_8))
                 stream.fd.sync()

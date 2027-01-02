@@ -34,8 +34,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 private val Night = Color(0xFF12080A)
 private val Shine = Color(0xFFFFFBEA)
@@ -145,33 +143,13 @@ internal fun DrawScope.runningLight(line: List<Offset>, fraction: Float, radius:
 }
 
 /**
- * A star of cut metal: every face takes the light its own way. A very small one is only an ember,
- * a point of warm light, because faces would not be seen at that size.
+ * A star of real metal, the same piece of the medals. A very small one is only an ember, a point of warm light,
+ * because its faces would not be seen at that size.
  */
 internal fun DrawScope.star(center: Offset, radius: Float, color: Color = Color(0xFFFFD27E)) {
     if (radius <= 0f || color.alpha <= 0f) return
     if (radius < 7.dp.toPx()) return ember(center, radius, color)
-    val metal = color.copy(alpha = 1f)
-    val corners = List(10) { i ->
-        val r = if (i % 2 == 0) radius else radius * .45f
-        val angle = PI.toFloat() * (i / 5f - .5f)
-        center + Offset(cos(angle), sin(angle)) * r
-    }
-    solid(color.alpha) {
-        translate(radius * .08f, radius * .14f) {
-            drawPath(Path().apply { corners.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }, Color.Black.copy(alpha = .35f))
-        }
-        corners.forEachIndexed { i, from ->
-            val to = corners[(i + 1) % corners.size]
-            val out = (from + to) / 2f - center
-            val edge = to - from
-            // The face looks away from the heart of the star, across its own outer edge.
-            val normal = Offset(edge.y, -edge.x).let { if (it.x * out.x + it.y * out.y < 0f) -it else it }
-            val light = ((-normal.x * .62f - normal.y * .78f) / normal.getDistance() + 1f) / 2f
-            val face = if (light < .5f) lerp(lerp(Color(0xFF3A1E08), metal, .42f), metal, light * 2f) else lerp(metal, Shine, (light - .5f) * 1.5f)
-            drawPath(Path().apply { moveTo(center.x, center.y); lineTo(from.x, from.y); lineTo(to.x, to.y); close() }, face)
-        }
-    }
+    objectArt(R.drawable.obj_star_gold, center, radius * 2f, alpha = color.alpha)
 }
 
 /** A point of warm light with a soft halo. */

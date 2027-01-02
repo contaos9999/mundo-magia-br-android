@@ -1,10 +1,13 @@
 package br.com.mundomagia.app
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -51,7 +54,7 @@ internal fun RestorationHomeCards(
 
 private data class RestorationNavItem(
     val label: String,
-    val icon: String,
+    @DrawableRes val icon: Int,
     val active: Boolean,
     val action: () -> Unit,
 )
@@ -70,26 +73,26 @@ internal fun RestorationNavigation(
     val items = listOf(
         RestorationNavItem(
             "Livro de feitiços",
-            "spell_book",
+            R.drawable.obj_openbook,
             selected == "Perfis, livro e escola" &&
                 selectedDestination == SchoolDestination.BOOK,
             onBook,
         ),
         RestorationNavItem(
             "Duelos",
-            "multiplayer",
+            R.drawable.obj_wands,
             selected == "Multiplayer",
             onMultiplayer,
         ),
         RestorationNavItem(
             "Varinha",
-            "devices",
+            R.drawable.obj_d_wand,
             selected == "Varinha e caixa",
             onDevices,
         ),
         RestorationNavItem(
             "Perfil",
-            "profile",
+            R.drawable.obj_pupil,
             selected == "Perfis, livro e escola" &&
                 selectedDestination == null,
             onProfile,
@@ -113,16 +116,10 @@ internal fun RestorationNavigation(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { item ->
-
-            val painter = restorationNavigationPainter(
-                item.icon,
-                item.active,
-            )
-
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 68.dp)
                     .clip(shape)
                     .then(
                         if (item.active)
@@ -146,20 +143,13 @@ internal fun RestorationNavigation(
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                if (painter != null) {
-
+                Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
-                        painter = painter,
+                        painter = painterResource(item.icon),
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.sizeIn(
-                            maxWidth = 26.dp,
-                            maxHeight = 24.dp,
-                        ),
+                        modifier = Modifier.size(38.dp).alpha(if (item.active) 1f else .72f),
                     )
-
-                } else {
-
                     // Four labels share the width: beyond this size the words would be cut. The screen reader always has the whole name.
                     val density = androidx.compose.ui.platform.LocalDensity.current
                     androidx.compose.runtime.CompositionLocalProvider(
@@ -173,7 +163,7 @@ internal fun RestorationNavigation(
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             color = if (item.active)
                                 Color.White
-                            else Color.White.copy(alpha = .5f),
+                            else Color.White.copy(alpha = .8f),
                         )
                     }
                 }

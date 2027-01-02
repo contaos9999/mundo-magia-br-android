@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.edit
 import br.com.mundomagia.domain.AudioSafetyPolicy
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The soundtrack of each place. A build may carry its own [track] in assets/private_music; without it the places of
@@ -42,6 +44,10 @@ internal enum class CastleEffect(val raw: Int, val level: Float) {
 /**
  * The soundtrack obeys the general sound preference and the volume limit, never starts over music of another app,
  * goes down under any narration or spell, pauses for a call and ends when the app leaves the screen.
+ *
+ * Opening and closing a sound waits for the media service of the phone, which can take seconds on a slow device.
+ * That wait belongs to [files], never to the thread that draws the screen. Each request has its own [Turn]: a
+ * sound that gets ready after the person has moved on is closed without being heard.
  */
 internal class CastleSound(context: Context, private val ceilingPercent: () -> Int) {
     private val app = context.applicationContext
@@ -49,13 +55,19 @@ internal class CastleSound(context: Context, private val ceilingPercent: () -> I
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
     private val main = Handler(Looper.getMainLooper())
+    private class Turn
+    @Volatile private var loopTurn: Turn? = null
+    @Volatile private var effectTurn: Turn? = null
     private var loop: MediaPlayer? = null
     private var effect: MediaPlayer? = null
+    private var held = false
+    /** Our own sounds not yet closed, even the ones on their way out: the phone still lists them as playing. */
+    private val alive = AtomicInteger()
     private var focus: AudioFocusRequest? = null
     private var volume = 0f
     private var presence = CastlePresence.FRONT
     private var ducked = false
-    /** Coming back to a place continues its music instead of starting it over. */
+    /** Coming back to a place continues its music instead of starting it over. Only [files] reads and writes it. */
     private val positions = mutableMapOf<String, Int>()
     var playing: CastleAmbience? = null
         private set
@@ -66,35 +78,46 @@ internal class CastleSound(context: Context, private val ceilingPercent: () -> I
     /** The same music goes on without a break when the next place shares it. Null is silence. */
     fun ambience(next: CastleAmbience?, how: CastlePresence = CastlePresence.FRONT) {
         presence = how
-        if (next != null && loop != null && playing?.let { source(it) == source(next) } == true) {
+        if (next != null && playing?.let { source(it) == source(next) } == true) {
             playing = next
             if (gain(how.level) <= 0f) release() else ramp()
             return
         }
         // Our own music that ends now must not be taken for another app's.
-        val own = loop != null || effect != null
+        val own = loopTurn != null || effectTurn != null || alive.get() > 0
         release()
         if (next == null || gain(how.level) <= 0f || !own && audio.isMusicActive && othersPlay()) return
         val source = source(next) ?: return
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attributes)
             .setWillPauseWhenDucked(true).setOnAudioFocusChangeListener({ change ->
                 when (change) {
-                    AudioManager.AUDIOFOCUS_GAIN -> { ducked = false; runCatching { loop?.start() }; ramp() }
+                    AudioManager.AUDIOFOCUS_GAIN -> { ducked = false; held = false; runCatching { loop?.start() }; ramp() }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { ducked = true; ramp() }
                     AudioManager.AUDIOFOCUS_LOSS -> release()
-                    else -> runCatching { loop?.pause() }
+                    else -> { held = true; runCatching { loop?.pause() } }
                 }
             }, main).build()
         if (audio.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
         focus = request
-        val player = open(source)
-        if (player == null) { release(); return }
-        player.isLooping = true
-        player.setVolume(0f, 0f)
-        loop = player
         playing = next
-        runCatching { positions[source]?.let(player::seekTo); player.start() }.onFailure { release(); return }
-        ramp()
+        val turn = Turn().also { loopTurn = it }
+        files.execute {
+            if (loopTurn !== turn) return@execute
+            val player = open(source)
+            val started = player != null && runCatching {
+                player.isLooping = true
+                player.setVolume(0f, 0f)
+                positions[source]?.let(player::seekTo)
+                player.start()
+            }.isSuccess
+            main.post {
+                when {
+                    loopTurn !== turn -> close(player)
+                    !started -> { close(player); release() }
+                    else -> { loop = player; if (held) runCatching { player.pause() }; ramp() }
+                }
+            }
+        }
     }
 
     /** isMusicActive stays true for a moment after any sound ends; the list of players tells who is really playing. */
@@ -113,26 +136,46 @@ internal class CastleSound(context: Context, private val ceilingPercent: () -> I
         val volume = gain(sound.level)
         if (volume <= 0f) return
         endEffect()
-        val player = open(sound.raw.toString()) ?: return
-        effect = player
-        player.setVolume(volume, volume)
-        player.setOnCompletionListener { if (effect === it) endEffect() }
-        runCatching { player.start() }.onFailure { endEffect() }
+        val turn = Turn().also { effectTurn = it }
+        files.execute {
+            if (effectTurn !== turn) return@execute
+            val player = open(sound.raw.toString())
+            val started = player != null && runCatching {
+                player.setVolume(volume, volume)
+                player.setOnCompletionListener { main.post { if (effectTurn === turn) endEffect() } }
+                player.start()
+            }.isSuccess
+            main.post {
+                when {
+                    effectTurn !== turn -> close(player)
+                    !started -> { close(player); endEffect() }
+                    else -> effect = player
+                }
+            }
+        }
     }
 
     fun stop() { endEffect(); release() }
 
-    internal val idle get() = loop == null && effect == null && focus == null
+    internal val idle get() = loopTurn == null && effectTurn == null && focus == null
+    /** The music is really being heard, not only on its way. */
+    internal val sounding get() = runCatching { loop?.isPlaying == true }.getOrDefault(false)
+
+    private fun close(player: MediaPlayer?) {
+        if (player == null) return
+        files.execute { runCatching { player.release() }; alive.decrementAndGet() }
+    }
 
     private fun open(source: String): MediaPlayer? {
         val player = MediaPlayer()
+        alive.incrementAndGet()
         return try {
             player.setAudioAttributes(attributes)
             val raw = source.toIntOrNull()
             (if (raw != null) app.resources.openRawResourceFd(raw) else app.assets.openFd(source)).use { player.setDataSource(it) }
             player.prepare()
             player
-        } catch (_: Exception) { player.release(); null }
+        } catch (_: Exception) { player.release(); alive.decrementAndGet(); null }
     }
 
     /** About a second and a half from silence to the front; nothing jumps in loudness. */
@@ -148,21 +191,27 @@ internal class CastleSound(context: Context, private val ceilingPercent: () -> I
     }
     private fun ramp() { main.removeCallbacks(step); step.run() }
 
-    private fun endEffect() { effect?.let { runCatching { it.release() } }; effect = null }
+    private fun endEffect() { effectTurn = null; close(effect); effect = null }
 
     private fun release() {
         main.removeCallbacks(step)
         val source = playing?.let(::source)
+        loopTurn = null
         loop?.let { player ->
-            if (source != null) runCatching { positions[source] = player.currentPosition }
-            runCatching { player.release() }
+            if (source != null) files.execute { runCatching { positions[source] = player.currentPosition } }
+            close(player)
         }
         volume = 0f
         ducked = false
+        held = false
         loop = null
         playing = null
         focus?.let { runCatching { audio.abandonAudioFocusRequest(it) } }
         focus = null
+    }
+
+    private companion object {
+        private val files = Executors.newSingleThreadExecutor { Thread(it, "castle-sound").apply { isDaemon = true } }
     }
 }
 

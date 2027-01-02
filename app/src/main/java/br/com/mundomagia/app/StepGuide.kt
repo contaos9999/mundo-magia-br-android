@@ -13,10 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -63,7 +60,7 @@ internal fun MagicStepGuide(id: String, steps: List<MagicStep>) {
             }
             Row(Modifier.semantics { contentDescription = "Passo ${step + 1} de ${steps.size}" }, Arrangement.spacedBy(8.dp)) {
                 steps.indices.forEach { i ->
-                    Canvas(Modifier.size(10.dp)) { drawCircle(if (i <= step) StepGold else Color(0xFF4A5A75)) }
+                    Canvas(Modifier.size(20.dp)) { objectArt(if (i <= step) R.drawable.obj_star_gold else R.drawable.obj_star_dim, center, size.minDimension) }
                 }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
@@ -93,18 +90,13 @@ internal val touchGestureSteps = listOf(
         val at = phase * (guide.size - 1)
         val i = at.toInt().coerceIn(0, guide.size - 2)
         val tip = guide[i] + (guide[i + 1] - guide[i]) * (at - i)
-        val trail = Path().apply {
-            moveTo(guide[0].x, guide[0].y)
-            for (k in 1..i) lineTo(guide[k].x, guide[k].y)
-            lineTo(tip.x, tip.y)
-        }
-        drawPath(trail, StepBlue, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+        metalRod(guide.take(i + 1) + tip, 3.5.dp.toPx(), StepBlue)
         finger(tip)
     },
     MagicStep("Solte o dedo e veja a magia!") { phase ->
         repeat(3) { ring ->
             val p = (phase + ring / 3f) % 1f
-            drawCircle(StepGold.copy(alpha = (1f - p) * .6f), size.height * (.12f + .36f * p), center, style = Stroke(3.dp.toPx()))
+            objectGlow(center, size.height * (.16f + .40f * p), (1f - p) * .5f, StepGold)
         }
         star(center, size.height * .2f)
         floatingDust(phase, 14, StepGold)

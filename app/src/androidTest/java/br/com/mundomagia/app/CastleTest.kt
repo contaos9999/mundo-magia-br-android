@@ -233,7 +233,14 @@ class CastleTest {
                 // Straight after a silence of our own the music must come back.
                 sound.ambience(CastleAmbience.CASTLE)
                 assertEquals(CastleAmbience.CASTLE, sound.playing)
+            }
+            // The sound opens away from the screen and is really heard; the last request always wins.
+            compose.waitUntil(60_000) { var heard = false; main.runOnMainSync { heard = sound.sounding }; heard }
+            main.runOnMainSync {
+                assertEquals(CastleAmbience.CASTLE, sound.playing)
                 sound.stop()
+                assertTrue(sound.idle)
+                assertFalse(sound.sounding)
             }
             app.moveToState(Lifecycle.State.CREATED)
         }

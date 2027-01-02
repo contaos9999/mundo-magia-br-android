@@ -1,16 +1,13 @@
 package br.com.mundomagia.app
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.AudioSafetyPolicy
 import kotlinx.coroutines.*
@@ -29,11 +26,7 @@ internal fun GuardianSafetyPanel(limit: AudioLimit, onStopAll: () -> Unit) {
     MagicGuidance("Esta parte é para um adulto.")
     MMBRSectionCard("Parada de emergência") {
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            Canvas(Modifier.size(56.dp).clearAndSetSemantics { }) {
-                drawCircle(Color(0xFFD9363E))
-                val a = size.minDimension * .3f
-                drawRect(Color.White, Offset(center.x - a / 2, center.y - a / 2), Size(a, a))
-            }
+            Image(painterResource(R.drawable.obj_stop), null, Modifier.size(72.dp))
             Text("O botão vermelho, no alto da tela, para tudo na hora. Não pede senha.", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         }
         GuardianNote("O ícone vermelho no canto superior direito encerra as sessões, desconecta a varinha, interrompe os efeitos locais, revoga as autorizações e cancela as programações residenciais. O acionamento é imediato. Confira se os efeitos físicos cessaram: um comando já enviado a um equipamento pode não ser reversível.")

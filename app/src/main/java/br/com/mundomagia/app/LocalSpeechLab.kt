@@ -39,6 +39,8 @@ internal class SpellAvStartGate(private var audioExpected:Boolean) {
     fun audioReady(start:()->Unit){if(!closed){audio=start;flush()}}
     fun videoReady(start:()->Unit){if(!closed&&!videoAbsent){video=start;flush()}}
     fun withoutVideo(){videoAbsent=true;video=null;flush()}
+    /** The film is late: the voice starts now and the film comes in by itself as soon as it is ready. */
+    fun audioFirst(){val a=audio;audioExpected=false;audio=null;if(!closed)a?.invoke();flush()}
     fun withoutAudio(){audioExpected=false;audio=null;flush()}
     fun cancel(){closed=true;audio=null;video=null}
     private fun flush(){
@@ -266,7 +268,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
         if(closed||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY||stillLive?.invoke()==false)return
         val token=++visualSerial
         optionalVisualCue=OptionalSpellVisualCue(record.spell.id,security,token,
-            if(record.spell.id=="lumos") SpellAvStartGate(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.percent())>0f) else null){
+            SpellAvStartGate(spellAllowed&&AudioSafetyPolicy.gain(parentAudio.percent())>0f)){
             optionalVisualCue?.serial==token&&!closed&&
                 authority.decisionForLocalContext(security)==PolicyDecision.LOCAL_ONLY&&
                 runCatching{stillLive?.invoke()!=false}.getOrDefault(false)
@@ -347,7 +349,7 @@ class LocalSpeechLab(private val context:Context,private val authority:Protected
                 if(issuedAt!=null&&cue!=null&&gate!=null){
                     deadline(token,4000L)
                     gate.audioReady(startAudio)
-                    main.postDelayed({if(token==generation&&observationGeneration!=token) dismissOptionalVisual(cue.serial)},1500L)
+                    main.postDelayed({if(token==generation&&observationGeneration!=token) gate.audioFirst()},1500L)
                 }else startAudio()
             }
             audio.setOnCompletionListener{if(player===audio&&token==generation){

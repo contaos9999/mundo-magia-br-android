@@ -165,7 +165,7 @@ private val gameSteps=listOf(
         }}
     }
     Row(Modifier.fillMaxWidth().height(28.dp).clearAndSetSemantics{},horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-        repeat(sequence.size){i->Canvas(Modifier.padding(horizontal=6.dp).size(20.dp)){if(i<entered)star(center,size.minDimension*.5f) else drawCircle(Color(0xFF4A5A75),size.minDimension*.25f)}}
+        repeat(sequence.size){i->Canvas(Modifier.padding(horizontal=4.dp).size(24.dp)){objectArt(if(i<entered)R.drawable.obj_star_gold else R.drawable.obj_star_dim,center,size.minDimension)}}
     }
     if(showing&&over)Button(onClick=onMyTurn,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Agora é a minha vez")}
 }
