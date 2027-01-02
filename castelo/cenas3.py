@@ -107,7 +107,8 @@ def passaro(c,d,s,fase,seed=0):
     K.moved(f,T_(*c)@Vector(d).to_track_quat('-Y','Z').to_matrix().to_4x4()@Matrix.Scale(s,4))
 def oppugno():
     cor=(1,.72,.30); t=quem(cor,'conja'); J=P.traz('atordoado',(.55,1.7,0),-.25); al=peito(J)+Vector((0,0,.25)); tv=Vector(t); R.seed(11)
-    for k in range(13): u=.12+.80*((k*.618)%1); p=tv.lerp(al,u)+Vector((R.gauss(0,.17+.10*u),R.gauss(0,.10),R.gauss(.06,.20))); passaro(p,(al-p)+Vector((0,0,R.gauss(0,.12))),R.uniform(.55,.80),R.uniform(-1,1.4),k)
+    rosto=peito(J)+Vector((0,0,.34)); ro=[(-.34,-.30,.34,.62),(-.02,-.26,.50,.58),(.34,-.20,.40,.60),(.46,-.24,.06,.62),(-.40,-.45,.02,.66),(.20,-.40,-.34,.56),(-.16,-.55,-.20,.60),(-.58,-.70,.24,.64)]
+    for k,(x,y,z,e) in enumerate(ro): p=rosto+Vector((x,y,z)); passaro(p,(rosto-p)+Vector((0,.05,R.gauss(0,.05))),e,R.uniform(-.6,1.0),k)
     rajada(t,al.lerp(tv,.35),cor,.26,.35,1.5); point(tuple(tv+Vector((.05,.05,.05))),cor,6,.06); brasas(tuple(tv.lerp(al,.4)),(.3,.2,.2),60,(1,.76,.36),14,(.0006,.0016),tuple((al-tv).normalized()),.05); luzes((.5,1.5,1.4),60,70); quadro((.45,1.3,1.45),1.28,54,f=4)
 def accio_dittany():
     cor=(.45,1,.50); t=quem((1,.80,.42),'conja'); wo=pbr((.20,.095,.04),.5,0,'wood',1.6,.6); box((.85,2.3,1.0),(1.1,.36,.05),wo,bev=.006); [planta((x,2.3,1.16),.75,9,x*3) for x in(.55,1.18)]

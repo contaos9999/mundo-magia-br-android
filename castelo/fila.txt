@@ -1,8 +1,2 @@
-ascendio
-alohomora
-reducto
-reparo
-reducio
-arania_exumai
-cistem_aperio
-arresto_momentum
+oppugno
+accio_locket

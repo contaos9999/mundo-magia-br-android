@@ -56,7 +56,11 @@ def ascendio(O,J,h):
 def accio(O,J,h): c=(.30,.55,1.42); return [chega(perto(O,J,h,c,.22,.6),J,h,(.68,2.55,1.56),c,(1.0,-.6,1.2),.8,1.2,.12)]
 def accio_dittany(O,J,h): c=(.30,.62,1.40); return [chega(perto(O,J,h,c,.45,.8),J,h,(.84,2.2,1.25),c,(-.5,.6,1.4),1,1.4,.15)]
 def accio_firebolt(O,J,h): c=(.50,1.05,1.47); return [chega(perto(O,J,h,c,1.1,1.7),J,h,(1.25,4.6,1.30),c,(0,.35,-.35),1,1.0,.12,.03)]
-def accio_locket(O,J,h): c=(.26,.52,1.40); return [chega(perto(O,J,h,c,1.05,.2)+perto(O,J,h,c,.13,.5),J,h,(.62,1.48,.95),c,(.8,.5,1.5),.9,1.3,.18)]
+def accio_locket(O,J,h):
+    "a joia sai de dentro do bau: antes do feitico ela nao aparece"
+    c=(.26,.52,1.40); obs=perto(O,J,h,c,1.05,.2)+perto(O,J,h,c,.13,.5); g=chega(obs,J,h,(.62,1.48,.90),c,(.8,.5,1.5),.35,1.3,.18)
+    def f(t): vis(obs,t>h.BATE+.05); g(t)
+    return [f]
 # ---- pessoas que recebem o feitico
 def flipendo(O,J,h): g=outro(h); return [atinge(h,J,g,T(.40,.62,.02)@E(.02,.02,-.12),.75,.02)]
 def stupefy(O,J,h): g=outro(h); return [atinge(h,J,g,em_pe(g,J,.02,-.25),.6)]
