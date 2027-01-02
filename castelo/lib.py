@@ -224,4 +224,7 @@ def candle(loc,h=.35,r=.035,light=0,fl=40):
 def cyl(p,q,r,mat): 
     return tube([p,q],r,mat)
 def render(path):
+    import os
+    falta=[i.filepath for i in bpy.data.images if i.source=='FILE' and not i.packed_file and not os.path.exists(bpy.path.abspath(i.filepath))]
+    if falta: sys.exit('TEXTURA FALTANDO: '+', '.join(falta))      # nunca sai um quadro com a cor errada
     bpy.context.scene.render.filepath=path; bpy.context.scene.render.image_settings.file_format='PNG'; bpy.ops.render.render(write_still=True)
