@@ -147,6 +147,10 @@ internal object ResidentialSceneStorage {
     fun execute(s:ResidentialScene,intent:PhysicalGestureIntent?=null){
         if((physicalLab==null)!=(intent==null))return
         if(!s.ownedBy(authority.securityContext().profileId)){status="Cena de outro perfil.";return}
+        if(!s.window.permits(System.currentTimeMillis())){
+            status="Agora não é hora desta cena. Ela funciona "+HomeSentences.hours(s.window)+"."
+            pending=null;if(intent!=null)physicalLab?.discardSceneIntent(intent);return
+        }
         val originalDefinition=editing
         if(intent==null&&(definition()!=s||(originalDefinition!=null&&originalDefinition !in loadSaved().orEmpty()))){
             status="Definição alterada; revise novamente.";pending=null;return
@@ -253,7 +257,7 @@ internal object ResidentialSceneStorage {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                if (authority.generation() == generation) status = "Cena não confirmada; confira estados reais."
+                if (authority.generation() == generation) status = "A cena não funcionou. Olhe os aparelhos antes de tentar de novo."
             } finally {
                 if(intent!=null){
                     physicalLab?.discardSceneIntent(intent)
@@ -421,6 +425,7 @@ internal object ResidentialSceneStorage {
             }
         }
     }
+    androidx.activity.compose.BackHandler(page>0){if(!busy){if(page>1)page-- else{onStopAll();pending=null;page=0}}}
     removing?.let{old->MagicConfirmDialog(onDismissRequest={removing=null},title={Text("Tem certeza?")},
         text={Text("A cena "+old.name+" será apagada e não dá para desfazer.")},
         confirmButton={TextButton(onClick={removing=null;save(saved.orEmpty().filterNot{it==old},"Cena apagada. Se havia um horário marcado, ele foi cancelado.")}){Text("Sim, apagar")}},

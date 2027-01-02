@@ -465,4 +465,4 @@ import java.util.UUID
 }
 
 /** What goes well with the wand is written on the page: the hand is busy, and a window would cover the film. */
-internal fun wandWentWell(message:String)=message.startsWith("Sessão iniciada.")||message.startsWith("Movimento reconhecido: ")||message.startsWith("Identificação local: ")
+internal fun wandWentWell(message:String)=message.startsWith("Movimento guardado.")||message.startsWith("Sessão iniciada.")||message.startsWith("Movimento reconhecido: ")||message.startsWith("Identificação local: ")

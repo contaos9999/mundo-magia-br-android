@@ -5,13 +5,14 @@ import java.security.MessageDigest
 /** Volatile authorization. No persisted, simulated or transferable grant.
  * The house key, the pairing of lamps and the room over the internet also need the phone's own fingerprint or lock. */
 enum class ProtectedScope(val maximumMs:Long,val needsDeviceOwner:Boolean=false) {
-    LAN_DUEL(480_000),
+    /** Two minutes of invitation and thirty of game. */
+    LAN_DUEL(1_980_000),
     /** The wand asks no password and has no short limit; the connection itself ends the session. */
     CASTER_LAB(43_200_000),
     /** Three minutes to type the key on the television, then five of game. */
-    TV_LAN_DISPLAY(480_000),
-    CAST_DISPLAY(300_000),
-    TV_EXTERNAL_DISPLAY(300_000),
+    TV_LAN_DISPLAY(2_160_000),
+    CAST_DISPLAY(1_980_000),
+    TV_EXTERNAL_DISPLAY(1_980_000),
     RESIDENTIAL_DIAGNOSTIC(30_000),
     REMOTE_ROOM(300_000,true),
     REMOTE_RANKING(30_000),

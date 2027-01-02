@@ -72,6 +72,17 @@ class VirtualDuelTest {
    val next=assertNotNull(VirtualDuel.authorized("next","a","b",100,a,nextContext))
    a.bindProfile("b");assertFalse(next.isAuthorized(a,nextContext))
  }
+ @Test fun thePictureOnTheTvLastsAsLongAsTheDuelOnTwoPhones(){
+   for(tv in listOf(ProtectedScope.TV_LAN_DISPLAY,ProtectedScope.CAST_DISPLAY,ProtectedScope.TV_EXTERNAL_DISPLAY))
+       assertTrue(tv.maximumMs>=ProtectedScope.LAN_DUEL.maximumMs,tv.name)
+ }
+ @Test fun aLongDuelGoesOnAndOnlyAnIdleOneEnds(){
+   val g=VirtualDuel("m","a","b",100);var now=100L
+   fun play(wait:Long):Boolean{now+=wait;return g.play(DuelEvent("e$now","m",g.actor(),g.state.turn,DuelMove.DEFEND,Source.SIMULATED,Context.GAME,now),now)}
+   repeat(8){assertTrue(play(120_000),"jogada $it")}
+   assertTrue(now>300_000);assertFalse(g.idle(now+VirtualDuel.IDLE_MS-1));assertTrue(g.idle(now+VirtualDuel.IDLE_MS))
+   val before=g.state;assertFalse(play(VirtualDuel.IDLE_MS));assertEquals(before,g.state)
+ }
  @Test fun deterministicCompletionAndRankingDedup(){
    val g=VirtualDuel("m","a","virtual-bot",100);val ranking=VirtualDuelRanking()
    assertFalse(ranking.record(g))

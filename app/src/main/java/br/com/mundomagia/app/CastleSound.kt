@@ -86,6 +86,8 @@ internal class CastleSound(context: Context, private val ceilingPercent: () -> I
         // Our own music that ends now must not be taken for another app's.
         val own = loopTurn != null || effectTurn != null || alive.get() > 0
         release()
+        // Asking for the speaker now would silence the voice that is reading; the music starts when it ends.
+        if (how == CastlePresence.UNDER_VOICE) return
         if (next == null || gain(how.level) <= 0f || !own && audio.isMusicActive && othersPlay()) return
         val source = source(next) ?: return
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attributes)

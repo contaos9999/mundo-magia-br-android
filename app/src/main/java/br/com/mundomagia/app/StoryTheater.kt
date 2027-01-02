@@ -149,13 +149,14 @@ internal fun StoryStageScene(story: AdventureStory, node: AdventureNode, magic: 
                     val rise = remember(node.id) { Animatable(if (motion) 0f else 1f) }
                     LaunchedEffect(node.id) { rise.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) }
                     val shape = RoundedCornerShape(22.dp)
+                    val scroll = rememberScrollState()
                     Column(
                         Modifier.widthIn(max = 620.dp).fillMaxWidth().heightIn(max = if (limit < 460.dp) limit else limit * .80f)
                             .graphicsLayer { alpha = rise.value; translationY = (1f - rise.value) * 40.dp.toPx() }
                             .clip(shape).background(Brush.verticalGradient(listOf(Color(0xD60B0E26), Color(0xF20B0E26)))).border(1.dp, Color(0xFFE9B95A), shape)
-                            .verticalScroll(rememberScrollState()).padding(14.dp),
+                            .verticalScroll(scroll).padding(14.dp),
                         Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally,
-                    ) { CompositionLocalProvider(LocalContentColor provides Color(0xFFF7EBD2)) { panel() } }
+                    ) { CompositionLocalProvider(LocalContentColor provides Color(0xFFF7EBD2), LocalPageScroll provides scroll) { panel() } }
                 }
             }
         }

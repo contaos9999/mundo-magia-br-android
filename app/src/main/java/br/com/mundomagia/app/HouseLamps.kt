@@ -24,7 +24,7 @@ internal data class HouseLamp(val entity: String, val name: String) {
                 val id = row.optString("entity_id")
                 if (!id.startsWith("light.") || HomeEndpoint.parse("https://192.168.0.1", id) == null) null
                 else HouseLamp(id, clean(row.optJSONObject("attributes")?.optString("friendly_name").orEmpty(), id))
-            }.distinctBy { it.entity }.sortedBy { it.name.lowercase() }.take(60)
+            }.distinctBy { it.entity }.sortedBy { it.name.lowercase() }.take(200)
         }
         fun clean(name: String, id: String) = name.filterNot(Char::isISOControl).trim().take(60).ifBlank { id.substringAfter('.').replace('_', ' ') }
     }
@@ -175,6 +175,7 @@ internal fun HouseLampsPanel(stopEpoch: Int, onStopAll: () -> Unit, authority: P
     }
 
     val home = house
+    androidx.activity.compose.BackHandler(offered.isNotEmpty() || adding && home != null) { if (!busy) { if (offered.isEmpty()) adding = false; clear() } }
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         if (home != null && !adding) {
             AccessibleSectionTitle("As luzes da casa", large = false)

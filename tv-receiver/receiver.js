@@ -1,7 +1,7 @@
 "use strict";
 const ns="urn:x-cast:br.com.mundomagia.duel.v1";
 const ctx=cast.framework.CastReceiverContext.getInstance();
-const idleMs=5000, maxSessionMs=300000, maxSessions=1024;
+const idleMs=5000, maxSessionMs=1980000, maxSessions=1024;
 const seenSessions=new Set();
 let sender=null, session=null, seq=-1, idleUntil=0, sessionUntil=0;
 const set=(id,v)=>document.getElementById(id).textContent=String(v);

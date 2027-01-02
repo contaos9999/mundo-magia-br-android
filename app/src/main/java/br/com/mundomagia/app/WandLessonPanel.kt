@@ -43,8 +43,8 @@ internal fun WandLessonPanel(lab: CasterLab, binding: WandBinding, onTaught: () 
                     }
                 }
                 turn++
-                if (model != null) { learned = true; hint = null; onTaught() }
-                else if (current.stuck) { lesson = null; hint = "Os movimentos ficaram parecidos demais. Vamos recomeçar?" }
+                if (model != null) { lab.keptLesson = null; learned = true; hint = null; onTaught() }
+                else if (current.stuck) { lab.keptLesson = null; lesson = null; hint = "Os movimentos ficaram parecidos demais. Vamos recomeçar?" }
                 else hint = "Quase lá! Vamos repetir só os que se confundiram."
             } catch (e: CancellationException) { throw e } catch (_: Exception) { hint = "Não consegui guardar. Toque em Guardar de novo." }
             finally { saving = false }
@@ -53,6 +53,7 @@ internal fun WandLessonPanel(lab: CasterLab, binding: WandBinding, onTaught: () 
     AccessibleSectionTitle("Aula da varinha", large = false)
     val current = lesson
     val step = remember(current, turn) { current?.step }
+    val kept = lab.keptLesson?.takeIf { it.first == binding.modelScope }?.second
     if (learned) {
         GestureHint("A varinha aprendeu! Agora ela faz magia no treino, na escola e nas aventuras.")
         Button(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Pronto") }
@@ -75,13 +76,21 @@ internal fun WandLessonPanel(lab: CasterLab, binding: WandBinding, onTaught: () 
         if (still) {
             val rest = lab.finishCalibration()
             if (rest == null) hint = "Mexeu um pouquinho. Solte e segure de novo, sem mexer."
-            else { lesson = WandLesson(rest); hint = null; view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
+            // What was taught only holds in the position where it was taught.
+            else if (kept != null && !kept.calibration.accepts(rest)) hint = "A posição mudou. Segure a varinha como antes para continuar."
+            else { lesson = kept ?: WandLesson(rest).also { lab.keptLesson = binding.modelScope to it }; hint = null; view.performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
         }
     }
     GestureHint(hint)
     when {
+        current == null && kept != null -> {
+            MagicProgressTrack("${kept.done} de ${kept.total} movimentos", kept.done, kept.total)
+            MagicGuidance("Sua aula ficou guardada! Segure os quatro pontos como antes, sem mexer, até o celular tremer.",
+                details = "A aula continua de onde parou se a varinha estiver na mesma posição. Ela fica guardada enquanto o aplicativo estiver aberto.")
+            TextButton(onClick = { lab.keptLesson = null; hint = null }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Começar a aula de novo") }
+        }
         current == null -> MagicGuidance("Segure os quatro pontos, sem mexer, até o celular tremer. Essa é a posição da aula.",
-            details = "A varinha precisa começar cada movimento nesta mesma posição. A aula recomeça se a varinha desconectar.")
+            details = "A varinha precisa começar cada movimento nesta mesma posição. Se ela desconectar, a aula continua de onde parou.")
         step != null -> {
             MagicProgressTrack("${current.done} de ${current.total} movimentos", current.done, current.total)
             if (step.label == null) MagicGuidance("Agora invente um movimento diferente dos seis desenhos.",

@@ -147,6 +147,23 @@ class WandPlayTest {
         waitText("Movimento: cima")
     }
 
+    @Test fun aLostConnectionContinuesTheLessonWhereItStopped() {
+        show { key(ble.caster.connectionToken) { if (ble.caster.kind != null) { WandSession(ble.caster); WandLessonPanel(ble.caster, binding, {}, {}) } } }
+        waitText("Segure os quatro pontos da varinha.")
+        rest()
+        waitText("0 de 36 movimentos")
+        make(LabGesture.UP)
+        waitText("1 de 36 movimentos")
+        val before = ble.caster.connectionToken
+        compose.runOnUiThread { ble.disconnect(); ble.open(PretendWand.choice(), false) }
+        compose.waitUntil(20_000) { ble.caster.connectionToken != before && ble.caster.subscribed }
+        waitText("Sua aula ficou guardada!")
+        waitText("1 de 36 movimentos")
+        rest()
+        make(LabGesture.DOWN)
+        waitText("2 de 36 movimentos")
+    }
+
     @Test fun trainingStarsComeFromTheWandAndAWrongMovementIsOnlyAHint() {
         teach()
         val attempts = mutableIntStateOf(0)

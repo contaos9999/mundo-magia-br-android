@@ -53,6 +53,8 @@ object NearbyDevices {
 object HomeSentences {
     fun clock(minute: Int): String = "%02d:%02d".format(minute / 60, minute % 60)
 
+    fun hours(window: SceneWindow): String = "das ${clock(window.startMinute)} às ${clock(window.endMinute)}"
+
     fun deviceName(resource: String): String {
         val body = resource.substringAfter('.').replace('_', ' ').trim()
         return when {

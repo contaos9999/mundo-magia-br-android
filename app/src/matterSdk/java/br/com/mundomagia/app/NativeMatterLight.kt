@@ -213,10 +213,10 @@ internal object NativeMatterLight {
                 Action.READ->false
             }
             if(!sent||!allowed())return Result(State.UNCERTAIN)
-            val after=onOff(lease,endpoint,allowed,scene)?:return Result(State.UNCERTAIN)
-            val actual=if(action==Action.LEVEL)level(lease,endpoint,allowed) else null
-            val matches=if(action==Action.LEVEL)after&&actual==desired else after==(action==Action.ON)
-            return if(matches&&allowed())Result(State.ACKNOWLEDGED,after,actual) else Result(State.UNCERTAIN)
+            fun matches(seen:Pair<Boolean?,Int?>)=if(action==Action.LEVEL)seen.first==true&&seen.second==desired else seen.first==(action==Action.ON)
+            val seen=LateReport.look(allowed,LateReport::pause,{onOff(lease,endpoint,allowed,scene) to if(action==Action.LEVEL)level(lease,endpoint,allowed) else null},::matches)
+                ?:return Result(State.UNCERTAIN)
+            return if(matches(seen))Result(State.ACKNOWLEDGED,seen.first,seen.second) else Result(State.UNCERTAIN)
         }finally{lease.closeAndAwait(allowed)}
     }
 }

@@ -98,7 +98,6 @@ internal fun MovementTrainingPanel(
     }
     AccessibleSectionTitle("Movimento: " + target.ptName(), large = false)
     StarRow(movementStars(history?.successesOf(target) ?: 0))
-    if (done) GestureHint("Muito bem! Você fez o movimento.") else GestureHint(hint)
     TouchTrainingPad(target, enabled && !saving, onStart = onStart, onComplete = { points ->
         if (!saving) {
             saving = true
@@ -134,6 +133,7 @@ internal fun MovementTrainingPanel(
             }
         }
     })
+    if (done) GestureHint("Muito bem! Você fez o movimento.") else GestureHint(hint)
     if (done) Button(onClick = {
         chosen = LabGesture.entries[(target.ordinal + 1) % LabGesture.entries.size].id
     }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Próximo movimento") }

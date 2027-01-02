@@ -423,7 +423,7 @@ class MainNavigationTest {
             assertEquals("off", transport.read(endpoint))
             clickAccessible("Usar esta cena")
             clickAccessible("Autorizar uma vez")
-            waitText("Cena confirmada")
+            waitText("Pronto! A cena funcionou.")
             assertEquals("on", transport.read(endpoint))
             compose.onNodeWithText("Voltar à aventura").performClick()
             waitText(completed.text)

@@ -30,7 +30,7 @@
             <intent-filter><action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" /></intent-filter>
             <meta-data android:name="home:0:preferred" android:value="" />
         </service>
-        <activity android:name=".SpatialArActivity" android:exported="false" />
+        <activity android:name=".SpatialArActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|fontWeightAdjustment|density|locale|layoutDirection|colorMode" android:exported="false" />
         <activity android:name=".TvReceiverActivity" android:label="Receptor Mundo Magia" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter></activity>
         <activity android:name=".MainActivity" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|touchscreen|uiMode|fontScale|fontWeightAdjustment|density|locale|layoutDirection|colorMode" android:theme="@style/Theme.MundoMagia" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
     </application>

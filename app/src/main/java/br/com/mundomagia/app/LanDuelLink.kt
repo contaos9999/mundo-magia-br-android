@@ -40,9 +40,10 @@ internal class LanDuelInvite(val host:String,val port:Int,val certificate:X509Ce
 
 /** Test fixtures may shorten, never extend, the production phase limits. */
 internal data class LanDuelLimits(
-    val inviteMs:Long=120000, val handshakeMs:Long=8000, val gameMs:Long=300000, val turnMs:Long=60000
+    val inviteMs:Long=120000, val handshakeMs:Long=8000, val gameMs:Long=GAME_MS, val turnMs:Long=TURN_MS
 ){
-    init{require(inviteMs in 1..120000&&handshakeMs in 1..8000&&gameMs in 1..300000&&turnMs in 1..60000)}
+    init{require(inviteMs in 1..120000&&handshakeMs in 1..8000&&gameMs in 1..GAME_MS&&turnMs in 1..TURN_MS)}
+    companion object{const val GAME_MS=1_800_000L;const val TURN_MS=180_000L}
 }
 
 /** Production LAN transport consumes the original versioned context and the exact
@@ -219,7 +220,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
                 val supplied=ByteArray(32)
                 try{input.readFully(supplied);check(MessageDigest.isEqual(secret,supplied)&&permitted())}finally{supplied.fill(0);secret.fill(0)}
                 peer.soTimeout=limits.turnMs.toInt()
-                onStatus("Convidado autenticado. Joguem por até cinco minutos.")
+                onStatus("Convidado autenticado. Cada jogada tem até três minutos.")
                 playHost(input,out)
             }finally{secret.fill(0)}
         }
@@ -357,7 +358,7 @@ internal class LanDuelLink(private val role:Int,private val active:()->Boolean,p
         armDeadline(minOf(deadline,now()+limits.turnMs))
         val ranked=rankStart(input,out);val transcript=mutableListOf<DuelMove>()
         check(receive(input).contentEquals(stateBytes(game.state,null)))
-        publish(game.state);onStatus("Anfitrião e convite autenticados. Joguem por até cinco minutos.")
+        publish(game.state);onStatus("Anfitrião e convite autenticados. Cada jogada tem até três minutos.")
         while(permitted()&&game.state.outcome==null&&now()<deadline){
             armDeadline(minOf(deadline,now()+limits.turnMs))
             val pending=if(game.state.turn%2==1){

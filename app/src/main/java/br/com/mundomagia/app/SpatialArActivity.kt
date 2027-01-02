@@ -58,7 +58,7 @@ class SpatialArActivity:ComponentActivity(){
             { message -> runOnUiThread { fallback(message) } },
         )
         surface=GLSurfaceView(this).apply{
-            visibility=android.view.View.GONE
+            visibility=android.view.View.GONE;keepScreenOn=true
             setEGLContextClientVersion(2);preserveEGLContextOnPause=true;setRenderer(renderer)
             renderMode=GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener{v,e->if(e.action==MotionEvent.ACTION_UP){renderer.tap(e.x,e.y);v.performClick()};true}
@@ -79,15 +79,37 @@ class SpatialArActivity:ComponentActivity(){
             }
         }
         val clear=Button(this).apply{setText(R.string.ar_clear);setOnClickListener{renderer.clearRequested.set(true)}}
+        val words=ScrollView(this).apply{isFillViewport=true;addView(label)}
         val exit=Button(this).apply{setText(R.string.ar_back);setOnClickListener{finish()}}
+        val bar=LinearLayout(this)
+        fun arrange(){
+            val wide=resources.configuration.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            // Lying down there is little height: the buttons go side by side and the camera keeps its place.
+            bar.orientation=if(wide)LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            listOf(clear,finishMission,exit).forEach{it.layoutParams=if(wide)LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f) else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT)}
+            words.layoutParams=LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,MagicNativeVisuals.dp(this,if(wide)56 else 112))
+        }
+        rearrange=::arrange
         setContentView(LinearLayout(this).apply{
             orientation=LinearLayout.VERTICAL
             background=MagicNativeVisuals.panel(this@SpatialArActivity)
             listOf(open,clear,finishMission,exit).forEach{MagicNativeVisuals.button(it)}
-            addView(ScrollView(this@SpatialArActivity).apply{isFillViewport=true;addView(label)},LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,MagicNativeVisuals.dp(this@SpatialArActivity,112)))
-            addView(open);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f));addView(clear);addView(finishMission);addView(exit)
+            addView(words)
+            addView(open);addView(surface,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,0,1f))
+            listOf(clear,finishMission,exit).forEach(bar::addView)
+            addView(bar,LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT))
+            // Recent Android draws the app behind the system bars.
+            val edge=MagicNativeVisuals.dp(this@SpatialArActivity,8)
+            setOnApplyWindowInsetsListener{view,insets->
+                val bars=insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
+                view.setPadding(bars.left+edge,bars.top+edge,bars.right+edge,bars.bottom+edge);insets
+            }
         })
+        arrange()
     }
+    private var rearrange:()->Unit={}
+    /** Turning the phone keeps the mission and its crystals. */
+    override fun onConfigurationChanged(newConfig:android.content.res.Configuration){super.onConfigurationChanged(newConfig);rearrange()}
     private fun startAr(){
         if(running||isFinishing)return
         if(!permitted()){fallback("Não deu para abrir os cristais.");return}

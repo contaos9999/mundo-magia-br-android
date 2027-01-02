@@ -50,7 +50,7 @@ fun CasterPanel(lab:CasterLab,stopEpoch:Int,speech:LocalSpeechLab) {
             else{
                 MMBRSectionCard("Aula da varinha"){
                     MagicGuidance("Faça os movimentos e a varinha aprende com você.",details="São 36 movimentos curtos, com a varinha na mão. Depois disso ela vale no treino, na escola, nas aventuras e nos minijogos. Ensinar de novo troca o aprendizado anterior.")
-                    Button(enabled=lab.authorized&&lab.subscribed&&!lab.capturing,onClick={lab.discardSceneIntent();lesson=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text("Ensinar a varinha")}
+                    Button(enabled=lab.authorized&&lab.subscribed&&!lab.capturing,onClick={lab.discardSceneIntent();lesson=true},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),shape=MMBRControlShape,colors=mmbrPrimaryColors()){Text(if(lab.keptLesson?.first==binding.modelScope)"Continuar a aula" else "Ensinar a varinha")}
                 }
                 key(binding.modelScope,taught){PhysicalLearningPanel(lab,stopEpoch,binding,speech)}
             }

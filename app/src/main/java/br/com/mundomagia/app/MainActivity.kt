@@ -100,8 +100,8 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
         val deviceOwner=AndroidDeviceOwner(this)
         lifecycleScope.launch(Dispatchers.IO){runCatching{audioLimit.forgetFormerPin()}}
         setContent {
-            // The screen stays on while the wand is connected; a locked phone would end the connection.
-            val wandOn=lab.caster.kind!=null||lab.connecting||lab.reconnecting
+            // The screen stays on while the wand is connected or a story is being told; a locked phone would end both.
+            val wandOn=lab.caster.kind!=null||lab.connecting||lab.reconnecting||speech.speaking
             SideEffect{if(wandOn)window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)}
             var selectionReady by remember { mutableStateOf(false) }
             var roomServer by remember { mutableStateOf(roomServers.read()) }
@@ -380,7 +380,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         key(current, restorationNavDestination, featureId) {
                             val pageScroll=rememberScrollState()
                             MagicNoticeViewport(Modifier.fillMaxWidth().weight(1f).pageArrival(Triple(current, restorationNavDestination, featureId), featurePolicy().motion)) {
-                            Column(
+                            CompositionLocalProvider(LocalPageScroll provides pageScroll) { Column(
                                 Modifier.fillMaxSize().verticalScroll(pageScroll),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
@@ -442,15 +442,17 @@ screenDestination = restorationNavDestination,
                                     MagicSection.MULTIPLAYER -> {
                                         when (featureId) {
                                             "arena" -> {
-                                        LocalArenaEntry(stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile,featurePolicy().motion)
+                                        CompositionLocalProvider(LocalWandPlay provides wandPlay) {
+                                            LocalArenaEntry(stopEpoch,::stopAll,this@MainActivity,protectedSessions,::selectProfile,featurePolicy().motion,drawingMinimum())
+                                        }
                                             }
                                             "lan" -> {
-                                        LanDuelPanel(stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech,motionAllowed=featurePolicy().motion){
+                                        LanDuelPanel(stopEpoch,::stopAll,protectedSessions,::selectProfile,lab,speech,motionAllowed=featurePolicy().motion,minConfidence=drawingMinimum()){
                                             permissions.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT))
                                         }
                                             }
                                             "private_room" -> {
-                                        roomServer?.let { PrivateRoomPanel(stopEpoch, ::stopAll, protectedSessions, it, featurePolicy().motion) }
+                                        roomServer?.let { PrivateRoomPanel(stopEpoch, ::stopAll, protectedSessions, it, featurePolicy().motion, drawingMinimum()) }
                                             }
                                             else -> Unit
                                         }
@@ -548,7 +550,7 @@ AccessibleSectionTitle("Simulador isolado",large=true)
                                     }
                                 }
                                 }
-                            }
+                            } }
                             }
                         }
                         }
@@ -603,6 +605,8 @@ AccessibleSectionTitle("Simulador isolado",large=true)
             }catch(e:CancellationException){throw e}catch(_:Exception){/* Keep the selected profile silent. */}
         }
     }
+    /** How closely a drawing must follow the movement, as the profile chose. */
+    private fun drawingMinimum()=(audioProfilePreferences?:ProfilePracticePreferences()).threshold(preferences,AdaptiveThreshold.baseline)
     private fun acceptProfileAudio(id:String,value:ProfilePracticePreferences,original:SecurityContext){
         if(audioProfileId!=id||original.profileId!=id||protectedSessions.decisionForLocalContext(original)!=PolicyDecision.LOCAL_ONLY)return
         audioProfileJob?.cancel()

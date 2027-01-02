@@ -115,7 +115,7 @@ class MundoCastOptions:OptionsProvider{
             val activeGrant=grant?:run{armed=false;return@LaunchedEffect}
             val gate=displayGate?:run{armed=false;return@LaunchedEffect}
             val id=UUID.randomUUID().toString();var seq=0L;val start=SystemClock.elapsedRealtime()
-            while(armed&&latest!=null&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<300000){
+            while(armed&&latest!=null&&allowed()&&session.isConnected&&cast?.sessionManager?.currentCastSession===session&&SystemClock.elapsedRealtime()-start<TV_SHOW_MS){
                 val f=TvFrame.from(latest)
                 val sent=gate.dispatchFrame(deviceId(), id, seq++, f) { payload ->
                     if(!session.isConnected||cast?.sessionManager?.currentCastSession!==session)false else{

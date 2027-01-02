@@ -49,7 +49,12 @@ class HomeGuidesTest {
     }
 
     private fun stop() { epoch.intValue = authority.revokeAll() }
-    private fun show(content: @Composable () -> Unit) = compose.setContent { MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) { content() } } }
+    private lateinit var activity: androidx.activity.ComponentActivity
+    private fun show(content: @Composable () -> Unit) = compose.setContent { MaterialTheme {
+        activity = androidx.activity.compose.LocalActivity.current as androidx.activity.ComponentActivity
+        Column(Modifier.verticalScroll(rememberScrollState())) { content() }
+    } }
+    private fun back() = compose.runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
     private fun exists(m: SemanticsMatcher) = compose.onAllNodes(m).fetchSemanticsNodes().isNotEmpty()
     private fun wait(m: SemanticsMatcher) = compose.waitUntil(20_000) { exists(m) }
     private fun tap(m: SemanticsMatcher) { wait(m and hasClickAction()); compose.onNode(m and hasClickAction()).performScrollTo().performClick() }
@@ -85,7 +90,9 @@ class HomeGuidesTest {
         val back = "Escolher outra lâmpada"
         wait(hasText("Qual lâmpada você tem?"))
         tap(hasText("Está no Google Home")); wait(hasText("Este aplicativo veio sem o Google Home.")); journey.click(back)
-        tap(hasText("É nova, na caixa")); wait(hasText("Ler o código da lâmpada")); journey.click(back)
+        tap(hasText("É nova, na caixa")); wait(hasText("Ler o código da lâmpada"))
+        // The back of the phone does the same as the button, instead of leaving the lamps.
+        back(); wait(hasText("Qual lâmpada você tem?"))
         tap(hasText("Está no Home Assistant")); wait(hasText("Procurar minha casa")); journey.click(back)
         for (name in listOf("É Philips Hue", "Controlador Matter", "Matter neste celular")) {
             tap(hasText("É de outro jeito", substring = false) or hasText(name))
@@ -151,6 +158,23 @@ class HomeGuidesTest {
         journey.click("Marcar o horário")
         wait(hasText("Um adulto confirma"))
         assertFalse(LightingScheduleVault(context).configured())
+    }
+
+    @Test fun anHourThatTheSceneDoesNotAllowIsToldBeforeItIsMarked() {
+        val scene = ResidentialScene("Luz da tarde", SceneProvider.HA, "https://192.168.1.8", listOf(ResidentialStep("light.quarto", true)), SceneWindow(480, 1200, "UTC"))
+        assertTrue(scenes.edit().putStringSet("definitions", setOf(ResidentialSceneStorage.encode(scene))).commit())
+        show { LightingSchedulePanel(authority, epoch.intValue, ::stop) {} }
+        wait(hasText("Luz da tarde")); tap(hasText("Luz da tarde")); journey.click("Continuar")
+        journey.click("Uma hora depois")
+        wait(hasText("Esta cena só funciona das 08:00 às 20:00", substring = true))
+        compose.onNodeWithText("Continuar").assertIsNotEnabled()
+        journey.click("Uma hora antes"); compose.onNodeWithText("Continuar").assertIsEnabled()
+        journey.click("Continuar"); wait(hasText("Em quais dias?"))
+        back(); wait(hasText("Que horas?"))
+    }
+
+    @Test fun aLongTextHasTimeToBeReadAloud() {
+        assertTrue(speechLimit("a".repeat(500)) >= 60_000L); assertTrue(speechLimit("oi") >= 20_000L)
     }
 
     @Test fun announcedTelevisionsAreRecognizedByBrandOnlyInsideTheHouse() {

@@ -27,6 +27,9 @@ private enum class Lamp(val title: String, val note: String, val drawing: HomeDr
 internal fun LampPanel(access: NativeHomeLightAccess?, stopEpoch: Int, onStopAll: () -> Unit, authority: ProtectedSessionAuthority, onScenes: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val lamp = Lamp.entries.firstOrNull { it.name == chosen }
+    fun otherLamp() { onStopAll(); chosen = if (lamp in listOf(Lamp.HUE, Lamp.CONTROLLER, Lamp.PHONE)) Lamp.OTHER.name else null }
+    // Before the pages of each lamp, so that their own steps come back first.
+    androidx.activity.compose.BackHandler(lamp != null) { otherLamp() }
     val profile = authority.securityContext().profileId
     val context = LocalContext.current
     // A house already joined comes first: its lamps are one tap away.
@@ -62,7 +65,7 @@ internal fun LampPanel(access: NativeHomeLightAccess?, stopEpoch: Int, onStopAll
         }
     }
     }
-    if (lamp != null) OutlinedButton(onClick = { onStopAll(); chosen = if (lamp in listOf(Lamp.HUE, Lamp.CONTROLLER, Lamp.PHONE)) Lamp.OTHER.name else null },
+    if (lamp != null) OutlinedButton(onClick = ::otherLamp,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Escolher outra lâmpada") }
 }
 

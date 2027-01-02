@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import br.com.mundomagia.domain.ProtectedSessionAuthority
 
-@Composable internal fun LocalArenaEntry(stopEpoch:Int,onStopAll:()->Unit,activity:ComponentActivity,authority:ProtectedSessionAuthority,onSelectedProfile:(String?)->Unit,motionAllowed:Boolean=false){
+@Composable internal fun LocalArenaEntry(stopEpoch:Int,onStopAll:()->Unit,activity:ComponentActivity,authority:ProtectedSessionAuthority,onSelectedProfile:(String?)->Unit,motionAllowed:Boolean=false,minConfidence:Double=.85){
     val context=LocalContext.current
     val db=remember(context){LocalDatabase.get(context)}
     var profiles by remember{mutableStateOf<List<ProfileRow>>(emptyList())}
@@ -20,7 +20,7 @@ import br.com.mundomagia.domain.ProtectedSessionAuthority
     }
     val first=profiles.singleOrNull{it.id==chosen}
     if(first!=null){
-        key(first.id){VirtualDuelPanel(db,first,profiles,true,onStopAll,stopEpoch,activity,authority,motionAllowed,arena=true,
+        key(first.id){VirtualDuelPanel(db,first,profiles,true,onStopAll,stopEpoch,activity,authority,motionAllowed,minConfidence,arena=true,
             onLeaveArena={onStopAll();chosen=null;status="Escolha o primeiro jogador."})}
         return
     }

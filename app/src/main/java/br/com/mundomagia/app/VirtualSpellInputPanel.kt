@@ -82,9 +82,6 @@ import br.com.mundomagia.domain.*
             val consumer=remember(open,context){context?.let{LocalTrainingSpellConsumer(open.localEventSessionId,profile,options,it,authority)}}
             val moves = remember(open, count) { open.nextMoves() }
             val target = picked
-            GestureHint(hint)
-            TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque no botão para tentar de novo." }
-            open.formed()?.let { id -> if (options.size > 6) MagicGuidance("Você já formou " + SpellBook.byId(id)?.name + "! Finalize ou continue.") }
             if (moves.isNotEmpty()) {
                 // Once chosen, the drawing area takes the place of the gallery.
                 if (picked == null) {
@@ -105,6 +102,9 @@ import br.com.mundomagia.domain.*
                     else { clear(); status = "A magia descansou. Toque no botão para tentar de novo." }
                 })
             }
+            GestureHint(hint)
+            TouchSessionClock(open, tries, tries > 0) { clear(); status = "A magia descansou. Toque no botão para tentar de novo." }
+            open.formed()?.let { id -> if (options.size > 6) MagicGuidance("Você já formou " + SpellBook.byId(id)?.name + "! Finalize ou continue.") }
             OutlinedButton(enabled = active && count > 0 && !confirmationBusy, onClick = {
                 if (speech?.gestureConfirmationBusy == true) return@OutlinedButton
                 val original = context

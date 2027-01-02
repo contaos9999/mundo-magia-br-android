@@ -36,6 +36,7 @@ import java.io.ByteArrayOutputStream
         message=if(uri==null)"Importação cancelada" else "Arquivo selecionado. Informe a senha e confirme dentro do aplicativo."
     }
     val saving=exporting
+    androidx.activity.compose.BackHandler(saving!=null){if(!busy){password="";confirmation="";if(destination!=null)destination=null else{exporting=null;portable=false;choosing=false}}}
     val step=if(saving==null)1 else if(destination==null)2 else 3
     AccessibleSectionTitle(if(saving==null)"Cópia dos perfis" else if(saving)"Guardar uma cópia" else "Trazer de volta",large=true)
     MagicProgressTrack("Passo $step de 3",step,3)

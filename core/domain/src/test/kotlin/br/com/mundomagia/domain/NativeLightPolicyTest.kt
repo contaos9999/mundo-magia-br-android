@@ -28,6 +28,18 @@ class NativeLightPolicyTest{
         assertEquals(1,port.writes)
     }
 
+    @Test fun aLateStateIsReadAgainAndTheOrderIsSentOnce()=runBlocking{
+        var reads=0;var writes=0;var waits=0
+        val port=object:NativeLightPort{
+            override suspend fun read(id:String)=NativeLightState(++reads>3,127,true)
+            override suspend fun send(id:String,command:NativeLightCommand,level:Int?):Boolean{writes++;return true}
+        }
+        val authority=ProtectedSessionAuthority{100L};val cmd=NativeLightCommand.ON
+        val grant=authority.issue(authority.generation(),NativeLightPolicy.scope(cmd),NativeLightPolicy.target("light",cmd,null),true)
+        assertEquals(NativeLightResult.COMMAND_ACKNOWLEDGED,NativeLightPolicy.execute(port,"light",cmd,null,authority,grant){waits++}.first)
+        assertEquals(1,writes);assertEquals(4,reads);assertEquals(2,waits)
+    }
+
     @Test fun centralGrantBindsDeviceCommandLevelAndCannotBeReplayed()=runBlocking{
         var now=100L
         val authority=ProtectedSessionAuthority{now}

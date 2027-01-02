@@ -15,8 +15,10 @@ data class SceneWindow(val startMinute:Int,val endMinute:Int,val zone:String) {
     fun permits(epochMs:Long):Boolean {
         val local=ZonedDateTime.ofInstant(Instant.ofEpochMilli(epochMs),ZoneId.of(zone))
         val minute=local.hour*60+local.minute
-        return if(startMinute==endMinute)false else if(startMinute<endMinute)minute in startMinute until endMinute else minute>=startMinute||minute<endMinute
+        return covers(minute)
     }
+    /** An hour of the day, in minutes, on the clock of this window. */
+    fun covers(minute:Int)=if(startMinute==endMinute)false else if(startMinute<endMinute)minute in startMinute until endMinute else minute>=startMinute||minute<endMinute
 }
 data class VirtualScene(val name:String,val actions:List<VirtualAction>,val window:SceneWindow?=null) {
     fun valid()=name.isNotBlank()&&name.length<=40&&actions.size in 1..12&&actions.all{it.value in 0..it.operation.maxValue}

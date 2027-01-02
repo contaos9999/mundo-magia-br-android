@@ -17,6 +17,8 @@ internal fun LanWifiScope.tvGate()=object:TvNetworkGate{
     override fun accepts(peer:InetAddress)=this@tvGate.peer(peer)
     override fun bind(socket:Socket)=this@tvGate.bind(socket)
 }
+/** As long as a whole duel; the picture on the television must not end before it. */
+internal const val TV_SHOW_MS=1_980_000L
 /** Single authenticated, read-only receiver; no discovery, routing, control or background service. */
 internal class TvLanSender(private val address:String,private val authority:ProtectedSessionAuthority,
     private val grant:ProtectedSessionAuthority.Grant?,private val context:SecurityContext?,private val network:TvNetworkGate,private val onStatus:(String)->Unit){
@@ -66,7 +68,7 @@ internal class TvLanSender(private val address:String,private val authority:Prot
                 if(!TvWire.validProof(key,challenge,proof))error("auth")
                 session=TvWire.sessionKey(key,challenge);key.fill(0)
                 onStatus("Receptor autenticado; somente leitura.")
-                var seq=0L;val deadline=android.os.SystemClock.elapsedRealtime()+300000
+                var seq=0L;val deadline=android.os.SystemClock.elapsedRealtime()+TV_SHOW_MS
                 while(permitted()&&android.os.SystemClock.elapsedRealtime()<deadline){
                     val sealed=TvWire.seal(session,seq++,snapshot.get());check(permitted());out.write(sealed);out.flush();Thread.sleep(250)
                 }
@@ -113,7 +115,7 @@ internal class TvLanReceiver(private val address:String,private val key:ByteArra
                 val input=DataInputStream(s.getInputStream());val out=DataOutputStream(s.getOutputStream())
                 val c=ByteArray(16);input.readFully(c);check(permitted());out.write(TvWire.proof(key,c));out.flush()
                 session=TvWire.sessionKey(key,c);key.fill(0)
-                var seq=0L;val deadline=android.os.SystemClock.elapsedRealtime()+300000
+                var seq=0L;val deadline=android.os.SystemClock.elapsedRealtime()+TV_SHOW_MS
                 while(permitted()&&android.os.SystemClock.elapsedRealtime()<deadline){
                     val b=ByteArray(TvWire.FRAME_BYTES);input.readFully(b)
                     val frame=TvWire.open(session,seq++,b);check(permitted());if(seq==1L)onStatus("Sessão autenticada.")
