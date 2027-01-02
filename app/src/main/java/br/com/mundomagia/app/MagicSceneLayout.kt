@@ -228,21 +228,13 @@ internal val LocalHouse = androidx.compose.runtime.compositionLocalOf { "" }
 internal fun Modifier.houseBackground(house: String) =
     if (house.isEmpty()) this else background(Brush.verticalGradient(0f to houseColor(house).copy(alpha = .62f), .45f to houseColor(house).copy(alpha = .16f), 1f to Color.Transparent))
 
+/** The night sky over the castle, behind every page. */
 @Composable
-internal fun Modifier.privateStarBackground(): Modifier {
-    val painter = privateVisualPainter("stars_background.webp")
-    return if (painter != null) {
-        this.paint(
-            painter = painter,
-            contentScale = ContentScale.Crop
-        )
-    } else {
-        this
-    }
-}
+internal fun Modifier.nightBackground(): Modifier =
+    paint(painterResource(R.drawable.night_background), contentScale = ContentScale.Crop)
 
 /** These menu pictures are logos or flat drawings in the complete package too: our lit scene always takes their place. */
-private val flatMenus = setOf("atv", "lg", "matter", "matter_embedded", "matter_independent", "integration", "pin", "schedule", "media", "diagnostic", "scenes", "arena")
+private val flatMenus = setOf("atv", "lg", "matter", "matter_embedded", "matter_independent", "integration", "pin", "schedule", "media", "diagnostic", "scenes", "arena", "lan", "lighting", "touch")
 
 @Composable
 internal fun menuPainter(artwork: String?): Painter =
@@ -251,7 +243,7 @@ internal fun menuPainter(artwork: String?): Painter =
 /** Our own scene for each place, when the person has no pictures of their own. */
 @DrawableRes
 internal fun ownScene(artwork: String?): Int = when (artwork) {
-    "gesture", "personal_spells" -> R.drawable.workshop_table
+    "gesture", "personal_spells", "touch" -> R.drawable.workshop_table
     "performance", "backup", "book", "school" -> R.drawable.castle_library
     "arena", "simulator" -> R.drawable.duel_arena
     "practice_settings", "settings" -> R.drawable.castle_tower

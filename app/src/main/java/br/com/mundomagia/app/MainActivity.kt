@@ -347,7 +347,7 @@ class MainActivity: androidx.fragment.app.FragmentActivity() {
                         }
                     } else Column(
                         Modifier
-                            .privateStarBackground()
+                            .nightBackground()
                             .houseBackground(house)
                             .safeDrawingPadding()
                             .padding(horizontal = 12.dp, vertical = 8.dp)

@@ -32,10 +32,11 @@ internal object PortableExperienceCodec {
         require(threshold(a,b)==raw)
         return a to b
     }
-    fun media(value:OpenCasterMediaPreferences.Value)=listOf(bit(value.spellVideos),value.patronusMode.name,value.patronusKey?:"-",bit(value.mishapVideos)).joinToString("|")
+    // Backups made before the animal existed have four fields, and a profile that did not choose still writes four.
+    fun media(value:OpenCasterMediaPreferences.Value)=listOfNotNull(bit(value.spellVideos),value.patronusMode.name,value.patronusKey?:"-",bit(value.mishapVideos),value.animal?.id).joinToString("|")
     fun media(raw:String):OpenCasterMediaPreferences.Value{
-        val p=raw.split('|');require(p.size==4)
-        return OpenCasterMediaPreferences.Value(bool(p[0]),OpenCasterMediaPreferences.PatronusMode.valueOf(p[1]),p[2].takeUnless{it=="-"},bool(p[3]))
+        val p=raw.split('|');require(p.size in 4..5)
+        return OpenCasterMediaPreferences.Value(bool(p[0]),OpenCasterMediaPreferences.PatronusMode.valueOf(p[1]),p[2].takeUnless{it=="-"},bool(p[3]),p.getOrNull(4)?.let(PatronusAnimal::byId))
     }
     fun scenes(values:List<VirtualScene>):String{
         require(values.size<=20&&values.map{it.name}.distinct().size==values.size)

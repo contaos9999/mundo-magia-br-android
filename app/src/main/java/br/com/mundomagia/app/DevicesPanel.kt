@@ -26,7 +26,7 @@ internal fun DrawScope.devicePicture(kind: NearbyKind, center: Offset, span: Flo
     if (kind == NearbyKind.BOX) objectGlow(center + Offset(0f, -span * .12f), span * .5f, .12f + .25f * phase)
     objectArt(when (kind) {
         NearbyKind.WAND -> R.drawable.obj_d_wand
-        NearbyKind.BOX -> R.drawable.obj_d_box
+        NearbyKind.BOX -> R.drawable.obj_box
         NearbyKind.OTHER -> R.drawable.obj_d_other
     }, center, span)
 }

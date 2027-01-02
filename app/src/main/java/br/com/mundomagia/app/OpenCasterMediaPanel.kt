@@ -1,8 +1,6 @@
 package br.com.mundomagia.app
 
-import android.media.AudioManager
 import android.os.SystemClock
-import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -19,7 +17,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import android.media.MediaPlayer
 import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -45,7 +42,7 @@ internal fun OpenCasterMediaPanel(
     val context = LocalContext.current
     val root = storageRoot ?: File(context.noBackupFilesDir, "opencaster_media_v1")
     val pack = remember(root) { OpenCasterMediaPack(root) }
-    val bundledVideos = remember(context) { V3nSpellVideoLibrary(context) }
+    val bundledVideos = remember(context) { SpellFilms(context) }
     val names = remember { CanonicalSpell62.records.associate { it.spell.id to setOf(it.spell.name) } }
     val scope = rememberCoroutineScope()
     var installed by remember(pack) { mutableStateOf<OpenCasterMediaPack.Installed?>(null) }
@@ -258,12 +255,14 @@ internal fun OpenCasterMediaPanel(
         AccessibleSectionTitle(spellName, large = false)
         OutlinedButton(onClick = { spellFilter = null; offset = 0; category = null; query = "" }, modifier = wide, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Ver todas as magias") }
     }
-    if (motionAllowed) MagicGuidance("Toque para assistir.", details = "Os vídeos tocam sem som e não contam como feitiço feito. Pacotes extras são instalados em Configurações, na Área do responsável.")
+    if (motionAllowed) MagicGuidance("Toque para assistir.", details = "O nome da magia é falado junto com o vídeo. Assistir não conta como feitiço feito. Pacotes extras são instalados em Configurações, na Área do responsável.")
     else MagicGuidance("Os vídeos estão desligados.", details = "Movimento reduzido: prévias de vídeo desativadas. Mude em Configurações, Preferências e acessibilidade.")
     preview?.let { request ->
         key(request) {
             AccessibleSectionTitle(request.media.subject.replace('_', ' ').replaceFirstChar { it.uppercase() }, large = false)
-            MutedMediaPreview(request, authority, motionAllowed) { message, _ ->
+            // The name is spoken once, together with the film.
+            LaunchedEffect(request) { if (request.media.kind == OpenCasterMediaPack.Kind.SPELL_VIDEO) CanonicalSpell62.find(request.media.subject)?.let { speech?.speakSpellReference(it.spell) } }
+            MutedMediaPreview(request, authority, motionAllowed, heightDp = cinematicHeight()) { message, _ ->
                 preview = null
                 notice = if (message == "Demonstração concluída.") "" else message
             }
@@ -287,7 +286,7 @@ internal fun OpenCasterMediaPanel(
                 operationContext = security
                 operation = scope.launch {
                     try {
-                        val media = withContext(Dispatchers.IO) { bundledVideos.resolve(entry.spellId) }
+                        val media = withContext(Dispatchers.IO) { bundledVideos.resolve(entry.spellId, profilePreference?.animal) }
                         if (media != null && local(security) && currentMotion && speech?.speaking != true)
                             preview = MediaPreviewRequest(media, security)
                         else notice = "Este vídeo não abriu."
@@ -403,6 +402,13 @@ private fun mediaKindTitle(kind: OpenCasterMediaPack.Kind) = when (kind) {
     OpenCasterMediaPack.Kind.SUPPLEMENTAL -> "Suplementares"
 }
 
+/** Tall enough for the 4:5 films to take the whole width in portrait and most of the height when the phone lies down. */
+@Composable
+private fun cinematicHeight(): Int {
+    val window=androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
+    return minOf((window.width.value*1.25f).toInt(),(window.height.value*.62f).toInt()).coerceAtLeast(120)
+}
+
 private val optionalVideoArbiter by lazy { OpenCasterVideoArbiter() }
 
 /** Silent presentation only; no second confirmation-audio path. */
@@ -423,11 +429,11 @@ private fun MutedMediaPreview(
     val motion by rememberUpdatedState(motionAllowed)
     val finishCallback by rememberUpdatedState(onFinish)
     val permitted by rememberUpdatedState(stillAllowed)
-    val view = remember(request, context) { VideoView(context) }
+    val view = remember(request, context) { FilmView(context) }
     val ended = remember(request, view) { AtomicBoolean(false) }
     val lease = remember(request, view) { arrayOfNulls<OpenCasterVideoArbiter.Lease>(1) }
     fun stopRenderer() {
-        view.stopPlayback()
+        view.stop()
         optionalVideoArbiter.release(lease[0])
     }
     fun live() = !ended.get() && optionalVideoArbiter.current(lease[0]) && motion &&
@@ -453,25 +459,21 @@ private fun MutedMediaPreview(
             }
             if (lease[0] == null) finish("Outra apresentação tem prioridade.")
             else {
-            view.setAudioFocusRequest(AudioManager.AUDIOFOCUS_NONE)
-            view.setOnPreparedListener { player ->
-                if (live()) {
-                    try {
-                        player.setVolume(0f, 0f)
-                        player.isLooping = false
-                        val startVideo:()->Unit = { if(live()) { try { view.start() } catch (_:RuntimeException) { finish("Vídeo indisponível.") } } else finish("Demonstração revogada.") }
-                        if(avGate!=null) avGate.videoReady(startVideo) else startVideo()
-                    } catch (_: RuntimeException) { finish("Vídeo indisponível.") }
-                } else finish("Demonstração revogada.")
-            }
-            view.setOnInfoListener { _, what, _ ->
-                if(what==MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && traceSerial!=null)
-                    Log.i("MMBR_AV", "serial=$traceSerial video_render_ms=${SystemClock.elapsedRealtime()}")
-                false
-            }
-            view.setOnCompletionListener { finish("Demonstração concluída.", true) }
-            view.setOnErrorListener { _, _, _ -> finish("Vídeo incompatível ou indisponível."); true }
-            if (live()) view.setVideoPath(request.media.file.absolutePath) else finish("Demonstração indisponível.")
+            if (live()) view.open(request.media.file.absolutePath,
+                onReady = { player ->
+                    if (live()) {
+                        try {
+                            player.setVolume(0f, 0f)
+                            player.isLooping = false
+                            val startVideo:()->Unit = { if(live()) { try { view.start() } catch (_:RuntimeException) { finish("Vídeo indisponível.") } } else finish("Demonstração revogada.") }
+                            if(avGate!=null) avGate.videoReady(startVideo) else startVideo()
+                        } catch (_: RuntimeException) { finish("Vídeo indisponível.") }
+                    } else finish("Demonstração revogada.")
+                },
+                onPicture = { if(traceSerial!=null) Log.i("MMBR_AV", "serial=$traceSerial video_render_ms=${SystemClock.elapsedRealtime()}") },
+                onEnd = { finish("Demonstração concluída.", true) },
+                onFail = { finish("Vídeo incompatível ou indisponível.") },
+            ) else finish("Demonstração indisponível.")
             }
         } catch (_: RuntimeException) {
             finish("Não foi possível preparar a demonstração.")
@@ -479,10 +481,6 @@ private fun MutedMediaPreview(
         onDispose {
             ended.set(true)
             owner.lifecycle.removeObserver(observer)
-            view.setOnInfoListener(null)
-            view.setOnPreparedListener(null)
-            view.setOnCompletionListener(null)
-            view.setOnErrorListener(null)
             runCatching { stopRenderer() }
         }
     }
@@ -539,20 +537,18 @@ internal fun OpenCasterAutomaticFeedback(
                 val randomIndex = if (catalog.patronuses.isEmpty()) -1 else kotlin.random.Random.nextInt(catalog.patronuses.size)
                 OpenCasterMediaPreferences.presentation(catalog, cue.spellId, preference, true, randomIndex)
             }
-            val bundled = V3nSpellVideoLibrary(context).resolve(cue.spellId)
-            val external = plan?.video?.takeIf(pack::verify)?.takeUnless { cue.avGate!=null }
-            Triple(listOfNotNull(external ?: bundled, plan?.patronus?.takeIf(pack::verify)), bundled?.takeIf { external != null && it.sha256 != external.sha256 }, true)
+            val bundled = SpellFilms(context).resolve(cue.spellId, preference.animal)
+            val external = plan?.video?.takeIf(pack::verify)
+            Triple(listOfNotNull(bundled ?: external, plan?.patronus?.takeIf { preference.animal == null && pack.verify(it) }), external?.takeIf { bundled != null }, true)
         }
         if (!live() || !selected.third) dismiss(cue.serial) else {
             queue=selected.first; fallback=selected.second
-            if(queue.isEmpty()) unavailable=true
+            if(queue.isEmpty()) { unavailable=true; cue.avGate?.withoutVideo() }
         }
     }
     val item = queue.getOrNull(position)
     if(item==null && !unavailable)return
-    val window=androidx.compose.ui.platform.LocalWindowInfo.current.containerDpSize
-    // The whole width in portrait and most of the height when the phone lies down.
-    val cinematicHeight=minOf(window.width.value.toInt(),(window.height.value*.55f).toInt()).coerceAtLeast(120)
+    val cinematicHeight=cinematicHeight()
     key(cue.serial, item?.member ?: "unavailable") {
         Dialog(onDismissRequest = { dismiss(cue.serial) }, properties=DialogProperties(usePlatformDefaultWidth=false)) {
             SpellStage(cue.spellId, drawn = unavailable, onEmergencyStop = onEmergencyStop, closeLabel = if(unavailable) "Continuar" else "Dispensar vídeo",
@@ -566,7 +562,7 @@ internal fun OpenCasterAutomaticFeedback(
                         val replacement=checkNotNull(fallback)
                         fallback=null
                         queue=listOf(replacement)+queue.drop(1)
-                    } else if (message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) unavailable=true
+                    } else if (message in setOf("Vídeo incompatível ou indisponível.","Vídeo indisponível.","Não foi possível preparar a demonstração.")) { unavailable=true; cue.avGate?.withoutVideo() }
                     else dismiss(cue.serial)
                 }
             }

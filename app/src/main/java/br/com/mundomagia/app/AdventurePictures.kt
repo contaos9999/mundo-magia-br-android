@@ -123,7 +123,6 @@ private fun DrawScope.runeStones(center: Offset, span: Float, phase: Float) = re
     val lit = (phase * 5.99f).toInt() == listOf(0, 4, 2, 3, 1, 5)[i]
     objectArt(R.drawable.obj_rune_stone, at, span * .33f)
     if (lit) objectGlow(at, span * .24f, .85f)
-    star(at, span * .06f, if (lit) Color(0xFFFFF1C4) else Color(0xFF9FAAC8))
 }
 
 /** The picture of the moment, large, at night, with the castle grounds around it. */

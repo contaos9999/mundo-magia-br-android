@@ -1,5 +1,7 @@
 package br.com.mundomagia.app
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
@@ -168,15 +170,7 @@ internal val LocalMagicVoice=staticCompositionLocalOf<MagicVoice?>{null}
     val voice=LocalMagicVoice.current
     if(voice==null||text.length !in 1..500||!voice.available())return
     IconButton(onClick={voice.speak(text){}},modifier=Modifier.size(48.dp).semantics{contentDescription="Ouvir"}){
-        Canvas(Modifier.size(26.dp)){
-            val w=size.width
-            val shade=androidx.compose.ui.graphics.lerp(Color(0xFF12080A),color,.5f);val shine=androidx.compose.ui.graphics.lerp(color,Color.White,.6f)
-            // The horn and its box, lit from above, and two solid waves of sound.
-            drawPath(androidx.compose.ui.graphics.Path().apply{moveTo(w*.24f,w*.36f);lineTo(w*.52f,w*.12f);lineTo(w*.52f,w*.88f);lineTo(w*.24f,w*.64f);close()},Brush.verticalGradient(0f to color,.35f to shine,.6f to color,1f to shade,startY=w*.12f,endY=w*.88f))
-            drawRect(Brush.verticalGradient(0f to color,.3f to shine,1f to shade,startY=w*.36f,endY=w*.64f),Offset(w*.06f,w*.36f),androidx.compose.ui.geometry.Size(w*.18f,w*.28f))
-            drawOval(Brush.verticalGradient(listOf(shade,Color(0xFF12080A)),w*.12f,w*.88f),Offset(w*.47f,w*.12f),androidx.compose.ui.geometry.Size(w*.10f,w*.76f))
-            listOf(.16f,.32f).forEach{r->metalRod((0..10).map{val a=(-50f+it*10f)*kotlin.math.PI.toFloat()/180f;Offset(w*(.58f+r*kotlin.math.cos(a)),w*(.5f+r*kotlin.math.sin(a)))},w*.04f,color)}
-        }
+        Image(painterResource(R.drawable.obj_horn),null,Modifier.size(44.dp))
     }
 }
 

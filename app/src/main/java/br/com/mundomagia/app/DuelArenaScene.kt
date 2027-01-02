@@ -143,13 +143,13 @@ internal fun DuelArenaScene(state: DuelState, first: String, second: String, cue
 /** Where each wizard stands, in parts of the picture. The first is seen from behind, near us; the second faces us. */
 private class Stand(val feet: Offset, val heart: Offset, val wand: Offset, val tall: Float, val reach: Float, val side: Float)
 private const val ArenaShape = 1.25f
-private val Hero = Stand(Offset(0.290f, 0.894f), Offset(0.290f, 0.624f), Offset(.3752f, .5136f), 0.543f, 0.128f, 1f)
-private val Rival = Stand(Offset(0.573f, 0.718f), Offset(0.573f, 0.588f), Offset(.5373f, .4877f), 0.274f, 0.085f, -1f)
+private val Hero = Stand(Offset(0.290f, 0.894f), Offset(0.290f, 0.624f), Offset(.3706f, .5280f), 0.543f, 0.128f, 1f)
+private val Rival = Stand(Offset(0.573f, 0.718f), Offset(0.573f, 0.588f), Offset(.5400f, .4910f), 0.274f, 0.085f, -1f)
 
 /** A wizard cut from the scene and the place it came from. */
 private class DuelSprite(val image: ImageBitmap, val from: Offset, val shape: Size)
-private val RivalFrom = Offset(0.5167f, 0.4365f)
-private val RivalShape = Size(0.1317f, 0.2948f)
+private val RivalFrom = Offset(0.5225f, 0.4807f)
+private val RivalShape = Size(0.1175f, 0.2568f)
 
 internal fun rivalPicture(rival: DuelRival) = when (rival) {
     DuelRival.BALANCED -> R.drawable.duel_rival
@@ -178,7 +178,7 @@ private class DuelArt(val hall: ImageBitmap, val hero: DuelSprite, val rival: Du
 private var duelArt: DuelArt? = null
 private fun readDuelArt(context: Context): DuelArt {
     fun read(id: Int) = BitmapFactory.decodeResource(context.resources, id, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
-    return DuelArt(read(R.drawable.duel_arena), DuelSprite(read(R.drawable.duel_hero), Offset(0.2125f, 0.4813f), Size(0.1654f, 0.4255f)), DuelSprite(read(R.drawable.duel_rival), RivalFrom, RivalShape))
+    return DuelArt(read(R.drawable.duel_arena), DuelSprite(read(R.drawable.duel_hero), Offset(0.2108f, 0.5151f), Size(0.1625f, 0.3932f)), DuelSprite(read(R.drawable.duel_rival), RivalFrom, RivalShape))
 }
 
 private fun DrawScope.spot(at: Offset) = Offset(size.width * at.x, size.height * at.y)

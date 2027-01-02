@@ -4,6 +4,8 @@ package br.com.mundomagia.app
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,12 +32,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import br.com.mundomagia.domain.PatronusAnimal
+import java.io.IOException
 import java.text.Normalizer
 import java.util.Locale
 
@@ -46,23 +52,10 @@ internal fun RestorationSpellArtwork(
     modifier: Modifier = Modifier,
     onOpen: (() -> Unit)? = null,
 ) {
-    val slug = Normalizer.normalize(
-        spellName, Normalizer.Form.NFD
-    ).filterNot { character ->
-        val type = Character.getType(character)
-        type == Character.NON_SPACING_MARK.toInt() ||
-        type == Character.COMBINING_SPACING_MARK.toInt() ||
-        type == Character.ENCLOSING_MARK.toInt()
-    }
-        .lowercase(Locale.ROOT)
-        .replace(Regex("[^a-z0-9]+"), "_")
-        .trim('_')
+    val slug = spellSlug(spellName)
 
     val titleFont = restorationTitleFont()
-    val layer1 = spellLayerPainter(slug, 1)
-    val layer2 = spellLayerPainter(slug, 2)
-    val layer3 = spellLayerPainter(slug, 3)
-    val backgrounds = listOfNotNull(layer1, layer2, layer3)
+    val backgrounds = spellBackgrounds(slug)
     val hasArtwork = backgrounds.isNotEmpty()
 
     val shape = RoundedCornerShape(8.dp)
@@ -107,14 +100,15 @@ internal fun RestorationSpellArtwork(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        .62f to Color.Transparent,
+                        .48f to Color.Transparent,
+                        .74f to Color(0x99010E1F),
                         1f to Color(0xE6010E1F),
                     )
                 )
             )
 
             // Same movement the recognizer expects. Ready-made figures here once disagreed with it.
-            SpellGestureSymbol(steps, Modifier.align(Alignment.Center).fillMaxWidth(.9f).height(104.dp), motion = false)
+            SpellGestureSymbol(steps, Modifier.align(Alignment.BottomCenter).padding(bottom = if (onOpen == null) 10.dp else 46.dp).fillMaxWidth(.9f).height(72.dp), motion = false)
 
             if (onOpen != null) {
                 Text(
@@ -135,29 +129,62 @@ internal fun RestorationSpellArtwork(
     }
 }
 
-/** Decode sampled catalogue layers off the UI thread; keep at most two decodes active. */
-private val spellArtworkDecodeSlots=Semaphore(2)
+internal fun spellSlug(spellName: String): String = Normalizer.normalize(spellName, Normalizer.Form.NFD).filterNot { character ->
+    val type = Character.getType(character)
+    type == Character.NON_SPACING_MARK.toInt() || type == Character.COMBINING_SPACING_MARK.toInt() || type == Character.ENCLOSING_MARK.toInt()
+}.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), "_").trim('_')
+
+/** The app's own scene of the spell: a wizard casting it and its effect happening. */
+internal fun ownSpellScene(slug: String) = "spell_scenes/$slug.webp"
+
+/** The animal chosen by the active profile. It is the only thing that changes the picture of a spell. */
+internal val LocalPatronus = compositionLocalOf<PatronusAnimal?> { null }
+
+/** Only the picture of a scene, for cards that have their own words. */
 @Composable
-private fun spellLayerPainter(slug: String, layer: Int): BitmapPainter? {
-    val context=LocalContext.current
-    return key(context,slug,layer){
-        produceState<BitmapPainter?>(initialValue=null,context,slug,layer){
-            val bitmap=withContext(Dispatchers.IO){spellArtworkDecodeSlots.withPermit{
-                runCatching {
-                    val path="private_visual/spells/spell_${slug}_background_${layer}.webp"
-                    val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
-                    context.assets.open(path).use{BitmapFactory.decodeStream(it,null,bounds)}
-                    var sample=1
-                    while(maxOf(bounds.outWidth,bounds.outHeight)/sample>384)sample*=2
-                    val options=BitmapFactory.Options().apply{inSampleSize=sample}
-                    context.assets.open(path).use{BitmapFactory.decodeStream(it,null,options)}
-                }.getOrNull()
-            }}
-            value=bitmap?.asImageBitmap()?.let{BitmapPainter(it)}
+internal fun SpellScenePicture(scene: String, modifier: Modifier) {
+    val context = LocalContext.current
+    val picture by produceState<BitmapPainter?>(null, context, scene) {
+        value = withContext(Dispatchers.IO) { spellArtworkDecodeSlots.withPermit { decodeArtwork(context, ownSpellScene(scene), LAYER_SIDE) } }?.let { BitmapPainter(it.asImageBitmap()) }
+    }
+    Box(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B1A33))) {
+        picture?.let { Image(it, contentDescription = null, modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/** Our own scene first; the layers of the complete package only where we have none. */
+@Composable
+private fun spellBackgrounds(slug: String): List<BitmapPainter> {
+    val context = LocalContext.current
+    val scene = PatronusAnimal.artwork(slug, LocalPatronus.current)
+    return key(context, scene) {
+        produceState(emptyList<BitmapPainter>(), context, scene) {
+            value = withContext(Dispatchers.IO) {
+                spellArtworkDecodeSlots.withPermit {
+                    val own = decodeArtwork(context, ownSpellScene(scene), SCENE_SIDE)
+                    if (own != null) listOf(own) else (1..3).mapNotNull { decodeArtwork(context, "private_visual/spells/spell_${slug}_background_$it.webp", LAYER_SIDE) }
+                }
+            }.map { BitmapPainter(it.asImageBitmap()) }
         }.value
     }
 }
 
+private const val SCENE_SIDE = 1024
+private const val LAYER_SIDE = 384
+
+/** Decoded off the UI thread, two at a time, and never larger than it is going to be shown. */
+private val spellArtworkDecodeSlots = Semaphore(2)
+private fun decodeArtwork(context: Context, path: String, side: Int): Bitmap? = try {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+    var sample = 1
+    while (maxOf(options.outWidth, options.outHeight) / sample > side) sample *= 2
+    options.inJustDecodeBounds = false
+    options.inSampleSize = sample
+    context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+} catch (_: IOException) {
+    null
+}
 
 @Composable
 internal fun restorationTitleFont(): FontFamily {
@@ -181,22 +208,9 @@ internal fun RestorationSpellDetailHeader(
     steps: List<br.com.mundomagia.domain.LabGesture>,
     modifier: Modifier = Modifier,
 ) {
-    val slug = Normalizer.normalize(
-        spellName, Normalizer.Form.NFD
-    ).filterNot { character ->
-        val type = Character.getType(character)
-        type == Character.NON_SPACING_MARK.toInt() ||
-        type == Character.COMBINING_SPACING_MARK.toInt() ||
-        type == Character.ENCLOSING_MARK.toInt()
-    }
-        .lowercase(Locale.ROOT)
-        .replace(Regex("[^a-z0-9]+"), "_")
-        .trim('_')
+    val slug = spellSlug(spellName)
 
-    val layer1 = spellLayerPainter(slug, 1)
-    val layer2 = spellLayerPainter(slug, 2)
-    val layer3 = spellLayerPainter(slug, 3)
-    val backgrounds = listOfNotNull(layer1, layer2, layer3)
+    val backgrounds = spellBackgrounds(slug)
 
     val titleFont = restorationTitleFont()
     val bodyFont = restorationBodyFont()
@@ -208,7 +222,7 @@ internal fun RestorationSpellDetailHeader(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .aspectRatio(4f / 5f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color(0xFF010E1F)),
         ) {
@@ -237,13 +251,14 @@ internal fun RestorationSpellDetailHeader(
                 Modifier.matchParentSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        .65f to Color.Transparent,
+                        .55f to Color.Transparent,
+                        .78f to Color(0x99010E1F),
                         1f to Color(0xFF010E1F),
                     )
                 )
             )
 
-            SpellGestureSymbol(steps, Modifier.align(Alignment.Center).fillMaxWidth(.92f).height(170.dp))
+            SpellGestureSymbol(steps, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).fillMaxWidth(.92f).height(150.dp))
         }
 
         Spacer(Modifier.height(10.dp))

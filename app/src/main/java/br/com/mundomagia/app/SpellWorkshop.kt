@@ -14,9 +14,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -53,7 +51,7 @@ internal fun SpellWorkbench(first: LabGesture?, second: LabGesture?, effect: Per
         val at = listOf(Offset(size.width * .17f, size.height * .34f), Offset(size.width * .83f, size.height * .34f))
         listOf(first, second).forEachIndexed { i, gesture ->
             drawCircle(Color(0x99061229), slot, at[i])
-            drawCircle(if (gesture == null) Color(0xFF8C97B8) else Gold, slot, at[i], style = Stroke(2.dp.toPx(), pathEffect = if (gesture == null) PathEffect.dashPathEffect(floatArrayOf(14f, 12f)) else null))
+            objectArt(if (gesture == null) R.drawable.obj_ring_iron else R.drawable.obj_ring_gold, at[i], slot * 2.3f)
             if (gesture != null) {
                 gestureDrawing(gesture, at[i], slot * 1.15f, Gold, 4.dp.toPx())
                 val from = at[i] + Offset(0f, slot)

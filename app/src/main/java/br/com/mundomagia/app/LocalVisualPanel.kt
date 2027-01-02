@@ -42,7 +42,7 @@ internal fun DrawScope.effectDrawing(effect: LocalVisualEffect, c: Offset, r: Fl
         LocalVisualEffect.FLOWERS -> Color(0xFFFF9EBB)
     })
     objectArt(when (effect) {
-        LocalVisualEffect.LIGHT -> R.drawable.obj_e_light
+        LocalVisualEffect.LIGHT -> R.drawable.obj_lantern
         LocalVisualEffect.SHIELD -> R.drawable.obj_e_shield
         LocalVisualEffect.FLOWERS -> R.drawable.obj_e_flowers
     }, c, r * (1.96f + .06f * wave), turn = if (effect == LocalVisualEffect.LIGHT) phase * 30f else wave * 3f)
@@ -140,7 +140,7 @@ internal fun LocalVisualPanel(onStart: () -> Unit) {
 private fun DrawScope.hidingPlace(place: HidingPlace, open: Boolean) {
     val (closed, opened, ground) = when (place) {
         HidingPlace.CLOUD -> Triple(R.drawable.obj_hide_cloud, R.drawable.obj_hide_cloud_open, 0f)
-        HidingPlace.TREE -> Triple(R.drawable.obj_hide_tree, R.drawable.obj_hide_tree_open, .48f)
+        HidingPlace.TREE -> Triple(R.drawable.obj_hide_tree, R.drawable.obj_hide_tree, .48f)
         HidingPlace.BUSH -> Triple(R.drawable.obj_hide_bush, R.drawable.obj_hide_bush_open, .27f)
         HidingPlace.CHEST -> Triple(R.drawable.obj_hide_chest, R.drawable.obj_hide_chest_open, .32f)
         HidingPlace.ROCK -> Triple(R.drawable.obj_hide_rock, R.drawable.obj_hide_rock_open, .35f)
