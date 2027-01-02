@@ -227,12 +227,12 @@ class CastleTest {
                 sound.ambience(CastleAmbience.DUELS)
                 assertEquals(CastleAmbience.DUELS, sound.playing)
                 // A new music waits for the voice to end: asking for the speaker would silence the reading.
-                sound.ambience(CastleAmbience.TOWER, CastlePresence.UNDER_VOICE)
+                sound.ambience(CastleAmbience.CASTLE, CastlePresence.UNDER_VOICE)
                 assertNull(sound.playing)
-                sound.ambience(CastleAmbience.TOWER)
-                assertEquals(CastleAmbience.TOWER, sound.playing)
-                sound.ambience(CastleAmbience.TOWER, CastlePresence.UNDER_VOICE)
-                assertEquals("The same music goes on, lower", CastleAmbience.TOWER, sound.playing)
+                sound.ambience(CastleAmbience.CASTLE)
+                assertEquals(CastleAmbience.CASTLE, sound.playing)
+                sound.ambience(CastleAmbience.CASTLE, CastlePresence.UNDER_VOICE)
+                assertEquals("The same music goes on, lower", CastleAmbience.CASTLE, sound.playing)
                 sound.stop()
                 assertTrue(sound.idle)
                 // Straight after a silence of our own the music must come back.
