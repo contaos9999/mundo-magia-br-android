@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import br.com.mundomagia.domain.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 
 @Composable fun AdditionalAdventurePanel(db:LocalDatabase,profile:ProfileRow,speech:LocalSpeechLab,onStart:()->Unit,stopEpoch:Int,minimum:Double,gestureEnabled:Boolean,authority:ProtectedSessionAuthority,initialStoryId:String? = null,onOpenScenes:((String)->Unit)? = null){
     val context=LocalContext.current;val dao=db.dao()
@@ -59,6 +60,8 @@ import kotlinx.coroutines.*
     }}
 }
 
+private const val STORY_FILM_MS=8_000L
+
 /** The endings already seen: the ones recorded and the one where the saved progress stopped. */
 private fun List<HouseDeedRow>.endings(story:AdventureStory,save:AdventureSave?):Set<String>{
     val seen=filter{it.deed.startsWith("story:"+story.id+":")}.map{it.deed.substringAfterLast(':')}.toSet()
@@ -80,7 +83,8 @@ private fun List<HouseDeedRow>.endings(story:AdventureStory,save:AdventureSave?)
     val motion=LocalMagicMotion.current
     val stop=LocalMagicEmergency.current
     val magic=remember{Animatable(1f)}
-    LaunchedEffect(casting){if(casting){magic.snapTo(0f);magic.animateTo(1f,tween(if(run.node.lit)2_600 else 1_500));casting=false}}
+    // The film of the spell is over the story: the magic of the scene waits for it to end.
+    LaunchedEffect(casting){if(casting){magic.snapTo(0f);withTimeoutOrNull(STORY_FILM_MS){snapshotFlow{speech.optionalVisualCue}.first{it==null}};magic.animateTo(1f,tween(if(run.node.lit)2_600 else 1_500));casting=false}}
     fun change(security:SecurityContext=authority.securityContext(),spell:Boolean=false,update:(AdventureRun)->String?){
         if(busy)return
         if(security.profileId!=profile.id||authority.decisionForLocalContext(security)!=PolicyDecision.LOCAL_ONLY){hint="A história parou. Tente de novo.";return}
@@ -110,6 +114,7 @@ private fun List<HouseDeedRow>.endings(story:AdventureStory,save:AdventureSave?)
         if(!casting)CastleTitle(story.title)
     }
     if(casting){
+        MagicFilmHold()
         StoryStageScene(story,n,magic.value,motion,top,null)
         return
     }

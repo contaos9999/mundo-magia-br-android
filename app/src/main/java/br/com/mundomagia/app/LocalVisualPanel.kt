@@ -133,7 +133,7 @@ internal fun LocalVisualPanel(onStart: () -> Unit) {
         Button(onClick = { onStart(); round++; opened = 0; said = ""; prizeText = "" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
             shape = MMBRControlShape, colors = mmbrPrimaryColors()) { Text("Procurar de novo") }
     }
-    NoticeText(prizeText, revision = prize.revision)
+    NoticeText(prizeText, revision = prize.revision, persistent = true)
 }
 
 /** Closed, the place keeps its secret; open, it is clearly empty. */

@@ -63,6 +63,7 @@ private val Goblet = Offset(.500f, .575f)
 @Composable
 internal fun HouseCeremonyDialog(onHouse: (String) -> Unit, onClose: () -> Unit) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+        MagicSceneHold()
         HouseCeremonyScreen(LocalMagicMotion.current, LocalMagicEmergency.current, onHouse, onClose)
     }
 }

@@ -18,6 +18,8 @@ import br.com.mundomagia.domain.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 
+internal const val TRACE_KEPT="Você conseguiu! Treino guardado."
+
 @Composable internal fun CataloguePracticePanel(spell:SpellEntry,profileId:String,speech:LocalSpeechLab,stopEpoch:Int,onStopAll:()->Unit,threshold:Double,
     authority:ProtectedSessionAuthority,motionAllowed:Boolean=false,onSaveTrace:suspend (CataloguePractice,String,SecurityContext)->Boolean){
     val guide=CatalogueGuides.entries.getValue(spell.id)
@@ -58,7 +60,7 @@ import kotlinx.coroutines.CancellationException
         scope.launch{
             try{
                 val saved=onSaveTrace(active,id,context)
-                status=if(saved)"Você conseguiu! Treino guardado."
+                status=if(saved)TRACE_KEPT
                     else "O treino não foi guardado. Tente de novo."
                 if(!saved)progress=0
             }catch(e:CancellationException){throw e}catch(_:Exception){
@@ -72,6 +74,8 @@ import kotlinx.coroutines.CancellationException
     SpellGestureSymbol(guide,Modifier.fillMaxWidth().height(120.dp),done=if(practice!=null||progress>0)progress else null,motion=motionAllowed)
     MagicGuidance("Passe o dedo assim: "+guide.joinToString(", depois "){it.ptName()}+".")
     MagicProgressTrack("Etapas: "+progress+"/"+guide.size,progress,guide.size)
+    // The good result is written here, beside the drawing: a window would cover the film of the spell.
+    NoticeText(status,revision=statusNotice.revision,persistent=saving||status==TRACE_KEPT||(practice!=null&&status in setOf("Faça o primeiro desenho.","Toque no desenho que brilha.")))
     if (confirmationBusy) MagicGuidance("Espere o som acabar.")
     if(practice==null)Button(modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),enabled=!saving&&!confirmationBusy,onClick={
         if(speech.gestureConfirmationBusy)return@Button
@@ -153,6 +157,5 @@ import kotlinx.coroutines.CancellationException
     OpenCasterPracticeMishapFeedback(mishapCue, original, authority, motionAllowed,
         stillAllowed={practice!=null&&session==currentEpoch&&live(original)&&!speech.speaking&&!speech.gestureConfirmationBusy},
         onDismiss={if(mishapCue==it)mishapCue=null})
-    NoticeText(status,revision=statusNotice.revision,persistent=saving||(practice!=null&&status in setOf("Faça o primeiro desenho.","Toque no desenho que brilha.")))
     if(recognizedGeneration==stopEpoch)CanonicalSpellVisualFeedback(spell.id)
 }

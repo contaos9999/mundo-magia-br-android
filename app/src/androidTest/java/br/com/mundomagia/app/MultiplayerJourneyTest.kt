@@ -108,11 +108,11 @@ class MultiplayerJourneyTest {
             if (turn == 0) journey.click("Jogar com botões")
             journey.click(move)
         }
-        // The scene and the window both tell who won.
+        // Only the scene tells who won: a window would cover it.
         val won = "Ana Teste venceu"
-        compose.waitUntil(20_000) { compose.onAllNodesWithText(won).fetchSemanticsNodes().size == 2 }
-        compose.onNodeWithText(magicNoticeKind(won).action).performClick()
+        compose.waitUntil(20_000) { compose.onAllNodesWithText(won).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(won).assertExists()
+        compose.onNode(isDialog()).assertDoesNotExist()
         compose.onNodeWithText("20 de vida").assertExists()
         compose.onNodeWithText("0 de vida").assertExists()
         wait(hasText("Ana Teste: 3 pontos"))
@@ -178,11 +178,10 @@ class MultiplayerJourneyTest {
             }
             wait(at("casa", hasText("Ana Teste venceu")))
             wait(at("visita", hasText("Seu amigo venceu")))
-            // Each screen tells its own player once; the two windows may come in any order.
+            // Each screen tells its own player on the page, and the arena stays in sight.
             val done = "O duelo terminou! Resultado salvo nos dois celulares."
             compose.waitUntil(20_000) { compose.onAllNodesWithText(done).fetchSemanticsNodes().size == 2 }
-            repeat(2) { compose.onAllNodesWithText(magicNoticeKind(done).action).onLast().performClick(); compose.waitForIdle() }
-            compose.onAllNodesWithText(done).assertCountEquals(0)
+            compose.onNode(isDialog()).assertDoesNotExist()
             for (side in listOf("casa", "visita")) {
                 compose.onNode(at(side, hasText("20 de vida"))).assertExists()
                 compose.onNode(at(side, hasText("0 de vida"))).assertExists()

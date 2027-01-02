@@ -109,7 +109,7 @@ import kotlinx.coroutines.flow.first
                 if(!send(move)){message="Essa jogada não valeu. Tente de novo."}else{
                     if(g.state.outcome==null&&g.actor()=="virtual-bot")send(g.botMove(rival))
                     state=g.state;cues=played.toList()
-                    message=when(g.state.outcome){DuelOutcome.FIRST_WINS->name(g.state.first.id)+" venceu";DuelOutcome.SECOND_WINS->name(g.state.second.id)+" venceu";DuelOutcome.DRAW->"Empate";null->""}
+                    message="" // The arena itself tells who won.
                     g.state.outcome?.let{outcome->
                         mediaCue=mediaCursor?.finish(outcome==DuelOutcome.FIRST_WINS)
                         saving=true

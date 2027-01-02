@@ -295,13 +295,17 @@ internal object ResidentialSceneStorage {
         val possible=scene!=null&&(scene.provider!=SceneProvider.NATIVE_MATTER||NativeMatterSceneBridge.available())
         // One question, opened by the spell itself: the time is short.
         LaunchedEffect(intent,scene){if(intent!=null&&scene!=null&&possible&&!busy&&ready(scene)){pending=scene;pendingOrigin=intent}}
-        val asking=pending?.takeIf{intent!=null&&pendingOrigin===intent&&!busy}
-        // The film of the spell would cover the question.
+        val chosen=pending?.takeIf{intent!=null&&pendingOrigin===intent&&!busy}
+        // The film of the spell comes first and the question after it. A long film gives way while there is time to answer.
         val film=speech?.optionalVisualCue?.serial
-        LaunchedEffect(asking!=null,film){if(asking!=null&&film!=null)speech.dismissOptionalVisual(film)}
+        LaunchedEffect(intent,chosen!=null,film){if(intent!=null&&chosen!=null&&film!=null){
+            delay((intent.issuedAt+FILM_BEFORE_QUESTION_MS-SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            speech.dismissOptionalVisual(film)
+        }}
+        val asking=chosen?.takeIf{film==null}
         if(intent!=null&&!busy){
             if(scene==null||!possible)MagicGuidance("Ainda não há uma cena pronta.",details="Não há cena elegível ou o SDK Matter não está disponível neste APK.")
-            else if(asking==null){
+            else if(chosen==null){
                 if(!ready(scene))MagicGuidance("Escreva a chave da casa e confirme.")
                 Button(enabled=ready(scene),onClick={pending=scene;pendingOrigin=intent},modifier=Modifier.fillMaxWidth().heightIn(min=56.dp), shape = MMBRControlShape, colors = mmbrPrimaryColors()){Text("Conferir antes de usar")}
             }
@@ -448,3 +452,6 @@ private fun sceneSpellName(id:String?,personal:List<PersonalSpell>?)=id?.let{spe
             HomePicture(if(tv)if(step.on)HomeDrawing.TV else HomeDrawing.TV_OFF else if(step.on)HomeDrawing.LAMP else HomeDrawing.LAMP_OFF,Modifier.size(size.dp))}
     }
 }
+
+/** Out of the 15 seconds the question lives, how long the film of the spell may use. */
+private const val FILM_BEFORE_QUESTION_MS=8_000L

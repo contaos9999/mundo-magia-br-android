@@ -87,7 +87,7 @@ internal fun StoryPoster(story: String, lit: Boolean, modifier: Modifier) {
 /** Full screen: the picture is the world of the story and everything else is in front of it. */
 @Composable
 internal fun StoryTheater(onClose: () -> Unit, content: @Composable () -> Unit) =
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) { content() }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) { MagicSceneHold(); content() }
 
 /**
  * [magic] goes from 0 to 1 while a spell works. The camera comes close to hear a question and steps back to see the magic.

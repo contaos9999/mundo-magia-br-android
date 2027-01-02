@@ -90,5 +90,5 @@ import kotlin.math.*
         }
     }
     effect?.let{result->MagicPersonalEffectPreview(result)}
-    NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Sessão virtual iniciada.")
+    NoticeText(status,revision=statusNotice.revision,persistent=status=="Feitiço pessoal reconhecido."||attempt!=null&&status=="Sessão virtual iniciada.")
 }

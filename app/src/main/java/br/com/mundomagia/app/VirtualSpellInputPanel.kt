@@ -127,7 +127,7 @@ import br.com.mundomagia.domain.*
             }, shape = MMBRControlShape, colors = mmbrSecondaryColors()) { Text("Finalizar sequência") }
             TextButton(onClick = { clear(); status = "Tentativa cancelada." }) { Text("Cancelar gesto") }
         }
-        NoticeText(status,revision=statusNotice.revision,persistent=attempt!=null&&status=="Faça os movimentos e finalize a sequência.")
+        NoticeText(status,revision=statusNotice.revision,persistent=status=="Gesto reconhecido."||attempt!=null&&status=="Faça os movimentos e finalize a sequência.")
         if(recognizedGeneration==stopEpoch)recognizedId?.let{CanonicalSpellVisualFeedback(it)}
     }
 }

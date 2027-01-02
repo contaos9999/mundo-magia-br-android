@@ -32,7 +32,7 @@ class VisualMissionTest {
                 compose.onNodeWithText("Procurar de novo").assertDoesNotExist()
                 compose.onNodeWithContentDescription("Olhar " + place.label).performScrollTo().performClick()
                 compose.onNodeWithContentDescription(effectName(symbol) + " em " + place.label).assertExists()
-                if (index == 2) journey.acknowledge("Nova conquista: você achou os três símbolos!")
+                if (index == 2) journey.onThePage("Nova conquista: você achou os três símbolos!")
                 compose.onNodeWithText("${index + 1} de 3 símbolos").assertExists()
             }
             journey.click("Procurar de novo")
